@@ -3711,63 +3711,6 @@ describe("extractFromProgram — include() detection", () => {
     ]);
   });
 
-  it("records the methods an exported Module instance includes", () => {
-    const info = extractFromFiles("/p", {
-      "serialize-cast-value.ts": `
-        declare class Module { include(mod: object): this; }
-        export const DefaultImplementation = new Module().include({
-          serializeCastValue(value: unknown): unknown { return value; },
-        });
-      `,
-    });
-    const mod = info.modules["serialize-cast-value.ts:DefaultImplementation"];
-    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["serializeCastValue"]);
-    expect(mod.instanceMethods[0].params.map((p) => p.name)).toEqual(["value"]);
-    expect(mod.objectLiteral).toBeUndefined();
-  });
-
-  it("records the methods an exported Module instance defines in its block", () => {
-    const info = extractFromFiles("/p", {
-      "core-queries.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          defineMethod(name: string, body: (...args: never[]) => unknown): void;
-        }
-        function findBy(...args: unknown[]): unknown { return args; }
-        export const ClassMethods = new Module((mod) => {
-          mod.defineMethod("findBy", findBy);
-          mod.defineMethod("exists", function (conditions: unknown) { return conditions; });
-          [].forEach(() => mod.defineMethod("nested", findBy));
-        });
-        export const Other = new Set([1]);
-      `,
-    });
-    const methods = info.modules["core-queries.ts:ClassMethods"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([
-      ["findBy", true],
-      ["exists", false],
-    ]);
-    expect(info.modules["core-queries.ts:Other"]).toBeUndefined();
-  });
-
-  it("records the object literal a Module's block includes", () => {
-    const info = extractFromFiles("/p", {
-      "through-association.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          include(mod: object): this;
-        }
-        export const ThroughAssociation = new Module((mod) =>
-          mod.include({
-            sourceReflection(): unknown { return null; },
-          }),
-        );
-      `,
-    });
-    const methods = info.modules["through-association.ts:ThroughAssociation"].instanceMethods;
-    expect(methods.map((m) => m.name)).toEqual(["sourceReflection"]);
-  });
-
   it("records a Concern's classMethods block as its nested ClassMethods module", () => {
     // activerecord/lib/active_record/encryption/extended_deterministic_queries.rb's
     // CoreQueries::ClassMethods; actiontext/lib/action_text/rendering.rb's class_methods.
@@ -3776,9 +3719,14 @@ describe("extractFromProgram — include() detection", () => {
         declare const Concern: { classMethods(block: (mod: Record<string, unknown>) => void): void };
         export const Rendering = {} as typeof Concern;
         export function findBy(...args: unknown[]): unknown { return args; }
+        declare function delegate(this: object, ...methods: unknown[]): string[];
+        const other = {};
         Rendering.classMethods((mod) => {
           mod.findBy = findBy;
           mod.withRenderer = function (renderer: unknown, block: () => unknown) { return block(); };
+          delegate.call(mod, "registerType", { to: "messagePackFactory" });
+          delegate.call(other, "elsewhere", { to: "messagePackFactory" });
+          [].forEach(() => { mod.nested = findBy; });
         });
       `,
     });
@@ -3787,27 +3735,9 @@ describe("extractFromProgram — include() detection", () => {
     expect(mod.instanceMethods.map((m) => [m.name, m.bodyless === true])).toEqual([
       ["findBy", true],
       ["withRenderer", false],
+      ["registerType", false],
     ]);
     expect(mod.instanceMethods[1].params.map((p) => p.name)).toEqual(["renderer", "block"]);
-  });
-
-  it("records the methods a Module's block generates with delegate", () => {
-    // activesupport/lib/active_support/message_pack/serializer.rb:40.
-    const info = extractFromFiles("/p", {
-      "serializer.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-        }
-        declare function delegate(this: object, ...methods: unknown[]): string[];
-        const other = {};
-        export const Serializer = new Module((mod) => {
-          delegate.call(mod, "registerType", { to: "messagePackFactory" });
-          delegate.call(other, "elsewhere", { to: "messagePackFactory" });
-        });
-      `,
-    });
-    const methods = info.modules["serializer.ts:Serializer"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([["registerType", false]]);
   });
 
   it("credits a top-level delegate on a type-asserted plain-object module", () => {
@@ -8164,7 +8094,7 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
   it("credits a module's included hook to every class that includes the module", () => {
     const hooked = SRC.replace(
       /TableDefinition\.defineColumnMethods[^]*$/,
-      `export const ColumnMethods = new Module();
+      `export const ColumnMethods = {};
        ColumnMethods[included] = function (base) {
          base.defineColumnMethods("bit_varying", "binary");
          base.prototype.blob = base.prototype.binary;
@@ -8183,48 +8113,16 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
   });
 });
 
-describe("extractFromProgram — a Module on a static property", () => {
+describe("extractFromProgram — a module on a static property", () => {
   it("credits the included literal's methods under the dotted seat", () => {
     const info = extractFromFiles("/p", {
       "compatibility.ts": `export class V7_0 {
-        static TableDefinition = new Module().include({ column(name: string) {} });
-        static {
-          V7_0.TableDefinition.aliasMethod("change", "column");
-        }
+        static TableDefinition = { column(name: string) {} };
       }`,
     });
     const mod = info.modules["compatibility.ts:V7_0.TableDefinition"];
     expect(mod.name).toBe("TableDefinition");
-    expect(mod.instanceMethods.map((m) => [m.name, m.aliasOf])).toEqual([
-      ["column", undefined],
-      ["change", "column"],
-    ]);
-  });
-});
-
-describe("extractFromProgram — aliasMethod on another file's module", () => {
-  it("credits the alias of a file function the file seats on that module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = new Module();`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}
-        Live.defineMethod("newControllerThread", newControllerThread);`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => [f.name, f.aliasOf])).toEqual([
-      ["newControllerThread", undefined],
-      ["originalNewControllerThread", "newControllerThread"],
-    ]);
-  });
-
-  it("does not credit an aliasMethod whose receiver is not an imported Module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = { aliasMethod(a: string, b: string) {} };`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => f.name)).toEqual(["newControllerThread"]);
+    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["column"]);
   });
 });
 
@@ -8337,29 +8235,26 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
   it("credits a top-level Module#included block to the module const it is called on", () => {
     const info = extractFromFiles("/p", {
       "conversion.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
-        export const Conversion = new Module();
+        import { classAttribute, included } from "@blazetrails/activesupport";
+        export const Conversion = {} as Record<string, unknown>;
         Conversion.included(null, function (this: object) {
           classAttribute.call(this, "paramDelimiter", { instanceReader: false, default: "-" });
         });
-        Conversion.defineMethod("toKey", function () {});
       `,
       "deduplicable.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
-        export const Deduplicable = new Module();
+        import { classAttribute, included } from "@blazetrails/activesupport";
+        export const Deduplicable = {} as Record<string, unknown>;
         Deduplicable[included] = function (this: object) {
           classAttribute.call(this, "registry");
         };
-        Deduplicable.defineMethod("deduplicate", function () {});
       `,
       "logging.ts": `
-        import { cattrAccessor, Concern, extend, Module } from "@blazetrails/activesupport";
-        export const Logging = new Module();
+        import { cattrAccessor, Concern, extend } from "@blazetrails/activesupport";
+        export const Logging = {} as Record<string, unknown>;
         extend(Logging, Concern);
         Concern.included.call(Logging as never, null, function (this: object) {
           cattrAccessor.call(this, "logger", { default: null });
         });
-        Logging.defineMethod("tagLogger", function () {});
       `,
     });
     expect(
@@ -8582,34 +8477,6 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     ).toBe(6);
   });
 
-  it("credits attrInternal on a moduleEval carrier as the module's instance reader and writer", () => {
-    const info = extractFromFiles("/p", {
-      "form-helper.ts": `
-        import { attrInternal, attrInternalReader } from "@blazetrails/activesupport";
-        import { Module } from "@blazetrails/ruby-compat";
-        export const FormHelper = new Module((mod) => {
-          mod.moduleEval((m) => {
-            attrInternal.call(m, "defaultFormBuilder");
-            attrInternalReader.call(m, "builder");
-          });
-          /** @internal */
-          mod.moduleEval((m) => attrInternal.call(m, "secret"));
-        });
-      `,
-    });
-    const mod = info.modules["form-helper.ts:FormHelper"];
-    const seats = (name: string) =>
-      [...mod.classMethods, ...mod.instanceMethods]
-        .filter((m) => m.name === name)
-        .map((m) => `${m.isStatic ? "static" : "instance"}${m.writer ? " writer" : ""}`);
-    expect(seats("defaultFormBuilder")).toEqual(["instance", "instance writer"]);
-    expect(seats("builder")).toEqual(["instance"]);
-    expect(mod.instanceMethods.filter((m) => m.name === "secret").map((m) => m.internal)).toEqual([
-      true,
-      true,
-    ]);
-  });
-
   it("credits top-level attrInternal and delegate on a class's prototype", () => {
     const info = extractFromFiles("/p", {
       "controller-helper.ts": `
@@ -8617,6 +8484,8 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
         const DELEGATES = ["params", "session"] as const;
         export class ControllerHelper {}
         attrInternal.call(ControllerHelper.prototype, "controller");
+        /** @internal */
+        attrInternal.call(ControllerHelper.prototype, "secret");
         delegate.call(ControllerHelper.prototype, ...DELEGATES, { to: "controller" });
         delegate.call(ControllerHelper.prototype, "flash", { to: "controller", prefix: true });
       `,
@@ -8630,6 +8499,12 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     expect(seats("params")).toEqual(["instance"]);
     expect(seats("session")).toEqual(["instance"]);
     expect(seats("flash")).toEqual([]);
+    expect(
+      klass.instanceMethods.filter((m) => m.name === "controller").map((m) => m.internal),
+    ).toEqual([undefined, undefined]);
+    expect(klass.instanceMethods.filter((m) => m.name === "secret").map((m) => m.internal)).toEqual(
+      [true, true],
+    );
   });
 
   it("credits a top-level delegate on a plain-object module", () => {
