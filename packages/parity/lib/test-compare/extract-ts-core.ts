@@ -426,6 +426,18 @@ function countAssertions(
   return count;
 }
 
+function isChangeFromTo(call: ts.CallExpression): boolean {
+  const options = call.arguments[1];
+  return (
+    options !== undefined &&
+    ts.isObjectLiteralExpression(options) &&
+    options.properties.some(
+      (p) =>
+        p.name !== undefined && ts.isIdentifier(p.name) && ["from", "to"].includes(p.name.text),
+    )
+  );
+}
+
 /**
  * The terminal matcher of an `expect(...).matcher(...)` chain, or `null` when
  * the call isn't such a chain. `expect(x).not.toBeNull()` yields `not:toBeNull`
@@ -561,7 +573,7 @@ function collectAssertionKinds(
       if (name === null) {
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
-          kinds.push(matcher);
+          kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
           values.push(literalToken(n.arguments[0], sourceFile));
         } else if (isReceiverExpect(n)) {
           kinds.push("expect");

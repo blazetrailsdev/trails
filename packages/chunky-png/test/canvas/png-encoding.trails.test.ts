@@ -1,6 +1,6 @@
 import { Zlib } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
-import { Color, Image } from "../../../lib/chunky-png.js";
+import { Color, Image } from "../../lib/chunky-png.js";
 
 const idat = (blob: Uint8Array): Uint8Array => {
   const view = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);

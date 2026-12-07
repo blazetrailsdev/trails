@@ -611,3 +611,25 @@ describe("TS extractor assertion-value collection", () => {
     expect(tsAssertionValues(src)["helpers"]).toEqual(["n:5", "s:hi", "s:member", null]);
   });
 });
+
+describe("TS extractor toChange kinds", () => {
+  it("names toChange with from/to as toChangeFromTo, and every other toChange as toChange", () => {
+    const src = `
+      it("changes", async () => {
+        await expect(fn).toChange(read, { to: 1 });
+        await expect(fn).toChange(read, { from: 0, to: 1 });
+        await expect(fn).toChange(read);
+        await expect(fn).toChange(read, { by: 1 });
+        await expect(fn).not.toChange(read);
+      });
+    `;
+    const info = extractTestsFromSource(src, "packages/mini-magick/test/x.test.ts");
+    expect(info.testCases[0].assertionKinds).toEqual([
+      "toChangeFromTo",
+      "toChangeFromTo",
+      "toChange",
+      "toChange",
+      "not:toChange",
+    ]);
+  });
+});

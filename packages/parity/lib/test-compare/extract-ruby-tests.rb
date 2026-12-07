@@ -2485,7 +2485,9 @@ class TestExtractor
       return ["expect_#{to}_#{name}", recv, nil]
     end
     args = nil
+    from_to = false
     while matcher.is_a?(Array) && RSPEC_MATCHER_CHAIN.include?(matcher[0])
+      from_to = true if %i[call command_call].include?(matcher[0]) && %w[from to].include?(ident_name(matcher[3]))
       args = matcher[0] == :method_add_arg ? matcher[2] : nil
       matcher = matcher[1]
     end
@@ -2494,6 +2496,7 @@ class TestExtractor
     name = ident_name(matcher[1])
     name = "be_nil" if name == "be" && literal_token(positional_args(args)&.first) == "x:nil"
     name = "be_truthy" if name == "be" && matcher[0] == :vcall
+    name = "change_from_to" if name == "change" && from_to
     name ? ["expect_#{to}_#{name}", recv, args] : nil
   end
 

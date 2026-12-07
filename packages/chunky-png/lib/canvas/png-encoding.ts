@@ -22,6 +22,7 @@ declare module "../canvas.js" {
     encodePngImageWithInterlacing: (typeof PNGEncoding)["encodePngImageWithInterlacing"];
     encodePngImagePassToStream: (typeof PNGEncoding)["encodePngImagePassToStream"];
     encodePngPixelsToScanlineMethod: (typeof PNGEncoding)["encodePngPixelsToScanlineMethod"];
+    encodePngStrScanlineNone: (typeof PNGEncoding)["encodePngStrScanlineNone"];
     encodePngStrScanlineSub: (typeof PNGEncoding)["encodePngStrScanlineSub"];
     encodePngStrScanlineUp: (typeof PNGEncoding)["encodePngStrScanlineUp"];
     encodePngStrScanlineAverage: (typeof PNGEncoding)["encodePngStrScanlineAverage"];

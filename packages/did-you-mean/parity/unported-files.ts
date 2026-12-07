@@ -41,4 +41,16 @@ export const DID_YOU_MEAN_UNPORTED_FILES: UnportedFile[] = [
       "`bin/rails test` runner wiring, and the algorithm has no other consumer " +
       "in the call sites we target.",
   },
+  {
+    testFile: "spell_checking/test_variable_name_check.rb",
+    className: "VariableNameCheckTest",
+    tests: [
+      "corrections include local variable name",
+      "corrections include class variable name",
+      "exclude duplicates with same name",
+    ],
+    reason:
+      "Read the raising frame's local variables, class variables, or `eval` against a `binding` " +
+      "(`variable_name_checker.rb:70,75-76`); out of scope by operator ruling on 2026-12-07 (trails#11229).",
+  },
 ];
