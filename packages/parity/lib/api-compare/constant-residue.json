@@ -1836,18 +1836,26 @@
     }
   },
   "useragent": {
-    "rows": 11,
+    "rows": 19,
     "excluded": ["user-agent.ts::UserAgent"],
     "unwalked": [],
     "residue": {
       "browsers.ts::Browsers": "UserAgent::Browsers",
+      "browsers/apple-core-media.ts::AppleCoreMedia": "UserAgent::Browsers::AppleCoreMedia",
       "browsers/base.ts::Base": "UserAgent::Browsers::Base",
       "browsers/chrome.ts::Chrome": "UserAgent::Browsers::Chrome",
       "browsers/edge.ts::Edge": "UserAgent::Browsers::Edge",
       "browsers/gecko.ts::Gecko": "UserAgent::Browsers::Gecko",
       "browsers/internet-explorer.ts::InternetExplorer": "UserAgent::Browsers::InternetExplorer",
+      "browsers/itunes.ts::ITunes": "UserAgent::Browsers::ITunes",
+      "browsers/libavformat.ts::Libavformat": "UserAgent::Browsers::Libavformat",
       "browsers/opera.ts::Opera": "UserAgent::Browsers::Opera",
+      "browsers/playstation.ts::PlayStation": "UserAgent::Browsers::PlayStation",
+      "browsers/podcast-addict.ts::PodcastAddict": "UserAgent::Browsers::PodcastAddict",
+      "browsers/vivaldi.ts::Vivaldi": "UserAgent::Browsers::Vivaldi",
       "browsers/webkit.ts::Webkit": "UserAgent::Browsers::Webkit",
+      "browsers/wechat-browser.ts::WechatBrowser": "UserAgent::Browsers::WechatBrowser",
+      "browsers/windows-media-player.ts::WindowsMediaPlayer": "UserAgent::Browsers::WindowsMediaPlayer",
       "comparable.ts::Comparable": "UserAgent::Comparable",
       "operating-systems.ts::OperatingSystems": "UserAgent::OperatingSystems",
       "version.ts::Version": "UserAgent::Version"

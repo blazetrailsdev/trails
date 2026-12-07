@@ -5,6 +5,14 @@ import { Gecko } from "./browsers/gecko.js";
 import { InternetExplorer } from "./browsers/internet-explorer.js";
 import { Opera } from "./browsers/opera.js";
 import { Webkit } from "./browsers/webkit.js";
+import { WechatBrowser } from "./browsers/wechat-browser.js";
+import { WindowsMediaPlayer } from "./browsers/windows-media-player.js";
+import { ITunes } from "./browsers/itunes.js";
+import { AppleCoreMedia } from "./browsers/apple-core-media.js";
+import { Libavformat } from "./browsers/libavformat.js";
+import { PlayStation } from "./browsers/playstation.js";
+import { PodcastAddict } from "./browsers/podcast-addict.js";
+import { Vivaldi } from "./browsers/vivaldi.js";
 
 export type BrowserClass = { new (array: Base): Base; isExtend(agent: Base): unknown };
 
@@ -19,7 +27,22 @@ export const Browsers = Object.defineProperties(
       I: "weak",
     }),
 
-    ALL: Object.freeze([Edge, InternetExplorer, Opera, Chrome, Webkit, Gecko]),
+    ALL: Object.freeze([
+      Edge,
+      InternetExplorer,
+      Opera,
+      WechatBrowser,
+      Vivaldi,
+      Chrome,
+      ITunes,
+      PlayStation,
+      PodcastAddict,
+      Webkit,
+      Gecko,
+      WindowsMediaPlayer,
+      AppleCoreMedia,
+      Libavformat,
+    ]),
 
     all(): readonly BrowserClass[] {
       return Browsers.ALL;
