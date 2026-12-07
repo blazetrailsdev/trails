@@ -72,8 +72,6 @@
     "parity:promises": "parity promises",
     "parity:promises:ci": "parity promises:ci",
     "parity:promises:tighten": "parity promises:tighten",
-    "parity:modules": "parity modules",
-    "parity:modules:tighten": "parity modules:tighten",
     "parity:import-cycles": "parity import-cycles",
     "parity:ruby-compat:native": "parity ruby-compat:native",
     "parity:ruby-compat:native-forms": "parity ruby-compat:native-forms",
