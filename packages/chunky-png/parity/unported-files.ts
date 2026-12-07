@@ -8,6 +8,9 @@ const DECODES =
   "Builds its fixture or its expectation by decoding a PNG (`Canvas.from_file` / " +
   "`Datastream.from_blob`, spec_helper's `reference_canvas`); PNG decoding is unported.";
 
+const NEEDS_DIMENSION =
+  "Asserts through `ChunkyPNG::Dimension`, which is unported (see `dimension.rb` above).";
+
 const UNPORTED_SOURCE: [string, string][] = [
   ["canvas/data_url_exporting.rb", "canvas/data_url_exporting_spec.rb"],
   ["canvas/data_url_importing.rb", "canvas/data_url_importing_spec.rb"],
@@ -30,19 +33,55 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     testFile,
     reason: NOT_NEEDED,
   })),
-  { package: "chunky-png", testFile: "/datastream_spec.rb", reason: DECODES },
+  ...(
+    [
+      [
+        ".from_io",
+        [
+          "should raise an error when loading a file with a bad signature",
+          "should raise an error if the CRC of a chunk is incorrect",
+          "should raise an error for a stream that is too short",
+          "should read a stream with trailing data without failing",
+        ],
+      ],
+      [
+        "#metadata",
+        [
+          "should load uncompressed tXTt chunks correctly",
+          "should load compressed zTXt chunks correctly",
+          "ignores iTXt chunks",
+        ],
+      ],
+      ["#physical_chunk", ["should read and write pHYs chunks correctly"]],
+      [
+        "#iTXt_chunk",
+        [
+          "should read iTXt chunks correctly",
+          "should handle incorrect UTF-8 encoding in iTXt chunks",
+          "should handle UTF-8 in iTXt compressed chunks correctly",
+          "should handle UTF-8 in iTXt chunks correctly",
+          "should transform non UTF-8 iTXt fields to UTF-8 on write",
+        ],
+      ],
+    ] as [string, string[]][]
+  ).map(([className, tests]) => ({
+    testFile: "datastream_spec.rb",
+    className,
+    tests,
+    reason: DECODES,
+  })),
   { package: "chunky-png", testFile: "/image_spec.rb", reason: DECODES },
   {
     testFile: "canvas_spec.rb",
     className: "#dimension",
     tests: ["should return the dimensions as a Dimension instance"],
-    reason: NOT_NEEDED,
+    reason: NEEDS_DIMENSION,
   },
   {
     testFile: "canvas_spec.rb",
     className: "#area",
     tests: ["should return the dimensions as two-item array"],
-    reason: NOT_NEEDED,
+    reason: NEEDS_DIMENSION,
   },
   {
     testFile: "canvas_spec.rb",
@@ -72,7 +111,7 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     testFile: "canvas_spec.rb",
     className: "#replace_canvas",
     tests: ["should change the dimension of the canvas"],
-    reason: NOT_NEEDED,
+    reason: NEEDS_DIMENSION,
   },
   {
     testFile: "canvas_spec.rb",
@@ -181,10 +220,6 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
       "should encode an image with 256 colors using 8-bit indexed color mode",
       "should use a higher bit depth than necessary if requested",
       "should encode an image with interlacing correctly",
-      "should save an image using the normal routine correctly",
-      "should save an image using the :fast_rgba routine correctly",
-      "should save an image using the :good_compression routine correctly",
-      "should save an image using the :best_compression routine correctly",
       "should save an image with black and white only if requested",
     ],
     reason: DECODES,
@@ -213,9 +248,9 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     ],
     reason: DECODES,
   },
-  ...["#resample_bilinear", "#resample_bilinear!"].map((className) => ({
+  {
     testFile: "canvas/resampling_spec.rb",
-    className,
+    className: "#resample_bilinear",
     tests: [
       "should downscale from 2x2 to 1x1 correctly",
       "should upscale from 2x2 to 4x4 correctly",
@@ -224,9 +259,19 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
       "should downscale the x-axis and upscale the y-axis of the image",
       "should not return itself",
       "should not change the original image's dimensions",
+    ],
+    reason: NOT_NEEDED,
+  },
+  {
+    testFile: "canvas/resampling_spec.rb",
+    className: "#resample_bilinear!",
+    tests: [
+      "should upscale both axis of the image",
+      "should downscale both axis of the image",
+      "should downscale the x-axis and upscale the y-axis of the image",
       "should return itself",
       "should change the original image's dimensions",
     ],
     reason: NOT_NEEDED,
-  })),
+  },
 ];

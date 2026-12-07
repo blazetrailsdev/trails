@@ -151,7 +151,7 @@ describe("VariableNameCheckTest", () => {
     expect(getMessage(error)).toMatch("Did you mean?  ciaCodename");
   });
 
-  // PERMANENT-SKIP: Ruby class variables (`@@does_exist`) have no trails model; a `@@x` ports as a static field, which `Module#class_variables` (`variable_name_checker.rb:75-76`) cannot tell from any other static.
+  // BLOCKED: did-you-mean-class-variable-names
   it.skip("corrections include class variable name", () => {
     const error = captureNameError(() => raiseUndefined("@@doesnt_exist", user));
 
@@ -181,7 +181,11 @@ describe("VariableNameCheckTest", () => {
 
   // PERMANENT-SKIP: the test evals source against the caller's `binding` to define a local and a method of one name; JS has no binding to eval into and no local-variable table to read (`NameError#local_variables`).
   it.skip("exclude duplicates with same name", () => {
-    const error = captureNameError(() => raiseUndefined("zar"));
+    const source = `bar = 1
+def bar;end
+zar
+`;
+    const error = captureNameError(() => raiseUndefined("zar", source));
 
     assertCorrection(["bar"], error.corrections);
   });

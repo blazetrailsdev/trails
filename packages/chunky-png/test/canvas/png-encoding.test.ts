@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { Zlib } from "@blazetrails/ruby-compat";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   COLOR_GRAYSCALE,
   COLOR_INDEXED,
@@ -17,6 +18,67 @@ import {
 } from "../../lib/chunky-png.js";
 
 describe("ChunkyPNG::Canvas::PNGEncoding", () => {
+  describe("determining encoding options", () => {
+    let canvas: Canvas;
+
+    beforeEach(() => {
+      canvas = new Canvas(16, 16);
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) canvas.set(x, y, ((x << 28) | (y << 20) | 0xffff) >>> 0);
+      }
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should save an image using the normal routine correctly", () => {
+      const deflate = vi.spyOn(Zlib.Deflate, "deflate").mockReturnValue(new Uint8Array());
+      canvas.toBlob();
+      expect(deflate).toHaveBeenCalledWith(expect.anything(), Zlib.DEFAULT_COMPRESSION);
+    });
+
+    it("should save an image using the :fast_rgba routine correctly", () => {
+      const none = vi.spyOn(canvas, "encodePngStrScanlineNone");
+      const sub = vi.spyOn(canvas, "encodePngStrScanlineSub");
+      const up = vi.spyOn(canvas, "encodePngStrScanlineUp");
+      const average = vi.spyOn(canvas, "encodePngStrScanlineAverage");
+      const paeth = vi.spyOn(canvas, "encodePngStrScanlinePaeth");
+      const deflate = vi.spyOn(Zlib.Deflate, "deflate").mockReturnValue(new Uint8Array());
+      canvas.toBlob("fastRgba");
+      expect(none).not.toHaveBeenCalled();
+      expect(sub).not.toHaveBeenCalled();
+      expect(up).not.toHaveBeenCalled();
+      expect(average).not.toHaveBeenCalled();
+      expect(paeth).not.toHaveBeenCalled();
+      expect(deflate).toHaveBeenCalledWith(expect.anything(), Zlib.BEST_SPEED);
+    });
+
+    it("should save an image using the :good_compression routine correctly", () => {
+      const none = vi.spyOn(canvas, "encodePngStrScanlineNone");
+      const sub = vi.spyOn(canvas, "encodePngStrScanlineSub");
+      const up = vi.spyOn(canvas, "encodePngStrScanlineUp");
+      const average = vi.spyOn(canvas, "encodePngStrScanlineAverage");
+      const paeth = vi.spyOn(canvas, "encodePngStrScanlinePaeth");
+      const deflate = vi.spyOn(Zlib.Deflate, "deflate").mockReturnValue(new Uint8Array());
+      canvas.toBlob("goodCompression");
+      expect(none).not.toHaveBeenCalled();
+      expect(sub).not.toHaveBeenCalled();
+      expect(up).not.toHaveBeenCalled();
+      expect(average).not.toHaveBeenCalled();
+      expect(paeth).not.toHaveBeenCalled();
+      expect(deflate).toHaveBeenCalledWith(expect.anything(), Zlib.BEST_COMPRESSION);
+    });
+
+    it("should save an image using the :best_compression routine correctly", () => {
+      const paeth = vi.spyOn(canvas, "encodePngStrScanlinePaeth");
+      const deflate = vi.spyOn(Zlib.Deflate, "deflate").mockReturnValue(new Uint8Array());
+      canvas.toBlob("bestCompression");
+      expect(paeth).toHaveBeenCalledTimes(canvas.height);
+      expect(deflate).toHaveBeenCalledWith(expect.anything(), Zlib.BEST_COMPRESSION);
+    });
+  });
+
   describe("different color modes and bit depths", () => {
     let canvas: Canvas;
 

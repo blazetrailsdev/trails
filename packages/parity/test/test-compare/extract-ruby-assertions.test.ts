@@ -770,6 +770,13 @@ describe("Ruby extractor mocha expectation collection", () => {
             expect(file).not_to be_identical
           end
 
+          it "changes" do
+            expect { a.b = 1 }.to change { a.c }.from(0).to(1)
+            expect { a.b = 1 }.to change { a.c }.to(1)
+            expect { a.b = 1 }.to change { a.c }
+            expect { a.b = 1 }.to change { a.c }.by(1)
+          end
+
           it "stays a bare expect" do
             mock.expect(:call, nil)
           end
@@ -787,6 +794,12 @@ describe("Ruby extractor mocha expectation collection", () => {
       "expect_not_to_be_truthy",
       "expect_to_be",
       "expect_to_eq",
+    ]);
+    expect(k["changes"]).toEqual([
+      "expect_to_change_from_to",
+      "expect_to_change_from_to",
+      "expect_to_change",
+      "expect_to_change",
     ]);
     expect(k["blocks"]).toEqual(["expect_to_raise_error", "expect_not_to_raise_error"]);
     expect(k["operators"]).toEqual(["expect_to_be_>", "expect_to_be_kind_of"]);
