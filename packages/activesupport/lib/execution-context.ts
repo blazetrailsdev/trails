@@ -104,9 +104,7 @@ export const ExecutionContext = {
   },
 
   clear(): void {
-    /** @perf 40% — PERMANENT */
-    const contextStore = store();
-    for (const key of contextStore.keys()) contextStore.delete(key);
+    store().clear();
   },
 };
 

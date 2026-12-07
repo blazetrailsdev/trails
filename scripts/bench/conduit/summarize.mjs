@@ -19,6 +19,19 @@ const major = gc
   .filter(([, , kind]) => kind === 4 || kind === "major")
   .map(([, d]) => d)
   .sort((a, b) => a - b);
+// Old-space growth per scavenge: the rise in used heap after each scavenge
+// (gcType 1) over the previous one, per serving process.
+const growth = [];
+for (const f of (await readdir(`${out}/prof`)).filter((f) => f.startsWith("gcprof-"))) {
+  const { statistics } = JSON.parse(await readFile(`${out}/prof/${f}`, "utf8"));
+  let prev = null;
+  for (const s of statistics) {
+    if (s.gcType !== "Scavenge") continue;
+    const used = s.afterGC.heapStatistics.usedHeapSize;
+    if (prev !== null) growth.push(used - prev);
+    prev = used;
+  }
+}
 const gcMs = gc.reduce((s, [, d]) => s + d, 0);
 
 const rollup = await readFile(`${out}/smaps_rollup`, "utf8").catch(() => "");
@@ -57,6 +70,8 @@ console.log(
     rss_anon_bytes: kb("Anonymous"),
     rss_file_bytes:
       kb("Rss") !== null && kb("Anonymous") !== null ? kb("Rss") - kb("Anonymous") : null,
+    heap_growth_per_scavenge_bytes:
+      growth.length > 0 ? Math.round(growth.reduce((a, b) => a + b, 0) / growth.length) : null,
     alloc_bytes_per_req: allocBytes !== null && reqs > 0 ? Math.round(allocBytes / reqs) : null,
     wall_ms: Number(wallMs),
     gc_count: gcFiles.length ? gc.length : null,
