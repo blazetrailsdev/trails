@@ -20,7 +20,7 @@ function field(label: string, hint: string, input: HTMLInputElement): HTMLLabelE
   return el;
 }
 
-const BROWSERLESS = new Set(["benchmark", "devcontainer"]);
+const BROWSERLESS = new Set(["benchmark"]);
 const LAST_KEY = "trails-browser:last-generator";
 
 function words(value: string): string[] {
@@ -124,11 +124,14 @@ export function installGenerate(
 
   const shown = () => {
     const query = search.value.trim().toLowerCase();
-    return all.filter(
-      (g) =>
-        !BROWSERLESS.has(g.name) &&
-        (g.name.includes(query) || g.description.toLowerCase().includes(query)),
-    );
+    return all
+      .filter(
+        (g) =>
+          !BROWSERLESS.has(g.name) &&
+          (g.name.includes(query) || g.description.toLowerCase().includes(query)),
+      )
+      .map((g) => (g.hidden ? { ...g, group: "hidden" } : g))
+      .sort((a, b) => Number(a.group === "hidden") - Number(b.group === "hidden"));
   };
   const opened = new Set<string>();
 

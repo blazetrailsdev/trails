@@ -31,4 +31,10 @@ it("describes the job, mailer and model generators from their USAGE files", asyn
   expect(await JobGenerator.desc()).toMatch(/^Description:\n {4}Generates a new job\./);
   expect(await MailerGenerator.desc()).toMatch(/^Description:\n {4}Generates a new mailer/);
   expect(await ModelGenerator.desc()).toMatch(/^Description:\n {4}Generates a new model\./);
+  const { ResourceGenerator } =
+    await import("../../lib/generators/trails/resource/resource-generator.js");
+  const { ScaffoldGenerator } =
+    await import("../../lib/generators/trails/scaffold/scaffold-generator.js");
+  expect(await ResourceGenerator.desc()).toMatch(/^Description:\n {4}Generates a new resource/);
+  expect(await ScaffoldGenerator.desc()).toMatch(/^Description:\n {4}Scaffolds an entire resource/);
 });

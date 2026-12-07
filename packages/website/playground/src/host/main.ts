@@ -367,7 +367,7 @@ function open(path: string): void {
 function saveHash(): void {
   const hash = new URLSearchParams({ app: example });
   if (current) hash.set("file", current);
-  const path = previewLocation();
+  const path = previewLocation() ?? urlInput.value;
   if (path) hash.set("path", path);
   window.history.replaceState(window.history.state, "", `#${hash}`);
 }
@@ -383,13 +383,21 @@ const phoneFile = $<HTMLSelectElement>("phone-file");
 function showPhoneSource(): void {
   if (wide.matches) return;
   const paths = Object.keys(files).sort();
-  if (phoneFile.options.length !== paths.length) {
+  if ([...phoneFile.options].map((o) => o.value).join("\n") !== paths.join("\n")) {
     phoneFile.replaceChildren(...paths.map((path) => new Option(path, path)));
   }
   phoneFile.value = current;
   $("phone-source").textContent = files[current] ?? "";
 }
 phoneFile.addEventListener("change", () => open(phoneFile.value));
+addEventListener("hashchange", () => {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if ((hash.get("app") ?? example) !== example) return location.reload();
+  const file = hash.get("file");
+  if (file && file !== current) openAt(file, Number(hash.get("line")) || 1);
+  const path = hash.get("path");
+  if (path && path !== previewLocation()) navigate(path);
+});
 
 /** Sends edits, creates, renames and deletes to the runtime, which writes them into the image. */
 function write(changes: Record<string, string | null>): void {
@@ -487,6 +495,7 @@ function onWiden(): void {
   if (wide.matches && !typeChecking) checkTypes();
 }
 wide.addEventListener("change", onWiden);
+wide.addEventListener("change", showPhoneSource);
 
 function className(path: string): string {
   const base = path.split("/").at(-1)!.replace(/\.ts$/, "").replace(/^\d+_/, "");
@@ -612,6 +621,7 @@ function addedRoute(before: string, after: string | null | undefined): string | 
   const had = new Set(before.split("\n"));
   const scopes: { indent: number; name: string }[] = [];
   for (const line of after.split("\n")) {
+    if (!line.trim()) continue;
     const indent = line.search(/\S/);
     while (scopes.length && scopes.at(-1)!.indent >= indent) scopes.pop();
     const call = /this\.(namespace|resources?|get)\("([^"]+)"/.exec(line);
@@ -736,6 +746,13 @@ function keepInApp(doc: Document): void {
   doc.addEventListener(
     "click",
     (e) => {
+      const source = (e.target as Element).closest?.<HTMLElement>("a[data-source]");
+      if (source) {
+        e.preventDefault();
+        const [, path, line] = /^(.+):(\d+)$/.exec(source.dataset.source!)!;
+        openAt(path, Number(line));
+        return;
+      }
       const link = (e.target as Element).closest?.("a[href]");
       const href = link?.getAttribute("href") ?? null;
       if (outsideApp(href)) link!.setAttribute("href", `${previewPath}${href}`);
@@ -748,6 +765,10 @@ function keepInApp(doc: Document): void {
       const form = e.target as HTMLFormElement;
       const action = form.getAttribute("action");
       if (outsideApp(action)) form.setAttribute("action", `${previewPath}${action}`);
+      const submitter = e.submitter;
+      const formaction = submitter?.getAttribute("formaction") ?? null;
+      if (outsideApp(formaction))
+        submitter!.setAttribute("formaction", `${previewPath}${formaction}`);
     },
     true,
   );
