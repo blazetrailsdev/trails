@@ -1,0 +1,187 @@
+import { ArgumentError } from "@blazetrails/ruby-compat";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Canvas, ChunkyPNG, Color, OutOfBounds } from "../lib/chunky-png.js";
+
+describe("ChunkyPNG::Canvas", () => {
+  let subject: Canvas;
+
+  beforeEach(() => {
+    subject = new Canvas(1, 1, Color.WHITE);
+  });
+
+  describe("#initialize", () => {
+    it("should accept a single color value as background color", () => {
+      const canvas = new Canvas(2, 2, "red @ 0.8");
+      expect(canvas.get(1, 0)).toEqual(Color.parse("red @ 0.8"));
+    });
+
+    it("should raise an error if the color value is not understood", () => {
+      expect(() => new Canvas(2, 2, "nonsense")).toThrow(ArgumentError);
+    });
+
+    it("should accept an array as initial pixel values", () => {
+      const canvas = new Canvas(2, 2, [1, 2, 3, 4]);
+      expect(canvas.get(0, 0)).toEqual(1);
+      expect(canvas.get(1, 0)).toEqual(2);
+      expect(canvas.get(0, 1)).toEqual(3);
+      expect(canvas.get(1, 1)).toEqual(4);
+    });
+
+    it("should raise an ArgumentError if the initial array does not have the correct number of elements", () => {
+      expect(() => new Canvas(2, 2, [1, 2, 3])).toThrow(ArgumentError);
+      expect(() => new Canvas(2, 2, [1, 2, 3, 4, 5])).toThrow(ArgumentError);
+    });
+
+    it("should use a transparent background by default", () => {
+      const canvas = new Canvas(1, 1);
+      expect(canvas.get(0, 0)).toEqual(Color.TRANSPARENT);
+    });
+  });
+
+  describe("#include?", () => {
+    it("should return true if the coordinates are within bounds, false otherwise", () => {
+      expect(subject.isIncludeXy(0, 0)).toEqual(true);
+      expect(subject.isIncludeXy(-1, 0)).toEqual(false);
+      expect(subject.isIncludeXy(1, 0)).toEqual(false);
+      expect(subject.isIncludeXy(0, -1)).toEqual(false);
+      expect(subject.isIncludeXy(0, 1)).toEqual(false);
+      expect(subject.isIncludeXy(-1, -1)).toEqual(false);
+      expect(subject.isIncludeXy(-1, 1)).toEqual(false);
+      expect(subject.isIncludeXy(1, -1)).toEqual(false);
+      expect(subject.isIncludeXy(1, 1)).toEqual(false);
+    });
+  });
+
+  describe("#include_x?", () => {
+    it("should return true if the x-coordinate is within bounds, false otherwise", () => {
+      expect(subject.isIncludeX(0)).toEqual(true);
+      expect(subject.isIncludeX(-1)).toEqual(false);
+      expect(subject.isIncludeX(1)).toEqual(false);
+    });
+  });
+
+  describe("#include_y?", () => {
+    it("should return true if the y-coordinate is within bounds, false otherwise", () => {
+      expect(subject.isIncludeY(0)).toEqual(true);
+      expect(subject.isIncludeY(-1)).toEqual(false);
+      expect(subject.isIncludeY(1)).toEqual(false);
+    });
+  });
+
+  describe("#assert_xy!", () => {
+    it("should not raise an exception if the coordinates are within bounds", () => {
+      const includeXy = vi.spyOn(subject, "isIncludeXy").mockReturnValue(true);
+      expect(() => subject.assertXyBang(0, 0)).not.toThrow();
+      expect(includeXy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it("should raise an exception if the coordinates are out of bounds bounds", () => {
+      const includeXy = vi.spyOn(subject, "isIncludeXy").mockReturnValue(false);
+      expect(() => subject.assertXyBang(0, -1)).toThrow(OutOfBounds);
+      expect(includeXy).toHaveBeenCalledWith(0, -1);
+    });
+  });
+
+  describe("#assert_x!", () => {
+    it("should not raise an exception if the x-coordinate is within bounds", () => {
+      const includeX = vi.spyOn(subject, "isIncludeX").mockReturnValue(true);
+      expect(() => subject.assertXBang(0)).not.toThrow();
+      expect(includeX).toHaveBeenCalledWith(0);
+    });
+
+    it("should raise an exception if the x-coordinate is out of bounds bounds", () => {
+      const includeY = vi.spyOn(subject, "isIncludeY").mockReturnValue(false);
+      expect(() => subject.assertYBang(-1)).toThrow(OutOfBounds);
+      expect(includeY).toHaveBeenCalledWith(-1);
+    });
+  });
+
+  describe("#[]", () => {
+    it("should return the pixel value if the coordinates are within bounds", () => {
+      expect(subject.get(0, 0)).toEqual(Color.WHITE);
+    });
+
+    it("should assert the coordinates to be within bounds", () => {
+      const assertXy = vi.spyOn(subject, "assertXyBang");
+      subject.get(0, 0);
+      expect(assertXy).toHaveBeenCalledWith(0, 0);
+    });
+  });
+
+  describe("#get_pixel", () => {
+    it("should return the pixel value if the coordinates are within bounds", () => {
+      expect(subject.getPixel(0, 0)).toEqual(Color.WHITE);
+    });
+
+    it("should not assert nor check the coordinates", () => {
+      const assertXy = vi.spyOn(subject, "assertXyBang");
+      const includeXy = vi.spyOn(subject, "isIncludeXy");
+      subject.getPixel(0, 0);
+      expect(assertXy).not.toHaveBeenCalled();
+      expect(includeXy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("#[]=", () => {
+    it("should change the pixel's color value", () => {
+      const from = subject.get(0, 0);
+      subject.set(0, 0, Color.BLACK);
+      expect([from, subject.get(0, 0)]).toEqual([Color.WHITE, Color.BLACK]);
+    });
+
+    it("should assert the bounds of the image", () => {
+      const assertXy = vi.spyOn(subject, "assertXyBang");
+      subject.set(0, 0, Color.BLACK);
+      expect(assertXy).toHaveBeenCalledWith(0, 0);
+    });
+  });
+
+  describe("set_pixel", () => {
+    it("should change the pixel's color value", () => {
+      const from = subject.get(0, 0);
+      subject.setPixel(0, 0, Color.BLACK);
+      expect([from, subject.get(0, 0)]).toEqual([Color.WHITE, Color.BLACK]);
+    });
+
+    it("should not assert or check the bounds of the image", () => {
+      const assertXy = vi.spyOn(subject, "assertXyBang");
+      const includeXy = vi.spyOn(subject, "isIncludeXy");
+      subject.setPixel(0, 0, Color.BLACK);
+      expect(assertXy).not.toHaveBeenCalled();
+      expect(includeXy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("#set_pixel_if_within_bounds", () => {
+    it("should change the pixel's color value", () => {
+      const from = subject.get(0, 0);
+      subject.setPixelIfWithinBounds(0, 0, Color.BLACK);
+      expect([from, subject.get(0, 0)]).toEqual([Color.WHITE, Color.BLACK]);
+    });
+
+    it("should not assert, but only check the coordinates", () => {
+      const assertXy = vi.spyOn(subject, "assertXyBang");
+      const includeXy = vi.spyOn(subject, "isIncludeXy");
+      subject.setPixelIfWithinBounds(0, 0, Color.BLACK);
+      expect(assertXy).not.toHaveBeenCalled();
+      expect(includeXy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it("should do nothing if the coordinates are out of bounds", () => {
+      expect(subject.setPixelIfWithinBounds(-1, 1, Color.BLACK)).toBeNull();
+      expect(subject.get(0, 0)).toEqual(Color.WHITE);
+    });
+  });
+
+  describe("#replace_canvas", () => {
+    it("should change the pixel array", () => {
+      const from = subject.pixels;
+      subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
+      expect([from, subject.pixels]).toEqual([[ChunkyPNG.Color("white")], [1, 2, 3, 4]]);
+    });
+
+    it("should return itself", () => {
+      expect(subject.replaceCanvasBang(2, 2, [1, 2, 3, 4])).toBe(subject);
+    });
+  });
+});
