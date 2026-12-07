@@ -1,11 +1,15 @@
-<lexxy-prompt-item search="<%= `${person.name} ${person.initials()}` %>" sgid="<%= person.attachableSgid %>">
+<lexxy-prompt-item search="<%= `${person.name} ${person.initials()}` %>" sgid="<%= person.attachableSgid() %>">
+  <% const avatarId = 1 + Math.floor(Math.random() * 5) %>
+  <% const userAvatar = assetPath(`user-${avatarId}.jpg`) %>
   <template type="menu">
     <span class="person person--prompt-item">
+      <img src="<%= userAvatar %>" class="person--avatar" alt="">
       <span class="person--name"><%= person.name %></span>
     </span>
   </template>
   <template type="editor">
   <span class="person person--inline">
+    <img src="<%= userAvatar %>" class="person--avatar" alt="">
     <span class="person--name"><%= person.name %></span>
   </span>
   </template>

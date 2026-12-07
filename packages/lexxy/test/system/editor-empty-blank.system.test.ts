@@ -23,7 +23,7 @@ describe("EditorValueMethodsTest", () => {
   beforeEach(async () => {
     t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
     page = await t.page();
-    await page.goto(t.url(`posts/${(await fx.posts("empty")).id}/edit`));
+    await page.goto(t.methodMissing("editPostUrl", await fx.posts("empty")) as string);
   });
 
   afterEach(async () => {
