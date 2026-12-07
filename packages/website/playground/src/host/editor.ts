@@ -116,11 +116,7 @@ export class Editor {
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
       tabSize: 2,
-      // An auto-closed `}` sits on the line after Enter, where typing the
-      // closing brace no longer overtypes it, and leaves one too many.
       autoClosingBrackets: "never",
-      // Enter while typing ends the line; a word suggestion open at that
-      // moment would otherwise be accepted in its place. Tab still accepts.
       acceptSuggestionOnEnter: "off",
       ariaLabel: "File contents. Press Escape, then Tab, to leave the editor.",
     });

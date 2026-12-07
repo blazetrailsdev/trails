@@ -95,9 +95,6 @@ export function installGenerate(
       input.dataset.arg = arg.name;
       input.required = arg.required;
       input.spellcheck = false;
-      // The Thor banner (`field[:type][:index] field[:type][:index]`) reads as
-      // noise in a form; the label names the argument and the placeholder shows
-      // what to type.
       if (arg.name === "attributes") {
         input.placeholder = "title:string body:text published:boolean";
         return field("attributes", arg.description, input);
