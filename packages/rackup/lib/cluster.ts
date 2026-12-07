@@ -256,6 +256,7 @@ export class Cluster {
         if (this.stopping) return;
         for (const thread of this.#background.splice(0)) thread.kill();
         await this.events.fireBeforeRestart();
+        if (this.stopping) return;
         await this.events.fireAfterStopped();
         this.events = new Events();
         const configFiles = this.options.configFiles ?? [];

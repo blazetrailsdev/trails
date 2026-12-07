@@ -247,4 +247,24 @@ describe("Cluster", () => {
     await cluster.stop();
     await running;
   }, 30000);
+
+  it("abandons a restart stopped during the before_restart hooks", async () => {
+    let booted = 0;
+    class StopsOnRestart extends Plugin {
+      override start(launcher: Launcher): void {
+        launcher.events.afterBooted(() => (booted += 1));
+        launcher.events.beforeRestart(() => cluster.stop());
+      }
+    }
+    Plugin.create("stops_on_restart", StopsOnRestart);
+    setEnv("PORT", String(await freePort()));
+    const cluster = new Cluster(entry, { workers: 1, plugins: ["stops_on_restart"] });
+    const running = cluster.run();
+    await until(() => booted === 1);
+
+    await cluster.restart();
+    await running;
+    expect(cluster.workers).toHaveLength(0);
+    expect(booted).toEqual(1);
+  }, 30000);
 });
