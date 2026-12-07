@@ -74,7 +74,6 @@ export class TestParser {
   /** @internal */
   private static beginsToEnds: Record<string, Record<number, number>> = {};
 
-  /** @missingRailsCall parse — PERMANENT */
   static definitionFor(method: Pick<Method, "sourceLocation">): [string, Range<number>] | null {
     const [filepath, startLine] = method.sourceLocation()!;
     this.beginsToEnds[filepath] ??= this.ranges(filepath);
