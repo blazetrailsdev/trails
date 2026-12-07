@@ -291,7 +291,6 @@ function setStatus(text: string): void {
     text === "Running" ? "ok" : /failed|could not/i.test(text) ? "error" : "busy";
 }
 
-/** Points the console's example line at the app's first model. */
 function renderConsoleHint(): void {
   const model = Object.keys(files)
     .sort()
