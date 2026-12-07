@@ -54,6 +54,7 @@ import {
   type Included,
   type Extended,
   rbModInstanceMethod,
+  rbDefineAllocFunc,
 } from "../lib/include.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
@@ -1421,6 +1422,37 @@ describe("rbObjClone", () => {
     const clone = rbObjClone(proxy);
     expect(Object.getOwnPropertyDescriptor(clone, "ivar")?.value).toBe(1);
     expect(clone).toBeInstanceOf(Host);
+  });
+
+  it("does not invoke a prototype setter for a copied key on a class with an allocator", () => {
+    let calls = 0;
+    class Host {
+      set ivar(_v: unknown) {
+        calls++;
+      }
+    }
+    rbDefineAllocFunc(Host, (klass) => Object.create(klass.prototype));
+    const obj: { ivar: unknown } = Object.defineProperty(new Host(), "ivar", {
+      value: 1,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    const clone = rbObjClone(obj);
+    expect(calls).toBe(0);
+    expect(Object.getOwnPropertyDescriptor(clone, "ivar")?.value).toBe(1);
+  });
+
+  it("copies an own setter-only accessor as it is on a class with an allocator", () => {
+    class Host {}
+    rbDefineAllocFunc(Host, (klass) => Object.create(klass.prototype));
+    const obj = Object.defineProperty(new Host(), "acc", {
+      set: () => {},
+      enumerable: true,
+      configurable: true,
+    });
+    const clone = rbObjClone(obj);
+    expect(Object.getOwnPropertyDescriptor(clone, "acc")?.set).toBeTypeOf("function");
   });
 
   it("does not invoke a prototype setter for a copied key", () => {

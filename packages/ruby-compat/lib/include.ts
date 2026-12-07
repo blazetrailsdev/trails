@@ -1713,7 +1713,7 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 2.7x — PERMANENT */
+/** @perf 2.8x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
@@ -1725,7 +1725,7 @@ function _plainDataClone(obj: object): object | null {
   const proto = Object.getPrototypeOf(obj) as object | null;
   if (
     rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
-    Object.prototype.toString.call(obj) === "[object Object]"
+    !(obj instanceof Date || obj instanceof Map || obj instanceof Set || ArrayBuffer.isView(obj))
   ) {
     const copy = { ...obj };
     const values = Object.values(copy);
