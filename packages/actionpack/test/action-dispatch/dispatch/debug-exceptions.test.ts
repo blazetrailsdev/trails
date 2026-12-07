@@ -640,7 +640,7 @@ describe("DebugExceptionsTest", () => {
 
     assertEqual(["  \n", "RuntimeError (puke!):\n", "  \n"], lines.splice(0, 3));
     for (const line of lines) {
-      assertMatch(/^at .+\n$/, line);
+      assertMatch(/:\d+:in /, line);
     }
   });
 
@@ -810,7 +810,9 @@ describe("DebugExceptionsTest", () => {
     // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors debug_exceptions_test.rb:656
     if (RUBY_VERSION >= "3.4") {
       assertMatch(
-        new RegExp(["^.*raiseNestedExceptionsThird .*", ".*raiseNestedExceptions .*"].join("\n")),
+        new RegExp(
+          ["^.*in `raiseNestedExceptionsThird'", ".*in `raiseNestedExceptions'"].join("\n"),
+        ),
         paragraphs[2],
       );
 
@@ -819,9 +821,9 @@ describe("DebugExceptionsTest", () => {
       assertMatch(
         new RegExp(
           [
-            "^.*raiseNestedExceptionsSecond .*",
-            ".*raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptions .*",
+            "^.*in `raiseNestedExceptionsSecond'",
+            ".*in `raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptions'",
           ].join("\n"),
         ),
         paragraphs[4],
@@ -832,10 +834,10 @@ describe("DebugExceptionsTest", () => {
       assertMatch(
         new RegExp(
           [
-            "^.*raiseNestedExceptionsFirst .*",
-            ".*raiseNestedExceptionsSecond .*",
-            ".*raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptions .*",
+            "^.*in `raiseNestedExceptionsFirst'",
+            ".*in `raiseNestedExceptionsSecond'",
+            ".*in `raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptions'",
           ].join("\n"),
         ),
         paragraphs[6],
@@ -844,9 +846,9 @@ describe("DebugExceptionsTest", () => {
       assertMatch(
         new RegExp(
           [
-            "^.*rescue in raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptions .*",
+            "^.*in `rescue in raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptions'",
           ].join("\n"),
         ),
         paragraphs[2],
@@ -857,10 +859,10 @@ describe("DebugExceptionsTest", () => {
       assertMatch(
         new RegExp(
           [
-            "^.*rescue in raiseNestedExceptionsSecond .*",
-            ".*raiseNestedExceptionsSecond .*",
-            ".*raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptions .*",
+            "^.*in `rescue in raiseNestedExceptionsSecond'",
+            ".*in `raiseNestedExceptionsSecond'",
+            ".*in `raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptions'",
           ].join("\n"),
         ),
         paragraphs[4],
@@ -871,10 +873,10 @@ describe("DebugExceptionsTest", () => {
       assertMatch(
         new RegExp(
           [
-            "^.*raiseNestedExceptionsFirst .*",
-            ".*raiseNestedExceptionsSecond .*",
-            ".*raiseNestedExceptionsThird .*",
-            ".*raiseNestedExceptions .*",
+            "^.*in `raiseNestedExceptionsFirst'",
+            ".*in `raiseNestedExceptionsSecond'",
+            ".*in `raiseNestedExceptionsThird'",
+            ".*in `raiseNestedExceptions'",
           ].join("\n"),
         ),
         paragraphs[6],

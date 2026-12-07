@@ -15,7 +15,7 @@ import { Trails } from "../trails.js";
  * @inventedArm resolveTsThenJs — PERMANENT
  */
 export function setApplicationDirectoryBang(): void {
-  if (!File.isExist(resolveTsThenJs(File.expandPath("config.ts"))))
+  if (!File.isExist(File.expandPath(resolveTsThenJs("config.ts"))))
     Dir.chdir(File.expandPath("../..", APP_PATH));
 }
 

@@ -15,7 +15,7 @@ describe("TestBacktraceSuppression", () => {
   });
 
   it("system dir suppressed", () => {
-    const paths = ["at Module.load (node:internal/modules/cjs/loader:12:3)"];
+    const paths = ["node:internal/modules/cjs/loader:12:in `load'"];
 
     expect(Backtrace.collapse(paths)).toEqual([]);
   });
@@ -31,7 +31,7 @@ describe("TestBacktraceSuppression", () => {
   });
 
   it("ruby array each suppressed", () => {
-    const paths = ["at Array.forEach (<anonymous>)"];
+    const paths = ["<anonymous>:in `forEach'"];
 
     expect(Backtrace.collapse(paths)).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe("TestRakeBacktrace", () => {
     expect(lines.find((ln) => pattern.test(ln))).toMatch(pattern);
   }
   function rakefileFrame(line: number): RegExp {
-    return new RegExp(`^at .*${regexpEscape(Dir.pwd())}/Rakefile\\.ts\\?\\d+:${line}:`, "i");
+    return new RegExp(`^${regexpEscape(Dir.pwd())}/Rakefile\\.ts:${line}:in `, "i");
   }
 
   it("single collapse", async () => {

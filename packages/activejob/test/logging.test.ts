@@ -379,7 +379,7 @@ describe("LoggingTest", () => {
           t.logger.messages,
         );
         assertMatch(
-          /Error performing RescueJob \(Job ID: .*?\) from .*? in .*ms: RescueJob::OtherError \(Bad hair\):\n.*\bRescueJob\.perform .*\brescue-job\.ts:\d+/,
+          /Error performing RescueJob \(Job ID: .*?\) from .*? in .*ms: RescueJob::OtherError \(Bad hair\):\n.*\brescue-job\.ts:\d+:in .*perform'/,
           t.logger.messages,
         );
       }
@@ -392,7 +392,7 @@ describe("LoggingTest", () => {
       /Performing RescueJob \(Job ID: .*?\) from .*? with arguments:.*david/,
     );
     expect(t.logger.messages).not.toMatch(
-      /Error performing RescueJob \(Job ID: .*?\) from .*? in .*ms: ArgumentError \(Hair too good\):\n.*\bRescueJob\.perform .*\brescue-job\.ts:\d+/,
+      /Error performing RescueJob \(Job ID: .*?\) from .*? in .*ms: ArgumentError \(Hair too good\):\n.*\brescue-job\.ts:\d+:in .*perform'/,
     );
   });
 
