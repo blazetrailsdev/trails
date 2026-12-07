@@ -526,12 +526,16 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
           def m(x, **opts)
             foo(opts.merge!(a), x.class.dup, [1].flatten, x.find_all, merge!(b))
             x.dup.bar
+            baz(&x.dup)
           end
         end
       `,
       },
       "callArgs",
-    ) as unknown as Record<string, { name: string; args: string[]; recv?: string }[]>;
+    ) as unknown as Record<
+      string,
+      { name: string; args: string[]; recv?: string; flags: string[] }[]
+    >;
     expect(args["Foo#m"]?.[0].args).toEqual([
       "call:merge!~hash",
       "call:dup~class",
@@ -542,6 +546,9 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(args["Foo#m"]?.find((callSite) => callSite.name === "bar")).toMatchObject({
       recv: "call:dup",
     });
+    expect(args["Foo#m"]?.find((callSite) => callSite.name === "baz")?.flags).toContain(
+      "blockarg=call:dup",
+    );
   });
 
   it("marks a send to a dynamically named setter", () => {

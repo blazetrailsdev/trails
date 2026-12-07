@@ -5405,7 +5405,7 @@ class ApiExtractor
         # What was block-passed, so call-args.ts#tsBlockArgIndex can find it in
         # the TS list the port forwards it through. Described against a scratch
         # flag list: the block itself must not flag the call.
-        flags << "blockarg=#{describe_arg(node[2], [])}"
+        flags << "blockarg=#{describe_arg(node[2], []).sub(/~[a-z]+\z/, "")}"
       end
       describe_args(node[1], flags)
     when :args_add_star
