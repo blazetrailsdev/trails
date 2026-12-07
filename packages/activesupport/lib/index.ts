@@ -34,6 +34,7 @@ import { ActiveSupport } from "./active-support.js";
 Object.defineProperties(
   ActiveSupport,
   Object.getOwnPropertyDescriptors({
+    /** @noRailsEquivalent PERMANENT */
     get fsAdapter(): string | null {
       return fsAdapterConfig.adapter;
     },
@@ -41,6 +42,7 @@ Object.defineProperties(
       fsAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get cryptoAdapter(): string | null {
       return cryptoAdapterConfig.adapter;
     },
@@ -48,6 +50,7 @@ Object.defineProperties(
       cryptoAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get asyncContextAdapter(): string | null {
       return asyncContextAdapterConfig.adapter;
     },
@@ -55,6 +58,7 @@ Object.defineProperties(
       asyncContextAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get childProcessAdapter(): string | null {
       return childProcessAdapterConfig.adapter;
     },
@@ -62,6 +66,7 @@ Object.defineProperties(
       childProcessAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get httpAdapter(): string | null {
       return httpAdapterConfig.adapter;
     },
@@ -69,6 +74,7 @@ Object.defineProperties(
       httpAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get osAdapter(): string | null {
       return osAdapterConfig.adapter;
     },
@@ -76,6 +82,7 @@ Object.defineProperties(
       osAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get zlibAdapter(): string | null {
       return zlibAdapterConfig.adapter;
     },
@@ -83,6 +90,7 @@ Object.defineProperties(
       zlibAdapterConfig.adapter = name;
     },
 
+    /** @noRailsEquivalent PERMANENT */
     get processAdapter(): string | null {
       return processAdapterConfig.adapter;
     },

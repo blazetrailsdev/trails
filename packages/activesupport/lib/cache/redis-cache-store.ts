@@ -1,5 +1,6 @@
 import "../constants.redis-cache-store.generated.js";
 import { createPool, type Pool } from "generic-pool";
+import { TimeoutError } from "generic-pool/lib/errors.js";
 import { Redis, ReplyError, type ChainableCommander, type RedisOptions } from "ioredis";
 import { MaxRetriesPerRequestError } from "ioredis/built/errors/index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -51,16 +52,8 @@ export const DEFAULT_ERROR_HANDLER: ErrorHandler = ({ method, returning, excepti
 
 const SCAN_BATCH_SIZE = 1000;
 
-const CONNECTION_ERROR_CODES = [
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ETIMEDOUT",
-  "EPIPE",
-  "ENOTFOUND",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "EAI_AGAIN",
-];
+/** @noRailsEquivalent PERMANENT */
+class BaseError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
 function _parseInfo(info: string): Record<string, string> {
@@ -74,8 +67,20 @@ function _parseInfo(info: string): Record<string, string> {
 
 /** @noRailsEquivalent PERMANENT */
 async function _then<T>(redis: RedisClient, block: (c: Redis) => T | Promise<T>): Promise<T> {
-  if (redis instanceof Redis) return await block(redis);
-  return await redis.use(block);
+  try {
+    if (redis instanceof Redis) return await block(redis);
+    return await redis.use(block);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.constructor === Error ||
+        error instanceof AggregateError ||
+        error instanceof TimeoutError)
+    ) {
+      throw new BaseError(error.message, { cause: error });
+    }
+    throw error;
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
@@ -521,10 +526,7 @@ export class RedisCacheStore extends Store implements CacheStore {
       if (
         error instanceof ReplyError ||
         error instanceof MaxRetriesPerRequestError ||
-        (error instanceof Error &&
-          (error.name === "TimeoutError" ||
-            CONNECTION_ERROR_CODES.includes((error as { code?: unknown }).code as string) ||
-            error.message === "Connection is closed."))
+        error instanceof BaseError
       ) {
         this._errorHandler?.({ method, exception: error, returning });
         return returning;
