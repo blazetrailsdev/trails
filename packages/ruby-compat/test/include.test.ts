@@ -3057,3 +3057,38 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
   });
 });
+
+describe("prepend() into a reopenable class module", () => {
+  class Helper {
+    static readonly [classModule] = true;
+    greet(): string {
+      return "helper";
+    }
+  }
+  Object.defineProperty(Helper, reopenable, { value: true });
+
+  it("reaches an includer that copied the module before the prepend", () => {
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    class View {}
+    include(View, Helper);
+    include(Own, Helper);
+    class Override {
+      static readonly [classModule] = true;
+      greet(this: object): string {
+        return `override ${rbCallSuper(this, Override.prototype.greet) as string}`;
+      }
+      wave(): string {
+        return "wave";
+      }
+    }
+    prepend(Helper, Override);
+    const view = new View() as unknown as { greet(): string; wave(): string };
+    expect(view.wave()).toBe("wave");
+    expect(view.greet()).toBe("override helper");
+    expect(new Own().greet()).toBe("own");
+  });
+});
