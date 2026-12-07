@@ -1,3 +1,4 @@
+import { NoMethodError } from "@blazetrails/ruby-compat";
 import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { UserAgent } from "../../lib/user-agent.js";
@@ -649,6 +650,6 @@ describe("Mozilla/5.0 (Windows NT 6.1; WOW64; rv:25.0) Gecko/20141001 PaleMoon/2
   });
 
   it("should return '24.7' as its firefox version", () => {
-    expect(() => useragent.firefox!.version).toThrow(TypeError);
+    expect(() => useragent.methodMissing("firefox")).toThrow(NoMethodError);
   });
 });

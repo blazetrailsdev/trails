@@ -27,7 +27,7 @@ import {
 } from "./object.js";
 import { kDateP, rbEqual } from "./rb-equal.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
-import { rbStrCmp } from "./string/support.js";
+import { rbErrorArity, rbStrCmp } from "./string/support.js";
 import { Range } from "./range.js";
 import { TypeError } from "./type-error.js";
 
@@ -362,6 +362,7 @@ export function isBetween(this: Comparable, min: unknown, max: unknown): boolean
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_clamp` (`vendor/ruby/v3.3.11/compar.c:222`).
  */
 export function clamp(this: Comparable, ...argv: unknown[]): unknown {
+  if (argv.length < 1 || argv.length > 2) rbErrorArity(argv.length, 1, 2);
   let min = argv[0] ?? null;
   let max = argv[1] ?? null;
   if (argv.length === 1) {
