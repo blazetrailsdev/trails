@@ -32,7 +32,7 @@ export class Customer extends Struct.new("name", "id") {
     this.prototype.toText = this.prototype.toJs;
   }
 
-  errors(): unknown[] {
+  get errors(): unknown[] {
     return [];
   }
 
