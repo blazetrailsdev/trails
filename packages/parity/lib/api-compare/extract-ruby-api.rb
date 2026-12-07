@@ -5510,12 +5510,8 @@ class ApiExtractor
     end
   end
 
-  # The nested calls whose native TS spelling CLAUDE.md's native tables allow on
-  # one receiver kind only (naming-taxonomy.ts#NATIVE_RECEIVER_KINDS): their
-  # descriptor carries the receiver kind, `call:merge!~hash`.
   RECEIVER_RESTRICTED_ARG_CALLS = %w[flatten dup find_all merge!].freeze
 
-  # The explicit receiver of a nested call, nil for an implicit-self one.
   def nested_call_receiver(node)
     case node[0]
     when :method_add_arg, :method_add_block then nested_call_receiver(node[1])
