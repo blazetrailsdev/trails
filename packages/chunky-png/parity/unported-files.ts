@@ -33,6 +33,18 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     testFile,
     reason: NOT_NEEDED,
   })),
+  {
+    testFile: "canvas/resampling_spec.rb",
+    className: "#resample_nearest_neighbor",
+    tests: ["should not change the original image's dimensions"],
+    reason: NEEDS_DIMENSION,
+  },
+  {
+    testFile: "canvas/resampling_spec.rb",
+    className: "#resample_nearest_neighbor!",
+    tests: ["should change the original image's dimensions"],
+    reason: NEEDS_DIMENSION,
+  },
   ...(
     [
       [
@@ -88,24 +100,6 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     className: "#include?",
     tests: ["should accept strings, arrays, hashes and points as well"],
     reason: NOT_NEEDED,
-  },
-  {
-    testFile: "canvas_spec.rb",
-    className: "#row",
-    tests: [
-      "should give an out of bounds exception when y-coordinate is out of bounds",
-      "should return the correct pixels",
-    ],
-    reason: DECODES,
-  },
-  {
-    testFile: "canvas_spec.rb",
-    className: "#column",
-    tests: [
-      "should give an out of bounds exception when x-coordinate is out of bounds",
-      "should return the correct pixels",
-    ],
-    reason: DECODES,
   },
   {
     testFile: "canvas_spec.rb",
@@ -231,8 +225,6 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
       "should upscale both axis of the image",
       "should downscale both axis of the image",
       "should downscale the x-axis and upscale the y-axis of the image",
-      "should not return itself",
-      "should not change the original image's dimensions",
     ],
     reason: DECODES,
   },
@@ -243,8 +235,6 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
       "should upscale both axis of the image",
       "should downscale both axis of the image",
       "should downscale the x-axis and upscale the y-axis of the image",
-      "should return itself",
-      "should change the original image's dimensions",
     ],
     reason: DECODES,
   },

@@ -773,6 +773,7 @@ describe("Ruby extractor mocha expectation collection", () => {
           it "changes" do
             expect { a.b = 1 }.to change { a.c }.from(0).to(1)
             expect { a.b = 1 }.to change { a.c }.to(1)
+            expect { a.b = 1 }.to change { a.c }.to "x"
             expect { a.b = 1 }.to change { a.c }
             expect { a.b = 1 }.to change { a.c }.by(1)
           end
@@ -796,6 +797,7 @@ describe("Ruby extractor mocha expectation collection", () => {
       "expect_to_eq",
     ]);
     expect(k["changes"]).toEqual([
+      "expect_to_change_from_to",
       "expect_to_change_from_to",
       "expect_to_change_from_to",
       "expect_to_change",

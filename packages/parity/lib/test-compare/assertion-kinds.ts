@@ -217,6 +217,8 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_break_down_to: "equal",
   expect_to_change_from_to: "equal",
   expect_not_to_equal: "notEqual",
+  should_equal: "equal",
+  should_not_equal: "notEqual",
   expect_to_be_nil: "nil",
   expect_not_to_be_nil: "notNil",
   expect_to_be_falsey: "falsy",

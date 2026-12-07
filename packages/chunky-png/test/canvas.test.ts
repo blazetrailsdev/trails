@@ -2,6 +2,14 @@ import { ArgumentError } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Canvas, ChunkyPNG, Color, OutOfBounds } from "../lib/chunky-png.js";
 
+function operationsCanvas(): Canvas {
+  const canvas = new Canvas(16, 16);
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) canvas.set(x, y, ((x << 28) | (y << 20) | 0xffff) >>> 0);
+  }
+  return canvas;
+}
+
 describe("ChunkyPNG::Canvas", () => {
   let subject: Canvas;
 
@@ -170,6 +178,51 @@ describe("ChunkyPNG::Canvas", () => {
     it("should do nothing if the coordinates are out of bounds", () => {
       expect(subject.setPixelIfWithinBounds(-1, 1, Color.BLACK)).toBeNull();
       expect(subject.get(0, 0)).toEqual(Color.WHITE);
+    });
+  });
+
+  describe("#row", () => {
+    let canvas: Canvas;
+
+    beforeEach(() => {
+      canvas = operationsCanvas();
+    });
+
+    it("should give an out of bounds exception when y-coordinate is out of bounds", () => {
+      expect(() => canvas.row(-1)).toThrow(OutOfBounds);
+      expect(() => canvas.row(16)).toThrow(OutOfBounds);
+    });
+
+    it("should return the correct pixels", () => {
+      const data = canvas.row(0);
+      expect(data.length).toEqual(canvas.width);
+      expect(data).toEqual([
+        65535, 268500991, 536936447, 805371903, 1073807359, 1342242815, 1610678271, 1879113727,
+        2147549183, 2415984639, 2684420095, 2952855551, 3221291007, 3489726463, 3758161919,
+        4026597375,
+      ]);
+    });
+  });
+
+  describe("#column", () => {
+    let canvas: Canvas;
+
+    beforeEach(() => {
+      canvas = operationsCanvas();
+    });
+
+    it("should give an out of bounds exception when x-coordinate is out of bounds", () => {
+      expect(() => canvas.column(-1)).toThrow(OutOfBounds);
+      expect(() => canvas.column(16)).toThrow(OutOfBounds);
+    });
+
+    it("should return the correct pixels", () => {
+      const data = canvas.column(0);
+      expect(data.length).toEqual(canvas.height);
+      expect(data).toEqual([
+        65535, 1114111, 2162687, 3211263, 4259839, 5308415, 6356991, 7405567, 8454143, 9502719,
+        10551295, 11599871, 12648447, 13697023, 14745599, 15794175,
+      ]);
     });
   });
 

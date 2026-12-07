@@ -2487,7 +2487,7 @@ class TestExtractor
     args = nil
     from_to = false
     while matcher.is_a?(Array) && RSPEC_MATCHER_CHAIN.include?(matcher[0])
-      from_to = true if matcher[0] == :call && %w[from to].include?(ident_name(matcher[3]))
+      from_to = true if %i[call command_call].include?(matcher[0]) && %w[from to].include?(ident_name(matcher[3]))
       args = matcher[0] == :method_add_arg ? matcher[2] : nil
       matcher = matcher[1]
     end
