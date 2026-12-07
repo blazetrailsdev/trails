@@ -2077,7 +2077,7 @@ export class Config {
   static parse(str: string): Config {
     const config = new Config();
     let section = "default";
-    config._sections.set(section, {});
+    config._sections.set(section, Object.create(null) as Record<string, string>);
     str.split("\n").forEach((raw, i) => {
       const n = i + 1;
       if (raw.trimEnd().endsWith("\\"))
@@ -2091,7 +2091,8 @@ export class Config {
         if (close < 0)
           throw new ConfigError(`error in line ${n}: missing close square bracket (line ${n})`);
         section = line.slice(1, close).trim();
-        if (!config._sections.has(section)) config._sections.set(section, {});
+        if (!config._sections.has(section))
+          config._sections.set(section, Object.create(null) as Record<string, string>);
         return;
       }
       const name = /^[A-Za-z0-9_.;!%\-,/@+*?&^~|]+/.exec(line)?.[0] ?? "";
@@ -2108,6 +2109,7 @@ export class Config {
   getValue(section: string, key: string): string | null {
     _stringValueCStr(section);
     _stringValueCStr(key);
+    if (section === "ENV") throw new NotImplementedError("Config#getValue for the ENV section");
     const values = this._sections.get(section === "" ? "default" : section);
     if (values && Object.hasOwn(values, key)) return values[key];
     const defaults = this._sections.get("default");

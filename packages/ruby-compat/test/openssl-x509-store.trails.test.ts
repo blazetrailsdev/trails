@@ -189,6 +189,8 @@ describe("OpenSSL::X509::Store", () => {
     expect(() => OpenSSL.Config.parse("# c \\\nk = v\n")).toThrow(NotImplementedError);
     expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
     expect(new OpenSSL.Config().sections).toEqual([]);
+    expect(OpenSSL.Config.parse("__proto__ = x\n").getValue("", "__proto__")).toBe("x");
+    expect(() => new OpenSSL.Config().getValue("ENV", "HOME")).toThrow(NotImplementedError);
     expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
       "no implicit conversion of nil into String",
     );
