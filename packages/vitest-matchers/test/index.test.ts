@@ -78,6 +78,11 @@ describe("RubyMatchers", () => {
     expect(new Map([[1, "x"]])).toHaveKey(1);
   });
 
+  it("negated, requires every expected item to be absent, as RSpec's does_not_match?", () => {
+    expect({ a: 1 }).not.toInclude("b", "c");
+    expect(() => expect({ a: 1, b: 2 }).not.toInclude("c", "b")).toThrow();
+  });
+
   it("contains exactly, in any order", () => {
     expect([3, 1, 2]).toContainExactly(1, 2, 3);
     expect([1, 1]).not.toContainExactly(1);

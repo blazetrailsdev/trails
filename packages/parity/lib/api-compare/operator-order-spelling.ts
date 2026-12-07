@@ -54,6 +54,8 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "Rake::EarlyTime": { "<=>": ["compareTo"] },
   "Rake::LateTime": { "<=>": ["compareTo"] },
   "TZInfo::Timestamp": { "<=>": ["compareTo"] },
+  "JWT::JWK::KeyBase": { "==": ["equals"], "<=>": ["compareTo"], "[]": ["get"], "[]=": ["set"] },
+  "JWT::JWK::Set": { "==": ["equals"] },
   "TZInfo::Timezone": { "<=>": ["compareTo"], "=~": ["matchOperator"] },
   UserAgent: { "<=>": ["compareTo"] },
   "UserAgent::Browsers::Base": { "<=>": ["compareTo"] },

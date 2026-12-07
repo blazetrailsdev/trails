@@ -28,6 +28,7 @@ import {
   NATIVE_FORM_PREFIX,
 } from "./enumerable-idioms.js";
 import { NO_JS_CALL_FORM } from "./compare.js";
+import { KERNEL_CALLEES } from "./kernel-callees.js";
 import { RECEIVER_AS_FIRST_ARG } from "./receiver-as-first-arg.js";
 import { isEquivalentSpelling } from "./naming-taxonomy.js";
 import {
@@ -219,7 +220,9 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
  * `ref:delete` with its receiver dropped, and the port's
  * `hashDelete(options, "public")` records `ref:hashDelete`. The receiver is
  * unproven on the Ruby side, so every export {@link rubyCompatAliases} names
- * for an `expr` receiver is the same call.
+ * for an `expr` receiver is the same call. A ruby-compat Kernel callee
+ * ({@link KERNEL_CALLEES}) is its Ruby call there too: `Set.new(@loader.call(h))`
+ * (`vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62`) ports as `new Set(rbProcCall(loader, h))`.
  */
 function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (rubyKey === tsKey) return true;
@@ -229,6 +232,9 @@ function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   if (RECEIVER_DROPPING_CONVERSIONS.has(rubyName)) return IDENTIFIER_STRING.test(tsName);
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
+  for (const [tsCallee, rubyCallee] of KERNEL_CALLEES) {
+    if (rubyName === rubyCallee && tsName === normalizeRef(tsCallee, conventions)) return true;
+  }
   if (isEquivalentSpelling(rubyName, tsName, conventions)) return true;
   if (!/[?!=]$/.test(rubyName)) return false;
   return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);

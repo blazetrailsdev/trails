@@ -118,7 +118,9 @@ export const matchers = {
     return result(this, startsOrEnds(received, expected, true), received, what);
   },
   toInclude(this: MatcherState, received: unknown, ...expected: unknown[]) {
-    const pass = expected.every((e) => includes(received, e));
+    const pass = this.isNot
+      ? expected.some((e) => includes(received, e))
+      : expected.every((e) => includes(received, e));
     return result(this, pass, received, () => `to include ${this.utils.printExpected(expected)}`);
   },
   toContainExactly(this: MatcherState, received: unknown, ...expected: unknown[]) {

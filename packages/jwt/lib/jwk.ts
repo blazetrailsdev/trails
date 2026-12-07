@@ -5,6 +5,7 @@ import { JWKError, UnsupportedKeyType } from "./error.js";
 import { KeyBase } from "./jwk/key-base.js";
 import { EC } from "./jwk/ec.js";
 import { HMAC } from "./jwk/hmac.js";
+import { RSA } from "./jwk/rsa.js";
 
 type KeyClass = (new (key: unknown, params?: unknown, options?: object) => KeyBase) & {
   KTYS?: readonly unknown[];
@@ -63,6 +64,10 @@ export const JWK = {
   },
 };
 
-JWK.classes().push(EC as unknown as KeyClass, HMAC as unknown as KeyClass);
+JWK.classes().push(
+  EC as unknown as KeyClass,
+  RSA as unknown as KeyClass,
+  HMAC as unknown as KeyClass,
+);
 
 Object.assign(JWTJWKSeat, JWK);
