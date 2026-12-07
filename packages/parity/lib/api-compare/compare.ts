@@ -132,7 +132,11 @@ import {
   arityCandidates,
   type ArityRange,
 } from "./arity.js";
-import { isNestedConstructorHomonym, matchParamNamesAgainst } from "./param-names.js";
+import {
+  isNestedConstructorHomonym,
+  matchParamNamesAgainst,
+  ownNewParamLists,
+} from "./param-names.js";
 import { GENERATOR_BLOCK, dropsBlock, isInternalGenerator } from "./block-params.js";
 import { matchOptionKeysAgainst } from "./options-keys.js";
 // call-args.ts imports NO_JS_CALL_FORM back from this module and reads it at
@@ -5595,6 +5599,12 @@ function compareUnder(
         }
         if (item.info.instanceMethods.some((rm) => rm.name === "initialize")) {
           rubyFqnsDefiningInitialize.add(item.fqn);
+        }
+        for (const params of ownNewParamLists(item.info)) {
+          rubyParamListsByName.set("initialize", [
+            ...(rubyParamListsByName.get("initialize") ?? []),
+            params,
+          ]);
         }
         if (f.instance.some((rm) => rm.name === "new")) rubyFileDefinesInstanceNew = true;
         for (const rm of rubyMethods) {

@@ -53,6 +53,7 @@ export const GATED_PACKAGES = [
   "rack",
   "rails-dom-testing",
   "trailties",
+  "useragent",
 ] as const;
 
 export interface PackageMark {

@@ -76,6 +76,7 @@ export const GATED_PACKAGES = [
   "sqlite3",
   "thor",
   "trailties",
+  "useragent",
   "warden",
 ] as const;
 

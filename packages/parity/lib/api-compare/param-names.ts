@@ -14,7 +14,7 @@
 // trailing ported `&block`), and a pair that lines up under NO form is an arity
 // finding, not a naming one.
 
-import type { ParamInfo } from "@blazetrails/parity/types";
+import type { ClassInfo, ParamInfo } from "@blazetrails/parity/types";
 import {
   snakeToCamel,
   type Conventions,
@@ -317,4 +317,17 @@ export function isNestedConstructorHomonym(
   rubyOwnersDefiningInitialize: ReadonlySet<string>,
 ): boolean {
   return rubyOwnerShortNames.has(owner) && !rubyOwnersDefiningInitialize.has(owner);
+}
+
+/**
+ * The parameter lists of an owner's OWN `def self.new`, which also stand for its
+ * constructor: a class's own `self.new` is the first part of the constructor
+ * (CLAUDE.md, "A module's `initialize` is inlined into the constructor"), so
+ * `Version.new(obj = nil)` (`useragent/v0.16.11/lib/user_agent/version.rb:5`)
+ * names `constructor(obj)` as faithfully as `initialize(str)` does. A `new`
+ * reached through an extended `ClassMethods` is an `@inlinedFrom` segment, not
+ * the owner's own, and is not read here.
+ */
+export function ownNewParamLists(info: Pick<ClassInfo, "classMethods">): ParamInfo[][] {
+  return info.classMethods.filter((m) => m.name === "new").map((m) => m.params);
 }

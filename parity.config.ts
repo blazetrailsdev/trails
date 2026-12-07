@@ -93,7 +93,7 @@ export default defineParityConfig({
     { name: "addressable", tsRoot: "packages/addressable/lib", testRoot: "packages/addressable/test/" },
     { name: "geared-pagination", tsRoot: "packages/geared-pagination/lib", testRoot: "packages/geared-pagination/test/" },
     { name: "lexxy", tsRoot: "packages/lexxy/lib", testRoot: "packages/lexxy/test/" },
-    { name: "useragent", tsRoot: "packages/useragent/lib", testRoot: "packages/useragent/test/" },
+    { name: "useragent", tsRoot: "packages/useragent/lib", testRoot: "packages/useragent/test/", privates: true },
     { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },
   ],
   conventions: {
