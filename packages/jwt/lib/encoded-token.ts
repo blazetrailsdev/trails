@@ -208,13 +208,13 @@ export class EncodedToken {
 
   /** @internal */
   private isAlgorithmAllowed(algorithms: Algorithms): boolean {
-    const resolved = rbFArray(algorithms).map((algorithm) =>
+    algorithms = rbFArray(algorithms).map((algorithm) =>
       JWA.resolve(algorithm as string | SigningAlgorithm),
     );
 
     return (
-      resolved.length === 0 ||
-      resolved.some(
+      algorithms.length === 0 ||
+      (algorithms as SigningAlgorithm[]).some(
         (algorithm) =>
           algorithm === Unsupported || algorithm.isValidAlg(this.header["alg"] as string),
       )
