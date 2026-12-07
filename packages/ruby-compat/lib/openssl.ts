@@ -20,7 +20,8 @@ import {
   _unpem,
   pkeyRead as ecPkeyRead,
 } from "./openssl-pkey-ec.js";
-import { rbObjClassname } from "./object.js";
+import { TopLevel, rbObjClassname } from "./object.js";
+import { constSet } from "./include.js";
 import { TypeError as RbTypeError } from "./type-error.js";
 import { OpenSSLError, SSL_VERIFY_CODES, _isHostSslError } from "./openssl-error.js";
 
@@ -2572,3 +2573,8 @@ export const OpenSSL = {
     SHA512: new DigestClass("sha512", "OpenSSL::Digest::SHA512"),
   },
 };
+
+constSet(TopLevel, "OpenSSL", OpenSSL);
+constSet(OpenSSL, "PKey", OpenSSL.PKey);
+constSet(OpenSSL.PKey, "RSA", RSA);
+constSet(OpenSSL.PKey, "EC", EC);

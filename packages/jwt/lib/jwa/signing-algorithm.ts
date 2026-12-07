@@ -22,6 +22,10 @@ const ClassMethods = {
 export const SigningAlgorithm = {
   ClassMethods,
 
+  get alg(): string | null {
+    return (this as { _alg?: string | null })._alg ?? null;
+  },
+
   isValidAlg(this: SigningAlgorithm, algToCheck: string): boolean {
     return this.alg != null && this.alg.toLowerCase() === String(algToCheck).toLowerCase();
   },

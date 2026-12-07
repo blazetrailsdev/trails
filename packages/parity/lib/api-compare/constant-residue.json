@@ -1033,7 +1033,7 @@
     }
   },
   "jwt": {
-    "rows": 70,
+    "rows": 72,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -1057,6 +1057,7 @@
       "configuration/container.ts::Container": "JWT::Configuration::Container",
       "configuration/decode-configuration.ts::DecodeConfiguration": "JWT::Configuration::DecodeConfiguration",
       "configuration/jwk-configuration.ts::JwkConfiguration": "JWT::Configuration::JwkConfiguration",
+      "decode.ts::Decode": "JWT::Decode",
       "encode.ts::Encode": "JWT::Encode",
       "encoded-token.ts::EncodedToken": "JWT::EncodedToken",
       "encoded-token/claims-context.ts::ClaimsContext": "JWT::EncodedToken::ClaimsContext",
@@ -1106,7 +1107,8 @@
       "jwk/set.ts::Set": "JWT::JWK::Set",
       "jwk/thumbprint.ts::Thumbprint": "JWT::JWK::Thumbprint",
       "token.ts::Token": "JWT::Token",
-      "version.ts::VERSION": "JWT::VERSION"
+      "version.ts::VERSION": "JWT::VERSION",
+      "x5c-key-finder.ts::X5cKeyFinder": "JWT::X5cKeyFinder"
     }
   },
   "lexxy": {
