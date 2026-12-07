@@ -249,7 +249,10 @@ async function titleLayout(image: Database, name: string): Promise<void> {
     typeof data === "string" ? new TextEncoder().encode(data) : (data ?? new Uint8Array());
   if (bytes.length !== Number(sz)) bytes = await inflate(bytes);
   const layout = new TextDecoder().decode(bytes);
-  const titled = layout.replace("<title>My app</title>", `<title>${escapeHtml(name)}</title>`);
+  const titled = layout.replace(
+    "<title>My app</title>",
+    () => `<title>${escapeHtml(name)}</title>`,
+  );
   if (titled === layout) return;
   const out = new TextEncoder().encode(titled);
   image.exec({

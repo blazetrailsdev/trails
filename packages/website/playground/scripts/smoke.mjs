@@ -694,13 +694,13 @@ try {
     console.log("Delete removes the app from the list");
 
     await menu("#new-app");
-    await reloading(() => appDialog("Blank slate", "new"));
+    await reloading(() => appDialog("Blank $$ slate", "new"));
     await running();
     await see("h1", "Your new trails app");
     if (await page.locator("#tree .file", { hasText: "posts-controller.ts" }).count())
       throw new Error("a new app holds the blog's files");
     await page.locator("#tree .file", { hasText: "application.html.tse" }).click();
-    if (!(await source()).includes("<title>Blank slate</title>"))
+    if (!(await source()).includes("<title>Blank $$ slate</title>"))
       throw new Error("a new app's layout title is not its name");
     if ((await page.locator("#repl-input").getAttribute("placeholder")) !== "1 + 1")
       throw new Error("the console hint names a model the new app does not have");
