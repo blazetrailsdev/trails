@@ -144,3 +144,22 @@ Busy-CPU shares, main 2026-12-06 → branch 2026-12-07 (`PASS=cpu`):
 | `rbCallSuper` (`include.ts`)            | 1.0% | 0.66%  |
 | better-sqlite3 `prepare` (Non-goal)     | 9.4% | 8.51%  |
 | `writeUtf8String` (response body write) | 2.9% | 2.98%  |
+
+### What the `@perf` figures measure
+
+Each `@perf` tag RFC 0271's second-profile work added names the bench below. Promotion and promise
+counts were measured locally on one core with the feed mix (600 users) and `/health` (150 users),
+using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for promises.
+
+| Tag  | Where                                                                                    | Measures                                                |
+| ---- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 97%  | `BroadcastLogger#dispatch` once-wrapper (`activesupport/lib/broadcast-logger.ts`)        | promoted bytes per `/health` request, 9 → 0.2 KB        |
+| 40%  | `ExecutionContext.clear`, `QueryCache::Store#clear` and `#check_version` (delete by key) | promoted bytes per feed request, the clears together    |
+| 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)                | promoted bytes per feed request                         |
+| 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                             | promises per feed request, 200 → 192.5                  |
+| 5%   | SQLite3 `perform_query`'s settled engine calls (`sqlite3/database-statements.ts`)        | promises per feed request, 192.5 → 182                  |
+| 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                              | time per cached-miss lookup, microbenchmark             |
+| 1.5x | `_slotHolder` and its memo (`ruby-compat/lib/include.ts`)                                | `rbCallSuper` busy share on the feed mix, 1.01% → 0.69% |
+
+With all four holders released, about 11.7 KB per feed request is still promoted, at 40 users as at 600. It is not requests caught in flight by a scavenge, and no old-to-new slot host shows it. It is
+filed as `request-promotes-eleven-kb-with-no-slot-holder`.
