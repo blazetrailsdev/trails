@@ -2889,7 +2889,7 @@ class ApiExtractor
     entry[:callReceivers] = call_receivers unless call_receivers.empty?
     entry[:callReceiverNames] = call_receiver_names unless call_receiver_names.empty?
     entry[:stringEvalCalls] = string_eval_calls unless string_eval_calls.empty?
-    call_args = collect_call_args(compared)
+    call_args = collect_call_args(compared, params_node)
     entry[:callArgs] = call_args unless call_args.empty?
     skeleton = collect_method_skeleton(compared)
     entry[:skeleton] = skeleton unless skeleton.empty?
@@ -4217,9 +4217,11 @@ class ApiExtractor
   # descriptors (RFC 0025 §1). Kept beside collect_method_calls rather than
   # folded into it: `calls` is a de-duplicated NAME set, so it drops both the
   # repeats and the zero-argument sites the argument comparator has to see.
-  def collect_call_args(body_node)
+  def collect_call_args(body_node, params_node = nil)
     sites = []
-    with_capture_locals { walk_for_call_args(body_node, sites) }
+    with_capture_locals do
+      with_call_receivers(body_node, params_node) { walk_for_call_args(body_node, sites) }
+    end
     sites
   end
 
@@ -5350,7 +5352,7 @@ class ApiExtractor
       descriptors = describe_args(args, site_flags)
       site = { name: name, args: descriptors, flags: site_flags.uniq }
       if callee[0] == :call || callee[0] == :command_call
-        recv = describe_arg(callee[1], site_flags)
+        recv = describe_arg(callee[1], site_flags)&.sub(/~[a-z]+\z/, "")
         site[:recv] = recv if recv && recv != "?"
       end
       sites << site
@@ -5403,7 +5405,7 @@ class ApiExtractor
         # What was block-passed, so call-args.ts#tsBlockArgIndex can find it in
         # the TS list the port forwards it through. Described against a scratch
         # flag list: the block itself must not flag the call.
-        flags << "blockarg=#{describe_arg(node[2], [])}"
+        flags << "blockarg=#{describe_arg(node[2], []).sub(/~[a-z]+\z/, "")}"
       end
       describe_args(node[1], flags)
     when :args_add_star
@@ -5444,7 +5446,10 @@ class ApiExtractor
     when :vcall, :fcall then "id:#{ident_name(node[1]) || "?"}"
     when :call, :command, :command_call, :method_add_arg, :method_add_block
       name = nested_call_name(node)
-      name ? "call:#{name}" : "?"
+      return "?" unless name
+
+      recv = nested_call_receiver(node)
+      RECEIVER_RESTRICTED_ARG_CALLS.include?(name) ? "call:#{name}~#{receiver_kind(recv)}" : "call:#{name}"
     when :array then "array"
     when :hash then describe_hash(node[1], flags)
     when :bare_assoc_hash then describe_kwargs(node[1], flags) || "hash"
@@ -5504,6 +5509,15 @@ class ApiExtractor
         node[1][1].is_a?(Array) && node[1][1][0] == :@const && node[1][1][1] == "Module"
       bare_module ? "Module.constructor" : "constructor"
     when :fcall, :vcall then ident_name(node[1])
+    end
+  end
+
+  RECEIVER_RESTRICTED_ARG_CALLS = %w[flatten dup find_all merge!].freeze
+
+  def nested_call_receiver(node)
+    case node[0]
+    when :method_add_arg, :method_add_block then nested_call_receiver(node[1])
+    when :call, :command_call then node[1]
     end
   end
 

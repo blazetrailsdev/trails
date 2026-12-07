@@ -38,8 +38,11 @@ export class Jbuilder {
   static readonly MergeError = MergeError;
   static readonly BLANK = BLANK;
 
+  /** @internal */
   static _keyFormatter: KeyFormatter | null = null;
+  /** @internal */
   static _ignoreNil = false;
+  /** @internal */
   static _deepFormatKeys = false;
 
   protected _attributes: Attributes;

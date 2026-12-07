@@ -31,9 +31,13 @@ export class TaskManager {
   static recordTaskMetadata = false;
 
   declare lastDescription: string | null;
+  /** @internal */
   declare _tasks: Map<string, Task>;
+  /** @internal */
   declare _rules: Rule[];
+  /** @internal */
   declare _scope: Scope;
+  /** @internal */
   declare _seed: number | undefined;
   declare threadPool: Application["threadPool"];
   declare options: ApplicationOptions;

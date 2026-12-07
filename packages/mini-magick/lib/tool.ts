@@ -26,8 +26,11 @@ type Arg =
 export type CliTool = Tool & { [option: string]: (...args: unknown[]) => CliTool };
 
 export class Tool {
+  /** @internal */
   declare _name: string;
+  /** @internal */
   declare _args: string[];
+  /** @internal */
   declare _options: { [x: string]: unknown };
   /** @noRailsEquivalent PERMANENT */
   declare static Animate: typeof Tool;

@@ -16,7 +16,9 @@ import type { CliTool } from "../tool.js";
 import { MiniMagick } from "../mini-magick.js";
 
 export class Info {
+  /** @internal */
   declare _path: string;
+  /** @internal */
   declare _info: Record<string, unknown>;
   static ASCII_ENCODED_EXIF_KEYS: string[] = ["ExifVersion", "FlashPixVersion"];
 

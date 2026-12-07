@@ -88,7 +88,9 @@ export const ClassMethods = {
 
 export interface Behavior extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {
   expected: Message;
+  /** @internal */
   _oldPerformDeliveries: boolean;
+  /** @internal */
   _oldDeliveryMethod: unknown;
   readFixture(action: string): Promise<string[]>;
   initializeTestDeliveries(): void;

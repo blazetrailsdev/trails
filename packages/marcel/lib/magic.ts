@@ -25,8 +25,11 @@ interface MagicIO {
 }
 
 export class Magic {
+  /** @internal */
   declare _type: string;
+  /** @internal */
   declare _mediatype: string | undefined;
+  /** @internal */
   declare _subtype: string | undefined;
 
   get type() {
