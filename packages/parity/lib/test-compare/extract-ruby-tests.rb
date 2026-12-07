@@ -366,7 +366,7 @@ class TestExtractor
           @describe_stack.pop
           return
         end
-      when "shared_examples"
+      when "shared_examples", "shared_examples_for", "shared_context"
         name = extract_first_string(inner[2])
         return define_shared_example(name, node) if name
       when "it", "specify"

@@ -1374,8 +1374,22 @@ export function main(
         if (!tc.shared) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
         const nd = normalizeErb(tc.description);
-        const idx = tsTests.findIndex((t) => t.shared && t.desc === nd);
-        if (idx < 0) continue;
+        // Two shared groups can define the same `it` name with different bodies
+        // (`windows_media_player_user_agent_spec.rb:16` vs `:33`); prefer the
+        // replay whose literal values agree.
+        const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
+        if (candidates.length === 0) continue;
+        const idx =
+          candidates.find(
+            (i) =>
+              !assertionValueMismatch(
+                tc.assertionKinds,
+                tc.assertionValues,
+                tsTests[i].assertionKinds,
+                tsTests[i].assertionValues,
+                !!tsTests[i].pending,
+              ),
+          ) ?? candidates[0];
         consumedTs.add(idx);
         matchedRuby.add(ri);
         matched++;
