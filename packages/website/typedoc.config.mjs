@@ -51,6 +51,7 @@ export default {
     "../mysql2",
     "../net-smtp",
     "../nokogiri",
+    "../orm-adapter",
     "../pg",
     "../raabro",
     "../rack",

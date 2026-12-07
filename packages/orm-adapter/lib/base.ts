@@ -8,7 +8,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { OrmAdapter } from "./orm-adapter.js";
 
 export class Base {
-  klass: unknown;
+  readonly klass: unknown;
 
   /** @noRailsEquivalent PERMANENT */
   static [inherited](adapter: typeof Base): void {
@@ -16,13 +16,9 @@ export class Base {
   }
 
   constructor(klass: unknown) {
-    for (
-      let k = new.target, superclass;
-      k !== Base && (superclass = rbClassSuperclass(k));
-      k = superclass
-    ) {
-      DescendantsTracker.registerSubclass(superclass, k);
-    }
+    const chain: (typeof Base)[] = [];
+    for (let k = new.target; k !== Base; k = rbClassSuperclass(k)!) chain.unshift(k);
+    for (const k of chain) DescendantsTracker.registerSubclass(rbClassSuperclass(k)!, k);
     this.klass = klass;
   }
 
@@ -56,7 +52,7 @@ export class Base {
 
   /** @internal */
   protected isValidObject(object: unknown): boolean {
-    return (object as object).constructor === this.klass;
+    return (object as object | null | undefined)?.constructor === this.klass;
   }
 
   /** @internal */
@@ -71,26 +67,27 @@ export class Base {
     const order = this.normalizeOrder(hashDelete(options, "order"));
     const limit = hashDelete(options, "limit");
     const offset = hashDelete(options, "offset");
-    const conditions = hashDelete(options, "conditions") || options;
+    const deleted = hashDelete(options, "conditions");
+    const conditions = deleted != null && deleted !== false ? deleted : options;
 
     return [conditions, order, limit, offset];
   }
 
   /** @internal */
   protected normalizeOrder(order: unknown): [unknown, string][] {
-    let pairs = rbFArray(order);
+    order = rbFArray(order);
 
     if (
-      pairs.length === 2 &&
-      !Array.isArray(pairs[0]) &&
-      ["asc", "desc"].includes(pairs[1] as string)
+      (order as unknown[]).length === 2 &&
+      !Array.isArray((order as unknown[])[0]) &&
+      ["asc", "desc"].includes((order as unknown[])[1] as string)
     ) {
-      pairs = [pairs];
+      order = [order];
     } else {
-      pairs = pairs.map((pair) => (Array.isArray(pair) ? pair : [pair, "asc"]));
+      order = (order as unknown[]).map((pair) => (Array.isArray(pair) ? pair : [pair, "asc"]));
     }
 
-    for (const pair of pairs as unknown[][]) {
+    for (const pair of order as unknown[][]) {
       if (pair.length !== 2) {
         throw new ArgumentError(
           `each order clause must be a pair (unknown clause ${rbInspect(pair)})`,
@@ -103,7 +100,7 @@ export class Base {
       }
     }
 
-    return pairs as [unknown, string][];
+    return order as [unknown, string][];
   }
 }
 

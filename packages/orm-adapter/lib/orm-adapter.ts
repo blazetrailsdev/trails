@@ -1,17 +1,21 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { VERSION } from "./version.js";
+import type { Base, NotSupportedError } from "./base.js";
+import type { ToAdapter } from "./to-adapter.js";
 
-let adaptersStore: unknown[] | null = null;
+let adaptersStore: (typeof Base)[] | null = null;
 
-export function adapters(): unknown[] {
+export function adapters(): (typeof Base)[] {
   return (adaptersStore ??= []);
 }
 
-export const OrmAdapter = { name: "OrmAdapter", VERSION, adapters } as {
+export const OrmAdapter: {
   name: string;
-  VERSION: string;
+  VERSION?: string;
   adapters: typeof adapters;
-} & Record<string, unknown>;
+  Base?: typeof Base;
+  NotSupportedError?: typeof NotSupportedError;
+  ToAdapter?: typeof ToAdapter;
+} = { name: "OrmAdapter", adapters };
 
 constSet(TopLevel, "OrmAdapter", OrmAdapter);

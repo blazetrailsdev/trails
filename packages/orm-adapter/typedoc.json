@@ -1,4 +1,4 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["lib/orm-adapter.ts"]
+  "entryPoints": ["lib/index.ts"]
 }
