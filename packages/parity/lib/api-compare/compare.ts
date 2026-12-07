@@ -5621,6 +5621,12 @@ function compareUnder(
             ...(rubyParamListsByName.get(rm.name) ?? []),
             rm.params,
           ]);
+          if (rm.name === "new" && klassMethods.has(rm)) {
+            rubyParamListsByName.set("initialize", [
+              ...(rubyParamListsByName.get("initialize") ?? []),
+              rm.params,
+            ]);
+          }
           if (
             rm.takesBlock &&
             !(rm.name === "new" && klassMethods.has(rm) && blockRidesZsuper(rm))
