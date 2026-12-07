@@ -18,11 +18,11 @@ export type BrowserClass = { new (array: Base): Base; isExtend(agent: Base): unk
 
 import { Browsers as BrowsersSeat } from "./namespaces.js";
 
-export function all(): readonly BrowserClass[] {
+function all(): readonly BrowserClass[] {
   return Browsers.ALL;
 }
 
-export function extend(array: Base): Base {
+function extend(array: Base): Base {
   for (const extension of Browsers.all()) {
     const r = extension.isExtend(array);
     if (r != null && r !== false) return new extension(array);
