@@ -107,6 +107,7 @@ import {
 import { TAG as MISSING_RAILS_NAME_TAG, suppressedNamesIn } from "./missing-rails-name-tags.js";
 import { TAG as INVENTED_ARM_TAG, inventedArmsIn } from "./invented-arm-tags.js";
 import { TAG as INLINED_FROM_TAG, inlinedFromIn } from "./inlined-from-tags.js";
+import { KERNEL_CALLEES } from "./kernel-callees.js";
 
 const OPTION_READER_FUNCTIONS = new Set([
   "fetch",
@@ -127,20 +128,6 @@ const OPTION_READER_FUNCTIONS = new Set([
  */
 const SEND_CALLEES = new Set(Object.keys(RUBY_COMPAT_RECORDED_NAMES));
 const SEND_CALLEES_RUBY_NAME = RUBY_COMPAT_RECORDED_NAMES;
-/**
- * ruby-compat's `Kernel#load` (`rb_f_load`, vendor/ruby/v3.3.11/load.c:903),
- * which is a call to Ruby's `load`, and `rbProcCall`, Ruby's
- * `callable.call(*args)` (`rb_proc_call`, vendor/ruby/v3.3.11/proc.c:990),
- * which is a call to Ruby's `call`, `rbFSystem`, Ruby's `system`, and
- * `rbAryInitialize`, Ruby's `Array.new(size, val)` (`rb_ary_initialize`,
- * vendor/ruby/v3.3.11/array.c:1085).
- */
-const KERNEL_CALLEES = new Map([
-  ["rbFLoad", "load"],
-  ["rbProcCall", "call"],
-  ["rbFSystem", "system"],
-  ["rbAryInitialize", "constructor"],
-]);
 /**
  * ruby-compat's `Module#const_get` family. The module is Ruby's receiver, so it
  * is not an argument: `constGet(Object, name)` pairs with `Object.const_get(name)`.

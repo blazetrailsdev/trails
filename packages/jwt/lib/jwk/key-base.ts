@@ -74,7 +74,7 @@ export class KeyBase {
     return this.equals(other);
   }
 
-  compare(other: unknown): number | null {
+  compareTo(other: unknown): number | null {
     if (!(other instanceof KeyBase)) return null;
 
     const a = this.get("kid") as string;

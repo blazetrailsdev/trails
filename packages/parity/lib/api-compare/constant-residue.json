@@ -1033,7 +1033,7 @@
     }
   },
   "jwt": {
-    "rows": 67,
+    "rows": 70,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -1100,7 +1100,10 @@
       "jwk/ec.ts::EC": "JWT::JWK::EC",
       "jwk/hmac.ts::HMAC": "JWT::JWK::HMAC",
       "jwk/key-base.ts::KeyBase": "JWT::JWK::KeyBase",
+      "jwk/key-finder.ts::KeyFinder": "JWT::JWK::KeyFinder",
       "jwk/kid-as-key-digest.ts::KidAsKeyDigest": "JWT::JWK::KidAsKeyDigest",
+      "jwk/rsa.ts::RSA": "JWT::JWK::RSA",
+      "jwk/set.ts::Set": "JWT::JWK::Set",
       "jwk/thumbprint.ts::Thumbprint": "JWT::JWK::Thumbprint",
       "token.ts::Token": "JWT::Token",
       "version.ts::VERSION": "JWT::VERSION"
