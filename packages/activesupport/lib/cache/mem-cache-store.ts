@@ -1,5 +1,6 @@
 import "../constants.mem-cache-store.generated.js";
 import { createPool, type Pool } from "generic-pool";
+import { TimeoutError } from "generic-pool/lib/errors.js";
 import { Client } from "memjs";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
@@ -19,6 +20,22 @@ import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./s
 type MemCacheClient = (Client | Pool<Client>) & {
   with<T>(block: (c: Client) => T | Promise<T>): Promise<T>;
 };
+/** @noRailsEquivalent PERMANENT */
+class DalliError extends Error {}
+
+/** @noRailsEquivalent PERMANENT */
+function _raiseDalliError(error: unknown): never {
+  if (
+    error instanceof Error &&
+    (error.constructor === Error ||
+      error instanceof AggregateError ||
+      error instanceof TimeoutError)
+  ) {
+    throw new DalliError(error.message, { cause: error });
+  }
+  throw error;
+}
+
 export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
 export const KEY_MAX_SIZE = 250;
 // eslint-disable-next-line no-control-regex
@@ -59,11 +76,20 @@ export class MemCacheStore extends Store implements CacheStore {
           acquireTimeoutMillis: (poolOptions.timeout as number) * 1000,
         },
       );
-      return Object.assign(pool, { with: pool.use.bind(pool) });
+      return Object.assign(pool, {
+        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> =>
+          await pool.use(block).catch(_raiseDalliError),
+      });
     } else {
       const client = Client.create(servers, options);
       return Object.assign(client, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => await block(client),
+        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => {
+          try {
+            return await block(client);
+          } catch (error) {
+            _raiseDalliError(error);
+          }
+        },
       });
     }
   }
@@ -300,20 +326,7 @@ export class MemCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (
-        !(
-          error instanceof Error &&
-          (((error.constructor === Error || error instanceof AggregateError) &&
-            (/^(MemJS |No servers available$|socket timed out )/.test(error.message) ||
-              /^(pool is draining and cannot accept work|max waitingClients count exceeded|Resource not currently part of this pool)$/.test(
-                error.message,
-              ) ||
-              /^E[A-Z]+$/.test(String((error as { code?: unknown }).code)))) ||
-            error.name === "TimeoutError")
-        )
-      ) {
-        throw error;
-      }
+      if (!(error instanceof DalliError)) throw error;
       const logger = this.logger;
       if (logger) logger.error?.(`DalliError (${error.message}): ${error.message}`);
       currentErrorReporter.report(error, {
