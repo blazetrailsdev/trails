@@ -15,7 +15,7 @@ import { format } from "./kernel-format.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { Process, rbExecargNew, rbLastStatusSet } from "./process.js";
 import type { StringIO } from "./string-io.js";
-import { rbGetPath, type PathLike } from "./file.js";
+import { rbGetPath, type PathLike } from "./get-path.js";
 
 /** The `rb_exec_recursive` guard `io_puts_ary` (`vendor/ruby/v3.3.11/io.c:8880`) is called through. */
 const putsAryInFlight = new Set<unknown[]>();
