@@ -68,4 +68,26 @@ DSL.task("my_task");
     expect(await t.trails("--tasks")).toMatch("my_task");
     expect(await t.trails("-T")).toMatch("my_task");
   });
+
+  it("excludes application Rake tasks from command list via --help", async () => {
+    await t.appFile(
+      "Rakefile.ts",
+      `
+import { DSL } from "@blazetrails/rake";
+DSL.desc("my_task");
+DSL.task("my_task_1");
+`,
+      "a",
+    );
+
+    await t.appFile(
+      "lib/tasks/my-task.rake.ts",
+      `import { DSL } from "@blazetrails/rake";
+DSL.desc("my_task");
+DSL.task("my_task_2");
+`,
+    );
+
+    expect(await t.trails("--help")).not.toMatch("my_task");
+  });
 });

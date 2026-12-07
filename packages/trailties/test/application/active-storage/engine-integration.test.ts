@@ -38,6 +38,25 @@ ${await File.readAsync(development)}`,
     return t.trails("runner", cmd);
   }
 
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework package is not stubbed per app (`add_gem_stub`)".
+  it.skip("mini magick transformer raises at boot with unsecurable mini magick", async () => {
+    await t.addToConfig('this.config.activeStorage.variantProcessor = "mini_magick";');
+
+    const output = await runCommand("console.log('booted');");
+
+    expect(output).not.toContain("booted");
+    expect(output).toContain("requires mini_magick 5.1 or later");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework package is not stubbed per app (`add_gem_stub`)".
+  it.skip("vips transformer boots with unsecurable mini magick", async () => {
+    await t.addToConfig('this.config.activeStorage.variantProcessor = "vips";');
+
+    const output = await runCommand("console.log('booted');");
+
+    expect(output).toContain("booted");
+  });
+
   it("image magick policy is applied after an initializer replaces mini magick cli env", async () => {
     const manifest = JSON.parse(await File.readAsync(await t.appPath("package.json"))) as {
       dependencies: Record<string, string>;
