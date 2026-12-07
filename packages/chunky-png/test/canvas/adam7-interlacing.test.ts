@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
-import { Adam7Interlacing } from "../../lib/chunky-png.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { Adam7Interlacing, Canvas, Color, Image } from "../../lib/chunky-png.js";
 
-const { adam7PassSizes, adam7MultiplierOffset } = Adam7Interlacing;
+const { adam7PassSizes, adam7MultiplierOffset, adam7MergePass, adam7ExtractPass } =
+  Adam7Interlacing;
+
+function adam7Canvas(): Canvas {
+  const canvas = new Image(8, 8);
+  adam7PassSizes(8, 8).forEach(([w, h], pass) => {
+    adam7MergePass(pass, canvas, new Canvas(w, h, Color.rgb((pass + 1) * 10, 0, 0)));
+  });
+  return canvas;
+}
 
 describe("ChunkyPNG::Canvas::Adam7Interlacing", () => {
   describe("#adam7_pass_sizes", () => {
@@ -107,5 +116,22 @@ describe("ChunkyPNG::Canvas::Adam7Interlacing", () => {
     it("should get the multiplier and offset values for pass 7 correctly", () => {
       expect(adam7MultiplierOffset(6)).toEqual([0, 0, 1, 1]);
     });
+  });
+
+  describe("#adam7_extract_pass", () => {
+    let canvas: Canvas;
+
+    beforeEach(() => {
+      canvas = adam7Canvas();
+    });
+
+    for (let pass = 1; pass <= 7; pass++) {
+      it(`should extract pass ${pass} correctly`, () => {
+        const sm = adam7ExtractPass(pass - 1, canvas);
+        expect(sm.pixels.length).toEqual(sm.width * sm.height);
+        expect(new Set(sm.pixels).size).toEqual(1);
+        expect(Color.r(sm.get(0, 0))).toEqual(pass * 10);
+      });
+    }
   });
 });

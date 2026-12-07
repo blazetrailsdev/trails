@@ -194,12 +194,6 @@ export const CHUNKY_PNG_UNPORTED_FILES: UnportedFile[] = [
     reason: DECODES,
   },
   {
-    testFile: "canvas/adam7_interlacing_spec.rb",
-    className: "#adam7_extract_pass",
-    tests: ["should extract pass  correctly"],
-    reason: DECODES,
-  },
-  {
     testFile: "canvas/png_encoding_spec.rb",
     className: "determining encoding options",
     tests: [
