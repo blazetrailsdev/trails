@@ -23,8 +23,8 @@ export const SSL_VERIFY_CODES = [
  * A host TLS error, which `SSLError` claims (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2616`).
  *
  * @internal
- * @noRailsEquivalent PERMANENT
  * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
 export function _isHostSslError(error: unknown): boolean {
   const code = (error as { code?: unknown } | null | undefined)?.code;
