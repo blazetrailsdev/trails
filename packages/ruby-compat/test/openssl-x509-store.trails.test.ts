@@ -3,6 +3,8 @@ import { OpenSSL } from "../lib/openssl.js";
 
 const X509 = OpenSSL.X509;
 const HOUR = 3600 * 1000;
+const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 function generateCert(
   subject: string,
@@ -112,6 +114,32 @@ describe("OpenSSL::X509::Store", () => {
     expect(ctx.verify()).toBe(false);
     expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
     expect(ctx.errorString).toBe("certificate revoked");
+  });
+
+  it("builds a CRL distribution point from a config section and a CRLReason revocation", () => {
+    const ef = new X509.ExtensionFactory();
+    ef.config = OpenSSL.Config.parse(`    [crlDistPts]
+    URI.1 = http://www.example.com/crl
+`);
+    const ext = ef.createExtension("crlDistributionPoints", "@crlDistPts");
+    expect(hex(ext._value)).toBe(
+      "30223020a01ea01c861a687474703a2f2f7777772e6578616d706c652e636f6d2f63726c",
+    );
+    const reason = new X509.Extension("CRLReason", new OpenSSL.ASN1.Enumerated(1));
+    expect(hex(reason._toDer())).toBe("300a0603551d1504030a0101");
+    const revoked = new X509.Revoked();
+    revoked.serial = 2;
+    revoked.time = new Date();
+    revoked.addExtension(reason);
+    const crl = issueCrl([], root, rootKey);
+    crl.addRevoked(revoked);
+    crl.sign(rootKey, "sha256");
+    const cert = generateCert("/DC=org/DC=fake/CN=Fake", leafKey, 2, root);
+    cert.addExtension(ext);
+    cert.sign(rootKey, "sha256");
+    const ctx = new X509.StoreContext(store([root], [crl]), new X509.Certificate(cert.toDer()));
+    expect(ctx.verify()).toBe(false);
+    expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
   });
 
   it("reports a missing root", () => {

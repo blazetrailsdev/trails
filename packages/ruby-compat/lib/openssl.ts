@@ -1978,9 +1978,65 @@ export class Extension {
   }
 }
 
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:437` */
+export class ConfigError extends StandardError {}
+
+/**
+ * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`): the
+ * `[section]` / `name = value` lines NCONF reads.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class Config {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly _sections = new Map<string, Record<string, string>>();
+
+  /** `config_s_parse` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91`). */
+  static parse(str: string): Config {
+    const config = new Config();
+    let section = "default";
+    config._sections.set(section, {});
+    str.split("\n").forEach((raw, i) => {
+      const line = raw.replace(/#.*/, "").trim();
+      if (line === "") return;
+      const header = /^\[\s*([^\]\s]+)\s*\]$/.exec(line);
+      if (header) {
+        section = header[1];
+        if (!config._sections.has(section)) config._sections.set(section, {});
+        return;
+      }
+      const eq = line.indexOf("=");
+      if (eq < 0) throw new ConfigError(`error in line ${i + 1}: missing equal sign`);
+      config._sections.get(section)![line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+    });
+    return config;
+  }
+
+  /** `config_get_value` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201`). */
+  getValue(section: string, key: string): string | null {
+    const values = this._sections.get(section === "" ? "default" : section);
+    if (values && Object.hasOwn(values, key)) return values[key];
+    const defaults = this._sections.get("default")!;
+    return Object.hasOwn(defaults, key) ? defaults[key] : null;
+  }
+
+  /** `config_get_section` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244`), Ruby `[]`. */
+  get(section: string): Record<string, string> {
+    return { ...this._sections.get(section) };
+  }
+
+  /** `config_get_sections` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:264`). */
+  sections(): string[] {
+    return [...this._sections.keys()];
+  }
+}
+
 /**
  * `OpenSSL::X509::ExtensionFactory` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:219-329`),
- * for the `basicConstraints`, `keyUsage` and `subjectAltName` config strings.
+ * for the `basicConstraints`, `keyUsage`, `subjectAltName` and `crlDistributionPoints` config strings.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -1989,6 +2045,8 @@ export class ExtensionFactory {
   subjectCertificate: Certificate | null = null;
   /** @noRailsEquivalent PERMANENT */
   issuerCertificate: Certificate | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:476` */
+  config: Config | null = null;
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/x509.rb:17-25` */
   createExtension(oid: string, value: string, critical: boolean = false): Extension {
@@ -2017,6 +2075,20 @@ export class ExtensionFactory {
           }),
         );
         break;
+      case "crlDistributionPoints": {
+        const nval: [string, string][] = value.startsWith("@")
+          ? Object.entries(this.config?.get(value.slice(1)) ?? {})
+          : items.map((item) => item.split(":", 2) as [string, string]);
+        der = _der(
+          0x30,
+          ...nval.map(([name, uri]) => {
+            if (name.split(".")[0] !== "URI")
+              throw new ArgumentError(`unsupported crlDistributionPoints name: ${name}`);
+            return _der(0x30, _der(0xa0, _der(0xa0, _der(0x86, _utf8(uri)))));
+          }),
+        );
+        break;
+      }
       default:
         throw new NotImplementedError(`unsupported extension: ${oid}`);
     }
@@ -2317,6 +2389,8 @@ function _opensslVersion(): string {
  */
 export const OpenSSL = {
   Cipher,
+  Config,
+  ConfigError,
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2999-3000 */
   SSL: {
     VERIFY_NONE: 0,
