@@ -1938,6 +1938,30 @@ describe("a receiver-restricted native spelling (NATIVE_RECEIVER_KINDS)", () => 
     expect(result.rubyArgs).toEqual(["ref:dup", "ref:a"]);
     const denied = compareCallArgs(site("foo", ["call:dup~class"]), site("foo", ["call:slice"]));
     expect(denied.rubyArgs).toEqual(["ref:dup~class"]);
+    const credited = compareCallArgs(
+      site("foo", ["call:merge!~hash", "id:a"]),
+      site("foo", ["call:assign", "id:b"]),
+    );
+    expect(credited.rubyArgs).toEqual(["ref:merge!", "ref:a"]);
+  });
+
+  it("keeps a refused receiver kind on a kwargs value", () => {
+    const result = compareCallArgs(
+      site("foo", ["kwargs{k=call:merge!~const}"]),
+      site("foo", ["kwargs{k=call:assign}"]),
+    );
+    expect(result.verdict).toBe("mismatch");
+    expect(result.rubyArgs[0]).toContain("merge!~const");
+    const matched = compareCallArgs(
+      site("foo", ["kwargs{k=call:merge!~hash}"]),
+      site("foo", ["kwargs{k=call:assign}"]),
+    );
+    expect(matched.rubyArgs[0]).not.toContain("~");
+  });
+
+  it("leaves a tilde inside a string literal alone", () => {
+    const result = compareCallArgs(site("foo", ["str:~root"]), site("foo", ["str:other"]));
+    expect(result.rubyArgs).toEqual(["str:~root"]);
   });
 
   it("reads flatten as flat only on an Array receiver", () => {

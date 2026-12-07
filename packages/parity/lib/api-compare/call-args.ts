@@ -1715,31 +1715,45 @@ export function compareCallArgs(
   };
 }
 
-const RECEIVER_KIND = /~[a-z]+(?=[,}]|$)/g;
-
 /** A Ruby argument without its `~kind` (extract-ruby-api.rb#describe_arg),
- *  except on the native spelling the kind ruled out: that pair keeps it, so
- *  naming-taxonomy.ts#classifyPair reads it as convergeable and no
- *  `@missingRailsName` receipt credits it. */
+ *  positionally and per `kwargs{…}` value, except on a native spelling the kind
+ *  refuses: that pair keeps it, so naming-taxonomy.ts#classifyPair reads it as
+ *  convergeable and no `@missingRailsName` receipt credits it. */
 function withoutReceiverKind(
   rubyArg: string,
   tsArg: string | undefined,
   conventions: Conventions,
 ): string {
-  if (!rubyArg.startsWith("ref:") || !rubyArg.includes("~")) {
-    return rubyArg.replace(RECEIVER_KIND, "");
-  }
+  if (!rubyArg.startsWith("kwargs{")) return withoutRefKind(rubyArg, tsArg, conventions);
+  const ts = tsArg?.startsWith("kwargs{") ? kwargPairs(tsArg) : new Map<string, string>();
+  const pairs = splitPairs(rubyArg.slice("kwargs{".length, -1)).map((pair) => {
+    const eq = pair.indexOf("=");
+    if (eq === -1) return pair;
+    const key = pair.slice(0, eq);
+    return `${key}=${withoutReceiverKind(pair.slice(eq + 1), ts.get(key), conventions)}`;
+  });
+  return `kwargs{${pairs.join(",")}}`;
+}
+
+function withoutRefKind(
+  rubyArg: string,
+  tsArg: string | undefined,
+  conventions: Conventions,
+): string {
   const tilde = rubyArg.indexOf("~");
+  if (!rubyArg.startsWith("ref:") || tilde === -1) return rubyArg;
   const name = rubyArg.slice("ref:".length, tilde);
+  const kind = rubyArg.slice(tilde + 1);
   const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
     ([rubyName]) => rubyName === name || snakeToCamel(rubyName, conventions) === name,
   );
   const tsName = tsArg?.startsWith("ref:") ? tsArg.slice("ref:".length) : undefined;
-  return restricted !== undefined &&
+  const refused =
+    restricted !== undefined &&
     tsName !== undefined &&
-    NO_JS_EQUIVALENT[restricted[0]].includes(tsName)
-    ? rubyArg
-    : rubyArg.slice(0, tilde);
+    NO_JS_EQUIVALENT[restricted[0]].includes(tsName) &&
+    restricted[1].has(kind);
+  return refused ? rubyArg : rubyArg.slice(0, tilde);
 }
 
 function compareKindedCallArgs(
