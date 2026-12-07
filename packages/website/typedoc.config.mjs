@@ -61,6 +61,7 @@ export default {
     "../rack-test",
     "../rackup",
     "../rake",
+    "../responders",
     "../rqrcode",
     "../rqrcode-core",
     "../ruby-compat",
