@@ -830,10 +830,6 @@
       "module": "string/sub.js",
       "scc": 0
     },
-    "isModuleCarrier": {
-      "module": "include.js",
-      "scc": 2
-    },
     "isModuleIncluded": {
       "module": "include.js",
       "scc": 2
@@ -1061,10 +1057,6 @@
     "minBy": {
       "module": "enumerable.js",
       "scc": 0
-    },
-    "Module": {
-      "module": "include.js",
-      "scc": 2
     },
     "moduleVisibility": {
       "module": "include.js",
