@@ -57,6 +57,8 @@ describe("consoleLine", () => {
 
   it("hoists a function declaration above its first call", async () => {
     expect(await console()("f(); function f() { return 1 }\nf()")).toBe(1);
+    expect(await console()("const g = () => 0\ng()\nfunction f() {}\n[1].forEach(f)\n2")).toBe(2);
+    expect(await console()("let a = 1\nMath.abs(a)\nfunction f() {}\n(a = 3)\na")).toBe(3);
   });
 
   it("keeps a top-level return", async () => {

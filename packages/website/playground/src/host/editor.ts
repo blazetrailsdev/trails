@@ -24,6 +24,8 @@ const VOID_ELEMENTS = "area|base|br|col|embed|hr|img|input|link|meta|source|trac
  * A `.tse` view: HTML with `<% %>` / `<%= %>` tags. Its brackets know the tag
  * delimiters, so `%>` is never read as half of an HTML `<…>` pair.
  */
+monaco.editor.tokenize("", "typescript");
+
 monaco.languages.register({ id: "tse", extensions: [".tse"] });
 monaco.languages.setMonarchTokensProvider("tse", htmlLanguage);
 monaco.languages.setLanguageConfiguration("tse", {
@@ -84,7 +86,8 @@ function applyTheme(): void {
  * before it: for a closing tag, the unmatched open tag of the same name (which
  * may span lines); else the unmatched `{`, read through Monaco's TypeScript
  * tokens so a brace in a string, comment or regex is not counted, and in a view
- * only inside `<% %>` tags.
+ * only inside `<% %>` tags. HTML comments and `<%# %>` are blanked first. The
+ * TypeScript tokenizer loads lazily, so it is asked for once at module load.
  */
 function openerLine(
   model: monaco.editor.ITextModel,
@@ -92,7 +95,9 @@ function openerLine(
   tag: string | null,
   tse: boolean,
 ): number | null {
-  const before = model.getValueInRange(new monaco.Range(1, 1, lineNumber, 1));
+  const before = model
+    .getValueInRange(new monaco.Range(1, 1, lineNumber, 1))
+    .replace(/<!--[\s\S]*?-->|<%#[\s\S]*?%>/g, (comment) => comment.replace(/[^\n]/g, " "));
   let depth = 0;
   if (tag) {
     const tags = [

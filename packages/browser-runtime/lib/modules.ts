@@ -108,7 +108,7 @@ export function consoleLine(code: string): string {
       } else if (ts.isFunctionDeclaration(statement) && statement.name) {
         names.push(statement.name.text);
         hoisted.push(`;${statement.name.text} = (${statement.getText(file)});`);
-        edits.push({ ...at, text: "" });
+        edits.push({ ...at, text: ";" });
       } else if (ts.isClassDeclaration(statement) && statement.name) {
         names.push(statement.name.text);
         edits.push({ ...at, text: `;${statement.name.text} = (${statement.getText(file)});` });
