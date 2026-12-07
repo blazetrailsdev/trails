@@ -120,6 +120,10 @@ const alias = {
     __dirname,
     "packages/activemodel/lib/lint.ts",
   ),
+  "@blazetrails/activemodel/validations": path.resolve(
+    __dirname,
+    "packages/activemodel/lib/validations.ts",
+  ),
   "@blazetrails/activemodel/locale/en": path.resolve(
     __dirname,
     "packages/activemodel/lib/locale/en.ts",
