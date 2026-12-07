@@ -75,7 +75,51 @@ function asyncCall(body: string): { js: string; ok: boolean } {
   return { js: outputText.trim().replace(/;$/, ""), ok: diagnostics.length === 0 };
 }
 
+function boundNames(name: ts.BindingName, into: string[]): void {
+  if (ts.isIdentifier(name)) into.push(name.text);
+  else
+    for (const element of name.elements)
+      if (!ts.isOmittedExpression(element)) boundNames(element.name, into);
+}
+
 export function consoleLine(code: string): string {
   const expression = asyncCall(`(\n${code}\n)`);
-  return expression.ok ? expression.js : asyncCall(`{\n${code}\n}`).js;
+  if (expression.ok) return expression.js;
+  const file = ts.createSourceFile("console.ts", code, ts.ScriptTarget.ES2022, true);
+  const names: string[] = [];
+  const edits: Array<{ start: number; end: number; text: string }> = [];
+  const statements = file.statements;
+  for (const statement of statements) {
+    if (ts.isVariableStatement(statement)) {
+      const list = statement.declarationList;
+      for (const declaration of list.declarations) boundNames(declaration.name, names);
+      const start = list.getStart(file);
+      const keyword =
+        list.flags & ts.NodeFlags.Const ? "const" : list.flags & ts.NodeFlags.Let ? "let" : "var";
+      edits.push({ start, end: start + keyword.length, text: "var" });
+    } else if (ts.isFunctionDeclaration(statement) && statement.name) {
+      names.push(statement.name.text);
+    } else if (ts.isClassDeclaration(statement) && statement.name) {
+      names.push(statement.name.text);
+      const start = statement.getStart(file);
+      edits.push({ start, end: start, text: `var ${statement.name.text} = ` });
+      edits.push({ start: statement.end, end: statement.end, text: ";" });
+    }
+  }
+  const last = statements.at(-1);
+  if (last && ts.isExpressionStatement(last)) {
+    edits.push({
+      start: last.getStart(file),
+      end: last.end,
+      text: `return (${last.expression.getText(file)});`,
+    });
+  }
+  let body = code;
+  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+    body = `${body.slice(0, edit.start)}${edit.text}${body.slice(edit.end)}`;
+  }
+  const keep = names.length
+    ? ` finally { __keep({ ${[...new Set(names)].join(", ")} }); }`
+    : " finally {}";
+  return asyncCall(`{\ntry {\n${body}\n}${keep}\n}`).js;
 }

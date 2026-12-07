@@ -186,6 +186,8 @@ try {
   console.log("the tab title follows in-app navigation");
   await frame.locator("input[type=submit]").click();
   await see(".errors", "Title can't be blank");
+  await frame.locator(".field_with_errors input[name='post[title]']").waitFor();
+  console.log("field_error_proc wraps the invalid title field");
   console.log("a blank title re-renders the form with its error");
   await shot("validation");
 
@@ -249,6 +251,18 @@ try {
   await page.locator("#repl-input").press("Enter");
   await answered("await Post.count()", /^7$/);
   console.log("the console ran a query against the app's models");
+  for (const [code, result] of [
+    [
+      "const t = new Post({}); [await t.save(), t.errors.fullMessages]",
+      /^\[false, \[.*can't be blank/,
+    ],
+    ["t.errors.fullMessages", /^\[.*can't be blank/],
+  ]) {
+    await page.locator("#repl-input").fill(code);
+    await page.locator("#repl-input").press("Enter");
+    await answered(code, result);
+  }
+  console.log("the console answers a block's last expression and keeps its declarations");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const index = await source();
@@ -475,7 +489,15 @@ try {
   await dialog.locator("[name=search]").fill("model");
   await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Tag");
-  await dialog.locator("[data-arg=attributes]").fill("name:string");
+  const attributes = dialog.locator("[data-arg=attributes]");
+  if ((await attributes.getAttribute("placeholder")) !== "title:string body:text published:boolean")
+    throw new Error("the attributes field shows no example placeholder");
+  if (await dialog.locator("#generator-form label", { hasText: "field[:type]" }).count())
+    throw new Error("the attributes field is labelled with the Thor banner");
+  if (await dialog.locator("#generator-form .desc", { hasText: "destroy" }).count())
+    throw new Error("the Generate dialog mentions bin/trails destroy, which it does not offer");
+  console.log("the attributes field has a readable label and an example");
+  await attributes.fill("name:string");
   try {
     await dialog
       .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
