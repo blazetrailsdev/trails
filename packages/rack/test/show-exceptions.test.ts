@@ -1,3 +1,4 @@
+import { excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { it, expect } from "vitest";
 import { RuntimeError, StringIO } from "@blazetrails/ruby-compat";
 import { ShowExceptions } from "../lib/show-exceptions.js";
@@ -30,8 +31,7 @@ it("handles exceptions with backtrace lines for files that are not readable", as
   const req = new MockRequest(
     showExceptions(() => {
       const err = new RuntimeError("foo");
-      err.stack =
-        "RuntimeError: foo\n    nonexistent.rb:2:in `a': adf (RuntimeError)\n    bad-backtrace";
+      excSetBacktrace(err, ["nonexistent.rb:2:in `a': adf (RuntimeError)", "bad-backtrace"]);
       throw err;
     }),
   );

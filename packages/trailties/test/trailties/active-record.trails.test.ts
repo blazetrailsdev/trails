@@ -199,7 +199,7 @@ describe("RailtieTest (trails-only)", () => {
       postsIndex(new LogSubscriber(), event);
 
       expect(LogSubscriber.backtraceCleaner).toBe(Trails.backtraceCleaner);
-      expect(debug[debug.length - 1]).toBe("  ↳ app/models/post.js:3:in 'eval'");
+      expect(debug[debug.length - 1]).toBe("  ↳ app/models/post.js:3:in `eval'");
     } finally {
       Trailtie.config.set("activeRecord", saved);
       Trails.application = null;

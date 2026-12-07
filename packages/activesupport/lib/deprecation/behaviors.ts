@@ -1,3 +1,4 @@
+import { excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { wrap } from "../core-ext/array/wrap.js";
 import { currentErrorReporter } from "../error-reporter.js";
 import { Notifications } from "../notifications.js";
@@ -23,7 +24,10 @@ export const DEFAULT_BEHAVIORS: Readonly<Record<DeprecationBehavior, Deprecation
   {
     raise: (message, callstack, deprecator) => {
       const e = new DeprecationException(message);
-      e.stack = callstack.map((l) => String(l)).join("\n");
+      excSetBacktrace(
+        e,
+        callstack.map((l) => String(l)),
+      );
       throw e;
     },
 
@@ -54,7 +58,10 @@ export const DEFAULT_BEHAVIORS: Readonly<Record<DeprecationBehavior, Deprecation
 
     report: (message, callstack, deprecator) => {
       const error = new DeprecationException(message);
-      error.stack = callstack.map((l) => String(l)).join("\n");
+      excSetBacktrace(
+        error,
+        callstack.map((l) => String(l)),
+      );
       currentErrorReporter.report(error);
     },
   };

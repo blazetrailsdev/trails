@@ -61,6 +61,29 @@ describe("classifyPair", () => {
     expect(classifyPair("constructor", "jsObjClassname")).toBe("burndown");
   });
 
+  it("names the trailties generator idioms: async read, Object.assign, slice, rbFBinding", () => {
+    expect(classifyPair("read", "readAsync")).toBe("no-js-equivalent");
+    expect(classifyPair("merge!", "assign")).toBe("no-js-equivalent");
+    expect(classifyPair("drop", "slice")).toBe("no-js-equivalent");
+    expect(classifyPair("binding", "jsFBinding")).toBe("no-js-equivalent");
+    expect(classifyPair("binread", "strNew")).toBe("encoding-tag");
+    expect(classifyPair("server", "jsModName")).toBe("burndown");
+    expect(classifyPair("klass", "dasherize")).toBe("burndown");
+    expect(
+      classifyPair(
+        "action",
+        "dasherize",
+        undefined,
+        undefined,
+        "trailties generators/tse/controller/controller-generator.ts",
+      ),
+    ).toBe("no-js-equivalent");
+    expect(
+      classifyPair("server", "jsModName", undefined, undefined, "trailties commands/server.ts"),
+    ).toBe("no-js-equivalent");
+    expect(classifyPair("action", "underscore")).toBe("burndown");
+  });
+
   it("names what the conventions table itself produces", () => {
     expect(classifyPair("primary_class?", "isPrimaryClass")).toBe("conventions-rename");
     expect(classifyPair("@callbacks", "_callbacks")).toBe("conventions-rename");

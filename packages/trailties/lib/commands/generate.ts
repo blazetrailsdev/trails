@@ -20,6 +20,7 @@ export class GenerateCommand extends Base {
     await Generators.help((this.constructor as typeof Base).commandName());
   }
 
+  /** @missingRailsName root — PERMANENT */
   async perform(..._args: string[]): Promise<void> {
     const generator = this.args.shift() as string | undefined;
     if (generator == null) return this.help();
