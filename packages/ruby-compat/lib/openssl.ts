@@ -2089,9 +2089,11 @@ export class Config {
     config._sections.set(section, {});
     str.split("\n").forEach((raw, i) => {
       const n = i + 1;
+      if (raw.trimEnd().endsWith("\\"))
+        throw new NotImplementedError(`unsupported config syntax: ${raw}`);
       const line = raw.replace(/#.*/, "").trim();
       if (line === "") return;
-      if (/["'`\\$]/.test(line) || line.startsWith(".include"))
+      if (/["'`\\$]/.test(line) || line.startsWith("."))
         throw new NotImplementedError(`unsupported config syntax: ${raw}`);
       if (line.startsWith("[")) {
         const close = line.indexOf("]");

@@ -180,6 +180,8 @@ describe("OpenSSL::X509::Store", () => {
     expect(() => OpenSSL.Config.parse('k = "v"\n')).toThrow(NotImplementedError);
     expect(() => OpenSSL.Config.parse("a = `x`\n")).toThrow(NotImplementedError);
     expect(() => OpenSSL.Config.parse(".include /path\n")).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse(".pragma abspath:true\n")).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse("# c \\\nk = v\n")).toThrow(NotImplementedError);
     expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
     expect(new OpenSSL.Config().sections).toEqual([]);
     expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
