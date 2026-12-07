@@ -8,8 +8,6 @@ const PACKAGES = path.join(REPO_ROOT, "packages");
 
 const PRERELEASE = /-(dev|beta|rc|insiders)\b/;
 
-// Only-shrink: the one interim allowance, deleted by typescript-7-1-final-pin
-// once 7.1 is final on npm. Never add a row.
 const ALLOWED: ReadonlySet<string> = new Set([">=7.1.1-rc <8"]);
 
 interface Manifest {
