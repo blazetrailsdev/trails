@@ -84,6 +84,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "solid-queue": { root: "SolidQueue" },
   thor: { root: "Thor", collapse: ["parser"], siblings: true },
   trailties: { root: "Rails", collapse: ["commands"] },
+  responders: { root: "Responders", siblings: true },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

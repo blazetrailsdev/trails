@@ -1507,6 +1507,25 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "responders",
+    origin: {
+      type: "git",
+      url: "https://github.com/heartcombo/responders.git",
+      // responders is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's
+      // authority is tasks RFC 0273-devise-gem-port (Design 1).
+      ref: "v3.2.1",
+    },
+    packages: [
+      {
+        name: "responders",
+        libPath: "lib/responders",
+        libEntryFile: "lib/responders.rb",
+        extraLibPaths: ["lib/./action_controller"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "geared_pagination",
     origin: {
       type: "git",

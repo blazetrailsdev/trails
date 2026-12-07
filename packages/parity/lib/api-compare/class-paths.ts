@@ -61,6 +61,7 @@ const SEATED_PACKAGES = new Set([
   "vite-assets",
   "vite-trails",
   "warden",
+  "responders",
   "web-push",
   "zeitwerk",
 ]);

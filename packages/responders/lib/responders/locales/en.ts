@@ -1,0 +1,16 @@
+export const en: Record<string, unknown> = {
+  flash: {
+    actions: {
+      create: {
+        notice: "%{resource_name} was successfully created.",
+      },
+      update: {
+        notice: "%{resource_name} was successfully updated.",
+      },
+      destroy: {
+        notice: "%{resource_name} was successfully destroyed.",
+        alert: "%{resource_name} could not be destroyed.",
+      },
+    },
+  },
+};
