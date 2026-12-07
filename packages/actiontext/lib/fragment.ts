@@ -18,7 +18,6 @@ export class Fragment {
     }
   }
 
-  /** @missingRailsName strip — PERMANENT */
   static fromHtml(html: unknown): Fragment {
     return new this(HtmlConversion.fragmentForHtml(toS(html).trim()));
   }

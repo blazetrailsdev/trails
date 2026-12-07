@@ -159,7 +159,6 @@ export class UnicodeDatabase {
     }
   }
 
-  /** @missingRailsName __FILE__ — PERMANENT */
   static dirname(): string {
     return File.dirname(decodeURIComponent(new URL(import.meta.url).pathname)) + "/../values/";
   }

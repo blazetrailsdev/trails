@@ -47,10 +47,7 @@ export class TimezoneProxy extends Timezone {
     return new TimezoneProxy(data.valueOf());
   }
 
-  /**
-   * @internal
-   * @missingRailsName identifier — PERMANENT
-   */
+  /** @internal */
   private realTimezone(): Timezone {
     if (!this._realTimezone) {
       const result = Timezone.get(this._identifier);

@@ -125,10 +125,7 @@ export class Part extends Message {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName gsub — PERMANENT
-   */
+  /** @internal */
   private parseDeliveryStatusReport(): Header {
     return (this._deliveryStatusData ??= new Header(
       this.body().toString().replaceAll("\r\n\r\n", "\r\n"),

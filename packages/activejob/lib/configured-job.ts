@@ -16,12 +16,10 @@ export class ConfiguredJob {
     this._jobClass = jobClass as ConfiguredJobClass;
   }
 
-  /** @missingRailsName options — PERMANENT */
   async performNow(...args: unknown[]): Promise<unknown> {
     return await new this._jobClass(...args).set(this._options).performNow();
   }
 
-  /** @missingRailsName options — PERMANENT */
   async performLater(...args: unknown[]): Promise<unknown> {
     return await new this._jobClass(...args).enqueue(this._options);
   }

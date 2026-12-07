@@ -127,26 +127,17 @@ export class Request {
     return this._payload ?? "";
   }
 
-  /**
-   * @internal
-   * @missingRailsName endpoint — PERMANENT
-   */
+  /** @internal */
   private uri(): URIHTTP {
     return (this._uri ??= URI.parse(this._endpoint) as URIHTTP);
   }
 
-  /**
-   * @internal
-   * @missingRailsName options — PERMANENT
-   */
+  /** @internal */
   private ttl(): string {
     return rbObjAsString(fetch<unknown>(this._options, "ttl"));
   }
 
-  /**
-   * @internal
-   * @missingRailsName options — PERMANENT
-   */
+  /** @internal */
   private urgency(): string {
     return rbObjAsString(fetch<unknown>(this._options, "urgency"));
   }

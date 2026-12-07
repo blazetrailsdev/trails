@@ -30,10 +30,7 @@ export class LoggerDelivery {
     return new Logger(STDOUT);
   }
 
-  /**
-   * @internal
-   * @missingRailsName upcase — PERMANENT
-   */
+  /** @internal */
   private deriveSeverity(severity: unknown): number {
     if (severity == null) {
       return Logger.INFO;

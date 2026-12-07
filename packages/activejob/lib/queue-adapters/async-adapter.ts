@@ -55,7 +55,6 @@ export class JobWrapper {
     this._jobData = job.serialize();
   }
 
-  /** @missingRailsName jobData — PERMANENT */
   perform(): Promise<unknown> {
     return Base.execute(this._jobData);
   }

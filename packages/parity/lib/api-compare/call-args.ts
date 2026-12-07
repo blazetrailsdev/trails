@@ -29,6 +29,7 @@ import {
 } from "./enumerable-idioms.js";
 import { NO_JS_CALL_FORM } from "./compare.js";
 import { RECEIVER_AS_FIRST_ARG } from "./receiver-as-first-arg.js";
+import { isEquivalentSpelling } from "./naming-taxonomy.js";
 import {
   ENUMERABLE_FREE_FUNCTIONS,
   RECEIVER_KEYED_RUBY_COMPAT_EXPORTS,
@@ -228,6 +229,7 @@ function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   if (RECEIVER_DROPPING_CONVERSIONS.has(rubyName)) return IDENTIFIER_STRING.test(tsName);
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
+  if (isEquivalentSpelling(rubyName, tsName, conventions)) return true;
   if (!/[?!=]$/.test(rubyName)) return false;
   return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);
 }

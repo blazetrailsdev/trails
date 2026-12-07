@@ -17,10 +17,7 @@ export class MailerGenerator extends Base {
   /** @internal */
   _path?: string;
 
-  /**
-   * @missingRailsArgs template — PERMANENT
-   * @inventedArm dasherize — PERMANENT
-   */
+  /** @inventedArm dasherize — PERMANENT */
   async copyViewFiles(): Promise<void> {
     const viewBasePath = File.join(
       "app/views",

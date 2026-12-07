@@ -100,7 +100,6 @@ export class Chars {
     return this.chars(truncateBytes(this.wrappedString, limit, { omission: null }));
   }
 
-  /** @missingRailsName gsub — PERMANENT */
   titleize(): Chars {
     return this.chars(
       this.downcase()

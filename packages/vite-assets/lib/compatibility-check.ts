@@ -30,7 +30,6 @@ You may upgrade both by running:
     }
   },
 
-  /** @missingRailsName sub — PERMANENT */
   isCompatiblePlugin(npmReq: string | undefined, rubyReq: string | null): boolean {
     try {
       const [npm, ruby] = [npmReq, rubyReq].map(

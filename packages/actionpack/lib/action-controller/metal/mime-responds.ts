@@ -43,7 +43,6 @@ export class Collector {
     return this.any(...args);
   }
 
-  /** @missingRailsName variant — PERMANENT */
   custom(mimeType: MimeType | string, block?: FormatHandler | VariantBlock): Response {
     if (!(mimeType instanceof MimeType)) mimeType = MimeType.lookup(String(mimeType));
     let response = this._responses.get(mimeType);
@@ -54,13 +53,11 @@ export class Collector {
     return response;
   }
 
-  /** @missingRailsName responses — PERMANENT */
   isAnyResponse(): boolean {
     const own = fetch(this._responses, this.format, false);
     return !(own != null && own !== false) && this._responses.get(MimeType.ALL) != null;
   }
 
-  /** @missingRailsName variant — PERMANENT */
   get response(): FormatHandler | null | undefined {
     const response = fetch(this._responses, this.format, this._responses.get(MimeType.ALL));
     if (response instanceof VariantCollector) {

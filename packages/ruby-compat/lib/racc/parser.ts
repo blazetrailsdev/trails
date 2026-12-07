@@ -115,12 +115,7 @@ export abstract class Parser {
     });
   }
 
-  /**
-   * @internal
-   * @missingRailsName raccT — PERMANENT
-   * @missingRailsName raccVal — PERMANENT
-   * @missingRailsName raccVstack — PERMANENT
-   */
+  /** @internal */
   _raccEvalact(act: number, arg: RaccArg): number | null {
     const [actionTable, actionCheck, , actionPointer, , , , , , , , shiftN, reduceN] = arg;
     if (act > 0 && act < shiftN) {

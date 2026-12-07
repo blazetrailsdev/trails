@@ -263,7 +263,6 @@ export function dangerousAttributeMethods(): Set<string> {
   return (_dangerousMethodsCache = names);
 }
 
-/** @missingRailsName generatedAttributeMethods — PERMANENT */
 export function initializeGeneratedModules(this: AttributeMethodsHost): void {
   this._generatedAttributeMethods = constSet(
     this,

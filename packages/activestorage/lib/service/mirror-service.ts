@@ -25,10 +25,7 @@ export class MirrorService extends Service {
     );
   }
 
-  /**
-   * @internal
-   * @missingRailsName collect — PERMANENT
-   */
+  /** @internal */
   static override build({
     primary,
     mirrors,

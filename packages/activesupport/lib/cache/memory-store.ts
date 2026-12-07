@@ -155,7 +155,6 @@ export class MemoryStore extends Store implements CacheStore {
     );
   }
 
-  /** @missingRailsName integer — PERMANENT */
   private async modifyValue(name: string, amount: number, options?: CacheOptions): Promise<number> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);

@@ -65,13 +65,11 @@ export class Context {
     );
   }
 
-  /** @missingRailsName options — PERMANENT */
   async metastore(): Promise<MetaStore> {
     const uri = this.options["rack-cache.metastore"];
     return (await this.storage.resolveMetastoreUri(uri, this._options)) as MetaStore;
   }
 
-  /** @missingRailsName options — PERMANENT */
   async entitystore(): Promise<EntityStore> {
     const uri = this.options["rack-cache.entitystore"];
     return (await this.storage.resolveEntitystoreUri(uri, this._options)) as EntityStore;
@@ -191,10 +189,7 @@ export class Context {
     return this.forward();
   }
 
-  /**
-   * @internal
-   * @missingRailsName request — PERMANENT
-   */
+  /** @internal */
   private async invalidate(): Promise<Response> {
     try {
       await (await this.metastore()).invalidate(this._request, await this.entitystore());
@@ -206,10 +201,7 @@ export class Context {
     return this.pass();
   }
 
-  /**
-   * @internal
-   * @missingRailsName request — PERMANENT
-   */
+  /** @internal */
   private async lookup(): Promise<Response> {
     const noCache = this._request.isNoCache();
     if (noCache != null && noCache !== false && this.isAllowReload()) {
@@ -327,10 +319,7 @@ export class Context {
     return response;
   }
 
-  /**
-   * @internal
-   * @missingRailsName request — PERMANENT
-   */
+  /** @internal */
   private async store(response: Response): Promise<unknown[] | null> {
     try {
       this.stripIgnoreHeaders(response);

@@ -851,7 +851,6 @@ export class Message {
     }
   }
 
-  /** @missingRailsName htmlPart — PERMANENT */
   setHtmlPart(msg: unknown): void {
     if (present(msg)) {
       if (!(msg instanceof Message)) msg = new Mail.Part({ body: msg });
@@ -870,7 +869,6 @@ export class Message {
     }
   }
 
-  /** @missingRailsName textPart — PERMANENT */
   setTextPart(msg: unknown): void {
     if (present(msg)) {
       if (!(msg instanceof Message)) msg = new Mail.Part({ body: msg });
@@ -1123,10 +1121,7 @@ export class Message {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName bodyRaw — PERMANENT
-   */
+  /** @internal */
   private processBodyRaw(): void {
     this._body = new Body(this._bodyRaw);
     this._bodyRaw = null;
@@ -1171,10 +1166,7 @@ export class Message {
     if (this.hasContentTransferEncoding()) this._body!.setEncoding(this.contentTransferEncoding());
   }
 
-  /**
-   * @internal
-   * @missingRailsName transportEncoding — PERMANENT
-   */
+  /** @internal */
   private identifyAndSetTransferEncoding(): void {
     if (present(this.body())) {
       if (this.body().isMultipart()) {

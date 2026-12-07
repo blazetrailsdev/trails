@@ -301,10 +301,7 @@ export class Proxy {
     return true;
   }
 
-  /**
-   * @internal
-   * @missingRailsName toI — PERMANENT
-   */
+  /** @internal */
   protected async performRequest(env: RackEnv): Promise<RackResponse> {
     const sourceRequest = new Request(env);
     let code: number;
@@ -478,10 +475,7 @@ export class Proxy {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName toI — PERMANENT
-   */
+  /** @internal */
   private prepareResponseHeaders(
     rawHeaders: Record<string, unknown> | Headers,
     code: number,

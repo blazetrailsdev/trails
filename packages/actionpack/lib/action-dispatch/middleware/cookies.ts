@@ -221,7 +221,6 @@ export class CookieJar implements Iterable<[string, string | null]> {
 
   declare toHash: CookieJar["toH"];
 
-  /** @missingRailsName cookies — PERMANENT */
   update(otherHash: Record<string, string | null> | Map<string, string | null>): this {
     update(this._cookies, stringifyKeys(otherHash as Record<string, string | null>));
     return this;

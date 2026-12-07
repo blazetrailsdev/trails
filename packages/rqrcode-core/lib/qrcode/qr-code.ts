@@ -108,7 +108,6 @@ export class QRCode {
   private _dataCache: (number | null)[] | null;
   private _commonPatterns!: (boolean | null)[][];
 
-  /** @missingRailsName data — PERMANENT */
   constructor(data: string | QRSegment | SegmentHash[], ...args: unknown[]) {
     const options = this.extractOptionsBang(args);
 
@@ -237,11 +236,6 @@ export class QRCode {
     this._commonPatterns = this.modules.map((row) => [...row]);
   }
 
-  /**
-   * @missingRailsName dataList — PERMANENT
-   * @missingRailsName errorCorrectLevel — PERMANENT
-   * @missingRailsName dataCache — PERMANENT
-   */
   private makeImpl(test: boolean, maskPattern: number): void {
     this.modules = this._commonPatterns.map((row) => [...row]);
 
@@ -446,10 +440,7 @@ export class QRCode {
     return QRCode.createBytes(buffer, rsBlocks);
   }
 
-  /**
-   * @internal
-   * @missingRailsName size — PERMANENT
-   */
+  /** @internal */
   static createBytes(buffer: QRBitBuffer, rsBlocks: QRRSBlock[]): (number | null)[] {
     let offset = 0;
     let maxDcCount = 0;

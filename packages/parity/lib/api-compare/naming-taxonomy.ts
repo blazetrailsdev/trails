@@ -567,6 +567,24 @@ export function classifyPair(
 }
 
 /**
+ * Is the TS identifier the same name as the Ruby one, spelled by a rule the
+ * repo already sanctions: the JS builtin doing the same work
+ * ({@link NO_JS_EQUIVALENT}), the ruby-compat export that ports it, the
+ * conventions table's spelling, or the `_` ivar spelling? call-args.ts reads
+ * these as equal, so they never reach the gate as a `naming` row. The cited
+ * one-off pairs, and the classes that keep a real difference (reserved words,
+ * encoding tags, implicit `to_s`), stay rows.
+ */
+export function isEquivalentSpelling(
+  rubyRef: string,
+  tsRef: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): boolean {
+  const cls = classifyPair(rubyRef, tsRef, undefined, conventions);
+  return cls === "no-js-equivalent" || cls === "conventions-rename" || cls === "ivar-underscore";
+}
+
+/**
  * Classify a whole row by its differing pairs: a row is permanent only when
  * EVERY identifier it differs on is, so one convergeable pair keeps the row out
  * of any baseline. No differing `ref:` pair at all is recorder shape → burndown.

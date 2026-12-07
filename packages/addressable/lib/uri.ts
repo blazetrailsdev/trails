@@ -465,7 +465,6 @@ export class URI {
     return this._scheme;
   }
 
-  /** @missingRailsName downcase — PERMANENT */
   normalizedScheme(): string | null {
     if (this.scheme == null) return null;
     if (this._normalizedScheme === NONE) {

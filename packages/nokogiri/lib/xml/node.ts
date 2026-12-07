@@ -332,7 +332,6 @@ export class XmlNode {
     return nokoXmlNamespaceWrap(cNamespace, this.document);
   }
 
-  /** @missingRailsName findAll — PERMANENT */
   ancestors(selector: string | null = null): NodeSet {
     if (!("parent" in (this as object))) return new NodeSet(this.document);
     if (!this.parent) return new NodeSet(this.document);

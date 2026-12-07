@@ -22,7 +22,6 @@ export class ShowExceptions {
     this.exceptionsApp = exceptionsApp;
   }
 
-  /** @missingRailsName dup — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
     try {
       return await (rbProcCall(this.app, env) as Promise<RackResponse>);

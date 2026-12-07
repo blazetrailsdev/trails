@@ -96,12 +96,7 @@ export class MessageDelivery extends BaseMessageDelivery {
     return this._processedMailer;
   }
 
-  /**
-   * @internal
-   * @missingRailsName args — PERMANENT
-   * @missingRailsName params — PERMANENT
-   * @missingRailsName name — PERMANENT
-   */
+  /** @internal */
   protected override async enqueueDelivery(
     deliveryMethod: string,
     options: Record<string, unknown> = {},

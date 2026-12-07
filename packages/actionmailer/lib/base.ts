@@ -475,7 +475,6 @@ export class Base extends AbstractController.Base {
    * @internal
    * @inventedArm underscore — PERMANENT
    * @inventedArm dasherize — PERMANENT
-   * @missingRailsName array — PERMANENT
    */
   protected async collectResponsesFromTemplates(headers: Headers): Promise<Response[]> {
     const templatesPath =

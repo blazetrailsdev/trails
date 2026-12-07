@@ -86,7 +86,6 @@ export class Body {
     this._partSortOrder = order;
   }
 
-  /** @missingRailsName partSortOrder — PERMANENT */
   sortPartsBang(): unknown {
     for (const p of this._parts) {
       p.body().setSortOrder(this._partSortOrder);

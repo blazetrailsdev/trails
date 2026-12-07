@@ -504,7 +504,6 @@ export class PostgreSQLAdapter
     deprecatedConnectionOptions?: unknown,
     deprecatedConfig?: Record<string, unknown> | null,
   );
-  /** @missingRailsName config — PERMANENT */
   constructor(...args: [unknown, unknown?, unknown?, unknown?]) {
     super(...args);
 
@@ -1190,10 +1189,7 @@ export class PostgreSQLAdapter
     }
     return this._statements.get(sqlKey)!.name;
   }
-  /**
-   * @internal
-   * @missingRailsName connectionParameters — PERMANENT
-   */
+  /** @internal */
   async connect(): Promise<void> {
     try {
       this._rawConnection = await (this.constructor as typeof PostgreSQLAdapter).newClient(

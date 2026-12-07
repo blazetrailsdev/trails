@@ -116,10 +116,7 @@ export class Dirty {
     this.mutationsFromDatabase.forgetChange(attrName);
   }
 
-  /**
-   * @internal
-   * @missingRailsName attributes — PERMANENT
-   */
+  /** @internal */
   get mutationsFromDatabase(): AttributeMutationTracker {
     return (this._mutationsFromDatabase ??=
       this._attributes != null

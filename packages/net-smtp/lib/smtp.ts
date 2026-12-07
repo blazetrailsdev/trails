@@ -485,8 +485,6 @@ export class SMTP extends Protocol {
   /**
    * @internal
    * @inventedArm rescue — PERMANENT
-   * @missingRailsName sslContextStarttls — PERMANENT
-   * @missingRailsName sslContextTls — PERMANENT
    */
   private async doStart(
     heloDomain: string,

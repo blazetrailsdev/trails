@@ -48,7 +48,6 @@ export class Canvas {
     return this;
   }
 
-  /** @missingRailsName dup — PERMANENT */
   static fromCanvas<T extends typeof Canvas>(this: T, canvas: Canvas): InstanceType<T> {
     return new this(canvas.width, canvas.height, canvas.pixels.slice()) as InstanceType<T>;
   }

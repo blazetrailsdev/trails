@@ -201,7 +201,6 @@ export class Proxy {
     ) as Record<string, unknown>;
   }
 
-  /** @missingRailsName users — PERMANENT */
   async logout(...scopes: string[]): Promise<void> {
     let resetSession = false;
     if (scopes.length === 0) {
@@ -254,10 +253,7 @@ export class Proxy {
     return this.inspect(...args);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs set_user — PERMANENT
-   */
+  /** @internal */
   private async _performAuthentication(...args: unknown[]): Promise<[unknown, Options]> {
     const [scope, opts] = this._retrieveScopeAndOpts(args);
     const user = await this.user({ ...opts, scope });

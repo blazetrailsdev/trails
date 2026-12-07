@@ -135,10 +135,6 @@ export class Builder {
     return rbProcCall(this.toApp(), env);
   }
 
-  /**
-   * @missingRailsName run — PERMANENT
-   * @missingRailsName map — PERMANENT
-   */
   toApp(): RackApp {
     let app = this._map ? this.generateMap(this._run, this._map) : this._run;
     if (!app) throw new RuntimeError("missing run or map statement");

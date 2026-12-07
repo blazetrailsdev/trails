@@ -150,7 +150,6 @@ export class ContentTypeField extends NamedStructuredField {
   /**
    * @internal
    * @inventedArm binaryString — PERMANENT
-   * @missingRailsName gsub — PERMANENT
    */
   private sanitize(val: string | Uint8Array): string | Uint8Array {
     if (val instanceof Uint8Array) return binaryBytes(this.sanitize(binaryString(val)) as string);

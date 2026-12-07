@@ -78,10 +78,7 @@ export class CollectionRenderer extends ActionViewCollectionRenderer {
     return this.options.locals["json"] as Jbuilder;
   }
 
-  /**
-   * @internal
-   * @missingRailsName scope — PERMANENT
-   */
+  /** @internal */
   protected override async collectionWithTemplate(
     view: ViewContext,
     template: RenderableTemplate | null,

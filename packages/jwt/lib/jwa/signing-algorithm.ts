@@ -62,7 +62,6 @@ export const JWA = {
     JWA.algorithms()[String(algo.alg).toLowerCase()] = algo;
   },
 
-  /** @missingRailsName downcase — PERMANENT */
   find(algo: string): SigningAlgorithm {
     return fetch(
       JWA.algorithms(),
