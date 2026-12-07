@@ -25,6 +25,7 @@ import { ACTIONTEXT_UNPORTED_FILES } from "../../../actiontext/parity/unported-f
 import { ACTIVESTORAGE_UNPORTED_FILES } from "../../../activestorage/parity/unported-files.js";
 import { ACTIVESUPPORT_UNPORTED_FILES } from "../../../activesupport/parity/unported-files.js";
 import { DATE_UNPORTED_FILES } from "../../../date/parity/unported-files.js";
+import { CHUNKY_PNG_UNPORTED_FILES } from "../../../chunky-png/parity/unported-files.js";
 import { DID_YOU_MEAN_UNPORTED_FILES } from "../../../did-you-mean/parity/unported-files.js";
 import { GLOBALID_UNPORTED_FILES } from "../../../globalid/parity/unported-files.js";
 import { I18N_UNPORTED_FILES } from "../../../i18n/parity/unported-files.js";
@@ -65,6 +66,7 @@ export const UNPORTED_FILES: UnportedFile[] = [
   ...ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES,
   ...ACTIVESUPPORT_UNPORTED_FILES,
   ...DATE_UNPORTED_FILES,
+  ...CHUNKY_PNG_UNPORTED_FILES,
   ...DID_YOU_MEAN_UNPORTED_FILES,
   ...GLOBALID_UNPORTED_FILES,
   ...I18N_UNPORTED_FILES,
