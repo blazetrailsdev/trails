@@ -9,7 +9,7 @@ import { StandardError } from "./standard-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { stringSplit } from "./string/split.js";
 import type { HttpSslOptions } from "./http-adapter.js";
-import { ASN1, type ASN1Data } from "./openssl-asn1.js";
+import { ASN1, ASN1Data } from "./openssl-asn1.js";
 import { BN, BNError } from "./openssl-bn.js";
 import { KDF } from "./openssl-kdf.js";
 import {
@@ -300,7 +300,7 @@ export class StoreContext {
     return this._internalVerify(now);
   }
 
-  private _fail(depth: number, error: number): false {
+  private _verifyCbCert(depth: number, error: number): false {
     this.errorDepth = depth;
     this.currentCert = this.chain![depth];
     this.error = error;
@@ -319,11 +319,15 @@ export class StoreContext {
         const ss = _nameEq(x.subject, x.issuer);
         const num = chain.length;
         if (ss && num === 1)
-          return this._fail(0, X509_VERIFY_RESULTS.V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT);
-        if (ss) return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_SELF_SIGNED_CERT_IN_CHAIN);
+          return this._verifyCbCert(0, X509_VERIFY_RESULTS.V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT);
+        if (ss)
+          return this._verifyCbCert(num - 1, X509_VERIFY_RESULTS.V_ERR_SELF_SIGNED_CERT_IN_CHAIN);
         if (numUntrusted < num)
-          return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT);
-        return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY);
+          return this._verifyCbCert(num - 1, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT);
+        return this._verifyCbCert(
+          num - 1,
+          X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY,
+        );
       }
       chain.push(issuer);
       if (!this._store._trusted.includes(issuer)) numUntrusted++;
@@ -337,20 +341,21 @@ export class StoreContext {
     this.errorDepth = depth;
     this.currentCert = x;
     const crl = this._store._crls.find((c) => _nameEq(c.issuer, x.issuer));
-    if (crl === undefined) return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_CRL);
+    if (crl === undefined)
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_CRL);
     this.currentCrl = crl;
     if (crl.lastUpdate !== null && crl.lastUpdate > now) {
-      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID);
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID);
     }
     if (crl.nextUpdate !== null && crl.nextUpdate < now) {
-      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
     }
     const issuer = chain[depth + 1] ?? x;
     if (!crl.verify(issuer.publicKey!)) {
-      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
     }
     if (crl.revoked.some((r) => r.serial === x.serial)) {
-      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CERT_REVOKED);
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CERT_REVOKED);
     }
     return true;
   }
@@ -364,13 +369,13 @@ export class StoreContext {
       this.errorDepth = n;
       this.currentCert = xs;
       if (xs !== xi && !xs.verify(xi.publicKey!)) {
-        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_SIGNATURE_FAILURE);
+        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_SIGNATURE_FAILURE);
       }
       if (xs.notBefore !== null && xs.notBefore > now) {
-        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_NOT_YET_VALID);
+        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_NOT_YET_VALID);
       }
       if (xs.notAfter !== null && xs.notAfter < now) {
-        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_HAS_EXPIRED);
+        return this._verifyCbCert(n, X509_VERIFY_RESULTS.V_ERR_CERT_HAS_EXPIRED);
       }
       xi = xs;
       n--;
@@ -1137,6 +1142,8 @@ const OIDS: Record<string, string> = {
   basicConstraints: "2.5.29.19",
   keyUsage: "2.5.29.15",
   subjectAltName: "2.5.29.17",
+  crlNumber: "2.5.29.20",
+  CRLReason: "2.5.29.21",
   sha256WithRSAEncryption: "1.2.840.113549.1.1.11",
 };
 
@@ -1769,17 +1776,25 @@ export class Name {
  * @noRailsEquivalent PERMANENT
  */
 export class Extension {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly _value: Uint8Array;
+
+  /**
+   * `ossl_x509ext_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:284-306`):
+   * the value is DER, or an `ASN1Data` passed through `ossl_to_der_if_possible`.
+   */
   constructor(
     /** @noRailsEquivalent PERMANENT */
     readonly oid: string,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _value: Uint8Array,
+    value: Uint8Array | ASN1Data,
     /** @noRailsEquivalent PERMANENT */
     readonly critical: boolean = false,
-  ) {}
+  ) {
+    this._value = value instanceof Uint8Array ? value : value.toDer();
+  }
 
   /**
    * @internal
@@ -1787,7 +1802,7 @@ export class Extension {
    */
   _toDer(): Uint8Array {
     const critical = this.critical ? [_der(0x01, Uint8Array.of(0xff))] : [];
-    return _der(0x30, _derOid(OIDS[this.oid]), ...critical, _der(0x04, this._value));
+    return _der(0x30, _derOid(OIDS[this.oid] ?? this.oid), ...critical, _der(0x04, this._value));
   }
 }
 

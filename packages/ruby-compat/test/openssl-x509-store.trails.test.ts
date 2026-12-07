@@ -39,6 +39,7 @@ function issueCrl(
     revoked.time = new Date(Date.now() - 60 * 1000);
     crl.addRevoked(revoked);
   }
+  crl.addExtension(new X509.Extension("crlNumber", new OpenSSL.ASN1.Integer(new OpenSSL.BN(1n))));
   return crl.sign(issuerKey, "sha256");
 }
 
