@@ -42,8 +42,6 @@ import * as m39 from "./token.js";
 import * as m40 from "./version.js";
 
 defineConstants([
-  [() => m19, "EncodedToken", "EncodedToken"],
-  [() => m20, "ClaimsContext", "EncodedToken::ClaimsContext"],
   [() => m0, "Base64", "JWT::Base64"],
   [() => m21, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
@@ -68,6 +66,8 @@ defineConstants([
   [() => m17, "JwkConfiguration", "JWT::Configuration::JwkConfiguration"],
   [() => m21, "DecodeError", "JWT::DecodeError"],
   [() => m18, "Encode", "JWT::Encode"],
+  [() => m19, "EncodedToken", "JWT::EncodedToken"],
+  [() => m20, "ClaimsContext", "JWT::EncodedToken::ClaimsContext"],
   [() => m21, "EncodeError", "JWT::EncodeError"],
   [() => m21, "Error", "JWT::Error"],
   [() => m21, "ExpiredSignature", "JWT::ExpiredSignature"],

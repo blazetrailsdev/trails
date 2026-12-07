@@ -5,6 +5,7 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strCount } from "@blazetrails/ruby-compat/string/tr";
 import { Base64 } from "./base64.js";
 import { Verifier } from "./claims/verifier.js";
 import type { Error as ClaimsError } from "./claims.js";
@@ -21,8 +22,6 @@ const DEFAULT_CLAIMS: readonly unknown[] = Object.freeze(["exp"]);
 type Algorithms = string | SigningAlgorithm | unknown[] | null;
 
 export class EncodedToken {
-  static ClaimsContext = ClaimsContext;
-
   readonly jwt: string;
   private _signatureVerified: boolean;
   private _claimsVerified: boolean;
@@ -203,14 +202,12 @@ export class EncodedToken {
 
   /** @internal */
   private validateSegmentCountBang(): void {
-    if (this.jwt.split(".").length - 1 > 2) throw new MalformedTokenError("Too many segments");
+    if (strCount(this.jwt, ["."]) > 2) throw new MalformedTokenError("Too many segments");
   }
 
   /** @internal */
   private isAlgorithmAllowed(algorithms: Algorithms): boolean {
-    algorithms = rbFArray(algorithms).map((algorithm) =>
-      JWA.resolve(algorithm as string | SigningAlgorithm),
-    );
+    algorithms = rbFArray(algorithms).map((algorithm) => JWA.resolve(algorithm));
 
     return (
       algorithms.length === 0 ||

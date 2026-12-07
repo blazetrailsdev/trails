@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { describe, expect, it } from "vitest";
-import { Base64, Ecdsa, JWT } from "../lib/jwt.js";
+import { Base64, Ecdsa, EncodedToken, JWT, MalformedTokenError } from "../lib/jwt.js";
 
 describe("JWT.encode ES256", () => {
   it("produces a token whose signature verifies against the key", () => {
@@ -37,5 +37,14 @@ describe("JWT.encode ES256", () => {
         verificationKey: key,
       }),
     ).toBe(true);
+  });
+
+  it("reports a non-UTF-8 payload as an invalid segment encoding", () => {
+    const token = new EncodedToken(
+      `${Base64.urlEncode('{"alg":"HS256"}')}.${Base64.urlEncode(new Uint8Array([0xff, 0xfe]))}.sig`,
+    );
+    expect(() => token.unverifiedPayload).toThrow(
+      new MalformedTokenError("Invalid segment encoding"),
+    );
   });
 });

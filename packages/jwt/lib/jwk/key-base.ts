@@ -87,7 +87,7 @@ export class KeyBase {
       throw new JWKError('Could not resolve the JWA, the "alg" parameter is missing');
     }
 
-    const jwa = JWA.resolve(this.get("alg") as string);
+    const jwa = JWA.resolve(this.get("alg"));
     if (jwa instanceof None) throw new JWKError("none algorithm usage not supported via JWK");
     return jwa;
   }
