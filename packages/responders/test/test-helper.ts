@@ -16,7 +16,7 @@ I18n.loadPath().push(enPath);
 await I18n.reloadBang();
 
 export const Routes = new RouteSet();
-Responders.Routes = Routes;
+constSet(Responders, "Routes", Routes);
 Routes.draw(function () {
   this.resources("news");
   ActionDispatch.deprecator().silence(() => {
@@ -25,7 +25,6 @@ Routes.draw(function () {
   });
 });
 
-/** @missingRailsCall respondTo — CONVERGEABLE responders-respond-with-test */
 export class ApplicationController extends ActionController.Base {
   static {
     include(this, Routes.urlHelpers());

@@ -34,10 +34,6 @@ Responders.autoload("FlashResponder", "responders/flash_responder");
 Responders.autoload("HttpCacheResponder", "responders/http_cache_responder");
 Responders.autoload("CollectionResponder", "responders/collection_responder");
 
-/**
- * @missingRailsCall initializer — CONVERGEABLE responders-flash-responder
- * @missingRailsCall onLoad — CONVERGEABLE responders-respond-with
- */
 export class Trailtie extends BaseTrailtie {
   static {
     BaseTrailtie.register(this);
