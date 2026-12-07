@@ -290,10 +290,7 @@ try {
   await page.locator("#tree .file", { hasText: "post.ts" }).click();
   const model = await source();
   const firstLineTop = () =>
-    page
-      .locator("#code .view-line")
-      .first()
-      .evaluate((line) => line.getBoundingClientRect().top);
+    page.locator("#code").evaluate((code) => code.getBoundingClientRect().top);
   const topBefore = await firstLineTop();
   await type(model.replace("export class Post", "export clas Post"));
   await page
