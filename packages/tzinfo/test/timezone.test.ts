@@ -1,11 +1,19 @@
 import { DateTime, Time } from "@blazetrails/date";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { uniq } from "@blazetrails/ruby-compat/array";
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { loadPath } from "./tzinfo-data2/load-path.js";
 import {
   AmbiguousTime,
+  Country,
+  DataSource,
+  TZInfo,
+  TimezoneProxy,
   PeriodNotFound,
   Timestamp,
   Timezone,
@@ -13,6 +21,7 @@ import {
   TimezonePeriod,
   TimezoneTransition,
   TransitionsTimezonePeriod,
+  UnknownTimezone,
 } from "../lib/index.js";
 import {
   assertEqualWithOffsetAndClass,
@@ -84,6 +93,17 @@ class TestTimezone extends BaseTestTimezone {
   }
 }
 
+class TCTimezone {}
+constSet(TopLevel, "TCTimezone", TCTimezone);
+constSet(TCTimezone, "TestTimezone", TestTimezone);
+
+function assertRaisesUnknownTimezone(block: () => unknown): void {
+  const error = assertRaises(UnknownTimezone, block);
+  expect(error.message).toBe(
+    "TZInfo::Timezone should not be constructed directly (use TZInfo::Timezone.get instead)",
+  );
+}
+
 function assertRaisesAmbiguousTime(time: unknown, block: () => unknown): void {
   const error = assertRaises(AmbiguousTime, block);
   expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an ambiguous local time.`);
@@ -106,8 +126,14 @@ function strftime(time: unknown, format: string): string {
 describe("TCTimezone", () => {
   let origDefaultDst: boolean | null;
 
+  beforeAll(async () => {
+    Object.assign(TZInfo.loadPath, loadPath);
+    await TZInfo.DataSources.RubyDataSource.load();
+  });
+
   beforeEach(() => {
     origDefaultDst = Timezone.defaultDst;
+    DataSource.set(new TZInfo.DataSources.RubyDataSource());
   });
 
   afterEach(() => {
@@ -560,5 +586,169 @@ describe("TCTimezone", () => {
 
     const error = assertRaises(ArgumentError, () => tz.localToUtc(t));
     expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  it("all data zones", () => {
+    const allData = Timezone.allDataZones();
+    const expected = DataSource.get()
+      .dataTimezoneIdentifiers()
+      .map((identifier) => Timezone.getProxy(identifier));
+    expect(allData).toEqual(expected);
+  });
+
+  it("all data zone identifiers", () => {
+    const allData = Timezone.allDataZoneIdentifiers();
+    expect(allData).toEqual(DataSource.get().dataTimezoneIdentifiers());
+  });
+
+  it("all linked zones", () => {
+    const allLinked = Timezone.allLinkedZones();
+    const expected = DataSource.get()
+      .linkedTimezoneIdentifiers()
+      .map((identifier) => Timezone.getProxy(identifier));
+    expect(allLinked).toEqual(expected);
+  });
+
+  it("all linked zone identifiers", () => {
+    const allLinked = Timezone.allLinkedZoneIdentifiers();
+    expect(allLinked).toEqual(DataSource.get().linkedTimezoneIdentifiers());
+  });
+
+  it("all country zones", () => {
+    const expected = uniq(
+      Country.all().reduce<Timezone[]>((result, country) => [...result, ...country.zones()], []),
+    );
+
+    const allCountryZones = Timezone.allCountryZones();
+    expect(allCountryZones).toEqual(expected);
+
+    const allCountryZoneIdentifiers = Timezone.allCountryZoneIdentifiers();
+    expect(allCountryZones.length).toBe(allCountryZoneIdentifiers.length);
+
+    for (const zone of allCountryZones) {
+      expect(zone).toBeInstanceOf(TimezoneProxy);
+      expect(allCountryZoneIdentifiers.includes(zone.identifier)).toBeTruthy();
+    }
+  });
+
+  it("all country zone identifiers", () => {
+    const expected = [
+      ...new Set(
+        Country.all().reduce<string[]>(
+          (result, country) => [...result, ...country.zoneIdentifiers()],
+          [],
+        ),
+      ),
+    ];
+
+    expect(Timezone.allCountryZoneIdentifiers()).toEqual(expected);
+  });
+
+  it("identifier", () => {
+    assertRaisesUnknownTimezone(() => new Timezone().identifier);
+    expect(new TestTimezone("Europe/Paris").identifier).toBe("Europe/Paris");
+  });
+
+  it("name", () => {
+    assertRaisesUnknownTimezone(() => new Timezone().name);
+    expect(new TestTimezone("Europe/Paris").name).toBe("Europe/Paris");
+  });
+
+  it("friendly identifier", () => {
+    expect(new TestTimezone("Europe/Paris").friendlyIdentifier(true)).toBe("Paris");
+    expect(new TestTimezone("Europe/Paris").friendlyIdentifier(false)).toBe("Europe - Paris");
+    expect(new TestTimezone("Europe/Paris").friendlyIdentifier()).toBe("Europe - Paris");
+    expect(new TestTimezone("America/Indiana/Knox").friendlyIdentifier(true)).toBe("Knox, Indiana");
+    expect(new TestTimezone("America/Indiana/Knox").friendlyIdentifier(false)).toBe(
+      "America - Knox, Indiana",
+    );
+    expect(new TestTimezone("America/Indiana/Knox").friendlyIdentifier()).toBe(
+      "America - Knox, Indiana",
+    );
+    expect(new TestTimezone("Antarctica/DumontDUrville").friendlyIdentifier(true)).toBe(
+      "Dumont D'Urville",
+    );
+    expect(new TestTimezone("Antarctica/DumontDUrville").friendlyIdentifier(false)).toBe(
+      "Antarctica - Dumont D'Urville",
+    );
+    expect(new TestTimezone("Antarctica/DumontDUrville").friendlyIdentifier()).toBe(
+      "Antarctica - Dumont D'Urville",
+    );
+    expect(new TestTimezone("Antarctica/McMurdo").friendlyIdentifier(true)).toBe("McMurdo");
+    expect(new TestTimezone("Antarctica/McMurdo").friendlyIdentifier(false)).toBe(
+      "Antarctica - McMurdo",
+    );
+    expect(new TestTimezone("Antarctica/McMurdo").friendlyIdentifier()).toBe(
+      "Antarctica - McMurdo",
+    );
+    expect(new TestTimezone("Etc/GMT+1").friendlyIdentifier(true)).toBe("GMT+1");
+    expect(new TestTimezone("Etc/GMT+1").friendlyIdentifier(false)).toBe("Etc - GMT+1");
+    expect(new TestTimezone("Etc/GMT+1").friendlyIdentifier()).toBe("Etc - GMT+1");
+    expect(new TestTimezone("UTC").friendlyIdentifier(true)).toBe("UTC");
+    expect(new TestTimezone("UTC").friendlyIdentifier(false)).toBe("UTC");
+    expect(new TestTimezone("UTC").friendlyIdentifier()).toBe("UTC");
+    expect(new TestTimezone("").friendlyIdentifier(true)).toBe("");
+    expect(new TestTimezone("").friendlyIdentifier(false)).toBe("");
+    expect(new TestTimezone("").friendlyIdentifier()).toBe("");
+  });
+
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    it(`friendly identifier with ${encoding} encoded identifier`, () => {
+      const tz = new TestTimezone("Europe/Paris");
+      expect(tz.friendlyIdentifier(true)).toBe("Paris");
+      expect(tz.friendlyIdentifier(false)).toBe("Europe - Paris");
+    });
+  }
+
+  it("to s", () => {
+    expect(new TestTimezone("Europe/Paris").toString()).toBe("Europe - Paris");
+    expect(new TestTimezone("America/Indiana/Knox").toString()).toBe("America - Knox, Indiana");
+    expect(new TestTimezone("Antarctica/DumontDUrville").toString()).toBe(
+      "Antarctica - Dumont D'Urville",
+    );
+    expect(new TestTimezone("Antarctica/McMurdo").toString()).toBe("Antarctica - McMurdo");
+    expect(new TestTimezone("Etc/GMT+1").toString()).toBe("Etc - GMT+1");
+    expect(new TestTimezone("UTC").toString()).toBe("UTC");
+  });
+
+  it("compare", () => {
+    expect(new TestTimezone("Europe/London").compareTo(new TestTimezone("Europe/London"))).toBe(0);
+    expect(new TestTimezone("Europe/London").compareTo(new TestTimezone("Europe/london"))).toBe(-1);
+    expect(new TestTimezone("Europe/London").compareTo(new TestTimezone("Europe/Paris"))).toBe(-1);
+    expect(new TestTimezone("Europe/Paris").compareTo(new TestTimezone("Europe/London"))).toBe(1);
+    expect(new TestTimezone("America/New_York").compareTo(new TestTimezone("Europe/Paris"))).toBe(
+      -1,
+    );
+    expect(new TestTimezone("Europe/Paris").compareTo(new TestTimezone("America/New_York"))).toBe(
+      1,
+    );
+  });
+
+  it("compare non comparable", () => {
+    expect(new TestTimezone("Europe/London").compareTo(new Object())).toBeNull();
+  });
+
+  it("equality", () => {
+    expect(new TestTimezone("Europe/London").equals(new TestTimezone("Europe/London"))).toBe(true);
+    expect(new TestTimezone("Europe/London").equals(new TestTimezone("Europe/london"))).toBe(false);
+    expect(new TestTimezone("Europe/London").equals(new TestTimezone("Europe/Paris"))).toBe(false);
+    expect(!new TestTimezone("Europe/London").equals(new Object())).toBeTruthy();
+  });
+
+  it("eql", () => {
+    expect(new TestTimezone("Europe/London").eql(new TestTimezone("Europe/London"))).toBe(true);
+    expect(new TestTimezone("Europe/London").eql(new TestTimezone("Europe/london"))).toBe(false);
+    expect(new TestTimezone("Europe/London").eql(new TestTimezone("Europe/Paris"))).toBe(false);
+    expect(!new TestTimezone("Europe/London").eql(new Object())).toBeTruthy();
+  });
+
+  it("hash", () => {
+    expect(new TestTimezone("Europe/London").hash()).toBe(rbHash("Europe/London"));
+    expect(new TestTimezone("America/New_York").hash()).toBe(rbHash("America/New_York"));
+  });
+
+  it("inspect", () => {
+    const tz = new TestTimezone("Europe/London");
+    expect(tz.inspect()).toBe("#<TCTimezone::TestTimezone: Europe/London>");
   });
 });

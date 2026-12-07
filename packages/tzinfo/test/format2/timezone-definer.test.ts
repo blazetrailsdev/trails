@@ -115,7 +115,7 @@ describe("TCTimezoneDefiner", () => {
     expect(definer.firstOffset()!.abbreviation).toBe(abbreviation);
   });
 
-  for (let n = 0; n <= 5; n++) {
+  for (const n of [0, 1, 2, 3, 4, 5]) {
     it(`subsequent rules ${n} args`, () => {
       const args = Array.from({ length: n + 1 }, (_, i) => i);
       expect(definer.subsequentRules(...args)).toBeNull();

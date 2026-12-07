@@ -8,26 +8,6 @@ import {
 } from "../lib/index.js";
 import { assertRaises } from "./support/test-utils.js";
 
-function fixtures() {
-  const o1 = new TimezoneOffset(0, 3600, "TEST");
-  const o2 = new TimezoneOffset(0, 0, "TEST");
-  const t1 = new TimezoneTransition(o1, o2, 1149368400);
-  const t2 = new TimezoneTransition(o1, o2, 1149454800);
-  const t3 = new TimezoneTransition(o1, o2, 1149541200);
-
-  return [
-    new TransitionsTimezonePeriod(t1, t2),
-    new TransitionsTimezonePeriod(t1, t2),
-    new TransitionsTimezonePeriod(t2, null),
-    new TransitionsTimezonePeriod(t2, null),
-    new TransitionsTimezonePeriod(t3, null),
-    new TransitionsTimezonePeriod(null, t2),
-    new TransitionsTimezonePeriod(null, t2),
-    new TransitionsTimezonePeriod(null, t3),
-    new TimezonePeriod(o1),
-  ] as const;
-}
-
 describe("TCTransitionsTimezonePeriod", () => {
   const std = new TimezoneOffset(-7200, 0, "TEST");
   const dst = new TimezoneOffset(-7200, 3600, "TEST");
@@ -69,41 +49,87 @@ describe("TCTransitionsTimezonePeriod", () => {
     expect(error.message).toMatch(/\bend_transition\b/);
   });
 
-  for (const [name, method] of [
-    ["equality", "equals"],
-    ["eql", "eql"],
-  ] as const) {
-    it(name, () => {
-      const [p1, p2, p3, p4, p5, p6, p7, p8, p9] = fixtures();
+  it("equality", () => {
+    const o1 = new TimezoneOffset(0, 3600, "TEST");
+    const o2 = new TimezoneOffset(0, 0, "TEST");
+    const t1 = new TimezoneTransition(o1, o2, 1149368400);
+    const t2 = new TimezoneTransition(o1, o2, 1149454800);
+    const t3 = new TimezoneTransition(o1, o2, 1149541200);
 
-      expect([p1, p2, p3, p4, p5, p6, p7, p8, p9, {}].map((p) => p1[method](p))).toEqual([
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-      ]);
-      expect([p3, p4, p5, p9, {}].map((p) => p3[method](p))).toEqual([
-        true,
-        true,
-        false,
-        false,
-        false,
-      ]);
-      expect([p6, p7, p8, p9, {}].map((p) => p6[method](p))).toEqual([
-        true,
-        true,
-        false,
-        false,
-        false,
-      ]);
-    });
-  }
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t1, t2);
+    const p3 = new TransitionsTimezonePeriod(t2, null);
+    const p4 = new TransitionsTimezonePeriod(t2, null);
+    const p5 = new TransitionsTimezonePeriod(t3, null);
+    const p6 = new TransitionsTimezonePeriod(null, t2);
+    const p7 = new TransitionsTimezonePeriod(null, t2);
+    const p8 = new TransitionsTimezonePeriod(null, t3);
+    const p9 = new TimezonePeriod(o1);
+
+    expect(p1.equals(p1)).toBe(true);
+    expect(p1.equals(p2)).toBe(true);
+    expect(p1.equals(p3)).toBe(false);
+    expect(p1.equals(p4)).toBe(false);
+    expect(p1.equals(p5)).toBe(false);
+    expect(p1.equals(p6)).toBe(false);
+    expect(p1.equals(p7)).toBe(false);
+    expect(p1.equals(p8)).toBe(false);
+    expect(p1.equals(p9)).toBe(false);
+    expect(p1.equals(new Object())).toBe(false);
+
+    expect(p3.equals(p3)).toBe(true);
+    expect(p3.equals(p4)).toBe(true);
+    expect(p3.equals(p5)).toBe(false);
+    expect(p3.equals(p9)).toBe(false);
+    expect(p3.equals(new Object())).toBe(false);
+
+    expect(p6.equals(p6)).toBe(true);
+    expect(p6.equals(p7)).toBe(true);
+    expect(p6.equals(p8)).toBe(false);
+    expect(p6.equals(p9)).toBe(false);
+    expect(p6.equals(new Object())).toBe(false);
+  });
+
+  it("eql", () => {
+    const o1 = new TimezoneOffset(0, 3600, "TEST");
+    const o2 = new TimezoneOffset(0, 0, "TEST");
+    const t1 = new TimezoneTransition(o1, o2, 1149368400);
+    const t2 = new TimezoneTransition(o1, o2, 1149454800);
+    const t3 = new TimezoneTransition(o1, o2, 1149541200);
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t1, t2);
+    const p3 = new TransitionsTimezonePeriod(t2, null);
+    const p4 = new TransitionsTimezonePeriod(t2, null);
+    const p5 = new TransitionsTimezonePeriod(t3, null);
+    const p6 = new TransitionsTimezonePeriod(null, t2);
+    const p7 = new TransitionsTimezonePeriod(null, t2);
+    const p8 = new TransitionsTimezonePeriod(null, t3);
+    const p9 = new TimezonePeriod(o1);
+
+    expect(p1.eql(p1)).toBe(true);
+    expect(p1.eql(p2)).toBe(true);
+    expect(p1.eql(p3)).toBe(false);
+    expect(p1.eql(p4)).toBe(false);
+    expect(p1.eql(p5)).toBe(false);
+    expect(p1.eql(p6)).toBe(false);
+    expect(p1.eql(p7)).toBe(false);
+    expect(p1.eql(p8)).toBe(false);
+    expect(p1.eql(p9)).toBe(false);
+    expect(p1.eql(new Object())).toBe(false);
+
+    expect(p3.eql(p3)).toBe(true);
+    expect(p3.eql(p4)).toBe(true);
+    expect(p3.eql(p5)).toBe(false);
+    expect(p3.eql(p9)).toBe(false);
+    expect(p3.eql(new Object())).toBe(false);
+
+    expect(p6.eql(p6)).toBe(true);
+    expect(p6.eql(p7)).toBe(true);
+    expect(p6.eql(p8)).toBe(false);
+    expect(p6.eql(p9)).toBe(false);
+    expect(p6.eql(new Object())).toBe(false);
+  });
 
   it("hash", () => {
     const o1 = new TimezoneOffset(0, 3600, "TEST");

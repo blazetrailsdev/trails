@@ -60,42 +60,45 @@ describe("TCTimezonePeriod", () => {
     expect(error.message).toMatch(/\bend_transition\b/);
   });
 
-  for (const [method, rubyName] of [
-    ["baseUtcOffset", "base utc offset"],
-    ["utcOffset", "utc offset"],
-  ] as const) {
-    it(rubyName, () => {
-      const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
-      expect(p[method]).toBe(-14400);
-    });
-  }
+  it("base utc offset", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.baseUtcOffset).toBe(-14400);
+  });
+
+  it("utc offset", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.utcOffset).toBe(-14400);
+  });
 
   it("std offset", () => {
     const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
     expect(p.stdOffset).toBe(3600);
   });
 
-  for (const method of ["abbreviation", "abbr"] as const) {
-    it(method, () => {
-      const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
-      expect(p[method]).toBe("TEST");
-    });
-  }
+  it("abbreviation", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.abbreviation).toBe("TEST");
+  });
+
+  it("abbr", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.abbr).toBe("TEST");
+  });
 
   it("zone identifier", () => {
     const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
     expect(p.zoneIdentifier).toBe("TEST");
   });
 
-  for (const [method, rubyName] of [
-    ["observedUtcOffset", "observed utc offset"],
-    ["utcTotalOffset", "utc total offset"],
-  ] as const) {
-    it(rubyName, () => {
-      const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
-      expect(p[method]).toBe(-10800);
-    });
-  }
+  it("observed utc offset", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.observedUtcOffset).toBe(-10800);
+  });
+
+  it("utc total offset", () => {
+    const p = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
+    expect(p.utcTotalOffset).toBe(-10800);
+  });
 
   it("dst", () => {
     const p1 = new TimezonePeriod(new TimezoneOffset(-14400, 3600, "TEST"));
