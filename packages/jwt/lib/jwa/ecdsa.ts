@@ -30,10 +30,11 @@ export class Ecdsa {
   /** @internal */
   private readonly digest: string;
 
-  readonly alg: string;
+  /** @internal */
+  _alg: string;
 
   constructor(alg: string, digest: string) {
-    this.alg = alg;
+    this._alg = alg;
     this.digest = digest;
   }
 

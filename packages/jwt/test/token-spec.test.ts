@@ -7,6 +7,7 @@ import { EncodeError, MissingRequiredClaim } from "../lib/error.js";
 import { EncodedToken } from "../lib/encoded-token.js";
 import { EC } from "../lib/jwk/ec.js";
 import { Token } from "../lib/token.js";
+import { JWT } from "../lib/jwt.js";
 
 const testPkey = (name: string) =>
   OpenSSL.PKey.read(readFileSync(join(import.meta.dirname, "fixtures", "keys", name), "utf8"));
@@ -70,14 +71,17 @@ describe("JWT::Token", () => {
 
   describe("#jwt", () => {
     describe("when token is signed", () => {
-      // BLOCKED: jwt-decode-claims-port
-      it.skip("returns a signed and encoded token", () => {
+      it("returns a signed and encoded token", () => {
         const subject = token();
         subject.signBang({ algorithm: "HS256", key: "secret" });
 
         expect(subject.jwt()).toBe(
           "eyJhbGciOiJIUzI1NiJ9.eyJwYXkiOiJsb2FkIn0.UEhDY1Qlj29ammxuVRA_-gBah4qTy5FngIWg0yEAlC0",
         );
+        expect(JWT.decode(subject.jwt(), "secret", true, { algorithm: "HS256" })).toEqual([
+          { pay: "load" },
+          { alg: "HS256" },
+        ]);
       });
     });
 

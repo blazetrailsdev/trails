@@ -7,13 +7,14 @@ import { SigningAlgorithm } from "./signing-algorithm.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Rsa {
-  readonly alg: string;
+  /** @internal */
+  _alg: string;
 
   /** @internal */
   private readonly digest: string;
 
   constructor(alg: string) {
-    this.alg = alg;
+    this._alg = alg;
     this.digest = alg.replace("RS", "SHA");
   }
 

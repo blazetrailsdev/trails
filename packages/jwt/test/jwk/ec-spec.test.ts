@@ -269,14 +269,12 @@ describe("JWT::JWK::EC", () => {
         expect(subject.export({ includePrivate: true })).toEqual(p);
       });
 
-      // BLOCKED: jwt-decode-claims-port
-      it.skip("verifies an ES256K token", () => {
+      it("verifies an ES256K token", () => {
         const p = params();
         const subject = EC.import(p);
         const token = JWT.encode({ sub: "1" }, ecKey, "ES256K", { kid: subject.kid() });
         const jwks = { keys: [withoutD(p)] };
 
-        // @ts-expect-error TS2339: JWT.decode arrives with jwt-decode-claims-port.
         const [payload] = JWT.decode(token, null, true, { algorithms: ["ES256K"], jwks });
         expect(payload).toEqual({ sub: "1" });
       });
@@ -308,15 +306,13 @@ describe("JWT::JWK::EC", () => {
             }
           });
 
-          // BLOCKED: jwt-decode-claims-port
-          it.skip("raises a JWT::JWKError when decoding with a JWKS", () => {
+          it("raises a JWT::JWKError when decoding with a JWKS", () => {
             const token = JWT.encode({ sub: "1" }, ecKey, "ES256", { kid: "ec-key" });
             const jwks = { keys: [{ ...invalidate(publicParams()), kid: "ec-key" }] };
 
-            expect(() =>
-              // @ts-expect-error TS2339: JWT.decode arrives with jwt-decode-claims-port.
-              JWT.decode(token, null, true, { algorithms: ["ES256"], jwks }),
-            ).toThrow(/Invalid EC point for curve/);
+            expect(() => JWT.decode(token, null, true, { algorithms: ["ES256"], jwks })).toThrow(
+              /Invalid EC point for curve/,
+            );
           });
         });
       }
