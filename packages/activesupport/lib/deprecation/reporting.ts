@@ -62,7 +62,7 @@ export function callerLocations(start = 1, length?: number): CallerLocation[] {
         lineno,
         label,
         callSite,
-        toString: () => `${path}:${lineno}:in '${label}'`,
+        toString: () => `${path}:${lineno}:in \`${label}'`,
       },
     ];
   });
@@ -97,7 +97,7 @@ function callerLocationsViaCallSites(start: number, length?: number): CallerLoca
       absolutePath: path === "" ? undefined : path,
       lineno,
       label,
-      toString: () => `${path}:${lineno}:in '${label}'`,
+      toString: () => `${path}:${lineno}:in \`${label}'`,
     };
   });
   return length == null ? locations : locations.slice(0, length);
