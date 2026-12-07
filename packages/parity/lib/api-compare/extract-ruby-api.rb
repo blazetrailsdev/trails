@@ -3998,7 +3998,7 @@ class ApiExtractor
     return "expr" unless inner.is_a?(Array)
 
     case inner[0]
-    when :@ident then @hash_locals.include?(inner[1]) ? "hash" : "local"
+    when :@ident then @hash_locals&.include?(inner[1]) ? "hash" : "local"
     when :@ivar
       key = [@namespace_stack.join("::"), inner[1]]
       ivar_receiver_kind(@in_sclass || @in_defs ? key + [:singleton] : key)
@@ -5444,7 +5444,10 @@ class ApiExtractor
     when :vcall, :fcall then "id:#{ident_name(node[1]) || "?"}"
     when :call, :command, :command_call, :method_add_arg, :method_add_block
       name = nested_call_name(node)
-      name ? "call:#{name}" : "?"
+      return "?" unless name
+
+      recv = nested_call_receiver(node)
+      RECEIVER_RESTRICTED_ARG_CALLS.include?(name) ? "call:#{name}~#{receiver_kind(recv)}" : "call:#{name}"
     when :array then "array"
     when :hash then describe_hash(node[1], flags)
     when :bare_assoc_hash then describe_kwargs(node[1], flags) || "hash"
@@ -5504,6 +5507,19 @@ class ApiExtractor
         node[1][1].is_a?(Array) && node[1][1][0] == :@const && node[1][1][1] == "Module"
       bare_module ? "Module.constructor" : "constructor"
     when :fcall, :vcall then ident_name(node[1])
+    end
+  end
+
+  # The nested calls whose native TS spelling CLAUDE.md's native tables allow on
+  # one receiver kind only (naming-taxonomy.ts#NATIVE_RECEIVER_KINDS): their
+  # descriptor carries the receiver kind, `call:merge!~hash`.
+  RECEIVER_RESTRICTED_ARG_CALLS = %w[flatten dup find_all merge!].freeze
+
+  # The explicit receiver of a nested call, nil for an implicit-self one.
+  def nested_call_receiver(node)
+    case node[0]
+    when :method_add_arg, :method_add_block then nested_call_receiver(node[1])
+    when :call, :command_call then node[1]
     end
   end
 

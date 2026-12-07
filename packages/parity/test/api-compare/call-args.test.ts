@@ -1054,6 +1054,13 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
     expect(compareCallArgs(ivar, timer("id:interval*num:1000")).verdict).toBe("match");
   });
 
+  it("pairs an ivar interval with its underscore spelling", () => {
+    const ivar = site("sleep", ["id:@interval"]);
+    expect(compareCallArgs(ivar, timer("id:_interval*num:1000")).verdict).toBe("match");
+    const local = site("sleep", ["id:interval"]);
+    expect(compareCallArgs(local, timer("id:_interval*num:1000")).verdict).toBe("mismatch");
+  });
+
   it("fails an interval over a different operand", () => {
     const result = compareCallArgs(sleep, timer("num:0.1*id:retries*num:1000"));
     expect(result.verdict).toBe("mismatch");
@@ -1912,5 +1919,20 @@ describe("inherited-constructor padding", () => {
     const sigs = constructorSigsThroughSuperclass(rooted, "Plain", "adapter.ts");
     expect(sigs).toEqual([[]]);
     expect(compareCallArgs(ruby, tsCall, undefined, sigs).verdict).toBe("mismatch");
+  });
+});
+
+describe("a receiver-restricted native spelling (NATIVE_RECEIVER_KINDS)", () => {
+  it("reads merge! as Object.assign only on a plain-object receiver", () => {
+    const ts = site("foo", ["call:assign"]);
+    expect(compareCallArgs(site("foo", ["call:merge!~hash"]), ts).verdict).toBe("match");
+    expect(compareCallArgs(site("foo", ["call:merge!~const"]), ts).verdict).toBe("mismatch");
+    expect(compareCallArgs(site("foo", ["call:merge!~self"]), ts).verdict).toBe("mismatch");
+  });
+
+  it("reads flatten as flat only on an Array receiver", () => {
+    const ts = site("foo", ["call:flat"]);
+    expect(compareCallArgs(site("foo", ["call:flatten~array"]), ts).verdict).toBe("match");
+    expect(compareCallArgs(site("foo", ["call:flatten~hash"]), ts).verdict).toBe("mismatch");
   });
 });
