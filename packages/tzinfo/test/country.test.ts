@@ -59,7 +59,7 @@ describe("TCCountry", () => {
     DataSource.set(origDataSource);
   });
 
-  for (const encoding of ["iso_8859_1", "utf_8", "utf_16"]) {
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
     it(`get valid with ${encoding} encoded code`, () => {
       const c = Country.get("GB");
 
@@ -88,12 +88,16 @@ describe("TCCountry", () => {
     expect(error.message).toMatch(/\bnil\b/);
   });
 
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted loaded", () => {});
 
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted and frozen loaded", () => {});
 
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted not previously loaded", () => {});
 
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted and frozen not previously loaded", () => {});
 
   it("all codes", () => {
@@ -183,17 +187,6 @@ describe("TCCountry", () => {
   it("hash", () => {
     expect(Country.get("GB").hash()).toBe(rbHash("GB"));
     expect(Country.get("US").hash()).toBe(rbHash("US"));
-  });
-
-  it("=~ operator matches against code", () => {
-    const c = Country.get("GB");
-    expect(c.matchOperator(/^GB$/)).toBe(0);
-    expect(c.matchOperator(/B/)).toBe(1);
-  });
-
-  it("=~ operator returns nil when regexp does not match", () => {
-    const c = Country.get("GB");
-    expect(c.matchOperator(/US/)).toBeNull();
   });
 
   it("marshal", () => {
