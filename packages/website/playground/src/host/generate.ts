@@ -254,7 +254,8 @@ export function installGenerate(
         search.disabled = false;
         const last = all.find((g) => g.name === localStorage.getItem(LAST_KEY));
         if (last && !chosen) {
-          if (last.group !== "trails") opened.add(last.group);
+          if (last.hidden || last.group !== "trails")
+            opened.add(last.hidden ? "hidden" : last.group);
           choose(last);
         }
         render();

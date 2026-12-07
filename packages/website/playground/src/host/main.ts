@@ -394,7 +394,8 @@ addEventListener("hashchange", () => {
   const hash = new URLSearchParams(location.hash.slice(1));
   if ((hash.get("app") ?? example) !== example) return location.reload();
   const file = hash.get("file");
-  if (file && file !== current) openAt(file, Number(hash.get("line")) || 1);
+  const line = Number(hash.get("line"));
+  if (file && (file !== current || line)) openAt(file, line || 1);
   const path = hash.get("path");
   if (path && path !== previewLocation()) navigate(path);
 });
@@ -489,6 +490,9 @@ async function loadEditor(): Promise<void> {
   );
   Object.assign(globalThis, { playgroundEditor: code });
   if (current) open(current);
+  const line = Number(linked.get("line"));
+  if (line && current === linked.get("file")) code.goToLine(line);
+  linked.delete("line");
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
@@ -781,10 +785,7 @@ function linkSources(doc: Document): void {
     const link = doc.createElement("a");
     link.href = "#";
     link.textContent = cell.textContent.trim();
-    link.onclick = (e) => {
-      e.preventDefault();
-      openAt(match[1], Number(match[2]));
-    };
+    link.dataset.source = match[0];
     cell.replaceChildren(link);
   }
 }
@@ -1097,7 +1098,7 @@ addEventListener("message", (event: MessageEvent) => {
         open(wanted in files ? wanted : Object.keys(files).sort()[0]);
         const line = Number(linked.get("line"));
         if (line && current === linked.get("file")) openAt(current, line);
-        linked.delete("line");
+        if (code) linked.delete("line");
       }
       flushWrites();
       for (const run of waitingForRuntime.splice(0)) run();
