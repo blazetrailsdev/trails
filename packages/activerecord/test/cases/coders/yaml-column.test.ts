@@ -37,7 +37,12 @@ describe("YAMLColumn round-trip", () => {
   });
 
   describe("safe dump", () => {
-    afterEach(() => setUseYamlUnsafeLoad(false));
+    let useYamlUnsafeLoadWas: boolean;
+    beforeEach(() => {
+      useYamlUnsafeLoadWas = useYamlUnsafeLoad();
+      setUseYamlUnsafeLoad(false);
+    });
+    afterEach(() => setUseYamlUnsafeLoad(useYamlUnsafeLoadWas));
 
     class Unpermitted {
       secret = "s3cret";
