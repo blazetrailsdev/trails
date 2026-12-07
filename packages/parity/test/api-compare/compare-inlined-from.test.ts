@@ -300,6 +300,8 @@ describe("compare.ts --calls over a constructor carrying @inlinedFrom", () => {
 
   it("completes on a tag whose Rails body the manifest lacks, for the inlined-from gate to report", () => {
     expect(() => compare({ inlinedFrom: [tag({ module: "A::Missing" })] })).not.toThrow();
+    const deleted = { inlinedFrom: [tag({ module: "A::Missing" })] };
+    expect(() => compare({ ...deleted, rubyInitialize: false, rubyClass: false })).not.toThrow();
   });
 
   const unpaired = { rubyInitialize: false, rubyClass: false };
