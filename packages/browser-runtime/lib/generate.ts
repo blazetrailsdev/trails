@@ -80,6 +80,7 @@ type Generators = {
 
 export type GeneratorInfo = {
   name: string;
+  group: string;
   description: string;
   arguments: { name: string; banner: string; description: string; required: boolean }[];
   options: {
@@ -106,13 +107,14 @@ export async function generators(
 ): Promise<GeneratorInfo[]> {
   await ready(vfs, trails);
   const registry = trails.Generators!;
-  const names = (await registry.sortedGroups()).flatMap(([, namespaces]) => namespaces);
+  const groups = await registry.sortedGroups();
   const list: GeneratorInfo[] = [];
-  for (const name of names) {
+  for (const [group, name] of groups.flatMap(([base, names]) => names.map((n) => [base, n]))) {
     const klass = await registry.findByNamespace(name);
     if (!klass) continue;
     list.push({
       name,
+      group,
       description: (await klass.desc()) ?? "",
       arguments: klass.arguments().map((a) => ({
         name: a.name,

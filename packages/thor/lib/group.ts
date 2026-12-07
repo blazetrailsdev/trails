@@ -148,7 +148,7 @@ export class Group {
           if (!rtest(this.options[name])) return;
 
           let value = this.options[name];
-          if (value === true) value = snakeCase(name);
+          if (value === true) value = snakeCase(name).replaceAll("_", "-");
           const self = this.constructor as GroupClass;
           const prepared = await self.prepareForInvocation(name, value);
           const [klass, command = null] = Array.isArray(prepared) ? prepared : [prepared];

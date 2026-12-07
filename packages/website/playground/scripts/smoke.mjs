@@ -598,6 +598,22 @@ try {
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
   await rebooted(before);
+  await see("h1", "Notes");
+  console.log("after generate scaffold the preview opens the route it added");
+  await frame.locator("body").evaluate((body) => {
+    const home = body.ownerDocument.createElement("a");
+    home.id = "smoke-home";
+    home.href = "/";
+    home.textContent = "home";
+    body.append(home);
+  });
+  await frame.locator("#smoke-home").click();
+  await see("h1", "Posts");
+  if ((await page.locator("#url").inputValue()) !== "/")
+    throw new Error('an href="/" link did not land on the app root');
+  if (!(await page.locator("#left-app").isHidden()))
+    throw new Error('an href="/" link left the app');
+  console.log('an href="/" link in the preview stays in the app');
   await page.locator("#autorun").uncheck();
   before = await session();
   await page.locator("#new-file").click();
