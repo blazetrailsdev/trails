@@ -2047,6 +2047,19 @@ export class Extension {
 export class ConfigError extends OpenSSLError {}
 
 /**
+ * `StringValueCStr`'s `TypeError` for a non-String (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:190-191`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _stringValueCStr(value: unknown): void {
+  if (typeof value !== "string")
+    throw new RbTypeError(
+      `no implicit conversion of ${value == null ? "nil" : rbObjClassname(value)} into String`,
+    );
+}
+
+/**
  * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`): the
  * `[section]` / `name = value` lines NCONF reads. Quoting, escapes, `$var`
  * expansion and `section::name` keys raise `NotImplementedError`.
@@ -2093,10 +2106,8 @@ export class Config {
 
   /** `config_get_value` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201`). */
   getValue(section: string, key: string): string | null {
-    if (typeof section !== "string")
-      throw new RbTypeError(
-        `no implicit conversion of ${section == null ? "nil" : rbObjClassname(section)} into String`,
-      );
+    _stringValueCStr(section);
+    _stringValueCStr(key);
     const values = this._sections.get(section === "" ? "default" : section);
     if (values && Object.hasOwn(values, key)) return values[key];
     const defaults = this._sections.get("default");
@@ -2105,6 +2116,7 @@ export class Config {
 
   /** `config_get_section` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244`), Ruby `[]`. */
   get(section: string): Record<string, string> {
+    _stringValueCStr(section);
     return { ...this._sections.get(section) };
   }
 

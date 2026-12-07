@@ -192,6 +192,12 @@ describe("OpenSSL::X509::Store", () => {
     expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
       "no implicit conversion of nil into String",
     );
+    expect(() => new OpenSSL.Config().getValue("", null as unknown as string)).toThrow(
+      "no implicit conversion of nil into String",
+    );
+    expect(() => new OpenSSL.Config().get(null as unknown as string)).toThrow(
+      "no implicit conversion of nil into String",
+    );
     expect(new OpenSSL.Config().getValue("a", "b")).toBeNull();
     expect(new OpenSSL.ConfigError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
   });
