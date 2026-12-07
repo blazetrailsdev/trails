@@ -3,7 +3,9 @@ import { StringDeduper } from "../string-deduper.js";
 
 export interface TimezoneIndexDefinitionHost {
   _timezones: string[];
+  /** @internal */
   _dataTimezones: string[];
+  /** @internal */
   _linkedTimezones: string[];
 }
 

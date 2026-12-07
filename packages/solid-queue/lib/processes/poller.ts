@@ -13,6 +13,7 @@ export class Poller extends Base {
   }
 
   pollingInterval: unknown;
+  /** @internal */
   declare _thread?: Thread;
 
   constructor({ pollingInterval, ...options }: { pollingInterval: unknown } & object) {
