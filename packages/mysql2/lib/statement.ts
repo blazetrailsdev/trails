@@ -87,7 +87,11 @@ export class Statement {
   close(): void {
     this.closed = true;
     const options = this.client.options(this.sql, this.client.queryOptions);
-    if (this.client.unprepare(options) !== this.stmt.statement) this.stmt.statement.close();
+    try {
+      if (this.client.unprepare(options) !== this.stmt.statement) this.stmt.statement.close();
+    } catch {
+      return;
+    }
   }
 }
 

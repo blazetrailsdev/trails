@@ -1231,7 +1231,15 @@ export class Client {
   }
 
   async prepare(sql: string): Promise<Statement> {
-    if (this.isClosed()) throw new Mysql2Error("MySQL client is not connected");
+    const protocol = this.connection.connection;
+    if (
+      protocol?._closing === true &&
+      protocol._fatalError == null &&
+      protocol._protocolError == null &&
+      this.reconnect !== true
+    ) {
+      throw new Mysql2Error("MySQL client is not connected");
+    }
     const stmt = await this.connection
       .prepare(this.options(sql, this.queryOptions) as never)
       .catch((e: unknown) => this.raiseMysql2Error(e));
