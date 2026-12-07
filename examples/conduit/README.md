@@ -117,6 +117,11 @@ Shares of busy CPU on main (`PASS=cpu`, 250 µs interval), for the sites RFC 027
 Same rig and load as above, all passes on one boot: Rails, trails main `6396394f5a` and the
 RFC 0271 second-profile branch `3969b3dc67`, two plain passes each, 0% errors throughout.
 
+`3969b3dc67` included a descriptor-reading `_plainDataClone` that was later reverted for
+allocating 2 KB more per clone (`plain-data-clone-without-per-key-descriptors`), so these branch
+figures and the `paired.sh` result below include that change. They are superseded by the next
+section's pass of the shipped code.
+
 |                                            | CPU µs/req    | p50          | p99        | GC busy  | peak RSS   |
 | ------------------------------------------ | ------------- | ------------ | ---------- | -------- | ---------- |
 | Rails 8.1.4, Ruby 4.0.5 + YJIT, Puma 8.0.2 | 1,424 / 1,482 | 1.53–1.65 ms | 33–37 ms   | —        | 273–279 MB |
@@ -138,7 +143,6 @@ Busy-CPU shares, main 2026-12-06 → branch 2026-12-07 (`PASS=cpu`):
 
 | Site                                    | main | branch |
 | --------------------------------------- | ---- | ------ |
-| `_plainDataClone` (`include.ts`)        | 3.7% | 2.08%  |
 | `runMicrotasks`                         | 2.2% | 2.01%  |
 | `_chainEntry` (`object.ts`)             | 1.2% | 1.00%  |
 | `rbCallSuper` (`include.ts`)            | 1.0% | 0.66%  |
