@@ -1120,6 +1120,7 @@ jobs:
           packages/jwt
           packages/web-push
           packages/addressable
+          packages/orm-adapter
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
@@ -1435,6 +1436,7 @@ jobs:
           packages/jwt
           packages/web-push
           packages/addressable
+          packages/orm-adapter
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
