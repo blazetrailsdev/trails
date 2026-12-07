@@ -159,6 +159,10 @@ describe("OpenSSL::X509::Store", () => {
       X509.ExtensionError,
     );
     expect(new X509.ExtensionError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
+    const hostTls = Object.assign(new Error("tls"), { code: "ERR_TLS_CERT_ALTNAME_INVALID" });
+    expect(hostTls).toBeInstanceOf(OpenSSL.SSL.SSLError);
+    expect(hostTls).toBeInstanceOf(OpenSSL.OpenSSLError);
+    expect(hostTls).not.toBeInstanceOf(X509.ExtensionError);
     expect(() => ef.createExtension("crlDistributionPoints", "foo:x", true)).toThrow(
       "crlDistributionPoints = critical,foo:x: error in extension (name=crlDistributionPoints, value=foo:x)",
     );
@@ -181,6 +185,7 @@ describe("OpenSSL::X509::Store", () => {
     expect(() => OpenSSL.Config.parse("a = `x`\n")).toThrow(NotImplementedError);
     expect(() => OpenSSL.Config.parse(".include /path\n")).toThrow(NotImplementedError);
     expect(() => OpenSSL.Config.parse(".pragma abspath:true\n")).toThrow(NotImplementedError);
+    expect(OpenSSL.Config.parse(".foo = 1\n").getValue("", ".foo")).toBe("1");
     expect(() => OpenSSL.Config.parse("# c \\\nk = v\n")).toThrow(NotImplementedError);
     expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
     expect(new OpenSSL.Config().sections).toEqual([]);
