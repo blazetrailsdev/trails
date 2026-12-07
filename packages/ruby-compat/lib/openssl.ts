@@ -83,9 +83,13 @@ const OP_NO_COMPRESSION = 0x20000;
 const X509_VERIFY_RESULTS = {
   V_OK: 0,
   V_ERR_UNABLE_TO_GET_ISSUER_CERT: 2,
+  V_ERR_UNABLE_TO_GET_CRL: 3,
   V_ERR_CERT_SIGNATURE_FAILURE: 7,
+  V_ERR_CRL_SIGNATURE_FAILURE: 8,
   V_ERR_CERT_NOT_YET_VALID: 9,
   V_ERR_CERT_HAS_EXPIRED: 10,
+  V_ERR_CRL_NOT_YET_VALID: 11,
+  V_ERR_CRL_HAS_EXPIRED: 12,
   V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT: 18,
   V_ERR_SELF_SIGNED_CERT_IN_CHAIN: 19,
   V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: 20,
@@ -97,8 +101,60 @@ const X509_VERIFY_RESULTS = {
 } as const;
 
 /**
+ * `OpenSSL::X509` verify flags and purposes (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509.c:152-155`, `:235`).
+ */
+const X509_VERIFY_FLAGS = {
+  V_FLAG_CRL_CHECK: 0x4,
+  V_FLAG_CRL_CHECK_ALL: 0x8,
+  PURPOSE_ANY: 7,
+} as const;
+
+/**
+ * `X509_verify_cert_error_string`, which `StoreContext#error_string` answers
+ * (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:709-719`).
+ */
+const X509_VERIFY_CERT_ERROR_STRINGS: Record<number, string> = {
+  0: "ok",
+  2: "unable to get issuer certificate",
+  3: "unable to get certificate CRL",
+  7: "certificate signature failure",
+  8: "CRL signature failure",
+  9: "certificate is not yet valid",
+  10: "certificate has expired",
+  11: "CRL is not yet valid",
+  12: "CRL has expired",
+  18: "self-signed certificate",
+  19: "self-signed certificate in certificate chain",
+  20: "unable to get local issuer certificate",
+  21: "unable to verify the first certificate",
+  23: "certificate revoked",
+};
+
+/**
+ * `OpenSSL::X509::StoreError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:924`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class StoreError extends StandardError {}
+
+/**
+ * `OpenSSL::X509::CertificateError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:873`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class CertificateError extends StandardError {}
+
+/**
+ * `OpenSSL::X509::CRLError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:516`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class CRLError extends StandardError {}
+
+/**
  * `OpenSSL::X509::Store` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:920`).
- * It holds PEM text, which a TLS handshake is handed as its trust anchors.
+ * It holds PEM text, which a TLS handshake is handed as its trust anchors, and
+ * the certificates and CRLs a `StoreContext` verifies against.
  *
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:920
  */
@@ -113,6 +169,28 @@ export class Store {
    * @noRailsEquivalent PERMANENT
    */
   _defaultPaths = false;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _trusted: Certificate[] = [];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _crls: CRL[] = [];
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:247` */
+  flags = 0;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:282` */
+  purpose = 0;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:330` */
+  time: Date | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:943` */
+  error: number | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:949` */
+  errorString: string | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:955` */
+  chain: Certificate[] | null = null;
 
   /** @noRailsEquivalent PERMANENT */
   async addFile(file: string): Promise<this> {
@@ -120,9 +198,19 @@ export class Store {
     return this;
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  addCert(cert: string): this {
-    this._certs.push(cert);
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:433-444` */
+  addCert(cert: string | Certificate): this {
+    if (cert instanceof Certificate) {
+      this._trusted.push(cert);
+    } else {
+      this._certs.push(cert);
+    }
+    return this;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:455-466` */
+  addCrl(crl: CRL): this {
+    this._crls.push(crl);
     return this;
   }
 
@@ -130,6 +218,166 @@ export class Store {
   setDefaultPaths(): null {
     this._defaultPaths = true;
     return null;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:488-503` */
+  verify(cert: Certificate, chain: Certificate[] | null = null): boolean {
+    const ctx = new StoreContext(this, cert, chain);
+    const result = ctx.verify();
+    this.error = ctx.error;
+    this.errorString = ctx.errorString;
+    this.chain = ctx.chain;
+    return result;
+  }
+}
+
+/**
+ * `OpenSSL::X509::StoreContext` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-992`).
+ * `verify` is OpenSSL's `X509_verify_cert`: build the chain to a trusted
+ * certificate, check revocation against the store's CRLs, then check each
+ * signature and validity period from the root down.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class StoreContext {
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:670` */
+  error: number = X509_VERIFY_RESULTS.V_OK;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:729` */
+  errorDepth = 0;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:747` */
+  currentCert: Certificate | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:765` */
+  currentCrl: CRL | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:647` */
+  chain: Certificate[] | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:788` */
+  flags: number;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:809` */
+  purpose: number;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:850` */
+  time: Date | null = null;
+
+  /** `ossl_x509stctx_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-611`). */
+  constructor(
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
+    readonly _store: Store,
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
+    readonly _cert: Certificate | null = null,
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
+    readonly _untrusted: Certificate[] | null = null,
+  ) {
+    this.flags = _store.flags;
+    this.purpose = _store.purpose;
+    if (_store.time != null) this.time = _store.time;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:709-719` */
+  get errorString(): string {
+    return X509_VERIFY_CERT_ERROR_STRINGS[this.error] ?? `error number ${this.error}`;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:619-636` */
+  verify(): boolean {
+    if (this._cert === null) throw new CertificateError("X509_verify_cert");
+    const now = this.time ?? new Date();
+    this.chain = [this._cert];
+    if (!this._buildChain()) return false;
+    if (this.flags & X509_VERIFY_FLAGS.V_FLAG_CRL_CHECK) {
+      const last = this.flags & X509_VERIFY_FLAGS.V_FLAG_CRL_CHECK_ALL ? this.chain.length - 1 : 0;
+      for (let i = 0; i <= last; i++) {
+        if (!this._checkCert(i, now)) return false;
+      }
+    }
+    return this._internalVerify(now);
+  }
+
+  private _fail(depth: number, error: number): false {
+    this.errorDepth = depth;
+    this.currentCert = this.chain![depth];
+    this.error = error;
+    return false;
+  }
+
+  private _buildChain(): boolean {
+    const chain = this.chain!;
+    let numUntrusted = 1;
+    for (let x = chain[0]; ; ) {
+      if (this._store._trusted.includes(x)) return true;
+      const issuer =
+        this._store._trusted.find((c) => _nameEq(c.subject, x.issuer)) ??
+        (this._untrusted ?? []).find((c) => !chain.includes(c) && _nameEq(c.subject, x.issuer));
+      if (issuer === undefined || issuer === x) {
+        const ss = _nameEq(x.subject, x.issuer);
+        const num = chain.length;
+        if (ss && num === 1)
+          return this._fail(0, X509_VERIFY_RESULTS.V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT);
+        if (ss) return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_SELF_SIGNED_CERT_IN_CHAIN);
+        if (numUntrusted < num)
+          return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT);
+        return this._fail(num - 1, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY);
+      }
+      chain.push(issuer);
+      if (!this._store._trusted.includes(issuer)) numUntrusted++;
+      x = issuer;
+    }
+  }
+
+  private _checkCert(depth: number, now: Date): boolean {
+    const chain = this.chain!;
+    const x = chain[depth];
+    this.errorDepth = depth;
+    this.currentCert = x;
+    const crl = this._store._crls.find((c) => _nameEq(c.issuer, x.issuer));
+    if (crl === undefined) return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_CRL);
+    this.currentCrl = crl;
+    if (crl.lastUpdate !== null && crl.lastUpdate > now) {
+      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID);
+    }
+    if (crl.nextUpdate !== null && crl.nextUpdate < now) {
+      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
+    }
+    const issuer = chain[depth + 1] ?? x;
+    if (!crl.verify(issuer.publicKey!)) {
+      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
+    }
+    if (crl.revoked.some((r) => r.serial === x.serial)) {
+      return this._fail(depth, X509_VERIFY_RESULTS.V_ERR_CERT_REVOKED);
+    }
+    return true;
+  }
+
+  private _internalVerify(now: Date): boolean {
+    const chain = this.chain!;
+    let n = chain.length - 1;
+    let xi = chain[n];
+    let xs = xi;
+    while (n >= 0) {
+      this.errorDepth = n;
+      this.currentCert = xs;
+      if (xs !== xi && !xs.verify(xi.publicKey!)) {
+        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_SIGNATURE_FAILURE);
+      }
+      if (xs.notBefore !== null && xs.notBefore > now) {
+        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_NOT_YET_VALID);
+      }
+      if (xs.notAfter !== null && xs.notAfter < now) {
+        return this._fail(n, X509_VERIFY_RESULTS.V_ERR_CERT_HAS_EXPIRED);
+      }
+      xi = xs;
+      n--;
+      xs = chain[n];
+    }
+    this.error = X509_VERIFY_RESULTS.V_OK;
+    return true;
   }
 }
 
@@ -257,7 +505,9 @@ export class SSLContext {
     if (this.caFile != null) {
       certs.push(new TextDecoder().decode(await getFs().readFile(this.caFile)));
     }
-    if (this.certStore != null) certs.push(...this.certStore._certs);
+    if (this.certStore != null) {
+      certs.push(...this.certStore._certs, ...this.certStore._trusted.map((c) => c.toPem()));
+    }
     const ca = certs.length > 0 ? certs : null;
     const defaultPaths = this.certStore?._defaultPaths ?? false;
     const min = _hostProtoVersion(this.minVersion);
@@ -425,11 +675,12 @@ function _derRead(der: Uint8Array, at: number): { tag: number; value: Uint8Array
   return { tag: der[at], value: der.subarray(start, start + length), end: start + length };
 }
 
-function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array }[] {
-  const children: { tag: number; value: Uint8Array }[] = [];
+function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array; raw: Uint8Array }[] {
+  const children: { tag: number; value: Uint8Array; raw: Uint8Array }[] = [];
   for (let at = 0; at < contents.length; ) {
     const child = _derRead(contents, at);
-    children.push(child);
+    if (child.end > contents.length) throw new ArgumentError("too long");
+    children.push({ ...child, raw: contents.subarray(at, child.end) });
     at = child.end;
   }
   return children;
@@ -882,6 +1133,7 @@ const OIDS: Record<string, string> = {
   O: "2.5.4.10",
   OU: "2.5.4.11",
   C: "2.5.4.6",
+  DC: "0.9.2342.19200300.100.1.25",
   basicConstraints: "2.5.29.19",
   keyUsage: "2.5.29.15",
   subjectAltName: "2.5.29.17",
@@ -1408,6 +1660,53 @@ export function pkeyRead<K extends RSA | EC = RSA | EC>(data: string | Uint8Arra
   return ecPkeyRead(data) as K;
 }
 
+function _derSigned(der: Uint8Array): {
+  tbs: Uint8Array;
+  algorithm: string;
+  signature: Uint8Array;
+} {
+  const outer = _derRead(der, 0);
+  if (outer.tag !== 0x30 || outer.end !== der.length)
+    throw new ArgumentError("not a signed object");
+  const [tbs, algorithm, signature] = _derSeq(outer.value);
+  if (tbs?.tag !== 0x30 || algorithm?.tag !== 0x30 || signature?.tag !== 0x03) {
+    throw new ArgumentError("not a signed object");
+  }
+  return {
+    tbs: tbs.raw.slice(),
+    algorithm: _derToOid(_derSeq(algorithm.value)[0].value),
+    signature: signature.value.slice(1),
+  };
+}
+
+function _derToTime(field: { tag: number; value: Uint8Array }): Date {
+  const s = new TextDecoder().decode(field.value);
+  const full = field.tag === 0x17 ? (Number(s.slice(0, 2)) >= 50 ? "19" : "20") + s : s;
+  const at = (from: number, to: number) => Number(full.slice(from, to));
+  return new Date(Date.UTC(at(0, 4), at(4, 6) - 1, at(6, 8), at(8, 10), at(10, 12), at(12, 14)));
+}
+
+function _derToName(value: Uint8Array): Name {
+  return new Name(
+    _derSeq(value).map((rdn) => {
+      const [oid, entry] = _derSeq(_derSeq(rdn.value)[0].value);
+      return [_derToOid(oid.value), new TextDecoder().decode(entry.value)];
+    }),
+  );
+}
+
+function _derToExtensions(value: Uint8Array): Extension[] {
+  return _derSeq(_derRead(value, 0).value).map((ext) => {
+    const parts = _derSeq(ext.value);
+    const critical = parts.length === 3 && parts[1].value[0] !== 0;
+    return new Extension(_derToOid(parts[0].value), parts.at(-1)!.value, critical);
+  });
+}
+
+function _nameEq(a: Name, b: Name): boolean {
+  return JSON.stringify(a._entries) === JSON.stringify(b._entries);
+}
+
 function _pem(label: string, der: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...der));
   const lines = base64.match(/.{1,64}/g) ?? [];
@@ -1442,6 +1741,11 @@ export class Name {
     return new Name(ary);
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:316-345` */
+  toString(): string {
+    return this._entries.map(([key, value]) => `/${key}=${value}`).join("");
+  }
+
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -1450,9 +1754,10 @@ export class Name {
     return _der(
       0x30,
       ...this._entries.map(([key, value]) => {
-        if (OIDS[key] === undefined) throw new ArgumentError(`invalid field name: ${key}`);
+        const oid = OIDS[key] ?? (/^\d+(\.\d+)+$/.test(key) ? key : undefined);
+        if (oid === undefined) throw new ArgumentError(`invalid field name: ${key}`);
         const type = OBJECT_TYPE_TEMPLATE[key] ?? DEFAULT_OBJECT_TYPE;
-        return _der(0x31, _der(0x30, _derOid(OIDS[key]), _der(type, _utf8(value))));
+        return _der(0x31, _der(0x30, _derOid(oid), _der(type, _utf8(value))));
       }),
     );
   }
@@ -1561,27 +1866,32 @@ export class Certificate {
   _der: Uint8Array | null = null;
 
   /**
-   * `ossl_x509_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:110-137`)
-   * over a DER string, read for the subject and extensions of its `TBSCertificate`.
+   * `ossl_x509_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:110-137`):
+   * DER, else PEM, read for its `TBSCertificate`.
    */
-  constructor(der: Uint8Array | null = null) {
+  constructor(der: Uint8Array | string | null = null) {
     if (der === null) return;
-    this._der = der;
-    const tbs = _derSeq(_derSeq(_derRead(der, 0).value)[0].value);
-    const offset = tbs[0].tag === 0xa0 ? 1 : 0;
-    this.subject = new Name(
-      _derSeq(tbs[offset + 4].value).map((rdn) => {
-        const [oid, value] = _derSeq(_derSeq(rdn.value)[0].value);
-        return [_derToOid(oid.value), new TextDecoder().decode(value.value)];
-      }),
-    );
-    const extensions = tbs.find((field) => field.tag === 0xa3);
-    if (extensions === undefined) return;
-    for (const ext of _derSeq(_derRead(extensions.value, 0).value)) {
-      const parts = _derSeq(ext.value);
-      const critical = parts.length === 3 && parts[1].value[0] !== 0;
-      this.extensions.push(new Extension(_derToOid(parts[0].value), parts.at(-1)!.value, critical));
+    try {
+      this._load(typeof der === "string" ? (_unpem(der)?.der ?? _utf8(der)) : der);
+    } catch {
+      throw new CertificateError("PEM_read_bio_X509");
     }
+  }
+
+  private _load(der: Uint8Array): void {
+    const tbs = _derSeq(_derRead(_derSigned(der).tbs, 0).value);
+    this._der = der;
+    const offset = tbs[0].tag === 0xa0 ? 1 : 0;
+    if (offset === 1) this.version = Number(_toInt(_derRead(tbs[0].value, 0).value));
+    this.serial = Number(_toInt(tbs[offset].value));
+    this.issuer = _derToName(tbs[offset + 2].value);
+    const [notBefore, notAfter] = _derSeq(tbs[offset + 3].value);
+    this.notBefore = _derToTime(notBefore);
+    this.notAfter = _derToTime(notAfter);
+    this.subject = _derToName(tbs[offset + 4].value);
+    this.publicKey = new RSA(tbs[offset + 5].raw);
+    const extensions = tbs.find((field) => field.tag === 0xa3);
+    if (extensions !== undefined) this.extensions = _derToExtensions(extensions.value);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:681` */
@@ -1618,9 +1928,161 @@ export class Certificate {
     return this;
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:567` */
+  verify(key: RSA): boolean {
+    const { tbs, algorithm, signature } = _derSigned(this._der!);
+    return algorithm === "sha256WithRSAEncryption" && key.verify("sha256", signature, tbs);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:185` */
+  toDer(): Uint8Array {
+    return this._der!;
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:209` */
   toPem(): string {
     return _pem("CERTIFICATE", this._der!);
+  }
+}
+
+/**
+ * `OpenSSL::X509::Revoked` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509revoked.c:289-299`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class Revoked {
+  /** @noRailsEquivalent PERMANENT */
+  serial = 0;
+  /** @noRailsEquivalent PERMANENT */
+  time: Date | null = null;
+  /** @noRailsEquivalent PERMANENT */
+  extensions: Extension[] = [];
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509revoked.c:298` */
+  addExtension(extension: Extension): Extension {
+    this.extensions.push(extension);
+    return extension;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509revoked.c:299` */
+  toDer(): Uint8Array {
+    return _der(
+      0x30,
+      _derInteger(this.serial),
+      _derTime(this.time!),
+      ...(this.extensions.length > 0
+        ? [_der(0x30, ...this.extensions.map((e) => e._toDer()))]
+        : []),
+    );
+  }
+}
+
+/**
+ * `OpenSSL::X509::CRL` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:518-544`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class CRL {
+  /** @noRailsEquivalent PERMANENT */
+  version = 0;
+  /** @noRailsEquivalent PERMANENT */
+  issuer: Name = new Name();
+  /** @noRailsEquivalent PERMANENT */
+  lastUpdate: Date | null = null;
+  /** @noRailsEquivalent PERMANENT */
+  nextUpdate: Date | null = null;
+  /** @noRailsEquivalent PERMANENT */
+  revoked: Revoked[] = [];
+  /** @noRailsEquivalent PERMANENT */
+  extensions: Extension[] = [];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _der: Uint8Array | null = null;
+
+  /** `ossl_x509crl_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:93-118`). */
+  constructor(der: Uint8Array | string | null = null) {
+    if (der === null) return;
+    try {
+      this._load(typeof der === "string" ? (_unpem(der)?.der ?? _utf8(der)) : der);
+    } catch {
+      throw new CRLError("PEM_read_bio_X509_CRL");
+    }
+  }
+
+  private _load(der: Uint8Array): void {
+    const tbs = _derSeq(_derRead(_derSigned(der).tbs, 0).value);
+    this._der = der;
+    let i = 0;
+    if (tbs[i].tag === 0x02) this.version = Number(_toInt(tbs[i++].value));
+    i++;
+    this.issuer = _derToName(tbs[i++].value);
+    this.lastUpdate = _derToTime(tbs[i++]);
+    if (tbs[i]?.tag === 0x17 || tbs[i]?.tag === 0x18) this.nextUpdate = _derToTime(tbs[i++]);
+    if (tbs[i]?.tag === 0x30) {
+      this.revoked = _derSeq(tbs[i++].value).map((entry) => {
+        const [serial, time, extensions] = _derSeq(entry.value);
+        const revoked = new Revoked();
+        revoked.serial = Number(_toInt(serial.value));
+        revoked.time = _derToTime(time);
+        if (extensions !== undefined) {
+          revoked.extensions = _derToExtensions(extensions.raw);
+        }
+        return revoked;
+      });
+    }
+    if (tbs[i]?.tag === 0xa0) this.extensions = _derToExtensions(tbs[i].value);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:535` */
+  addRevoked(revoked: Revoked): Revoked {
+    this.revoked.push(revoked);
+    return revoked;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:544` */
+  addExtension(extension: Extension): Extension {
+    this.extensions.push(extension);
+    return extension;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:536` */
+  sign(key: RSA, digest: DigestArg): this {
+    if (_digestName(digest) !== "sha256") {
+      throw new NotImplementedError(`unsupported digest: ${_digestName(digest)}`);
+    }
+    const algorithm = _der(0x30, _derOid(OIDS.sha256WithRSAEncryption), _der(0x05));
+    const tbs = _der(
+      0x30,
+      ...(this.version > 0 ? [_derInteger(this.version)] : []),
+      algorithm,
+      this.issuer._toDer(),
+      _derTime(this.lastUpdate!),
+      ...(this.nextUpdate !== null ? [_derTime(this.nextUpdate)] : []),
+      ...(this.revoked.length > 0 ? [_der(0x30, ...this.revoked.map((r) => r.toDer()))] : []),
+      ...(this.extensions.length > 0
+        ? [_der(0xa0, _der(0x30, ...this.extensions.map((e) => e._toDer())))]
+        : []),
+    );
+    this._der = _der(0x30, tbs, algorithm, _der(0x03, Uint8Array.of(0), key.sign("sha256", tbs)));
+    return this;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:537` */
+  verify(key: RSA): boolean {
+    const { tbs, algorithm, signature } = _derSigned(this._der!);
+    return algorithm === "sha256WithRSAEncryption" && key.verify("sha256", signature, tbs);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:538` */
+  toDer(): Uint8Array {
+    return this._der!;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:539` */
+  toPem(): string {
+    return _pem("X509 CRL", this._der!);
   }
 }
 
@@ -1662,7 +2124,21 @@ export const OpenSSL = {
     verifyHostname,
     verifyWildcard,
   },
-  X509: { Store, Name, Certificate, Extension, ExtensionFactory, ...X509_VERIFY_RESULTS },
+  X509: {
+    Store,
+    StoreContext,
+    StoreError,
+    Name,
+    Certificate,
+    CertificateError,
+    CRL,
+    CRLError,
+    Revoked,
+    Extension,
+    ExtensionFactory,
+    ...X509_VERIFY_RESULTS,
+    ...X509_VERIFY_FLAGS,
+  },
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl.c:1073 */
   get OPENSSL_VERSION(): string {
     return `OpenSSL ${_opensslVersion()}`;
