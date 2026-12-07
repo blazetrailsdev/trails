@@ -50,11 +50,14 @@ export class Location {
       return;
     }
 
-    const label = /^at\s+(?:async\s+)?(new\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(frame);
+    const label =
+      /^at\s+(?:async\s+)?(new\s+)?(?:(get|set)\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(
+        frame,
+      );
     this.label = label
       ? label[1]
         ? "initialize"
-        : label[2].slice(label[2].lastIndexOf(".") + 1)
+        : `${label[3].slice(label[3].lastIndexOf(".") + 1)}${label[2] === "set" ? "=" : ""}`
       : null;
 
     const body = frame.replace(/^at\s+(?:async\s+)?/, "");
@@ -109,7 +112,9 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
   return stack
     .split("\n")
     .filter(
-      (line) => (/^\s+at\s/.test(line) || MRI_FRAME.test(line.trim())) && !SEND_FRAME.test(line),
+      (line) =>
+        (/^\s+at\s/.test(line) || (/^ {4}\S/.test(line) && MRI_FRAME.test(line.trim()))) &&
+        !SEND_FRAME.test(line),
     )
     .map((line) => new Location(line));
 }

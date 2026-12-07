@@ -103,6 +103,13 @@ describe("Exception#set_backtrace", () => {
   it("names a constructor frame initialize and an aliased frame by its definition", () => {
     expect(new Location("    at new Foo (/a.js:1:2)").label).toBe("initialize");
     expect(new Location("    at X.y [as z] (/a.js:1:2)").label).toBe("y");
+    expect(new Location("    at get title [as title] (/a.js:1:2)").label).toBe("title");
+    expect(new Location("    at set title [as title] (/a.js:1:2)").label).toBe("title=");
+  });
+
+  it("does not read the message header as a frame", () => {
+    const exc = new Error("a.rb:1:in `f'");
+    expect(excBacktraceLocations(exc)!.map(String)).not.toContain("Error: a.rb:1:in `f'");
   });
 
   it("replaces the frames and keeps the message line", () => {

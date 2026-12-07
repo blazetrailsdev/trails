@@ -227,7 +227,6 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  *   - `count/length`    — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
  *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69
  *   - `tr/replaceAll`   — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack/proxy.rb:136
- *   - `read/readAsync`  — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
  *   - `day/days`        — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
  *   - `second/seconds`  — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
  *                         (`alias :second :seconds`, numeric/time.rb:16)
@@ -239,7 +238,6 @@ export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new M
   ["count/length", new Set(["solid-cache store/entries.ts"])],
   ["toJson/toJSON", new Set(["vite-assets build.ts"])],
   ["tr/replaceAll", new Set(["rack-proxy proxy.ts"])],
-  ["read/readAsync", new Set(["vite-assets config.ts"])],
   ["day/days", new Set(["solid-cable solid-cable.ts"])],
   ["second/seconds", new Set(["solid-queue supervisor.ts"])],
   [
