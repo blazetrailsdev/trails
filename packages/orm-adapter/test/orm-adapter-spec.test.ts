@@ -12,7 +12,8 @@ describe("OrmAdapter", () => {
 
     afterEach(() => {
       const adapters = OrmAdapter.adapters();
-      adapters.splice(adapters.indexOf(adapter), 1);
+      const index = adapters.indexOf(adapter);
+      if (index !== -1) adapters.splice(index, 1);
     });
 
     it("adapters", () => {
