@@ -5,7 +5,6 @@ import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { NoMethodError, rbNilCheck } from "./no-method-error.js";
-import { StandardError } from "./standard-error.js";
 import { IPAddr } from "./ipaddr.js";
 import { stringSplit } from "./string/split.js";
 import type { HttpSslOptions } from "./http-adapter.js";
@@ -23,6 +22,7 @@ import {
 } from "./openssl-pkey-ec.js";
 import { rbObjClassname } from "./object.js";
 import { TypeError as RbTypeError } from "./type-error.js";
+import { OpenSSLError, SSL_VERIFY_CODES, _isHostSslError } from "./openssl-error.js";
 
 const AEAD_MODES = ["gcm", "ccm", "ocb", "chacha20-poly1305", "siv"];
 
@@ -31,22 +31,7 @@ const AEAD_MODES = ["gcm", "ccm", "ocb", "chacha20-poly1305", "siv"];
  *
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:1047
  */
-export class CipherError extends StandardError {}
-
-const SSL_VERIFY_CODES = [
-  "CERT_HAS_EXPIRED",
-  "CERT_NOT_YET_VALID",
-  "CERT_REVOKED",
-  "CERT_UNTRUSTED",
-  "CERT_REJECTED",
-  "CERT_SIGNATURE_FAILURE",
-  "DEPTH_ZERO_SELF_SIGNED_CERT",
-  "SELF_SIGNED_CERT_IN_CHAIN",
-  "UNABLE_TO_GET_ISSUER_CERT",
-  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
-  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
-  "HOSTNAME_MISMATCH",
-];
+export class CipherError extends OpenSSLError {}
 
 /**
  * `OpenSSL::SSL::SSLError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2616`). A
@@ -55,16 +40,9 @@ const SSL_VERIFY_CODES = [
  *
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2616
  */
-class SSLError extends StandardError {
+class SSLError extends OpenSSLError {
   static [Symbol.hasInstance](error: unknown): boolean {
-    const code = (error as { code?: unknown } | null | undefined)?.code;
-    return (
-      Function.prototype[Symbol.hasInstance].call(this, error) ||
-      (typeof code === "string" &&
-        (code.startsWith("ERR_SSL_") ||
-          code.startsWith("ERR_TLS_") ||
-          SSL_VERIFY_CODES.includes(code)))
-    );
+    return Function.prototype[Symbol.hasInstance].call(this, error) || _isHostSslError(error);
   }
 }
 
@@ -157,28 +135,28 @@ const HANDLED_CRITICAL_EXTENSIONS = [
  *
  * @noRailsEquivalent PERMANENT
  */
-export class StoreError extends StandardError {}
+export class StoreError extends OpenSSLError {}
 
 /**
  * `OpenSSL::X509::CertificateError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509cert.c:873`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class CertificateError extends StandardError {}
+export class CertificateError extends OpenSSLError {}
 
 /**
  * `OpenSSL::X509::CRLError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509crl.c:516`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class CRLError extends StandardError {}
+export class CRLError extends OpenSSLError {}
 
 /**
  * `OpenSSL::X509::ExtensionError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:450`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class ExtensionError extends StandardError {}
+export class ExtensionError extends OpenSSLError {}
 
 /**
  * `OpenSSL::X509::Store` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:920`).
@@ -1146,7 +1124,7 @@ export const HMAC = {
  *
  * @noRailsEquivalent PERMANENT
  */
-export class HMACError extends StandardError {}
+export class HMACError extends OpenSSLError {}
 
 /**
  * `OpenSSL.fixed_length_secure_compare`
@@ -2065,9 +2043,94 @@ export class Extension {
   }
 }
 
+/** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:437` */
+export class ConfigError extends OpenSSLError {}
+
+/**
+ * `StringValueCStr`'s `TypeError` for a non-String (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:190-191`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _stringValueCStr(value: unknown): void {
+  if (typeof value !== "string")
+    throw new RbTypeError(
+      `no implicit conversion of ${value == null ? "nil" : rbObjClassname(value)} into String`,
+    );
+}
+
+/**
+ * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`): the
+ * `[section]` / `name = value` lines NCONF reads. Quoting, escapes, `$var`
+ * expansion and `section::name` keys raise `NotImplementedError`.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class Config {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly _sections = new Map<string, Record<string, string>>();
+
+  /** `config_s_parse` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91`). */
+  static parse(str: string): Config {
+    const config = new Config();
+    let section = "default";
+    config._sections.set(section, {});
+    str.split("\n").forEach((raw, i) => {
+      const n = i + 1;
+      if (raw.trimEnd().endsWith("\\"))
+        throw new NotImplementedError(`unsupported config syntax: ${raw}`);
+      const line = raw.replace(/#.*/, "").trim();
+      if (line === "") return;
+      if (/["'`\\$]/.test(line) || /^\.(include|pragma)\b/.test(line))
+        throw new NotImplementedError(`unsupported config syntax: ${raw}`);
+      if (line.startsWith("[")) {
+        const close = line.indexOf("]");
+        if (close < 0)
+          throw new ConfigError(`error in line ${n}: missing close square bracket (line ${n})`);
+        section = line.slice(1, close).trim();
+        if (!config._sections.has(section)) config._sections.set(section, {});
+        return;
+      }
+      const name = /^[A-Za-z0-9_.;!%\-,/@+*?&^~|]+/.exec(line)?.[0] ?? "";
+      const rest = line.slice(name.length).trimStart();
+      if (rest.startsWith("::")) throw new NotImplementedError(`unsupported config syntax: ${raw}`);
+      if (!rest.startsWith("="))
+        throw new ConfigError(`error in line ${n}: missing equal sign (HERE-->${rest}line ${n})`);
+      config._sections.get(section)![name] = rest.slice(1).trim();
+    });
+    return config;
+  }
+
+  /** `config_get_value` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201`). */
+  getValue(section: string, key: string): string | null {
+    _stringValueCStr(section);
+    _stringValueCStr(key);
+    const values = this._sections.get(section === "" ? "default" : section);
+    if (values && Object.hasOwn(values, key)) return values[key];
+    const defaults = this._sections.get("default");
+    return defaults && Object.hasOwn(defaults, key) ? defaults[key] : null;
+  }
+
+  /** `config_get_section` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244`), Ruby `[]`. */
+  get(section: string): Record<string, string> {
+    _stringValueCStr(section);
+    return { ...this._sections.get(section) };
+  }
+
+  /** `config_get_sections` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:264`). */
+  get sections(): string[] {
+    return [...this._sections.keys()];
+  }
+}
+
+const CRL_DP_GENERAL_NAME_TAGS: Record<string, number> = { email: 0x81, DNS: 0x82, URI: 0x86 };
+
 /**
  * `OpenSSL::X509::ExtensionFactory` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:219-329`),
- * for the `basicConstraints`, `keyUsage` and `subjectAltName` config strings.
+ * for the `basicConstraints`, `keyUsage`, `subjectAltName` and `crlDistributionPoints` config strings.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -2076,6 +2139,8 @@ export class ExtensionFactory {
   subjectCertificate: Certificate | null = null;
   /** @noRailsEquivalent PERMANENT */
   issuerCertificate: Certificate | null = null;
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509ext.c:476` */
+  config: Config | null = null;
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/lib/openssl/x509.rb:17-25` */
   createExtension(oid: string, value: string, critical: boolean = false): Extension {
@@ -2104,6 +2169,30 @@ export class ExtensionFactory {
           }),
         );
         break;
+      case "crlDistributionPoints": {
+        const error = new ExtensionError(
+          `crlDistributionPoints = ${critical ? "critical," : ""}${value}: error in extension (name=crlDistributionPoints, value=${value})`,
+        );
+        const section = value.startsWith("@") ? this.config?._sections.get(value.slice(1)) : null;
+        if (value.startsWith("@") && section == null) throw error;
+        const nval: [string, string][] = section
+          ? Object.entries(section)
+          : items.map((item) => {
+              const colon = item.indexOf(":");
+              return [item.slice(0, colon).trim(), colon < 0 ? "" : item.slice(colon + 1).trim()];
+            });
+        if (nval.length === 0) throw error;
+        der = _der(
+          0x30,
+          ...nval.map(([name, gen]) => {
+            const type = name.split(".")[0];
+            if (!Object.hasOwn(CRL_DP_GENERAL_NAME_TAGS, type) || gen === "") throw error;
+            const tag = CRL_DP_GENERAL_NAME_TAGS[type];
+            return _der(0x30, _der(0xa0, _der(0xa0, _der(tag, _utf8(gen)))));
+          }),
+        );
+        break;
+      }
       default:
         throw new NotImplementedError(`unsupported extension: ${oid}`);
     }
@@ -2404,6 +2493,9 @@ function _opensslVersion(): string {
  */
 export const OpenSSL = {
   Cipher,
+  Config,
+  ConfigError,
+  OpenSSLError,
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_ssl.c:2999-3000 */
   SSL: {
     VERIFY_NONE: 0,

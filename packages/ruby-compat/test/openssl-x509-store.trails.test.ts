@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { OpenSSL } from "../lib/openssl.js";
+import { NotImplementedError } from "../lib/not-implemented-error.js";
 
 const X509 = OpenSSL.X509;
 const HOUR = 3600 * 1000;
+const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 function generateCert(
   subject: string,
@@ -112,6 +115,91 @@ describe("OpenSSL::X509::Store", () => {
     expect(ctx.verify()).toBe(false);
     expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
     expect(ctx.errorString).toBe("certificate revoked");
+  });
+
+  it("builds a CRL distribution point from a config section and a CRLReason revocation", () => {
+    const ef = new X509.ExtensionFactory();
+    ef.config = OpenSSL.Config.parse(`    [crlDistPts]
+    URI.1 = http://www.example.com/crl
+`);
+    const ext = ef.createExtension("crlDistributionPoints", "@crlDistPts");
+    expect(hex(ext._value)).toBe(
+      "30223020a01ea01c861a687474703a2f2f7777772e6578616d706c652e636f6d2f63726c",
+    );
+    const reason = new X509.Extension("CRLReason", new OpenSSL.ASN1.Enumerated(1));
+    expect(hex(reason._toDer())).toBe("300a0603551d1504030a0101");
+    const revoked = new X509.Revoked();
+    revoked.serial = 2;
+    revoked.time = new Date();
+    revoked.addExtension(reason);
+    const crl = issueCrl([], root, rootKey);
+    crl.addRevoked(revoked);
+    crl.sign(rootKey, "sha256");
+    const cert = generateCert("/DC=org/DC=fake/CN=Fake", leafKey, 2, root);
+    cert.addExtension(ext);
+    cert.sign(rootKey, "sha256");
+    const ctx = new X509.StoreContext(store([root], [crl]), new X509.Certificate(cert.toDer()));
+    expect(ctx.verify()).toBe(false);
+    expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
+  });
+
+  it("builds an inline crlDistributionPoints value and raises ExtensionError for an empty one", () => {
+    const ef = new X509.ExtensionFactory();
+    expect(hex(ef.createExtension("crlDistributionPoints", "URI : http://a/c")._value)).toBe(
+      "30123010a00ea00c860a687474703a2f2f612f63",
+    );
+    expect(hex(ef.createExtension("crlDistributionPoints", "DNS:x", true)._value)).toBe(
+      "30093007a005a003820178",
+    );
+    expect(() => ef.createExtension("crlDistributionPoints", "@s")).toThrow(
+      "crlDistributionPoints = @s: error in extension (name=crlDistributionPoints, value=@s)",
+    );
+    expect(() => ef.createExtension("crlDistributionPoints", "URI:")).toThrow(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "constructor:x")).toThrow(
+      X509.ExtensionError,
+    );
+    expect(new X509.ExtensionError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
+    const hostTls = Object.assign(new Error("tls"), { code: "ERR_TLS_CERT_ALTNAME_INVALID" });
+    expect(hostTls).toBeInstanceOf(OpenSSL.SSL.SSLError);
+    expect(hostTls).toBeInstanceOf(OpenSSL.OpenSSLError);
+    expect(hostTls).not.toBeInstanceOf(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "foo:x", true)).toThrow(
+      "crlDistributionPoints = critical,foo:x: error in extension (name=crlDistributionPoints, value=foo:x)",
+    );
+    ef.config = OpenSSL.Config.parse("[e]\n");
+    expect(() => ef.createExtension("crlDistributionPoints", "@e")).toThrow(X509.ExtensionError);
+    expect(() => ef.createExtension("crlDistributionPoints", "@missing")).toThrow(
+      X509.ExtensionError,
+    );
+  });
+
+  it("parses Config section headers and raises ConfigError on malformed lines", () => {
+    expect(OpenSSL.Config.parse("[a  b]\nx=1\n").sections).toEqual(["default", "a  b"]);
+    expect(() => OpenSSL.Config.parse("[third\n")).toThrow(
+      "error in line 1: missing close square bracket (line 1)",
+    );
+    expect(() => OpenSSL.Config.parse("f o = x\n")).toThrow(
+      "error in line 1: missing equal sign (HERE-->o = xline 1)",
+    );
+    expect(() => OpenSSL.Config.parse('k = "v"\n')).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse("a = `x`\n")).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse(".include /path\n")).toThrow(NotImplementedError);
+    expect(() => OpenSSL.Config.parse(".pragma abspath:true\n")).toThrow(NotImplementedError);
+    expect(OpenSSL.Config.parse(".foo = 1\n").getValue("", ".foo")).toBe("1");
+    expect(() => OpenSSL.Config.parse("# c \\\nk = v\n")).toThrow(NotImplementedError);
+    expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
+    expect(new OpenSSL.Config().sections).toEqual([]);
+    expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
+      "no implicit conversion of nil into String",
+    );
+    expect(() => new OpenSSL.Config().getValue("", null as unknown as string)).toThrow(
+      "no implicit conversion of nil into String",
+    );
+    expect(() => new OpenSSL.Config().get(null as unknown as string)).toThrow(
+      "no implicit conversion of nil into String",
+    );
+    expect(new OpenSSL.Config().getValue("a", "b")).toBeNull();
+    expect(new OpenSSL.ConfigError("x")).toBeInstanceOf(OpenSSL.OpenSSLError);
   });
 
   it("reports a missing root", () => {
