@@ -1702,15 +1702,15 @@ function rbObjAlloc(obj: object, proto: object | null): object {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
-  .__lookupGetter__;
+const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
+  .__lookupSetter__;
 
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
-  .__lookupSetter__;
+const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
+  .__lookupGetter__;
 
 /** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
@@ -1728,7 +1728,7 @@ function _plainDataClone(obj: object): object | null {
   const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (proto !== null && _lookupSetter.call(proto, key) !== undefined) {
+    if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
         value: source[key],
         writable: true,
