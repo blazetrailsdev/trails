@@ -1,21 +1,17 @@
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
-import * as EnsureNamespace from "../lib/ensure.js";
 import { NameError } from "../lib/name-error.js";
 import { constGet, rbModRemoveConst } from "../lib/variable.js";
 import { Hash } from "../lib/hash.js";
 import {
   rbInspect,
   rbCBasicObject,
-  rbClassSuperclass,
   rbObjClass,
   rbModName,
   rbModToS,
   rbObjSingletonClass,
   rbModDefineMethod,
   rbModMethodDefined,
-  rbObjRespondTo,
-  rbFSend,
   rbCString,
   rbCSymbol,
   rbModAttrReader,
@@ -42,11 +38,10 @@ import {
   rbObjClone,
   rbObjDup,
   Kernel,
-  Module,
+  rbCModule,
   isModuleIncluded,
   reopenable,
   includedModules,
-  methodOwner,
   rbModAncestors,
   defineModule,
   moduleVisibility,
@@ -220,133 +215,6 @@ describe("include", () => {
 
     expect((new User() as unknown as DynMethods).shared()).toBe("B");
     expect(new User().classBody()).toBe("class-body");
-  });
-
-  it("resolves methods a Module defines after it was included", () => {
-    class User {}
-    const mod = new Module();
-    include(User, mod);
-    mod.defineMethod("greet", () => "hello");
-    expect((new User() as unknown as { greet(): string }).greet()).toBe("hello");
-    mod.undefMethod(...mod.instanceMethods());
-    expect((new User() as unknown as { greet?: unknown }).greet).toBeUndefined();
-  });
-
-  it("propagates post-include method-table changes to every includer", () => {
-    class A {}
-    class B {}
-    const mod = new Module();
-    mod.defineMethod("original", () => "dump");
-    include(A, mod);
-    include(B, mod);
-    type Dyn = { original?(): string; aliased?(): string };
-    mod.aliasMethod("aliased", "original");
-    expect((new A() as Dyn).aliased!()).toBe("dump");
-    expect((new B() as Dyn).aliased!()).toBe("dump");
-    mod.removeMethod("aliased");
-    expect((new A() as Dyn).aliased).toBeUndefined();
-    expect((new B() as Dyn).aliased).toBeUndefined();
-    expect((new B() as Dyn).original!()).toBe("dump");
-  });
-
-  it("raises NameError removing or aliasing an undefined method", () => {
-    const mod = new Module();
-    expect(() => mod.removeMethod("missing")).toThrow(NameError);
-    expect(() => mod.aliasMethod("x", "missing")).toThrow(NameError);
-    class User {}
-    mod.defineMethod("present", () => "here");
-    include(User, mod);
-    expect(() => mod.removeMethod("present", "missing")).toThrow(NameError);
-    expect((new User() as { present?: unknown }).present).toBeUndefined();
-  });
-
-  it("undefMethod stops lookup where removeMethod falls through to the superclass", () => {
-    class Parent {
-      greet(): string {
-        return "parent";
-      }
-    }
-    const undefd = new Module();
-    undefd.defineMethod("greet", () => "module");
-    class Undefd extends Parent {}
-    include(Undefd, undefd);
-    undefd.undefMethod("greet");
-    expect((new Undefd() as { greet?: unknown }).greet).toBeUndefined();
-    expect(undefd.isMethodDefined("greet")).toBe(false);
-    expect(undefd.instanceMethods()).toEqual([]);
-    expect(() => undefd.undefMethod("missing")).toThrow(NameError);
-    expect(() => new Module().undefMethod("toString")).toThrow(NameError);
-    const included = new Module();
-    included.include({ wave: () => "wave" });
-    expect(included.undefMethod("wave")).toBe(included);
-
-    const removed = new Module();
-    removed.defineMethod("greet", () => "module");
-    class Removed extends Parent {}
-    include(Removed, removed);
-    removed.removeMethod("greet");
-    expect(new Removed().greet()).toBe("parent");
-  });
-
-  it("keeps a Module's own method ahead of a module it includes", () => {
-    const mod = new Module();
-    mod.defineMethod("x", () => "own");
-    mod.include({ x: () => "other", y: () => "included" });
-    class Host {}
-    include(Host, mod);
-    const host = new Host() as { x(): string; y(): string };
-    expect(host.x()).toBe("own");
-    expect(host.y()).toBe("included");
-  });
-
-  it("lets a later include replace an earlier included method, not an own one", () => {
-    const mod = new Module();
-    const first = { y: () => "first" };
-    mod.include(first);
-    mod.include({ y: () => "second" });
-    expect((mod.instanceMethod("y")!.value as () => string)()).toBe("second");
-    mod.defineMethod("y", () => "own");
-    mod.include({ y: () => "third" });
-    expect((mod.instanceMethod("y")!.value as () => string)()).toBe("own");
-  });
-
-  it("is a no-op when a Module includes the same module twice", () => {
-    const mod = new Module();
-    const inner = { y: () => "inner" };
-    mod.include(inner);
-    mod.defineMethod("y", () => "own");
-    mod.include(inner);
-    expect((mod.instanceMethod("y")!.value as () => string)()).toBe("own");
-    expect(mod.instanceMethods()).toEqual(["y"]);
-  });
-
-  it("keeps a class-body method ahead of an included Module", () => {
-    class User {
-      greet() {
-        return "original";
-      }
-    }
-    const mod = new Module();
-    include(User, mod);
-    mod.defineMethod("greet", () => "replaced");
-    expect(new User().greet()).toBe("original");
-    expect(mod.isMethodDefined("greet")).toBe(true);
-  });
-
-  it("keeps an included Module ahead of the superclass", () => {
-    class Parent {
-      greet() {
-        return "parent";
-      }
-    }
-    class Child extends Parent {}
-    const mod = new Module();
-    include(Child, mod);
-    mod.moduleEval((m) => {
-      Object.defineProperty(m, "greet", { value: () => "module", configurable: true });
-    });
-    expect(new Child().greet()).toBe("module");
-    expect(new Parent().greet()).toBe("parent");
   });
 
   it("fires the included callback after methods are copied", () => {
@@ -1022,12 +890,6 @@ describe("publicInstanceMethods", () => {
     expect(publicInstanceMethods({ one() {}, two() {} }, false)).toEqual(["one", "two"]);
   });
 
-  it("returns the carrier methods of a Module instance", () => {
-    const mod = new Module();
-    mod.defineMethod("greet", () => "hello");
-    expect(publicInstanceMethods(mod)).toEqual(["greet"]);
-  });
-
   it("walks a class prototype, own members only when include_super is false", () => {
     class Super {
       inherited() {}
@@ -1390,304 +1252,6 @@ describe("rbCallSuper", () => {
   });
 });
 
-describe("Module#superMethod", () => {
-  it("resumes lookup above the includer's link, bound to the receiver", () => {
-    class Parent {
-      greet(this: { name: string }): string {
-        return `parent ${this.name}`;
-      }
-    }
-    class Child extends Parent {
-      name = "c";
-    }
-    const mod = new Module();
-    mod.defineMethod("greet", function (this: Child) {
-      return `mod+${mod.superMethod(this, "greet")!()}`;
-    });
-    include(Child, mod);
-    expect(new Child().greet()).toBe("mod+parent c");
-  });
-
-  it("answers the next reader for `name` and the next writer for `name=`", () => {
-    class Record {
-      stored: unknown = "raw";
-      get title(): unknown {
-        return this.stored;
-      }
-      set title(value: unknown) {
-        this.stored = value;
-      }
-    }
-    class Sub extends Record {}
-    const mod = new Module((m) => {
-      m.moduleEval((table) => {
-        Object.defineProperty(table, "title", {
-          configurable: true,
-          get(this: Sub) {
-            return `<${m.superMethod(this, "title")!()}>`;
-          },
-          set(this: Sub, value: unknown) {
-            m.superMethod(this, "title=")!(`${value}!`);
-          },
-        });
-      });
-    });
-    include(Sub, mod);
-    const record = new Sub();
-    record.title = "x";
-    expect(record.stored).toBe("x!");
-    expect(record.title).toBe("<x!>");
-  });
-
-  it("answers a reader from one included module and a writer from another, in either order", () => {
-    const build = (readerFirst: boolean) => {
-      const Reader = new Module((m) => {
-        m.moduleEval((table) => {
-          Object.defineProperty(table, "x", {
-            configurable: true,
-            get(this: { _x?: unknown }) {
-              return `read:${String(this._x)}`;
-            },
-          });
-        });
-      });
-      const Writer = new Module((m) => m.attrWriter("x"));
-      class Host {}
-      for (const mod of readerFirst ? [Reader, Writer] : [Writer, Reader]) include(Host, mod);
-      return new Host() as { x: unknown };
-    };
-    for (const readerFirst of [true, false]) {
-      const obj = build(readerFirst);
-      obj.x = 123;
-      expect(obj.x).toBe("read:123");
-      expect(Object.hasOwn(obj, "x")).toBe(false);
-    }
-  });
-
-  it("leaves a writer-only module's absent reader out of method_defined? and super", () => {
-    const Writer = new Module((m) => m.attrWriter("x"));
-    expect(Writer.isMethodDefined("x")).toBe(false);
-    class Base {
-      get x(): string {
-        return "base";
-      }
-    }
-    class Host extends Base {}
-    include(Host, Writer);
-    const host = new Host();
-    expect(host.x).toBe("base");
-    expect(Writer.superMethod(host, "x")!()).toBe("base");
-    expect(rbModMethodDefined(Host, "x")).toBe(true);
-    expect(rbObjRespondTo(host, "x")).toBe(true);
-    expect(rbFSend(host, "x")).toBe("base");
-  });
-
-  it("leaves a reader-only module's absent writer out of respond_to? and raises on assignment", () => {
-    const Reader = new Module((m) => {
-      m.moduleEval((table) => {
-        Object.defineProperty(table, "x", { configurable: true, get: () => "r" });
-      });
-    });
-    class Host {}
-    include(Host, Reader);
-    const host = new Host() as { x: unknown };
-    expect(rbObjRespondTo(host, "x=")).toBe(false);
-    expect(rbModMethodDefined(Host, "x=")).toBe(false);
-    expect(() => (host.x = 1)).toThrow(TypeError);
-    expect(host.x).toBe("r");
-  });
-
-  it("defers an absent half past a module included at two levels of one ancestry", () => {
-    const Writer = new Module((m) => m.attrWriter("x"));
-    class Base {
-      get x(): string {
-        return "base";
-      }
-    }
-    class Mid extends Base {}
-    include(Mid, Writer);
-    class Leaf extends Mid {}
-    include(Leaf, Writer);
-    const leaf = new Leaf() as unknown as { x: unknown; _x?: unknown };
-    leaf.x = 5;
-    expect(leaf._x).toBe(5);
-    expect(leaf.x).toBe("base");
-  });
-
-  it("resumes above a class's singleton link, and the class still constructs", () => {
-    class Parent {
-      value: string;
-      constructor(value: string) {
-        this.value = value;
-      }
-    }
-    class Child extends Parent {
-      constructor(value: string) {
-        super(`child ${value}`);
-      }
-    }
-    const core = new Module((m) => m.defineMethod("findBy", () => "core"));
-    const queries = new Module((m) => {
-      m.defineMethod("findBy", function (this: object) {
-        return `queries+${m.superMethod(this, "findBy")!()}`;
-      });
-    });
-    extend(Child, core);
-    extend(Child, queries);
-    class Grandchild extends Child {}
-    expect((Grandchild as unknown as { findBy(): string }).findBy()).toBe("queries+core");
-    expect(new Grandchild("x").value).toBe("child x");
-  });
-
-  it("answers undefined when no ancestor defines the method", () => {
-    class Lonely {}
-    const mod = new Module();
-    mod.defineMethod("greet", () => "mod");
-    include(Lonely, mod);
-    expect(mod.superMethod(new Lonely(), "greet")).toBeUndefined();
-  });
-
-  it("ends the search in Kernel, where every ancestry ends", () => {
-    class Record {
-      copiedFrom: unknown;
-      initializeCopy(orig: unknown): void {
-        this.copiedFrom = orig;
-      }
-    }
-    const mod = new Module();
-    mod.defineMethod("initializeDup", function (this: Record, orig: unknown) {
-      return mod.superMethod(this, "initializeDup")!(orig);
-    });
-    mod.defineMethod("freeze", function (this: Record) {
-      return mod.superMethod(this, "freeze")!();
-    });
-    include(Record, mod);
-
-    const orig = new Record();
-    const record = rbObjDup(orig);
-    expect(record.copiedFrom).toBe(orig);
-    expect((record as unknown as { freeze(): Record }).freeze()).toBe(record);
-    expect(Object.isFrozen(record)).toBe(true);
-  });
-
-  it("answers a method a gem defined on Kernel, and no writer", () => {
-    class Plain {}
-    const mod = new Module();
-    include(Plain, mod);
-    Object.defineProperty(Kernel, "kernelProbe", {
-      value: function (this: object) {
-        return this;
-      },
-      configurable: true,
-    });
-    try {
-      const plain = new Plain();
-      expect(mod.superMethod(plain, "kernelProbe")!()).toBe(plain);
-      expect(mod.superMethod(plain, "kernelProbe=")).toBeUndefined();
-    } finally {
-      Reflect.deleteProperty(Kernel, "kernelProbe");
-    }
-  });
-
-  it("answers undefined for a name only Object.prototype defines", () => {
-    class Plain {}
-    Object.setPrototypeOf(Plain.prototype, null);
-    const mod = new Module();
-    include(Plain, mod);
-    expect(mod.superMethod(new Plain(), "toString")).toBeUndefined();
-    expect(mod.superMethod(new Plain(), "constructor")).toBeUndefined();
-  });
-
-  it("answers undefined for a receiver whose ancestry lacks the module", () => {
-    class Outside {}
-    const mod = new Module();
-    expect(mod.superMethod(new Outside(), "toString")).toBeUndefined();
-  });
-
-  it("finds each includer's own link", () => {
-    class A {
-      who(): string {
-        return "A";
-      }
-    }
-    class B {
-      who(): string {
-        return "B";
-      }
-    }
-    class SubA extends A {}
-    class SubB extends B {}
-    const mod = new Module();
-    mod.defineMethod("who", function (this: object) {
-      return `m${mod.superMethod(this, "who")!()}`;
-    });
-    include(SubA, mod);
-    include(SubB, mod);
-    expect(new SubA().who()).toBe("mA");
-    expect(new SubB().who()).toBe("mB");
-  });
-
-  it("resumes above an extended object's link, next module first", () => {
-    class Receiver {
-      greeting(): string {
-        return "receiver";
-      }
-    }
-    const named = new Module();
-    named.defineMethod("greeting", function (this: object) {
-      return `${named.superMethod(this, "greeting")!()} :)`;
-    });
-    const named2 = new Module();
-    named2.defineMethod("greeting", () => "hullo");
-    const obj = new Receiver();
-    extend(obj, named2);
-    extend(obj, named);
-    expect(obj.greeting()).toBe("hullo :)");
-    expect(new Receiver().greeting()).toBe("receiver");
-    const bare = new Receiver();
-    extend(bare, named);
-    expect(bare.greeting()).toBe("receiver :)");
-  });
-
-  it("exposes a method defined after extend on the already-extended object", () => {
-    const mod = new Module();
-    const obj = {} as { late?: () => string };
-    extend(obj, mod);
-    mod.defineMethod("late", () => "late");
-    expect(obj.late!()).toBe("late");
-  });
-
-  it("reaches through a subclass of the includer", () => {
-    class Base0 {
-      who(): string {
-        return "base";
-      }
-    }
-    class Mid extends Base0 {}
-    class Leaf extends Mid {}
-    const mod = new Module();
-    mod.defineMethod("who", function (this: object) {
-      return `m${mod.superMethod(this, "who")!()}`;
-    });
-    include(Mid, mod);
-    expect(new Leaf().who()).toBe("mbase");
-  });
-});
-
-describe("Module.new", () => {
-  it("hands its block the new module, whose methods an includer answers", () => {
-    let yielded: Module | undefined;
-    const mod = new Module((m) => {
-      yielded = m;
-      m.defineMethod("greet", () => "hello");
-    });
-    class Host {}
-    include(Host, mod);
-    expect(yielded).toBe(mod);
-    expect((new Host() as unknown as { greet(): string }).greet()).toBe("hello");
-  });
-});
-
 describe("rbObjClone", () => {
   it("answers a working copy of a Date, Map, Set, RegExp, and typed array", () => {
     const date = new Date(0);
@@ -1916,153 +1480,7 @@ describe("rbObjDup", () => {
   });
 });
 
-describe("Module#include?", () => {
-  it("answers for a module included directly or through an included Module", () => {
-    const plain = { hello: () => "hello" };
-    const inner = new Module((mod) => mod.include(plain));
-    const outer = new Module((mod) => mod.include(inner));
-    expect(outer.isInclude(inner)).toBe(true);
-    expect(outer.isInclude(plain)).toBe(true);
-    expect(inner.isInclude(outer)).toBe(false);
-    expect(new Module().isInclude(plain)).toBe(false);
-  });
-});
-
-describe("Module#include of an accessor", () => {
-  it("carries a reader and writer pair without calling the reader", () => {
-    const mod = new Module().include({
-      get title(): string {
-        return (this as unknown as { _title: string })._title;
-      },
-      set title(value: string) {
-        (this as unknown as { _title: string })._title = value;
-      },
-    });
-    class Host {}
-    include(Host, mod);
-    const host = new Host() as { title: string; _title?: string };
-    host.title = "a";
-    expect(host._title).toBe("a");
-    expect(host.title).toBe("a");
-  });
-
-  it("installs an ES module namespace's exports as methods, not accessors", () => {
-    const mod = new Module().include(EnsureNamespace);
-    const entry = mod.instanceMethod("rbEnsure")!;
-    expect(entry.value).toBe(EnsureNamespace.rbEnsure);
-    expect(entry.get).toBeUndefined();
-  });
-});
-
-describe("Module#include of a plain module", () => {
-  it("keeps a prepended Module's plain module between the Module and the class", () => {
-    class Host {
-      who() {
-        return "host";
-      }
-    }
-    Object.defineProperty(Host.prototype, "Version", { value: "host", configurable: true });
-    const plain = { who: () => "plain", only: () => "only", Version: "plain" };
-    const mod = new Module((m) => m.include(plain));
-    prepend(Host, mod);
-    const host = new Host() as unknown as DynMethods;
-    expect(host.who()).toBe("plain");
-    expect(host.only()).toBe("only");
-    expect(Object.getOwnPropertyDescriptor(Host.prototype, "Version")?.value).toBe("host");
-  });
-
-  it("lets an object extended later outrank a Module's plain module on extend", () => {
-    const base = new Module((m) => m.include({ greet: () => "base" }));
-    const later = new Module((m) => m.defineMethod("greet", () => "later"));
-    class Klass {}
-    extend(Klass, base);
-    extend(Klass, later);
-    expect((Klass as unknown as DynMethods).greet()).toBe("later");
-  });
-
-  it("resumes super past the plain module that defines the calling method", () => {
-    class Parent {
-      greet() {
-        return "parent";
-      }
-    }
-    const mod: Module = new Module((m) =>
-      m.include({
-        greet(this: object) {
-          return `plain>${mod.superMethod(this, "greet")!() as string}`;
-        },
-      }),
-    );
-    class Child extends Parent {}
-    include(Child, mod);
-    expect(new Child().greet()).toBe("plain>parent");
-  });
-});
-
-describe("Module#include of a Module", () => {
-  it("splices the included module beneath the includer, live", () => {
-    const inner = new Module();
-    const outer = new Module((mod) => mod.include(inner));
-    outer.defineMethod("who", () => "outer");
-    inner.defineMethod("who", () => "inner");
-    class Host {}
-    include(Host, outer);
-    inner.defineMethod("later", () => "later");
-    const host = new Host() as DynMethods;
-    expect(host.who()).toBe("outer");
-    expect(host.later()).toBe("later");
-    expect(isModuleIncluded(Host, inner)).toBe(true);
-  });
-
-  it("extends an object with the included module too", () => {
-    const inner = new Module((mod) => mod.defineMethod("fromInner", () => "inner"));
-    const outer = new Module((mod) => mod.include(inner));
-    const obj = {} as DynMethods;
-    extend(obj, outer);
-    expect(obj.fromInner()).toBe("inner");
-  });
-});
-
-describe("include with an append_features hook", () => {
-  it("calls included after append_features", () => {
-    const calls: string[] = [];
-    const mod = new Module() as Module & DynMethods;
-    mod.appendFeatures = function (this: Module, base: new () => unknown) {
-      calls.push("appendFeatures");
-      Module.prototype.appendFeatures.call(this, base);
-    };
-    mod.included = () => calls.push("included");
-    include(class {}, mod);
-    expect(calls).toEqual(["appendFeatures", "included"]);
-  });
-});
-
-describe("Module#dup", () => {
-  it("copies the method table and singleton methods without sharing the table", () => {
-    const mod = new Module((m) => m.defineMethod("greet", () => "hi")) as Module & DynProps;
-    mod.label = "original";
-    const copy = mod.dup();
-    copy.defineMethod("extra", () => "extra");
-    expect(copy.label).toBe("original");
-    expect(copy.instanceMethods()).toEqual(["greet", "extra"]);
-    expect(mod.instanceMethods()).toEqual(["greet"]);
-  });
-});
-
 describe("Module#const_defined?", () => {
-  it("answers whether the module or an ancestor holds the constant", () => {
-    class Topic {}
-    class Reply extends Topic {}
-    const mod = new Module();
-    expect(constDefined(Topic, "Generated")).toBe(false);
-    constSet(Topic, "Generated", 1);
-    constSet(mod, "ATTR_d697", "my");
-    expect(constDefined(Topic, "Generated")).toBe(true);
-    expect(constDefined(Reply, "Generated")).toBe(true);
-    expect(constDefined(mod, "ATTR_d697")).toBe(true);
-    expect(constDefined(mod, "Generated")).toBe(false);
-  });
-
   it("rbModConstDefined walks a :: path from the top-level table", () => {
     const db = { Adapters: { Mega: class {} } };
     constSet(TopLevel, "ConstDefinedTrailsDb", db);
@@ -2103,16 +1521,6 @@ describe("Module#const_defined?", () => {
 });
 
 describe("Module#const_set", () => {
-  it("names an anonymous module after the constant it is bound to", () => {
-    class Topic {}
-    const mod = new Module();
-    expect(mod.name).toBeNull();
-    expect(constSet(Topic, "Generated", mod)).toBe(mod);
-    expect((Topic as unknown as { Generated: Module }).Generated).toBe(mod);
-    expect(mod.name).toBe("Topic::Generated");
-    expect(mod.inspect()).toBe("Topic::Generated");
-  });
-
   it("names a plain-object module after the constant it is bound to", () => {
     class Topic {}
     const mod = {};
@@ -2152,25 +1560,6 @@ describe("Module#const_set", () => {
     expect(rbModName((() => class {})())).toBeNull();
   });
 
-  it("gives a module bound under an anonymous owner a temporary path until a named owner binds it", () => {
-    const owner = new Module();
-    const mod = new Module();
-    constSet(owner, "X", mod);
-    expect(mod.name).toBe(`${owner.inspect()}::X`);
-    class N {}
-    constSet(N, "Z", mod);
-    expect(mod.name).toBe("N::Z");
-  });
-
-  it("paths a module under an anonymous class by the class's temporary path", () => {
-    const owner = (() => class {})();
-    const mod = new Module();
-    constSet(owner, "X", mod);
-    expect(owner.name).toBe("");
-    expect(mod.name).toMatch(/^#<Class:0x[0-9a-f]{16}>::X$/);
-    expect(mod.name).toBe(`${rbModToS(owner)}::X`);
-  });
-
   it("raises NameError for a name that is not a constant name", () => {
     expect(() => constSet(class N {}, "foo", 1)).toThrow(
       new NameError("wrong constant name foo", "foo"),
@@ -2178,205 +1567,7 @@ describe("Module#const_set", () => {
   });
 });
 
-describe("include — a module's own `included` shadows the one it was extended with", () => {
-  it("sends the symbol-keyed hook after appendFeatures, not the string-named one", () => {
-    const calls: string[] = [];
-    const mod = new Module() as Module & {
-      appendFeatures(base: unknown): void;
-      included(base: unknown): void;
-      [included](base: unknown): void;
-    };
-    mod.appendFeatures = () => void calls.push("appendFeatures");
-    mod.included = () => void calls.push("extended included");
-    mod[included] = () => void calls.push("own included");
-
-    include(class Host {}, mod);
-    new Module().include(mod);
-
-    expect(calls).toEqual(["appendFeatures", "own included", "appendFeatures", "own included"]);
-  });
-});
-
-describe("Module#prependFeatures", () => {
-  it("splices the module above the class's own method, which superMethod resumes at", () => {
-    class Klass {
-      greet(name: string): string {
-        return `class ${name}`;
-      }
-      other(): string {
-        return "other";
-      }
-    }
-    const mod: Module = new Module((m) => {
-      m.defineMethod("greet", function (this: object, name: string) {
-        return `module > ${mod.superMethod(this, "greet")!(name)}`;
-      });
-    });
-    prepend(Klass, mod);
-
-    expect(new Klass().greet("a")).toBe("module > class a");
-    expect(new Klass().other()).toBe("other");
-    expect(Object.hasOwn(Klass.prototype, "greet")).toBe(false);
-  });
-
-  it("puts a later prepend above an earlier one, and a later include beneath the class", () => {
-    class Klass {
-      greet(): string {
-        return "class";
-      }
-    }
-    const first: Module = new Module((m) => {
-      m.defineMethod("greet", function (this: object) {
-        return `first > ${first.superMethod(this, "greet")!()}`;
-      });
-    });
-    const second: Module = new Module((m) => {
-      m.defineMethod("greet", function (this: object) {
-        return `second > ${second.superMethod(this, "greet")!()}`;
-      });
-    });
-    const beneath: Module = new Module((m) => {
-      m.defineMethod("greet", () => "included");
-    });
-    prepend(Klass, first);
-    prepend(Klass, second);
-    include(Klass, beneath);
-
-    expect(new Klass().greet()).toBe("second > first > class");
-  });
-
-  it("answers no super method where neither the class nor an ancestor defines one", () => {
-    class Klass {}
-    const mod: Module = new Module((m) => {
-      m.defineMethod("greet", function (this: object) {
-        return mod.superMethod(this, "greet");
-      });
-    });
-    prepend(Klass, mod);
-
-    expect((new Klass() as unknown as DynMethods).greet()).toBeUndefined();
-  });
-
-  it("keeps a subclass constructor chain when prepended onto a class's singleton", () => {
-    class Parent {
-      static build(): string {
-        return "parent";
-      }
-    }
-    class Child extends Parent {
-      static build(): string {
-        return "child";
-      }
-    }
-    const mod: Module = new Module((m) => {
-      m.defineMethod("build", function (this: object) {
-        return `module > ${mod.superMethod(this, "build")!()}`;
-      });
-    });
-    prepend({ prototype: Child }, mod);
-
-    expect(Child.build()).toBe("module > child");
-    expect(new Child()).toBeInstanceOf(Parent);
-    expect(rbClassSuperclass(Child)).toBe(Parent);
-    expect(methodOwner(Child, "build")).toBe(mod);
-  });
-
-  it("answers the class as the owner of a method moved to its origin", () => {
-    class Parent {}
-    class Klass extends Parent {
-      greet(): string {
-        return "class";
-      }
-    }
-    const mod: Module = new Module((m) => {
-      m.defineMethod("greet", function (this: object) {
-        return mod.superMethod(this, "greet")!();
-      });
-    });
-    prepend(Klass, mod);
-
-    const origin = Object.getPrototypeOf(Object.getPrototypeOf(Klass.prototype)) as object;
-    expect(methodOwner(Klass.prototype, "greet")).toBe(mod);
-    expect(methodOwner(origin, "greet")).toBe(Klass);
-    expect(rbClassSuperclass(Klass)).toBe(Parent);
-    expect(Object.getPrototypeOf(origin)).toBe(Parent.prototype);
-  });
-
-  it("raises where the class's own property of a module name cannot be moved", () => {
-    class Klass {}
-    Object.defineProperty(Klass.prototype, "greet", { value: () => "class" });
-    const mod = new Module((m) => m.defineMethod("greet", () => "module"));
-
-    expect(() => prepend(Klass, mod)).toThrow("prepend: cannot move greet");
-  });
-
-  it("leaves a method assigned to the class after the prepend above the module", () => {
-    class Klass {
-      greet(): string {
-        return "class";
-      }
-    }
-    const mod = new Module((m) => m.defineMethod("greet", () => "module"));
-    prepend(Klass, mod);
-    (Klass.prototype as unknown as DynMethods).greet = () => "reopened";
-
-    expect(new Klass().greet()).toBe("reopened");
-  });
-});
-
-describe("Module#appendFeatures on a Module base", () => {
-  it("reaches a class that already includes the base", () => {
-    const Inner = new Module((mod) => {
-      mod.defineMethod("hello", () => "inner");
-    });
-    const Outer = new Module((mod) => {
-      mod.defineMethod("hello", function (this: object) {
-        return `outer>${Outer.superMethod(this, "hello")!() as string}`;
-      });
-    });
-    class Klass {}
-    include(Klass, Outer);
-    Outer.include(Inner);
-
-    const obj = new Klass() as { hello(): string };
-    expect(obj.hello()).toBe("outer>inner");
-    expect(isModuleIncluded(Klass, Inner)).toBe(true);
-  });
-});
-
-describe("Module#include of a Module", () => {
-  it("fires the included module's included hook", () => {
-    const seen: unknown[] = [];
-    const Inner = new Module() as Module & { [included](base: unknown): void };
-    Inner[included] = (base: unknown) => seen.push(base);
-    const Outer = new Module();
-    Outer.include(Inner);
-    expect(seen).toEqual([Outer]);
-  });
-});
-
-describe("Module#include of a Module with a named included", () => {
-  it("fires the named included hook", () => {
-    const seen: unknown[] = [];
-    const Inner = new Module() as Module & { included(base: unknown): void };
-    Inner.included = (base: unknown) => seen.push(base);
-    const Outer = new Module();
-    Outer.include(Inner);
-    expect(seen).toEqual([Outer]);
-  });
-});
-
 describe("extend on an object", () => {
-  it("includes the module into the object's singleton class", async () => {
-    const { Module, extend, rbClassInheritedP } = await import("../lib/include.js");
-    const { rbClassOf } = await import("../lib/object.js");
-    const Mod = new Module().include({ m: () => 1 });
-    const obj = extend({}, Mod);
-    expect(rbClassOf(obj)).not.toBe(Object);
-    expect(rbClassInheritedP(rbClassOf(obj), Mod)).toBe(true);
-    expect(obj.constructor).toBe(Object);
-  });
-
   it("includes a plain module into the object's singleton class", async () => {
     const { defineModule, extend, rbClassInheritedP } = await import("../lib/include.js");
     const { rbClassOf } = await import("../lib/object.js");
@@ -2420,17 +1611,6 @@ describe("extend on an object", () => {
       false,
     );
   });
-
-  it("raises FrozenError for a frozen object", async () => {
-    const { Module, extend } = await import("../lib/include.js");
-    const { FrozenError } = await import("../lib/frozen-error.js");
-    const Mod = new Module();
-    expect(() => extend(Object.freeze({}), Mod)).toThrow(FrozenError);
-    expect(() => extend(Object.freeze({}), Mod)).toThrow(/^can't modify frozen object: /);
-    class K {}
-    Object.freeze(K);
-    expect(() => extend(K, Mod)).toThrow(/^can't modify frozen Class: /);
-  });
 });
 
 describe("rbModAppendFeatures on a plain-object module", () => {
@@ -2461,19 +1641,6 @@ describe("rbModAppendFeatures on a plain-object module", () => {
     const outer = {};
     include(outer, inner);
     expect("who" in outer).toBe(false);
-  });
-
-  it("appends a plain module through Module#include, following its record", () => {
-    const inner = { innerOnly: () => "inner only" };
-    const outer = { who: () => "outer" };
-    include(outer, inner);
-    const mod = new Module();
-    mod.include(outer);
-    class Host {}
-    include(Host, mod);
-    const host = new Host() as unknown as DynMethods;
-    expect(host.who()).toBe("outer");
-    expect(host.innerOnly()).toBe("inner only");
   });
 });
 
@@ -2616,19 +1783,6 @@ describe("include into a class module", () => {
     expect(host.innerOnly()).toBe("inner only");
     expect(isModuleIncluded(Host, inner)).toBe(true);
   });
-
-  it("appends a class module through Module#include, following its record", () => {
-    const inner = { innerOnly: () => "inner only" };
-    class Outer {
-      static readonly [classModule] = true;
-    }
-    include(Outer, inner);
-    const mod = new Module();
-    mod.include(Outer);
-    class Host {}
-    include(Host, mod);
-    expect((new Host() as unknown as DynMethods).innerOnly()).toBe("inner only");
-  });
 });
 
 describe("rbObjIsKindOf with a Symbol", () => {
@@ -2640,49 +1794,10 @@ describe("rbObjIsKindOf with a Symbol", () => {
   });
 });
 
-describe("Module#include of a plain module that includes modules", () => {
-  const leaf = {
-    root() {
-      return "leaf";
-    },
-  };
-  const composite = {};
-  include(composite, leaf);
-
-  it("keeps a Module's own method above the nested module in an includer", () => {
-    const inner = new Module((mod) => {
-      mod.include(composite);
-      mod.defineMethod("root", () => "inner");
-    });
-    const outer = new Module((mod) => mod.include(composite));
-    class Host {}
-    include(Host, inner);
-    include(Host, outer);
-    expect((new Host() as unknown as { root(): string }).root()).toBe("inner");
-  });
-
-  it("splices the nested module once, skipping it when the includer already has it", () => {
-    const mod = new Module((m) => m.include(composite));
-    class Host {}
-    include(Host, composite);
-    include(Host, mod);
-    expect(rbModAncestors(Host).filter((m) => m === leaf)).toHaveLength(1);
-    expect(mod.isInclude(leaf)).toBe(true);
-    expect(mod.ancestors()).toEqual([mod, composite, leaf]);
-  });
-
-  it("extends an object with the nested module", () => {
-    const mod = new Module((m) => m.include(composite));
-    const obj = {};
-    mod.extendObject(obj);
-    expect((obj as { root(): string }).root()).toBe("leaf");
-  });
-});
-
 describe("rbObjIsKindOf with a defineModule module", () => {
   it("answers Module for a defineModule object and not for a bare object", () => {
-    expect(rbObjIsKindOf(defineModule({}), Module)).toBe(true);
-    expect(rbObjIsKindOf({}, Module)).toBe(false);
+    expect(rbObjIsKindOf(defineModule({}), rbCModule)).toBe(true);
+    expect(rbObjIsKindOf({}, rbCModule)).toBe(false);
   });
 });
 

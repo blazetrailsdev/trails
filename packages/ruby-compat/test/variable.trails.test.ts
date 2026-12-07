@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
-import { include, Module, constSet, constDefined } from "../lib/include.js";
+import { include, defineModule, constSet, constDefined } from "../lib/include.js";
 import { NameError } from "../lib/name-error.js";
 import { TopLevel, rbCSymbol, rbModName } from "../lib/object.js";
 import { TypeError } from "../lib/type-error.js";
@@ -23,7 +23,7 @@ describe("rb_path_to_class", () => {
     static COUNT = 3;
   }
   class Gadget extends Widget {}
-  const Shop = new Module();
+  const Shop = defineModule({});
 
   const seat = (): void => {
     constSet(TopLevel, "PathShop", Shop);
@@ -239,36 +239,11 @@ describe("rb_mod_constants", () => {
   });
 
   it("includes the constants of an included module", () => {
-    const Mixin = new Module();
+    const Mixin = defineModule({});
     constSet(Mixin, "Mixed", class Mixed {});
     class Host extends Outer {}
     include(Host, Mixin);
     expect(rbModConstants(Host)).toEqual(["Mixed", "LIMIT", "Nested"]);
-  });
-
-  it("keeps to_s when inspect is overridden", () => {
-    class Loud extends Module {
-      override inspect(): string {
-        return "loud";
-      }
-    }
-    expect(constSet({ name: "ConstSpace" }, "Loud", new Loud()).toS()).toBe("ConstSpace::Loud");
-  });
-
-  it("keeps inspect on the aliased to_s when to_s is redefined", () => {
-    class Quiet extends Module {
-      override toS(): string {
-        return "quiet";
-      }
-    }
-    const mod = constSet({ name: "ConstSpace" }, "Quiet", new Quiet());
-    expect(mod.inspect()).toBe("ConstSpace::Quiet");
-  });
-
-  it("renders a seated Module through to_s", () => {
-    const mod = constSet({ name: "ConstSpace" }, "Seated", new Module());
-    expect(mod.toS()).toBe("ConstSpace::Seated");
-    expect(mod.toS()).toBe(mod.inspect());
   });
 
   it("includes the superclasses' constants", () => {
@@ -285,7 +260,7 @@ describe("rbModDeprecateConstant", () => {
   let constGet: typeof v.constGet;
   let rbModDeprecateConstant: typeof v.rbModDeprecateConstant;
   let include: typeof inc.include;
-  let Module: typeof inc.Module;
+  let defineModule: typeof inc.defineModule;
   let constSet: typeof inc.constSet;
   let NameError: typeof import("../lib/name-error.js").NameError;
 
@@ -295,7 +270,7 @@ describe("rbModDeprecateConstant", () => {
     v = await import("../lib/variable.js");
     inc = await import("../lib/include.js");
     ({ rbConstGet, constGet, rbModDeprecateConstant } = v);
-    ({ include, Module, constSet } = inc);
+    ({ include, defineModule, constSet } = inc);
     ({ NameError } = await import("../lib/name-error.js"));
     vi.doUnmock("../lib/kernel-warn.js");
   });
@@ -315,7 +290,7 @@ describe("rbModDeprecateConstant", () => {
   });
 
   it("warns naming the module for a constant read through an includer", () => {
-    const Mixin = new Module();
+    const Mixin = defineModule({});
     constSet(Mixin, "Old", 1);
     rbModDeprecateConstant(Mixin, "Old");
     class Host {}
