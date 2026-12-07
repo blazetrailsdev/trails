@@ -3711,63 +3711,6 @@ describe("extractFromProgram — include() detection", () => {
     ]);
   });
 
-  it("records the methods an exported Module instance includes", () => {
-    const info = extractFromFiles("/p", {
-      "serialize-cast-value.ts": `
-        declare class Module { include(mod: object): this; }
-        export const DefaultImplementation = new Module().include({
-          serializeCastValue(value: unknown): unknown { return value; },
-        });
-      `,
-    });
-    const mod = info.modules["serialize-cast-value.ts:DefaultImplementation"];
-    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["serializeCastValue"]);
-    expect(mod.instanceMethods[0].params.map((p) => p.name)).toEqual(["value"]);
-    expect(mod.objectLiteral).toBeUndefined();
-  });
-
-  it("records the methods an exported Module instance defines in its block", () => {
-    const info = extractFromFiles("/p", {
-      "core-queries.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          defineMethod(name: string, body: (...args: never[]) => unknown): void;
-        }
-        function findBy(...args: unknown[]): unknown { return args; }
-        export const ClassMethods = new Module((mod) => {
-          mod.defineMethod("findBy", findBy);
-          mod.defineMethod("exists", function (conditions: unknown) { return conditions; });
-          [].forEach(() => mod.defineMethod("nested", findBy));
-        });
-        export const Other = new Set([1]);
-      `,
-    });
-    const methods = info.modules["core-queries.ts:ClassMethods"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([
-      ["findBy", true],
-      ["exists", false],
-    ]);
-    expect(info.modules["core-queries.ts:Other"]).toBeUndefined();
-  });
-
-  it("records the object literal a Module's block includes", () => {
-    const info = extractFromFiles("/p", {
-      "through-association.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          include(mod: object): this;
-        }
-        export const ThroughAssociation = new Module((mod) =>
-          mod.include({
-            sourceReflection(): unknown { return null; },
-          }),
-        );
-      `,
-    });
-    const methods = info.modules["through-association.ts:ThroughAssociation"].instanceMethods;
-    expect(methods.map((m) => m.name)).toEqual(["sourceReflection"]);
-  });
-
   it("records a Concern's classMethods block as its nested ClassMethods module", () => {
     // activerecord/lib/active_record/encryption/extended_deterministic_queries.rb's
     // CoreQueries::ClassMethods; actiontext/lib/action_text/rendering.rb's class_methods.
@@ -3789,25 +3732,6 @@ describe("extractFromProgram — include() detection", () => {
       ["withRenderer", false],
     ]);
     expect(mod.instanceMethods[1].params.map((p) => p.name)).toEqual(["renderer", "block"]);
-  });
-
-  it("records the methods a Module's block generates with delegate", () => {
-    // activesupport/lib/active_support/message_pack/serializer.rb:40.
-    const info = extractFromFiles("/p", {
-      "serializer.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-        }
-        declare function delegate(this: object, ...methods: unknown[]): string[];
-        const other = {};
-        export const Serializer = new Module((mod) => {
-          delegate.call(mod, "registerType", { to: "messagePackFactory" });
-          delegate.call(other, "elsewhere", { to: "messagePackFactory" });
-        });
-      `,
-    });
-    const methods = info.modules["serializer.ts:Serializer"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([["registerType", false]]);
   });
 
   it("credits a top-level delegate on a type-asserted plain-object module", () => {
@@ -8183,11 +8107,11 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
   });
 });
 
-describe("extractFromProgram — a Module on a static property", () => {
+describe("extractFromProgram — a module on a static property", () => {
   it("credits the included literal's methods under the dotted seat", () => {
     const info = extractFromFiles("/p", {
       "compatibility.ts": `export class V7_0 {
-        static TableDefinition = new Module().include({ column(name: string) {} });
+        static TableDefinition = { column(name: string) {} };
         static {
           V7_0.TableDefinition.aliasMethod("change", "column");
         }
@@ -8199,32 +8123,6 @@ describe("extractFromProgram — a Module on a static property", () => {
       ["column", undefined],
       ["change", "column"],
     ]);
-  });
-});
-
-describe("extractFromProgram — aliasMethod on another file's module", () => {
-  it("credits the alias of a file function the file seats on that module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = new Module();`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}
-        Live.defineMethod("newControllerThread", newControllerThread);`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => [f.name, f.aliasOf])).toEqual([
-      ["newControllerThread", undefined],
-      ["originalNewControllerThread", "newControllerThread"],
-    ]);
-  });
-
-  it("does not credit an aliasMethod whose receiver is not an imported Module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = { aliasMethod(a: string, b: string) {} };`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => f.name)).toEqual(["newControllerThread"]);
   });
 });
 

@@ -876,12 +876,19 @@ export function extractFromProgram(
           }
           for (const nested of staticModuleInstances(node, classInfo.name)) {
             const literal = unwrapAssertions(nested.init);
-            const instanceMethods =
-              ts.isObjectLiteralExpression(literal) &&
-              /^[A-Z]/.test(nested.name) &&
-              /[a-z]/.test(nested.name)
-                ? harvestObjectLiteralMethods(literal, checker, relPath, undefined, conventions)
-                : harvestModuleInstanceMethods(nested.init, checker, relPath, conventions);
+            if (
+              !ts.isObjectLiteralExpression(literal) ||
+              !/^[A-Z]/.test(nested.name) ||
+              !/[a-z]/.test(nested.name)
+            )
+              continue;
+            const instanceMethods = harvestObjectLiteralMethods(
+              literal,
+              checker,
+              relPath,
+              undefined,
+              conventions,
+            );
             if (instanceMethods.length === 0) continue;
             info.modules[`${relPath}:${nested.seat}`] = {
               name: nested.name,
@@ -1223,7 +1230,7 @@ export function extractFromProgram(
                   .flatMap((o) =>
                     harvestObjectLiteralMethods(o, checker, relPath, undefined, conventions),
                   )
-              : harvestModuleInstanceMethods(decl.initializer, checker, relPath, conventions);
+              : [];
           // A Ruby module nested in a plain-object module
           // (`LibXML::Conversions::Document`, `ForkTracker::CoreExt`) is a
           // capitalised member holding its own object literal that the file
@@ -1828,22 +1835,6 @@ export function extractFromProgram(
     )) {
       if (fileFunctions.some((f) => f.name === credited.name)) continue;
       fileFunctions.push(credited);
-    }
-
-    for (const statement of sourceFile.statements) {
-      const call = ts.isExpressionStatement(statement) ? statement.expression : undefined;
-      if (!call || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
-        continue;
-      }
-      const [alias, original] = call.arguments;
-      if (call.expression.name.text !== "aliasMethod" || !alias || !original) continue;
-      if (!ts.isStringLiteralLike(alias) || !ts.isStringLiteralLike(original)) continue;
-      if (info.modules[`${relPath}:${call.expression.expression.getText(sourceFile)}`]) continue;
-      const receiver = call.expression.expression;
-      if (!ts.isIdentifier(receiver) || !importedModuleBinding(receiver, checker)) continue;
-      const aliased = fileFunctions.find((f) => f.name === original.text);
-      if (!aliased || fileFunctions.some((f) => f.name === alias.text)) continue;
-      fileFunctions.push({ ...aliased, name: alias.text, aliasOf: original.text });
     }
 
     // Always record file-level functions so compare.ts can match methods
@@ -5073,46 +5064,6 @@ function unwrapAssertions(expr: ts.Expression): ts.Expression {
   return cur;
 }
 
-/**
- * The methods an exported `Module` instance is built with — Ruby's
- * `module X; def m; end; end` ported as a live module (ruby-compat/lib/include.ts):
- *
- * - `new Module().include({ m() {} })` — every object literal an `.include(...)`
- *   chained on the construction is handed.
- * - `new Module((mod) => { mod.defineMethod("m", fn) })` — every `defineMethod`
- *   the block calls on its own parameter with a literal name.
- * - `new Module((mod) => { delegate.call(mod, "m", { to: "target" }) })` — every
- *   literal name `delegate` is handed with the block's own parameter as `self`
- *   (Ruby's `delegate :m, to: :target` in a module body).
- */
-export function harvestModuleInstanceMethods(
-  init: ts.Expression,
-  checker: ts.TypeChecker,
-  file: string,
-  conventions: Conventions = TRAILS_CONVENTIONS,
-): MethodInfo[] {
-  const literals: ts.ObjectLiteralExpression[] = [];
-  let cur = unwrapAssertions(init);
-  while (
-    ts.isCallExpression(cur) &&
-    ts.isPropertyAccessExpression(cur.expression) &&
-    cur.expression.name.text === "include"
-  ) {
-    const arg = cur.arguments[0] && sameFileObjectLiteral(unwrapAssertions(cur.arguments[0]));
-    if (arg) literals.unshift(arg);
-    cur = unwrapAssertions(cur.expression.expression);
-  }
-  if (!ts.isNewExpression(cur) || !ts.isIdentifier(cur.expression)) return [];
-  if (cur.expression.text !== "Module") return [];
-  const out = literals.flatMap((literal) =>
-    harvestObjectLiteralMethods(literal, checker, file, undefined, conventions),
-  );
-
-  const block = cur.arguments?.[0];
-  if (!block) return out;
-  return [...out, ...harvestModuleBlockMethods(block, checker, file, conventions)];
-}
-
 function blockMethodInfo(
   node: ts.Node,
   name: string,
@@ -5149,9 +5100,8 @@ function blockMethodInfo(
 }
 
 /**
- * The methods a module block defines on its `mod` parameter: the block of
- * `new Module((mod) => …)` and of a Concern's `X.classMethods((mod) => …)`
- * (Ruby's `class_methods do … end`). Each of `mod.defineMethod("m", fn)`,
+ * The methods a module block defines on its `mod` parameter: the block of a
+ * Concern's `X.classMethods((mod) => …)` (Ruby's `class_methods do … end`). Each of `mod.defineMethod("m", fn)`,
  * `mod.m = fn`, `mod.include({ … })` and `delegate.call(mod, "m", …)` is one
  * Ruby `def` (or `delegate`) inside the module body.
  */
@@ -5223,18 +5173,6 @@ export function harvestModuleBlockMethods(
   };
   visit(block.body);
   return out;
-}
-
-function importedModuleBinding(receiver: ts.Identifier, checker: ts.TypeChecker): boolean {
-  const symbol = checker.getSymbolAtLocation(receiver);
-  if (!symbol?.declarations?.some((d) => ts.isImportSpecifier(d))) return false;
-  const target = checker.getAliasedSymbol(symbol);
-  return (target.declarations ?? []).some(
-    (d) =>
-      ts.isVariableDeclaration(d) &&
-      d.initializer !== undefined &&
-      /^\(?new Module\b/.test(unwrapAssertions(d.initializer).getText()),
-  );
 }
 
 /**
@@ -5334,7 +5272,7 @@ function harvestDefineMethodSeat(
 
 /**
  * An object literal, or a same-file `const` an identifier names whose
- * initializer is one: `new Module().include(ExtensionsMethods)`.
+ * initializer is one: `mod.include(ExtensionsMethods)`.
  */
 function sameFileObjectLiteral(expr: ts.Expression): ts.ObjectLiteralExpression | undefined {
   if (ts.isObjectLiteralExpression(expr)) return expr;
@@ -5780,8 +5718,8 @@ export function seatedClassExpression(
 }
 
 /**
- * A nested Ruby module ported as a live `Module` on a static property
- * (`class V7_0 { static TableDefinition = new Module().include({ ... }) }`,
+ * A nested Ruby module ported as a plain-object module on a static property
+ * (`class V7_0 { static TableDefinition = { ... } }`,
  * `migration/compatibility.rb:70-96`). Keyed by the dotted seat, as a nested
  * class expression is.
  */
