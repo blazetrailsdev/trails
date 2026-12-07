@@ -1,3 +1,4 @@
+import { Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import type { ThreadLocalVar } from "../thread-local-var.js";
 import type { AllowMatcher, Disallowed } from "./disallowed.js";
@@ -53,7 +54,7 @@ export function callerLocations(start = 1, length?: number): CallerLocation[] {
     const absolutePath = callSite?.isEval() ? undefined : path;
     const lineno = Number(m[2] ?? m[4]);
     const label = v8
-      ? (/at ([^ (]+)/.exec(line.trim())?.[1] ?? "")
+      ? (new Location(line).label ?? "")
       : line.trim().slice(0, line.trim().indexOf("@"));
     return [
       {
@@ -62,7 +63,7 @@ export function callerLocations(start = 1, length?: number): CallerLocation[] {
         lineno,
         label,
         callSite,
-        toString: () => `${path}:${lineno}:in \`${label}'`,
+        toString: () => `${path}:${lineno}:in ${label === "" ? "unknown method" : `\`${label}'`}`,
       },
     ];
   });
@@ -97,7 +98,7 @@ function callerLocationsViaCallSites(start: number, length?: number): CallerLoca
       absolutePath: path === "" ? undefined : path,
       lineno,
       label,
-      toString: () => `${path}:${lineno}:in \`${label}'`,
+      toString: () => `${path}:${lineno}:in ${label === "" ? "unknown method" : `\`${label}'`}`,
     };
   });
   return length == null ? locations : locations.slice(0, length);
