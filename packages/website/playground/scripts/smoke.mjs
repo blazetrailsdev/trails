@@ -314,14 +314,19 @@ try {
     await page.keyboard.type(text, { delay: 5 });
     return source();
   };
-  const braces = await typed("export function f() {\nreturn 1;\n}\n");
-  if (braces !== "export function f() {\n  return 1;\n}\n")
+  const braces = await typed("export function f() {\nreturn foo(1,\n2);\n}\n");
+  if (braces !== "export function f() {\n  return foo(1,\n  2);\n}\n")
     throw new Error(`typing a block left ${JSON.stringify(braces)}`);
   await type(model);
   await page.locator('#tree .file[title="/app/views/posts/index.html.tse"]').click();
   const indexView = await source();
-  const tags = await typed("<header>\n<%= 1 %>\n</header>\n<% if (true) { %>\n<p>a</p>\n<% } %>\n");
-  if (tags !== "<header>\n  <%= 1 %>\n</header>\n<% if (true) { %>\n  <p>a</p>\n<% } %>\n")
+  const tags = await typed(
+    '<header class="<%= 1 %>">\n<%= 1 %>\n</header>\n<% if (3 % 2) { %>\n<p>a</p>\n<% } %>\n',
+  );
+  if (
+    tags !==
+    '<header class="<%= 1 %>">\n  <%= 1 %>\n</header>\n<% if (3 % 2) { %>\n  <p>a</p>\n<% } %>\n'
+  )
     throw new Error(`typing a view left ${JSON.stringify(tags)}`);
   await type(indexView);
   await page.locator("#tree .file", { hasText: "post.ts" }).first().click();

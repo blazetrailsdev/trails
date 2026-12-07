@@ -18,19 +18,12 @@ function language(path: string): string {
   return "plaintext";
 }
 
-const VOID_ELEMENTS = "area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr";
-
 /**
  * A `.tse` view: HTML with `<% %>` / `<%= %>` tags. Its brackets know the tag
  * delimiters, so `%>` is never read as half of an HTML `<…>` pair, and its
  * indentation rules indent after an open element or a `<% … { %>` and outdent at
  * the matching close, as TypeScript's do for braces.
  */
-const TSE_OPEN = new RegExp(
-  `^\\s*(<(?!(?:${VOID_ELEMENTS})\\b)[a-z][\\w-]*(?:\\s[^<>]*)?>(?!.*</)|<%[^%]*\\{\\s*-?%>)\\s*$`,
-  "i",
-);
-
 monaco.languages.register({ id: "tse", extensions: [".tse"] });
 monaco.languages.setMonarchTokensProvider("tse", htmlLanguage);
 monaco.languages.setLanguageConfiguration("tse", {
@@ -44,7 +37,7 @@ monaco.languages.setLanguageConfiguration("tse", {
   surroundingPairs: htmlConf.surroundingPairs?.filter((pair) => pair.open !== "<"),
   onEnterRules: [
     {
-      beforeText: /<%[^%]*\{\s*-?%>\s*$/,
+      beforeText: /<%.*\{\s*-?%>\s*$/,
       action: { indentAction: monaco.languages.IndentAction.Indent },
     },
     ...(htmlConf.onEnterRules ?? []),
@@ -94,6 +87,35 @@ function applyTheme(): void {
 }
 
 /**
+ * The line that opens the block `lineNumber` closes: the unmatched `{` before
+ * it (inside `<% %>` tags only, in a view), or for a closing tag the unmatched
+ * open tag of the same name.
+ */
+function openerLine(
+  model: monaco.editor.ITextModel,
+  lineNumber: number,
+  tag: string | null,
+  tse: boolean,
+): number | null {
+  let depth = 0;
+  for (let line = lineNumber - 1; line > 0; line -= 1) {
+    const text = model.getLineContent(line);
+    const units = tag
+      ? [...text.matchAll(new RegExp(`<(/?)${tag}(?=[\\s>/])(?:<%.*?%>|[^>])*?(/?)>`, "gi"))].map(
+          (m) => (m[2] ? 0 : m[1] ? -1 : 1),
+        )
+      : [...(tse ? [...text.matchAll(/<%(.*?)%>/g)].map((m) => m[1]).join(" ") : text)]
+          .filter((c) => c === "{" || c === "}")
+          .map((c) => (c === "{" ? 1 : -1));
+    for (const unit of units.reverse()) {
+      depth += unit;
+      if (depth > 0) return line;
+    }
+  }
+  return null;
+}
+
+/**
  * The playground's editor: Monaco, one model per file so each keeps its own
  * undo history. Escape releases Tab for one press, so the keyboard can leave
  * the editor for `leave`.
@@ -127,7 +149,7 @@ export class Editor {
     });
     this.view.onDidChangeModelContent((e) => {
       const model = this.view.getModel();
-      if (this.syncing || !model) return;
+      if (this.syncing || e.isUndoing || e.isRedoing || !model) return;
       const closer = model.getLanguageId() === "tse" ? ">" : "}";
       for (const change of e.changes)
         if (change.text === closer) this.outdentClose(model, change.range.startLineNumber);
@@ -154,18 +176,17 @@ export class Editor {
   private outdentClose(model: monaco.editor.ITextModel, lineNumber: number): void {
     const text = model.getLineContent(lineNumber);
     const tse = model.getLanguageId() === "tse";
-    const close = tse ? /^\s*(<\/[a-z][\w-]*\s*>|<%-?\s*\}.*%>)\s*$/i : /^\s*\}/;
-    if (!close.test(text)) return;
-    let above = lineNumber - 1;
-    while (above > 0 && !model.getLineContent(above).trim()) above -= 1;
-    if (above === 0) return;
-    const previous = model.getLineContent(above);
-    const opens = tse ? TSE_OPEN.test(previous) : /\{\s*$/.test(previous);
+    const close = tse
+      ? /^\s*(<\/([a-z][\w-]*)\s*>|<%-?\s*\}.*%>)\s*$/i.exec(text)
+      : /^\s*\}/.exec(text);
+    if (!close) return;
+    const opener = openerLine(model, lineNumber, tse ? (close[2] ?? null) : null, tse);
+    if (opener === null) return;
     const indent = (line: string) => /^\s*/.exec(line)![0].length;
-    const target = opens ? indent(previous) : Math.max(0, indent(previous) - 2);
+    const target = indent(model.getLineContent(opener));
     const current = indent(text);
     if (current === target) return;
-    this.view.executeEdits("tse-outdent", [
+    this.view.executeEdits("outdent-close", [
       { range: new monaco.Range(lineNumber, 1, lineNumber, current + 1), text: " ".repeat(target) },
     ]);
   }
