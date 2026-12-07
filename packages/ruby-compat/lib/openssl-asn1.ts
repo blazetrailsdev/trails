@@ -1,12 +1,12 @@
 import { BN } from "./openssl-bn.js";
-import { StandardError } from "./standard-error.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::ASN1::ASN1Error` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1548`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class ASN1Error extends StandardError {}
+export class ASN1Error extends OpenSSLError {}
 
 type TagClass = "UNIVERSAL" | "CONTEXT_SPECIFIC" | "APPLICATION" | "PRIVATE";
 type Tagging = "EXPLICIT" | "IMPLICIT" | null;
@@ -238,6 +238,19 @@ export class ASN1Integer extends Primitive {
 }
 
 /**
+ * `OpenSSL::ASN1::Enumerated` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1815`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class Enumerated extends Primitive {
+  static override readonly UNIVERSAL_TAG = 10;
+
+  protected override _contents(): Uint8Array {
+    return _encodeInteger(this.value as BN | bigint | number);
+  }
+}
+
+/**
  * `OpenSSL::ASN1::OctetString` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1817`).
  *
  * @noRailsEquivalent PERMANENT
@@ -371,10 +384,11 @@ function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
     return [new ASN1Data(constructed ? children() : content.slice(), tag, tagClass), end];
   }
   switch (tag) {
-    case 2: {
+    case 2:
+    case 10: {
       let n = new BN(content.slice(), 2).toI();
       if (content.length > 0 && content[0] & 0x80) n -= 1n << BigInt(content.length * 8);
-      return [new ASN1Integer(new BN(n)), end];
+      return [tag === 2 ? new ASN1Integer(new BN(n)) : new Enumerated(new BN(n)), end];
     }
     case 3: {
       const bits = new BitString(content.slice(1));
@@ -406,6 +420,7 @@ export const ASN1 = {
   Primitive,
   Constructive,
   Integer: ASN1Integer,
+  Enumerated,
   OctetString,
   UTF8String,
   BitString,

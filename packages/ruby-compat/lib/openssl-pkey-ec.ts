@@ -2,15 +2,15 @@ import { getCrypto, type EcdhAdapter } from "./crypto-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { ASN1, ASN1Data, ObjectId, type BitString, type OctetString } from "./openssl-asn1.js";
 import { BN } from "./openssl-bn.js";
-import { StandardError } from "./standard-error.js";
 import { DigestInstance } from "./digest.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::PKey::PKeyError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1739`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class PKeyError extends StandardError {}
+export class PKeyError extends OpenSSLError {}
 
 /**
  * `OpenSSL::PKey::ECError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1581`).
@@ -24,7 +24,7 @@ export class ECError extends PKeyError {}
  *
  * @noRailsEquivalent PERMANENT
  */
-export class PointError extends StandardError {}
+export class PointError extends OpenSSLError {}
 
 interface Curve {
   name: string;
