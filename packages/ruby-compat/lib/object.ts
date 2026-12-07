@@ -76,7 +76,7 @@ export function rbObjClass(obj: unknown): Klass {
   if (typeof obj === "number") return Number.isInteger(obj) ? rbCInteger : rbCFloat;
   if (obj instanceof Number) return rbCFloat;
   if (typeof obj === "function") {
-    if (Object.hasOwn(obj, classModule)) return Object.getPrototypeOf(rbCClass) as Klass;
+    if (Object.hasOwn(obj, classModule)) return rbCModule;
     return Object.getOwnPropertyDescriptor(obj, "prototype")?.writable === false
       ? rbCClass
       : rbCProc;
@@ -111,8 +111,7 @@ export function rbObjClass(obj: unknown): Klass {
   if (tag === "Temporal.PlainDate") return reopened(rbCDate) as Klass;
   if (tag === "Temporal.PlainDateTime") return reopened(rbCDateTime) as Klass;
   if (tag === "Temporal.PlainTime") return reopened(rbCTime) as Klass;
-  if (isPlainHash(obj))
-    return isModuleObject(obj) ? (Object.getPrototypeOf(rbCClass) as Klass) : Hash;
+  if (isPlainHash(obj)) return isModuleObject(obj) ? rbCModule : Hash;
   const klass = obj.constructor as Klass | undefined;
   if (klass === Date) return reopened(rbCTime) as Klass;
   return typeof klass === "function" ? klass : Object;
@@ -343,10 +342,19 @@ Object.setPrototypeOf(rbCBasicObject.prototype, null);
 TopLevel.BasicObject = rbCBasicObject;
 
 /**
- * `rb_cClass` (`vendor/ruby/v3.3.11/object.c:4203`), a `Module` once include.ts loads.
+ * `rb_cModule` (`vendor/ruby/v3.3.11/object.c:4202`), `Class`'s superclass: the
+ * class of a plain-object or class module.
+ * @noRailsEquivalent PERMANENT
+ */
+export const rbCModule = rbDefineClass("Module");
+
+/**
+ * `rb_cClass` (`vendor/ruby/v3.3.11/object.c:4203`), a subclass of `Module`.
  * @noRailsEquivalent PERMANENT
  */
 export const rbCClass = rbDefineClass("Class");
+Object.setPrototypeOf(rbCClass, rbCModule);
+Object.setPrototypeOf(rbCClass.prototype, rbCModule.prototype);
 
 /**
  * `rb_cString` (`vendor/ruby/v3.3.11/string.c:12121`).
@@ -988,11 +996,7 @@ function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
       if (typeof value === "function") {
         return (self, ...args) => (value as AnyFunction).apply(self, args);
       }
-      if (
-        value === undefined &&
-        (UNDEF_METHOD_TABLES.has(o) || UNDEF_METHOD_NAMES.get(o)?.has(mid))
-      )
-        return false;
+      if (value === undefined && UNDEF_METHOD_NAMES.get(o)?.has(mid)) return false;
       const reader: AnyFunction = (self, ...args) => {
         if (args.length > 0 && isPlainHash(self)) {
           throw new NoMethodError(
@@ -1199,10 +1203,8 @@ const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");
  * answered by a JS accessor's setter or a `setName` method, the entries
  * {@link rbFSend} dispatches to. A false `inherit` answers for `mod`'s
  * own method table only (`check_definition_visibility`, `vm_method.c:2000-2013`).
- * A `Module` instance keeps its method table on a private carrier and answers
- * through its own `isMethodDefined`, for that table only whatever `inherit` is:
- * a ruby-compat `Module` copies an included module's methods into its includer
- * and records no ancestor to walk. A plain-object module answers for its own
+ * A receiver that defines `isMethodDefined` answers through it. A
+ * plain-object module answers for its own
  * enumerable members, its instance methods, and with `inherit` for the
  * modules it recorded including.
  *
@@ -1713,16 +1715,6 @@ function isComparable(recv: unknown): boolean {
   const { compareTo, cmp } = recv as { compareTo?: unknown; cmp?: unknown };
   return typeof compareTo === "function" || typeof cmp === "function";
 }
-
-/**
- * The `Module` carrier links whose copied data properties holding `undefined`
- * are each `VM_METHOD_TYPE_UNDEF`
- * (`vendor/ruby/v3.3.11/vm_method.c:1973` `rb_mod_undef_method`), where the
- * lookup stops and `send` goes to `method_missing`.
- *
- * @noRailsEquivalent PERMANENT
- */
-export const UNDEF_METHOD_TABLES = new WeakSet<object>();
 
 /**
  * A method table's undef entries (a plain-object module, a class prototype or

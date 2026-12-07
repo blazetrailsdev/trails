@@ -1,13 +1,11 @@
 import { NameError } from "./core-ext/name-error.js";
 import { block as rbBlock, eachValue, fetch } from "@blazetrails/ruby-compat/hash";
-import { isModuleCarrier, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 
 export type MethodSource = (mod: Record<string, unknown>) => void;
 
-export type ModuleEvalOwner = { moduleEval<R>(block: (mod: Record<string, unknown>) => R): R };
-
-type Owner = ModuleEvalOwner | { prototype: object } | Record<string, unknown>;
+type Owner = { prototype: object } | Record<string, unknown>;
 
 export class MethodSet {
   static METHOD_CACHES = new Map<string, Record<string, unknown>>();
@@ -70,8 +68,7 @@ export class MethodSet {
         Object.defineProperty(target, as, instanceMethod);
       }
     };
-    if (isModuleCarrier(owner)) owner.moduleEval((mod) => defineMethods(mod));
-    else if (!("prototype" in owner)) {
+    if (!("prototype" in owner)) {
       for (const [as, instanceMethod] of instanceMethods) {
         rbModDefineMethod(owner, as, instanceMethod);
       }
@@ -132,20 +129,13 @@ export class CodeGenerator {
     });
 
     if (this.sources.length !== 0) {
-      if (isModuleCarrier(this.owner)) {
-        this.owner.moduleEval((mod) => {
-          for (const source of this.sources) source(mod);
-        });
+      if ("prototype" in this.owner) {
+        for (const source of this.sources) source(this.owner.prototype as Record<string, unknown>);
       } else {
-        if ("prototype" in this.owner) {
-          for (const source of this.sources)
-            source(this.owner.prototype as Record<string, unknown>);
-        } else {
-          const mod: Record<string, unknown> = {};
-          for (const source of this.sources) source(mod);
-          for (const [mid, method] of Object.entries(Object.getOwnPropertyDescriptors(mod))) {
-            rbModDefineMethod(this.owner, mid, method);
-          }
+        const mod: Record<string, unknown> = {};
+        for (const source of this.sources) source(mod);
+        for (const [mid, method] of Object.entries(Object.getOwnPropertyDescriptors(mod))) {
+          rbModDefineMethod(this.owner, mid, method);
         }
       }
     }

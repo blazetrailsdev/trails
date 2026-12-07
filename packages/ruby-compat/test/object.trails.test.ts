@@ -63,7 +63,6 @@ import {
 } from "../lib/object.js";
 import {
   Kernel,
-  Module,
   include,
   rbClassInheritedP,
   rbModAncestors,
@@ -700,25 +699,6 @@ describe("rbFSend", () => {
     expect(rbFSend(req, "field")).toBe("f");
   });
 
-  it("sends a method Module#undef_method removed to method_missing, and an undefined property as a value", () => {
-    class Undefined {
-      field: undefined = undefined;
-      methodMissing(mid: string): string {
-        return `missing ${mid}`;
-      }
-    }
-    Object.defineProperty(Undefined.prototype, "proto", { value: undefined, configurable: true });
-    const mod = new Module();
-    mod.defineMethod("title", () => "title");
-    include(Undefined, mod);
-    const host = new Undefined();
-    expect(rbFSend(host, "title")).toBe("title");
-    mod.undefMethod("title");
-    expect(rbFSend(host, "title")).toBe("missing title");
-    expect(rbFSend(host, "field")).toBeUndefined();
-    expect(rbFSend(host, "proto")).toBeUndefined();
-  });
-
   it("sends a String a method String is reopened with, and one JS String lacks", () => {
     expect(rbFSend("abc", "upcase")).toBe("ABC");
     expect(rbFSend("abc", "toUpperCase")).toBe("ABC");
@@ -1066,19 +1046,6 @@ describe("rbModAttrReader / rbModAttrWriter / rbModMethodDefined", () => {
     expect(rbObjIvarGet(person, "@name")).toBe("dhh");
   });
 
-  it("defines the accessors in a Module's own method table", () => {
-    const mod = new Module();
-    mod.attrReader("terms");
-    mod.attrWriter("terms");
-    expect(mod.isMethodDefined("terms")).toBe(true);
-
-    class Person {}
-    include(Person, mod);
-    const person = new Person() as { terms: unknown };
-    person.terms = "1";
-    expect(person.terms).toBe("1");
-  });
-
   it("keeps an inherited writer when only the reader is defined", () => {
     class Base {
       written: unknown;
@@ -1145,8 +1112,8 @@ describe("rbObjIsKindOf", () => {
   it("answers through the class, its superclasses and its included modules", () => {
     class Base {}
     class Sub extends Base {}
-    const mod = new Module();
-    mod.appendFeatures(Base);
+    const mod = defineModule({});
+    include(Base, mod);
     expect(rbObjIsKindOf(new Sub(), Sub)).toBe(true);
     expect(rbObjIsKindOf(new Sub(), Base)).toBe(true);
     expect(rbObjIsKindOf(new Sub(), mod)).toBe(true);
@@ -1157,9 +1124,9 @@ describe("rbObjIsKindOf", () => {
 
   it("answers for a module included by an included module", () => {
     class K {}
-    const m1 = new Module();
-    const m2 = new Module();
-    m1.include(m2);
+    const m2 = defineModule({});
+    const m1 = defineModule({});
+    include(m1, m2);
     include(K, m1);
     expect(rbObjIsKindOf(new K(), m1)).toBe(true);
     expect(rbObjIsKindOf(new K(), m2)).toBe(true);
@@ -1209,9 +1176,8 @@ describe("rbModAncestors / rbModInstanceMethod", () => {
       serialize(): void {}
     }
     class Sub extends Base {}
-    const mod = new Module();
-    mod.defineMethod("cast", () => {});
-    mod.appendFeatures(Sub);
+    const mod = defineModule({ cast() {} });
+    include(Sub, mod);
     expect(rbModAncestors(Sub)).toEqual([Sub, mod, Base, Object, Kernel, rbCBasicObject]);
     expect(rbModInstanceMethod(Sub, "cast").owner).toBe(mod);
     expect(rbModInstanceMethod(Sub, "serialize").owner).toBe(Base);
@@ -1229,9 +1195,12 @@ describe("rbModAncestors / rbModInstanceMethod", () => {
         return "sub";
       }
     }
-    const mod = new Module();
-    mod.moduleEval((m) => Object.defineProperty(m, "title", { get: () => "generated" }));
-    mod.appendFeatures(Sub);
+    const mod = defineModule({
+      get title() {
+        return "generated";
+      },
+    });
+    include(Sub, mod);
     const sub = new Sub();
 
     const cast = rbModInstanceMethod(Sub, "cast");
@@ -1354,20 +1323,6 @@ describe("Kernel#instance_variable_get / instance_variable_set", () => {
 });
 
 describe("Class#superclass", () => {
-  it("skips the link an extended Module puts above the class", () => {
-    class Parent {}
-    class Child extends Parent {}
-    const mod = new Module((m) => {
-      m.defineMethod("greet", function () {
-        return "hi";
-      });
-    });
-    mod.extendObject(Child);
-
-    expect(Object.getPrototypeOf(Child)).not.toBe(Parent);
-    expect(rbClassSuperclass(Child)).toBe(Parent);
-  });
-
   it("answers the parent of a class nothing was extended onto, and null at the root", () => {
     class Parent {}
     class Child extends Parent {}
@@ -1744,9 +1699,9 @@ describe("rbObjIsKindOf(obj, Module)", () => {
     class Outer {}
     const mod = {};
     constSet(Outer, "Inner", mod);
-    expect(rbObjIsKindOf(mod, Module)).toBe(true);
-    expect(rbObjIsKindOf(Outer, Module)).toBe(true);
-    expect(rbObjIsKindOf({ a: 1 }, Module)).toBe(false);
+    expect(rbObjIsKindOf(mod, rbCModule)).toBe(true);
+    expect(rbObjIsKindOf(Outer, rbCModule)).toBe(true);
+    expect(rbObjIsKindOf({ a: 1 }, rbCModule)).toBe(false);
   });
 });
 
