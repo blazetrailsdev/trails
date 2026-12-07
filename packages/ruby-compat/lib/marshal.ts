@@ -681,7 +681,7 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
         wEncname(encname, arg);
       }
     } else if (rbObjClass(obj) === rbCModule) {
-      const path = class2path(obj);
+      const path = class2path(obj as object);
       const encname = wEncivar(path, arg);
       wByte(TYPE_MODULE, arg);
       wCstr(path, arg);
@@ -1130,7 +1130,7 @@ function mustBeModule(v: unknown, path: string): object {
   if (rbObjClass(v) !== rbCModule) {
     throw new ArgumentError(`${path} does not refer to module`);
   }
-  return v;
+  return v as object;
 }
 
 /**
