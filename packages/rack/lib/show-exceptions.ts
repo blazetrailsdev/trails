@@ -1,3 +1,4 @@
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import type { RackHeaders } from "./index.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import {
@@ -447,9 +448,7 @@ export class ShowExceptions {
       ? (exception as any).detailedMessage()
       : exception.message || "";
     const name = exception.constructor?.name || (exception as any).name || "Error";
-    const backtrace = this.backtrace(exception)
-      .map((l) => `\t${l}`)
-      .join("\n");
+    const backtrace = (excBacktrace(exception) ?? []).map((l) => `\t${l}`).join("\n");
     return `${name}: ${message}\n${backtrace}`;
   }
 
@@ -458,7 +457,7 @@ export class ShowExceptions {
 
     const path = (req.scriptName + req.pathInfo).replace(/\/+/g, "/");
 
-    const frames = this.backtrace(exception)
+    const frames = (excBacktrace(exception) ?? [])
       .map((line) => {
         const frame = new Frame();
         const m = /([^\n]*?):(\d+)(:in `([^\n]*)')?/.exec(line);
@@ -487,17 +486,6 @@ export class ShowExceptions {
       .filter((frame): frame is Frame => frame !== null);
 
     return this.template()({ h: (obj) => this.h(obj), env, exception, req, path, frames });
-  }
-
-  private backtrace(exception: Error): string[] {
-    if (!exception.stack) return [];
-    return exception.stack
-      .split("\n")
-      .slice(1)
-      .map((line) => {
-        const m = /^\s*at (?:(.*?) \()?(.*?):(\d+):\d+\)?$/.exec(line);
-        return m ? `${m[2]}:${m[3]}${m[1] ? `:in \`${m[1]}'` : ""}` : line.trim();
-      });
   }
 
   protected template(): (binding: TemplateBinding) => string {

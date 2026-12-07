@@ -39,7 +39,7 @@ describe("UnexpectedErrorTest", () => {
     ].join("\n");
 
     expect(new UnexpectedError(raised).message).toBe(
-      "Error: boom\n    at doThing (packages/activesupport/lib/thing.ts:1:1)",
+      "Error: boom\n    packages/activesupport/lib/thing.ts:1:in `doThing'",
     );
   });
 
@@ -72,7 +72,7 @@ describe("UnexpectedErrorTest", () => {
     Minitest.backtraceFilter = new BacktraceFilter(/plugin\.ts/);
     try {
       expect(new UnexpectedError(raised).message).toBe(
-        "Error: boom\n    at doThing (packages/activesupport/lib/thing.ts:1:1)",
+        "Error: boom\n    packages/activesupport/lib/thing.ts:1:in `doThing'",
       );
     } finally {
       Minitest.backtraceFilter = original;
