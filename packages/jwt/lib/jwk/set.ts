@@ -2,6 +2,7 @@ import { JWK as JWTJWKSeat } from "../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { aryDelete, sort, uniqBang } from "@blazetrails/ruby-compat/array";
 import { Enumerable, toA } from "@blazetrails/ruby-compat/enumerable";
+import { type Enumerator, toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -54,7 +55,9 @@ export class Set {
     return this.keys.at(idx) ?? null;
   }
 
-  selectBang(block: (key: KeyBase) => unknown): this | null {
+  selectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
+    if (block === undefined) return toEnum<KeyBase>(this.keys, "select!");
+
     const before = this.keys.length;
     this.keys.splice(
       0,
@@ -67,7 +70,9 @@ export class Set {
     return this.keys.length === before ? null : this;
   }
 
-  rejectBang(block: (key: KeyBase) => unknown): this | null {
+  rejectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
+    if (block === undefined) return toEnum<KeyBase>(this.keys, "reject!");
+
     return this.selectBang((k) => {
       const v = block(k);
       return v == null || v === false;
@@ -98,6 +103,14 @@ export class Set {
 
   eql(other: unknown): boolean {
     return this.equals(other);
+  }
+
+  filterBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
+    return this.selectBang(block);
+  }
+
+  length(): number {
+    return this.size();
   }
 
   /** @internal */
