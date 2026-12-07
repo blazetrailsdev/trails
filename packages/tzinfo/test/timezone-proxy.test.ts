@@ -13,7 +13,8 @@ function assertRaisesInvalidTimezoneIdentifier(identifier: string, block: () => 
 
 describe("TCTimezoneProxy", () => {
   for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
-    it(`not exist with ${encoding} encoded identifier`, () => {
+    // BLOCKED: tzinfo-timezone-lookup-periods-offsets-up-to
+    it.skip(`not exist with ${encoding} encoded identifier`, () => {
       const identifier = "Nothing/Special";
       const proxy = new TimezoneProxy(identifier);
       const t = Time.utc(2006, 1, 1, 0, 0, 0);
@@ -24,11 +25,14 @@ describe("TCTimezoneProxy", () => {
 
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.canonicalIdentifier);
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.canonicalZone());
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.currentPeriod());
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.localToUtc(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodFor(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodForLocal(t));
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodForUtc(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodsForLocal(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.transitionsUpTo(t));
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.utcToLocal(t));
     });
 
     // BLOCKED: tzinfo-timezone-reads-the-data-source

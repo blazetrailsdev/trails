@@ -51,6 +51,24 @@ const dedupeTestsReceipts: AssertionReceipt[] = [
 ];
 
 export const tzinfo: Record<string, AssertionReceipt[]> = {
+  "tzinfo:data_sources/tc_ruby_data_source.rb › TCRubyDataSource › load timezone info in index but file does not exist with utf 8 encoded identifier":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (CLAUDE.md § "A String has no encoding tag either")`,
+      },
+    ],
+  "tzinfo:data_sources/tc_ruby_data_source.rb › TCRubyDataSource › load timezone info in index but file does not exist with utf 16 encoded identifier":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (CLAUDE.md § "A String has no encoding tag either")`,
+      },
+    ],
   "tzinfo:data_sources/tc_constant_offset_data_timezone_info.rb › TCConstantOffsetDataTimezoneInfo › initialize":
     [
       {
