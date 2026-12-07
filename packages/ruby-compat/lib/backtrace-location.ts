@@ -8,10 +8,9 @@ import { TypeError } from "./type-error.js";
  * MRI builds each one from the VM's frame record when the exception is raised.
  * V8 exposes structured `CallSite`s only to `Error.prepareStackTrace`, a
  * process-wide hook that runs at capture time. A reader holding the error
- * later cannot ask for them. So a `Location` is parsed back out of the one
- * `Error#stack` line `Exception#backtrace` answers for the same frame, and
- * `toString` returns that line, as MRI's `location_to_str` formats the frame it
- * came from (`vm_backtrace.c:405`).
+ * later cannot ask for them. So a `Location` is parsed back out of the frame's
+ * `Error#stack` line, and `toString` formats it as MRI's `location_format`
+ * does (`vm_backtrace.c:388-401`): `path:lineno:in `label'`.
  *
  * A frame with no position answers `lineno` 0, as MRI's `location_lineno`
  * does for a C frame (`vm_backtrace.c:187`). `column` has no MRI reader. It is the V8 column, which trails' template
@@ -70,7 +69,8 @@ export class Location {
    * @noRailsEquivalent PERMANENT
    */
   toString(): string {
-    return this._frame;
+    const position = this.lineno !== 0 ? `:${this.lineno}` : "";
+    return `${this.path}${position}:in ${this.label === null ? "unknown method" : `\`${this.label}'`}`;
   }
 }
 

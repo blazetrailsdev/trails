@@ -18,9 +18,7 @@ describe("Thread::Backtrace::Location", () => {
     expect(loc.lineno).toBe(3);
     expect(loc.column).toBe(11);
     expect(loc.path).toBe("(eval at compile (x.js:1:2))");
-    expect(loc.toString()).toBe(
-      "at Base._app_views_posts_show (eval at compile (x.js:1:2), <anonymous>:3:11)",
-    );
+    expect(loc.toString()).toBe("(eval at compile (x.js:1:2)):3:in `_app_views_posts_show'");
   });
 
   it("answers a nil label and a 0 lineno for a frame with neither", () => {

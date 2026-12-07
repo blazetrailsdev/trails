@@ -22,7 +22,17 @@ export interface RubyBody {
  * the manifest did not record where that `def` was read from, or the tag's
  * citation is not exactly that `def`'s path and line span.
  */
-export function inlinedHookBody(ruby: ApiManifest, tag: InlinedFrom, where: string): MethodInfo {
+/**
+ * The Rails body a tag cites, or undefined where the manifest has none: a bump
+ * candidate can delete the body (`SerializeCastValue#initialize` in 8.1), and
+ * that tag is the inlined-from gate's finding, not a throw that leaves every
+ * call-derived gate unmeasured.
+ */
+export function inlinedHookBody(
+  ruby: ApiManifest,
+  tag: InlinedFrom,
+  where: string,
+): MethodInfo | undefined {
   const name = `${tag.module}#${tag.hook}`;
   for (const pkg of Object.values(ruby.packages)) {
     const mod = pkg.modules[tag.module] as unknown as ClassInfo | undefined;
@@ -44,7 +54,7 @@ export function inlinedHookBody(ruby: ApiManifest, tag: InlinedFrom, where: stri
     }
     return body;
   }
-  throw new Error(`${TAG} names no Ruby body: ${where} — the manifest has no \`${name}\`.`);
+  return undefined;
 }
 
 /** The artifact compare.ts writes under `--calls`, in OUTPUT_DIR. */
@@ -191,14 +201,15 @@ export function taggedBodies(
   sameFile: readonly string[],
   where: string,
 ): ModuleBody[] {
-  return tags.map((tag) => {
+  return tags.flatMap((tag) => {
     if (sameFile.includes(tag.module)) {
       throw new Error(
         `${TAG} is redundant: ${where} — \`${tag.module}\` is defined in the Ruby file this ` +
           "constructor's file mirrors, and a same-file body is inlined untagged.",
       );
     }
-    return { module: tag.module, body: inlinedHookBody(ruby, tag, where) };
+    const body = inlinedHookBody(ruby, tag, where);
+    return body === undefined ? [] : [{ module: tag.module, body }];
   });
 }
 
@@ -311,7 +322,8 @@ export function inlinedHookTags(
           const key = `${tag.module}#${tag.hook}`;
           const tsFile = member.file ?? klass.file;
           if (tsFile === undefined) continue;
-          inlinedHookBody(ruby, tag, `${name}/${tsFile} ${owner}#${member.name}`);
+          if (inlinedHookBody(ruby, tag, `${name}/${tsFile} ${owner}#${member.name}`) === undefined)
+            continue;
           byHook.set(key, [
             ...(byHook.get(key) ?? []),
             {

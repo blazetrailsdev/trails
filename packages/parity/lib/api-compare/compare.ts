@@ -195,6 +195,7 @@ import {
   inheritedModules,
   moduleAncestors,
   sameFileInitializeModules,
+  inlinedHookBody,
   taggedBodies,
   uncomparedInlinedTags,
   INLINED_FROM_PAIRS_FILE,
@@ -7159,7 +7160,15 @@ function compareUnder(
       }
     }
 
-    const uncomparedInlined = uncomparedInlinedTags(tsInlinedFromByFileOwner, inlinedTagsCompared);
+    const uncomparedInlined = uncomparedInlinedTags(
+      tsInlinedFromByFileOwner,
+      inlinedTagsCompared,
+    ).filter((key) => {
+      const [file, owner] = key.split(" ");
+      return (tsInlinedFromByFileOwner.get(file)?.get(owner) ?? []).every(
+        (tag) => inlinedHookBody(ruby, tag, `${pkg}/${key}#constructor`) !== undefined,
+      );
+    });
     const uncomparedMethods = uncomparedInlinedTags(tsInlinedMethodTagsByFile, inlinedTagsCompared);
     if (callsGate && uncomparedMethods.length > 0) {
       const where = uncomparedMethods.map((key) => `${pkg}/${key}`).join(", ");

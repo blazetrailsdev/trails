@@ -282,6 +282,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   dup: ["slice"],
   /** `Enumerable#find_all` is `select`: `ancestors.find_all` (nokogiri/xml/node.rb:1182). */
   find_all: ["filter"],
+  drop: ["slice"],
   first: ["at"],
   flatten: ["flat"],
   gsub: ["replaceAll", "replace"],
@@ -299,7 +300,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   object_id: ["this"],
   /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
   PROGRAMNAME: ["jsProgname"],
-  read: ["readFile"],
+  read: ["readFile", "readAsync"],
   size: ["length"],
   strip: ["trim"],
   sub: ["replace"],
@@ -524,7 +525,8 @@ export function classifyPair(
     (rubyRef === "read" && tsRef === "decode") ||
     (rubyRef === "encode" && tsRef === "file") ||
     (rubyRef === "data" && tsRef === "valueOf") ||
-    (rubyRef === "unquote" && tsRef === "tagged")
+    (rubyRef === "unquote" && tsRef === "tagged") ||
+    (rubyRef === "binread" && tsRef === "strNew")
   ) {
     return "encoding-tag";
   }
@@ -534,6 +536,7 @@ export function classifyPair(
   if (
     tsRef === "toS" ||
     tsRef === "toString" ||
+    tsRef === "jsModName" ||
     (tsRef === "toF" && DURATION_TO_F_RUBY_REFS.has(rubyRef)) ||
     rubyRef === "toS" ||
     rubyRef === "to_s"
@@ -557,6 +560,7 @@ export function classifyPair(
   ) {
     return "block-idiom";
   }
+  if (tsRef === "dasherize") return "conventions-rename";
   const ivar = rubyRef.startsWith("@");
   const bare = ivar ? rubyRef.slice(1) : rubyRef;
   const converted = rubyMethodToTsIgnoringSkip(bare, undefined, conventions);

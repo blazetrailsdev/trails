@@ -17,7 +17,11 @@ export class ControllerGenerator extends Base {
   /** @internal */
   _path?: string;
 
-  /** @inventedArm dasherize — PERMANENT */
+  /**
+   * @missingRailsArgs join — PERMANENT
+   * @inventedArm dasherize — PERMANENT
+   * @missingRailsName action — PERMANENT
+   */
   async copyViewFiles(): Promise<void> {
     const basePath = File.join(
       "app/views",
