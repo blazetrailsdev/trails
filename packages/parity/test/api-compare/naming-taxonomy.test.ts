@@ -5,6 +5,7 @@ import {
   classifyRow,
   refName,
   NAMING_CLASSES,
+  isEquivalentSpelling,
 } from "../../lib/api-compare/naming-taxonomy.js";
 import { JS_RESERVED_WORDS } from "@blazetrails/parity/conventions";
 
@@ -222,5 +223,21 @@ describe("differingRefPairs receiver-dropping conversions", () => {
         ["ref:_config", "kwargs{database=ref:toString,resultsAsHash=bool:true}"],
       ),
     ).toEqual([["config", "_config"]]);
+  });
+});
+
+describe("isEquivalentSpelling", () => {
+  it("reads a JS builtin, a ruby-compat export and the ivar spelling as equal", () => {
+    expect(isEquivalentSpelling("upcase", "toUpperCase")).toBe(true);
+    expect(isEquivalentSpelling("array", "jsFArray")).toBe(true);
+    expect(isEquivalentSpelling("options", "_options")).toBe(true);
+  });
+
+  it("keeps cited one-off pairs and the classes with a real difference as rows", () => {
+    expect(isEquivalentSpelling("count", "length")).toBe(false);
+    expect(isEquivalentSpelling("function", "fn")).toBe(false);
+    expect(isEquivalentSpelling("b", "path")).toBe(false);
+    expect(isEquivalentSpelling("name", "toS")).toBe(false);
+    expect(isEquivalentSpelling("options", "opts")).toBe(false);
   });
 });

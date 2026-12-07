@@ -574,6 +574,11 @@ export function classifyPair(
  * these as equal, so they never reach the gate as a `naming` row. The cited
  * one-off pairs, and the classes that keep a real difference (reserved words,
  * encoding tags, implicit `to_s`), stay rows.
+ *
+ * The check is receiver-blind: it cannot see whether a `flatten` / `dup` /
+ * `merge!` receiver is the Array or plain object CLAUDE.md's native tables
+ * require, and it reads a bare Ruby name as an ivar because the recorder strips
+ * the `@`. Adopted on the operator's request (trails#11208).
  */
 export function isEquivalentSpelling(
   rubyRef: string,
