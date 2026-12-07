@@ -298,11 +298,6 @@ export function rbModDefineMethod(
   const isPlainModule = !Object.hasOwn(mod, "prototype");
   const table = isPlainModule ? mod : (mod as { prototype: object }).prototype;
   const previous = Object.getOwnPropertyDescriptor(table, mid);
-  const includedNearer = (proto: object, copy: PropertyDescriptor): boolean => {
-    const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
-    const order = includeOrder.get(proto);
-    return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
-  };
   const descriptor: PropertyDescriptor =
     typeof body === "function"
       ? { value: body, writable: true, configurable: true }
@@ -328,6 +323,35 @@ export function rbModDefineMethod(
     rbSeatSuper(above ?? (Object.getPrototypeOf(table) as object), mid, method, descriptors);
   }
   Object.defineProperties(table, descriptors);
+  _writeThroughIncluders(mod, mid, descriptor, previous);
+  rbClearMethodCache();
+  return mid;
+}
+
+/**
+ * Writes `mod`'s member `mid`, just defined as `descriptor` over `previous`,
+ * through to every live includer of the reopenable `mod`, as Ruby's includers
+ * share the module's method table (`rb_include_module`,
+ * `vendor/ruby/v3.3.11/class.c:1179`). The rules are
+ * {@link rbModDefineMethod}'s.
+ *
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function _writeThroughIncluders(
+  mod: object,
+  mid: string,
+  descriptor: PropertyDescriptor,
+  previous: PropertyDescriptor | undefined,
+): void {
+  const isPlainModule = !Object.hasOwn(mod, "prototype");
+  const table = isPlainModule ? mod : (mod as { prototype: object }).prototype;
+  const includedNearer = (proto: object, copy: PropertyDescriptor): boolean => {
+    const owner = writeThroughCopies.get((copy.value ?? copy.get ?? copy.set) as object);
+    const order = includeOrder.get(proto);
+    return owner !== undefined && (order?.get(owner) ?? 0) > (order?.get(mod) ?? 0);
+  };
   for (const proto of _reopenableIncluders(mod)) {
     const own = Object.getOwnPropertyDescriptor(proto, mid);
     if (_isReopenablePrepender(mod, proto)) {
@@ -480,8 +504,6 @@ export function rbModDefineMethod(
     }
     Object.defineProperties(proto, seats);
   }
-  rbClearMethodCache();
-  return mid;
 }
 
 /**

@@ -6,6 +6,7 @@ import { ApplicationRecord } from "./application-record.js";
 export class Post extends ApplicationRecord {
   declare title: string | null;
   declare body: RichText | null;
+  declare richTextBody: RichText | null | Promise<RichText | null>;
 
   static {
     this.hasRichText("body");

@@ -1,0 +1,21 @@
+<div class="container">
+  <%= linkTo("← Back to posts", postsPath(), { class: "btn" }) %>
+
+  <% if (isPresent(await notice)) { %>
+    <p class="notice"><%= await notice %></p>
+  <% } %>
+
+  <header>
+    <h1><%= presence(this.post.title) ?? "Untitled" %></h1>
+    <div class="actions">
+      <%= linkTo("Edit this post", editPostPath(this.post), { class: "btn" }) %>
+      <%= buttonTo("Delete this post", this.post, { method: "delete", class: "btn btn--destroy" }) %>
+    </div>
+  </header>
+
+  <article class="post" id="<%= domId(this.post) %>">
+    <div data-controller="code-highlight">
+      <%= await this.post.body?.toString() %>
+    </div>
+  </article>
+</div>

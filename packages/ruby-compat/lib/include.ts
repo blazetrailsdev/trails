@@ -25,6 +25,7 @@ import {
   _recordReopenableIncluder,
   _reopenableIncluders,
   _isReopenablePrepender,
+  _writeThroughIncluders,
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
@@ -1831,6 +1832,9 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
+  const before = isClassReceiver(klass)
+    ? undefined
+    : Object.getOwnPropertyDescriptors((klass as AnyClass).prototype);
   const seated: PropertyDescriptorMap = {};
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
@@ -1846,6 +1850,50 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   Object.defineProperties(klass.prototype, seated);
+  if (before) _prependIntoIncluders(klass, before);
+}
+
+/**
+ * The subclass walk of `rb_prepend_module`
+ * (vendor/ruby/v3.3.11/class.c:1443-1470): each member the reopenable `mod`
+ * answers differently after a prepend is written through to `mod`'s
+ * includers by {@link _writeThroughIncluders}, and its `super` on each
+ * includer reaches the member it displaced in `mod`.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _prependIntoIncluders(mod: AnyClass, before: PropertyDescriptorMap): void {
+  const halves = ["value", "get", "set"] as const;
+  for (const [name, desc] of Object.entries(Object.getOwnPropertyDescriptors(mod.prototype))) {
+    const previous = before[name];
+    if (
+      name === "constructor" ||
+      !halves.some((half) => typeof desc[half] === "function" && desc[half] !== previous?.[half])
+    ) {
+      continue;
+    }
+    _writeThroughIncluders(mod, name, desc, previous);
+    for (const proto of _reopenableIncluders(mod)) {
+      const written = Object.getOwnPropertyDescriptor(proto, name);
+      if (
+        written !== undefined &&
+        halves.some((half) => written[half] === desc[half] && desc[half] !== undefined)
+      ) {
+        trackedKeys(proto).add(name);
+      }
+      const seats: PropertyDescriptorMap = {};
+      for (const half of halves) {
+        const fn = desc[half] as unknown;
+        const below = previous?.[half] as unknown;
+        if (typeof fn !== "function" || typeof below !== "function" || fn === below) continue;
+        const entry = superSlotFor(fn as (...args: never[]) => unknown, name);
+        if (!Object.hasOwn(proto, entry.slot)) entry.seats = (entry.seats ?? 0) + 1;
+        seats[entry.slot] = { value: below, configurable: true };
+      }
+      Object.defineProperties(proto, seats);
+    }
+  }
 }
 
 /**

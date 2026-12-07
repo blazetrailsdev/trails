@@ -3057,3 +3057,94 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
   });
 });
+
+describe("prepend() into a reopenable class module", () => {
+  class Helper {
+    static readonly [classModule] = true;
+    greet(): string {
+      return "helper";
+    }
+  }
+  Object.defineProperty(Helper, reopenable, { value: true });
+
+  it("reaches an includer that copied the module before the prepend", () => {
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    class View {}
+    include(View, Helper);
+    include(Own, Helper);
+    class Override {
+      static readonly [classModule] = true;
+      greet(this: object): string {
+        return `override ${rbCallSuper(this, Override.prototype.greet) as string}`;
+      }
+      wave(): string {
+        return "wave";
+      }
+    }
+    prepend(Helper, Override);
+    const view = new View() as unknown as { greet(): string; wave(): string };
+    expect(view.wave()).toBe("wave");
+    expect(view.greet()).toBe("override helper");
+    expect(new Own().greet()).toBe("own");
+  });
+
+  const freshHelper = () => {
+    class H {
+      static readonly [classModule] = true;
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    return H;
+  };
+
+  it("keeps an includer's own accessor over a member the prepend adds", () => {
+    const H = freshHelper();
+    class V {
+      get wave(): string {
+        return "own";
+      }
+    }
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    expect(new V().wave).toBe("own");
+  });
+
+  it("lets a module the includer includes later outrank the written-through member", () => {
+    const H = freshHelper();
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    const L = { wave: () => "later" };
+    include(V, L);
+    expect((new V() as unknown as { wave(): string }).wave()).toBe("later");
+  });
+
+  it("writes a prepended accessor through to an includer", () => {
+    const H = freshHelper();
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get title(): string {
+        return "title";
+      }
+    }
+    prepend(H, O);
+    expect((new V() as unknown as { title: string }).title).toBe("title");
+  });
+});
