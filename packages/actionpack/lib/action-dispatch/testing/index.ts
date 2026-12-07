@@ -1,4 +1,9 @@
-export { IntegrationTest, type IntegrationRequestOptions } from "./integration.js";
+export {
+  IntegrationTest,
+  RequestHelpers,
+  Runner,
+  type IntegrationRequestOptions,
+} from "./integration.js";
 export { TestRequest } from "./test-request.js";
 export { TestResponse } from "./test-response.js";
 export {
