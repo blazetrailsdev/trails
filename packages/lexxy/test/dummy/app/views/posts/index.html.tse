@@ -1,0 +1,17 @@
+<div class="container">
+  <header>
+    <h1>Posts</h1>
+    <%= linkTo("New post", newPostPath(), { class: "btn btn--primary" }) %>
+  </header>
+
+  <% for (const post of await this.posts) { %>
+    <article class="post" id="<%= domId(post) %>">
+      <h2><%= linkTo(presence(post.title) ?? "Untitled", post) %></h2>
+
+      <% await post.richTextBody %>
+      <div data-controller="code-highlight">
+        <%= await post.body?.toString() %>
+      </div>
+    </article>
+  <% } %>
+</div>

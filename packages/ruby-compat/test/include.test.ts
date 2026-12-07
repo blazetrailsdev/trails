@@ -3057,3 +3057,201 @@ describe("include() of a reopenable module", () => {
     expect(Object.hasOwn(Klass.prototype, "wave")).toBe(false);
   });
 });
+
+describe("prepend() into a reopenable class module", () => {
+  class Helper {
+    static readonly [classModule] = true;
+    greet(): string {
+      return "helper";
+    }
+  }
+  Object.defineProperty(Helper, reopenable, { value: true });
+
+  it("reaches an includer that copied the module before the prepend", () => {
+    class Own {
+      greet(): string {
+        return "own";
+      }
+    }
+    class View {}
+    include(View, Helper);
+    include(Own, Helper);
+    class Override {
+      static readonly [classModule] = true;
+      greet(this: object): string {
+        return `override ${rbCallSuper(this, Override.prototype.greet) as string}`;
+      }
+      wave(): string {
+        return "wave";
+      }
+    }
+    prepend(Helper, Override);
+    const view = new View() as unknown as { greet(): string; wave(): string };
+    expect(view.wave()).toBe("wave");
+    expect(view.greet()).toBe("override helper");
+    expect(new Own().greet()).toBe("own");
+  });
+
+  const freshHelper = () => {
+    class H {
+      static readonly [classModule] = true;
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    return H;
+  };
+
+  it("keeps an includer's own accessor over a member the prepend adds", () => {
+    const H = freshHelper();
+    class V {
+      get wave(): string {
+        return "own";
+      }
+    }
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    expect(new V().wave).toBe("own");
+  });
+
+  it("lets a module the includer includes later outrank the written-through member", () => {
+    const H = freshHelper();
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    const L = { wave: () => "later" };
+    include(V, L);
+    expect((new V() as unknown as { wave(): string }).wave()).toBe("later");
+  });
+
+  it("writes a prepended accessor through to an includer", () => {
+    const H = freshHelper();
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get title(): string {
+        return "title";
+      }
+    }
+    prepend(H, O);
+    expect((new V() as unknown as { title: string }).title).toBe("title");
+  });
+
+  it("keeps a prepended module above a module the prepender includes later", () => {
+    class H {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "helper";
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    prepend(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    include(V, { wave: () => "later" });
+    expect((new V() as unknown as { wave(): string }).wave()).toBe("prepended");
+  });
+
+  it("keeps an includer's own getter when a later include follows a prepended setter", () => {
+    const H = freshHelper();
+    class V {
+      get w(): string {
+        return "own";
+      }
+    }
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      set w(_value: string) {}
+    }
+    prepend(H, O);
+    include(V, {
+      get w(): string {
+        return "later";
+      },
+    });
+    expect(new V().w).toBe("own");
+  });
+
+  it("writes a redefined accessor through to an includer", () => {
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "helper";
+      }
+      set t(_value: string) {}
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "prepended";
+      }
+      set t(_value: string) {}
+    }
+    prepend(H, O);
+    expect((new V() as unknown as { t: string }).t).toBe("prepended");
+  });
+
+  it("writes an accessor redefined with define_method through to an includer", () => {
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "helper";
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    rbModDefineMethod(H, "t", { get: () => "redefined" });
+    expect((new V() as unknown as { t: string }).t).toBe("redefined");
+  });
+
+  it("keeps the other accessor half when a prepend defines only one", () => {
+    let stored = "";
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return `helper ${stored}`;
+      }
+      set t(value: string) {
+        stored = value;
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get t(): string {
+        return `prepended ${stored}`;
+      }
+    }
+    prepend(H, O);
+    const v = new V() as unknown as { t: string };
+    v.t = "x";
+    expect(v.t).toBe("prepended x");
+    const h = new H();
+    h.t = "y";
+    expect(h.t).toBe("prepended y");
+  });
+});

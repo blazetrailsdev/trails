@@ -109,14 +109,14 @@ export function redirectBack(
     fallbackLocation,
     allowOtherHost = this._allowOtherHost(),
     ...args
-  }: { fallbackLocation: string; allowOtherHost?: boolean } & Record<string, unknown>,
+  }: { fallbackLocation: RedirectToOptions; allowOtherHost?: boolean } & Record<string, unknown>,
 ): unknown {
   return this.redirectBackOrTo(fallbackLocation, { allowOtherHost, ...args });
 }
 
 export function redirectBackOrTo(
   this: PrivateHost,
-  fallbackLocation: string,
+  fallbackLocation: RedirectToOptions,
   {
     allowOtherHost = this._allowOtherHost(),
     ...options

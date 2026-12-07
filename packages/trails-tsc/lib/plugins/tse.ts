@@ -434,6 +434,8 @@ export function shimScope(shim: string): TseScope | undefined {
 
 const INJECTED: Record<string, string> = {
   htmlSafe: 'import { htmlSafe } from "@blazetrails/activesupport";',
+  isPresent: 'import { isPresent } from "@blazetrails/activesupport";',
+  presence: 'import { presence } from "@blazetrails/activesupport";',
   RubyCompat: 'import * as RubyCompat from "@blazetrails/ruby-compat";',
   ArgumentError: 'import { ArgumentError } from "@blazetrails/ruby-compat";',
 };

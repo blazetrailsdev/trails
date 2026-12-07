@@ -182,6 +182,22 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
     package: "turbo-rails",
     tsFile: "system/assertions.system.test.ts",
   },
+  "lexxy:system/form_test.rb": {
+    package: "lexxy",
+    tsFile: "system/form.system.test.ts",
+  },
+  "lexxy:system/editor_to_string_test.rb": {
+    package: "lexxy",
+    tsFile: "system/editor-to-string.system.test.ts",
+  },
+  "lexxy:system/editor_empty_blank_test.rb": {
+    package: "lexxy",
+    tsFile: "system/editor-empty-blank.system.test.ts",
+  },
+  "lexxy:system/empty_status_test.rb": {
+    package: "lexxy",
+    tsFile: "system/empty-status.system.test.ts",
+  },
 };
 
 /**

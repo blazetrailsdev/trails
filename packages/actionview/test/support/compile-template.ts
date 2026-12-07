@@ -7,7 +7,7 @@ import {
   virtualizeHandler,
   virtualizeTseWithDeltas,
 } from "@blazetrails/trails-tsc";
-import { chomp, htmlSafe, TopLevel } from "@blazetrails/activesupport";
+import { chomp, htmlSafe, isPresent, presence, TopLevel } from "@blazetrails/activesupport";
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { Encoding } from "@blazetrails/ruby-compat";
 import { OutputBuffer } from "../../lib/buffers.js";
@@ -71,6 +71,6 @@ let compiled = 0;
 
 const MODULES: Record<string, unknown> = {
   "@blazetrails/actionview": { OutputBuffer, TopLevel },
-  "@blazetrails/activesupport": { htmlSafe },
+  "@blazetrails/activesupport": { htmlSafe, isPresent, presence },
   "@blazetrails/ruby-compat": RubyCompat,
 };
