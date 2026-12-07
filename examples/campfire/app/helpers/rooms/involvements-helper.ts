@@ -26,7 +26,7 @@ export const InvolvementsHelper = {
           turboFrameUrlParam: this.roomInvolvementPath(room),
         },
       },
-      block,
+      ...(block === undefined ? [] : [block]),
     );
   },
 

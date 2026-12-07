@@ -21,7 +21,7 @@ export const SidebarHelper = {
           ),
         },
       },
-      block,
+      ...(block === undefined ? [] : [block]),
     );
   },
 };
