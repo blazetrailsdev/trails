@@ -11,7 +11,7 @@
     "ref": "v8.1.4.1",
     "sha": "3f290b759c8e2ffe7c257951b1255740751355e4"
   },
-  "trailsCommit": "ce2bac7fa7badd2c6587025aa79682c27cf59b16",
+  "trailsCommit": "cab68a4805202ebc783ec06356ddbc25464e6e27",
   "packages": [
     {
       "package": "arel",
@@ -356,9 +356,9 @@
     {
       "gate": "API comparison (calls)",
       "active": "green",
-      "candidate": "red",
+      "candidate": "green",
       "ledgered": null,
-      "summary": "Error: @inlinedFrom was never compared, no Rails `initialize` paired: activerecord/normalization.ts NormalizedValueType#constructor / Node.js v26.13.0",
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5733 (91.3%)  |  excluded file 46  |  rowless",
       "ledgeredSummary": null
     },
     {
@@ -366,24 +366,24 @@
       "active": "green",
       "candidate": "red",
       "ledgered": "red",
-      "summary": "/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/lint-call-mismatches.ts:331",
-      "ledgeredSummary": "/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/lint-call-mismatches.ts:331"
+      "summary": "call-mismatches ratchet: skipped 0 row(s) on a bump-ledgered pair / call-mismatches ratchet: 5 STALE @missingRailsCall tag(s) whose call is no longer flagged. / call-mismatches ratchet: 94 NEW mismatch(es) not in the baseline. / + activerecord  connection-adapters/sqlite3/database-statements.ts  perform_query  lookup  (activerecord/connection-adapters/sqlite3/database-statements.json)",
+      "ledgeredSummary": "call-mismatches ratchet: skipped 104 row(s) on a bump-ledgered pair / call-mismatches ratchet: 1 NEW mismatch(es) not in the baseline."
     },
     {
       "gate": "Call-argument ratchet",
       "active": "green",
       "candidate": "red",
       "ledgered": "red",
-      "summary": "Error: Missing packages/parity/lib/api-compare/output/call-arg-mismatches.json — run `pnpm parity:api --calls` first to write it. / Node.js v26.13.0",
-      "ledgeredSummary": "Error: Missing packages/parity/lib/api-compare/output/call-arg-mismatches.json — run `pnpm parity:api --calls` first to write it. / Node.js v26.13.0"
+      "summary": "call-args ratchet: skipped 0 row(s) on a bump-ledgered pair / call-args naming gate: 27 failure(s) in the AR closure / NAMING_ENROLLED_PACKAGES. / call-args ratchet: 56 NEW call-argument mismatch(es). / + actioncable  server/worker.ts  initialize  new(kwargs{maxQueue=num:0,maxThreads=ref:maxSize,minThreads=num:1,name=str:ActionCable-server})  (actioncable/server/worker.json)",
+      "ledgeredSummary": "call-args ratchet: skipped 98 row(s) on a bump-ledgered pair / call-args naming gate: 1 failure(s) in the AR closure / NAMING_ENROLLED_PACKAGES."
     },
     {
       "gate": "Receipt audit (activerecord)",
       "active": "green",
-      "candidate": "green",
-      "ledgered": "green",
+      "candidate": "red",
+      "ledgered": "red",
       "summary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair",
-      "ledgeredSummary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair"
+      "ledgeredSummary": "receipt-audit: skipped 4 row(s) on a bump-ledgered pair"
     },
     {
       "gate": "Receipt audit (activemodel)",
@@ -397,16 +397,16 @@
       "gate": "Ruby-compat call ratchet",
       "active": "green",
       "candidate": "red",
-      "ledgered": "red",
-      "summary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-mismatches.json'] { / path: '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-mismatches.json'",
-      "ledgeredSummary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-mismatches.json'] { / path: '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-mismatches.json'"
+      "ledgered": "green",
+      "summary": "ruby-compat call ratchet: skipped 0 row(s) on a bump-ledgered pair / ruby-compat call ratchet: 2 NEW unconverged row(s).",
+      "ledgeredSummary": "ruby-compat call ratchet: skipped 2 row(s) on a bump-ledgered pair / ruby-compat call ratchet: OK (76 enrolled package(s), 1 baselined row(s))"
     },
     {
       "gate": "Arm-parity report",
       "active": "green",
-      "candidate": "red",
+      "candidate": "green",
       "ledgered": null,
-      "summary": "call-skeleton arms report: packages/parity/lib/api-compare/output/call-skeletons.json is missing — run `pnpm parity:api --calls` first.",
+      "summary": "call-skeleton arms report: 2103 mismatched pair(s) across 815 file(s), 16500 pair(s) compared — report-only, nothing gates on this (RFC 0113) / short-circuit projection: 2564 mismatched pair(s) over the `or` / `and` tokens, which the arm verdicts above do not read / nokogiri                      42 / warden/hooks.ts                                         19",
       "ledgeredSummary": null
     },
     {
@@ -414,8 +414,8 @@
       "active": "green",
       "candidate": "red",
       "ledgered": "red",
-      "summary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-skeletons.json'] {",
-      "ledgeredSummary": "[Error: ENOENT: no such file or directory, open '/mnt/theta/trails/worktrees/call-args-naming-trailties-rest-2b6d/packages/parity/lib/api-compare/output/call-skeletons.json'] {"
+      "summary": "arm-throw gate: 5 STALE @inventedArm receipt(s).",
+      "ledgeredSummary": "arm-throw gate: 5 STALE @inventedArm receipt(s)."
     },
     {
       "gate": "Extra-surface ratchet",
@@ -452,9 +452,9 @@
     {
       "gate": "Returns-block ratchet",
       "active": "green",
-      "candidate": "red",
+      "candidate": "green",
       "ledgered": null,
-      "summary": "void-return report: packages/parity/lib/api-compare/output/call-skeletons.json, packages/parity/lib/api-compare/output/ts-api.json, packages/parity/lib/api-compare/output/rails-api.json must all exist — run `pnpm parity:api --calls` first.",
+      "summary": "returns-block gate: OK",
       "ledgeredSummary": null
     },
     {
@@ -475,10 +475,10 @@
     },
     {
       "gate": "Class-path table gate",
-      "active": "red",
+      "active": "green",
       "candidate": "red",
       "ledgered": null,
-      "summary": "ReferenceError: Cannot access 'IO' before initialization / Node.js v26.13.0",
+      "summary": "packages/activestorage/lib/constants.azure-storage-service.generated.ts (no paired classes left) / packages/trailties/lib/constants.test-unit-plugin-plugin-generator.generated.ts (no paired classes left)",
       "ledgeredSummary": null
     },
     {
@@ -526,8 +526,8 @@
       "active": "green",
       "candidate": "red",
       "ledgered": "red",
-      "summary": "assertion-mismatch ratchet: comparing against c9018e2e2210d3c2d26135eb7177264d019d893a. / actioncable  assertion-count-mismatch: 6 (base 0, +6) / actioncable  assertion-kind-mismatch: 6 (base 0, +6) / actioncontroller  assertion-count-mismatch: 5 (base 0, +5)",
-      "ledgeredSummary": "assertion-mismatch ratchet: comparing against c9018e2e2210d3c2d26135eb7177264d019d893a. / arel  assertion-value-mismatch: 5 (base 0, +5)"
+      "summary": "assertion-mismatch ratchet: comparing against e4d32070f9c32eca92fed36442a0c59c533435e3. / assertion-mismatch ratchet: 1 base package(s) are absent from the artifact:",
+      "ledgeredSummary": "assertion-mismatch ratchet: comparing against e4d32070f9c32eca92fed36442a0c59c533435e3. / assertion-mismatch ratchet: 1 base package(s) are absent from the artifact:"
     },
     {
       "gate": "AR-closure test manifest guard",
