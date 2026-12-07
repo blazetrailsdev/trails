@@ -1,4 +1,5 @@
 import { ArgumentError } from "./argument-error.js";
+import { getAsyncContext } from "./async-context-adapter.js";
 import { ClosedQueueError } from "./closed-queue-error.js";
 import { Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
@@ -64,7 +65,9 @@ function queueDoPop<T>(
     return (async () => {
       while (q.que.length === 0) {
         if (q.closed) return null;
-        await queueSleep(q.waitq, end);
+        const sleep = queueSleep(q.waitq, end);
+        const adapter = getAsyncContext();
+        await (adapter.blocking ? adapter.blocking(sleep) : sleep);
         if (!th.isAlive()) {
           if (q.que.length > 0) wakeupOne(q.waitq);
           await new Promise<never>(() => {});
