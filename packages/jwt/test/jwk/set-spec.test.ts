@@ -48,7 +48,7 @@ describe("JWT::JWK::Set", () => {
 
       it("from an existing JWT::JWK::Set", () => {
         const jwks = new Set(octKey("testkey"));
-        expect(new Set(jwks).eql(jwks)).toBe(true);
+        expect(new Set(jwks)).toEqualRuby(jwks);
       });
     });
 
@@ -159,8 +159,7 @@ describe("JWT::JWK::Set", () => {
 
     it("raises on malformed keys with a known kty", () => {
       const jwks = { keys: [{ kty: "RSA" }] };
-      expect(() => new Set(jwks)).toThrow(JWKError);
-      expect(() => new Set(jwks)).toThrow(/Key format is invalid for RSA/);
+      expect(() => new Set(jwks)).toThrow(new JWKError("Key format is invalid for RSA"));
     });
 
     it("raises an error on invalid inputs", () => {
@@ -180,13 +179,13 @@ describe("JWT::JWK::Set", () => {
   describe(".eql?", () => {
     it("correctly classifies equal sets", () => {
       const jwk = octKey("testkey");
-      expect(new Set(jwk).eql(new Set(jwk))).toBe(true);
+      expect(new Set(jwk)).toEqualRuby(new Set(jwk));
     });
 
     it("correctly classifies different sets", () => {
       const jwks1 = new Set(octKey("testkey"));
       const jwks2 = new Set(octKey("testkex"));
-      expect(jwks1.eql(jwks2)).toBe(false);
+      expect(jwks1).not.toEqualRuby(jwks2);
     });
   });
 
@@ -252,7 +251,7 @@ describe("JWT::JWK::Set", () => {
         const jwks3 = jwks1.merge(jwks2);
         expect(jwks1.size()).toBe(2);
         expect(jwks2.size()).toBe(1);
-        expect(jwks3.eql(jwks1)).toBe(true);
+        expect(jwks3).toEqualRuby(jwks1);
         expect(jwks3.keys).toInclude(jwks2.keys[0]);
       });
     });

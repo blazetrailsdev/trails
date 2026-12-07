@@ -45,9 +45,6 @@ import * as m42 from "./token.js";
 import * as m43 from "./version.js";
 
 defineConstants([
-  [() => m37, "KeyFinder", "Jwk::KeyFinder"],
-  [() => m39, "RSA", "Jwk::Rsa::RSA"],
-  [() => m40, "Set", "Jwk::Set"],
   [() => m0, "Base64", "JWT::Base64"],
   [() => m21, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
@@ -102,7 +99,10 @@ defineConstants([
   [() => m34, "EC", "JWT::JWK::EC"],
   [() => m35, "HMAC", "JWT::JWK::HMAC"],
   [() => m36, "KeyBase", "JWT::JWK::KeyBase"],
+  [() => m37, "KeyFinder", "JWT::JWK::KeyFinder"],
   [() => m38, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
+  [() => m39, "RSA", "JWT::JWK::RSA"],
+  [() => m40, "Set", "JWT::JWK::Set"],
   [() => m41, "Thumbprint", "JWT::JWK::Thumbprint"],
   [() => m21, "JWKError", "JWT::JWKError"],
   [() => m21, "MalformedTokenError", "JWT::MalformedTokenError"],

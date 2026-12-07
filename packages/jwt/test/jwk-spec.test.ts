@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { JWKError } from "../lib/error.js";
 import { JWK } from "../lib/jwk.js";
@@ -26,7 +27,7 @@ describe("JWT::JWK", () => {
         expect(jwk.inspect()).toBe(
           `#<${rbModName(jwk.constructor)} public_export=${rbInspect(jwk.export())}>`,
         );
-        expect(jwk.inspect()).not.toContain(privateExport.d as string);
+        expect(jwk.inspect()).not.toInclude(privateExport.d);
         expect(jwk.export({ includePrivate: true })).toEqual(privateExport);
       }
     });
@@ -34,9 +35,11 @@ describe("JWT::JWK", () => {
     it("does not expose an HMAC secret", () => {
       const jwk = JWK.new("private-test-secret");
 
-      expect(jwk.inspect()).not.toContain("private-test-secret");
-      expect(jwk.inspect()).not.toContain(jwk.export({ includePrivate: true }).k as string);
-      expect(jwk.inspect()).toContain(jwk.kid() as string);
+      expect(jwk.inspect()).not.toInclude(
+        "private-test-secret",
+        jwk.export({ includePrivate: true }).k,
+      );
+      expect(jwk.inspect()).toInclude(jwk.kid());
     });
   });
 

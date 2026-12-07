@@ -78,13 +78,13 @@ export class Set {
     return uniqBang(this.keys, block) ? this : null;
   }
 
-  merge(enumerable: Iterable<unknown> | Set): this {
-    this.keys = [...this.keys, ...new Set(toA(enumerable as Iterable<unknown>)).keys];
+  merge(enum_: Iterable<unknown> | Set): this {
+    this.keys = [...this.keys, ...new Set(toA(enum_ as Iterable<unknown>)).keys];
     return this;
   }
 
-  union(enumerable: Iterable<unknown> | Set): Set {
-    return rbObjDup(this).merge(enumerable);
+  union(enum_: Iterable<unknown> | Set): Set {
+    return rbObjDup(this).merge(enum_);
   }
 
   add(key: unknown): this {

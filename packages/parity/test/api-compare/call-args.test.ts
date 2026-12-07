@@ -277,6 +277,13 @@ describe("compareCallArgs to_s and reserved-word locals", () => {
     ).not.toBe("match");
   });
 
+  // vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62 `Set.new(@jwks_loader.call(key_field => kid))`.
+  it("reads a nested Ruby call as its ruby-compat Kernel callee", () => {
+    expect(
+      compareCallArgs(site("new", ["call:call"]), site("new", ["call:rbProcCall"])).verdict,
+    ).toBe("match");
+  });
+
   // connection_handling.rb:51 `config_or_env ||= DEFAULT_ENV.call.to_sym`.
   it("reads a Ruby to_sym argument as a TS value already held as a string", () => {
     expect(
