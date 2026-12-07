@@ -19,8 +19,6 @@ const major = gc
   .filter(([, , kind]) => kind === 4 || kind === "major")
   .map(([, d]) => d)
   .sort((a, b) => a - b);
-// Old-space growth per scavenge: the rise in used heap after each scavenge
-// (gcType 1) over the previous one, per serving process.
 const growth = [];
 for (const f of (await readdir(`${out}/prof`)).filter((f) => f.startsWith("gcprof-"))) {
   const { statistics } = JSON.parse(await readFile(`${out}/prof/${f}`, "utf8"));
