@@ -4,10 +4,12 @@ import {
   type TscPlugin,
   remapLine,
   type LineDelta,
+  type TscDiagnostic,
 } from "@blazetrails/tsc-core";
-import { createFileSystemLayer } from "typescript/unstable/fs";
-import { computeLineStarts } from "typescript/unstable/ast/scanner";
-import type { Diagnostic, Program } from "typescript/unstable/sync";
+import { createFileSystemLayer } from "typescript/fs";
+import { computeLineStarts } from "typescript/ast/scanner";
+import type { RootedFilePath } from "typescript/ast";
+import type { Diagnostic, Program } from "typescript/sync";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import { collectBaseDescendants } from "../type-virtualization/transitive-extends-walker.js";
 import { createArModelsPlugin, type ArModelsPluginOptions } from "./ar-models-plugin.js";
@@ -250,7 +252,7 @@ function remapTseDiagnostic(d: Diagnostic, unmoved: Diagnostic, tse: TseSourceMa
           { pos: 0, end: 0, code: d.code, category: d.category, text: `in ${tag}` },
         ]
       : unmoved.messageChain,
-    fileName: tse.source,
+    fileName: tse.source as RootedFilePath,
     pos,
     end: lineStarts[endPosition.line] + endPosition.character,
     startPosition,
@@ -287,8 +289,8 @@ export function createArSolutionBuilder(
 ): ArSolutionBuilder {
   const builder = createTrailsSolutionBuilder(rootConfigs, {
     verbose: opts.verbose,
-    onDiagnostic: opts.onDiagnostic,
-    onStatus: opts.onStatus,
+    onDiagnostic: opts.onDiagnostic as ((d: TscDiagnostic) => void) | undefined,
+    onStatus: opts.onStatus as ((d: TscDiagnostic) => void) | undefined,
     pluginFactory: (configFilePath) => {
       const { modelRegistry, defaultModels, modelFiles, superKeys } =
         collectBaseDescendants(configFilePath);

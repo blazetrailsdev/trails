@@ -1,7 +1,7 @@
 import ts from "typescript-5";
 
 /**
- * `typescript/unstable/ast` for activerecord-cli's model virtualizer and
+ * `typescript/ast` for activerecord-cli's model virtualizer and
  * `db/schema.ts` reader, over
  * TypeScript 5's parser: TypeScript 7 parses through its native binary, which
  * a browser cannot run. Node shapes match; `SyntaxKind` numbering does not, so

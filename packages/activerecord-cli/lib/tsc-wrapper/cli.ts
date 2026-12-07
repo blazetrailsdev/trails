@@ -6,10 +6,10 @@ import {
   type CompilerOptions,
   type Diagnostic,
   type FormatDiagnosticsHost,
-} from "typescript/unstable/sync";
+} from "typescript/sync";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import * as ts from "typescript/unstable/ast";
+import * as ts from "typescript/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import {
   classKey,
@@ -146,7 +146,8 @@ export async function loadTimeZoneAwareAttributes(appRoot: string): Promise<bool
       }
       node.forEachChild(visit);
     };
-    visit(tsApi().createSourceFile(file, text));
+    using retained = tsApi().createSourceFile(file, text);
+    visit(retained.sourceFile);
     for (const [name, right] of assigned) {
       if (name === "timeZoneAwareTypes") return undefined;
       if (name !== "timeZoneAwareAttributes") continue;
