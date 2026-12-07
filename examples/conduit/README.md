@@ -119,8 +119,7 @@ RFC 0271 second-profile branch `3969b3dc67`, two plain passes each, 0% errors th
 
 `3969b3dc67` included a descriptor-reading `_plainDataClone` that was later reverted for
 allocating 2 KB more per clone (`plain-data-clone-without-per-key-descriptors`), so these branch
-figures and the `paired.sh` result below include that change. They are superseded by the next
-section's pass of the shipped code.
+figures and the `paired.sh` result below include that change. A pass of the shipped code is pending.
 
 |                                            | CPU µs/req    | p50          | p99        | GC busy  | peak RSS   |
 | ------------------------------------------ | ------------- | ------------ | ---------- | -------- | ---------- |
