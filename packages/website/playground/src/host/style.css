@@ -449,7 +449,7 @@ header nav {
 main {
   flex: 1;
   display: grid;
-  grid-template-columns: var(--tree, 230px) 5px minmax(0, 1fr) 5px var(--right, 42vw);
+  grid-template-columns: var(--tree, 280px) 5px minmax(0, 1fr) 5px var(--right, 42vw);
   min-height: 0;
 }
 .resizer {

@@ -218,6 +218,7 @@ async function create(id: string, name: string, starter: string, url: string): P
     const image = new target.OpfsSAHPoolDb(FILE);
     try {
       setMeta(image, { name });
+      await titleLayout(image, name);
     } finally {
       image.close();
     }
@@ -230,6 +231,31 @@ async function create(id: string, name: string, starter: string, url: string): P
       bind: [id, name, starter, Date.now()],
     }),
   );
+}
+
+const LAYOUT = "app/views/layouts/application.html.tse";
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function titleLayout(image: Database, name: string): Promise<void> {
+  const [row] = image.exec({
+    sql: "SELECT sz, data FROM sqlar WHERE name = ?",
+    bind: [LAYOUT],
+    rowMode: "array",
+    returnValue: "resultRows",
+  });
+  if (!row) return;
+  const [sz, data] = row as [number, Uint8Array | string | null];
+  let bytes =
+    typeof data === "string" ? new TextEncoder().encode(data) : (data ?? new Uint8Array());
+  if (bytes.length !== Number(sz)) bytes = await inflate(bytes);
+  const layout = new TextDecoder().decode(bytes);
+  const titled = layout.replace("<title>My app</title>", `<title>${escapeHtml(name)}</title>`);
+  if (titled === layout) return;
+  const out = new TextEncoder().encode(titled);
+  image.exec({
+    sql: "UPDATE sqlar SET sz = ?, data = ? WHERE name = ?",
+    bind: [out.length, out, LAYOUT],
+  });
 }
 
 async function fork(id: string, name: string, codeOnly: boolean): Promise<void> {
