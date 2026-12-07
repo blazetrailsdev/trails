@@ -1,16 +1,8 @@
 import { ArgumentError } from "./argument-error.js";
-import { classpaths } from "./classpath.js";
 import { Encoding } from "./encoding.js";
 import { Exception } from "./exception.js";
 import { Hash } from "./hash.js";
-import {
-  Module,
-  extend,
-  prepend,
-  rbDefineAllocFunc,
-  rbGetAllocFunc,
-  rbObjIsKindOf,
-} from "./include.js";
+import { extend, prepend, rbDefineAllocFunc, rbGetAllocFunc, rbObjIsKindOf } from "./include.js";
 import { Range, rangeDumper, rangeLoader } from "./range.js";
 
 import { warn } from "./kernel-warn.js";
@@ -19,7 +11,6 @@ import { Rational, nuratDumper, nuratLoader } from "./rational.js";
 import {
   FL_SINGLETON,
   T_ICLASS,
-  isPlainHash,
   rbFSend,
   rbInspect,
   rbModName,
@@ -39,6 +30,7 @@ import {
   rbObjSingletonClass,
   rtest,
   rbCClass,
+  rbCModule,
 } from "./object.js";
 import { RuntimeError } from "./runtime-error.js";
 import { Set } from "./set.js";
@@ -171,7 +163,7 @@ function mustNotBeAnonymous(type: string, path: string): string {
  * `class2path` (`vendor/ruby/v3.3.11/marshal.c:273`). Every caller hands it
  * a class that is not a singleton, which `rb_class_real` answers unchanged.
  */
-function class2path(klass: AnyClass | Module): string {
+function class2path(klass: AnyClass | object): string {
   const path = rbModName(klass) ?? rbModToS(klass as AnyClass);
 
   mustNotBeAnonymous(typeof klass === "function" ? "class" : "module", path);
@@ -402,8 +394,8 @@ function wExtended(obj: object, arg: DumpArg, check: boolean): void {
     }
   }
   while (klass !== null && Object.hasOwn(klass, T_ICLASS)) {
-    const m = (klass as Record<symbol, AnyClass | Module>)[T_ICLASS];
-    const path = rbModName(m) ?? (m instanceof Module ? m.inspect() : rbModToS(m));
+    const m = (klass as Record<symbol, AnyClass | object>)[T_ICLASS];
+    const path = rbModName(m) ?? rbModToS(m as AnyClass);
     wByte(TYPE_EXTENDED, arg);
     wUnique(path, arg);
     klass = Object.getPrototypeOf(klass) as object | null;
@@ -682,14 +674,14 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
         throw new TypeError("singleton class can't be dumped");
       }
       {
-        const path = class2path(obj as AnyClass);
+        const path = class2path(obj);
         const encname = wEncivar(path, arg);
         wByte(TYPE_CLASS, arg);
         wCstr(path, arg);
         wEncname(encname, arg);
       }
-    } else if (obj instanceof Module || (isPlainHash(obj) && classpaths.has(obj))) {
-      const path = class2path(obj as Module);
+    } else if (rbObjClass(obj) === rbCModule) {
+      const path = class2path(obj as object);
       const encname = wEncivar(path, arg);
       wByte(TYPE_MODULE, arg);
       wCstr(path, arg);
@@ -1134,11 +1126,11 @@ function path2class(path: string): AnyClass {
 }
 
 /** `must_be_module` (`vendor/ruby/v3.3.11/marshal.c:1803`), under `path2module` (`marshal.c:1800`). */
-function mustBeModule(v: unknown, path: string): Module {
-  if (!(v instanceof Module || isPlainHash(v))) {
+function mustBeModule(v: unknown, path: string): object {
+  if (rbObjClass(v) !== rbCModule) {
     throw new ArgumentError(`${path} does not refer to module`);
   }
-  return v as Module;
+  return v as object;
 }
 
 /**
@@ -1181,11 +1173,11 @@ function objAllocByPath(path: string, arg: LoadArg): object {
 }
 
 /** `append_extmod` (`vendor/ruby/v3.3.11/marshal.c:1841`). */
-function appendExtmod(obj: object, extmod: Module[]): object {
+function appendExtmod(obj: object, extmod: object[]): object {
   let i = extmod.length;
   while (i > 0) {
     const m = extmod[--i];
-    m.extendObject(obj);
+    extend(obj, m);
   }
   return obj;
 }
@@ -1197,7 +1189,7 @@ function prohibitIvar(type: string, str: string, ivp: { value: boolean } | null)
 }
 
 /** `r_object0` (`vendor/ruby/v3.3.11/marshal.c:1861`). */
-function rObject0(arg: LoadArg, ivp: { value: boolean } | null, extmod: Module[] | null): unknown {
+function rObject0(arg: LoadArg, ivp: { value: boolean } | null, extmod: object[] | null): unknown {
   const type = rByte(arg);
   return rObjectFor(arg, ivp, extmod, type);
 }
@@ -1220,7 +1212,7 @@ function rObject0(arg: LoadArg, ivp: { value: boolean } | null, extmod: Module[]
 function rObjectFor(
   arg: LoadArg,
   ivp: { value: boolean } | null,
-  extmod: Module[] | null,
+  extmod: object[] | null,
   type: number,
 ): unknown {
   let v: unknown;
@@ -1265,16 +1257,16 @@ function rObjectFor(
           const singleton = rbObjSingletonClass(v as object);
           while (extmod.length > 0) {
             m = extmod.pop();
-            prepend(singleton, m as Module);
+            prepend(singleton, m as object);
           }
         } else {
           mustBeModule(m, path);
-          extmod.push(m as Module);
+          extmod.push(m as object);
 
           v = rObject0(arg, null, extmod);
           while (extmod.length > 0) {
             m = extmod.pop();
-            extend(v as object, m as Module);
+            extend(v as object, m as object);
           }
         }
         v = rLeave(v, arg);
@@ -1298,11 +1290,11 @@ function rObjectFor(
         }
         const klass = rbObjClass(v);
         const proto = c.prototype as object;
-        if (v instanceof Module || !(c === klass || proto instanceof klass)) {
+        if (klass === rbCModule || !(c === klass || proto instanceof klass)) {
           const tmp = objAllocByKlass(c, arg, null);
 
           if (
-            v instanceof Module ||
+            klass === rbCModule ||
             Array.isArray(v) !== tmp instanceof Array ||
             v instanceof Map !== tmp instanceof Map
           ) {

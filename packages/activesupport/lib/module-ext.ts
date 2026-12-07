@@ -1,4 +1,3 @@
-import { isModuleCarrier } from "@blazetrails/ruby-compat/include";
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { defineAccessorHalf, rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
@@ -82,9 +81,7 @@ export function mattrReader(
     if (instanceReader && instanceAccessor) {
       const definition = (methodTable: object) =>
         defineAccessorHalf(methodTable, sym, { get: () => target[sym] });
-      if (isModuleCarrier(this)) {
-        this.moduleEval(definition);
-      } else if (target.prototype) {
+      if (target.prototype) {
         definition(target.prototype);
       }
     }
@@ -124,9 +121,7 @@ export function mattrWriter(
             target[sym] = val;
           },
         });
-      if (isModuleCarrier(this)) {
-        this.moduleEval(definition);
-      } else if (target.prototype) {
+      if (target.prototype) {
         definition(target.prototype);
       }
     }
