@@ -160,7 +160,7 @@ describe("TimeWithZone Comparable", () => {
     expect(() => twz.greaterThanOrEqual("foo")).toThrow(message);
     expect(() => twz.isBefore("foo")).toThrow(message);
     expect(() => twz.isAfter("foo")).toThrow(message);
-    expect(() => twz.isBetween("foo", "bar")).toThrow(message);
+    expect(() => twz.isBetween("foo", "bar")).toThrow("comparison of Time with String failed");
   });
 });
 
