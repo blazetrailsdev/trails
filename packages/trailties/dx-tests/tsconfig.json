@@ -7,5 +7,5 @@
       "@blazetrails/trailties/template-builder": ["../lib/template-builder/index.ts"]
     }
   },
-  "include": ["."]
+  "include": [".", "../../activesupport/lib/types/generic-pool-errors.d.ts"]
 }
