@@ -72,13 +72,13 @@ export class Set {
   }
 
   selectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
-    if (block === undefined) return toEnum<KeyBase>(this.keys, "select!");
+    if (block === undefined) return toEnum<KeyBase>(this.keys, "selectBang");
 
     return selectBang(this.keys, block) ? this : null;
   }
 
   rejectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
-    if (block === undefined) return toEnum<KeyBase>(this.keys, "reject!");
+    if (block === undefined) return toEnum<KeyBase>(this.keys, "rejectBang");
 
     return rejectBang(this.keys, block) ? this : null;
   }
