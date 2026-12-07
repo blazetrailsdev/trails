@@ -105,8 +105,8 @@ describe("PluginGeneratorTest", () => {
       /export namespace Bukkits \{\n {2}export class Railtie extends Trails\.Trailtie \{\}\n\}/,
     );
     await t.assertFile("lib/bukkits.ts", (content: string) => {
-      expect(content).toMatch(/import "\.\/bukkits\/version\.js"/);
-      expect(content).toMatch(/import "\.\/bukkits\/railtie\.js"/);
+      expect(content).toMatch(/import "\.\/bukkits\/version\.ts"/);
+      expect(content).toMatch(/import "\.\/bukkits\/railtie\.ts"/);
     });
     await t.assertFile("test/bukkits.test.ts", (content: string) => {
       expect(content).toMatch(/describe\("Bukkits"/);
@@ -171,7 +171,7 @@ describe("PluginGeneratorTest", () => {
       "lib/bukkits/engine.ts",
       /export namespace Bukkits \{\n {2}export class Engine extends Trails\.Engine \{/,
     );
-    await t.assertFile("lib/bukkits.ts", /import "\.\/bukkits\/engine\.js"/);
+    await t.assertFile("lib/bukkits.ts", /import "\.\/bukkits\/engine\.ts"/);
   });
 
   it("creating full engine mode adds keeps", async () => {
@@ -412,7 +412,7 @@ describe("PluginGeneratorTest", () => {
       "hyphenated-name/lib/hyphenated/name/engine.ts",
       /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {4}\}\n {2}\}\n\}/,
     );
-    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.js"/);
+    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.ts"/);
     await t.assertFile("hyphenated-name/bin/trails", /\.\.\/lib\/hyphenated\/name\/engine/);
   });
 
@@ -438,7 +438,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /import "\.\/name\/engine\.js"/,
+      /import "\.\/name\/engine\.ts"/,
     );
     await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my_hyphenated\/name\/engine/);
   });
@@ -514,7 +514,7 @@ describe("PluginGeneratorTest", () => {
       "hyphenated-name/lib/hyphenated/name/engine.ts",
       /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {6}static \{ this\.isolateNamespace\(Hyphenated\.Name\); \}\n {4}\}\n {2}\}\n\}/,
     );
-    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.js"/);
+    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.ts"/);
     await t.assertFile(
       "hyphenated-name/test/dummy/config/routes.ts",
       /this\.mount\(Hyphenated\.Name\.Engine, \{ at: "\/hyphenated-name" \}\)/,
@@ -568,7 +568,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /import "\.\/name\/engine\.js"/,
+      /import "\.\/name\/engine\.ts"/,
     );
     await t.assertFile(
       "my_hyphenated-name/test/dummy/config/routes.ts",
@@ -626,7 +626,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name.ts",
-      /import "\.\/name\/engine\.js"/,
+      /import "\.\/name\/engine\.ts"/,
     );
     await t.assertFile(
       "deep-hyphenated-name/test/dummy/config/routes.ts",

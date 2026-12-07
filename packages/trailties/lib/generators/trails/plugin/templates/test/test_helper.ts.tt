@@ -7,8 +7,6 @@ await import("<%= `../${this.options.dummyPath}/config/environment.js` %>");
 const { File } = await import("@blazetrails/ruby-compat/file");
 const { ActiveRecord } = await import("@blazetrails/activerecord");
 const { ActiveSupport } = await import("@blazetrails/activesupport");
-const { ActionDispatch } = await import("@blazetrails/actionpack");
-await import("@blazetrails/actionpack/testing");
 ActiveRecord.Migrator.migrationsPaths = [File.expandPath("../<%= this.options.dummyPath %>/db/migrate", import.meta.dirname)];
 <% if (this.options.mountable) { -%>
 ActiveRecord.Migrator.migrationsPaths.push(File.expandPath("../db/migrate", import.meta.dirname));
@@ -16,6 +14,8 @@ ActiveRecord.Migrator.migrationsPaths.push(File.expandPath("../db/migrate", impo
 <% } -%>
 await import("@blazetrails/trailties/test-help");
 <% if (!this.options.skipActiveRecord) { -%>
+const { ActionDispatch } = await import("@blazetrails/actionpack");
+await import("@blazetrails/actionpack/testing");
 
 // Load fixtures from the engine
 if ("fixturePaths" in ActiveSupport.TestCase) {
