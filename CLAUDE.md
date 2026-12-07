@@ -711,15 +711,9 @@ Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
   `IntegrationTest` loads; a `TestFixtures` include after the integration
   modules are seated is not seen by their `super`, a permanent limit.
 
-`pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
-the `new Module` expressions, `superMethod(` calls, `extends Module` classes
-and `Module` imports from `@blazetrails/ruby-compat` or
-`@blazetrails/activesupport`, against each package's `parity/module-count-mark.json`.
-It is **only-shrink** with no reseed: `--tighten` writes each mark DOWN, every
-mark's destination is 0, and the files are deleted with the class
-(`delete-ruby-compat-module-class-final`). Finding a `Module` next to your work
-is a reason to converge it, not to match it (§ "A documented deviation is debt,
-not permission").
+The `pnpm parity:modules` gate, which counted `Module` carrier uses per
+package against a `module-count-mark.json`, is retired: the class it counted
+was deleted (trails#11215), and its gate, marks and CI step went with it.
 
 ## A module's `initialize` is inlined into the constructor (`@inlinedFrom`)
 
