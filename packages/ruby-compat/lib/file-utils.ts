@@ -2,6 +2,7 @@ import { ArgumentError } from "./argument-error.js";
 import { classModule } from "./class-module.js";
 import { Dir } from "./dir.js";
 import { File, rbGetPath, type PathLike } from "./file.js";
+import { flatten } from "./array.js";
 import { getFs, getPath, type FsFileHandle, type FsStatResult } from "./fs-adapter.js";
 import { IO } from "./io.js";
 import { NotImplementedError } from "./not-implemented-error.js";
@@ -66,8 +67,8 @@ function removeTrailingSlash(dir: string): string {
 }
 
 /** `fu_list` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2461-2463`). */
-function fuList(arg: string | string[] | PathLike): string[] {
-  return (Array.isArray(arg) ? arg : [arg]).map((path) => rbGetPath(path));
+function fuList(arg: string | PathLike | (string | PathLike)[]): string[] {
+  return flatten([arg]).map((path) => rbGetPath(path));
 }
 
 /**
@@ -1002,7 +1003,7 @@ export class FileUtils {
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
    */
   static mkdirP(
-    list: string | string[] | PathLike,
+    list: string | string[] | PathLike | PathLike[],
     { mode, noop, verbose }: { mode?: number; noop?: boolean; verbose?: boolean } = {},
   ): string[] {
     list = fuList(list);

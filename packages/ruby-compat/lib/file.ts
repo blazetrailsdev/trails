@@ -7,11 +7,10 @@ import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
 import { IO } from "./io.js";
 import { NotImplementedError } from "./not-implemented-error.js";
+import { rbGetPath, type PathLike } from "./get-path.js";
 
 /** `FMODE_SETENC_BY_BOM` (`vendor/ruby/v3.3.11/include/ruby/io.h:368`). */
 const FMODE_SETENC_BY_BOM = 0x00100000;
-
-import { rbGetPath, type PathLike } from "./get-path.js";
 
 export { rbGetPath, type PathLike };
 
