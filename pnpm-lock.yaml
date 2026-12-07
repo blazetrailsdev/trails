@@ -1580,7 +1580,7 @@ importers:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
-        version: 0.9.24(@rails/activestorage@8.1.401)
+        version: 0.9.24(@rails/activestorage@8.0.200)
       '@blazetrails/actiontext':
         specifier: workspace:*
         version: link:../actiontext
@@ -1621,6 +1621,15 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@rails/activestorage':
+        specifier: 8.0.200
+        version: 8.0.200
+      playwright:
+        specifier: ^1.60.0
+        version: 1.60.0
+      vite:
+        specifier: ^7.3.1
+        version: 7.3.1(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
 
   packages/libxml-ruby:
     dependencies:
@@ -5076,6 +5085,9 @@ packages:
     resolution: {integrity: sha512-p9SVulDmWKMChQpNYFrRBGa2aIfMSw8vyCRW9bwHzihFB8eAZ1NE6ak88nr037gwurbCBv4UVdnwndtuh2piAA==}
     peerDependencies:
       trix: ^2.0.0
+
+  '@rails/activestorage@8.0.200':
+    resolution: {integrity: sha512-V7GnZXsAMPDWVOBv4/XpHwj5sOw5bWjidWCuUbK3Zx1xt2pOfFaeJDUG7fEWb1MwP4aW1oVVlGkJBdXVyvru0A==}
 
   '@rails/activestorage@8.1.401':
     resolution: {integrity: sha512-PjUMgsCbXrKAhZj6mjvx5U7B/Nmtofe/drucyu8twMlLJkG+Ke1iLQGr8FDl2dOfJ+T5fUEXUpJQUbPZjSzkQw==}
@@ -9012,7 +9024,7 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.0-dev.20260920.1(patch_hash=13b4e9b384a9b21940af1690455a98159d31fd77424557cc8c74c374a99226bc)
 
-  '@37signals/lexxy@0.9.24(@rails/activestorage@8.1.401)':
+  '@37signals/lexxy@0.9.24(@rails/activestorage@8.0.200)':
     dependencies:
       '@lexical/clipboard': 0.44.0
       '@lexical/code': 0.44.0
@@ -9032,7 +9044,7 @@ snapshots:
       marked: 16.4.2
       prismjs: 1.30.0
     optionalDependencies:
-      '@rails/activestorage': 8.1.401
+      '@rails/activestorage': 8.0.200
 
   '@algolia/abtesting@1.16.1':
     dependencies:
@@ -11370,6 +11382,10 @@ snapshots:
     dependencies:
       '@rails/activestorage': 8.1.401
       trix: 2.1.19
+
+  '@rails/activestorage@8.0.200':
+    dependencies:
+      spark-md5: 3.0.2
 
   '@rails/activestorage@8.1.401':
     dependencies:

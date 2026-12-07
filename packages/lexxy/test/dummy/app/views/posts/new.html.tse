@@ -1,0 +1,9 @@
+<div class="container">
+  <%= linkTo("← Back to posts", postsPath(), { class: "btn" }) %>
+
+  <h1>New post</h1>
+
+  <article class="post">
+    <%= await render("form", { post: this.post }) %>
+  </article>
+</div>
