@@ -62,6 +62,7 @@ import {
   apiComparePackageRoots,
   ATTRIBUTE_MACRO_CLASSES,
 } from "./config.js";
+import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -124,10 +125,8 @@ const OPTION_READER_FUNCTIONS = new Set([
  * computed name is Ruby's own `send(name)`. In ARGUMENT position the same literal names the descriptor (`call:usec` for
  * `rbFSend(value, "usec")`), as `dispatchedCallName` does for `X.call`.
  */
-const SEND_CALLEES = new Set(["rbFSend"]);
-const SEND_CALLEES_RUBY_NAME: Record<string, string> = {
-  rbFSend: "send",
-};
+const SEND_CALLEES = new Set(Object.keys(RUBY_COMPAT_RECORDED_NAMES));
+const SEND_CALLEES_RUBY_NAME = RUBY_COMPAT_RECORDED_NAMES;
 /**
  * ruby-compat's `Kernel#load` (`rb_f_load`, vendor/ruby/v3.3.11/load.c:903),
  * which is a call to Ruby's `load`, and `rbProcCall`, Ruby's

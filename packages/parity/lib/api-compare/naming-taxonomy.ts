@@ -22,7 +22,7 @@ import {
   type Conventions,
   TRAILS_CONVENTIONS,
 } from "@blazetrails/parity/conventions";
-import { RUBY_COMPAT_EXPORTS } from "../ruby-compat.js";
+import { RUBY_COMPAT_EXPORTS, RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
 import { IDENTIFIER_STRING, RECEIVER_DROPPING_CONVERSIONS } from "./call-args.js";
 
 export type NamingClass =
@@ -225,8 +225,6 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  * else stays burndown until its site is added here.
  *
  *   - `count/length`    — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
- *   - `publicSend/send` — `body.public_send(format)`, action_dispatch/middleware/public_exceptions.rb:46,
- *                         ported as `rbFSend` (`rb_f_public_send`, vendor/ruby/v3.3.11/vm_eval.c:1350)
  *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69
  *   - `tr/replaceAll`   — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack/proxy.rb:136
  *   - `read/readAsync`  — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
@@ -236,7 +234,6 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
-  ["publicSend/send", new Set(["actiondispatch middleware/public-exceptions.ts"])],
   ["toJson/toJSON", new Set(["vite-assets build.ts"])],
   ["tr/replaceAll", new Set(["rack-proxy proxy.ts"])],
   ["read/readAsync", new Set(["vite-assets config.ts"])],
@@ -373,7 +370,7 @@ export const RUBY_COMPAT_CHAIN_EXPORTS: Record<string, string> = {
  * an `rb` prefix into `js` (`rbObjClassname` records as `jsObjClassname`).
  */
 function recordedExport(tsExport: string, conventions: Conventions): string {
-  return snakeToCamel(tsExport, conventions);
+  return RUBY_COMPAT_RECORDED_NAMES[tsExport] ?? snakeToCamel(tsExport, conventions);
 }
 
 /** The bare identifier behind a recorded `ref:` argument, or undefined. */

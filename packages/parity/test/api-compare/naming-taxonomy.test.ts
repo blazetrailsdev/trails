@@ -241,3 +241,9 @@ describe("isEquivalentSpelling", () => {
     expect(isEquivalentSpelling("options", "opts")).toBe(false);
   });
 });
+
+describe("public_send", () => {
+  it("reads Kernel#public_send against rbFSend's recorded send as equal", () => {
+    expect(isEquivalentSpelling("publicSend", "send")).toBe(true);
+  });
+});

@@ -51,11 +51,22 @@
  * list of the spellings in the tree: an alias list would ratify the divergence
  * the row exists to make visible.
  *
- * `Kernel#send` has no row: `send` / `public_send` are not scored call names
- * (`NO_JS_CALL_FORM`'s note, `packages/parity/lib/api-compare/compare.ts`), their faithful
+ * `Kernel#send` has no row: `send` is not a scored call name
+ * (`NO_JS_CALL_FORM`'s note, `packages/parity/lib/api-compare/compare.ts`), its faithful
  * port is a direct or computed member access, and the reverse reading would
- * otherwise demand `rbFSend` there.
+ * otherwise demand `rbFSend` there. `Kernel#public_send` maps to `rbFSend`, the
+ * port of `rb_f_public_send` (`vendor/ruby/v3.3.11/vm_eval.c:1350`) that CLAUDE.md,
+ * "A dispatch by name is spelled directly", names for a surviving `public_send`.
  */
+/**
+ * ruby-compat dispatchers the TS extractor records under the Ruby call they
+ * port when the dispatched name is computed: `rbFSend(recv, name)` records as
+ * Ruby's own `send`.
+ */
+export const RUBY_COMPAT_RECORDED_NAMES: Readonly<Record<string, string>> = {
+  rbFSend: "send",
+};
+
 export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Comparable#<=>", "cmp"],
   ["Comparable#between?", "isBetween"],
@@ -71,6 +82,7 @@ export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Kernel#method", "rbObjMethod"],
   ["Kernel#rand", "kernelRand"],
   ["Kernel#object_id", "rbObjId"],
+  ["Kernel#public_send", "rbFSend"],
   ["Kernel#throw", "kernelThrow"],
   ["Kernel#Rational", "rational"],
   ["Module#define_method", "rbModDefineMethod"],
