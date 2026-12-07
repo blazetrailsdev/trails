@@ -249,13 +249,14 @@ export class Cluster {
 
   /** @noRailsEquivalent PERMANENT */
   restart(): Promise<void> {
-    return (this.#restarting ??= (async () => {
+    return (this.#restarting ??= new Thread(async () => {
       try {
-        await this.events.fireBeforeRestart();
         const old = this.workers.splice(0);
         await Promise.all(old.map((worker) => this.stopWorker(worker!)));
         if (this.stopping) return;
         for (const thread of this.#background.splice(0)) thread.kill();
+        await this.events.fireBeforeRestart();
+        if (this.stopping) return;
         await this.events.fireAfterStopped();
         this.events = new Events();
         const configFiles = this.options.configFiles ?? [];
@@ -272,7 +273,7 @@ export class Cluster {
       } finally {
         this.#restarting = null;
       }
-    })());
+    }).value());
   }
 
   /** @noRailsEquivalent PERMANENT */
