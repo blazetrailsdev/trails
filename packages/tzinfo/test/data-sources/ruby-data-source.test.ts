@@ -77,7 +77,7 @@ describe("TCRubyDataSource", () => {
     expect(error.message).toMatch(/\bNowhere\/Special\b/);
   });
 
-  for (const encoding of ["utf_8", "utf_16"]) {
+  for (const encoding of ["utf 8", "utf 16"]) {
     it(`load timezone info in index but file does not exist with ${encoding} encoded identifier`, () => {
       const error = assertRaises(InvalidTimezoneIdentifier, () =>
         ds.loadTimezoneInfo("Europe/Berlin"),
@@ -140,8 +140,10 @@ describe("TCRubyDataSource", () => {
     expect(info.identifier).toBe("Etc/GMT-1");
   });
 
+  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
   it.skip("load timezone info tainted", () => {});
 
+  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
   it.skip("load timezone info tainted and frozen", () => {});
 
   it("load timezone info returned identifier frozen", () => {
@@ -229,8 +231,10 @@ describe("TCRubyDataSource", () => {
     expect(error.message).toMatch(/\bgb\b/);
   });
 
+  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
   it.skip("load country info tainted", () => {});
 
+  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
   it.skip("load country info tainted and frozen", () => {});
 
   it("load country info returned strings frozen", () => {
