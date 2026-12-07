@@ -1,5 +1,4 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { NoMethodError } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it } from "vitest";
 import { UserAgent } from "../../lib/user-agent.js";
 
@@ -10,7 +9,13 @@ import type { InternetExplorer } from "../../lib/browsers/internet-explorer.js";
 import type { Opera } from "../../lib/browsers/opera.js";
 import type { Webkit } from "../../lib/browsers/webkit.js";
 
-type Agent = Chrome & Edge & Gecko & InternetExplorer & Opera & Webkit;
+type Agent = Chrome &
+  Edge &
+  Gecko &
+  InternetExplorer &
+  Opera &
+  Webkit &
+  Record<"gecko" | "firefox", UserAgent | undefined>;
 
 let useragent: Agent;
 
@@ -38,7 +43,7 @@ describe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.6; rv:2.0b8) Gecko/20100101 
   });
 
   it("should return '20100101' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20100101");
+    expect(useragent.gecko!.version).toEqualRuby("20100101");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -72,7 +77,7 @@ describe("Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10.6; en-US; rv:1.9.2.13) Ge
   });
 
   it("should return '20101203' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20101203");
+    expect(useragent.gecko!.version).toEqualRuby("20101203");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -106,7 +111,7 @@ describe("UserAgent: 'Mozilla/5.0 (X11; U; Linux i686; en-US; rv:1.9.0.1) Gecko/
   });
 
   it("should return '2008070206' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("2008070206");
+    expect(useragent.gecko!.version).toEqualRuby("2008070206");
   });
 
   it("should return 'X11' as its platform", () => {
@@ -140,7 +145,7 @@ describe("UserAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:27.0) Gecko/20100101 Fi
   });
 
   it("should return '20100101' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20100101");
+    expect(useragent.gecko!.version).toEqualRuby("20100101");
   });
 
   it("should return 'X11' as its platform", () => {
@@ -170,7 +175,7 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en-US; rv:1.8.1
   });
 
   it("should return '20080404' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20080404");
+    expect(useragent.gecko!.version).toEqualRuby("20080404");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -200,7 +205,7 @@ describe("UserAgent: 'Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1.1
   });
 
   it("should return '20080404' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20080404");
+    expect(useragent.gecko!.version).toEqualRuby("20080404");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -230,7 +235,7 @@ describe("UserAgent: 'Mozilla/5.0 (Windows NT 6.1; WOW64; rv:16.0.1) Gecko/20121
   });
 
   it("should return '20121011' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20121011");
+    expect(useragent.gecko!.version).toEqualRuby("20121011");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -260,7 +265,7 @@ describe("UserAgent: 'Mozilla/5.0 (Windows NT 6.1; Win64; rv:16.0.1) Gecko/20121
   });
 
   it("should return '20121011' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20121011");
+    expect(useragent.gecko!.version).toEqualRuby("20121011");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -290,7 +295,7 @@ describe("Mozilla/5.0 (Windows NT 5.1; rv:17.0) Gecko/20100101 Firefox/17.0", ()
   });
 
   it("should return '20100101' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20100101");
+    expect(useragent.gecko!.version).toEqualRuby("20100101");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -320,7 +325,7 @@ describe("UserAgent: Mozilla/5.0 (Windows NT 6.1; rv:17.0) Gecko/20100101 Firefo
   });
 
   it("should return '20100101' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20100101");
+    expect(useragent.gecko!.version).toEqualRuby("20100101");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -350,7 +355,7 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; PPC Mac OS X Mach-O; en-US; rv:
   });
 
   it("should return '20070508' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20070508");
+    expect(useragent.gecko!.version).toEqualRuby("20070508");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -380,7 +385,7 @@ describe("UserAgent: 'Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.0.1
   });
 
   it("should return '20070508' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20070508");
+    expect(useragent.gecko!.version).toEqualRuby("20070508");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -410,7 +415,7 @@ describe("UserAgent: 'Mozilla/5.0 (X11; U; Linux i686; en-US; rv:1.8.0.4) Gecko/
   });
 
   it("should return '20060612' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20060612");
+    expect(useragent.gecko!.version).toEqualRuby("20060612");
   });
 
   it("should return 'X11' as its platform", () => {
@@ -442,7 +447,7 @@ describe("UserAgent: 'Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en; rv:1.8.1.14
   });
 
   it("should return '20080409' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20080409");
+    expect(useragent.gecko!.version).toEqualRuby("20080409");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -474,7 +479,7 @@ describe("UserAgent: Mozilla/5.0 (X11; U; Linux i686; en-US; rv:1.8.1) Gecko/200
   });
 
   it("should return '20061024' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20061024");
+    expect(useragent.gecko!.version).toEqualRuby("20061024");
   });
 
   it("should return 'X11' as its platform", () => {
@@ -506,7 +511,7 @@ describe("UserAgent: Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10.6; en-US; rv:1
   });
 
   it("should return '20091017' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20091017");
+    expect(useragent.gecko!.version).toEqualRuby("20091017");
   });
 
   it("should return 'Macintosh' as its platform", () => {
@@ -578,7 +583,7 @@ describe("Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:x.x.x) Gecko/200411
   });
 
   it("should return '20041107' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20041107");
+    expect(useragent.gecko!.version).toEqualRuby("20041107");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -610,11 +615,11 @@ describe("Mozilla/5.0 (Windows NT 6.1; WOW64; rv:24.7) Gecko/20140802 Firefox/24
   });
 
   it("should return '20140802' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20140802");
+    expect(useragent.gecko!.version).toEqualRuby("20140802");
   });
 
   it("should return '24.7' as its firefox version", () => {
-    expect(useragent.methodMissing("firefox").version).toEqualRuby("24.7");
+    expect(useragent.firefox!.version).toEqualRuby("24.7");
   });
 
   it("should return 'Windows' as its platform", () => {
@@ -640,10 +645,10 @@ describe("Mozilla/5.0 (Windows NT 6.1; WOW64; rv:25.0) Gecko/20141001 PaleMoon/2
   });
 
   it("should return '20141001' as its gecko version", () => {
-    expect(useragent.methodMissing("gecko").version).toEqualRuby("20141001");
+    expect(useragent.gecko!.version).toEqualRuby("20141001");
   });
 
   it("should return '24.7' as its firefox version", () => {
-    expect(() => useragent.methodMissing("firefox")).toThrow(NoMethodError);
+    expect(() => useragent.firefox!.version).toThrow(TypeError);
   });
 });

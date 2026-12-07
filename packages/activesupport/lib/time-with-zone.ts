@@ -1,12 +1,11 @@
 import { TimeZone } from "./values/time-zone.js";
 import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
 import {
-  equals as cmpEquals,
   greaterThan,
   greaterThanOrEqual,
-  isBetween,
   lessThan,
   lessThanOrEqual,
+  Comparable,
 } from "@blazetrails/ruby-compat/comparable";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -20,7 +19,7 @@ import { DateTime } from "@blazetrails/date";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { instantFrom } from "./temporal.js";
 import { Time } from "@blazetrails/date";
-import { rbDefineAllocFunc } from "@blazetrails/ruby-compat/include";
+import { include, rbDefineAllocFunc, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -110,6 +109,10 @@ function _timeFromTemporal(time: TimeLike | TemporalTime): TimeLike {
   return time;
 }
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+export interface TimeWithZone extends Included<typeof Comparable> {}
+
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class TimeWithZone {
   private _utc!: Time | null;
   private _time!: TimeLike | null;
@@ -656,15 +659,9 @@ export class TimeWithZone {
     return null;
   }
 
-  lessThan = lessThan;
-
   lessThanOrEqual = lessThanOrEqual;
 
-  greaterThan = greaterThan;
-
   greaterThanOrEqual = greaterThanOrEqual;
-
-  equals = cmpEquals;
 
   eql(other: unknown): boolean {
     if (other instanceof TimeWithZone) {
@@ -686,8 +683,6 @@ export class TimeWithZone {
   hash(): number {
     return rbHash(this.utc());
   }
-
-  isBetween = isBetween;
 
   isPast(): boolean {
     return this._epochMs < currentTime().getTime();
@@ -886,6 +881,8 @@ export class TimeWithZone {
     return this._epochMs;
   }
 }
+
+include(TimeWithZone, Comparable);
 
 Object.setPrototypeOf(
   TimeWithZone.prototype,

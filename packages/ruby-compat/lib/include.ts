@@ -48,6 +48,7 @@ import { classModule } from "./class-module.js";
 import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
+import { Comparable } from "./comparable.js";
 import { Hash } from "./hash.js";
 import { TypeError } from "./type-error.js";
 import { FrozenError } from "./frozen-error.js";
@@ -2846,7 +2847,7 @@ Kernel.rand = kernelRand;
 Kernel.srand = kernelSrand;
 
 // `rb_mComparable` (`vendor/ruby/v3.3.11/compar.c:315`).
-const rbMComparable = {};
+const rbMComparable = Comparable;
 classpaths.set(rbMComparable, { path: "Comparable", permanent: true });
 
 /**

@@ -173,4 +173,17 @@ export class Base extends Array<UserAgent> {
 
 include(Base, Comparable);
 
+Object.setPrototypeOf(
+  Base.prototype,
+  new Proxy(Object.create(Array.prototype) as object, {
+    get(target, prop: string | symbol, receiver: Base) {
+      if (typeof prop === "symbol" || Reflect.has(target, prop) || receiver === Base.prototype) {
+        return Reflect.get(target, prop, receiver);
+      }
+      if (receiver.isRespondTo(prop)) return receiver.methodMissing(prop);
+      return undefined;
+    },
+  }),
+);
+
 BrowsersSeat.Base = Base;
