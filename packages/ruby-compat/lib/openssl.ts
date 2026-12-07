@@ -297,21 +297,9 @@ export class StoreContext {
 
   /** `ossl_x509stctx_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-611`). */
   constructor(
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _store: Store,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _cert: Certificate | null = null,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _untrusted: Certificate[] | null = null,
+    private readonly _store: Store,
+    private readonly _cert: Certificate | null = null,
+    private readonly _untrusted: Certificate[] | null = null,
   ) {
     this.flags = _store.flags;
     this.purpose = _store.purpose;
