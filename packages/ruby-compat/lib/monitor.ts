@@ -174,7 +174,7 @@ export function exit(this: object): void {
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin#mon_synchronize`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:200`).
  */
-export async function monSynchronize<T>(this: object, block: () => T | Promise<T>): Promise<T> {
+export function monSynchronize<T>(this: object, block: () => T | Promise<T>): T | Promise<T> {
   const data = monData(this);
   const owner = Symbol("monitor");
   const current = currentOwner(data);
@@ -184,12 +184,33 @@ export async function monSynchronize<T>(this: object, block: () => T | Promise<T
     count: 1,
     thread: Thread.current(),
   });
-  if (acquired) await acquired;
+  if (acquired) return acquired.then(() => _monRunHeld(data, owner, block));
+  return _monRunHeld(data, owner, block);
+}
+
+/** @perf 4% — PERMANENT */
+function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T>): T | Promise<T> {
+  let result: T | Promise<T>;
   try {
-    return await data.storage!.run(owner, () => block());
-  } finally {
+    result = data.storage!.run(owner, () => block());
+  } catch (error) {
     release(data, owner);
+    throw error;
   }
+  if (typeof (result as PromiseLike<T> | null)?.then === "function") {
+    return Promise.resolve(result).then(
+      (value) => {
+        release(data, owner);
+        return value;
+      },
+      (error: unknown) => {
+        release(data, owner);
+        throw error;
+      },
+    );
+  }
+  release(data, owner);
+  return result;
 }
 
 /**
@@ -207,7 +228,7 @@ export const synchronize = monSynchronize;
  */
 export interface MonitorMixin {
   isMonOwned(): boolean;
-  synchronize<T>(block: () => T | Promise<T>): Promise<T>;
+  synchronize<T>(block: () => T | Promise<T>): T | Promise<T>;
 }
 
 /**
