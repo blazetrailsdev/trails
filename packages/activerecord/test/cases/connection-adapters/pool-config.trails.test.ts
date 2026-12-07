@@ -243,8 +243,8 @@ describe("PoolConfig", () => {
           return "15.0";
         },
       };
-      vi.spyOn(config.pool, "disconnectBang").mockImplementation(() =>
-        lock.synchronize(async () => undefined),
+      vi.spyOn(config.pool, "disconnectBang").mockImplementation(
+        () => lock.synchronize(async () => undefined) as Promise<void>,
       );
       const probe = lock.synchronize(async () => {
         await Promise.resolve();

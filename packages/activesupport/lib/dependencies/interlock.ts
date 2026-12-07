@@ -22,19 +22,19 @@ export class Interlock {
     );
   }
 
-  startUnloading(): Promise<boolean> {
+  startUnloading(): boolean | Promise<boolean> {
     return this.lock.startExclusive({ purpose: "unload", compatible: ["load", "unload"] });
   }
 
-  doneUnloading(): Promise<void> {
+  doneUnloading(): void | Promise<void> {
     return this.lock.stopExclusive({ compatible: ["load", "unload"] });
   }
 
-  startRunning(): Promise<void> {
+  startRunning(): void | Promise<void> {
     return this.lock.startSharing();
   }
 
-  doneRunning(): Promise<void> {
+  doneRunning(): void | Promise<void> {
     return this.lock.stopSharing();
   }
 
@@ -46,7 +46,7 @@ export class Interlock {
     return this.lock.yieldShares({ compatible: ["load"] }, block);
   }
 
-  rawState<T>(block: (data: Map<Thread, ShareLockThreadInfo>) => T): Promise<T> {
+  rawState<T>(block: (data: Map<Thread, ShareLockThreadInfo>) => T): T | Promise<T> {
     return this.lock.rawState(block);
   }
 }

@@ -55,12 +55,12 @@ start_server() {
     sudo systemd-run --unit "$UNIT" --uid "$(id -u)" -p AllowedCPUs="$SERVER_CPU" -p MemoryMax=2G \
       -p LimitNOFILE=65536 -E HOME="$HOME" \
       -E JWT_SECRET=twelve-dollar-challenge -E HOST=127.0.0.1 -E PORT="$PORT" \
-      -E SQLITE_PATH="$OUT/run/feed.db" -E PROF_DIR="$OUT/prof" -E "NODE_OPTIONS=$no" \
+      -E SQLITE_PATH="$OUT/run/feed.db" -E PROF_DIR="$OUT/prof" -E "NODE_OPTIONS=$no" -E "NODE_ARGS=${NODE_ARGS:-}" \
       -E PATH="$PATH" ${MALLOC_ARENA_MAX:+-E MALLOC_ARENA_MAX="$MALLOC_ARENA_MAX"} bash -c "$START"
   else
     (ulimit -n 65536 2>/dev/null || true
       JWT_SECRET=twelve-dollar-challenge HOST=127.0.0.1 PORT="$PORT" \
-        SQLITE_PATH="$OUT/run/feed.db" PROF_DIR="$OUT/prof" NODE_OPTIONS="$no" \
+        SQLITE_PATH="$OUT/run/feed.db" PROF_DIR="$OUT/prof" NODE_OPTIONS="$no" NODE_ARGS="${NODE_ARGS:-}" \
         exec taskset -c "$SERVER_CPU" bash "$START") >"$OUT/server.log" 2>&1 &
     SERVER_PID=$!
   fi

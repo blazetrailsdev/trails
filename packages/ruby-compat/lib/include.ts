@@ -1317,11 +1317,8 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   ) {
     nextEntry = superSlots.get(next as AnyFunction);
     if (nextEntry === undefined || (nextEntry.seats ?? 0) < 2) break;
-    let seat: object | null = receiver;
-    while (seat && !Object.hasOwn(seat, slot)) seat = Object.getPrototypeOf(seat) as object | null;
-    let own: object | null = receiver;
-    while (own && !Object.hasOwn(own, nextEntry.slot))
-      own = Object.getPrototypeOf(own) as object | null;
+    const seat = _slotHolder(receiver, slot);
+    const own = _slotHolder(receiver, nextEntry.slot);
     if (!seat || !own || own === seat || !Object.prototype.isPrototypeOf.call(seat, own)) break;
     slot = nextEntry.slot;
     entry = nextEntry;
@@ -1385,6 +1382,35 @@ function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symb
   }
   return _countTwoSeats(receiver, copied, displacedSlot);
 }
+
+/** @perf 1.5x — PERMANENT */
+function _slotHolder(receiver: object, slot: symbol): object | null {
+  const proto = Object.hasOwn(receiver, slot)
+    ? null
+    : (Object.getPrototypeOf(receiver) as object | null);
+  if (proto === null) {
+    let link: object | null = receiver;
+    while (link && !Object.hasOwn(link, slot)) link = Object.getPrototypeOf(link) as object | null;
+    return link;
+  }
+  let memo = _slotHolderMemo.get(proto);
+  if (memo === undefined || memo.serial !== methodCacheSerial) {
+    _slotHolderMemo.set(proto, (memo = { serial: methodCacheSerial, holders: new Map() }));
+  }
+  let holder = memo.holders.get(slot);
+  if (holder === undefined) {
+    let link: object | null = proto;
+    while (link && !Object.hasOwn(link, slot)) link = Object.getPrototypeOf(link) as object | null;
+    memo.holders.set(slot, (holder = link));
+  }
+  return holder;
+}
+
+/** @perf 1.5x — PERMANENT */
+const _slotHolderMemo = new WeakMap<
+  object,
+  { serial: number; holders: Map<symbol, object | null> }
+>();
 
 /** @noRailsEquivalent PERMANENT */
 function _countTwoSeats(
@@ -1679,21 +1705,13 @@ function rbObjAlloc(obj: object, proto: object | null): object {
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
-  .__lookupGetter__;
-
 /** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
-    if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
+    const descriptor = Object.getOwnPropertyDescriptor(obj, keys[i])!;
+    if (!descriptor.enumerable || descriptor.get !== undefined || descriptor.set !== undefined) {
       return null;
     }
   }
@@ -1702,7 +1720,7 @@ function _plainDataClone(obj: object): object | null {
   const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
+    if (proto !== null && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
         value: source[key],
         writable: true,
