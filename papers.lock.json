@@ -538,6 +538,17 @@
         "nokogiri@v1.19.7"
       ]
     },
+    "@blazetrails/orm-adapter": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "orm_adapter@v0.5.0"
+      ]
+    },
     "@blazetrails/pg": {
       "license": "MIT AND (BSD-2-Clause OR Ruby)",
       "dependencies": [
