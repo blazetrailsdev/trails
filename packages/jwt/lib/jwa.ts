@@ -47,7 +47,7 @@ export const JWA = {
     algorithm,
     key,
   }: {
-    algorithm: string | SigningAlgorithm;
+    algorithm: string | SigningAlgorithm | unknown[];
     key: unknown;
   }): SignerContext | KeyBase {
     if (key instanceof KeyBase) {
@@ -56,7 +56,7 @@ export const JWA = {
       return key;
     }
 
-    return new SignerContext({ jwa: JWA.resolve(algorithm), key });
+    return new SignerContext({ jwa: JWA.resolve(algorithm as string | SigningAlgorithm), key });
   },
 
   createVerifiers({

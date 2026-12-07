@@ -26,6 +26,7 @@ export { DecodeConfiguration } from "./configuration/decode-configuration.js";
 export { JwkConfiguration } from "./configuration/jwk-configuration.js";
 export { SigningAlgorithm } from "./jwa/signing-algorithm.js";
 export { Token } from "./token.js";
+export { EncodedToken } from "./encoded-token.js";
 export { Encode } from "./encode.js";
 export { VERSION, gemVersion } from "./version.js";
 

@@ -4,8 +4,8 @@ export class JSON {
     return globalThis.JSON.stringify(data);
   }
 
-  static parse(data: string): unknown {
-    return globalThis.JSON.parse(data);
+  static parse(data: string | Uint8Array): unknown {
+    return globalThis.JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
   }
 }
 
