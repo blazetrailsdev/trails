@@ -973,9 +973,13 @@ export function extractTestsFromSource(
     }
     const gate = agreedGate(callSiteGates.get(name));
     if (gate) gateStack.push(gate);
+    const prev = replayingShared;
     replayingShared = true;
-    visit(body);
-    replayingShared = false;
+    try {
+      visit(body);
+    } finally {
+      replayingShared = prev;
+    }
     if (gate) gateStack.pop();
   }
   fileInfo.testCount = fileInfo.testCases.length;
