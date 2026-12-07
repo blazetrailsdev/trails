@@ -979,8 +979,8 @@ export function extractTestsFromSource(
       visit(body);
     } finally {
       replayingShared = prev;
+      if (gate) gateStack.pop();
     }
-    if (gate) gateStack.pop();
   }
   fileInfo.testCount = fileInfo.testCases.length;
   return fileInfo;
