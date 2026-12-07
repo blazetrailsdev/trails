@@ -47,7 +47,6 @@ import * as m44 from "./version.js";
 import * as m45 from "./x5c-key-finder.js";
 
 defineConstants([
-  [() => m18, "Decode", "Decode"],
   [() => m0, "Base64", "JWT::Base64"],
   [() => m22, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
@@ -70,6 +69,7 @@ defineConstants([
   [() => m15, "Container", "JWT::Configuration::Container"],
   [() => m16, "DecodeConfiguration", "JWT::Configuration::DecodeConfiguration"],
   [() => m17, "JwkConfiguration", "JWT::Configuration::JwkConfiguration"],
+  [() => m18, "Decode", "JWT::Decode"],
   [() => m22, "DecodeError", "JWT::DecodeError"],
   [() => m19, "Encode", "JWT::Encode"],
   [() => m20, "EncodedToken", "JWT::EncodedToken"],
@@ -118,5 +118,5 @@ defineConstants([
   [() => m22, "VerificationError", "JWT::VerificationError"],
   [() => m22, "VerificationKeyError", "JWT::VerificationKeyError"],
   [() => m44, "VERSION", "JWT::VERSION"],
-  [() => m45, "X5cKeyFinder", "X5cKeyFinder"],
+  [() => m45, "X5cKeyFinder", "JWT::X5cKeyFinder"],
 ]);
