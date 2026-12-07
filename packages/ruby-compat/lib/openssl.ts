@@ -198,9 +198,15 @@ export class Store {
    * @noRailsEquivalent PERMANENT
    */
   _defaultPaths = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _trusted: Certificate[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _crls: CRL[] = [];
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:247` */
   flags = 0;
@@ -291,11 +297,20 @@ export class StoreContext {
 
   /** `ossl_x509stctx_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-611`). */
   constructor(
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _store: Store,
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _cert: Certificate | null = null,
-    /** @internal */
+    /**
+     * @internal
+     * @noRailsEquivalent PERMANENT
+     */
     readonly _untrusted: Certificate[] | null = null,
   ) {
     this.flags = _store.flags;
@@ -2029,7 +2044,10 @@ export class ExtensionFactory {
 export class Certificate {
   /** @noRailsEquivalent PERMANENT */
   version = 0;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _serial = 0n;
   /** @noRailsEquivalent PERMANENT */
   subject: Name = new Name();
@@ -2141,7 +2159,10 @@ export class Certificate {
  * @noRailsEquivalent PERMANENT
  */
 export class Revoked {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _serial = 0n;
   /** @noRailsEquivalent PERMANENT */
   time: Date | null = null;
