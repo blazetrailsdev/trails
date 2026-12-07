@@ -527,6 +527,8 @@ export class Client {
   private writeTimeout: number | undefined;
   private localInfile: boolean | undefined;
   private reconnect: boolean | undefined;
+  /** @internal */
+  private connected = false;
   private secureAuth: boolean | undefined;
   private enableCleartextPlugin: boolean | undefined;
   private defaultFile: string | undefined;
@@ -1012,6 +1014,7 @@ export class Client {
       })
       .catch((e: unknown) => this.raiseMysql2Error(e, config))) as NpmConnection;
     this.connection = connection;
+    this.connected = true;
     if (this.initCommand != null) {
       await connection.query(this.initCommand).catch((e: unknown) => this.raiseMysql2Error(e));
     }
@@ -1024,6 +1027,7 @@ export class Client {
       stream!.write = (chunk, cb) => {
         const timer = setTimeout(() => {
           const error = new globalThis.Error(CLIENT_ERRORS[CR_SERVER_LOST]);
+          this.connected = false;
           stream!.destroy?.(
             Object.assign(error, { code: "PROTOCOL_CONNECTION_LOST", fatal: true }),
           );
@@ -1231,7 +1235,7 @@ export class Client {
   }
 
   async prepare(sql: string): Promise<Statement> {
-    if (this.isClosed()) throw new Mysql2Error("MySQL client is not connected");
+    this.requireConnected();
     const stmt = await this.connection
       .prepare(this.options(sql, this.queryOptions) as never)
       .catch((e: unknown) => this.raiseMysql2Error(e));
@@ -1364,6 +1368,8 @@ export class Client {
   }
 
   async close(): Promise<void> {
+    this.connected = false;
+    this.reconnect = false;
     await this.connection.end();
   }
 
@@ -1383,7 +1389,7 @@ export class Client {
     } else {
       const alive = await this.connection.ping().then(
         () => true,
-        () => false,
+        () => (this.connected = false),
       );
       if (alive || this.reconnect !== true) return alive;
       return await this.connect(...this.connectArgs).then(
@@ -1399,7 +1405,7 @@ export class Client {
   }
 
   private requireConnected(): void {
-    if (this.isClosed() && this.reconnect !== true) {
+    if (!this.connected && this.reconnect !== true) {
       throw new Mysql2Error("MySQL client is not connected");
     }
   }
@@ -1428,6 +1434,7 @@ export class Client {
     if (!(e instanceof globalThis.Error)) throw e;
     const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
+      this.connected = false;
       const error = new Mysql2Error.TimeoutError(
         `Timeout waiting for a response from the last query. (waited ${this.readTimeout} seconds)`,
       );
@@ -1444,6 +1451,9 @@ export class Client {
       errorNumber = CR_SERVER_GONE_ERROR;
     }
     if (errorNumber === undefined) throw e;
+    if (errorNumber === CR_SERVER_GONE_ERROR || errorNumber === CR_SERVER_LOST) {
+      this.connected = false;
+    }
     const { hostname, address, port } = e as { hostname?: string; address?: string; port?: number };
     if (errorNumber === CR_CONN_HOST_ERROR && config?.socketPath != null && port === undefined) {
       errorNumber = CR_CONNECTION_ERROR;
