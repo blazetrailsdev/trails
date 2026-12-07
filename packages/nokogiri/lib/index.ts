@@ -1,5 +1,5 @@
-import { XmlDocument } from "./xml/document.js";
-import { XmlNode } from "./xml/node.js";
+import { Document } from "./xml/document.js";
+import { Node } from "./xml/node.js";
 export { Element } from "./xml/element.js";
 export { CharacterData } from "./xml/character-data.js";
 export { EntityReference } from "./xml/entity-reference.js";
@@ -20,7 +20,7 @@ import "./xml/xpath-context.js";
 
 export { XML } from "./xml.js";
 export const SAX = { Document: SaxDocument, Parser: SaxParser };
-export type { XmlNode, XmlDocument };
+export type { Node, Document };
 export type { AttrNode } from "./xml/node.js";
 export type { SyntaxError };
 export type { Readable } from "./readable.js";

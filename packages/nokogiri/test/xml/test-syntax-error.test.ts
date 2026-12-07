@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document } from "../../lib/xml/document.js";
 import { SyntaxError } from "../../lib/xml/syntax-error.js";
 
 describe("Nokogiri::XML::SyntaxError", () => {
@@ -36,7 +36,7 @@ describe("Nokogiri::XML::SyntaxError", () => {
   });
 
   it("describes the syntax error encountered", () => {
-    const badDoc = XmlDocument.parse("test");
+    const badDoc = Document.parse("test");
     const error = badDoc.errors[0];
 
     expect(error.message).toBe("1:1: FATAL: Start tag expected, '<' not found");

@@ -4,7 +4,7 @@ import {
   type Html5DocumentFragment,
   type Html5Node,
   type NodeSet,
-  type XmlNode,
+  type Node as XmlNode,
 } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";

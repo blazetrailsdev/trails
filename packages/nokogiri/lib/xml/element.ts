@@ -1,7 +1,7 @@
 import { XML } from "../namespaces.js";
-import { XmlNode } from "./node.js";
+import { Node } from "./node.js";
 
 /** @noRailsEquivalent PERMANENT */
-export class Element extends XmlNode {}
+export class Element extends Node {}
 
 XML.Element = Element;

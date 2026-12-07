@@ -2,15 +2,15 @@ import { defaultTreeAdapter } from "parse5";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
-import { XmlDocument } from "./document.js";
-import { XmlNode } from "./node.js";
+import { Document } from "./document.js";
+import { Node } from "./node.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
 import type { SearchableHost } from "./searchable.js";
 import { ParseOptions } from "./parse-options.js";
 import type { SyntaxError } from "./syntax-error.js";
 
-export class DocumentFragment extends XmlNode {
+export class DocumentFragment extends Node {
   parseOptions: ParseOptions | undefined;
 
   static parse(
@@ -18,7 +18,7 @@ export class DocumentFragment extends XmlNode {
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ): DocumentFragment {
-    return new this(new XmlDocument(), tags, null, options, block);
+    return new this(new Document(), tags, null, options, block);
   }
 
   /**
@@ -27,9 +27,9 @@ export class DocumentFragment extends XmlNode {
    * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
    */
   constructor(
-    document: XmlDocument | XmlNode,
+    document: Document | Node,
     tags: string | null = null,
-    context: XmlNode | null = null,
+    context: Node | null = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
   ) {
@@ -39,7 +39,7 @@ export class DocumentFragment extends XmlNode {
         : defaultTreeAdapter.createDocumentFragment(),
       document,
     );
-    (this.document as XmlDocument).decorate(this);
+    (this.document as Document).decorate(this);
     if (tags == null) return;
 
     if (typeof options === "number") options = new ParseOptions(options);
@@ -51,7 +51,7 @@ export class DocumentFragment extends XmlNode {
       /** @missingRailsCall parse — CONVERGEABLE nokogiri-xml-node-parse-in-context */
       children = XML.DocumentFragment.parse(tags, options).children;
     } else {
-      const wrapperDoc = XmlDocument.parse(`<root>${tags}</root>`, null, null, options);
+      const wrapperDoc = Document.parse(`<root>${tags}</root>`, null, null, options);
       this.errors = wrapperDoc.errors;
       children = wrapperDoc.xpath("/root/node()");
     }
@@ -101,11 +101,11 @@ export class DocumentFragment extends XmlNode {
   }
 
   get errors(): SyntaxError[] {
-    return (this.document as XmlDocument).errors;
+    return (this.document as Document).errors;
   }
 
   set errors(things: SyntaxError[]) {
-    (this.document as XmlDocument).errors = things;
+    (this.document as Document).errors = things;
   }
 
   serialize(): string {
@@ -113,15 +113,15 @@ export class DocumentFragment extends XmlNode {
   }
 
   fragment(data: string): DocumentFragment {
-    return (this.document as XmlDocument).fragment(data);
+    return (this.document as Document).fragment(data);
   }
 
-  deconstruct(): XmlNode[] {
+  deconstruct(): Node[] {
     return this.children.toA();
   }
 
   /** @internal */
-  protected namespaceDeclarations(ctx: XmlNode): string {
+  protected namespaceDeclarations(ctx: Node): string {
     return ctx.namespaceScopes
       .map((namespace) => {
         const prefix = namespace.prefix == null ? "" : `:${namespace.prefix}`;

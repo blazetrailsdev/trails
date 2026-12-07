@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document } from "../../lib/xml/document.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
 import { nokoXmlNodeWrap } from "../../lib/xml/node.js";
 import { Text } from "../../lib/xml/text.js";
 
 describe("Nokogiri::XML::Node attribute values", () => {
   it("values lists the attribute values, and value? asks whether one is among them", () => {
-    const doc = XmlDocument.parse('<root lang="en" version="1"/>');
+    const doc = Document.parse('<root lang="en" version="1"/>');
     try {
       expect(doc.root!.values().sort()).toEqual(["1", "en"]);
       expect(doc.root!.isValue("en")).toBe(true);
@@ -19,7 +19,7 @@ describe("Nokogiri::XML::Node attribute values", () => {
 
 describe("Nokogiri::XML::Node serialization", () => {
   it("to_xml serializes a text node and to_s follows the document type", () => {
-    const doc = XmlDocument.parse("<root>a &amp; b<c/></root>");
+    const doc = Document.parse("<root>a &amp; b<c/></root>");
     try {
       const text = doc.root!.children.first()!;
       expect(text.toXml()).toBe("a &amp; b");
@@ -31,7 +31,7 @@ describe("Nokogiri::XML::Node serialization", () => {
   });
 
   it("to_xml indents nested elements under FORMAT", () => {
-    const doc = XmlDocument.parse("<root><a><b/></a></root>");
+    const doc = Document.parse("<root><a><b/></a></root>");
     try {
       expect(doc.root!.toXml({ indent: 2 })).toBe("<root>\n  <a>\n    <b/>\n  </a>\n</root>");
     } finally {
@@ -42,7 +42,7 @@ describe("Nokogiri::XML::Node serialization", () => {
 
 describe("Nokogiri::XML::Node wrapper identity", () => {
   it("answers the same wrapper for the same C node on every read", () => {
-    const doc = XmlDocument.parse("<root><a/></root>");
+    const doc = Document.parse("<root><a/></root>");
     try {
       const a = doc.root!.children.first()!;
       expect(doc.root!.children.first()).toBe(a);
@@ -59,7 +59,7 @@ describe("Nokogiri::XML::Node wrapper identity", () => {
 
 describe("Nokogiri::XML::Node wrapping", () => {
   it("wraps a processing instruction as ProcessingInstruction", () => {
-    const doc = XmlDocument.parse("<root><?pi data?></root>");
+    const doc = Document.parse("<root><?pi data?></root>");
     try {
       expect(doc.root!.children.first()).toBeInstanceOf(XML.ProcessingInstruction);
     } finally {
@@ -68,7 +68,7 @@ describe("Nokogiri::XML::Node wrapping", () => {
   });
 
   it("inspects character data by its text", () => {
-    const doc = XmlDocument.parse("<root>c</root>");
+    const doc = Document.parse("<root>c</root>");
     try {
       const text = doc.root!.children.first();
       if (!(text instanceof Text)) throw new TypeError("expected a Text");
@@ -79,7 +79,7 @@ describe("Nokogiri::XML::Node wrapping", () => {
   });
 
   it("wraps an attribute as Attr", () => {
-    const doc = XmlDocument.parse('<root lang="en"/>');
+    const doc = Document.parse('<root lang="en"/>');
     try {
       const libxml = Nokogiri.LibXml2!;
       const cAttr = libxml.XmlNodeStruct.properties(doc.root!.pointerId);
@@ -93,7 +93,7 @@ describe("Nokogiri::XML::Node wrapping", () => {
   });
 
   it("removes a wrapped attribute from its element", () => {
-    const doc = XmlDocument.parse('<root lang="en"/>');
+    const doc = Document.parse('<root lang="en"/>');
     try {
       const cAttr = Nokogiri.LibXml2!.XmlNodeStruct.properties(doc.root!.pointerId);
       nokoXmlNodeWrap(null, cAttr, doc).remove();
@@ -115,7 +115,7 @@ describe("Nokogiri::XML::Node#name", () => {
 
 describe("Nokogiri::XML::Document#dispose", () => {
   it("frees an unlinked node with the document, once", () => {
-    const doc = XmlDocument.parse("<root><a/><b/></root>");
+    const doc = Document.parse("<root><a/><b/></root>");
     const a = doc.root!.children.first()!.unlink();
     const docPtr = doc.pointerId;
     const addChild = vi.spyOn(Nokogiri.LibXml2!, "xmlAddChild");

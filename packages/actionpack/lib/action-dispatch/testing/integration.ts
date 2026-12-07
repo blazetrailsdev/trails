@@ -23,7 +23,7 @@ import type { Metal } from "../../action-controller/metal.js";
 import { FixtureFile, TestProcess } from "./test-process.js";
 import * as routingAssertions from "./assertions/routing.js";
 import { Assertions } from "./assertions.js";
-import type { XmlDocument } from "@blazetrails/nokogiri";
+import type { Document } from "@blazetrails/nokogiri";
 import * as urlForMod from "../routing/url-for.js";
 import * as polymorphicRoutes from "../routing/polymorphic-routes.js";
 import type { UrlForRoutes } from "../routing/url-for.js";
@@ -239,7 +239,7 @@ export class Session {
   declare defaultUrlOptions: Record<string, unknown>;
 
   /** @internal */
-  _htmlDocument?: XmlDocument | null;
+  _htmlDocument?: Document | null;
 
   private _mockSessionMemo?: RackTestSession;
 
@@ -460,7 +460,7 @@ interface RunnerHost {
   /** @internal */
   _integrationSession: Session | null;
   /** @internal */
-  _htmlDocument?: XmlDocument | null;
+  _htmlDocument?: Document | null;
   /** @internal */
   _app?: unknown;
   readonly app: unknown;
@@ -735,7 +735,7 @@ export class IntegrationTest<App = RoutesApp> extends TestCase {
   declare _integrationSession: Session | null;
 
   /** @internal */
-  declare _htmlDocument?: XmlDocument | null;
+  declare _htmlDocument?: Document | null;
 
   declare static withRouting: typeof routingAssertions.WithIntegrationRouting.ClassMethods.withRouting;
 

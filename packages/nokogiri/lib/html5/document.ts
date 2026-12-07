@@ -8,7 +8,7 @@ import { childNodes, Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
-import { XmlDocument } from "../xml/document.js";
+import { Document as XmlDocument } from "../xml/document.js";
 import type { SyntaxError } from "../xml/syntax-error.js";
 import { Gumbo } from "../gumbo.js";
 
