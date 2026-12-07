@@ -525,12 +525,15 @@ function inspect(value: unknown): string {
   }
 }
 
+const consoleScope: Record<string, unknown> = {};
+
 async function evaluate(code: string): Promise<unknown> {
   if (!app) throw new Error("the application is not running");
   const scope: Record<string, unknown> = { Trails, Base, DatabaseTasks };
   for (const path of Object.keys(vfs.files()).filter((p) => /^\/app\/models\/.*\.ts$/.test(p))) {
     Object.assign(scope, await import(`${moduleBase}${path.slice(1)}`));
   }
+  scope.__scope = consoleScope;
   const names = Object.keys(scope).filter((n) => /^[A-Za-z_$][\w$]*$/.test(n));
   const run = new Function(...names, `return ${consoleLine(code)}`) as (
     ...values: unknown[]

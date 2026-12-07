@@ -1,6 +1,7 @@
 import ts from "typescript-5";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
+  decodeLineMappings,
   awaitFlowReads,
   emitSteps,
   BLOCK_MARK,
@@ -14,7 +15,7 @@ import {
 } from "@blazetrails/tse-compiler";
 import type { LineDelta } from "@blazetrails/tsc-core";
 
-export { parseLocalsSignature };
+export { decodeLineMappings, parseLocalsSignature };
 export { LocalsSignatureError as TseLocalsSignatureError };
 
 export function localsParamType(ast: TseAst, locals: LocalEntry[]): string {
@@ -776,4 +777,45 @@ export function transpileTse(source: string): { outputText: string; sourceMapTex
     throw new SyntaxError(ts.flattenDiagnosticMessageText(diagnostics[0].messageText, "\n"));
   }
   return { outputText, sourceMapText: sourceMapText! };
+}
+
+export function chainLineMappings(
+  jsMappings: readonly LineMapping[],
+  tsMappings: readonly LineMapping[],
+): LineMapping[] {
+  const byLine = new Map<number, LineMapping[]>();
+  for (const m of tsMappings) {
+    byLine.set(m.genLine, [...(byLine.get(m.genLine) ?? []), m]);
+  }
+  const mappings: LineMapping[] = [];
+  for (const m of jsMappings) {
+    const line = byLine.get(m.srcLine);
+    if (line === undefined) continue;
+    const t = line.filter((c) => (c.genCol ?? 0) <= (m.srcCol ?? 0)).at(-1) ?? line[0];
+    const srcCol = (t.srcCol ?? 0) + Math.max(0, (m.srcCol ?? 0) - (t.genCol ?? 0));
+    mappings.push({ genLine: m.genLine, genCol: m.genCol, srcLine: t.srcLine, srcCol });
+  }
+  return mappings;
+}
+
+const FUNCTION_HEADER_LINES = new Function("exports", "require", "/*body*/")
+  .toString()
+  .split("/*body*/")[0]
+  .split("\n").length;
+
+export function templateStack(
+  stack: string,
+  url: string,
+  mappings: readonly LineMapping[],
+  identifier: string,
+): string {
+  const frames = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)(:\\d+)?`, "gu");
+  return stack.replace(frames, (whole, line: string, column: string | undefined) => {
+    const jsLine = Number(line) - FUNCTION_HEADER_LINES;
+    const jsColumn = Number(column?.slice(1) ?? 1) - 1;
+    const m = mappings.filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn).at(-1);
+    if (m === undefined) return whole;
+    const tseColumn = (m.srcCol ?? 0) + jsColumn - (m.genCol ?? 0);
+    return `${identifier}:${m.srcLine + 1}:${tseColumn + 1}`;
+  });
 }

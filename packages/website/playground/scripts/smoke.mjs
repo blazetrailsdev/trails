@@ -186,6 +186,8 @@ try {
   console.log("the tab title follows in-app navigation");
   await frame.locator("input[type=submit]").click();
   await see(".errors", "Title can't be blank");
+  await frame.locator(".field_with_errors input[name='post[title]']").waitFor();
+  console.log("field_error_proc wraps the invalid title field");
   console.log("a blank title re-renders the form with its error");
   await shot("validation");
 
@@ -249,12 +251,32 @@ try {
   await page.locator("#repl-input").press("Enter");
   await answered("await Post.count()", /^7$/);
   console.log("the console ran a query against the app's models");
+  for (const [code, result] of [
+    [
+      "const t = new Post({}); [await t.save(), t.errors.fullMessages]",
+      /^\[false, \[.*can't be blank/,
+    ],
+    ["t.errors.fullMessages", /^\[.*can't be blank/],
+  ]) {
+    await page.locator("#repl-input").fill(code);
+    await page.locator("#repl-input").press("Enter");
+    await answered(code, result);
+  }
+  console.log("the console answers a block's last expression and keeps its declarations");
 
   await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
   const index = await source();
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
+  if (engine === "chromium") {
+    await see("body", "where line #1 raised");
+    await see("body", "Extracted source (around line #1)");
+    await see(".source .line.active", 'throw new Error("raised by the smoke test")');
+    console.log("the error page names the template line and shows its source");
+  } else {
+    console.log(`${engine} has no V8 stack, so the error page names no template line`);
+  }
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
   await type(index);
@@ -275,17 +297,48 @@ try {
 
   await page.locator("#tree .file", { hasText: "post.ts" }).click();
   const model = await source();
+  const firstLineTop = () =>
+    page.locator("#code").evaluate((code) => code.getBoundingClientRect().top);
+  const topBefore = await firstLineTop();
   await type(model.replace("export class Post", "export clas Post"));
   await page
     .locator("#overlay", { hasText: "/app/models/post.ts:4:" })
     .waitFor({ timeout: 30_000 });
   if ((await status.getAttribute("data-state")) !== "error") throw new Error("status is not red");
   await page.locator("#problems", { hasText: "Line 4" }).waitFor();
+  if ((await firstLineTop()) !== topBefore)
+    throw new Error("the problems strip pushed the editor's lines down");
+  console.log("diagnostics leave the editor's lines where they were");
   await shot("syntax-error");
   await type(model);
   await page.locator("#overlay").waitFor({ state: "hidden", timeout: 30_000 });
   await see("h1", "Edited posts");
   console.log("a syntax error names its file and line over the preview, and fixing it recovers");
+
+  const typed = async (text) => {
+    await type("");
+    await page.evaluate(() => globalThis.playgroundEditor.focus());
+    await page.waitForTimeout(1000);
+    await page.keyboard.type(text, { delay: 5 });
+    return source();
+  };
+  const braces = await typed('export function f() {\nreturn foo(1,\n2);\ng("{");\n}\n');
+  if (braces !== 'export function f() {\n  return foo(1,\n  2);\n  g("{");\n}\n')
+    throw new Error(`typing a block left ${JSON.stringify(braces)}`);
+  await type(model);
+  await page.locator('#tree .file[title="/app/views/posts/index.html.tse"]').click();
+  const indexView = await source();
+  const tags = await typed(
+    '<div>\n<div\nclass="a">\n</div>\n</div>\n<header class="<%= 1 %>">\n<%= 1 %>\n</header>\n<% if (3 % 2) { %>\n<p>a</p>\n<% } %>\n',
+  );
+  if (
+    tags !==
+    '<div>\n  <div\n  class="a">\n  </div>\n</div>\n<header class="<%= 1 %>">\n  <%= 1 %>\n</header>\n<% if (3 % 2) { %>\n  <p>a</p>\n<% } %>\n'
+  )
+    throw new Error(`typing a view left ${JSON.stringify(tags)}`);
+  await type(indexView);
+  await page.locator("#tree .file", { hasText: "post.ts" }).first().click();
+  console.log("typed braces and view tags stay balanced and indent alike");
 
   await type(model.replace("export class Post", 'const typo: number = "x";\nexport class Post'));
   await page
@@ -475,7 +528,15 @@ try {
   await dialog.locator("[name=search]").fill("model");
   await dialog.locator("#generator-list button", { hasText: /^model$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Tag");
-  await dialog.locator("[data-arg=attributes]").fill("name:string");
+  const attributes = dialog.locator("[data-arg=attributes]");
+  if ((await attributes.getAttribute("placeholder")) !== "title:string body:text published:boolean")
+    throw new Error("the attributes field shows no example placeholder");
+  if (await dialog.locator("#generator-form label", { hasText: "field[:type]" }).count())
+    throw new Error("the attributes field is labelled with the Thor banner");
+  if (await dialog.locator("#generator-form .desc", { hasText: "destroy" }).count())
+    throw new Error("the Generate dialog mentions bin/trails destroy, which it does not offer");
+  console.log("the attributes field has a readable label and an example");
+  await attributes.fill("name:string");
   try {
     await dialog
       .locator("#generator-command", { hasText: "$ bin/trails generate model Tag name:string" })
