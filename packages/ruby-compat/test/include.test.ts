@@ -1378,6 +1378,16 @@ describe("rbObjClone", () => {
     expect(Object.getOwnPropertyDescriptor(clone, "hidden")?.enumerable).toBe(false);
   });
 
+  it("copies an own setter-only accessor as it is", () => {
+    const obj = Object.defineProperty(new (class Host {})(), "acc", {
+      set: () => {},
+      enumerable: true,
+      configurable: true,
+    });
+    const clone = rbObjClone(obj);
+    expect(Object.getOwnPropertyDescriptor(clone, "acc")?.set).toBeTypeOf("function");
+  });
+
   it("carries an extend() registry onto the copy", () => {
     const a = () => "a";
     const obj = Object.assign(new (class Host {})(), { ivar: 1 });
