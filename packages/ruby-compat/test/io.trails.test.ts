@@ -32,6 +32,13 @@ describe("IO", () => {
     expect(readFileSync(copy, "utf-8")).toBe("héllo 日本");
   });
 
+  it("binwrite and binread take a path-like through to_path", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "trails-io-")), "key.txt");
+    const pathname = { toPath: () => path };
+    expect(IO.binwrite(pathname, "abc")).toBe(3);
+    expect(IO.binread(pathname)).toEqual(new Uint8Array([97, 98, 99]));
+  });
+
   it("seek moves relative to the current position and the end under SEEK_CUR and SEEK_END", () => {
     const path = join(mkdtempSync(join(tmpdir(), "trails-io-")), "s.txt");
     writeFileSync(path, "abcdef");
