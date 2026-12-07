@@ -1438,6 +1438,60 @@ export class RSA {
   }
 
   /**
+   * `RSA#d` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:540`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get d(): BN | null {
+    return this._d === null ? null : new BN(this._d);
+  }
+
+  /**
+   * `RSA#p` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:548`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get p(): BN | null {
+    return this._p === null ? null : new BN(this._p);
+  }
+
+  /**
+   * `RSA#q` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:548`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get q(): BN | null {
+    return this._q === null ? null : new BN(this._q);
+  }
+
+  /**
+   * `RSA#dmp1` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:558`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get dmp1(): BN | null {
+    return this._dmp1 === null ? null : new BN(this._dmp1);
+  }
+
+  /**
+   * `RSA#dmq1` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:558`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get dmq1(): BN | null {
+    return this._dmq1 === null ? null : new BN(this._dmq1);
+  }
+
+  /**
+   * `RSA#iqmp` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:558`): `nil` when unset.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get iqmp(): BN | null {
+    return this._iqmp === null ? null : new BN(this._iqmp);
+  }
+
+  /**
    * `ossl_rsa_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:175`).
    *
    * @noRailsEquivalent PERMANENT

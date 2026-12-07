@@ -36,12 +36,18 @@ import * as m33 from "./jwk.js";
 import * as m34 from "./jwk/ec.js";
 import * as m35 from "./jwk/hmac.js";
 import * as m36 from "./jwk/key-base.js";
-import * as m37 from "./jwk/kid-as-key-digest.js";
-import * as m38 from "./jwk/thumbprint.js";
-import * as m39 from "./token.js";
-import * as m40 from "./version.js";
+import * as m37 from "./jwk/key-finder.js";
+import * as m38 from "./jwk/kid-as-key-digest.js";
+import * as m39 from "./jwk/rsa.js";
+import * as m40 from "./jwk/set.js";
+import * as m41 from "./jwk/thumbprint.js";
+import * as m42 from "./token.js";
+import * as m43 from "./version.js";
 
 defineConstants([
+  [() => m37, "KeyFinder", "Jwk::KeyFinder"],
+  [() => m39, "RSA", "Jwk::Rsa::RSA"],
+  [() => m40, "Set", "Jwk::Set"],
   [() => m0, "Base64", "JWT::Base64"],
   [() => m21, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
@@ -96,17 +102,17 @@ defineConstants([
   [() => m34, "EC", "JWT::JWK::EC"],
   [() => m35, "HMAC", "JWT::JWK::HMAC"],
   [() => m36, "KeyBase", "JWT::JWK::KeyBase"],
-  [() => m37, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
-  [() => m38, "Thumbprint", "JWT::JWK::Thumbprint"],
+  [() => m38, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
+  [() => m41, "Thumbprint", "JWT::JWK::Thumbprint"],
   [() => m21, "JWKError", "JWT::JWKError"],
   [() => m21, "MalformedTokenError", "JWT::MalformedTokenError"],
   [() => m21, "MissingRequiredClaim", "JWT::MissingRequiredClaim"],
   [() => m21, "SignatureError", "JWT::SignatureError"],
-  [() => m39, "Token", "JWT::Token"],
+  [() => m42, "Token", "JWT::Token"],
   [() => m21, "TokenError", "JWT::TokenError"],
   [() => m21, "UnsupportedEcdsaCurve", "JWT::UnsupportedEcdsaCurve"],
   [() => m21, "UnsupportedKeyType", "JWT::UnsupportedKeyType"],
   [() => m21, "VerificationError", "JWT::VerificationError"],
   [() => m21, "VerificationKeyError", "JWT::VerificationKeyError"],
-  [() => m40, "VERSION", "JWT::VERSION"],
+  [() => m43, "VERSION", "JWT::VERSION"],
 ]);

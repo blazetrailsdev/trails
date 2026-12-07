@@ -74,8 +74,7 @@ export class Method {
    * @noRailsEquivalent PERMANENT
    */
   arity(): number {
-    const [min, max] = rbIseqMinMaxArity(this.#func);
-    return min === max ? min : -min - 1;
+    return rbProcArity(this.#func);
   }
 
   /**
@@ -194,6 +193,21 @@ function classInstanceMethodList(obj: unknown, recur: boolean): string[] {
  */
 export function rbObjMethods(obj: unknown, recur = true): string[] {
   return classInstanceMethodList(obj, recur);
+}
+
+/**
+ * `Proc#arity` (`proc_arity`, `vendor/ruby/v3.3.11/proc.c:1062`, over
+ * `rb_proc_arity` at `:1120`). A JS function is a lambda, so it answers the
+ * required count when that is also the maximum, else `-min-1`; any other
+ * receiver answers its own `arity`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbProcArity(proc: unknown): number {
+  if (typeof proc !== "function") return (proc as { arity(): number }).arity();
+  const [min, max] = rbIseqMinMaxArity(proc as (...args: never[]) => unknown);
+  return min === max ? min : -min - 1;
 }
 
 /**
