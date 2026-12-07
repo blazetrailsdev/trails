@@ -84,14 +84,16 @@ export class Store {
 
   clear(): void {
     /** @perf 40% — PERMANENT */
-    const _map = this._map;
-    for (const key of _map.keys()) _map.delete(key);
+    const map = this._map;
+    for (const key of map.keys()) map.delete(key);
   }
 
   /** @internal */
   private checkVersion(): void {
     if (this._version && this._version.value !== this._currentVersion) {
-      this._map.clear();
+      /** @perf 40% — PERMANENT */
+      const map = this._map;
+      for (const key of map.keys()) map.delete(key);
       this._currentVersion = this._version.value;
     }
   }

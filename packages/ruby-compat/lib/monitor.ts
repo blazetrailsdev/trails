@@ -195,8 +195,8 @@ function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T
     release(data, owner);
     throw error;
   }
-  if (result instanceof Promise) {
-    return result.then(
+  if (typeof (result as PromiseLike<T> | null)?.then === "function") {
+    return Promise.resolve(result).then(
       (value) => {
         release(data, owner);
         return value;

@@ -36,7 +36,7 @@ describe("ThreadLoadInterlockAwareMonitor", () => {
   it("blocks another thread until the owner exits", async () => {
     const monitor = new ThreadLoadInterlockAwareMonitor();
     const log: string[] = [];
-    let other!: Promise<void>;
+    let other!: void | Promise<void>;
 
     await monitor.synchronize(async () => {
       other = new Thread(() =>

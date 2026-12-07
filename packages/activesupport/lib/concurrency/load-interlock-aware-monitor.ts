@@ -37,11 +37,11 @@ export const LoadInterlockAwareMonitorMixin = {
           this.monExit();
           throw error;
         }
-        if (!(result instanceof Promise)) {
+        if (typeof (result as PromiseLike<T> | null)?.then !== "function") {
           this.monExit();
           return result;
         }
-        return result.then(
+        return Promise.resolve(result).then(
           (value) => {
             this.monExit();
             return value;
@@ -73,7 +73,7 @@ export class ThreadLoadInterlockAwareMonitor {
     this.mutex = new Mutex();
   }
 
-  declare synchronize: <T>(block: () => T | Promise<T>) => Promise<T>;
+  declare synchronize: <T>(block: () => T | Promise<T>) => T | Promise<T>;
 
   /** @internal */
   protected monTryEnter(): number | false {
