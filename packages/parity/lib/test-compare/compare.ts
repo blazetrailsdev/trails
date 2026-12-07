@@ -1368,9 +1368,6 @@ export function main(
         recordValue(tc, first);
       }
 
-      // Pass 1.75: a Ruby shared example re-parented under each
-      // `it_behaves_like` call site is matched by the one TS case its shared
-      // helper emits, which credits every copy and so is not consumed alone.
       for (let ri = 0; ri < file.testCases.length; ri++) {
         if (matchedRuby.has(ri)) continue;
         const tc = file.testCases[ri];
