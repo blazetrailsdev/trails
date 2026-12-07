@@ -231,6 +231,9 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  *   - `day/days`        — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
  *   - `second/seconds`  — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
  *                         (`alias :second :seconds`, numeric/time.rb:16)
+ *   - `action/dasherize` — `filename_with_extensions(action)`, erb/{controller,mailer}
+ *                         generators: a view file is kebab-case (CLAUDE.md, "Casing is translated")
+ *   - `server/jsModName` — `server.to_s.demodulize`, commands/server/server_command.rb
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
@@ -239,6 +242,14 @@ export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new M
   ["read/readAsync", new Set(["vite-assets config.ts"])],
   ["day/days", new Set(["solid-cable solid-cable.ts"])],
   ["second/seconds", new Set(["solid-queue supervisor.ts"])],
+  [
+    "action/dasherize",
+    new Set([
+      "trailties generators/tse/controller/controller-generator.ts",
+      "trailties generators/tse/mailer/mailer-generator.ts",
+    ]),
+  ],
+  ["server/jsModName", new Set(["trailties commands/server.ts"])],
 ]);
 
 /**
@@ -282,6 +293,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   dup: ["slice"],
   /** `Enumerable#find_all` is `select`: `ancestors.find_all` (nokogiri/xml/node.rb:1182). */
   find_all: ["filter"],
+  drop: ["slice"],
   first: ["at"],
   flatten: ["flat"],
   gsub: ["replaceAll", "replace"],
@@ -299,7 +311,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   object_id: ["this"],
   /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
   PROGRAMNAME: ["jsProgname"],
-  read: ["readFile"],
+  read: ["readFile", "readAsync"],
   size: ["length"],
   strip: ["trim"],
   sub: ["replace"],
@@ -524,7 +536,8 @@ export function classifyPair(
     (rubyRef === "read" && tsRef === "decode") ||
     (rubyRef === "encode" && tsRef === "file") ||
     (rubyRef === "data" && tsRef === "valueOf") ||
-    (rubyRef === "unquote" && tsRef === "tagged")
+    (rubyRef === "unquote" && tsRef === "tagged") ||
+    (rubyRef === "binread" && tsRef === "strNew")
   ) {
     return "encoding-tag";
   }

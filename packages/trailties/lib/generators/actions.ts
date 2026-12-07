@@ -1,3 +1,4 @@
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -347,9 +348,9 @@ export async function route(
   routingCode: string,
   { namespace = null }: RouteOptions = {},
 ): Promise<void> {
-  const namespaces = namespace == null ? [] : ([] as string[]).concat(namespace);
-  let namespacePattern = routeNamespacePattern(namespaces);
-  routingCode = [...namespaces]
+  namespace = rbFArray(namespace) as string[];
+  let namespacePattern = routeNamespacePattern(namespace);
+  routingCode = [...namespace]
     .reverse()
     .reduce(
       (code, name) =>
@@ -382,9 +383,9 @@ export async function route(
       force: false,
     });
 
-    if (this.behavior === "revoke" && namespaces.length > 0 && namespaceMatch) {
+    if (this.behavior === "revoke" && namespace.length > 0 && namespaceMatch) {
       const emptyBlockPattern = new RegExp(
-        `(${namespacePattern.source})((?:\\s*\\}\\);\\n){1,${namespaces.length}})`,
+        `(${namespacePattern.source})((?:\\s*\\}\\);\\n){1,${namespace.length}})`,
       );
       await this.gsubFile(
         "config/routes.ts",

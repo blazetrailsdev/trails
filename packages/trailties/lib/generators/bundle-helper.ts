@@ -27,7 +27,8 @@ export const BundleHelper = {
       fallback: this.packageManager,
     });
     this.sayStatus("run", `${pm.name} ${command}`);
-    await this.execInstallCommand(pm.name, command, env, params);
+    const _installCommand = pm.name;
+    await this.execInstallCommand(_installCommand, command, env, params);
   },
 
   /** @internal */

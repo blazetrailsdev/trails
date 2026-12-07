@@ -537,7 +537,7 @@ describe("ActionController::Live private helpers", () => {
     expect(fatal).toHaveBeenCalledOnce();
     const rendered = (fatal.mock.calls[0][1] as () => string)();
     expect(rendered).toMatch(
-      /^\nActionController::Live::ClientDisconnected \(oops\):\nsource\n {2}at .*\n {2}at /,
+      /^\nActionController::Live::ClientDisconnected \(oops\):\nsource\n {2}.*:\d+:in .*\n {2}.*:\d+:in /,
     );
     expect(rendered.endsWith("\n\n")).toBe(true);
   });

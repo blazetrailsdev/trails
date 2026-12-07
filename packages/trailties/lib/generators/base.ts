@@ -497,10 +497,9 @@ export abstract class Base extends (Group as unknown as (abstract new (
 
   /** @internal */
   protected static async defaultGeneratorRoot(): Promise<string | undefined> {
-    const path = File.expandPath(
-      File.join(dasherize(this.baseName()!), dasherize(this.generatorName()!)),
-      this.baseRoot(),
-    );
+    const baseName = dasherize(this.baseName()!);
+    const generatorName = dasherize(this.generatorName()!);
+    const path = File.expandPath(File.join(baseName, generatorName), this.baseRoot());
     if (await getFs().exists(path)) return path;
   }
 

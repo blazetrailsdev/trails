@@ -4,6 +4,7 @@ import { excBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-loca
 import { rbCheckArity, rbObjMethod, rbObjMethods } from "@blazetrails/ruby-compat/method";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { File } from "@blazetrails/ruby-compat/file";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { RUBY_ENGINE, RUBY_PLATFORM } from "@blazetrails/ruby-compat/ruby-platform";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
@@ -38,7 +39,7 @@ export class Command extends Struct.new(
   "ancestorName",
 ) {
   static FILE_REGEXP = new RegExp(
-    `^at (?:.*\\()?(?:file://)?${regexpEscape(new URL(".", import.meta.url).pathname.replace(/\/$/, ""))}`,
+    `^${regexpEscape(File.dirname(decodeURIComponent(new URL(import.meta.url).pathname)))}`,
   );
 
   declare name: string;
