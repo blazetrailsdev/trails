@@ -15,6 +15,7 @@ import { format } from "./kernel-format.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { Process, rbExecargNew, rbLastStatusSet } from "./process.js";
 import type { StringIO } from "./string-io.js";
+import { rbGetPath, type PathLike } from "./file.js";
 
 /** The `rb_exec_recursive` guard `io_puts_ary` (`vendor/ruby/v3.3.11/io.c:8880`) is called through. */
 const putsAryInFlight = new Set<unknown[]>();
@@ -903,8 +904,8 @@ export class IO {
    * @noRailsEquivalent PERMANENT — Ruby core `IO.binread`
    * (`vendor/ruby/v3.3.11/io.c:12242`).
    */
-  static binread(name: string): Uint8Array {
-    return Uint8Array.from(getFs().readFileSync(name));
+  static binread(name: string | PathLike): Uint8Array {
+    return Uint8Array.from(getFs().readFileSync(rbGetPath(name)));
   }
 
   /**
@@ -988,9 +989,9 @@ export class IO {
    * @noRailsEquivalent PERMANENT — Ruby core `IO.binwrite`
    * (`vendor/ruby/v3.3.11/io.c:12396`).
    */
-  static binwrite(name: string, string: string | Uint8Array): number {
+  static binwrite(name: string | PathLike, string: string | Uint8Array): number {
     const buffer = typeof string === "string" ? binaryBytes(string) : string;
-    getFs().writeFileSync(name, buffer);
+    getFs().writeFileSync(rbGetPath(name), buffer);
     return buffer.length;
   }
 

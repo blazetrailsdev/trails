@@ -66,8 +66,8 @@ function removeTrailingSlash(dir: string): string {
 }
 
 /** `fu_list` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2461-2463`). */
-function fuList(arg: string | string[]): string[] {
-  return Array.isArray(arg) ? [...arg] : [arg];
+function fuList(arg: string | string[] | PathLike): string[] {
+  return (Array.isArray(arg) ? arg : [arg]).map((path) => rbGetPath(path));
 }
 
 /**
@@ -1002,7 +1002,7 @@ export class FileUtils {
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
    */
   static mkdirP(
-    list: string | string[],
+    list: string | string[] | PathLike,
     { mode, noop, verbose }: { mode?: number; noop?: boolean; verbose?: boolean } = {},
   ): string[] {
     list = fuList(list);

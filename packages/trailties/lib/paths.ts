@@ -218,8 +218,8 @@ export class Path {
   expanded(): string[] {
     if (this._root.path === null) throw new Error("You need to set a path root");
     const result: string[] = [];
-    for (const raw of this._paths) {
-      const path = File.expandPath(raw, this._root.path);
+    for (let path of this._paths) {
+      path = File.expandPath(path, this._root.path);
       if (this.glob && File.isDirectory(path)) {
         result.push(...this.filesIn(path));
       } else {
@@ -243,9 +243,7 @@ export class Path {
   }
 
   existentDirectories(): string[] {
-    const out: string[] = [];
-    for (const f of this.expanded()) if (File.isDirectory(f)) out.push(f);
-    return out;
+    return this.expanded().filter((d) => File.isDirectory(d));
   }
 
   /**
