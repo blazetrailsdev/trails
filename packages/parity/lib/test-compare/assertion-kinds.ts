@@ -215,8 +215,6 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_not_to_be: "notEqual",
   expect_to_equal: "equal",
   expect_to_break_down_to: "equal",
-  // `expect { ... }.to change { v }.from(a).to(b)` asserts `v` equals `a`
-  // before the block and `b` after it.
   expect_to_change: "equal",
   expect_not_to_equal: "notEqual",
   expect_to_be_nil: "nil",
