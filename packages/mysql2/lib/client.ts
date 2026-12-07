@@ -1435,6 +1435,7 @@ export class Client {
     const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
       this.connected = false;
+      this.connection?.connection?.stream?.destroy?.(e);
       const error = new Mysql2Error.TimeoutError(
         `Timeout waiting for a response from the last query. (waited ${this.readTimeout} seconds)`,
       );

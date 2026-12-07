@@ -764,6 +764,14 @@ describe("Mysql2::Client after a server-side drop", () => {
     await expect(client.prepare("SELECT 1")).rejects.toThrow("MySQL client is not connected");
   });
 
+  it("closes the connection when a read times out", async () => {
+    const client = await open({ readTimeout: 1 });
+    await expect(client.query("SELECT SLEEP(2)")).rejects.toBeInstanceOf(Mysql2.Error.TimeoutError);
+    expect(client.isClosed()).toBe(true);
+    expect(await client.ping()).toBe(false);
+    await expect(client.prepare("SELECT 1")).rejects.toThrow("MySQL client is not connected");
+  });
+
   it("raises 'not connected' from prepare after close, even with :reconnect", async () => {
     for (const options of [{}, { reconnect: true }]) {
       const client = await open(options);
