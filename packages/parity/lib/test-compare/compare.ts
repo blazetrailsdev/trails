@@ -1374,9 +1374,6 @@ export function main(
         if (!tc.shared) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
         const nd = normalizeErb(tc.description);
-        // Two shared groups can define the same `it` name with different bodies
-        // (`windows_media_player_user_agent_spec.rb:16` vs `:33`); prefer the
-        // replay whose literal values agree.
         const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
         if (candidates.length === 0) continue;
         const idx =
