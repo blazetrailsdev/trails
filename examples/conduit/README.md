@@ -111,3 +111,36 @@ Shares of busy CPU on main (`PASS=cpu`, 250 µs interval), for the sites RFC 027
 | `_plainDataClone`                                  | 2.85%    | 3.7% self             |
 | `loadSerializedAttributes`                         | 0.8%     | under 0.1%            |
 | better-sqlite3 `prepare` (no story, per Non-goals) | —        | 9.4% self             |
+
+### Rig results, 2026-12-07
+
+Same rig and load as above, all passes on one boot: Rails, trails main `6396394f5a` and the
+RFC 0271 second-profile branch `3969b3dc67`, two plain passes each, 0% errors throughout.
+
+|                                            | CPU µs/req    | p50          | p99        | GC busy  | peak RSS   |
+| ------------------------------------------ | ------------- | ------------ | ---------- | -------- | ---------- |
+| Rails 8.1.4, Ruby 4.0.5 + YJIT, Puma 8.0.2 | 1,424 / 1,482 | 1.53–1.65 ms | 33–37 ms   | —        | 273–279 MB |
+| trails main `6396394f5a`                   | 1,344 / 1,298 | 1.83–1.95 ms | 105–117 ms | 7.5–7.6% | 356–363 MB |
+| trails `3969b3dc67`                        | 1,172 / 1,204 | 1.61–1.70 ms | 61–69 ms   | 4.7–4.8% | 344–354 MB |
+
+- CPU per request is 16–19% below Rails on the same boot, past RFC 0271's 10% target. Rails measured
+  ~12% higher on this boot than on 2026-12-06's, so compare within a table, not across them.
+- `paired.sh`, 3 rounds at 200 users, old = main, new = the branch: CPU per request −7.1% (−6.1 to
+  −8.3), p99 −7.1%, anonymous RSS −11.2%, req/s unchanged.
+- Scavenges keep the same pace (1,137–1,152 per run, median interval ~250 ms) since allocation is
+  unchanged (238.5 KB/req), but each one copies less: mean scavenge 6.7 → 3.8 ms, and mark-compacts
+  fall from 59 to 33–34 per run. That is the released request graph (`request-graph-outlives-a-scavenge-interval`)
+  showing at 4,000 users; the `--trace-gc` pass meant to give per-scavenge growth in bytes did not
+  start, because Node refuses that flag in `NODE_OPTIONS`.
+- p99 is still about 1.8× Rails'.
+
+Busy-CPU shares, main 2026-12-06 → branch 2026-12-07 (`PASS=cpu`):
+
+| Site                                    | main | branch |
+| --------------------------------------- | ---- | ------ |
+| `_plainDataClone` (`include.ts`)        | 3.7% | 2.08%  |
+| `runMicrotasks`                         | 2.2% | 2.01%  |
+| `_chainEntry` (`object.ts`)             | 1.2% | 1.00%  |
+| `rbCallSuper` (`include.ts`)            | 1.0% | 0.66%  |
+| better-sqlite3 `prepare` (Non-goal)     | 9.4% | 8.51%  |
+| `writeUtf8String` (response body write) | 2.9% | 2.98%  |
