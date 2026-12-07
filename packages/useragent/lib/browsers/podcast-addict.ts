@@ -44,7 +44,6 @@ export class PodcastAddict extends Base {
 
   override os(): string | null {
     if (!(this.length >= 4)) return null;
-
     if (
       (this[3].product === "Dalvik" || this[3].product === "Mozilla") &&
       this[3].comment!.length > 3
