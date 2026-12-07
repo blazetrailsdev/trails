@@ -235,6 +235,7 @@ export default defineConfig({
             { text: "mysql2", link: "/api/@blazetrails/mysql2/README" },
             { text: "net-smtp", link: "/api/@blazetrails/net-smtp/README" },
             { text: "nokogiri", link: "/api/@blazetrails/nokogiri/README" },
+            { text: "orm-adapter", link: "/api/@blazetrails/orm-adapter/README" },
             { text: "pg", link: "/api/@blazetrails/pg/README" },
             { text: "raabro", link: "/api/@blazetrails/raabro/README" },
             { text: "rack", link: "/api/@blazetrails/rack/README" },
