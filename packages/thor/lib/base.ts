@@ -141,7 +141,7 @@ export interface BaseClass {
   isDisableRequiredCheck(commandName: unknown): boolean;
   strictArgsPositionBang(): void;
   strictArgsPosition(): unknown;
-  "strictArgsPosition?"(config: BaseConfig): boolean;
+  isStrictArgsPosition(config: BaseConfig): boolean;
   argument(name: string, options?: ArgumentOptions & { optional?: unknown }): void;
   arguments(): Argument[];
   classOptions(options?: Record<string, unknown> | null): Record<string, Option>;
@@ -265,7 +265,7 @@ export const ClassMethods = {
     return this._strictArgsPosition;
   },
 
-  "strictArgsPosition?"(this: BaseClass, config: BaseConfig): boolean {
+  isStrictArgsPosition(this: BaseClass, config: BaseConfig): boolean {
     return rtest(this.strictArgsPosition());
   },
 

@@ -161,7 +161,10 @@ const KERNEL_CONVERSION_METHODS = new Set([
  * already credit `new Foo()` (extract-ts-api.ts#callSiteName). Ruby `self` IS
  * TS `this`, and an ivar/cvar/gvar sigil is Ruby punctuation the port has no
  * spelling for (`@ast` is `this.ast`, which the TS extractor records as
- * `id:ast`).
+ * `id:ast`). An instance variable keeps one leading `@` so {@link refKeysEqual}
+ * can tell `@options` (ported as `this._options` or `this.options`) from a
+ * method call `options`, whose `_options` spelling is debt (CLAUDE.md, "A `?`
+ * or `_` in a name" 2(e)).
  *
  * A name carrying a `?` / `!` / `=` keeps its RAW Ruby spelling, uncamelized:
  * those are the marks conventions.ts#rubyMethodToTsIgnoringSkip keys its rename
@@ -176,10 +179,11 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
   if (rawName === "new") return "constructor";
   if (rawName === "Module.constructor") return rawName;
   if (rawName === "$$") return "pid";
+  const ivar = /^@\w/.test(rawName) ? "@" : "";
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;
-  return /[?!=]$/.test(name) ? name : snakeToCamel(name, conventions);
+  return ivar + (/[?!=]$/.test(name) ? name : snakeToCamel(name, conventions));
 }
 
 /**
@@ -223,6 +227,10 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
  */
 function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
   if (rubyKey === tsKey) return true;
+  if (rubyKey.startsWith("ref:@")) {
+    const bare = rubyKey.slice("ref:@".length);
+    return tsKey === `ref:_${bare}` || refKeysEqual(`ref:${bare}`, tsKey, conventions);
+  }
   const rubyName = rubyKey.slice("ref:".length);
   const tsName = tsKey.slice("ref:".length);
   if (rubyName === "Module.constructor") return tsName === "constructor";

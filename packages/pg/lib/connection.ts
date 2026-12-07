@@ -73,9 +73,9 @@ export class Connection {
   parameterStatuses: Record<string, string> = {};
   sversion = 0;
   noticeReceiver: ((result: Result) => void) | null = null;
-  _nonblocking = false;
-  _encoderForPutCopyData: Coder | null = null;
-  _decoderForGetCopyData: Coder | null = null;
+  private _nonblocking = false;
+  private _encoderForPutCopyData: Coder | null = null;
+  private _decoderForGetCopyData: Coder | null = null;
   /** @internal */
   _flushData = false;
   /** @internal */
@@ -89,17 +89,17 @@ export class Connection {
   /** @internal */
   _copyDone = false;
   /** @internal */
-  _errorMessage = "";
+  private _errorMessage = "";
   /** @internal */
-  _pollStatus: number = PG.PGRES_POLLING_OK;
+  private _pollStatus: number = PG.PGRES_POLLING_OK;
   /** @internal */
-  _connecting: Promise<void> | null = null;
+  private _connecting: Promise<void> | null = null;
   /** @internal */
-  _connectError: unknown = null;
+  private _connectError: unknown = null;
   /** @internal */
-  _whichhost = 0;
+  private _whichhost = 0;
   /** @internal */
-  _ioptsForReset: Record<string, unknown> | null = null;
+  private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];
   declare asyncSetnonblocking: Connection["setnonblocking"];

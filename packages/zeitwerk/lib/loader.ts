@@ -68,7 +68,7 @@ export class Loader {
   importer: ((url: string) => Promise<unknown>) | null;
   /** @internal */ _manifestConstants: Record<string, ManifestRow> | null;
   /** @internal */ _manifestChildren: Record<string, Set<string> | null> | null;
-  /** @internal */ _manifestRows: Record<string, [string, ManifestRow][]>;
+  /** @internal */ private _manifestRows: Record<string, [string, ManifestRow][]>;
   /** @internal */ _tag: string;
   /** @internal */ _initializedAt: Date;
   /** @internal */ roots: Record<string, object>;
@@ -472,7 +472,7 @@ export class Loader {
   }
 
   /** @internal */
-  async _defineAutoloadsForNamespace(parentPath: string, parent: object): Promise<void> {
+  private async _defineAutoloadsForNamespace(parentPath: string, parent: object): Promise<void> {
     const root = manifestRoot(this);
     const rows = this._manifestRows[parentPath] ?? [];
     delete this._manifestRows[parentPath];
