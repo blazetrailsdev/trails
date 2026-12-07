@@ -12,10 +12,10 @@ export const RichTextHelper = {
   },
 
   mentionPromptTag(this: ViewHost, room: Room): SafeBuffer {
-    return this.tag().lexxyPrompt({
+    return this.tag().lexxy_prompt({
       trigger: "@",
       name: "mention",
-      src: (this.autocompletableUsersPath as (o: object) => string)({ roomId: room.id }),
+      src: (this.autocompletableUsersPath as (o: object) => string)({ room_id: room.id }),
       "remote-filtering": true,
       "empty-results": "No matches",
     });

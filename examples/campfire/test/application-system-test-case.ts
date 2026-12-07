@@ -101,7 +101,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
 
   async assertMessageText(
     page: Page,
-    text: string,
+    text: string | RegExp,
     { count }: { count?: number } = {},
   ): Promise<void> {
     const bodies = page.locator(".message__body", { hasText: text });
@@ -173,9 +173,13 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   }
 
   async pickMention(page: Page, name: string): Promise<void> {
+    const items = page.locator(".lexxy-prompt-menu__item");
     await expect
-      .element(page.locator(".lexxy-prompt-menu__item", { hasText: name }))
-      .toBeInTheDocument();
+      .poll(async () => {
+        const texts = await items.allTextContents();
+        return texts.length > 0 && texts.every((text) => text.includes(name));
+      })
+      .toBe(true);
     await this.composerEditor(page).press("Tab");
   }
 
