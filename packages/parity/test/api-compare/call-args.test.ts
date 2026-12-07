@@ -34,12 +34,29 @@ describe("normalizeArg", () => {
     expect(normalizeArg("id:self")).toBe("ref:this");
   });
 
-  it("strips a Ruby ivar sigil", () => {
-    expect(normalizeArg("id:@ast")).toBe(normalizeArg("id:ast"));
+  it("keeps a Ruby ivar's sigil so its _ spelling can be told from a method's", () => {
+    expect(normalizeArg("id:@ast")).toBe("ref:@ast");
+    expect(normalizeArg("id:@@counter")).toBe("ref:counter");
   });
 
-  it("reads a JS #-private field as the Ruby ivar", () => {
-    expect(normalizeArg("id:#autoloads")).toBe(normalizeArg("id:@autoloads"));
+  it("reads a JS #-private field as the bare name", () => {
+    expect(normalizeArg("id:#autoloads")).toBe("ref:autoloads");
+  });
+
+  it("pairs a Ruby ivar argument with its bare or _ spelling", () => {
+    const ruby = site("foo", ["id:@options"]);
+    expect(compareCallArgs(ruby, site("foo", ["id:options"])).verdict).toBe("match");
+    expect(compareCallArgs(ruby, site("foo", ["id:_options"])).verdict).toBe("match");
+    expect(compareCallArgs(ruby, site("foo", ["id:#options"])).verdict).toBe("match");
+  });
+
+  it("does not pair a Ruby method call with its _ spelling", () => {
+    expect(
+      compareCallArgs(site("foo", ["call:options"]), site("foo", ["id:_options"])).verdict,
+    ).toBe("mismatch");
+    expect(compareCallArgs(site("foo", ["id:options"]), site("foo", ["id:_options"])).verdict).toBe(
+      "mismatch",
+    );
   });
 
   it("keeps a name that merely starts with is", () => {
@@ -1030,6 +1047,11 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
       rubyArgs: ["qty:100*counter"],
       tsArgs: ["qty:0.1*counter"],
     });
+  });
+
+  it("matches an ivar interval scaled by the row's unit factor", () => {
+    const ivar = site("sleep", ["id:@interval"]);
+    expect(compareCallArgs(ivar, timer("id:interval*num:1000")).verdict).toBe("match");
   });
 
   it("fails an interval over a different operand", () => {

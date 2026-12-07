@@ -5,6 +5,7 @@ import { Error } from "./error.js";
 export interface LastBuild {
   success: boolean | null;
   errors: unknown;
+  /** @noRailsEquivalent PERMANENT */
   toJSON(): string;
 }
 

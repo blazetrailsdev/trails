@@ -173,3 +173,18 @@ Minitest that ported Rails bodies call (`assert`, `assertPredicate`,
 `active_support/testing/assertions.rb`, does not define those names, so each
 carries `@noRailsEquivalent PERMANENT`. A new one is not a new decision. Ruled
 by the operator on 2026-08-14 and reaffirmed on 2026-12-01.
+
+## A sync reader peeks at an async memo (`EncryptedConfiguration#options`)
+
+`EncryptedConfiguration#options` is `@options ||= deep_transform(config)`
+(`vendor/rails/v8.0.5.2/activesupport/lib/active_support/encrypted_configuration.rb:112-114`),
+and `config` reads and decrypts the file (`:85-87`). In trails that read is
+async (`EncryptedFile#read`), so `config()` is async, while `options` stays the
+sync target of `delegate_missing_to`, as Rails' sync credential readers
+(`secret_key_base`, the Active Record encryption keys) require. So `options`
+reads the `@config` memo `this._config` that the boot step's awaited
+`credentials.config()` fills (`packages/trailties/lib/application.ts`), and
+answers `nil` before that. The call-args naming class `awaited-memo-peek`
+(`AWAITED_MEMO_PEEKS` in `packages/parity/lib/api-compare/naming-taxonomy.ts`)
+admits this one site, which carries `@missingRailsName config — PERMANENT`.
+Ruled by the operator on 2026-12-07 (trails#11230).

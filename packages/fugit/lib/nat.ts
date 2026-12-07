@@ -1,6 +1,7 @@
 import { Raabro, type Input, type ModuleMethods, type Tree } from "@blazetrails/raabro";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { deleteAt, flatten, rbFArray, sort, uniq } from "@blazetrails/ruby-compat/array";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { classModule, include } from "@blazetrails/ruby-compat/include";
@@ -339,15 +340,7 @@ export class Parser {
   }
 
   simpleH(this: ModuleMethods, i: Input): Tree {
-    return this.rex(
-      ":simple_h",
-      i,
-      new RegExp(
-        Array.from({ length: 25 }, (_, k) => k)
-          .reverse()
-          .join("|"),
-      ),
-    );
+    return this.rex(":simple_h", i, new RegExp(new Range(0, 24).toA().reverse().join("|")));
   }
   simpleHour(this: ModuleMethods, i: Input): Tree {
     return this.seq(":simple_hour", i, ":simpleH", ":ampm", "?");

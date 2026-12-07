@@ -410,7 +410,7 @@ export class Group {
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
 
     let toParse = args;
-    if (!klass["strictArgsPosition?"](config)) toParse = toParse.concat(opts.remaining());
+    if (!klass.isStrictArgsPosition(config)) toParse = toParse.concat(opts.remaining());
 
     const thorArgs = new Arguments(klass.arguments());
     for (const [k, v] of Object.entries(thorArgs.parse(toParse))) rbFSend(this, `${k}=`, v);

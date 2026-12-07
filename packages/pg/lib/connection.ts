@@ -73,9 +73,9 @@ export class Connection {
   parameterStatuses: Record<string, string> = {};
   sversion = 0;
   noticeReceiver: ((result: Result) => void) | null = null;
-  _nonblocking = false;
-  _encoderForPutCopyData: Coder | null = null;
-  _decoderForGetCopyData: Coder | null = null;
+  private _nonblocking = false;
+  private _encoderForPutCopyData: Coder | null = null;
+  private _decoderForGetCopyData: Coder | null = null;
   /** @internal */
   _flushData = false;
   /** @internal */
@@ -89,17 +89,32 @@ export class Connection {
   /** @internal */
   _copyDone = false;
   /** @internal */
-  _errorMessage = "";
-  /** @internal */
-  _pollStatus: number = PG.PGRES_POLLING_OK;
-  /** @internal */
-  _connecting: Promise<void> | null = null;
-  /** @internal */
-  _connectError: unknown = null;
-  /** @internal */
-  _whichhost = 0;
-  /** @internal */
-  _ioptsForReset: Record<string, unknown> | null = null;
+  private _errorMessage = "";
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _pollStatus: number = PG.PGRES_POLLING_OK;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _connecting: Promise<void> | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _connectError: unknown = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _whichhost = 0;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];
   declare asyncSetnonblocking: Connection["setnonblocking"];

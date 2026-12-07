@@ -270,6 +270,7 @@ export class NodeSet implements Iterable<Node> {
     return this._list.map(fn);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   [Symbol.iterator](): Iterator<Node> {
     return this._list[Symbol.iterator]();
   }
