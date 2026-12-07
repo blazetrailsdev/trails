@@ -178,6 +178,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     if (extensions.length > 0) extend(this, ...extensions);
   }
 
+  /** @internal */
   override async execQueries(): Promise<T[]> {
     return this.loadTarget();
   }
