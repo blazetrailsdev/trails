@@ -253,7 +253,7 @@ describe("OpenSSL::X509::Store", () => {
     ca.sign(rootKey, "sha256");
     const end = generateCert("/CN=End", leafKey, 14, ca);
     end.sign(rootKey, "sha256");
-    const s = store([ca], [issueCrl([], ca, rootKey)]);
+    const s = store([ca], [issueCrl([], ca, rootKey, new Date(Date.now() - 60 * 1000))]);
     expect(s.verify(end)).toBe(false);
     expect(s.errorString).toBe("key usage does not include CRL signing");
   });
@@ -267,7 +267,8 @@ describe("OpenSSL::X509::Store", () => {
     end.sign(rootKey, "sha256");
     const s = new X509.Store().addCert(ca);
     expect(s.verify(end)).toBe(false);
-    expect(s.error).toBe(X509.V_ERR_UNSUPPORTED_CONSTRAINT_TYPE);
+    expect(s.error).toBe(51);
+    expect(s.errorString).toBe("unsupported name constraint type");
     const cdp = generateCert("/CN=CDP", leafKey, 18, root);
     cdp.addExtension(new X509.Extension("crlDistributionPoints", new Uint8Array([0x30, 0]), true));
     cdp.sign(rootKey, "sha256");

@@ -99,7 +99,7 @@ const X509_VERIFY_RESULTS = {
   V_ERR_PATH_LENGTH_EXCEEDED: 25,
   V_ERR_KEYUSAGE_NO_CERTSIGN: 32,
   V_ERR_KEYUSAGE_NO_CRL_SIGN: 35,
-  V_ERR_UNSUPPORTED_CONSTRAINT_TYPE: 49,
+  V_ERR_UNSUPPORTED_CONSTRAINT_TYPE: 51,
   V_ERR_UNHANDLED_CRITICAL_EXTENSION: 34,
   V_ERR_CERT_UNTRUSTED: 27,
   V_ERR_CERT_REJECTED: 28,
@@ -139,7 +139,7 @@ const X509_VERIFY_CERT_ERROR_STRINGS: Record<number, string> = {
   32: "key usage does not include certificate signing",
   34: "unhandled critical extension",
   35: "key usage does not include CRL signing",
-  49: "unsupported or invalid name constraint syntax",
+  51: "unsupported name constraint type",
 };
 
 const HANDLED_CRITICAL_EXTENSIONS = [
@@ -346,7 +346,7 @@ export class StoreContext {
         !this.chain!.includes(c) &&
         c !== x &&
         _nameEq(c.subject, x.issuer) &&
-        c.publicKey instanceof EC === ecdsa,
+        c.publicKey instanceof (ecdsa ? EC : RSA),
     );
     return (
       issuers.find(
@@ -425,15 +425,15 @@ export class StoreContext {
     if (crl === undefined)
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_UNABLE_TO_GET_CRL);
     this.currentCrl = crl;
+    const issuer = chain[depth + 1] ?? x;
+    if (_hasKeyUsage(issuer, "cRLSign") === false) {
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CRL_SIGN);
+    }
     if (crl.lastUpdate !== null && crl.lastUpdate > now) {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_NOT_YET_VALID);
     }
     if (crl.nextUpdate !== null && crl.nextUpdate < now) {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
-    }
-    const issuer = chain[depth + 1] ?? x;
-    if (_hasKeyUsage(issuer, "cRLSign") === false) {
-      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CRL_SIGN);
     }
     if (!crl.verify(issuer.publicKey!)) {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
