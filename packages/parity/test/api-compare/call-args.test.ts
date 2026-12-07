@@ -1042,6 +1042,11 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
     });
   });
 
+  it("matches an ivar interval scaled by the row's unit factor", () => {
+    const ivar = site("sleep", ["id:@interval"]);
+    expect(compareCallArgs(ivar, timer("id:interval*num:1000")).verdict).toBe("match");
+  });
+
   it("fails an interval over a different operand", () => {
     const result = compareCallArgs(sleep, timer("num:0.1*id:retries*num:1000"));
     expect(result.verdict).toBe("mismatch");

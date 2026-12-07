@@ -1498,7 +1498,7 @@ function quantityOf(site: CallSite, index: number, conventions: Conventions): Qu
     if (factor.startsWith("num:"))
       quantity.coefficient *= Number(factor.slice(4).replace(/_/g, ""));
     else if (factor.startsWith("id:"))
-      quantity.refs.push(normalizeRef(factor.slice(3), conventions));
+      quantity.refs.push(normalizeRef(factor.slice(3), conventions).replace(/^@/, ""));
     else return undefined;
   }
   if (!Number.isFinite(quantity.coefficient)) return undefined;

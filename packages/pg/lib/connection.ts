@@ -90,15 +90,30 @@ export class Connection {
   _copyDone = false;
   /** @internal */
   private _errorMessage = "";
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _pollStatus: number = PG.PGRES_POLLING_OK;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _connecting: Promise<void> | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _connectError: unknown = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _whichhost = 0;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];

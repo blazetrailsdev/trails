@@ -77,12 +77,30 @@ describe("classifyPair", () => {
   // `migrate(this._direction)`; attribute_methods.rb:47 `include
   // @generated_attribute_methods` vs attribute-methods.ts:285
   // `include(this, this._generatedAttributeMethods)`.
-  it("names a Ruby ivar the TS side spells with a leading underscore", () => {
+  it("reads a Ruby ivar's _ spelling as the conventions rename and a method's as debt", () => {
+    expect(classifyPair("@direction", "_direction")).toBe("conventions-rename");
     expect(classifyPair("direction", "_direction")).toBe("ivar-underscore");
     expect(classifyPair("generated_attribute_methods", "_generatedAttributeMethods")).toBe(
       "ivar-underscore",
     );
     expect(classifyPair("direction", "_dir")).toBe("burndown");
+  });
+
+  // encrypted_configuration.rb:113 `deep_transform(config)` vs
+  // encrypted-configuration.ts `deepTransform(this._config)`.
+  it("reads a ratified awaited-memo peek as permanent only at its cited site", () => {
+    expect(
+      classifyPair(
+        "config",
+        "_config",
+        undefined,
+        undefined,
+        "activesupport encrypted-configuration.ts",
+      ),
+    ).toBe("awaited-memo-peek");
+    expect(classifyPair("config", "_config", undefined, undefined, "activesupport other.ts")).toBe(
+      "ivar-underscore",
+    );
   });
 
   // attribute.rb:56 `type.changed_in_place?(@value_for_database, value)` vs
@@ -196,7 +214,6 @@ describe("the taxonomy itself", () => {
       "js-reserved-word",
       "no-js-equivalent",
       "conventions-rename",
-      "ivar-underscore",
       "ivar-method-collision",
       "module-mixin-call",
       "block-idiom",
@@ -204,6 +221,7 @@ describe("the taxonomy itself", () => {
       "implicit-to-s",
       "encoding-tag",
       "awaited-load",
+      "awaited-memo-peek",
     ]);
   });
 

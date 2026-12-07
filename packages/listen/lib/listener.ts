@@ -57,7 +57,10 @@ const ACTIONS: Record<Event["type"], Action> = {
 };
 
 export class Listener {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _dirs: string[];
   /** @internal */
   _options: ListenerOptions;
@@ -65,17 +68,35 @@ export class Listener {
   _block: ListenerBlock | null;
   /** @internal */
   _state: State = "initializing";
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _subscriptions: AsyncSubscription[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _changes: [Action, string, string][] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _onlyPatterns: RegExp[] | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _ignorePatterns: RegExp[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _prevSilencerOptions: ListenerOptions = {};
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _timer: ReturnType<typeof setTimeout> | null = null;
 
   /** @missingRailsCall new — PERMANENT */
@@ -184,14 +205,20 @@ export class Listener {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private async _stopBackend(): Promise<void> {
     const subscriptions = this._subscriptions;
     this._subscriptions = [];
     await Promise.all(subscriptions.map((s) => s.unsubscribe()));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _queueChanges(root: string, events: Event[]): void {
     if (this._state === "stopped") return;
     for (const event of events) {
@@ -207,7 +234,10 @@ export class Listener {
     if (this._state === "processingEvents") this._scheduleProcessChanges();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _safeRelativeFromCwd(dir: string): string {
     try {
       return new Pathname(dir).relativePathFrom(new Pathname(Dir.pwd())).toString();
@@ -217,7 +247,10 @@ export class Listener {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _scheduleProcessChanges(): void {
     if (this._timer != null || this._changes.length === 0) return;
     const latency = this._options.waitForDelay ?? WAIT_FOR_DELAY;
@@ -237,7 +270,10 @@ export class Listener {
     }, latency * 1000);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private async _processChanges(): Promise<void> {
     const changes = this._changes;
     this._changes = [];
@@ -251,7 +287,10 @@ export class Listener {
     await this._block(...result);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private async _squashChanges(
     changes: [Action, string, string][],
   ): Promise<Record<Action, string[]>> {
@@ -271,13 +310,19 @@ export class Listener {
     return squashed;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _logicalActionFor(path: string, actions: Action[]): Action | null {
     const modified = actions.find((x) => x === "modified") ?? null;
     return this._calculateAddRemoveDifference(actions, path, modified);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _calculateAddRemoveDifference(
     actions: Action[],
     _path: string,
@@ -300,19 +345,28 @@ export class Listener {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _isSilenced(path: string, type: "dir" | "file"): boolean {
     return (
       this._isIgnore(path) || (this._onlyPatterns != null && type === "file" && !this._isOnly(path))
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _isIgnore(path: string): boolean {
     return this._ignorePatterns.some((pattern) => path.search(pattern) !== -1);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
   private _isOnly(path: string): boolean {
     return (this._onlyPatterns ?? []).some((pattern) => path.search(pattern) !== -1);
   }

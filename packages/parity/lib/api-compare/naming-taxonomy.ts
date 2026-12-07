@@ -38,6 +38,7 @@ export type NamingClass =
   | "implicit-to-s"
   | "encoding-tag"
   | "awaited-load"
+  | "awaited-memo-peek"
   | "burndown";
 
 export interface NamingClassInfo {
@@ -73,11 +74,11 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
   },
   {
     name: "ivar-underscore",
-    permanent: true,
+    permanent: false,
     reason:
-      "Ruby reads an ivar bare (`@direction` at migration.rb:1422) where trails spells the same " +
-      "ivar `this._direction`; the leading underscore is the settled repo-wide spelling for a " +
-      "Ruby ivar, so the two sides already match.",
+      "Ruby calls a method or reads a local `foo` where trails reads `this._foo`. A Ruby ivar " +
+      "keeps its `@` and pairs with its `_` spelling before reaching here, so a non-ivar's `_` " +
+      'spelling is debt (CLAUDE.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
   },
   {
     name: "ivar-method-collision",
@@ -164,6 +165,16 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "Marshal.load f.read }` (mail/multibyte/unicode.rb:356) reads the bytes " +
       '`Mail.loadPath["mail/multibyte/unicode_tables"]` seated. Scoped to the cited seats ' +
       "(AWAITED_LOAD_SEATS).",
+  },
+  {
+    name: "awaited-memo-peek",
+    permanent: true,
+    reason:
+      "A sync Rails reader calls a memoizing method whose load is async in trails, so the reader " +
+      "peeks at the memo the awaited method fills: `@options ||= deep_transform(config)` " +
+      "(activesupport/encrypted_configuration.rb:112-114) reads `this._config`, since `options` " +
+      "is the sync target of `delegate_missing_to`. Ratified by the operator on 2026-12-07 " +
+      "(trails#11230). Scoped to the cited sites (AWAITED_MEMO_PEEKS).",
   },
   {
     name: "module-mixin-receiver",
@@ -261,6 +272,16 @@ export const DURATION_TO_F_RUBY_REFS = new Set([
  *
  *   - `read` — `f.read` in `UnicodeDatabase#load`, mail/multibyte/unicode.rb:356
  */
+/**
+ * Sync readers ratified to peek at an async method's memo, keyed by
+ * `<ruby>/<ts>` and valued by the `<package> <tsFile>` sites.
+ *
+ *   - `config` — `EncryptedConfiguration#options`, activesupport/encrypted_configuration.rb:113
+ */
+export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["config/_config", new Set(["activesupport encrypted-configuration.ts"])],
+]);
+
 export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
 
 /**
@@ -473,11 +494,10 @@ function isThisTypedFunction(
  *   unconvergeable for the stronger reason, so the reserved arm precedes it.
  * - {@link NO_JS_EQUIVALENT} is read with `Object.hasOwn`: a Ruby name like
  *   `constructor` would otherwise pick a value off `Object.prototype`.
- * - The ivar arm runs before the conventions arm and only on a bare Ruby name:
- *   the recorder strips the `@`, so `@direction` reaches here as `direction`,
- *   which the conventions table would camelCase without the underscore. A row
- *   that DID keep its `@` is the conventions table's own rename, so it falls
- *   through to that arm.
+ * - The ivar-underscore arm runs only on a bare Ruby name, a method call or a
+ *   local, whose `_` spelling is debt. A Ruby ivar keeps its `@` (call-args.ts
+ *   records `@direction`), and its `_direction` spelling is the conventions
+ *   table's own rename, so it falls through to that arm.
  * - `toS`/`toString` on the TS side alone is Ruby's implicit `to_s` made
  *   explicit, so that arm runs right after {@link NO_JS_EQUIVALENT} — which
  *   already answers `inspect` → `toString` for the stronger reason.
@@ -533,6 +553,9 @@ export function classifyPair(
   if (Object.hasOwn(AWAITED_LOAD_SEATS, rubyRef) && AWAITED_LOAD_SEATS[rubyRef] === tsRef) {
     return "awaited-load";
   }
+  if (site !== undefined && AWAITED_MEMO_PEEKS.get(`${rubyRef}/${tsRef}`)?.has(site)) {
+    return "awaited-memo-peek";
+  }
   if (
     tsRef === "toS" ||
     tsRef === "toString" ||
@@ -582,9 +605,10 @@ export function classifyPair(
  *
  * The check is receiver-blind: it cannot see whether a `flatten` / `dup` /
  * `merge!` receiver is the Array or plain object CLAUDE.md's native tables
- * require. The `_` ivar spelling is not read here: a bare Ruby name is a method
- * call or a local, and only call-args.ts, which keeps an ivar's `@`, may pair
- * `@foo` with `_foo`. Adopted on the operator's request (trails#11208).
+ * require. A `_` spelling is equal only for a Ruby ivar, passed with its `@`
+ * (`@options` / `_options`); a bare `options` is a method call or a local, and
+ * its `_options` spelling is debt. Adopted on the operator's request
+ * (trails#11208).
  */
 export function isEquivalentSpelling(
   rubyRef: string,
