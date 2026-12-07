@@ -653,6 +653,10 @@ export class TimeWithZone {
     return null;
   }
 
+  isBetween(min: unknown, max: unknown): boolean {
+    return this.utc().isBetween(min, max);
+  }
+
   eql(other: unknown): boolean {
     if (other instanceof TimeWithZone) {
       return this._zoned.epochNanoseconds === other._zoned.epochNanoseconds;
@@ -672,10 +676,6 @@ export class TimeWithZone {
 
   hash(): number {
     return rbHash(this.utc());
-  }
-
-  isBetween(min: unknown, max: unknown): boolean {
-    return this.utc().isBetween(min, max);
   }
 
   isPast(): boolean {
