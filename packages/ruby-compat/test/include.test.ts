@@ -3189,4 +3189,40 @@ describe("prepend() into a reopenable class module", () => {
     });
     expect(new V().w).toBe("own");
   });
+
+  it("writes a redefined accessor through to an includer", () => {
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "helper";
+      }
+      set t(_value: string) {}
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "prepended";
+      }
+      set t(_value: string) {}
+    }
+    prepend(H, O);
+    expect((new V() as unknown as { t: string }).t).toBe("prepended");
+  });
+
+  it("writes an accessor redefined with define_method through to an includer", () => {
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return "helper";
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    rbModDefineMethod(H, "t", { get: () => "redefined" });
+    expect((new V() as unknown as { t: string }).t).toBe("redefined");
+  });
 });

@@ -414,6 +414,7 @@ export function _writeThroughIncluders(
       const ownHalf = own?.[half] as unknown;
       return (
         present(half) &&
+        ownHalf !== previous?.[half] &&
         (!writeThroughCopies.has(ownHalf as object) || includedNearer(proto, { [half]: ownHalf }))
       );
     };
