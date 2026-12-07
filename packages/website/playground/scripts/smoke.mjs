@@ -310,6 +310,26 @@ try {
   await see("h1", "Edited posts");
   console.log("a syntax error names its file and line over the preview, and fixing it recovers");
 
+  const typed = async (text) => {
+    await type("");
+    await page.evaluate(() => globalThis.playgroundEditor.focus());
+    await page.waitForTimeout(1000);
+    await page.keyboard.type(text, { delay: 5 });
+    return source();
+  };
+  const braces = await typed("export function f() {\nreturn 1;\n}\n");
+  if (braces !== "export function f() {\n  return 1;\n}\n")
+    throw new Error(`typing a block left ${JSON.stringify(braces)}`);
+  await type(model);
+  await page.locator('#tree .file[title="/app/views/posts/index.html.tse"]').click();
+  const indexView = await source();
+  const tags = await typed("<header>\n<%= 1 %>\n</header>\n<% if (true) { %>\n<p>a</p>\n<% } %>\n");
+  if (tags !== "<header>\n  <%= 1 %>\n</header>\n<% if (true) { %>\n  <p>a</p>\n<% } %>\n")
+    throw new Error(`typing a view left ${JSON.stringify(tags)}`);
+  await type(indexView);
+  await page.locator("#tree .file", { hasText: "post.ts" }).first().click();
+  console.log("typed braces and view tags stay balanced and indent alike");
+
   await type(model.replace("export class Post", 'const typo: number = "x";\nexport class Post'));
   await page
     .locator("#problems button.warning", { hasText: "Line 4: Type 'string' is not assignable" })
