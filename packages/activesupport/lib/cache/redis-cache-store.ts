@@ -263,7 +263,11 @@ export class RedisCacheStore extends Store implements CacheStore {
     return await _then(this.redis, (c) => c.info());
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm try — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   private async pipelineEntries<T>(
     entries: [Buffer, T][],
     block: (pipe: ChainableCommander, entries: [Buffer, T][]) => void | Promise<void>,

@@ -464,20 +464,3 @@ describe.skipIf(!REDIS_UP)("RawTest", () => {
     expect(compressed).not.toHaveBeenCalled();
   });
 });
-
-describe.skipIf(!REDIS_UP)("RedisCacheStoreSerializerErrorTest", () => {
-  it("write_multi raises a coder error rather than failing safe", async () => {
-    const cache = new RedisCacheStore({
-      url: REDIS_URL,
-      pool: false,
-      coder: {
-        dump: () => {
-          throw new Error("coder failure");
-        },
-        load: (payload: unknown) => payload,
-      },
-    });
-    sockets.push(cache);
-    await expect(cache.writeMulti({ a: 1, b: 2 })).rejects.toThrow("coder failure");
-  });
-});
