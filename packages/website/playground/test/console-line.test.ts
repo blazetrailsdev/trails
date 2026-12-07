@@ -50,6 +50,15 @@ describe("consoleLine", () => {
     await expect(run("boom")).rejects.toThrow(ReferenceError);
   });
 
+  it("runs lines that end without semicolons", async () => {
+    expect(await console()("Math.abs(1)\nconst x = 2\nx")).toBe(2);
+    expect(await console()("let f = () => 2\nf()\nconst y = 3\ny")).toBe(3);
+  });
+
+  it("hoists a function declaration above its first call", async () => {
+    expect(await console()("f(); function f() { return 1 }\nf()")).toBe(1);
+  });
+
   it("keeps a top-level return", async () => {
     expect(await console()("const a = 4; return a * 2")).toBe(8);
   });

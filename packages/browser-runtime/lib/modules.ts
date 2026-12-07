@@ -95,6 +95,7 @@ export function consoleLine(code: string): string {
     body = `return (\n${code}\n);`;
   } else {
     const edits: Array<{ start: number; end: number; text: string }> = [];
+    const hoisted: string[] = [];
     for (const statement of statements) {
       const at = { start: statement.getStart(file), end: statement.end };
       if (ts.isVariableStatement(statement)) {
@@ -103,13 +104,14 @@ export function consoleLine(code: string): string {
           const value = declaration.initializer?.getText(file) ?? "undefined";
           return `(${declaration.name.getText(file)} = ${value})`;
         });
-        edits.push({ ...at, text: `${assignments.join(", ")};` });
-      } else if (
-        (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
-        statement.name
-      ) {
+        edits.push({ ...at, text: `;${assignments.join(", ")};` });
+      } else if (ts.isFunctionDeclaration(statement) && statement.name) {
         names.push(statement.name.text);
-        edits.push({ ...at, text: `${statement.name.text} = (${statement.getText(file)});` });
+        hoisted.push(`;${statement.name.text} = (${statement.getText(file)});`);
+        edits.push({ ...at, text: "" });
+      } else if (ts.isClassDeclaration(statement) && statement.name) {
+        names.push(statement.name.text);
+        edits.push({ ...at, text: `;${statement.name.text} = (${statement.getText(file)});` });
       }
     }
     const last = statements.at(-1);
@@ -117,13 +119,14 @@ export function consoleLine(code: string): string {
       edits.push({
         start: last.getStart(file),
         end: last.end,
-        text: `return (${last.expression.getText(file)});`,
+        text: `;return (${last.expression.getText(file)});`,
       });
     }
     body = code;
     for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
       body = `${body.slice(0, edit.start)}${edit.text}${body.slice(edit.end)}`;
     }
+    body = `${hoisted.join("\n")}\n${body}`;
   }
   const declared = JSON.stringify([...new Set(names)]);
   return asyncCall(`{
