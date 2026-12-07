@@ -18,47 +18,42 @@ export type BrowserClass = { new (array: Base): Base; isExtend(agent: Base): unk
 
 import { Browsers as BrowsersSeat } from "./namespaces.js";
 
-export const Browsers = Object.defineProperties(
-  BrowsersSeat,
-  Object.getOwnPropertyDescriptors({
-    Security: Object.freeze({
-      N: "none",
-      U: "strong",
-      I: "weak",
-    }),
+function all(): readonly BrowserClass[] {
+  return Browsers.ALL;
+}
 
-    ALL: Object.freeze([
-      Edge,
-      InternetExplorer,
-      Opera,
-      WechatBrowser,
-      Vivaldi,
-      Chrome,
-      ITunes,
-      PlayStation,
-      PodcastAddict,
-      Webkit,
-      Gecko,
-      WindowsMediaPlayer,
-      AppleCoreMedia,
-      Libavformat,
-    ]),
+function extend(array: Base): Base {
+  for (const extension of Browsers.all()) {
+    const r = extension.isExtend(array);
+    if (r != null && r !== false) return new extension(array);
+  }
+  return array;
+}
 
-    all(): readonly BrowserClass[] {
-      return Browsers.ALL;
-    },
-
-    extend(array: Base): Base {
-      for (const extension of Browsers.all()) {
-        const r = extension.isExtend(array);
-        if (r != null && r !== false) return new extension(array);
-      }
-      return array;
-    },
+export const Browsers = Object.assign(BrowsersSeat, {
+  Security: Object.freeze({
+    N: "none",
+    U: "strong",
+    I: "weak",
   }),
-) as typeof BrowsersSeat & {
-  Security: Readonly<Record<string, string>>;
-  readonly ALL: readonly BrowserClass[];
-  all(): readonly BrowserClass[];
-  extend(array: Base): Base;
-};
+
+  ALL: Object.freeze([
+    Edge,
+    InternetExplorer,
+    Opera,
+    WechatBrowser,
+    Vivaldi,
+    Chrome,
+    ITunes,
+    PlayStation,
+    PodcastAddict,
+    Webkit,
+    Gecko,
+    WindowsMediaPlayer,
+    AppleCoreMedia,
+    Libavformat,
+  ]),
+
+  all,
+  extend,
+});

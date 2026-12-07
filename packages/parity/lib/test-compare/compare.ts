@@ -766,6 +766,7 @@ interface TsTestInfo {
   desc: string; // normalized description
   title: string; // describe path and name as written, " > "-joined (--extra)
   dynamic: boolean; // name recovered from a template literal — matches only on its collapsed form
+  shared: boolean; // emitted once by a shared helper — credits every Ruby `it_behaves_like` copy
   pending: boolean;
   permanent?: boolean;
   gate?: TestGate; // adapter/feature gate emitted by the TS extractor
@@ -1001,6 +1002,7 @@ export function main(
           desc: nd,
           title: [...tc.ancestors, tc.description].join(" > "),
           dynamic: !!tc.dynamic,
+          shared: !!tc.shared,
           pending: !!tc.pending,
           ...(tc.permanent ? { permanent: true } : {}),
           gate: tc.gate,
@@ -1364,6 +1366,33 @@ export function main(
         recordAssertion(tc, first);
         recordKind(tc, first);
         recordValue(tc, first);
+      }
+
+      for (let ri = 0; ri < file.testCases.length; ri++) {
+        if (matchedRuby.has(ri)) continue;
+        const tc = file.testCases[ri];
+        if (!tc.shared) continue;
+        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        const nd = normalizeErb(tc.description);
+        const idx = tsTests.findIndex((t) => t.shared && t.desc === nd);
+        if (idx < 0) continue;
+        consumedTs.add(idx);
+        matchedRuby.add(ri);
+        matched++;
+        totalMatched++;
+        totalRuby++;
+        if (tsTests[idx].pending) {
+          matchedSkipped++;
+          totalMatchedSkipped++;
+          if (tsTests[idx].permanent) {
+            matchedPermanent++;
+            totalMatchedPermanent++;
+          }
+        }
+        recordGate(tc, tsTests[idx]);
+        recordAssertion(tc, tsTests[idx]);
+        recordKind(tc, tsTests[idx]);
+        recordValue(tc, tsTests[idx]);
       }
 
       // Pass 2: Description-only matches on remaining Ruby tests.

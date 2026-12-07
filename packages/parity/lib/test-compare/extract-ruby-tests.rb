@@ -687,6 +687,7 @@ class TestExtractor
         ancestors: @describe_stack.dup,
         file: @current_file,
         line: line,
+        shared: true,
       )
     end
   end

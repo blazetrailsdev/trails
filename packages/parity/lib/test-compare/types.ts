@@ -108,6 +108,14 @@ export interface TestCaseInfo {
    */
   dynamic?: boolean;
   /**
+   * A shared example's case. Ruby: re-parented under an `it_behaves_like`
+   * call site (`materialize_shared_example`). TS: emitted once, with no
+   * ancestors, by a top-level helper replayed after the walk
+   * (`testRegisteringHelpers`). One TS case of this kind stands for every
+   * call site, so parity:test credits each Ruby copy against it.
+   */
+  shared?: boolean;
+  /**
    * `ancestors` then `description`, each `#{...}` the extractor could not
    * expand standing as `<expr>` where those two record it dropped
    * (`context("with #{ctx}")` → `"with <expr>"`). Present only when a segment

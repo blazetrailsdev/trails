@@ -953,3 +953,54 @@ describe("main with a bump-ledgered test", () => {
     expect(exitCode).toBe(1);
   });
 });
+
+describe("main shared example credit", () => {
+  it("credits each it_behaves_like copy against the one shared TS case", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "compare-"));
+    const pkg = "useragent";
+    const src = PKG_SRC_DIRS[pkg];
+    const rubyFile = "browsers/libavformat_user_agent_spec.rb";
+    const rubyCase = (describe: string) => ({
+      ancestors: [describe],
+      description: "should return '' as its version",
+      shared: true,
+    });
+    const ruby = {
+      source: "ruby",
+      generatedAt: "",
+      packages: {
+        [pkg]: { files: [{ file: rubyFile, testCases: [rubyCase("A"), rubyCase("B")] }] },
+      },
+    };
+    const ts = {
+      source: "typescript",
+      generatedAt: "",
+      packages: {
+        [pkg]: {
+          files: [
+            {
+              file: `${src}${rubyToConventionTs(rubyFile, pkg)}`,
+              testCases: [
+                {
+                  ancestors: [],
+                  description: "should return '<expr>' as its version",
+                  dynamic: true,
+                  shared: true,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
+    await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify(ts));
+    main(["--package", pkg, "--json"], dir);
+    const { results } = JSON.parse(
+      await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
+    ) as { results: { files: ConventionFileResult[] }[] };
+    const f = results[0].files.find((r) => r.rubyFile === rubyFile)!;
+    expect([f.matched, f.wrongDescribe, f.missing, f.extra]).toEqual([2, 0, 0, 0]);
+    await fs.rm(dir, { recursive: true });
+  });
+});

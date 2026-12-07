@@ -658,6 +658,7 @@ export function extractTestsFromSource(
   // is recorded once — the Ruby extractor records one row per `test` call
   // site it cannot expand (extract-ruby-tests.rb `process_test_macro_loop`).
   const dynamicSites = new Set<ts.CallExpression>();
+  let replayingShared = false;
 
   function activeGate(): TestGate | undefined {
     let g: TestGate | undefined;
@@ -699,6 +700,7 @@ export function extractTestsFromSource(
       pending,
       ...(pending && underPermanentSkip(sourceFile, node) ? { permanent: true } : {}),
       ...(dynamic ? { dynamic: true } : {}),
+      ...(replayingShared && currentAncestors.length === 0 ? { shared: true } : {}),
       ...(finalGate ? { gate: finalGate } : {}),
     });
   }
@@ -971,8 +973,14 @@ export function extractTestsFromSource(
     }
     const gate = agreedGate(callSiteGates.get(name));
     if (gate) gateStack.push(gate);
-    visit(body);
-    if (gate) gateStack.pop();
+    const prev: boolean = replayingShared;
+    replayingShared = true;
+    try {
+      visit(body);
+    } finally {
+      replayingShared = prev;
+      if (gate) gateStack.pop();
+    }
   }
   fileInfo.testCount = fileInfo.testCases.length;
   return fileInfo;
