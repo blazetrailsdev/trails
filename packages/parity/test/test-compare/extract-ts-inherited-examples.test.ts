@@ -54,4 +54,26 @@ describe("an example function called from a suite and a suite nested in it", () 
       `),
     ).toEqual(["one"]);
   });
+
+  it("marks the examples it visits once as shared, so each it_behaves_like copy credits", () => {
+    const info = extractTestsFromSource(
+      `
+        function sharedHasVersionNumber(version: string | null): void {
+          it(\`should return '\${version}' as its version\`, () => {});
+        }
+        describe("A", () => {
+          sharedHasVersionNumber("1");
+          it("own", () => {});
+        });
+        describe("B", () => {
+          sharedHasVersionNumber(null);
+        });
+      `,
+      "packages/useragent/test/x.test.ts",
+    );
+    expect(info.testCases.map((tc) => [tc.path, !!tc.shared])).toEqual([
+      ["A > own", false],
+      ["should return '<expr>' as its version", true],
+    ]);
+  });
 });

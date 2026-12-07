@@ -1,6 +1,6 @@
 import { TimeZone } from "./values/time-zone.js";
 import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
-import { greaterThan, lessThan, Comparable } from "@blazetrails/ruby-compat/comparable";
+import { Comparable } from "@blazetrails/ruby-compat/comparable";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { basicObjRespondTo, rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
@@ -705,9 +705,13 @@ export class TimeWithZone {
     );
   }
 
-  isBefore = lessThan;
+  isBefore(other: unknown): boolean {
+    return this.lessThan(other);
+  }
 
-  isAfter = greaterThan;
+  isAfter(other: unknown): boolean {
+    return this.greaterThan(other);
+  }
 
   isPrevDay(): boolean {
     return this.isYesterday();
