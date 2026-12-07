@@ -1,8 +1,8 @@
-import "./<%= this.namespacedName().split("/").at(-1) %>/version.js";
+import "./<%= this.namespacedName().split("/").at(-1) %>/version.ts";
 <% if (this.isEngine()) { -%>
-import "./<%= this.namespacedName().split("/").at(-1) %>/engine.js";
+import "./<%= this.namespacedName().split("/").at(-1) %>/engine.ts";
 <% } else { -%>
-import "./<%= this.namespacedName().split("/").at(-1) %>/railtie.js";
+import "./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts";
 <% } -%>
 
 <%= this.wrapInModules("// Your code goes here...") %>
