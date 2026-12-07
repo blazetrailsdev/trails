@@ -1389,7 +1389,7 @@ export class Client {
     } else {
       const alive = await this.connection.ping().then(
         () => true,
-        () => false,
+        () => (this.connected = false),
       );
       if (alive || this.reconnect !== true) return alive;
       return await this.connect(...this.connectArgs).then(
@@ -1434,6 +1434,7 @@ export class Client {
     if (!(e instanceof globalThis.Error)) throw e;
     const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
+      this.connected = false;
       const error = new Mysql2Error.TimeoutError(
         `Timeout waiting for a response from the last query. (waited ${this.readTimeout} seconds)`,
       );
