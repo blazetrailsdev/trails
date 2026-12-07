@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { File } from "@blazetrails/ruby-compat";
 import "../../lib/index.js";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document } from "../../lib/xml/document.js";
 import { DTD } from "../../lib/xml/dtd.js";
 
 const XML_FILE = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
@@ -10,7 +10,7 @@ describe("TestDTD", () => {
   let dtd: DTD;
 
   beforeEach(() => {
-    const xml = XmlDocument.parse(File.read(XML_FILE));
+    const xml = Document.parse(File.read(XML_FILE));
     expect((dtd = xml.internalSubset!)).toBeTruthy();
   });
 
@@ -19,7 +19,7 @@ describe("TestDTD", () => {
   });
 
   it("external_id", () => {
-    const xml = XmlDocument.parse('<!DOCTYPE foo PUBLIC "bar" ""><foo />');
+    const xml = Document.parse('<!DOCTYPE foo PUBLIC "bar" ""><foo />');
     const dtd = xml.internalSubset;
     expect(dtd).toBeTruthy();
     expect(dtd!.externalId).toBe("bar");
@@ -83,7 +83,7 @@ describe("TestDTD", () => {
       ["HTML 5 legacy compatible", '<!DOCTYPE HTML SYSTEM "about:legacy-compat">', true, true],
     ];
     for (const [name, dtdStr, htmlP, html5P] of table) {
-      const doc = XmlDocument.parse(dtdStr);
+      const doc = Document.parse(dtdStr);
       const dtd = doc.internalSubset;
       expect(dtd, name).toBeInstanceOf(DTD);
       expect(dtd!.isHtmlDtd(), name).toBe(htmlP);

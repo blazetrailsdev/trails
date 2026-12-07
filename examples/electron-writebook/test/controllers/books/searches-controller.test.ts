@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { XmlNode as Node } from "@blazetrails/nokogiri";
+import type { Node } from "@blazetrails/nokogiri";
 import { ApplicationIntegrationTest, fixture, loadFixtures } from "../../test-helper.ts";
 import type { Book } from "../../../app/models/book.ts";
 import { Leaf } from "../../../app/models/leaf.ts";

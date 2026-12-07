@@ -38,7 +38,7 @@ export class Sanitizer {
   }
 
   /** @internal */
-  protected removeXpaths<T extends Nokogiri.XmlNode | Html5DocumentFragment>(
+  protected removeXpaths<T extends Nokogiri.Node | Html5DocumentFragment>(
     node: T,
     xpaths: unknown,
   ): T {

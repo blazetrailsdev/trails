@@ -1,8 +1,8 @@
 import { XML } from "../namespaces.js";
-import { XmlNode } from "./node.js";
+import { Node } from "./node.js";
 import { NodeSet } from "./node-set.js";
 
-export class EntityReference extends XmlNode {
+export class EntityReference extends Node {
   override get children(): NodeSet {
     return new NodeSet(this.document);
   }

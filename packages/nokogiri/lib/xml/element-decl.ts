@@ -1,8 +1,8 @@
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { XML } from "../namespaces.js";
-import { XmlNode } from "./node.js";
+import { Node } from "./node.js";
 
-export class ElementDecl extends XmlNode {
+export class ElementDecl extends Node {
   /** @internal */
   protected override inspectAttributes(): string[] {
     return ["toString"];

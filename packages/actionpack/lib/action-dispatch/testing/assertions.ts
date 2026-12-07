@@ -1,5 +1,5 @@
 import { Concern } from "@blazetrails/activesupport";
-import { XML, type Html5Document, type XmlDocument } from "@blazetrails/nokogiri";
+import { XML, type Html5Document, type Document } from "@blazetrails/nokogiri";
 import { Testing } from "@blazetrails/actionview/rails-dom-testing/testing";
 import { Assertions as DomTestingAssertions } from "@blazetrails/actionview/rails-dom-testing/assertions";
 import type * as DomAssertions from "@blazetrails/actionview/rails-dom-testing/assertions/dom-assertions";
@@ -11,11 +11,11 @@ import { RoutingAssertions } from "./assertions/routing.js";
 
 export interface HtmlDocumentHost {
   /** @internal */
-  _htmlDocument?: XmlDocument | Html5Document | null;
+  _htmlDocument?: Document | Html5Document | null;
   response: { mediaType: string | undefined; body: string };
 }
 
-export function htmlDocument(this: HtmlDocumentHost): XmlDocument | Html5Document {
+export function htmlDocument(this: HtmlDocumentHost): Document | Html5Document {
   return (this._htmlDocument ??= this.response.mediaType?.endsWith("xml")
     ? XML.Document.parse(this.response.body)
     : Testing.htmlDocument().parse(this.response.body));
@@ -38,8 +38,8 @@ export type Assertions = ResponseAssertions &
     assertDomEmail: OmitThisParameter<typeof SelectorAssertions.assertDomEmail>;
     assertSelectEmail: OmitThisParameter<typeof SelectorAssertions.assertSelectEmail>;
     /** @internal */
-    _htmlDocument?: XmlDocument | Html5Document | null;
-    readonly htmlDocument: XmlDocument | Html5Document;
+    _htmlDocument?: Document | Html5Document | null;
+    readonly htmlDocument: Document | Html5Document;
   };
 
 export const Assertions = {} as {
