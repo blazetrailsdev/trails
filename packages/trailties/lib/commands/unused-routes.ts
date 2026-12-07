@@ -58,11 +58,9 @@ export class RouteInfo {
    */
   private async viewPath(root: ViewPathRoot): Promise<string> {
     const path = getPath();
-    return path.join(
-      root.path,
-      dasherize(String(this.controllerName)),
-      dasherize(underscore(String(this.actionName))),
-    );
+    const controllerName = dasherize(String(this.controllerName));
+    const actionName = dasherize(underscore(String(this.actionName)));
+    return path.join(root.path, controllerName, actionName);
   }
 
   /** @internal */

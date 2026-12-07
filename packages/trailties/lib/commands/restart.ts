@@ -11,6 +11,7 @@ export class RestartCommand extends Base {
     klass.methodAdded("perform");
   }
 
+  /** @missingRailsName join — PERMANENT */
   perform(): void {
     FileUtils.mkdirP(applicationRoot()!.join("tmp").toString());
     FileUtils.touch(applicationRoot()!.join("tmp/restart.txt").toString());

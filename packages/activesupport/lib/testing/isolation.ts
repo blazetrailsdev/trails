@@ -1,5 +1,9 @@
 import { pack, unpack1 } from "@blazetrails/ruby-compat/array";
-import { excSetBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import {
+  excBacktrace,
+  excSetBacktrace,
+  rbFCaller,
+} from "@blazetrails/ruby-compat/backtrace-location";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { File } from "@blazetrails/ruby-compat/file";
 import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -45,7 +49,7 @@ function dump(test: Test): string | Uint8Array {
     return [
       e instanceof UnexpectedError ? "error" : e instanceof Skip ? "skip" : "assertion",
       error.message,
-      (error.stack ?? "").split("\n"),
+      excBacktrace(error) ?? [],
     ];
   });
   return Marshal.dump([test.assertions, failures]);
@@ -63,7 +67,7 @@ function load(test: Test, serialized: unknown): Test {
       return new UnexpectedError(ex);
     }
     const failure = kind === "skip" ? new Skip(message) : new Assertion(message);
-    failure.stack = backtrace.join("\n");
+    excSetBacktrace(failure, backtrace);
     return failure;
   });
   return result;
