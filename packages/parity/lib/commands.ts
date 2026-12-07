@@ -108,8 +108,6 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     heap: LINT_HEAP,
   },
   "parity:promises:tighten": { module: "promise-count.ts", args: ["--tighten"], heap: LINT_HEAP },
-  "parity:modules": { module: "module-count.ts" },
-  "parity:modules:tighten": { module: "module-count.ts", args: ["--tighten"] },
   "parity:ruby-compat:native": { module: "ruby-compat-native.ts" },
   "parity:ruby-compat:native-forms": { module: "ruby-compat-native-forms.ts" },
   "parity:import-cycles": { module: "import-cycles.ts" },

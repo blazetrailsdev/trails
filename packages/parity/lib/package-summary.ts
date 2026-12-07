@@ -44,7 +44,6 @@ import { packageRegisterDirs, readPackageMarks } from "./api-compare/baseline-js
 import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
-import { measure as measureModules, KINDS as MODULE_KINDS } from "./module-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
 
 export const description = "write the per-package summary trailmap's package pages read";
@@ -111,7 +110,6 @@ export interface PackageSummary {
     rubyCompatBaseline: number;
     extraSurfaceNovel: number | null;
     extraSurfaceTotal: number | null;
-    modules: Record<(typeof MODULE_KINDS)[number], number>;
     sends: number;
   };
   params: Ratio | null;
@@ -530,7 +528,6 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     mismatches: { package: string; rubyFile: string; rubyName: string }[];
   }>(path.join(apiDir, "output/param-name-mismatches.json"));
 
-  const moduleCounts = await measureModules(root);
   const sendCounts = await measureSends(packagesDir);
 
   const packages: PackageSummary[] = [];
@@ -599,11 +596,6 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
         rubyCompatBaseline: rowsOfKind(ownRows, "rubyCompat").length,
         extraSurfaceNovel: extra.length > 0 ? extra.reduce((n, [, m]) => n + m.novel, 0) : null,
         extraSurfaceTotal: extra.length > 0 ? extra.reduce((n, [, m]) => n + m.total, 0) : null,
-        modules:
-          moduleCounts[name] ??
-          (Object.fromEntries(
-            MODULE_KINDS.map((k) => [k, 0]),
-          ) as PackageSummary["marks"]["modules"]),
         sends: Object.entries(sendCounts)
           .filter(([f]) => f.split("/")[0] === name)
           .reduce((n, [, c]) => n + c, 0),
