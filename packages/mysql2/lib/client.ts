@@ -528,7 +528,7 @@ export class Client {
   private localInfile: boolean | undefined;
   private reconnect: boolean | undefined;
   /** @internal */
-  private closed = false;
+  private connected = false;
   private secureAuth: boolean | undefined;
   private enableCleartextPlugin: boolean | undefined;
   private defaultFile: string | undefined;
@@ -1014,7 +1014,7 @@ export class Client {
       })
       .catch((e: unknown) => this.raiseMysql2Error(e, config))) as NpmConnection;
     this.connection = connection;
-    this.closed = false;
+    this.connected = true;
     if (this.initCommand != null) {
       await connection.query(this.initCommand).catch((e: unknown) => this.raiseMysql2Error(e));
     }
@@ -1027,6 +1027,7 @@ export class Client {
       stream!.write = (chunk, cb) => {
         const timer = setTimeout(() => {
           const error = new globalThis.Error(CLIENT_ERRORS[CR_SERVER_LOST]);
+          this.connected = false;
           stream!.destroy?.(
             Object.assign(error, { code: "PROTOCOL_CONNECTION_LOST", fatal: true }),
           );
@@ -1367,7 +1368,7 @@ export class Client {
   }
 
   async close(): Promise<void> {
-    this.closed = true;
+    this.connected = false;
     this.reconnect = false;
     await this.connection.end();
   }
@@ -1404,7 +1405,7 @@ export class Client {
   }
 
   private requireConnected(): void {
-    if (this.closed && this.reconnect !== true) {
+    if (!this.connected && this.reconnect !== true) {
       throw new Mysql2Error("MySQL client is not connected");
     }
   }
@@ -1449,6 +1450,9 @@ export class Client {
       errorNumber = CR_SERVER_GONE_ERROR;
     }
     if (errorNumber === undefined) throw e;
+    if (errorNumber === CR_SERVER_GONE_ERROR || errorNumber === CR_SERVER_LOST) {
+      this.connected = false;
+    }
     const { hostname, address, port } = e as { hostname?: string; address?: string; port?: number };
     if (errorNumber === CR_CONN_HOST_ERROR && config?.socketPath != null && port === undefined) {
       errorNumber = CR_CONNECTION_ERROR;
