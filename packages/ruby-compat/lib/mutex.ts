@@ -182,6 +182,10 @@ export class Mutex {
       }
     };
 
-    return predecessor ? predecessor.then(locked) : locked();
+    if (!predecessor) return locked();
+    const adapter = getAsyncContext();
+    return Promise.resolve(adapter.blocking ? adapter.blocking(predecessor) : predecessor).then(
+      locked,
+    );
   }
 }

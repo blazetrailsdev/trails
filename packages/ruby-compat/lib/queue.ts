@@ -18,8 +18,8 @@ function queuePtr<T>(self: object): QueueData<T> {
   return QUEUE_DATA.get(self) as QueueData<T>;
 }
 
-function queueSleep(waitq: Array<() => void>, end: number | null): Promise<void> {
-  return new Promise<void>((resolve) => {
+function queueSleep(waitq: Array<() => void>, end: number | null): PromiseLike<void> {
+  const sleep = new Promise<void>((resolve) => {
     waitq.push(resolve);
     if (end != null) {
       setTimeout(() => {
@@ -29,6 +29,8 @@ function queueSleep(waitq: Array<() => void>, end: number | null): Promise<void>
       }, end - Date.now());
     }
   });
+  const adapter = getAsyncContext();
+  return adapter.blocking ? adapter.blocking(sleep) : sleep;
 }
 
 function wakeupOne(waitq: Array<() => void>): void {
@@ -65,9 +67,7 @@ function queueDoPop<T>(
     return (async () => {
       while (q.que.length === 0) {
         if (q.closed) return null;
-        const sleep = queueSleep(q.waitq, end);
-        const adapter = getAsyncContext();
-        await (adapter.blocking ? adapter.blocking(sleep) : sleep);
+        await queueSleep(q.waitq, end);
         if (!th.isAlive()) {
           if (q.que.length > 0) wakeupOne(q.waitq);
           await new Promise<never>(() => {});
@@ -248,7 +248,7 @@ export class SizedQueue<T = unknown> extends Queue<T> {
     const sq = queuePtr<T>(this);
 
     if (sq.que.length >= sq.max || sq.pushq.length > 0) {
-      return new Promise<this>((resolve, reject) => {
+      const pushed = new Promise<this>((resolve, reject) => {
         sq.pushq.push(() => {
           try {
             queueDoPush(this, sq, object);
@@ -258,6 +258,8 @@ export class SizedQueue<T = unknown> extends Queue<T> {
           }
         });
       });
+      const adapter = getAsyncContext();
+      return Promise.resolve(adapter.blocking ? adapter.blocking(pushed) : pushed);
     }
 
     queueDoPush(this, sq, object);

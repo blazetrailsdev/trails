@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { asyncContextAdapterConfig, getAsyncContext } from "../lib/async-context-adapter.js";
 import { Monitor, MonitorConditionVariable, newCond } from "../lib/monitor.js";
 import { Mutex } from "../lib/mutex.js";
-import { Queue } from "../lib/queue.js";
+import { Queue, SizedQueue } from "../lib/queue.js";
 import { Thread } from "../lib/thread.js";
 import { ThreadPoolExecutor } from "../lib/thread-pool-executor.js";
 
@@ -241,6 +241,36 @@ describe("fallback AsyncContextAdapter", () => {
         mutex.unlock();
       });
       await holder.join();
+    });
+
+    it("a turn synchronizes on a mutex that a queued child turn has its holder release", async () => {
+      const adapter = getAsyncContext();
+      const mutex = new Mutex();
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const holder = new Thread(() => mutex.synchronize(() => released));
+      await tick();
+      const result = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() => adapter.turn!(seat, async () => release()));
+        return await mutex.synchronize(() => "locked");
+      });
+      expect(result).toBe("locked");
+      await holder.join();
+    });
+
+    it("a turn pushes to a full sized queue that a queued child turn pops from", async () => {
+      const adapter = getAsyncContext();
+      const queue = new SizedQueue<string>(1);
+      await queue.push("first");
+      const popped = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        let value: unknown;
+        new Thread(() => adapter.turn!(seat, async () => (value = await queue.pop())));
+        await queue.push("second");
+        return value;
+      });
+      expect(popped).toBe("first");
     });
 
     it("a turn enters a monitor that a queued child turn has its holder exit", async () => {
