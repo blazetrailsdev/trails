@@ -6,7 +6,7 @@ import { XmlNode, nokoXmlNodeWrap } from "./node.js";
 
 export class DTD extends XmlNode {
   /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
-  // @ts-expect-error TS2416
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
     const hash: Record<string, AttributeDecl> = {};
