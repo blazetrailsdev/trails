@@ -272,6 +272,8 @@ export const DURATION_TO_F_RUBY_REFS = new Set([
  *
  *   - `read` — `f.read` in `UnicodeDatabase#load`, mail/multibyte/unicode.rb:356
  */
+export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
+
 /**
  * Sync readers ratified to peek at an async method's memo, keyed by
  * `<ruby>/<ts>` and valued by the `<package> <tsFile>` sites.
@@ -281,8 +283,6 @@ export const DURATION_TO_F_RUBY_REFS = new Set([
 export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["config/_config", new Set(["activesupport encrypted-configuration.ts"])],
 ]);
-
-export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
 
 /**
  * Ruby constructs whose TS spelling is the JS builtin doing the same work,
