@@ -170,10 +170,6 @@ export class Base extends Thor {
     return this._commandName!;
   }
 
-  /**
-   * @missingRailsName read — PERMANENT
-   * @missingRailsName binding — PERMANENT
-   */
   static async classUsage(): Promise<string | null> {
     const usagePath = await this.usagePath();
     if (usagePath != null) {

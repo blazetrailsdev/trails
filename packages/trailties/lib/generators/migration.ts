@@ -96,10 +96,7 @@ export const Migration = {
     this._migrationClassName = camelize(this.migrationFileName);
   },
 
-  /**
-   * @missingRailsName binread — PERMANENT
-   * @missingRailsName binding — PERMANENT
-   */
+  /** @missingRailsName binread — PERMANENT */
   async migrationTemplate(
     this: MigrationTemplateHost,
     source: string,

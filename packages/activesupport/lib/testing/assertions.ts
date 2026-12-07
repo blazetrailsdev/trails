@@ -1,6 +1,7 @@
 import { indexWith } from "../core-ext/enumerable.js";
 
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
@@ -373,21 +374,13 @@ Object.defineProperties(UnexpectedError.prototype, {
   message: {
     configurable: true,
     get(this: UnexpectedError): string {
-      const bt = Minitest.filterBacktrace(backtrace(this.error))
+      const bt = Minitest.filterBacktrace(excBacktrace(this.error))
         .join("\n    ")
         .replace(baseRe(), "");
       return `${classNameOf(this.error)}: ${this.error.message}\n    ${bt}`;
     },
   },
 });
-
-function backtrace(error: Error): string[] | null {
-  if (error.stack == null) return null;
-  return error.stack
-    .split("\n")
-    .filter((line) => /^\s+at /.test(line))
-    .map((line) => line.trim());
-}
 
 export const UNTRACKED: unique symbol = Symbol("UNTRACKED");
 

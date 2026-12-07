@@ -343,10 +343,7 @@ export abstract class AppBase extends Base {
     skipJavascript: ["skipHotwire"],
   };
 
-  /**
-   * @internal
-   * @missingRailsName impliedOptions — PERMANENT
-   */
+  /** @internal */
   protected implyOptions(
     optionImplications: Record<string, readonly string[]> = AppBase.OPTION_IMPLICATIONS,
     { metaOptions = [] }: { metaOptions?: string[] } = {},

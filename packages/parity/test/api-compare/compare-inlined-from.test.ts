@@ -320,6 +320,12 @@ describe("compare.ts --calls over a constructor carrying @inlinedFrom", () => {
     });
   });
 
+  it("still throws on an unpaired constructor beside a tag whose Rails body is gone", () => {
+    expect(() =>
+      compare({ ...unpaired, inlinedFrom: [tag({ module: "A::Missing" }), tag()] }),
+    ).toThrow(/^@inlinedFrom was never compared, no Rails `initialize` paired/);
+  });
+
   it("still throws on an unpaired constructor whose tags are not all guarded", () => {
     const naming = tag({
       module: "ActiveModel::Naming",

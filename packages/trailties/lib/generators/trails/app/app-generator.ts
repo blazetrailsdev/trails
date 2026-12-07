@@ -905,7 +905,6 @@ export class ARGVScrubber {
     this.argv = argv;
   }
 
-  /** @missingRailsName drop — PERMANENT */
   async prepareBang(): Promise<string[]> {
     this.handleVersionRequestBang(this.argv[0]);
     return this.handleInvalidCommandBang(this.argv[0], this.argv, () =>
@@ -953,10 +952,7 @@ export class ARGVScrubber {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName gsub — PERMANENT
-   */
+  /** @internal */
   private async railsrc(
     argv: string[],
     block: (argv: string[], rc: string) => Promise<string[]>,

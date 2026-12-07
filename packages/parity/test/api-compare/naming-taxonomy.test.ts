@@ -67,8 +67,20 @@ describe("classifyPair", () => {
     expect(classifyPair("drop", "slice")).toBe("no-js-equivalent");
     expect(classifyPair("binding", "jsFBinding")).toBe("no-js-equivalent");
     expect(classifyPair("binread", "strNew")).toBe("encoding-tag");
-    expect(classifyPair("server", "jsModName")).toBe("implicit-to-s");
-    expect(classifyPair("action", "dasherize")).toBe("conventions-rename");
+    expect(classifyPair("server", "jsModName")).toBe("burndown");
+    expect(classifyPair("klass", "dasherize")).toBe("burndown");
+    expect(
+      classifyPair(
+        "action",
+        "dasherize",
+        undefined,
+        undefined,
+        "trailties generators/tse/controller/controller-generator.ts",
+      ),
+    ).toBe("no-js-equivalent");
+    expect(
+      classifyPair("server", "jsModName", undefined, undefined, "trailties commands/server.ts"),
+    ).toBe("no-js-equivalent");
     expect(classifyPair("action", "underscore")).toBe("burndown");
   });
 

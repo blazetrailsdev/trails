@@ -217,7 +217,6 @@ export class Config {
   }
 
   /** @internal */
-  /** @internal */
   static async loadJson(path: string): Promise<Record<string, Record<string, unknown>>> {
     return JSON.parse(await File.readAsync(File.expandPath(path)));
   }

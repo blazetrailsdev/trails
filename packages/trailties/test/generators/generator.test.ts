@@ -12,6 +12,9 @@ describe("GeneratorTest", () => {
     };
 
     const mod = {
+      packageEntries(this: AppBase) {
+        return rbCallSuper(this, mod.packageEntries);
+      },
       async invokeAll(this: AppBase) {
         await rbCallSuper(this, mod.invokeAll);
         return this;

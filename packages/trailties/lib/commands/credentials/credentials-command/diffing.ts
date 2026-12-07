@@ -38,7 +38,6 @@ export const Diffing = defineModule(
       }
     },
 
-    /** @missingRailsName gsub — PERMANENT */
     async disenrollProjectFromCredentialsDiffing(this: DiffingHost): Promise<void> {
       if (await this.isEnrolledInCredentialsDiffing()) {
         await this.gitattributes().write(

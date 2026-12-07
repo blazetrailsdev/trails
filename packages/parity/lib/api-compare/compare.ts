@@ -7165,11 +7165,19 @@ function compareUnder(
       inlinedTagsCompared,
     ).filter((key) => {
       const [file, owner] = key.split(" ");
-      return (tsInlinedFromByFileOwner.get(file)?.get(owner) ?? []).every(
+      return (tsInlinedFromByFileOwner.get(file)?.get(owner) ?? []).some(
         (tag) => inlinedHookBody(ruby, tag, `${pkg}/${key}#constructor`) !== undefined,
       );
     });
-    const uncomparedMethods = uncomparedInlinedTags(tsInlinedMethodTagsByFile, inlinedTagsCompared);
+    const uncomparedMethods = uncomparedInlinedTags(
+      tsInlinedMethodTagsByFile,
+      inlinedTagsCompared,
+    ).filter((key) => {
+      const [file, method] = key.split(" ");
+      return (tsInlinedMethodTagsByFile.get(file)?.get(method) ?? []).some(
+        (tag) => inlinedHookBody(ruby, tag, `${pkg}/${key}`) !== undefined,
+      );
+    });
     if (callsGate && uncomparedMethods.length > 0) {
       const where = uncomparedMethods.map((key) => `${pkg}/${key}`).join(", ");
       throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);

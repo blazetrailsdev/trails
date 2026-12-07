@@ -1,3 +1,4 @@
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -345,9 +346,9 @@ export interface RouteOptions {
 export async function route(
   this: ActionsHost,
   routingCode: string,
-  options: RouteOptions = {},
+  { namespace = null }: RouteOptions = {},
 ): Promise<void> {
-  const namespace = options.namespace == null ? [] : ([] as string[]).concat(options.namespace);
+  namespace = rbFArray(namespace) as string[];
   let namespacePattern = routeNamespacePattern(namespace);
   routingCode = [...namespace]
     .reverse()

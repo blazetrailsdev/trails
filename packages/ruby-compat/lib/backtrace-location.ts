@@ -36,16 +36,28 @@ export class Location {
   readonly column: number;
   /** @noRailsEquivalent PERMANENT */
   readonly label: string | null;
-  private readonly _frame: string;
 
   /** @noRailsEquivalent PERMANENT */
   constructor(frame: string) {
-    this._frame = frame.trim();
+    frame = frame.trim();
 
-    const label = /^at\s+(?:async\s+)?([^\s(]+)\s*\(/.exec(this._frame);
-    this.label = label ? label[1].slice(label[1].lastIndexOf(".") + 1) : null;
+    const mri = MRI_FRAME.exec(frame);
+    if (mri) {
+      this.path = mri[1];
+      this.lineno = mri[2] === undefined ? 0 : Number(mri[2]);
+      this.column = 0;
+      this.label = mri[3] ?? null;
+      return;
+    }
 
-    const body = this._frame.replace(/^at\s+(?:async\s+)?/, "");
+    const label = /^at\s+(?:async\s+)?(new\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(frame);
+    this.label = label
+      ? label[1]
+        ? "initialize"
+        : label[2].slice(label[2].lastIndexOf(".") + 1)
+      : null;
+
+    const body = frame.replace(/^at\s+(?:async\s+)?/, "");
     const location =
       body.endsWith(")") && body.includes(" (") ? body.slice(body.indexOf(" (") + 2, -1) : body;
     const path = /^(.+):\d+:\d+$/.exec(location);
@@ -58,7 +70,7 @@ export class Location {
         fileURLToPath && /^[a-z][a-z\d+.-]*:\/\//i.test(file) ? fileURLToPath(file) : file;
     }
 
-    const position = /:(\d+):(\d+)\)?$/.exec(this._frame);
+    const position = /:(\d+):(\d+)\)?$/.exec(frame);
     this.lineno = position ? Number(position[1]) : 0;
     this.column = position ? Number(position[2]) : 0;
   }
@@ -73,6 +85,8 @@ export class Location {
     return `${this.path}${position}:in ${this.label === null ? "unknown method" : `\`${this.label}'`}`;
   }
 }
+
+const MRI_FRAME = /^(.+?)(?::(\d+))?:in (?:`([^']*)'|unknown method)$/;
 
 const SEND_FRAME = /^\s+at\s+(?:async\s+)?(?:sendInternal|rbFSend)\s.*\bobject\.[jt]s:/;
 
@@ -94,7 +108,9 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
   if (stack == null) return null;
   return stack
     .split("\n")
-    .filter((line) => /^\s+at\s/.test(line) && !SEND_FRAME.test(line))
+    .filter(
+      (line) => (/^\s+at\s/.test(line) || MRI_FRAME.test(line.trim())) && !SEND_FRAME.test(line),
+    )
     .map((line) => new Location(line));
 }
 
