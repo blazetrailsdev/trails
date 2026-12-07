@@ -2,11 +2,11 @@ import type { UnportedFile } from "../../parity/lib/unported-files/types.js";
 
 const NOT_NEEDED =
   "rqrcode's PNG export (`rqrcode/export/png.rb`) is the only consumer: it builds an " +
-  "Image, sets pixels, resizes and encodes. This chunky_png feature is not reached from it.";
+  "Image, sets pixels, resizes and encodes. This chunky_png feature is not reached from it; scoped out by operator ruling on 2026-12-07 (trails#11229).";
 
 const DECODES =
   "Builds its fixture or its expectation by decoding a PNG (`Canvas.from_file` / " +
-  "`Datastream.from_blob`, spec_helper's `reference_canvas`); PNG decoding is unported.";
+  "`Datastream.from_blob`, spec_helper's `reference_canvas`); PNG decoding is unported (operator ruling on 2026-12-07, trails#11229).";
 
 const NEEDS_DIMENSION =
   "Asserts through `ChunkyPNG::Dimension`, which is unported (see `dimension.rb` above).";
