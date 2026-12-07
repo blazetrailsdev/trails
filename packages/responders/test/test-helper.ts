@@ -1,9 +1,10 @@
 import { Conversion, Naming } from "@blazetrails/activemodel";
-import { Validations } from "../../activemodel/lib/validations.js";
-import { RouteSet } from "@blazetrails/actionpack";
-import { include, extend } from "@blazetrails/ruby-compat";
+import { Validations } from "@blazetrails/activemodel/validations";
+import { ActionController, ActionDispatch, FlashHash, RouteSet } from "@blazetrails/actionpack";
 import { I18n } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
+import { constSet, extend, include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Engine } from "@blazetrails/trailties/engine";
 import { Responders } from "../lib/index.js";
 import { en } from "./locales/en.js";
@@ -15,12 +16,32 @@ I18n.loadPath().push(enPath);
 await I18n.reloadBang();
 
 export const Routes = new RouteSet();
+Responders.Routes = Routes;
 Routes.draw(function () {
   this.resources("news");
-  this.get("/admin/:action", { controller: "admin/addresses" });
-  this.get("/:controller(/:action(/:id))");
+  ActionDispatch.deprecator().silence(() => {
+    this.get("/admin/:action", { controller: "admin/addresses" });
+    this.get("/:controller(/:action(/:id))");
+  });
 });
-Object.assign(Responders, { Routes });
+
+/** @missingRailsCall respondTo — CONVERGEABLE responders-respond-with-test */
+export class ApplicationController extends ActionController.Base {
+  static {
+    include(this, Routes.urlHelpers());
+    this.viewPaths(File.join(import.meta.dirname, "views"));
+  }
+}
+
+declare module "@blazetrails/actionpack" {
+  interface FlashHash {
+    usedKeys(): Set<string>;
+  }
+}
+
+FlashHash.prototype.usedKeys = function (this: { _discard: Set<string> }): Set<string> {
+  return this._discard;
+};
 
 export class Model {
   static {
@@ -51,14 +72,14 @@ export class User extends Model {}
 
 export class News extends Model {}
 
-export const MyEngine: { name: string; Business?: typeof Business } = { name: "MyEngine" };
+export const MyEngine = { name: "MyEngine" } as { name: string; Business: typeof Business };
+constSet(TopLevel, "MyEngine", MyEngine);
 
-class Business extends Engine {
+export class Business extends Engine {
   static {
+    constSet(MyEngine, "Business", this);
     Engine.register(this, import.meta.dirname);
     this.isolateNamespace(MyEngine);
     extend(this, Naming);
   }
 }
-
-MyEngine.Business = Business;

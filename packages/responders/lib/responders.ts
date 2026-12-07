@@ -11,11 +11,6 @@ import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import { en } from "./responders/locales/en.js";
 import { Responders } from "./namespaces.js";
 
-type ResponderSeats = {
-  Responder: { errorStatus: unknown; redirectStatus: unknown };
-  RespondWith: object;
-};
-
 interface RespondersConfig extends OrderedOptions {
   flashKeys: string[];
   namespaceLookup: boolean;
@@ -24,8 +19,7 @@ interface RespondersConfig extends OrderedOptions {
 }
 
 const ActionController = TopLevel.ActionController as unknown as Autoload.Autoload &
-  Extended<typeof Autoload> &
-  ResponderSeats;
+  Extended<typeof Autoload>;
 
 declare module "@blazetrails/trailties/trailtie/configuration" {
   interface Configuration {
@@ -41,7 +35,6 @@ Responders.autoload("HttpCacheResponder", "responders/http_cache_responder");
 Responders.autoload("CollectionResponder", "responders/collection_responder");
 
 /**
- * @missingRailsCall require — CONVERGEABLE responders-http-cache-collection-controller-method
  * @missingRailsCall initializer — CONVERGEABLE responders-flash-responder
  * @missingRailsCall onLoad — CONVERGEABLE responders-respond-with
  */
@@ -64,4 +57,9 @@ export class Trailtie extends BaseTrailtie {
   }
 }
 
+Responders.Trailtie = Trailtie;
+
 export { Responders };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Trailtie, null, "Responders::Trailtie"]]);

@@ -1,6 +1,6 @@
-import { Conversion, Naming } from "@blazetrails/activemodel";
+import { Conversion, Naming, type ModelName } from "@blazetrails/activemodel";
 import { isPresent } from "@blazetrails/activesupport";
-import { extend, include, rbInspect, Struct } from "@blazetrails/ruby-compat";
+import { constSet, extend, include, rbInspect, Struct, TopLevel } from "@blazetrails/ruby-compat";
 
 export class Customer extends Struct.new("name", "id") {
   declare name: string;
@@ -42,6 +42,7 @@ export class Customer extends Struct.new("name", "id") {
 }
 
 class Question extends Struct.new("name", "id") {
+  declare static modelName: ModelName;
   declare name: string;
   declare id: unknown;
 
@@ -57,4 +58,11 @@ class Question extends Struct.new("name", "id") {
 
 class Store extends Question {}
 
-export const Quiz = { name: "Quiz", Question, Store };
+export const Quiz = { name: "Quiz" } as {
+  name: string;
+  Question: typeof Question;
+  Store: typeof Store;
+};
+constSet(TopLevel, "Quiz", Quiz);
+constSet(Quiz, "Question", Question);
+constSet(Quiz, "Store", Store);
