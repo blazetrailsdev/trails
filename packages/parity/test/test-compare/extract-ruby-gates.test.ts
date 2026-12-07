@@ -700,4 +700,21 @@ describe("Ruby extractor gate detection", () => {
       ["can be rescued", ["Errors", "BCrypt::Errors::InvalidCost"]],
     ]);
   });
+
+  it("materializes shared_examples_for like shared_examples", () => {
+    const cases = rubyCases({
+      "webkit_spec.rb": `
+        shared_examples_for "Safari browser" do
+          it "should return 'Safari' as its browser" do; end
+        end
+
+        describe "UserAgent: Safari" do
+          it_behaves_like "Safari browser"
+        end
+      `,
+    });
+    expect(cases.map((c) => [c.description, c.ancestors])).toEqual([
+      ["should return 'Safari' as its browser", ["UserAgent: Safari"]],
+    ]);
+  });
 });

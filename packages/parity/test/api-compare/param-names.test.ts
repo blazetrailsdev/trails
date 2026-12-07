@@ -4,6 +4,7 @@ import {
   compareParamNames,
   isNestedConstructorHomonym,
   matchParamNamesAgainst,
+  ownNewParamLists,
 } from "../../lib/api-compare/param-names.js";
 import type { ParamInfo } from "@blazetrails/parity/types";
 import { TRAILS_CONVENTIONS, compileConventions } from "@blazetrails/parity/conventions";
@@ -248,5 +249,23 @@ describe("compareParamNames under a loaded config", () => {
       { position: 0, ruby: "widgetName", ts: "gadgetName" },
     ]);
     expect(compareParamNames(ruby, ts, foreign)).toEqual([]);
+  });
+});
+
+describe("ownNewParamLists", () => {
+  const p = (name: string): ParamInfo => ({ name, kind: "optional" });
+  it("reads an owner's own self.new params", () => {
+    expect(
+      ownNewParamLists({
+        classMethods: [
+          { name: "new", visibility: "public", params: [p("obj")] },
+          { name: "parse", visibility: "public", params: [p("string")] },
+        ],
+      }),
+    ).toEqual([[p("obj")]]);
+  });
+
+  it("reads nothing for an owner without its own self.new", () => {
+    expect(ownNewParamLists({ classMethods: [] })).toEqual([]);
   });
 });

@@ -1341,13 +1341,14 @@ export function main(
         const tc = file.testCases[ri];
         if (tc.pattern === undefined) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
-        const expansions = tsTests
+        const allExpansions = tsTests
           .map((t, idx) => idx)
           .filter(
             (idx) =>
               !consumedTs.has(idx) && matchesInterpolatedPath(tc.pattern!, tsTests[idx].path),
           );
-        if (expansions.length === 0) continue;
+        if (allExpansions.length === 0) continue;
+        const expansions = tc.shared ? allExpansions.slice(0, 1) : allExpansions;
         for (const idx of expansions) consumedTs.add(idx);
         const first = tsTests[expansions.find((idx) => !tsTests[idx].pending) ?? expansions[0]];
         matchedRuby.add(ri);
@@ -1374,8 +1375,24 @@ export function main(
         if (!tc.shared) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
         const nd = normalizeErb(tc.description);
-        const idx = tsTests.findIndex((t) => t.shared && t.desc === nd);
-        if (idx < 0) continue;
+        const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
+        if (candidates.length === 0) continue;
+        const idx =
+          candidates.find(
+            (i) =>
+              !assertionKindMismatch(
+                tc.assertionKinds,
+                tsTests[i].assertionKinds,
+                !!tsTests[i].pending,
+              ) &&
+              !assertionValueMismatch(
+                tc.assertionKinds,
+                tc.assertionValues,
+                tsTests[i].assertionKinds,
+                tsTests[i].assertionValues,
+                !!tsTests[i].pending,
+              ),
+          ) ?? candidates[0];
         consumedTs.add(idx);
         matchedRuby.add(ri);
         matched++;
