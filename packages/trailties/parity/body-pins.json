@@ -1282,7 +1282,7 @@
 {"package":"trailties","rubyFile":"test_unit/runner.rb","rubyName":"regexp_filter?","digest":"aad814f8c2b02b96","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"test_unit/runner.rb","rubyName":"run","digest":"979398f1f047cb73","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"test_unit/runner.rb","rubyName":"run_from_rake","digest":"89c26b64e6341924","ref":"v8.0.2"},
-{"package":"trailties","rubyFile":"test_unit/test_parser.rb","rubyName":"definition_for","digest":"3c5a7ed73217fee1","ref":"v8.0.2"},
+{"package":"trailties","rubyFile":"test_unit/test_parser.rb","rubyName":"definition_for","digest":"38ab60ce17e7504e","ref":"v8.0.5.2"},
 {"package":"trailties","rubyFile":"test_unit/test_parser.rb","rubyName":"ranges","digest":"67ce8c4e9d88be35","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"version.rb","rubyName":"version","digest":"c2f3e1274a8b6fe1","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"welcome_controller.rb","rubyName":"index","digest":"c379738c3a38aa9c","ref":"v8.0.2"},

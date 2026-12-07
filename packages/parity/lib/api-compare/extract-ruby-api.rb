@@ -761,7 +761,18 @@ class ApiExtractor
       else
         node.each { |child| walk(child) if child.is_a?(Array) }
       end
-    when :program, :bodystmt, :body_stmt, :stmts_add, :stmts_new,
+    when :program
+      # A top-level `if defined?(X) ... return end` ends the file for the Ruby
+      # that has X, so the fallback after it is dead on the Ruby the port
+      # mirrors (railties' test_unit/test_parser.rb:10-49 keeps a Ripper
+      # TestParser below a Prism one).
+      node[1].each do |stmt|
+        next unless stmt.is_a?(Array)
+        walk(stmt)
+        break if stmt[0] == :if && stmt[1].is_a?(Array) && stmt[1][0] == :defined &&
+                 stmt[2].is_a?(Array) && stmt[2].last == [:return0]
+      end
+    when :bodystmt, :body_stmt, :stmts_add, :stmts_new,
          :begin, :else, :elsif, :if, :if_mod, :unless, :unless_mod,
          :rescue, :ensure, :while, :until, :case, :when
       node.each { |child| walk(child) if child.is_a?(Array) }
