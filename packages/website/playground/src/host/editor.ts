@@ -35,13 +35,7 @@ monaco.languages.setLanguageConfiguration("tse", {
     ["(", ")"],
   ],
   surroundingPairs: htmlConf.surroundingPairs?.filter((pair) => pair.open !== "<"),
-  onEnterRules: [
-    {
-      beforeText: /<%.*\{\s*-?%>\s*$/,
-      action: { indentAction: monaco.languages.IndentAction.Indent },
-    },
-    ...(htmlConf.onEnterRules ?? []),
-  ],
+  onEnterRules: [...(htmlConf.onEnterRules ?? [])],
 });
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -151,8 +145,11 @@ export class Editor {
       const model = this.view.getModel();
       if (this.syncing || e.isUndoing || e.isRedoing || !model) return;
       const closer = model.getLanguageId() === "tse" ? ">" : "}";
-      for (const change of e.changes)
+      for (const change of e.changes) {
         if (change.text === closer) this.outdentClose(model, change.range.startLineNumber);
+        else if (closer === ">" && /^\r?\n[ \t]*$/.test(change.text))
+          this.indentBlock(model, change.range.startLineNumber);
+      }
     });
     this.view.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, onSave);
     let released = false;
@@ -173,6 +170,26 @@ export class Editor {
    * or `<% } %>` in a view) could stay at the indent Enter gave it. Typing its
    * last character puts it back at its opener's level, alike in both.
    */
+  /**
+   * After Enter on a `.tse` line that ends `<% … { %>`, indents the new line one
+   * level past it, whatever Monaco's enter rules made of the embedded tag.
+   */
+  private indentBlock(model: monaco.editor.ITextModel, lineNumber: number): void {
+    const opener = model.getLineContent(lineNumber);
+    if (!/<%.*\{\s*-?%>\s*$/.test(opener) || lineNumber >= model.getLineCount()) return;
+    const indent = (line: string) => /^\s*/.exec(line)![0].length;
+    const next = model.getLineContent(lineNumber + 1);
+    const target = indent(opener) + 2;
+    const current = indent(next);
+    if (current === target) return;
+    this.view.executeEdits("indent-block", [
+      {
+        range: new monaco.Range(lineNumber + 1, 1, lineNumber + 1, current + 1),
+        text: " ".repeat(target),
+      },
+    ]);
+  }
+
   private outdentClose(model: monaco.editor.ITextModel, lineNumber: number): void {
     const text = model.getLineContent(lineNumber);
     const tse = model.getLanguageId() === "tse";

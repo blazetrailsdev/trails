@@ -797,3 +797,25 @@ export function chainLineMappings(
   }
   return mappings;
 }
+
+const FUNCTION_HEADER_LINES = new Function("exports", "require", "/*body*/")
+  .toString()
+  .split("/*body*/")[0]
+  .split("\n").length;
+
+export function templateStack(
+  stack: string,
+  url: string,
+  mappings: readonly LineMapping[],
+  identifier: string,
+): string {
+  const frames = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)(:\\d+)?`, "gu");
+  return stack.replace(frames, (whole, line: string, column: string | undefined) => {
+    const jsLine = Number(line) - FUNCTION_HEADER_LINES;
+    const jsColumn = Number(column?.slice(1) ?? 1) - 1;
+    const m = mappings.filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn).at(-1);
+    if (m === undefined) return whole;
+    const tseColumn = (m.srcCol ?? 0) + jsColumn - (m.genCol ?? 0);
+    return `${identifier}:${m.srcLine + 1}:${tseColumn + 1}`;
+  });
+}

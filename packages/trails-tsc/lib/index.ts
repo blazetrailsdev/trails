@@ -12,6 +12,7 @@ export {
 } from "@blazetrails/tsc-core";
 export {
   chainLineMappings,
+  templateStack,
   transpileTse,
   tseHandlerScope,
   tseLookupTransformer,

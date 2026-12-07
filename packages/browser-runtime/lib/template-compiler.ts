@@ -1,6 +1,7 @@
 import {
   chainLineMappings,
   decodeLineMappings,
+  templateStack,
   transpileTse,
   tseHandlerScope,
   virtualizeHandler,
@@ -56,11 +57,6 @@ function tseScope(template: Template): TseScope {
   };
 }
 
-const FUNCTION_HEADER_LINES = new Function("exports", "require", "/*body*/")
-  .toString()
-  .split("/*body*/")[0]
-  .split("\n").length;
-
 type StandIn = (...args: unknown[]) => unknown;
 
 function compile(template: Template, source: string): { default: never } {
@@ -81,25 +77,15 @@ function compile(template: Template, source: string): { default: never } {
     `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${url}`,
   )(exports, (id: string) => MODULES[id]);
   const render = exports.default!;
-  const frames = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)(:\\d+)?`, "gu");
-  const mapped = (error: unknown) => {
-    if (!(error instanceof Error) || !error.stack) return error;
-    error.stack = error.stack.replace(frames, (whole, line: string, column?: string) => {
-      const jsLine = Number(line) - FUNCTION_HEADER_LINES;
-      const jsColumn = Number(column?.slice(1) ?? 1) - 1;
-      const m = chained.filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn).at(-1);
-      if (m === undefined) return whole;
-      const tseColumn = (m.srcCol ?? 0) + jsColumn - (m.genCol ?? 0);
-      return `${template.identifier}:${m.srcLine + 1}:${tseColumn + 1}`;
-    });
-    return error;
-  };
   return {
     default: async function (this: unknown, ...args: unknown[]) {
       try {
         return await render.apply(this, args);
       } catch (error) {
-        throw mapped(error);
+        if (error instanceof Error && error.stack) {
+          error.stack = templateStack(error.stack, url, chained, template.identifier);
+        }
+        throw error;
       }
     } as never,
   };
