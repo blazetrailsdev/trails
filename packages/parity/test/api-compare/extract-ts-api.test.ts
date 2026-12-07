@@ -8235,29 +8235,26 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
   it("credits a top-level Module#included block to the module const it is called on", () => {
     const info = extractFromFiles("/p", {
       "conversion.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
+        import { classAttribute, included } from "@blazetrails/activesupport";
         export const Conversion = {} as Record<string, unknown>;
         Conversion.included(null, function (this: object) {
           classAttribute.call(this, "paramDelimiter", { instanceReader: false, default: "-" });
         });
-        Conversion.defineMethod("toKey", function () {});
       `,
       "deduplicable.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
+        import { classAttribute, included } from "@blazetrails/activesupport";
         export const Deduplicable = {} as Record<string, unknown>;
         Deduplicable[included] = function (this: object) {
           classAttribute.call(this, "registry");
         };
-        Deduplicable.defineMethod("deduplicate", function () {});
       `,
       "logging.ts": `
-        import { cattrAccessor, Concern, extend, Module } from "@blazetrails/activesupport";
+        import { cattrAccessor, Concern, extend } from "@blazetrails/activesupport";
         export const Logging = {} as Record<string, unknown>;
         extend(Logging, Concern);
         Concern.included.call(Logging as never, null, function (this: object) {
           cattrAccessor.call(this, "logger", { default: null });
         });
-        Logging.defineMethod("tagLogger", function () {});
       `,
     });
     expect(
@@ -8487,6 +8484,8 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
         const DELEGATES = ["params", "session"] as const;
         export class ControllerHelper {}
         attrInternal.call(ControllerHelper.prototype, "controller");
+        /** @internal */
+        attrInternal.call(ControllerHelper.prototype, "secret");
         delegate.call(ControllerHelper.prototype, ...DELEGATES, { to: "controller" });
         delegate.call(ControllerHelper.prototype, "flash", { to: "controller", prefix: true });
       `,
@@ -8500,6 +8499,12 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     expect(seats("params")).toEqual(["instance"]);
     expect(seats("session")).toEqual(["instance"]);
     expect(seats("flash")).toEqual([]);
+    expect(
+      klass.instanceMethods.filter((m) => m.name === "controller").map((m) => m.internal),
+    ).toEqual([undefined, undefined]);
+    expect(klass.instanceMethods.filter((m) => m.name === "secret").map((m) => m.internal)).toEqual(
+      [true, true],
+    );
   });
 
   it("credits a top-level delegate on a plain-object module", () => {
