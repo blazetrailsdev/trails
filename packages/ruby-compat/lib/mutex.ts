@@ -89,7 +89,10 @@ export class Mutex {
     const tail = predecessor ? predecessor.then(() => mine) : mine;
     data.chain = tail;
 
-    if (predecessor) await predecessor;
+    if (predecessor) {
+      const adapter = getAsyncContext();
+      await (adapter.blocking ? adapter.blocking(predecessor) : predecessor);
+    }
 
     data.fiber = Symbol("mutex");
     data.owner = Fiber.current();
@@ -179,6 +182,10 @@ export class Mutex {
       }
     };
 
-    return predecessor ? predecessor.then(locked) : locked();
+    if (!predecessor) return locked();
+    const adapter = getAsyncContext();
+    return Promise.resolve(adapter.blocking ? adapter.blocking(predecessor) : predecessor).then(
+      locked,
+    );
   }
 }

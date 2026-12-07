@@ -85,13 +85,20 @@ export function installGenerate(
     }
     const desc = document.createElement("p");
     desc.className = "desc";
-    desc.textContent = generator.description;
+    desc.textContent = generator.description
+      .split(/\n\s*\n/)
+      .filter((paragraph) => !paragraph.includes("bin/trails destroy"))
+      .join("\n\n");
     const inputs = generator.arguments.map((arg) => {
       const input = document.createElement("input");
       input.type = "text";
       input.dataset.arg = arg.name;
       input.required = arg.required;
       input.spellcheck = false;
+      if (arg.name === "attributes") {
+        input.placeholder = "title:string body:text published:boolean";
+        return field("attributes", arg.description, input);
+      }
       return field(arg.banner, arg.description, input);
     });
     const options = generator.options.map((option) => {

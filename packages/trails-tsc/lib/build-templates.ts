@@ -8,8 +8,7 @@ import {
   generateSourceMap,
 } from "@blazetrails/tse-compiler";
 import ts from "typescript-5";
-import { chainLineMappings } from "./build-views.js";
-import { freeIdentifiers, tseLookupTransformer } from "./plugins/tse.js";
+import { chainLineMappings, freeIdentifiers, tseLookupTransformer } from "./plugins/tse.js";
 
 const IMPORTED = new Set([
   "StringIO",

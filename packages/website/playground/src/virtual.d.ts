@@ -8,3 +8,9 @@ declare module "virtual:trails-type-check-url" {
   const url: string;
   export default url;
 }
+
+declare module "monaco-editor/languages/definitions/html/html" {
+  import type { languages } from "monaco-editor/editor/editor.api";
+  export const conf: languages.LanguageConfiguration;
+  export const language: languages.IMonarchLanguage;
+}
