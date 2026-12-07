@@ -23,6 +23,7 @@ export class ChangeCommand extends Base {
     this._argv = argv;
   }
 
+  /** @missingRailsName argv — PERMANENT */
   async perform(..._args: unknown[]): Promise<void> {
     await (ChangeGenerator as unknown as ThorClass).start(this._argv);
   }

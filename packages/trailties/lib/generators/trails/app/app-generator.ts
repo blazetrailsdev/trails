@@ -952,7 +952,10 @@ export class ARGVScrubber {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName gsub — PERMANENT
+   */
   private async railsrc(
     argv: string[],
     block: (argv: string[], rc: string) => Promise<string[]>,

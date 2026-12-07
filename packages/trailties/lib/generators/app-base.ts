@@ -343,7 +343,10 @@ export abstract class AppBase extends Base {
     skipJavascript: ["skipHotwire"],
   };
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName impliedOptions — PERMANENT
+   */
   protected implyOptions(
     optionImplications: Record<string, readonly string[]> = AppBase.OPTION_IMPLICATIONS,
     { metaOptions = [] }: { metaOptions?: string[] } = {},
@@ -356,7 +359,11 @@ export abstract class AppBase extends Base {
     }
 
     const options = this.options as unknown as Record<string, unknown>;
-    this._impliedOptions = this.deduceImpliedOptions(options, optionReasons, metaOptions);
+    this._impliedOptions = this.deduceImpliedOptions(
+      options,
+      optionReasons,
+      metaOptions.map((option) => String(option)),
+    );
     this._impliedOptionsConflicts = Object.keys(this._impliedOptions).filter(
       (name) => options[name] === false,
     );

@@ -20,6 +20,7 @@ export class MigrationGenerator extends Base {
   private migrationAction: string | undefined;
   private joinTables: string[] = [];
 
+  /** @missingRailsName migrationTemplate — PERMANENT */
   async createMigrationFile(): Promise<void> {
     const name = this.name;
     this.setLocalAssignsBang();

@@ -345,11 +345,11 @@ export interface RouteOptions {
 export async function route(
   this: ActionsHost,
   routingCode: string,
-  { namespace = null }: RouteOptions = {},
+  options: RouteOptions = {},
 ): Promise<void> {
-  const namespaces = namespace == null ? [] : ([] as string[]).concat(namespace);
-  let namespacePattern = routeNamespacePattern(namespaces);
-  routingCode = [...namespaces]
+  const namespace = options.namespace == null ? [] : ([] as string[]).concat(options.namespace);
+  let namespacePattern = routeNamespacePattern(namespace);
+  routingCode = [...namespace]
     .reverse()
     .reduce(
       (code, name) =>
@@ -382,9 +382,9 @@ export async function route(
       force: false,
     });
 
-    if (this.behavior === "revoke" && namespaces.length > 0 && namespaceMatch) {
+    if (this.behavior === "revoke" && namespace.length > 0 && namespaceMatch) {
       const emptyBlockPattern = new RegExp(
-        `(${namespacePattern.source})((?:\\s*\\}\\);\\n){1,${namespaces.length}})`,
+        `(${namespacePattern.source})((?:\\s*\\}\\);\\n){1,${namespace.length}})`,
       );
       await this.gsubFile(
         "config/routes.ts",

@@ -264,6 +264,7 @@ export class ServerCommand extends Base {
     this._originalOptions = (args[1] as string[]).filter((option) => option !== "--restart");
   }
 
+  /** @missingRailsName root — PERMANENT */
   async perform(): Promise<void> {
     this.setApplicationDirectoryBang();
     this.prepareRestart();
