@@ -28,9 +28,8 @@ export class ITunes extends Webkit {
 
   override os(): string | null {
     const fullOs = this.fullOs();
-    const application = this.application();
 
-    if (application && /Windows/.test(application.comment![0] ?? "")) {
+    if (this.application() && /Windows/.test(this.application()!.comment![0] ?? "")) {
       if (/Windows 8\.1/.test(fullOs ?? "")) {
         return "Windows 8.1";
       } else if (/Windows 8/.test(fullOs ?? "")) {
@@ -50,9 +49,12 @@ export class ITunes extends Webkit {
   }
 
   fullOs(): string | null {
-    const application = this.application();
-    if (application && application.comment && application.comment.length > 1) {
-      let fullOs = application.comment[1];
+    if (
+      this.application() &&
+      this.application()!.comment &&
+      this.application()!.comment!.length > 1
+    ) {
+      let fullOs = this.application()!.comment![1];
 
       if (/\(Build [0-9][0-9][0-9][0-9]$/.test(fullOs)) fullOs = `${fullOs})`;
 

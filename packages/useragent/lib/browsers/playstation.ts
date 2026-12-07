@@ -5,14 +5,13 @@ import { Base } from "./base.js";
 
 export class PlayStation extends Base {
   static isExtend(agent: Base): boolean {
-    const application = agent.application();
     return (
-      application != null &&
-      application.comment != null &&
-      application.comment.length > 0 &&
-      (application.comment[0].includes("PLAYSTATION 3") ||
-        application.comment[0].includes("PlayStation Vita") ||
-        application.comment[0].includes("PlayStation 4"))
+      agent.application() != null &&
+      agent.application()!.comment != null &&
+      agent.application()!.comment!.length > 0 &&
+      (agent.application()!.comment![0].includes("PLAYSTATION 3") ||
+        agent.application()!.comment![0].includes("PlayStation Vita") ||
+        agent.application()!.comment![0].includes("PlayStation 4"))
     );
   }
 
