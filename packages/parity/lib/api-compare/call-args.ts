@@ -29,6 +29,7 @@ import {
 } from "./enumerable-idioms.js";
 import { NO_JS_CALL_FORM } from "./compare.js";
 import { RECEIVER_AS_FIRST_ARG } from "./receiver-as-first-arg.js";
+import { isEquivalentSpelling } from "./naming-taxonomy.js";
 import {
   ENUMERABLE_FREE_FUNCTIONS,
   RECEIVER_KEYED_RUBY_COMPAT_EXPORTS,
@@ -174,6 +175,7 @@ const KERNEL_CONVERSION_METHODS = new Set([
 function normalizeRef(rawName: string, conventions: Conventions): string {
   if (rawName === "new") return "constructor";
   if (rawName === "Module.constructor") return rawName;
+  if (rawName === "$$") return "pid";
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;
@@ -227,6 +229,7 @@ function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   if (RECEIVER_DROPPING_CONVERSIONS.has(rubyName)) return IDENTIFIER_STRING.test(tsName);
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
+  if (isEquivalentSpelling(rubyName, tsName, conventions)) return true;
   if (!/[?!=]$/.test(rubyName)) return false;
   return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);
 }

@@ -48,6 +48,7 @@ export const SolidCable = {
     return parseDuration(cableConfig().pollingInterval, { default: seconds(0.1) });
   },
 
+  /** @missingRailsName day — PERMANENT */
   messageRetention(): Duration {
     return parseDuration(cableConfig().messageRetention, { default: days(1) });
   },

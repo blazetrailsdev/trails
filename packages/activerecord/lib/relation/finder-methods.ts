@@ -350,7 +350,6 @@ export async function isInclude(this: FinderRelation, record: unknown): Promise<
 
 export const isMember = isInclude;
 
-/** @missingRailsName size — PERMANENT */
 export function raiseRecordNotFoundExceptionBang(
   this: FinderRelation,
   ids?: unknown,
@@ -591,10 +590,7 @@ export async function findOne(this: FinderRelation, id: unknown): Promise<any> {
   return record;
 }
 
-/**
- * @internal
- * @missingRailsName size — PERMANENT
- */
+/** @internal */
 export async function findSome(this: FinderRelation, ids: unknown[]): Promise<Base[]> {
   if (this.orderValues.length === 0) return this.findSomeOrdered(ids);
 
@@ -628,10 +624,7 @@ export async function findSome(this: FinderRelation, ids: unknown[]): Promise<Ba
   }
 }
 
-/**
- * @internal
- * @missingRailsName size — PERMANENT
- */
+/** @internal */
 export async function findSomeOrdered(this: FinderRelation, ids: unknown[]): Promise<Base[]> {
   ids =
     (arySlice(ids, this.offsetValue ?? 0, this.limitValue ?? ids.length) as unknown[] | null) ?? [];

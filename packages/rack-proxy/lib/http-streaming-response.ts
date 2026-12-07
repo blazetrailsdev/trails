@@ -87,7 +87,7 @@ export class HttpStreamingResponse {
   }
 
   async headers(): Promise<Headers> {
-    return Proxy.buildHeaderHash(Object.entries((await this.response()).toHash()));
+    return Proxy.buildHeaderHash((await this.response()).toHash());
   }
 
   async each(block: (chunk: Uint8Array) => unknown): Promise<void> {

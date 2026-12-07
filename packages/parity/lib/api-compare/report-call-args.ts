@@ -70,7 +70,13 @@ export function renderReport(
   const naming = rows.filter((r) => r.class === "naming");
   const permanent = new Set(NAMING_CLASSES.filter((c) => c.permanent).map((c) => c.name));
   const namingLabel = (r: (typeof rows)[number]): string => {
-    const cls = classifyRow(r.rubyArgs, r.tsArgs, thisTyped.get(r.package));
+    const cls = classifyRow(
+      r.rubyArgs,
+      r.tsArgs,
+      thisTyped.get(r.package),
+      undefined,
+      `${r.package} ${r.tsFile}`,
+    );
     return `${cls} (${permanent.has(cls) ? "permanent" : "burndown"})`;
   };
   return [

@@ -88,7 +88,7 @@ export class Ecdsa {
 
       return verificationKey.dsaVerifyAsn1(
         OpenSSL.Digest.new(this.digest).digest(data),
-        this.rawToAsn1(bytes(signature), verificationKey),
+        this.rawToAsn1(signature, verificationKey),
       );
     } catch (e) {
       if (e instanceof OpenSSL.PKey.PKeyError) {
@@ -136,10 +136,10 @@ export class Ecdsa {
   }
 
   /** @internal */
-  private rawToAsn1(signature: Uint8Array, privateKey: EC): Uint8Array {
+  private rawToAsn1(signature: string | Uint8Array, privateKey: EC): Uint8Array {
     const byteSize = Math.trunc((privateKey.group.degree + 7) / 8);
-    const sigBytes = signature.slice(0, byteSize);
-    const sigChar = signature.slice(byteSize);
+    const sigBytes = bytes(signature).slice(0, byteSize);
+    const sigChar = bytes(signature).slice(byteSize);
     return new OpenSSL.ASN1.Sequence(
       [sigBytes, sigChar].map((int) => new OpenSSL.ASN1.Integer(new OpenSSL.BN(int, 2))),
     ).toDer();

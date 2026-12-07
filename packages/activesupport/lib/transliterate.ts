@@ -12,7 +12,6 @@ export const ALLOWED_ENCODINGS_FOR_TRANSLITERATE: readonly Encoding[] = Object.f
   Encoding.find("GB18030")!,
 ]);
 
-/** @missingRailsName unicodeNormalize — PERMANENT */
 export function transliterate(
   string: string,
   replacement = "?",

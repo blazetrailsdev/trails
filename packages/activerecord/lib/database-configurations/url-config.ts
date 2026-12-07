@@ -5,7 +5,6 @@ import { ConnectionUrlResolver } from "./connection-url-resolver.js";
 export class UrlConfig extends HashConfig {
   readonly url: string;
 
-  /** @missingRailsName configurationHash — PERMANENT */
   constructor(
     envName: string,
     name: string,

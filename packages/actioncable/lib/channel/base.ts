@@ -299,10 +299,7 @@ export class Base {
     return (this._parameterFilter ??= new ParameterFilter(this.connection.config.filterParameters));
   }
 
-  /**
-   * @internal
-   * @missingRailsName name — PERMANENT
-   */
+  /** @internal */
   protected transmitSubscriptionConfirmation(): unknown {
     if (!this.isSubscriptionConfirmationSent()) {
       this.logger.debug(`${rbObjClassname(this)} is transmitting the subscription confirmation`);
@@ -328,10 +325,7 @@ export class Base {
     return this.transmitSubscriptionRejection();
   }
 
-  /**
-   * @internal
-   * @missingRailsName name — PERMANENT
-   */
+  /** @internal */
   private transmitSubscriptionRejection(): unknown {
     this.logger.debug(`${rbObjClassname(this)} is transmitting the subscription rejection`);
 

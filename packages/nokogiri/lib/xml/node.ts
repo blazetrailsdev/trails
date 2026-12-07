@@ -103,13 +103,13 @@ export class XmlNode {
   }
 
   addChild(nodeOrTags: unknown): XmlNode | NodeSet {
-    const coerced = this.coerce(nodeOrTags);
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addChildNodeAndReparentAttrs(n));
+    nodeOrTags = this.coerce(nodeOrTags);
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addChildNodeAndReparentAttrs(n));
     } else {
-      this.addChildNodeAndReparentAttrs(coerced);
+      this.addChildNodeAndReparentAttrs(nodeOrTags as XmlNode);
     }
-    return coerced;
+    return nodeOrTags as XmlNode | NodeSet;
   }
 
   prependChild(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
@@ -207,15 +207,15 @@ export class XmlNode {
       return replacee.replace(nodeOrTags);
     }
 
-    const coerced = this.parent.coerce(nodeOrTags);
+    nodeOrTags = this.parent.coerce(nodeOrTags);
 
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addPreviousSibling(n));
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addPreviousSibling(n));
       this.unlink();
     } else {
-      this.replaceNode(coerced);
+      this.replaceNode(nodeOrTags);
     }
-    return coerced;
+    return nodeOrTags;
   }
 
   get nextSibling(): XmlNode | null {

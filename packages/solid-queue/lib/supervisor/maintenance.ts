@@ -23,7 +23,10 @@ interface MaintenanceHost {
 export class Maintenance {
   static readonly [classModule] = true;
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName processAliveThreshold — PERMANENT
+   */
   launchMaintenanceTask(this: MaintenanceHost): void {
     this._maintenanceTask = new TimerTask(
       { runNow: true, executionInterval: SolidQueue.processAliveThreshold.toF() },

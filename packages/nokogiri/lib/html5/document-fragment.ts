@@ -1,6 +1,7 @@
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
 import { Gumbo } from "../gumbo.js";
 
@@ -97,13 +98,14 @@ export class DocumentFragment extends XmlDocumentFragment {
     encoding: string | null = null,
     options: { context?: Node | string | null; [key: string]: unknown } = {},
   ): DocumentFragment {
-    const { context = null, ...rest } = options;
+    options = { ...options };
+    const context = (hashDelete(options, "context") ?? null) as Node | string | null;
 
     const document = new Document();
     document.encoding = "UTF-8";
     input = HTML5.readAndEncode(input, encoding);
 
-    return new this(document, input, context, rest);
+    return new this(document, input, context, options);
   }
 
   dup(): DocumentFragment {

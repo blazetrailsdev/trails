@@ -69,6 +69,7 @@ export class CheckBox extends Base {
     }
   }
 
+  /** @missingRailsName merge! — PERMANENT */
   private hiddenFieldForCheckbox(options: Record<string, unknown>): SafeBuffer {
     return this._uncheckedValue != null && this._uncheckedValue !== false
       ? (this.tag(

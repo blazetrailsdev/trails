@@ -1011,7 +1011,7 @@ function createWithBang<R extends QueryMethodsHost>(
 ): R {
   if (value) {
     value = sanitizeForbiddenAttributes(value);
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- value may be a Map, which merge converts through to_hash
+
     this.createWithValue = merge(this.createWithValue, value);
   } else {
     this.createWithValue = {};
@@ -2115,10 +2115,7 @@ export function selectAssociationList(
   return result;
 }
 
-/**
- * @internal
- * @missingRailsName strip — PERMANENT
- */
+/** @internal */
 export function buildJoinBuckets(
   this: QueryMethodsHost,
 ): [Hash<string, unknown[]>, typeof Nodes.InnerJoin | typeof Nodes.OuterJoin] {

@@ -63,7 +63,6 @@ export class DirectoryBody {
     this.files = files;
   }
 
-  /** @missingRailsName sub — PERMANENT */
   each(cb: (chunk: string) => void): void {
     const showPath = escapeHtml(this.path.replace(new RegExp(`^${regexpEscape(this.root)}`), ""));
     cb(sprintf(DIR_PAGE_HEADER, showPath, showPath));
@@ -94,7 +93,6 @@ export class Directory {
   private app: any;
   private head: Head;
 
-  /** @missingRailsName method — PERMANENT */
   constructor(root: string, app?: any) {
     this.root = File.expandPath(root);
     this.rootWithSeparator = this.root.endsWith(File.SEPARATOR)

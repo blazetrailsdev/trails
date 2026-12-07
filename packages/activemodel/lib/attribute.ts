@@ -202,7 +202,6 @@ export abstract class Attribute {
     return this.originalAttribute !== null;
   }
 
-  /** @missingRailsName value — PERMANENT */
   private initializeDup(_other: Attribute): void {
     if (this._value != null && isDuplicable(this._value)) {
       this._value = rbObjDup(this._value);

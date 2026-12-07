@@ -686,7 +686,6 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return sql;
   }
 
-  /** @missingRailsName config — PERMANENT */
   isSharedCache(): boolean {
     return anybits(fetch(this._config, "flags", 0), SQLite3.Constants.Open.SHAREDCACHE);
   }
@@ -1038,7 +1037,6 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
 
   /**
    * @internal
-   * @missingRailsName connectionParameters — PERMANENT
    * @inventedArm resolveEngine — PERMANENT
    */
   private async connect(): Promise<void> {

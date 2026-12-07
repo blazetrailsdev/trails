@@ -115,10 +115,7 @@ export class XMLConverter {
     }
   }
 
-  /**
-   * @missingRailsCall try — PERMANENT
-   * @missingRailsName detect — PERMANENT
-   */
+  /** @missingRailsCall try — PERMANENT */
   private processHash(value: Record<string, unknown>): unknown {
     if (
       Object.hasOwn(value, "type") &&

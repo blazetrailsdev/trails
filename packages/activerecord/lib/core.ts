@@ -303,7 +303,6 @@ export function freeze<T extends FrozenRecord>(this: T): T {
   return this;
 }
 
-/** @missingRailsName attributes — PERMANENT */
 export function isFrozen(this: FrozenRecord): boolean {
   return Object.isFrozen(this._attributes);
 }
@@ -450,7 +449,6 @@ export function initAttributes(
 
 type StrictLoadingModeHost = Base & { _strictLoadingMode?: StrictLoadingMode };
 
-/** @missingRailsName attributes — PERMANENT */
 export function encodeWith(
   this: Base & { _attributes: AttributeSet; isNewRecord(): boolean },
   coder: Record<string, unknown>,

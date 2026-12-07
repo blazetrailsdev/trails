@@ -52,10 +52,7 @@ export class DateType extends ValueType<DateCastResult> {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName toI — PERMANENT
-   */
+  /** @internal */
   protected fastStringToDate(string: string): Temporal.PlainDate | null {
     const m = ISO_DATE.exec(string);
     if (!m) return null;

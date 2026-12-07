@@ -37,7 +37,10 @@ export class AsyncSupervisor extends Supervisor {
     for (const [threadId] of terminatedThreads) await this.replaceThread(threadId);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName delete — PERMANENT
+   */
   private async replaceThread(threadId: string): Promise<void> {
     await SolidQueue.instrument(
       "replace_thread",

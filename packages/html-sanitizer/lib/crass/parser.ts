@@ -256,6 +256,7 @@ export class Parser {
     return declarations;
   }
 
+  /** @missingRailsName function — PERMANENT */
   consumeFunction(input: TokenScanner = this.tokens): Node {
     const fn: Record<string, Node[string]> = {
       name: input.current!.value,

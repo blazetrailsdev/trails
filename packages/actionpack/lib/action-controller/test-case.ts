@@ -242,7 +242,6 @@ async function head(
 /**
  * @missingRailsName scrub_env! — PERMANENT
  * @missingRailsName class — PERMANENT
- * @missingRailsName responseKlass — PERMANENT
  */
 async function process(
   this: Behavior,
@@ -313,7 +312,6 @@ function queryParameterNames(this: Behavior, generatedExtras: [string, string[]]
   return [...generatedExtras[1], "controller", "action"];
 }
 
-/** @missingRailsName responseKlass — PERMANENT */
 async function setupControllerRequestAndResponse(this: Behavior): Promise<void> {
   if (this.controller === undefined) this.controller = null!;
 

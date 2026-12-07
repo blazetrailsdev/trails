@@ -25,7 +25,6 @@ export class MimeNegotiation {
     mattrAccessor.call(base, "ignoreAcceptHeader", { default: false });
   }
 
-  /** @missingRailsName downcase — PERMANENT */
   get contentMimeType(): MimeType | null {
     return this.fetchHeader("action_dispatch.request.content_type", (k) => {
       try {

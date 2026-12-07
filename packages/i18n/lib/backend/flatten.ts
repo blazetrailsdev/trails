@@ -123,10 +123,7 @@ export function storeLink(this: FlattenHost, locale: string, key: string, link: 
   return value;
 }
 
-/**
- * @internal
- * @missingRailsName gsub — PERMANENT
- */
+/** @internal */
 export function resolveLink(this: FlattenHost, locale: string, key: string): string {
   [key, locale] = [String(key), toSym(locale).slice(1)];
   const localeLinks = this.links().get(locale) ?? new Map<string, string>();

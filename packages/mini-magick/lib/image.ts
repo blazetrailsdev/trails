@@ -140,7 +140,6 @@ export class Image {
     return this._tempfile;
   }
 
-  /** @missingRailsName path — PERMANENT */
   protected constructor(
     inputPath: string | Pathname,
     tempfile: Tempfile | null = null,
@@ -361,7 +360,6 @@ export class Image {
     return this.mogrify(frame, (builder) => builder.quality(100));
   }
 
-  /** @missingRailsName sub — PERMANENT */
   async destroyBang() {
     if (this._tempfile != null) {
       if (this._tempfile.path()!.endsWith(".mpc")) {
