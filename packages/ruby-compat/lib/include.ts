@@ -1679,21 +1679,13 @@ function rbObjAlloc(obj: object, proto: object | null): object {
 const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
   .__lookupSetter__;
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
-  .__lookupGetter__;
-
 /** @perf 2.7x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
-    if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
+    const descriptor = Object.getOwnPropertyDescriptor(obj, keys[i])!;
+    if (!descriptor.enumerable || descriptor.get !== undefined || descriptor.set !== undefined) {
       return null;
     }
   }
@@ -1702,7 +1694,7 @@ function _plainDataClone(obj: object): object | null {
   const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (proto !== null && key in proto && _lookupSetter.call(proto, key) !== undefined) {
+    if (proto !== null && _lookupSetter.call(proto, key) !== undefined) {
       Object.defineProperty(alloc, key, {
         value: source[key],
         writable: true,
