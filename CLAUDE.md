@@ -623,10 +623,10 @@ When NOT to use these:
 ### A Ruby module is a JS object or a JS class
 
 **A Ruby module is a JavaScript object or a JavaScript class. There is no
-third shape.** ruby-compat's `Module` class, and any carrier object spliced
-into an includer's prototype chain, is not one of them: it is a carrier trails
-invented, it is being deleted (RFC 0197), and a new one is never the answer to
-a porting problem. Ruled by the operator on 2026-10-22.
+third shape.** ruby-compat's `Module` class, a carrier spliced into an
+includer's prototype chain, was deleted (RFC 0266); `rbCModule` is only Ruby's
+`Module` constant, the class of a plain-object or class module. A carrier is
+never the answer to a porting problem. Ruled by the operator on 2026-10-22.
 
 - **Plain-object module.** Its own enumerable members are its instance
   methods, which `include()` copies onto the includer's prototype. Its own

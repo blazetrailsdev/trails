@@ -45,7 +45,7 @@ import { NoMethodError } from "./no-method-error.js";
 import { autoloadDelete, constGet } from "./variable.js";
 import { temporalTag } from "./temporal-tag.js";
 import { classModule } from "./class-module.js";
-import { rbClassPath, isModuleObject, markModuleObject } from "./classpath.js";
+import { isModuleObject, markModuleObject } from "./classpath.js";
 export { classModule };
 import { Enumerable } from "./enumerable.js";
 import { Comparable } from "./comparable.js";
@@ -62,9 +62,9 @@ import {
   classpaths,
   isPlainHash,
   rbSetClassPathString,
-  rbAnyToS,
   rbCBasicObject,
   rbCClass,
+  rbCModule,
   rbCDate,
   rbCNumeric,
   rbObjClass,
@@ -74,16 +74,11 @@ import {
   rbCString,
   rbCSymbol,
   rbCTime,
-  rbModAttrReader,
-  rbModAttrWriter,
   rbIvarDeclarationsCopy,
-  isAbsentHalf,
-  defineAccessorHalf,
   rbModName,
   rbModUndefMethod,
   rbModToS,
   rbObjClassname,
-  UNDEF_METHOD_TABLES,
   UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
@@ -129,7 +124,6 @@ type ModuleHooks = {
  */
 export function constSet<T>(
   mod:
-    | Module
     | (abstract new (...args: never) => unknown)
     | { readonly name: string }
     | ModuleObject
@@ -143,7 +137,6 @@ export function constSet<T>(
   Object.defineProperty(mod, id, { value, writable: true, enumerable: true, configurable: true });
   autoloadDelete(mod === TopLevel ? Object : mod, id);
   if (
-    value instanceof Module ||
     isPlainHash(value) ||
     (typeof value === "object" && value !== null && isModuleObject(value)) ||
     (typeof value === "function" &&
@@ -156,20 +149,14 @@ export function constSet<T>(
       return value;
     }
     const parentalPathPermanent =
-      mod instanceof Module || (isPlainHash(mod) && classpaths.has(mod))
+      isPlainHash(mod) && classpaths.has(mod)
         ? classpaths.get(mod)?.permanent === true
         : Boolean((mod as { readonly name?: string }).name);
-    const parentalPath = parentalPathPermanent
-      ? mod instanceof Module
-        ? mod.name
-        : rbModName(klass)
-      : mod instanceof Module
-        ? mod.inspect()
-        : rbModToS(klass);
+    const parentalPath = parentalPathPermanent ? rbModName(klass) : rbModToS(klass);
     if (parentalPathPermanent && valPath?.permanent !== true) {
       classpaths.set(
         value,
-        mod instanceof Module || classpaths.has(mod)
+        classpaths.has(mod)
           ? { path: `${parentalPath}::${id}`, permanent: true }
           : { path: `${parentalPath}::${id}`, permanent: true, under: mod, id },
       );
@@ -193,11 +180,7 @@ export function constSet<T>(
  * @noRailsEquivalent PERMANENT
  */
 export function constDefined(
-  mod:
-    | Module
-    | (abstract new (...args: never) => unknown)
-    | { readonly name: string }
-    | ModuleObject,
+  mod: (abstract new (...args: never) => unknown) | { readonly name: string } | ModuleObject,
   name: string,
   recur: boolean = true,
 ): boolean {
@@ -218,722 +201,7 @@ export function constDefined(
   return true;
 }
 
-/**
- * Ruby's `Module.new` — an anonymous module built at runtime and populated
- * after the fact (`mod.module_eval { define_method … }`), then mixed into a
- * class with `include`.
- *
- * Unlike a plain-object module, whose methods `include()` copies onto the
- * class prototype once, a `Module` instance is *live*: `include()` splices a
- * carrier object into the prototype chain directly below the including class's
- * prototype, and every method the module defines afterwards is found by
- * instances from then on. That is Ruby's actual include semantics — including
- * that a method defined in the class body outranks the module's.
- *
- * The carrier is a separate object from the module because a JS object cannot
- * be both: everything reachable from a link in an instance's prototype chain is
- * an instance method, whereas Ruby's module object carries its own methods
- * (`Module#inspect`, `#name`) outside the ancestry it contributes. So the
- * module's methods are reached through the Ruby-named Module API below, which
- * operates on the carrier.
- *
- * Mirrors: Ruby's Module.new — vendor/ruby/v3.3.11/object.c:1950 `rb_mod_initialize`.
- *
- * @noRailsEquivalent PERMANENT — a Ruby core class, not a Rails one.
- */
-export class Module<I extends object = Record<never, never>> {
-  /**
-   * Mirrors: Ruby's Module.new — vendor/ruby/v3.3.11/object.c:1950
-   * `rb_mod_initialize`, which hands a given block the new module
-   * (`rb_mod_module_exec(1, &module, module)`, object.c:1959).
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  constructor(block?: (mod: Module) => void) {
-    if (block !== undefined) block(this);
-  }
-
-  /**
-   * Mirrors: Ruby's Module#to_s — vendor/ruby/v3.3.11/object.c:1710
-   * `rb_mod_to_s`, the method `Module#inspect` is an alias of
-   * (vendor/ruby/v3.3.11/object.c:4438-4439).
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  toS(): string {
-    return this.name ?? rbAnyToS(this);
-  }
-
-  /**
-   * Mirrors: Ruby's Module#inspect — vendor/ruby/v3.3.11/object.c:1710
-   * `rb_mod_to_s`, which renders `rb_class_name`: the classpath, or the
-   * `#<Klass:0x…>` path `make_temporary_path` (vendor/ruby/v3.3.11/variable.c:320)
-   * gives an anonymous one.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  inspect(): string {
-    return modToS.call(this);
-  }
-
-  /**
-   * Mirrors: Ruby's Module#name — vendor/ruby/v3.3.11/variable.c:122
-   * `rb_mod_name`: the classpath `const_set` gave the module, or `nil` while
-   * it is anonymous.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  get name(): string | null {
-    return rbClassPath(this) ?? null;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#module_eval — vendor/ruby/v3.3.11/vm_eval.c:2128
-   * `rb_mod_module_eval` — yields the module's method table, with the module
-   * as `this` (the block's `self`), so a block can call `this.include(...)`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  moduleEval<T>(block: (this: Module, mod: Partial<I> & Record<string, unknown>) => T): T {
-    const carrier = carrierOf(this) as Partial<I> & Record<string, unknown>;
-    const before: Record<PropertyKey, PropertyDescriptor | undefined> =
-      Object.getOwnPropertyDescriptors(carrier);
-    const result = block.call(this, carrier);
-    for (const [key, entry] of Object.entries(Object.getOwnPropertyDescriptors(carrier))) {
-      if (entry.configurable && !("value" in entry) && (!entry.get || !entry.set)) {
-        defineAccessorHalf(carrier, key, {});
-      }
-    }
-    const installed = trackedKeys(carrier);
-    for (const key of installed) {
-      const after = Object.getOwnPropertyDescriptor(carrier, key);
-      if (after?.value !== before[key]?.value || after?.get !== before[key]?.get) {
-        installed.delete(key);
-      }
-    }
-    relinkIncluders(this);
-    return result;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#include into a module — vendor/ruby/v3.3.11/class.c:1179
-   * `rb_include_module`, which splices `mod` BELOW this module, so a method
-   * this module defines itself outranks the included one. A module already
-   * included is skipped (`include_modules_at`, class.c:1281,1291,1296). A
-   * module defining `appendFeatures` gets that call instead, then `included`,
-   * as `rb_mod_include` sends both (vendor/ruby/v3.3.11/eval.c:1159-1160).
-   * `ensure_includable` (class.c:1168-1176) rejects a Ruby `Class`; a TS class
-   * passed here is a class module, the spelling {@link include} already takes
-   * for a Ruby module that carries accessors, so its prototype methods are
-   * the module's method table.
-   *
-   * A plain-object module's getter and setter are methods too (`def title` /
-   * `def title=`), so the pair is carried as an accessor, uncalled. An ES
-   * module namespace (`import * as Helper`) is the exception: its exports are
-   * functions a bundler may serve through getters, so each is read and
-   * installed as the method it names.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  include(mod: ModuleObject): this {
-    rbClearMethodCache();
-    const appendFeatures = featureHook(mod, "appendFeatures");
-    if (appendFeatures) {
-      appendFeatures(this);
-      if (typeof (mod as ModuleHooks)[included] === "function") {
-        (mod as ModuleHooks)[included]!(this);
-      } else {
-        featureHook(mod, "included")?.(this);
-      }
-      return this;
-    }
-    if (mod instanceof Module) {
-      Module.prototype.appendFeatures.call(mod, this);
-      if (typeof (mod as ModuleHooks)[included] === "function") {
-        (mod as ModuleHooks)[included]!(this);
-      } else {
-        featureHook(mod, "included")?.(this);
-      }
-      return this;
-    }
-    appendPlainFeatures(this, mod);
-    if (typeof (mod as ModuleHooks)[included] === "function") {
-      (mod as ModuleHooks)[included]!(this);
-    }
-    return this;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#include? — vendor/ruby/v3.3.11/class.c:1538
-   * `rb_mod_include_p`, which walks the module's ancestry, so a module
-   * included by an included module answers true.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  isInclude(mod2: object): boolean {
-    if (isModuleMethodTablePresent({ prototype: carrierOf(this) }, mod2)) return true;
-    return (nestedModules.get(this) ?? []).some((nested) =>
-      nested instanceof Module ? nested.isInclude(mod2) : rbModAncestors(nested).includes(mod2),
-    );
-  }
-
-  /**
-   * Mirrors: Ruby's Module#define_method — vendor/ruby/v3.3.11/proc.c:2325
-   * `rb_mod_define_method`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  defineMethod(name: string, body: (...args: never[]) => unknown): void {
-    trackedKeys(carrierOf(this)).delete(name);
-    Object.defineProperty(carrierOf(this), name, {
-      value: body,
-      writable: true,
-      configurable: true,
-    });
-    relinkIncluders(this);
-  }
-
-  /**
-   * Mirrors: Ruby's Module#instance_method — the named method, detached from
-   * this module. Ruby returns an `UnboundMethod`, which `define_method` binds
-   * into another module; the TS carrier of that is the property descriptor,
-   * which `Object.defineProperty` re-installs and which — unlike a bare
-   * function — also carries an accessor pair.
-   *
-   * vendor/ruby/v3.3.11/proc.c:2190 `rb_mod_instance_method`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  instanceMethod(name: string): PropertyDescriptor | undefined {
-    for (const ancestor of this.ancestors()) {
-      if (ancestor instanceof Module) {
-        const entry = Object.getOwnPropertyDescriptor(carrierOf(ancestor), name);
-        if (entry !== undefined) return entry;
-        continue;
-      }
-      if (name === "constructor" || /^[A-Z]/.test(name)) continue;
-      const members = (
-        typeof ancestor === "function" ? (ancestor as AnyClass).prototype : ancestor
-      ) as Record<string, unknown>;
-      const descriptor = Object.getOwnPropertyDescriptor(members, name);
-      if (descriptor === undefined || (typeof ancestor !== "function" && !descriptor.enumerable)) {
-        continue;
-      }
-      const namespace = (members as { [Symbol.toStringTag]?: string })[Symbol.toStringTag];
-      if (!("value" in descriptor) && namespace !== "Module") {
-        return { get: descriptor.get, set: descriptor.set, configurable: true };
-      }
-      if (typeof members[name] === "function") {
-        return { value: members[name], writable: true, configurable: true };
-      }
-    }
-    return undefined;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#ancestors — vendor/ruby/v3.3.11/class.c:1570
-   * `rb_mod_ancestors`: the module, then the modules it includes, most
-   * recently included first, each followed by its own.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  ancestors(): object[] {
-    const ary: object[] = [this];
-    const carrier = carrierOf(this) as Record<symbol, unknown>;
-    const mods = Object.hasOwn(carrier, includedModulesKey)
-      ? [...(carrier[includedModulesKey] as Set<object>)]
-      : [];
-    for (const mod of mods.reverse()) {
-      for (const m of mod instanceof Module
-        ? mod.ancestors()
-        : isPlainHash(mod)
-          ? rbModAncestors(mod)
-          : [mod]) {
-        if (!ary.includes(m)) ary.push(m);
-      }
-    }
-    return ary;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#instance_methods — vendor/ruby/v3.3.11/class.c:1889
-   * `rb_class_instance_methods`, whose `include_super` defaults to true: the
-   * methods of the module's ancestors follow its own, and a name a nearer
-   * module undefines stays hidden.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  instanceMethods(includeSuper: boolean = true): string[] {
-    const seen = new Set<string>();
-    const ary: string[] = [];
-    for (const mod of includeSuper ? this.ancestors() : [this]) {
-      if (!(mod instanceof Module)) continue;
-      const carrier = carrierOf(mod);
-      for (const name of Object.getOwnPropertyNames(carrier)) {
-        if (seen.has(name)) continue;
-        seen.add(name);
-        if (!isUndefEntry(carrier, name)) ary.push(name);
-      }
-    }
-    return ary;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#remove_method — vendor/ruby/v3.3.11/vm_method.c:1728
-   * `rb_mod_remove_method`.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
-  removeMethod(...names: string[]): this {
-    const carrier = carrierOf(this);
-    try {
-      for (const name of names) {
-        if (!Object.hasOwn(carrier, name)) {
-          throw new NameError(`method '${name}' not defined in #<Module>`, name);
-        }
-        delete carrier[name];
-      }
-    } finally {
-      relinkIncluders(this);
-    }
-    return this;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#undef_method — vendor/ruby/v3.3.11/vm_method.c:1973
-   * `rb_mod_undef_method`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  undefMethod(...names: string[]): this {
-    const carrier = carrierOf(this);
-    try {
-      for (const name of names) {
-        const entry = this.instanceMethod(name);
-        if (entry === undefined || ("value" in entry && entry.value === undefined)) {
-          throw new NameError(`undefined method '${name}' for module '#<Module>'`, name);
-        }
-        trackedKeys(carrier).delete(name);
-        Object.defineProperty(carrier, name, {
-          value: undefined,
-          writable: true,
-          configurable: true,
-        });
-      }
-    } finally {
-      relinkIncluders(this);
-    }
-    return this;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#alias_method — vendor/ruby/v3.3.11/vm_method.c:2366
-   * `rb_mod_alias_method`.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
-  aliasMethod(newName: string, oldName: string): string {
-    const descriptor = this.instanceMethod(oldName);
-    if (!descriptor) {
-      throw new NameError(`undefined method '${oldName}' for module '#<Module>'`, oldName);
-    }
-    trackedKeys(carrierOf(this)).delete(newName);
-    Object.defineProperty(carrierOf(this), newName, descriptor);
-    relinkIncluders(this);
-    return newName;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#append_features — vendor/ruby/v3.3.11/eval.c:1110
-   * `rb_mod_append_features`, the splice `include` runs before `included`.
-   * A `Module` this module included is spliced beneath it, as
-   * `include_modules_at` (vendor/ruby/v3.3.11/class.c:1253) walks the included
-   * module's own ancestry, skipping one already in `base`'s. A `Module` base is
-   * a module including this one: every class already including `base` gets it
-   * too, as `rb_include_module` walks `base`'s subclasses
-   * (vendor/ruby/v3.3.11/class.c:1189-1215).
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  appendFeatures(base: AnyClass | Module): void {
-    rbClearMethodCache();
-    if (base instanceof Module) {
-      const carrier = carrierOf(base);
-      if (isModuleMethodTablePresent({ prototype: carrier }, this)) return;
-      trackIncludedModule(carrier, this);
-      let nested = nestedModules.get(base);
-      if (!nested) nestedModules.set(base, (nested = []));
-      nested.push(this);
-      for (const link of includerCarriers.get(base) ?? []) {
-        if (!isModuleMethodTablePresent({ prototype: link }, this)) {
-          Module.prototype.appendFeatures.call(this, { prototype: link } as AnyClass);
-        }
-      }
-      return;
-    }
-    for (const mod of nestedModules.get(this) ?? []) {
-      if (isModuleMethodTablePresent(base, mod)) continue;
-      if (mod instanceof Module) Module.prototype.appendFeatures.call(mod, base);
-      else splicePlainModule(prependOrigins.get(base.prototype as object) ?? base.prototype, mod);
-    }
-    trackIncludedModule(base.prototype, this);
-    const proto = prependOrigins.get(base.prototype as object) ?? (base.prototype as object);
-    const link = Object.create(Object.getPrototypeOf(proto)) as object;
-    Object.defineProperties(link, Object.getOwnPropertyDescriptors(carrierOf(this)));
-    let links = includerCarriers.get(this);
-    if (!links) includerCarriers.set(this, (links = []));
-    links.push(link);
-    UNDEF_METHOD_TABLES.add(link);
-    Object.defineProperty(link, T_ICLASS, { value: this });
-    Object.setPrototypeOf(proto, link);
-    rbClearMethodCache();
-  }
-
-  /**
-   * Mirrors: Ruby's Module#prepend_features — vendor/ruby/v3.3.11/eval.c:1175
-   * `rb_mod_prepend_features`, the splice `prepend` runs before `prepended`.
-   * `rb_prepend_module` (vendor/ruby/v3.3.11/class.c:1430) moves the class's
-   * method table to an origin iclass (`ensure_origin`, class.c:1379) and
-   * splices the module between the class and that origin, so `superMethod`
-   * resumes at the class's own method. Here the origin holds the class's
-   * methods of the names the module defines; a later `include` is spliced
-   * beneath it, as `rb_include_module` splices at `RCLASS_ORIGIN`
-   * (class.c:1186). The origin is an iclass owned by the class, so
-   * `rbClassSuperclass` skips it and `methodOwner` answers the class for a
-   * method it holds.
-   *
-   * Two things MRI does have no JS counterpart. A method assigned to the
-   * class after the prepend lands on the class, above the module, where
-   * Ruby's `def` lands in the origin; and a moved method that calls
-   * `super.name()` resumes from the class, its home object, and so re-enters
-   * the module. A class whose own property of one of the module's names
-   * cannot be moved raises `TypeError`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  prependFeatures(base: AnyClass): void {
-    rbClearMethodCache();
-    trackIncludedModule(base.prototype, this);
-    const proto = base.prototype as object;
-    const source = carrierOf(this);
-    let origin = prependOrigins.get(proto);
-    if (!origin) {
-      origin = iclassBeneath(proto, Object.getPrototypeOf(proto) as object | null);
-      Object.defineProperty(origin, T_ICLASS, {
-        value: typeof proto === "function" ? proto : proto.constructor,
-      });
-      prependOrigins.set(proto, origin);
-      Object.setPrototypeOf(proto, origin);
-    }
-    const keys = new Set(Object.getOwnPropertyNames(source));
-    for (const mod of nestedModules.get(this) ?? []) {
-      if (!(mod instanceof Module)) {
-        for (const key of typeof mod === "function"
-          ? Object.getOwnPropertyNames((mod as AnyClass).prototype)
-          : Object.keys(mod)) {
-          if (this.instanceMethod(key) !== undefined) keys.add(key);
-        }
-      }
-    }
-    for (const key of keys) {
-      const descriptor = Object.getOwnPropertyDescriptor(proto, key);
-      if (descriptor === undefined) continue;
-      if (!descriptor.configurable) {
-        throw new TypeError(`prepend: cannot move ${key}, a non-configurable own property`);
-      }
-      Object.defineProperty(origin, key, descriptor);
-      delete (proto as Record<string, unknown>)[key];
-    }
-    const link = iclassBeneath(proto, Object.getPrototypeOf(proto) as object | null);
-    Object.defineProperties(link, Object.getOwnPropertyDescriptors(source));
-    let links = includerCarriers.get(this);
-    if (!links) includerCarriers.set(this, (links = []));
-    links.push(link);
-    UNDEF_METHOD_TABLES.add(link);
-    Object.defineProperty(link, T_ICLASS, { value: this });
-    Object.setPrototypeOf(proto, link);
-    for (const mod of nestedModules.get(this) ?? []) {
-      if (!(mod instanceof Module)) splicePlainModule(link, mod);
-    }
-    rbClearMethodCache();
-  }
-
-  /**
-   * Mirrors: Ruby's Module#extend_object — vendor/ruby/v3.3.11/eval.c:1746
-   * `rb_mod_extend_object`, which `rb_extend_object` (:1713) runs as
-   * `rb_include_module(rb_singleton_class(obj), module)`: the module's link is
-   * spliced between `obj` and its class, so a later `extend` sits above it and
-   * `superMethod` resumes the lookup at the next link. A module already in
-   * `obj`'s ancestry is skipped, as `include_modules_at` skips one
-   * (vendor/ruby/v3.3.11/class.c:1281,1291,1296). A frozen object's singleton
-   * class is frozen, so `rb_class_modify_check` (vendor/ruby/v3.3.11/eval.c:429)
-   * raises `FrozenError` first.
-   *
-   * One link is made per extended object, so singleton links are held through
-   * `WeakRef`s that `relinkIncluders` still walks, keeping a later
-   * `defineMethod` visible on an already-extended object as Ruby's shared
-   * method table does, without retaining the object.
-   *
-   * A class's constructor reaches its superclass through the same prototype
-   * link (`super()` reads `Object.getPrototypeOf(klass)`), so the link spliced
-   * above a class is itself a subclass of the class's parent.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  extendObject(obj: object): void {
-    if (Object.isFrozen(obj)) {
-      const desc =
-        obj instanceof Module
-          ? `Module: ${obj.inspect()}`
-          : typeof obj === "function"
-            ? `Class: ${rbModToS(obj as AnyClass)}`
-            : `object: ${rbInspect(obj)}`;
-      throw new FrozenError(`can't modify frozen ${desc}`, { receiver: obj });
-    }
-    for (let proto = Object.getPrototypeOf(obj) as object | null; proto; ) {
-      if (isLinkOf(this, proto)) return;
-      proto = Object.getPrototypeOf(proto) as object | null;
-    }
-    for (const mod of nestedModules.get(this) ?? []) {
-      if (mod instanceof Module) Module.prototype.extendObject.call(mod, obj);
-    }
-    const holder: object = typeof obj === "function" ? obj : rbObjSingletonClass(obj).prototype;
-    trackIncludedModule(holder, this);
-    const parent = Object.getPrototypeOf(holder) as object | null;
-    const link: object =
-      typeof obj === "function" && typeof parent === "function" && parent !== Function.prototype
-        ? class extends (parent as new (...args: never[]) => object) {}
-        : (Object.create(parent) as object);
-    Object.defineProperties(link, Object.getOwnPropertyDescriptors(carrierOf(this)));
-    let links = singletonCarriers.get(this);
-    if (!links) singletonCarriers.set(this, (links = { members: new WeakSet(), refs: new Set() }));
-    const ref = new WeakRef(link);
-    links.members.add(link);
-    UNDEF_METHOD_TABLES.add(link);
-    links.refs.add(ref);
-    singletonReaper.register(link, { mod: this, ref });
-    Object.defineProperty(link, T_ICLASS, { value: this });
-    Object.setPrototypeOf(holder, link);
-    for (const mod of nestedModules.get(this) ?? []) {
-      if (!(mod instanceof Module)) splicePlainModule(link, mod);
-    }
-    rbClearMethodCache();
-  }
-
-  /**
-   * Mirrors: Ruby's `super` from one of this module's methods —
-   * vendor/ruby/v3.3.11/vm_insnhelper.c:4648 `vm_search_super_method`, the lookup
-   * `Method#super_method` exposes (vendor/ruby/v3.3.11/proc.c:3391): resume the method
-   * search at `RCLASS_SUPER` of the iclass this module contributed to
-   * `receiver`'s ancestry. Answers the next method bound to `receiver`, or
-   * `undefined` where Ruby's `super_method` answers nil.
-   *
-   * A JS function's `super` is fixed to its home object, which for a carrier
-   * method is the module's own table, not the includer's link, so the link is
-   * found on the receiver's prototype chain instead.
-   *
-   * Every ancestry ends in `Object`, which includes `Kernel`, so a `super` that
-   * no link beneath the caller answers reaches `Kernel`'s method. No JS object
-   * stands at that root, so the search ends in the `Kernel` module's table.
-   *
-   * A reader and writer generated as one accessor pair are two Ruby methods,
-   * `name` and `name=`, so `name` answers the next getter and `name=` the next
-   * setter, each looked up independently the way Ruby looks each method up.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  superMethod(receiver: object, name: string): ((...args: unknown[]) => unknown) | undefined {
-    for (let proto = Object.getPrototypeOf(receiver) as object | null; proto; ) {
-      if (isLinkOf(this, proto)) {
-        const writer = name.endsWith("=");
-        const key = writer ? name.slice(0, -1) : name;
-        const nested = nestedModules.get(this) ?? [];
-        let start = Object.getPrototypeOf(proto) as object | null;
-        while (
-          start &&
-          !Object.hasOwn(carrierOf(this), key) &&
-          nested.includes((start as Record<symbol, ModuleObject>)[T_ICLASS])
-        ) {
-          start = Object.getPrototypeOf(start) as object | null;
-        }
-        for (let next = start; next; ) {
-          const descriptor = Object.getOwnPropertyDescriptor(next, key);
-          next = Object.getPrototypeOf(next) as object | null;
-          if (descriptor === undefined) continue;
-          if (!("value" in descriptor)) {
-            const half = writer ? descriptor.set : descriptor.get;
-            if (half === undefined || isAbsentHalf(half)) continue;
-            return half.bind(receiver) as (...args: unknown[]) => unknown;
-          }
-          return !writer && typeof descriptor.value === "function"
-            ? (descriptor.value as (...args: unknown[]) => unknown).bind(receiver)
-            : undefined;
-        }
-        const root = writer || !Object.hasOwn(Kernel, key) ? undefined : Reflect.get(Kernel, key);
-        return typeof root === "function"
-          ? (root as (...args: unknown[]) => unknown).bind(receiver)
-          : undefined;
-      }
-      proto = Object.getPrototypeOf(proto) as object | null;
-    }
-    return undefined;
-  }
-
-  /**
-   * Mirrors: Ruby's Module#attr_reader — vendor/ruby/v3.3.11/object.c:2279
-   * `rb_mod_attr_reader`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  attrReader(...argv: string[]): void {
-    this.moduleEval((mod) => rbModAttrReader({ prototype: mod }, ...argv));
-  }
-
-  /**
-   * Mirrors: Ruby's Module#attr_writer — vendor/ruby/v3.3.11/object.c:2335
-   * `rb_mod_attr_writer`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  attrWriter(...argv: string[]): void {
-    this.moduleEval((mod) => rbModAttrWriter({ prototype: mod }, ...argv));
-  }
-
-  /**
-   * Mirrors: Ruby's Module#method_defined? — vendor/ruby/v3.3.11/vm_method.c:2055
-   * `rb_mod_method_defined`.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  isMethodDefined(name: string): boolean {
-    const carrier = carrierOf(this);
-    return (
-      Object.hasOwn(carrier, name) &&
-      !isUndefEntry(carrier, name) &&
-      !isAbsentHalf(Object.getOwnPropertyDescriptor(carrier, name)!.get)
-    );
-  }
-
-  /**
-   * Mirrors: Ruby's Module#dup — vendor/ruby/v3.3.11/object.c:591 `rb_obj_dup`,
-   * whose `initialize_copy` is vendor/ruby/v3.3.11/class.c:524 `rb_mod_init_copy`:
-   * the copy gets its own method table and a clone of the singleton class
-   * (`rb_singleton_class_clone`, :545-548), and shares the modules it includes.
-   * Nothing that already includes the original includes the copy.
-   *
-   * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
-   */
-  dup(): this {
-    const copy = rbObjClone(this);
-    const table = Object.getOwnPropertyDescriptors(carrierOf(this)) as Record<
-      string | symbol,
-      PropertyDescriptor
-    >;
-    for (const registry of [includedKeys, includedModulesKey]) {
-      const set = table[registry];
-      if (set) table[registry] = { ...set, value: new Set(set.value as Set<unknown>) };
-    }
-    carriers.set(copy, Object.create(null, table) as Record<string, unknown>);
-    const nested = nestedModules.get(this);
-    if (nested) nestedModules.set(copy, [...nested]);
-    return copy;
-  }
-}
-
-function appendPlainFeatures(base: Module, mod: ModuleObject): void {
-  if (!isModuleMethodTablePresent({ prototype: carrierOf(base) }, mod))
-    recordPlainModule(base, mod);
-}
-
-function recordPlainModule(base: Module, mod: ModuleObject): void {
-  const carrier = carrierOf(base);
-  const links = (includerCarriers.get(base) ?? []).filter(
-    (link) =>
-      !isModuleMethodTablePresent({ prototype: Object.getPrototypeOf(link) as object }, mod),
-  );
-  trackIncludedModule(carrier, mod);
-  let nested = nestedModules.get(base);
-  if (!nested) nestedModules.set(base, (nested = []));
-  nested.push(mod);
-  for (const link of links) splicePlainModule(link, mod);
-}
-
-function splicePlainModule(proto: object, mod: ModuleObject): void {
-  function iclass() {}
-  iclass.prototype = iclassBeneath(proto, Object.getPrototypeOf(proto) as object | null);
-  Object.defineProperty(iclass.prototype, T_ICLASS, { value: mod });
-  rbModAppendFeatures(iclass, mod);
-  Object.setPrototypeOf(proto, iclass.prototype);
-}
-
-const modToS = Module.prototype.toS;
-
-const carriers = new WeakMap<Module, Record<string, unknown>>();
-
-const nestedModules = new WeakMap<Module, (Module | ModuleObject)[]>();
-
-function carrierOf(mod: Module): Record<string, unknown> {
-  let carrier = carriers.get(mod);
-  if (!carrier) {
-    carrier = Object.create(null) as Record<string, unknown>;
-    carriers.set(mod, carrier);
-  }
-  return carrier;
-}
-
-function isUndefEntry(carrier: Record<string, unknown>, name: string): boolean {
-  const descriptor = Object.getOwnPropertyDescriptor(carrier, name);
-  return descriptor !== undefined && "value" in descriptor && descriptor.value === undefined;
-}
-
-const includerCarriers = new WeakMap<Module, object[]>();
-
-const singletonCarriers = new WeakMap<
-  Module,
-  { members: WeakSet<object>; refs: Set<WeakRef<object>> }
->();
-
-const singletonReaper = new FinalizationRegistry<{ mod: Module; ref: WeakRef<object> }>(
-  ({ mod, ref }) => singletonCarriers.get(mod)?.refs.delete(ref),
-);
-
-const prependOrigins = new WeakMap<object, object>();
-
-function iclassBeneath(obj: object, parent: object | null): object {
-  return typeof obj === "function" && typeof parent === "function" && parent !== Function.prototype
-    ? class extends (parent as new (...args: never[]) => object) {}
-    : (Object.create(parent) as object);
-}
-
-function isLinkOf(mod: Module, proto: object): boolean {
-  return (
-    (includerCarriers.get(mod)?.includes(proto) ?? false) ||
-    (singletonCarriers.get(mod)?.members.has(proto) ?? false)
-  );
-}
-
-function linksOf(mod: Module): object[] {
-  const singletons: object[] = [];
-  for (const ref of singletonCarriers.get(mod)?.refs ?? []) {
-    const link = ref.deref();
-    if (link) singletons.push(link);
-  }
-  return [...(includerCarriers.get(mod) ?? []), ...singletons];
-}
-
-function relinkIncluders(mod: Module): void {
-  rbClearMethodCache();
-  const table = carrierOf(mod);
-  for (const link of linksOf(mod)) {
-    for (const name of Object.getOwnPropertyNames(link)) {
-      if (!Object.hasOwn(table, name) && Object.getOwnPropertyDescriptor(link, name)!.configurable)
-        delete (link as Record<string, unknown>)[name];
-    }
-    Object.defineProperties(link, Object.getOwnPropertyDescriptors(table));
-  }
-}
-
-export { isWriteThroughCopy, methodCacheSerial, rbClearMethodCache, reopenable };
+export { isWriteThroughCopy, methodCacheSerial, rbCModule, rbClearMethodCache, reopenable };
 
 /**
  * Symbol key for Ruby's Module#included callback, which `rb_mod_include` fires
@@ -1073,7 +341,7 @@ function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown):
  */
 export function isModuleIncluded(
   klass: { prototype: object } | ModuleObject,
-  mod: ModuleObject | AnyClass | Module,
+  mod: ModuleObject | AnyClass,
 ): boolean {
   if (isPlainHash(klass) && !Object.hasOwn(klass, "prototype")) {
     return klass !== mod && rbModAncestors(klass).includes(mod);
@@ -1143,7 +411,7 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
       ? [...(mod as Record<symbol, Set<object>>)[moduleIncludesKey]]
       : [];
     for (const m of mods.reverse()) {
-      const chain = m instanceof Module ? m.ancestors() : isPlainHash(m) ? rbModAncestors(m) : [m];
+      const chain = isPlainHash(m) ? rbModAncestors(m) : [m];
       for (const a of chain) if (!ary.includes(a)) ary.push(a);
     }
     return ary;
@@ -1436,7 +704,6 @@ function entryOwner(link: object, mid: string): object {
   if (Object.hasOwn(link, includedKeys) && (table[includedKeys] as Set<string>).has(key)) {
     const mods = [...(table[includedModulesKey] as Set<object>)].reverse();
     const owner = mods.find((m) => {
-      if (m instanceof Module) return false;
       if (typeof m === "function") return methodEntry(m.prototype as object, mid) === m.prototype;
       return methodEntry(m, mid) !== null;
     });
@@ -1450,7 +717,7 @@ function entryOwner(link: object, mid: string): object {
     )?.get(mid);
     if (defined !== undefined) return defined;
     for (const m of [...(table[includedModulesKey] as Set<object>)].reverse()) {
-      const owner = m instanceof Module ? null : methodEntry(m, mid);
+      const owner = methodEntry(m, mid);
       if (owner !== null) return owner;
     }
   }
@@ -1550,15 +817,8 @@ function assertSectionsDisjoint(sections: ModuleVisibility): void {
  * so the class form cannot see them and reports every prototype member. Only a
  * `#`-private field and a `defineModule` section are visible here; enforcement
  * of the rest is a compare-time gate rather than this runtime walk.
- *
- * `includeSuper` is inert on a `Module`, whose method table is one flat table
- * of its own methods.
  */
-export function publicInstanceMethods(
-  mod: ModuleObject | AnyClass | Module,
-  includeSuper = true,
-): string[] {
-  if (mod instanceof Module) return Object.getOwnPropertyNames(carrierOf(mod));
+export function publicInstanceMethods(mod: ModuleObject | AnyClass, includeSuper = true): string[] {
   if (typeof mod === "function") {
     const names = new Set<string>();
     let proto: object | null = (mod as AnyClass).prototype as object;
@@ -1598,39 +858,34 @@ type CallableMethods<M extends object> = {
       : never;
 };
 
-export type Included<M extends object> = CallableMethods<M extends Module<infer I> ? I : M>;
+export type Included<M extends object> = CallableMethods<M>;
 
 function isClassReceiver(klass: object): klass is AnyClass {
   return typeof klass === "function" && !Object.hasOwn(klass, classModule);
 }
 
 function featureHook(mod: unknown, name: string): ((base: unknown) => void) | undefined {
-  if (!(mod instanceof Module)) {
-    if (mod === null || (typeof mod !== "object" && typeof mod !== "function")) return undefined;
-    const descriptor = Object.getOwnPropertyDescriptor(mod, name);
-    if (descriptor && !descriptor.enumerable && typeof descriptor.value === "function") {
-      return (descriptor.value as (base: unknown) => void).bind(mod);
-    }
-    if (typeof mod !== "object") return undefined;
-    for (
-      let klass = Object.getPrototypeOf(mod) as object | null;
-      klass && klass !== Object.prototype;
-      klass = Object.getPrototypeOf(klass) as object | null
-    ) {
-      const method = Object.getOwnPropertyDescriptor(klass, name);
-      if (
-        method &&
-        typeof method.value === "function" &&
-        typeof Object.getOwnPropertyDescriptor(klass, "constructor")?.value === "function"
-      ) {
-        return (method.value as (base: unknown) => void).bind(mod);
-      }
-    }
-    return undefined;
+  if (mod === null || (typeof mod !== "object" && typeof mod !== "function")) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(mod, name);
+  if (descriptor && !descriptor.enumerable && typeof descriptor.value === "function") {
+    return (descriptor.value as (base: unknown) => void).bind(mod);
   }
-  const hook = (mod as unknown as Record<string, unknown>)[name];
-  if (hook === (Module.prototype as unknown as Record<string, unknown>)[name]) return undefined;
-  return typeof hook === "function" ? (hook as (base: unknown) => void).bind(mod) : undefined;
+  if (typeof mod !== "object") return undefined;
+  for (
+    let klass = Object.getPrototypeOf(mod) as object | null;
+    klass && klass !== Object.prototype;
+    klass = Object.getPrototypeOf(klass) as object | null
+  ) {
+    const method = Object.getOwnPropertyDescriptor(klass, name);
+    if (
+      method &&
+      typeof method.value === "function" &&
+      typeof Object.getOwnPropertyDescriptor(klass, "constructor")?.value === "function"
+    ) {
+      return (method.value as (base: unknown) => void).bind(mod);
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -1641,7 +896,7 @@ function featureHook(mod: unknown, name: string): ((base: unknown) => void) | un
  * @noRailsEquivalent PERMANENT — a Ruby core-language primitive, which Rails
  * uses but does not define.
  */
-export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass | Module): void {
+export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass): void {
   if (!isClassReceiver(klass)) markModuleObject(klass);
   markModuleObject(mod);
   const appendFeatures = featureHook(mod, "appendFeatures");
@@ -1655,7 +910,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
     return;
   }
   if (!isClassReceiver(klass)) {
-    if (!(klass instanceof Module)) rbModAppendFeatures(klass, mod);
+    rbModAppendFeatures(klass, mod);
     if (typeof (mod as ModuleHooks)[included] === "function") {
       (mod as ModuleHooks)[included]!(klass);
     }
@@ -1670,7 +925,7 @@ export function include(klass: AnyClass | object, mod: ModuleObject | AnyClass |
   rbModAppendFeatures(klass, mod);
   if (typeof (mod as ModuleHooks)[included] === "function") {
     (mod as ModuleHooks)[included]!(klass);
-  } else if (!(mod instanceof Module)) {
+  } else {
     featureHook(mod, "included")?.(klass);
   }
 }
@@ -1742,17 +997,12 @@ function _includeIntoIncluders(mod: object, other: object): void {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
-export function rbModAppendFeatures(
-  klass: AnyClass | object,
-  mod: ModuleObject | AnyClass | Module,
-): void {
+export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject | AnyClass): void {
   rbClearMethodCache();
-  if (!isClassReceiver(klass) && !(klass instanceof Module)) {
+  if (!isClassReceiver(klass)) {
     trackIncludedModule(klass, mod, moduleIncludesKey);
     return _includeIntoIncluders(klass, mod);
   }
-  if (mod instanceof Module) return Module.prototype.appendFeatures.call(mod, klass);
-  if (klass instanceof Module) return appendPlainFeatures(klass, mod);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
       if (!isModuleMethodTablePresent(klass, nested)) rbModAppendFeatures(klass, nested);
@@ -2537,7 +1787,7 @@ function initCopyHook(
  */
 export function prepend(
   target: AnyClass | (abstract new (...args: never) => object) | { prototype: object },
-  mod: ModuleObject | AnyClass | Module,
+  mod: ModuleObject | AnyClass,
 ): void {
   const klass = target as AnyClass;
   if (!isClassReceiver(klass)) markModuleObject(klass);
@@ -2555,7 +1805,7 @@ export function prepend(
   if (!isModuleMethodTablePresent(klass, mod)) rbModPrependFeatures(klass, mod);
   if (typeof (mod as ModuleHooks)[prepended] === "function") {
     (mod as ModuleHooks)[prepended]!(klass);
-  } else if (!(mod instanceof Module)) {
+  } else {
     featureHook(mod, "prepended")?.(klass);
   }
 }
@@ -2570,9 +1820,8 @@ export function prepend(
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — a Ruby core method, not a Rails one.
  */
-export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyClass | Module): void {
+export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyClass): void {
   rbClearMethodCache();
-  if (mod instanceof Module) return Module.prototype.prependFeatures.call(mod, klass);
   if (Object.hasOwn(mod, moduleIncludesKey)) {
     for (const nested of (mod as Record<symbol, Set<object>>)[moduleIncludesKey]) {
       if (!isModuleMethodTablePresent(klass, nested)) rbModPrependFeatures(klass, nested);
@@ -2634,7 +1883,7 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
  */
 export function extend<
   T extends AnyClass | object,
-  M extends ModuleObject | AnyClass | Module = ModuleObject | AnyClass | Module,
+  M extends ModuleObject | AnyClass = ModuleObject | AnyClass,
 >(klass: T, ...argv: M[]): T & ExtendedAll<M> {
   let argc = argv.length;
   if (argc < 1) {
@@ -2647,15 +1896,11 @@ export function extend<
   return klass as T & ExtendedAll<M>;
 }
 
-function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass | Module): void {
+function extendObject(klass: AnyClass | object, mod: ModuleObject | AnyClass): void {
   markModuleObject(mod);
   const extendedHook = featureHook(mod, "extended");
   if (extendedHook) {
     extendedHook(klass);
-    return;
-  }
-  if (mod instanceof Module) {
-    mod.extendObject(klass);
     return;
   }
   if (Object.hasOwn(mod, moduleIncludesKey)) {
@@ -2869,22 +2114,6 @@ Kernel.srand = kernelSrand;
 // `rb_mComparable` (`vendor/ruby/v3.3.11/compar.c:315`).
 const rbMComparable = Comparable;
 classpaths.set(rbMComparable, { path: "Comparable", permanent: true });
-
-/**
- * `rb_cModule` (`vendor/ruby/v3.3.11/object.c:4202`), `Class`'s superclass.
- * @noRailsEquivalent PERMANENT
- */
-export const rbCModule = Module;
-
-/**
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function isModuleCarrier(obj: unknown): obj is Module {
-  return Object.prototype.isPrototypeOf.call(Module.prototype, obj as object);
-}
-Object.setPrototypeOf(rbCClass, Module);
-Object.setPrototypeOf(rbCClass.prototype, Module.prototype);
 
 rbDefineAllocFunc(Rational, (klass) => new klass(0, 1));
 rbDefineAllocFunc(Hash, (klass) => new klass());

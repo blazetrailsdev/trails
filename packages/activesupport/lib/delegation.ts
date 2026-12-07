@@ -1,5 +1,3 @@
-import { isModuleCarrier } from "@blazetrails/ruby-compat/include";
-import type { ModuleEvalOwner } from "./code-generator.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -40,7 +38,7 @@ export interface DelegateOptions {
   allowNil?: boolean | null;
   nilable?: boolean | null;
   private?: boolean | null;
-  as?: ModuleEvalOwner | (abstract new (...args: never[]) => object) | null;
+  as?: (abstract new (...args: never[]) => object) | null;
   signature?: string | null;
 }
 
@@ -88,10 +86,6 @@ export namespace Delegation {
     methods: string[],
     options: DelegateOptions = {},
   ): string[] {
-    if (isModuleCarrier(owner)) {
-      const located = { ...options, location: options.location ?? callerLocations(1, 1)[0] };
-      return owner.moduleEval((mod) => generate(mod, methods, located));
-    }
     const { to = null, prefix = null, allowNil = null, as = null, signature = null } = options;
     let location = options.location ?? null;
     let nilable = "nilable" in options ? options.nilable : true;
@@ -142,9 +136,7 @@ export namespace Delegation {
     let receiverClass: unknown;
     if (as != null) {
       explicitReceiver = true;
-      receiverClass = isModuleCarrier(as)
-        ? as.moduleEval((mod) => mod)
-        : (as as abstract new (...args: never[]) => object).prototype;
+      receiverClass = as.prototype;
     } else if (typeof to !== "string") {
       receiverClass = to;
     } else if (receiver === "self.class") {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { ArgumentError } from "../lib/argument-error.js";
 import { FrozenError } from "../lib/frozen-error.js";
 import { Hash } from "../lib/hash.js";
-import { Module, extend, rbDefineAllocFunc, constSet } from "../lib/include.js";
+import { defineModule, extend, rbDefineAllocFunc, constSet } from "../lib/include.js";
 import { Marshal, rbMarshalDefineCompat } from "../lib/marshal.js";
 import {
   rbCBasicObject,
@@ -266,7 +266,7 @@ describe("Marshal.dump", () => {
     );
 
     const anonymous = new Shape(":circle");
-    extend(anonymous, new Module());
+    extend(anonymous, defineModule({}));
     expect(() => Marshal.dump(anonymous)).toThrow(TypeError);
     expect(() => Marshal.dump(anonymous)).toThrow(/^can't dump anonymous class #<Module:0x/);
   });
