@@ -34,7 +34,7 @@ import {
 import type { AssociationDefinition } from "../associations.js";
 import { Associations } from "../namespaces.js";
 
-// @ts-expect-error declaration-merge load() divergence — permanent, see class override
+/** @ts-expect-error TS2430: CLAUDE.md, "Override signature on the instance side". */
 export interface CollectionProxy<T extends Base = Base> {
   /** @noRailsEquivalent PERMANENT */
   then<TResult1 = T[], TResult2 = never>(
@@ -178,7 +178,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     if (extensions.length > 0) extend(this, ...extensions);
   }
 
-  protected override async execQueries(): Promise<T[]> {
+  override async execQueries(): Promise<T[]> {
     return this.loadTarget();
   }
 
@@ -258,7 +258,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this.push(...records);
   }
 
-  // @ts-expect-error CP and Relation share the method name for genuinely
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
   async delete(...records: Array<T | number | string | bigint>): Promise<Base[] | undefined> {
     const removed = await this._association.delete(
       ...(records as Array<Base | number | string | bigint>),
@@ -267,7 +267,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return removed;
   }
 
-  // @ts-expect-error CP and Relation share the method name for genuinely
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
   async destroy(...records: Array<T | number | string | bigint>): Promise<Base[] | undefined> {
     const removed = await this._association.destroy(
       ...(records as Array<Base | number | string | bigint>),

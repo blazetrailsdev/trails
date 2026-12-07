@@ -1002,11 +1002,28 @@ was tried and drops every inherited static along with the one that conflicts.
 
 So the subclass extends the parent directly, both methods keep their Rails
 signatures, and the `extends` line carries
-`// @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side".`
+`/** @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side". */`
 The directive covers that one line only, and reds as unused once TS2417 is
 gone. It is spelled exactly
 that way, so a grep finds every instance. This section is its receipt.
 Ruled by the operator on 2026-11-16 (trails#10171).
+
+**The directive is a `/** _/`block, never a`//`line.**`tsc`drops`//`comments from the`.d.ts`it emits and keeps`/\*\* _/`ones, so a`//`directive
+silences the source while the published declaration still fails every app
+that type-checks without`skipLibCheck`. `examples/browser-sqlite` does, and
+CI's examples-typecheck holds it.
+
+### Override signature on the instance side
+
+The same holds for an instance method whose Rails override returns something
+the parent's cannot: `CollectionProxy#delete`/`#destroy` answer the removed
+records where `Relation#delete` answers a count, and
+`DisableJoinsAssociationRelation#limit` answers an Array
+(`activerecord/lib/active_record/disable_joins_association_relation.rb:13-15`).
+The member keeps its Rails shape and carries
+`/** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */`
+(TS2430 on a merged interface). Visibility is not such a conflict: an override
+is never narrower than its parent (`execQueries` is public on both).
 
 ## Call-time constant resolution (Ruby autoload → ES imports)
 
