@@ -199,6 +199,7 @@ describe("vendor/sources.ts", () => {
     expect(Object.keys(libEntryFilesManifest())).toEqual([
       "arel",
       "activerecord",
+      "activesupport",
       "actioncable",
       "activejob",
       "actionmailer",
