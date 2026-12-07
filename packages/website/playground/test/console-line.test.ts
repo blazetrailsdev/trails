@@ -4,12 +4,9 @@ import { consoleLine } from "@blazetrails/browser-runtime/modules.ts";
 vi.mock("virtual:trails-package-urls", () => ({ default: {} }));
 
 function console() {
-  const kept: Record<string, unknown> = {};
-  return (code: string): Promise<unknown> => {
-    const scope = { ...kept, __keep: (vars: Record<string, unknown>) => Object.assign(kept, vars) };
-    const run = new Function(...Object.keys(scope), `return ${consoleLine(code)}`);
-    return run(...Object.values(scope));
-  };
+  const scope: Record<string, unknown> = {};
+  return (code: string): Promise<unknown> =>
+    new Function("__scope", `return ${consoleLine(code)}`)(scope);
 }
 
 describe("consoleLine", () => {
@@ -26,8 +23,31 @@ describe("consoleLine", () => {
 
   it("keeps top-level declarations for the next input", async () => {
     const run = console();
-    await run("const t = { n: 1 }; let { n: u } = t; function f() { return 2 } class K {}");
+    await run(
+      "const t: { n: number } = { n: 1 }; let { n: u } = t; function f() { return 2 } class K {}",
+    );
     expect(await run("[t.n, u, f(), new K() instanceof K]")).toEqual([1, 1, 2, true]);
+  });
+
+  it("keeps a function or class entered alone", async () => {
+    const run = console();
+    await run("function f() { return 2 }");
+    await run("class K {}");
+    expect(await run("[f(), new K() instanceof K]")).toEqual([2, true]);
+  });
+
+  it("keeps a reassigned binding", async () => {
+    const run = console();
+    await run("let n = 1");
+    await run("n = 5");
+    await run("n++");
+    expect(await run("n")).toBe(6);
+  });
+
+  it("does not keep a declaration whose initializer threw", async () => {
+    const run = console();
+    await expect(run("const boom = (() => { throw new Error('x') })()")).rejects.toThrow("x");
+    await expect(run("boom")).rejects.toThrow(ReferenceError);
   });
 
   it("keeps a top-level return", async () => {

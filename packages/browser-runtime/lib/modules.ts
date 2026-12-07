@@ -83,43 +83,59 @@ function boundNames(name: ts.BindingName, into: string[]): void {
 }
 
 export function consoleLine(code: string): string {
-  const expression = asyncCall(`(\n${code}\n)`);
-  if (expression.ok) return expression.js;
   const file = ts.createSourceFile("console.ts", code, ts.ScriptTarget.ES2022, true);
-  const names: string[] = [];
-  const edits: Array<{ start: number; end: number; text: string }> = [];
   const statements = file.statements;
-  for (const statement of statements) {
-    if (ts.isVariableStatement(statement)) {
-      const list = statement.declarationList;
-      for (const declaration of list.declarations) boundNames(declaration.name, names);
-      const start = list.getStart(file);
-      const keyword =
-        list.flags & ts.NodeFlags.Const ? "const" : list.flags & ts.NodeFlags.Let ? "let" : "var";
-      edits.push({ start, end: start + keyword.length, text: "var" });
-    } else if (ts.isFunctionDeclaration(statement) && statement.name) {
-      names.push(statement.name.text);
-    } else if (ts.isClassDeclaration(statement) && statement.name) {
-      names.push(statement.name.text);
-      const start = statement.getStart(file);
-      edits.push({ start, end: start, text: `var ${statement.name.text} = ` });
-      edits.push({ start: statement.end, end: statement.end, text: ";" });
+  const declares = statements.some(
+    (s) => ts.isVariableStatement(s) || ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s),
+  );
+  const expression = declares ? null : asyncCall(`(\n${code}\n)`);
+  let body: string;
+  const names: string[] = [];
+  if (expression?.ok) {
+    body = `return (\n${code}\n);`;
+  } else {
+    const edits: Array<{ start: number; end: number; text: string }> = [];
+    for (const statement of statements) {
+      const at = { start: statement.getStart(file), end: statement.end };
+      if (ts.isVariableStatement(statement)) {
+        const assignments = statement.declarationList.declarations.map((declaration) => {
+          boundNames(declaration.name, names);
+          const value = declaration.initializer?.getText(file) ?? "undefined";
+          return `(${declaration.name.getText(file)} = ${value})`;
+        });
+        edits.push({ ...at, text: `${assignments.join(", ")};` });
+      } else if (
+        (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+        statement.name
+      ) {
+        names.push(statement.name.text);
+        edits.push({ ...at, text: `${statement.name.text} = (${statement.getText(file)});` });
+      }
+    }
+    const last = statements.at(-1);
+    if (last && ts.isExpressionStatement(last)) {
+      edits.push({
+        start: last.getStart(file),
+        end: last.end,
+        text: `return (${last.expression.getText(file)});`,
+      });
+    }
+    body = code;
+    for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+      body = `${body.slice(0, edit.start)}${edit.text}${body.slice(edit.end)}`;
     }
   }
-  const last = statements.at(-1);
-  if (last && ts.isExpressionStatement(last)) {
-    edits.push({
-      start: last.getStart(file),
-      end: last.end,
-      text: `return (${last.expression.getText(file)});`,
-    });
-  }
-  let body = code;
-  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
-    body = `${body.slice(0, edit.start)}${edit.text}${body.slice(edit.end)}`;
-  }
-  const keep = names.length
-    ? ` finally { __keep({ ${[...new Set(names)].join(", ")} }); }`
-    : " finally {}";
-  return asyncCall(`{\ntry {\n${body}\n}${keep}\n}`).js;
+  const declared = JSON.stringify([...new Set(names)]);
+  return asyncCall(`{
+const __declared = ${declared}.filter((name) => !(name in __scope));
+for (const name of __declared) __scope[name] = undefined;
+try {
+with (__scope) {
+${body}
+}
+} catch (error) {
+for (const name of __declared) if (__scope[name] === undefined) delete __scope[name];
+throw error;
+}
+}`).js;
 }

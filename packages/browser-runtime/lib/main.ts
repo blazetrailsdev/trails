@@ -533,9 +533,7 @@ async function evaluate(code: string): Promise<unknown> {
   for (const path of Object.keys(vfs.files()).filter((p) => /^\/app\/models\/.*\.ts$/.test(p))) {
     Object.assign(scope, await import(`${moduleBase}${path.slice(1)}`));
   }
-  Object.assign(scope, consoleScope, {
-    __keep: (kept: Record<string, unknown>) => Object.assign(consoleScope, kept),
-  });
+  scope.__scope = consoleScope;
   const names = Object.keys(scope).filter((n) => /^[A-Za-z_$][\w$]*$/.test(n));
   const run = new Function(...names, `return ${consoleLine(code)}`) as (
     ...values: unknown[]
