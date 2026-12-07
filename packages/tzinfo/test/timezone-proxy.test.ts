@@ -13,7 +13,7 @@ function assertRaisesInvalidTimezoneIdentifier(identifier: string, block: () => 
 
 describe("TCTimezoneProxy", () => {
   for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
-    // BLOCKED: tzinfo-timezone-lookup-periods-offsets-up-to
+    // BLOCKED: tzinfo-timezone-reads-the-data-source
     it.skip(`not exist with ${encoding} encoded identifier`, () => {
       const identifier = "Nothing/Special";
       const proxy = new TimezoneProxy(identifier);

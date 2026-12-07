@@ -125,6 +125,7 @@ function strftime(time: unknown, format: string): string {
 
 describe("TCTimezone", () => {
   let origDefaultDst: boolean | null;
+  let origDataSource: DataSource;
 
   beforeAll(async () => {
     Object.assign(TZInfo.loadPath, loadPath);
@@ -133,11 +134,13 @@ describe("TCTimezone", () => {
 
   beforeEach(() => {
     origDefaultDst = Timezone.defaultDst;
+    origDataSource = DataSource.get();
     DataSource.set(new TZInfo.DataSources.RubyDataSource());
   });
 
   afterEach(() => {
     Timezone.defaultDst = origDefaultDst;
+    DataSource.set(origDataSource);
   });
 
   it("default dst initial value", () => {
@@ -699,6 +702,9 @@ describe("TCTimezone", () => {
       expect(tz.friendlyIdentifier(false)).toBe("Europe - Paris");
     });
   }
+
+  // PERMANENT-SKIP: CLAUDE.md § "A String has no encoding tag either"
+  it.skip("friendly identifier non binary encoding", () => {});
 
   it("to s", () => {
     expect(new TestTimezone("Europe/Paris").toString()).toBe("Europe - Paris");

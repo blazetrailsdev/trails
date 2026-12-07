@@ -19,7 +19,8 @@ import {
 } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { uniq } from "@blazetrails/ruby-compat/array";
-import { cmp, equals } from "@blazetrails/ruby-compat/comparable";
+import { Comparable, cmp } from "@blazetrails/ruby-compat/comparable";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -438,6 +439,10 @@ class _IntlDataTimezoneInfo extends DataTimezoneInfo {
   }
 }
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+export interface Timezone extends Included<typeof Comparable> {}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Timezone {
   /** @internal */
   private static _defaultDst: boolean | null = null;
@@ -544,21 +549,6 @@ export class Timezone {
     this.raiseUnknownTimezone();
   }
 
-  compareTo(tz: unknown): number | null {
-    if (!(tz instanceof Timezone)) return null;
-    return cmp(this.identifier, tz.identifier);
-  }
-
-  equals = equals;
-
-  eql(tz: unknown): boolean {
-    return this.equals(tz);
-  }
-
-  hash(): number {
-    return rbHash(this.identifier);
-  }
-
   get name(): string {
     return this.identifier;
   }
@@ -596,6 +586,19 @@ export class Timezone {
 
   observedUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
     return this.periodFor(time).observedUtcOffset;
+  }
+
+  compareTo(tz: unknown): number | null {
+    if (!(tz instanceof Timezone)) return null;
+    return cmp(this.identifier, tz.identifier);
+  }
+
+  eql(tz: unknown): boolean {
+    return this.equals(tz);
+  }
+
+  hash(): number {
+    return rbHash(this.identifier);
   }
 
   isDst(time: Time | DateTime | Timestamp = Time.now()): boolean {
@@ -707,6 +710,8 @@ export class Timezone {
     );
   }
 }
+
+include(Timezone, Comparable);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([

@@ -88,16 +88,16 @@ describe("TCCountry", () => {
     expect(error.message).toMatch(/\bnil\b/);
   });
 
-  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted loaded", () => {});
 
-  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted and frozen loaded", () => {});
 
-  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted not previously loaded", () => {});
 
-  // PERMANENT-SKIP: upstream — skip_if_taint_is_undefined_or_no_op skips it where Object#taint is
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted and frozen not previously loaded", () => {});
 
   it("all codes", () => {
