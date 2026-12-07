@@ -1003,4 +1003,81 @@ describe("main shared example credit", () => {
     expect([f.matched, f.wrongDescribe, f.missing, f.extra]).toEqual([2, 0, 0, 0]);
     await fs.rm(dir, { recursive: true });
   });
+
+  async function compareOne(
+    pkg: string,
+    rubyFile: string,
+    rubyCases: unknown[],
+    tsCases: unknown[],
+  ) {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "compare-"));
+    const manifest = (source: string, file: string, testCases: unknown[]) => ({
+      source,
+      generatedAt: "",
+      packages: { [pkg]: { files: [{ file, testCases }] } },
+    });
+    await fs.writeFile(
+      path.join(dir, "rails-tests.json"),
+      JSON.stringify(manifest("ruby", rubyFile, rubyCases)),
+    );
+    await fs.writeFile(
+      path.join(dir, "ts-tests.json"),
+      JSON.stringify(
+        manifest("typescript", `${PKG_SRC_DIRS[pkg]}${rubyToConventionTs(rubyFile, pkg)}`, tsCases),
+      ),
+    );
+    main(["--package", pkg, "--json"], dir);
+    const { results } = JSON.parse(
+      await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
+    ) as { results: { files: ConventionFileResult[] }[] };
+    await fs.rm(dir, { recursive: true });
+    return results[0].files.find((r) => r.rubyFile === rubyFile)!;
+  }
+
+  it("credits a same-named copy against the shared replay whose values agree", async () => {
+    const description = "should be the desktop version";
+    const rubyCase = (describe: string, value: string) => ({
+      ancestors: [describe],
+      description,
+      shared: true,
+      assertionKinds: ["assert_equal"],
+      assertionValues: [value],
+    });
+    const tsCase = (value: string) => ({
+      ancestors: [],
+      description,
+      shared: true,
+      assertionKinds: ["toEqual"],
+      assertionValues: [value],
+    });
+    const f = await compareOne(
+      "useragent",
+      "browsers/windows_media_player_user_agent_spec.rb",
+      [rubyCase("Desktop", "b:false"), rubyCase("Mobile", "b:true")],
+      [tsCase("b:false"), tsCase("b:true")],
+    );
+    expect([f.matched, f.missing, f.extra]).toEqual([2, 0, 0]);
+    expect(f.valueMismatches ?? []).toEqual([]);
+  });
+
+  it("credits each shared copy of an interpolated name against one loop expansion", async () => {
+    const pattern = ["Packer", "defaults to <expr> packer if no extension is present"];
+    const rubyCase = () => ({
+      ancestors: ["Packer"],
+      description: "defaults to #{klass.name} packer if no extension is present",
+      shared: true,
+      pattern,
+    });
+    const tsCase = (klass: string) => ({
+      ancestors: ["Packer"],
+      description: `defaults to ${klass} packer if no extension is present`,
+    });
+    const f = await compareOne(
+      "msgpack",
+      "packer_spec.rb",
+      [rubyCase(), rubyCase(), rubyCase()],
+      ["Hash", "Array", "String"].map(tsCase),
+    );
+    expect([f.matched, f.missing, f.extra]).toEqual([3, 0, 0]);
+  });
 });

@@ -1341,13 +1341,14 @@ export function main(
         const tc = file.testCases[ri];
         if (tc.pattern === undefined) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
-        const expansions = tsTests
+        const allExpansions = tsTests
           .map((t, idx) => idx)
           .filter(
             (idx) =>
               !consumedTs.has(idx) && matchesInterpolatedPath(tc.pattern!, tsTests[idx].path),
           );
-        if (expansions.length === 0) continue;
+        if (allExpansions.length === 0) continue;
+        const expansions = tc.shared ? allExpansions.slice(0, 1) : allExpansions;
         for (const idx of expansions) consumedTs.add(idx);
         const first = tsTests[expansions.find((idx) => !tsTests[idx].pending) ?? expansions[0]];
         matchedRuby.add(ri);
@@ -1379,6 +1380,11 @@ export function main(
         const idx =
           candidates.find(
             (i) =>
+              !assertionKindMismatch(
+                tc.assertionKinds,
+                tsTests[i].assertionKinds,
+                !!tsTests[i].pending,
+              ) &&
               !assertionValueMismatch(
                 tc.assertionKinds,
                 tc.assertionValues,

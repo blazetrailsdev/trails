@@ -549,6 +549,7 @@ export default defineConfig(
       "packages/bcrypt/lib/**/*.ts",
       "packages/trailties/lib/**/*.ts",
       "packages/thor/{lib,test}/**/*.ts",
+      "packages/useragent/lib/**/*.ts",
     ],
     ignores: ["**/*.test.ts"],
     rules: {
@@ -579,6 +580,7 @@ export default defineConfig(
       // Absent from the rails-private manifest by construction, so the
       // receipt pairing is mandatory package-wide there (RFC 0129).
       "packages/ruby-compat/{lib,test}/**/*.ts",
+      "packages/useragent/lib/**/*.ts",
     ],
     // test-helpers/ mirrors Rails' test/ code, which the Ruby extractor never
     // reads, so the manifest cannot back an `@internal` there by construction
