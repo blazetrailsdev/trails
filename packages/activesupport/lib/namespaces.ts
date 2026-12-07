@@ -93,13 +93,21 @@ export const ActiveSupport = {
   setCacheFormatVersion(value: number): void;
   toTimePreservesTimezone(): boolean | string;
   setToTimePreservesTimezone(value: boolean | string | null | undefined): void;
+  /** @noRailsEquivalent PERMANENT */
   fsAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   cryptoAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   asyncContextAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   childProcessAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   httpAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   osAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   zlibAdapter: string | null;
+  /** @noRailsEquivalent PERMANENT */
   readonly processAdapter: string | null;
 };
 extend(ActiveSupport, Autoload);
