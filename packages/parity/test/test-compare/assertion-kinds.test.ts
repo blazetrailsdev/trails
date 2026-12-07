@@ -133,10 +133,7 @@ describe("normalizeRailsKind", () => {
     expect(normalizeRailsKind("expect_to_be_>")).toBe("operator");
     expect(normalizeRailsKind("expect_not_to_be_falsey")).toBe("truthy");
     expect(normalizeRailsKind("expect_to_be_instance_of")).toBe("instanceOf");
-    for (const matcher of ["a", "an", "kind_of"]) {
-      expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBe("notKindOf");
-    }
-    for (const matcher of ["an_instance_of", "instance_of"]) {
+    for (const matcher of ["a", "an", "kind_of", "an_instance_of", "instance_of"]) {
       expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBeNull();
     }
     for (const matcher of ["within", "between"]) {

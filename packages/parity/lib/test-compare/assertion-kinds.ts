@@ -35,7 +35,6 @@ export type CanonicalKind =
   | "instanceOf"
   | "notInstanceOf"
   | "kindOf"
-  | "notKindOf"
   | "respondTo"
   | "hasKey"
   | "notHasKey"
@@ -79,8 +78,6 @@ const NEGATION: Partial<Record<CanonicalKind, CanonicalKind>> = {
   notRespondTo: "respondTo",
   instanceOf: "notInstanceOf",
   notInstanceOf: "instanceOf",
-  kindOf: "notKindOf",
-  notKindOf: "kindOf",
   // `expect(() => …).not.toThrow()` is the port of `assert_nothing_raised`,
   // which minitest spells as its own assertion rather than as `refute_raises`.
   raises: "nothingRaised",
@@ -254,9 +251,6 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_be_an_instance_of: "instanceOf",
   expect_to_be_instance_of: "instanceOf",
   expect_to_be_kind_of: "kindOf",
-  expect_not_to_be_a: "notKindOf",
-  expect_not_to_be_an: "notKindOf",
-  expect_not_to_be_kind_of: "notKindOf",
   expect_to_respond_to: "respondTo",
   expect_to_have_key: "hasKey",
   expect_not_to_have_key: "notHasKey",
@@ -464,7 +458,6 @@ export interface KindHistogram {
  */
 const HISTOGRAM_FOLD: Partial<Record<CanonicalKind, CanonicalKind>> = {
   kindOf: "instanceOf",
-  notKindOf: "notInstanceOf",
   same: "equal",
   notSame: "notEqual",
 };
