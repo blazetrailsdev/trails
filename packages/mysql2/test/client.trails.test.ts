@@ -5,6 +5,7 @@ import mysql from "mysql2/promise";
 import { File, NameError, stderr } from "@blazetrails/ruby-compat";
 import { Mysql2, type Client, type Result } from "../lib/index.js";
 import { withCoreQuery } from "./support/core-query.js";
+import { newClient } from "./spec-helper.js";
 
 async function clientOn(connection: object): Promise<Client> {
   const createConnection = vi
@@ -720,5 +721,45 @@ describe("Mysql2::Client default_auth", () => {
       "function",
     );
     core.destroy();
+  });
+});
+
+describe("Mysql2::Client after a server-side drop", () => {
+  const dropFromServer = async (client: Client) => {
+    const id = (
+      (await client.query("SELECT CONNECTION_ID() AS id"))!.toA()[0] as Record<string, unknown>
+    )["id"];
+    await (await newClient()).query(`KILL ${String(id)}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  };
+
+  it("closes a prepared statement without raising", async () => {
+    const client = await newClient();
+    const stmt = await client.prepare("SELECT ?");
+    await dropFromServer(client);
+    expect(() => stmt.close()).not.toThrow();
+  });
+
+  it("raises server-gone from prepare, not 'not connected'", async () => {
+    const client = await newClient();
+    await dropFromServer(client);
+    const error = await client.prepare("SELECT 1").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Mysql2.Error.ConnectionError);
+    expect((error as Error).message).toMatch(/gone away|closed state/i);
+  });
+
+  it("raises 'not connected' from prepare after close, even with :reconnect", async () => {
+    for (const options of [{}, { reconnect: true }]) {
+      const client = await newClient(options);
+      await client.close();
+      await expect(client.prepare("SELECT 1")).rejects.toThrow("MySQL client is not connected");
+    }
+  });
+
+  it("raises 'not connected' from prepare after close following a drop", async () => {
+    const client = await newClient();
+    await dropFromServer(client);
+    await client.close();
+    await expect(client.prepare("SELECT 1")).rejects.toThrow("MySQL client is not connected");
   });
 });
