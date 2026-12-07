@@ -1524,6 +1524,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "orm_adapter",
+    origin: {
+      type: "git",
+      url: "https://github.com/ianwhite/orm_adapter.git",
+      // devise 5.0.4's gemspec depends on orm_adapter (~> 0.1); v0.5.0 is its last tag (RFC 0273).
+      ref: "v0.5.0",
+    },
+    packages: [
+      {
+        name: "orm-adapter",
+        libPath: "lib/orm_adapter",
+        libEntryFile: "lib/orm_adapter.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",

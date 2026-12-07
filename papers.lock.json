@@ -221,6 +221,17 @@
         "rails@v8.0.5.2"
       ]
     },
+    "@blazetrails/orm-adapter": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "orm_adapter@v0.5.0"
+      ]
+    },
     "@blazetrails/addressable": {
       "license": "MIT AND Apache-2.0",
       "dependencies": [

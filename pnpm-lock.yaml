@@ -1769,6 +1769,22 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/orm-adapter:
+    dependencies:
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/parity:
     dependencies:
       '@blazetrails/activemodel':
@@ -2847,6 +2863,9 @@ importers:
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../../packages/nokogiri
+      '@blazetrails/orm-adapter':
+        specifier: workspace:*
+        version: link:../../packages/orm-adapter
       '@blazetrails/pg':
         specifier: workspace:*
         version: link:../../packages/pg

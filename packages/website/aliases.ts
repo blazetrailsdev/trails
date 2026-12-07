@@ -53,6 +53,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
   ["@blazetrails/web-push", "../web-push/lib/web-push.ts"],
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
+  ["@blazetrails/orm-adapter", "../orm-adapter/lib/index.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],
   ["@blazetrails/lexxy", "../lexxy/lib/lexxy.ts"],
