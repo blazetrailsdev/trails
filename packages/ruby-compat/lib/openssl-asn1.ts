@@ -23,6 +23,7 @@ const OIDS: Record<string, string> = {
   secp384r1: "1.3.132.0.34",
   secp521r1: "1.3.132.0.35",
   secp256k1: "1.3.132.0.10",
+  prime239v2: "1.2.840.10045.3.1.5",
   "id-ecPublicKey": "1.2.840.10045.2.1",
 };
 
@@ -246,6 +247,21 @@ export class OctetString extends Primitive {
 }
 
 /**
+ * `OpenSSL::ASN1::UTF8String` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1818`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class UTF8String extends Primitive {
+  static override readonly UNIVERSAL_TAG = 12;
+
+  protected override _contents(): Uint8Array {
+    return typeof this.value === "string"
+      ? new TextEncoder().encode(this.value)
+      : (this.value as Uint8Array);
+  }
+}
+
+/**
  * `OpenSSL::ASN1::BitString` (`vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1816`).
  *
  * @noRailsEquivalent PERMANENT
@@ -371,6 +387,8 @@ function _decodeAt(der: Uint8Array, offset: number): [ASN1Data, number] {
       return [new ASN1Null(null), end];
     case 6:
       return [new ObjectId(_decodeOid(content)), end];
+    case 12:
+      return [new UTF8String(new TextDecoder().decode(content)), end];
     case 16:
       return [new Sequence(children()), end];
     default:
@@ -389,6 +407,7 @@ export const ASN1 = {
   Constructive,
   Integer: ASN1Integer,
   OctetString,
+  UTF8String,
   BitString,
   ObjectId,
   Null: ASN1Null,

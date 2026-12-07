@@ -118,7 +118,6 @@ export class KeyValue {
     return locales as Locale[];
   }
 
-  /** @missingRailsName inject — PERMANENT */
   protected translations(): TranslationData {
     return (this.translationsStore = deepSymbolizeKeys(
       [...this.store!.keys()]

@@ -78,7 +78,6 @@ export class Renderer {
     });
   }
 
-  /** @missingRailsName defaults — PERMANENT */
   constructor(controller: RendererController, env: Env | null | undefined, defaults: Env) {
     this.controller = controller;
     this._defaults = defaults;
@@ -90,7 +89,6 @@ export class Renderer {
     }
   }
 
-  /** @missingRailsName defaults — PERMANENT */
   get defaults(): Env {
     if (Object.isFrozen(this._defaults)) this._defaults = { ...this._defaults };
     return this._defaults;

@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { sort } from "@blazetrails/ruby-compat/array";
-import { excBacktraceLocations, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { excBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
 import { rbCheckArity, rbObjMethod, rbObjMethods } from "@blazetrails/ruby-compat/method";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
@@ -236,10 +236,7 @@ export class Command extends Struct.new(
       (/wrong number of arguments/.test(error.message) ||
         /given \d*, expected \d*/.test(error.message)) &&
       (() => {
-        const saned = this.sansBacktrace(
-          (excBacktraceLocations(error) ?? []).map((location) => location.toString()),
-          caller,
-        );
+        const saned = this.sansBacktrace(excBacktrace(error) ?? [], caller);
         return saned.length === 0 || saned.length === 1;
       })()
     );

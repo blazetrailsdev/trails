@@ -1,5 +1,6 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { basicObjRespondTo, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Comparable } from "../comparable.js";
@@ -172,5 +173,18 @@ export class Base extends Array<UserAgent> {
 }
 
 include(Base, Comparable);
+
+Object.setPrototypeOf(
+  Base.prototype,
+  new Proxy(Object.create(Array.prototype) as object, {
+    get(target, prop: string | symbol, receiver: Base) {
+      if (typeof prop === "symbol" || PROTOCOL_PROBES.has(prop) || Reflect.has(target, prop)) {
+        return Reflect.get(target, prop, receiver);
+      }
+      if (receiver.isRespondTo(prop)) return receiver.methodMissing(prop);
+      return undefined;
+    },
+  }),
+);
 
 BrowsersSeat.Base = Base;

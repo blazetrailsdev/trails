@@ -294,10 +294,7 @@ async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
   });
 }
 
-/**
- * @internal
- * @missingRailsName connectionSubscriber — PERMANENT
- */
+/** @internal */
 async function teardownTransactionalFixtures(this: TestFixtures): Promise<void> {
   if (this._connectionSubscriber) Notifications.unsubscribe(this._connectionSubscriber);
 

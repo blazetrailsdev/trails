@@ -77,7 +77,6 @@ export class Point extends ValueType {
     return rbStrSend(rbObjAsString(number), "deleteSuffix", ".0")[0] as string;
   }
 
-  /** @missingRailsName float — PERMANENT */
   private buildPoint(x: unknown, y: unknown): InstanceType<typeof ActiveRecord.Point> {
     if (arguments.length !== 2) {
       throw new ArgumentError(`wrong number of arguments (given ${arguments.length}, expected 2)`);

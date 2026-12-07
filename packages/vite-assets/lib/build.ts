@@ -120,6 +120,7 @@ export class Build {
     });
   }
 
+  /** @missingRailsName toJson — PERMANENT */
   async writeToCache(): Promise<void> {
     await this.lastBuildPath!.write(this.toJSON());
   }

@@ -16,8 +16,8 @@ import {
 import { block } from "@blazetrails/ruby-compat/hash";
 import { defineModule, extend, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { XML } from "../../lib/xml.js";
-import { XmlDocument } from "../../lib/xml/document.js";
-import { XmlNode } from "../../lib/xml/node.js";
+import { Document } from "../../lib/xml/document.js";
+import { Node } from "../../lib/xml/node.js";
 import { ParseOptions } from "../../lib/xml/parse-options.js";
 import { Element } from "../../lib/xml/element.js";
 import { Text } from "../../lib/xml/text.js";
@@ -32,7 +32,7 @@ import { EntityReference } from "../../lib/xml/entity-reference.js";
 import type { DTD } from "../../lib/xml/dtd.js";
 import { HTML5 } from "../../lib/html5.js";
 
-interface PendingDocument extends XmlDocument {
+interface PendingDocument extends Document {
   createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   readonly externalSubset: DTD | null;
@@ -40,12 +40,12 @@ interface PendingDocument extends XmlDocument {
   dup(level?: number): PendingDocument;
   clone(level?: number): PendingDocument;
 }
-type PendingNodeClass = new (...args: unknown[]) => XmlNode;
+type PendingNodeClass = new (...args: unknown[]) => Node;
 const pending = (doc: unknown) => doc as PendingDocument;
 
 describe("TestDocument", () => {
   describe("Nokogiri::XML::Document", () => {
-    let doc: XmlDocument | null = null;
+    let doc: Document | null = null;
 
     afterEach(() => {
       doc?.dispose();
@@ -53,7 +53,7 @@ describe("TestDocument", () => {
     });
 
     it("create text node", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       const txt = doc.createTextNode("foo");
       expect(txt).toBeExactInstanceOf(Text);
       expect(txt.text()).toBe("foo");
@@ -61,7 +61,7 @@ describe("TestDocument", () => {
     });
 
     it("create element", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       const elm = doc.createElement("foo");
       expect(elm).toBeExactInstanceOf(Element);
       expect(elm.name).toBe("foo");
@@ -69,21 +69,21 @@ describe("TestDocument", () => {
     });
 
     it("create cdata", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       const cdata = doc.createCdata("abc");
       expect(cdata).toBeExactInstanceOf(CDATA);
       expect(cdata.content).toBe("abc");
     });
 
     it("create comment", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       const comment = doc.createComment("abc");
       expect(comment).toBeExactInstanceOf(Comment);
       expect(comment.content).toBe("abc");
     });
 
     it("create text node with block", () => {
-      const xml = (doc = XmlDocument.parse("<root/>"));
+      const xml = (doc = Document.parse("<root/>"));
       xml.createTextNode("foo", (txt) => {
         expect(txt).toBeExactInstanceOf(Text);
         expect(txt.text()).toBe("foo");
@@ -92,10 +92,10 @@ describe("TestDocument", () => {
     });
 
     it("create element with block", () => {
-      const xml = (doc = XmlDocument.parse("<root/>"));
+      const xml = (doc = Document.parse("<root/>"));
       xml.createElement(
         "foo",
-        block((elm: XmlNode) => {
+        block((elm: Node) => {
           expect(elm).toBeExactInstanceOf(Element);
           expect(elm.name).toBe("foo");
           expect(elm.document).toBe(xml);
@@ -104,7 +104,7 @@ describe("TestDocument", () => {
     });
 
     it("create cdata with block", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       doc.createCdata("abc", (cdata) => {
         expect(cdata).toBeExactInstanceOf(CDATA);
         expect(cdata.content).toBe("abc");
@@ -112,7 +112,7 @@ describe("TestDocument", () => {
     });
 
     it("create comment with block", () => {
-      doc = XmlDocument.parse("<root/>");
+      doc = Document.parse("<root/>");
       doc.createComment("abc", (comment) => {
         expect(comment).toBeExactInstanceOf(Comment);
         expect(comment.content).toBe("abc");
@@ -120,27 +120,27 @@ describe("TestDocument", () => {
     });
 
     it("default namespace inheritance", () => {
-      doc = new XmlDocument();
+      doc = new Document();
       expect(doc.namespaceInheritance).toBe(false);
       doc.namespaceInheritance = true;
       expect(doc.namespaceInheritance).toBe(true);
     });
 
     it("parse returns document with root", () => {
-      doc = XmlDocument.parse("<root><child/></root>");
+      doc = Document.parse("<root><child/></root>");
       expect(doc.errors).toHaveLength(0);
       expect(doc.root!.name).toBe("root");
     });
 
     it("parse collects errors on malformed input", () => {
-      doc = XmlDocument.parse("<unclosed");
+      doc = Document.parse("<unclosed");
       expect(doc.errors.length).toBeGreaterThan(0);
       expect(doc.errors[0].level).toBe(3);
       expect(doc.errors[0].isFatal()).toBe(true);
     });
 
     it("root node has children", () => {
-      const doc = XmlDocument.parse("<root><a/><b/></root>");
+      const doc = Document.parse("<root><a/><b/></root>");
       const children = doc.root!.children.toA();
       expect(children).toHaveLength(2);
       expect(children[0].name).toBe("a");
@@ -148,7 +148,7 @@ describe("TestDocument", () => {
     });
 
     it("attributeNodes returns attribute name and value", () => {
-      doc = XmlDocument.parse('<root lang="en" version="1"/>');
+      doc = Document.parse('<root lang="en" version="1"/>');
       const attrs = doc.root!.attributeNodes;
       expect(attrs).toHaveLength(2);
       const lang = attrs.find((a) => a.nodeName === "lang");
@@ -158,7 +158,7 @@ describe("TestDocument", () => {
     });
 
     it("text node reports isText and content", () => {
-      doc = XmlDocument.parse("<root>hello</root>");
+      doc = Document.parse("<root>hello</root>");
       const text = doc.root!.children.toA()[0];
       expect(text.isText()).toBe(true);
       expect(text.isElement()).toBe(false);
@@ -167,7 +167,7 @@ describe("TestDocument", () => {
     });
 
     it("cdata node reports isCdata and content", () => {
-      doc = XmlDocument.parse("<root><![CDATA[raw data]]></root>");
+      doc = Document.parse("<root><![CDATA[raw data]]></root>");
       const cdata = doc.root!.children.toA()[0];
       expect(cdata.isCdata()).toBe(true);
       expect(cdata.content).toBe("raw data");
@@ -175,7 +175,7 @@ describe("TestDocument", () => {
     });
 
     it("dispose does not throw", () => {
-      const d = XmlDocument.parse("<root/>");
+      const d = Document.parse("<root/>");
       expect(() => d.dispose()).not.toThrow();
     });
   });
@@ -185,7 +185,7 @@ describe("Nokogiri::XML::Searchable", () => {
   const xml = `<root><a id="x" class="one two" lang="en-US">1</a><b href="http://e.com/p.xml">2</b><c>3</c><d><e/></d></root>`;
 
   it("css on document searches from the root and on a node searches descendants", () => {
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.css("root").size).toBe(1);
     expect(doc.root!.css("root").size).toBe(0);
     expect(doc.root!.css("e").size).toBe(1);
@@ -193,7 +193,7 @@ describe("Nokogiri::XML::Searchable", () => {
   });
 
   it("css combinators and groups", () => {
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.css("root > a").size).toBe(1);
     expect(doc.css("root > e").size).toBe(0);
     expect(doc.css("a + b").size).toBe(1);
@@ -202,7 +202,7 @@ describe("Nokogiri::XML::Searchable", () => {
   });
 
   it("css attribute operators", () => {
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.css("#x.two").size).toBe(1);
     expect(doc.css("[href^=http]").size).toBe(1);
     expect(doc.css("[href$='.xml']").size).toBe(1);
@@ -210,12 +210,12 @@ describe("Nokogiri::XML::Searchable", () => {
     expect(doc.css("[class~=one]").size).toBe(1);
     expect(doc.css("[lang|=en]").size).toBe(1);
     expect(doc.css("root > [id!=x]").size).toBe(0);
-    expect(XmlDocument.parse(`<r><a k="1"/><a k="2"/><a/></r>`).css("[k!='1']").size).toBe(1);
-    expect(XmlDocument.parse(`<r><a k='x"y&apos;z'/></r>`).css(`[k='x"y\\'z']`).size).toBe(1);
+    expect(Document.parse(`<r><a k="1"/><a k="2"/><a/></r>`).css("[k!='1']").size).toBe(1);
+    expect(Document.parse(`<r><a k='x"y&apos;z'/></r>`).css(`[k='x"y\\'z']`).size).toBe(1);
   });
 
   it("css pseudo classes", () => {
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.css("root > :first-child").first()?.name).toBe("a");
     expect(doc.css("root > :nth-child(2)").first()?.name).toBe("b");
     expect(doc.css("root > :not(a)").size).toBe(3);
@@ -223,21 +223,21 @@ describe("Nokogiri::XML::Searchable", () => {
   });
 
   it("blank? answers true only for whitespace text", () => {
-    const doc = XmlDocument.parse("<root> <a/>x</root>");
+    const doc = Document.parse("<root> <a/>x</root>");
     const [space, a, text] = doc.root!.children;
     expect(space.isBlank()).toBe(true);
     expect(a.isBlank()).toBe(false);
     expect(text.isBlank()).toBe(false);
   });
   it("union dedups the same libxml node by pointer_id", () => {
-    const doc = XmlDocument.parse("<root><a/><b/></root>");
+    const doc = Document.parse("<root><a/><b/></root>");
     const union = doc.css("a, root > a");
     expect(union.length).toBe(1);
     expect(doc.css("a").plus(doc.css("a")).length).toBe(1);
   });
 
   it("css defaults its namespaces to the root's", () => {
-    const doc = XmlDocument.parse('<root xmlns="urn:x" xmlns:y="urn:y"><a/><y:b/></root>');
+    const doc = Document.parse('<root xmlns="urn:x" xmlns:y="urn:y"><a/><y:b/></root>');
     expect(doc.root!.namespaces).toEqual({ xmlns: "urn:x", "xmlns:y": "urn:y" });
     expect(doc.css("a").length).toBe(1);
     expect(doc.css("y|b").length).toBe(1);
@@ -248,7 +248,7 @@ describe("Nokogiri::XML::Searchable", () => {
 describe("Nokogiri::XML::Document.parse (trails)", () => {
   it("parse yields the options to the block", () => {
     let yielded: ParseOptions | null = null;
-    const doc = XmlDocument.parse("<root/>", null, null, ParseOptions.DEFAULT_XML, (o) => {
+    const doc = Document.parse("<root/>", null, null, ParseOptions.DEFAULT_XML, (o) => {
       yielded = o;
     });
     expect(yielded).toBeInstanceOf(ParseOptions);
@@ -256,11 +256,11 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
   });
 
   it("parse sets encoding on an empty recovered document", () => {
-    expect(XmlDocument.parse("", null, "UTF-8").encoding).toBe("UTF-8");
+    expect(Document.parse("", null, "UTF-8").encoding).toBe("UTF-8");
   });
 
   it("parse reads an IO", () => {
-    const doc = XmlDocument.parse({ read: () => "<root/>" });
+    const doc = Document.parse({ read: () => "<root/>" });
     expect(doc.root!.name).toBe("root");
     doc.dispose();
   });
@@ -268,18 +268,13 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
   it("parse processes xincludes when the xinclude option is set", () => {
     const xml =
       '<r xmlns:xi="http://www.w3.org/2001/XInclude"><a xml:id="x">t</a><xi:include xpointer="x"/></r>';
-    const doc = XmlDocument.parse(
-      xml,
-      null,
-      null,
-      ParseOptions.DEFAULT_XML | ParseOptions.XINCLUDE,
-    );
+    const doc = Document.parse(xml, null, null, ParseOptions.DEFAULT_XML | ParseOptions.XINCLUDE);
     expect(doc.css("a").size).toBe(2);
     doc.dispose();
   });
 
   it("parse treats an IO at eof as an empty document", () => {
-    const doc = XmlDocument.parse({ read: () => "<root/>", isEof: () => true }, null, "UTF-8");
+    const doc = Document.parse({ read: () => "<root/>", isEof: () => true }, null, "UTF-8");
     expect(doc.encoding).toBe("UTF-8");
     expect(doc.root).toBeNull();
   });
@@ -290,24 +285,22 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
     const path = new Pathname(Dir.tmpdir()).join(`nokogiri-empty-${Date.now()}.xml`);
     await path.write("");
     try {
-      expect(() => XmlDocument.parse(path, null, null, ParseOptions.STRICT)).toThrow(
-        "Empty document",
-      );
+      expect(() => Document.parse(path, null, null, ParseOptions.STRICT)).toThrow("Empty document");
     } finally {
       await path.delete();
     }
   });
 
   it("inherits type and xml? from XML::Node", () => {
-    const doc = new XmlDocument();
-    expect(doc).toBeInstanceOf(XmlNode);
-    expect(doc.type).toBe(XmlNode.DOCUMENT_NODE);
+    const doc = new Document();
+    expect(doc).toBeInstanceOf(Node);
+    expect(doc.type).toBe(Node.DOCUMENT_NODE);
     expect(doc.isXml()).toBe(true);
     doc.dispose();
   });
 
   it("a parsed document is built through the subclass constructor, as Document.new is", () => {
-    class Sub extends XmlDocument {
+    class Sub extends Document {
       seen: unknown[];
       constructor(...args: [version?: string | null, ...args: unknown[]]) {
         super(...args);
@@ -324,9 +317,9 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
 
 describe("Nokogiri::XML::Document decorators (trails)", () => {
   it("decorate extends a node with each decorator registered for its class", () => {
-    const doc = XmlDocument.parse("<root/>");
+    const doc = Document.parse("<root/>");
     const decorator = { decorated: () => "yes" };
-    doc.decorators(XmlNode).push(decorator);
+    doc.decorators(Node).push(decorator);
     const node = doc.root!;
     doc.decorate(node);
     expect((node as unknown as { decorated(): string }).decorated()).toBe("yes");
@@ -334,7 +327,7 @@ describe("Nokogiri::XML::Document decorators (trails)", () => {
   });
 
   it("decorate is a no-op before any decorator is registered", () => {
-    const doc = XmlDocument.parse("<root/>");
+    const doc = Document.parse("<root/>");
     const node = doc.root!;
     doc.decorate(node);
     expect("decorated" in node).toBe(false);
@@ -346,10 +339,10 @@ describe("TestDocument", () => {
   describe("Nokogiri::XML::Document", () => {
     const XML_FILE = "staff.xml";
     const STAFF = `<?xml version="1.0"?><!DOCTYPE staff [<!ELEMENT staff (employee)*>]><staff>${'<employee><name>a</name><address street="Yes">b</address></employee>'.repeat(5)}</staff>`;
-    const xml = () => XmlDocument.parse(STAFF, XML_FILE);
+    const xml = () => Document.parse(STAFF, XML_FILE);
 
     it("dtd with empty internal subset", () => {
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         '<?xml version="1.0"?>\n<!DOCTYPE people >\n<people>\n</people>\n',
       );
       expect(doc.root).toBeTruthy();
@@ -358,34 +351,34 @@ describe("TestDocument", () => {
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("strict parsing empty doc should raise exception", () => {
       for (const emptyString of ["", " "]) {
-        expect(() => XmlDocument.parse(emptyString, null, null, ParseOptions.STRICT)).toThrow(
+        expect(() => Document.parse(emptyString, null, null, ParseOptions.STRICT)).toThrow(
           XmlSyntaxError,
         );
         expect(() =>
-          XmlDocument.parse({ read: () => emptyString }, null, null, ParseOptions.STRICT),
+          Document.parse({ read: () => emptyString }, null, null, ParseOptions.STRICT),
         ).toThrow(XmlSyntaxError);
       }
     });
 
     it("document with invalid prolog", () => {
-      const doc = XmlDocument.parse("<? ?>");
+      const doc = Document.parse("<? ?>");
       expect(doc.content).toBeEmpty();
     });
 
     it("document with refentity", () => {
-      const doc = XmlDocument.parse("&amp;");
+      const doc = Document.parse("&amp;");
       expect(doc.content).toBe("");
     });
 
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("document with initial space", () => {
-      const doc = XmlDocument.parse(" <?xml version='1.0' encoding='utf-8' ?><first >");
+      const doc = Document.parse(" <?xml version='1.0' encoding='utf-8' ?><first >");
       expect(doc.children.size).toBe(2);
     });
 
     it("million laugh attach", () => {
       const lol = (n: number, inner: string) => `<!ENTITY lol${n} "${`&${inner};`.repeat(10)}">`;
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         `<?xml version="1.0"?>\n<!DOCTYPE lolz [\n<!ENTITY lol "lol">\n${[2, 3, 4, 5, 6, 7, 8, 9]
           .map((n) => lol(n, n === 2 ? "lol" : `lol${n - 1}`))
           .join("\n")}\n]>\n<lolz>&lol9;</lolz>\n`,
@@ -402,7 +395,7 @@ describe("TestDocument", () => {
     });
 
     it("create element doc default namespace not automatically applied", () => {
-      const doc = XmlDocument.parse("<root xmlns='http://example.org/default'>");
+      const doc = Document.parse("<root xmlns='http://example.org/default'>");
       const node = doc.createElement("child");
       expect(node.namespace).toBeNull();
     });
@@ -424,7 +417,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("empty node converted to html is not self closing", () => {
-      const doc = XmlDocument.parse("<a></a>");
+      const doc = Document.parse("<a></a>");
       expect(doc.innerHtml()).toBe("<a></a>");
     });
 
@@ -435,7 +428,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("add child fragment with single node", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       const fragment = doc.fragment("<hello />");
       doc.addChild(fragment);
       expect((doc.at("//hello") as unknown as { path: string }).path).toBe("/hello");
@@ -443,7 +436,7 @@ describe("TestDocument", () => {
     });
 
     it("add child fragment with multiple nodes", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       const fragment = doc.fragment("<hello /><goodbye />");
       expect(() => doc.addChild(fragment)).toThrow();
     });
@@ -454,17 +447,17 @@ describe("TestDocument", () => {
     });
 
     it("add child with string", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       doc.addChild("<div>quack!</div>");
       expect(doc.root!.children.length).toBe(1);
       expect(doc.root!.children.first()!.content).toBe("quack!");
     });
 
     it("prepend", () => {
-      const doc = XmlDocument.parse("<root>");
+      const doc = Document.parse("<root>");
 
       const nodeSet = doc.root!.prependChild("<branch/>") as unknown as {
-        map(f: (n: XmlNode) => string | null): (string | null)[];
+        map(f: (n: Node) => string | null): (string | null)[];
       };
       expect(nodeSet.map((n) => n.name)).toEqual(["branch"]);
 
@@ -478,7 +471,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("prepend child fragment with single node", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       const fragment = doc.fragment("<hello />");
       doc.prependChild(fragment);
       expect((doc.at("//hello") as unknown as { path: string }).path).toBe("/hello");
@@ -486,7 +479,7 @@ describe("TestDocument", () => {
     });
 
     it("prepend child fragment with multiple nodes", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       const fragment = doc.fragment("<hello /><goodbye />");
       expect(() => doc.prependChild(fragment)).toThrow();
     });
@@ -497,20 +490,20 @@ describe("TestDocument", () => {
     });
 
     it("prepend child with string", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       doc.prependChild("<div>quack!</div>");
       expect(doc.root!.children.length).toBe(1);
       expect(doc.root!.children.first()!.content).toBe("quack!");
     });
 
     it("parse handles nil gracefully", () => {
-      const doc = XmlDocument.parse(null);
-      expect(doc).toBeExactInstanceOf(XmlDocument);
+      const doc = Document.parse(null);
+      expect(doc).toBeExactInstanceOf(Document);
     });
 
     it("parse takes block", () => {
       let options: ParseOptions | null = null;
-      XmlDocument.parse(STAFF, null, null, ParseOptions.DEFAULT_XML, (cfg) => {
+      Document.parse(STAFF, null, null, ParseOptions.DEFAULT_XML, (cfg) => {
         options = cfg;
       });
       expect(options).toBeTruthy();
@@ -518,7 +511,7 @@ describe("TestDocument", () => {
 
     it("parse yields parse options", () => {
       let options: ParseOptions | null = null;
-      XmlDocument.parse(STAFF, null, null, ParseOptions.DEFAULT_XML, (cfg) => {
+      Document.parse(STAFF, null, null, ParseOptions.DEFAULT_XML, (cfg) => {
         options = cfg;
         options.nonet().nowarning().dtdattr();
       });
@@ -528,7 +521,7 @@ describe("TestDocument", () => {
     });
 
     it("document parse method", () => {
-      const doc = XmlDocument.parse(STAFF);
+      const doc = Document.parse(STAFF);
       expect(doc.root!.toString()).toBe(doc.root!.toString());
     });
 
@@ -544,11 +537,11 @@ describe("TestDocument", () => {
       const doc = xml();
       const parent = doc.root!.parent;
       expect(parent).toBe(doc);
-      expect(parent).toBeExactInstanceOf(XmlDocument);
+      expect(parent).toBeExactInstanceOf(Document);
     });
 
     it("xmlns is automatically registered", () => {
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         '<root xmlns="http://tenderlovemaking.com/">\n  <foo>\n    bar\n  </foo>\n</root>\n',
       );
       expect(doc.css("xmlns|foo").length).toBe(1);
@@ -563,7 +556,7 @@ describe("TestDocument", () => {
     });
 
     it("xmlns is registered for nodesets", () => {
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         '<root xmlns="http://tenderlovemaking.com/">\n  <foo>\n    <bar>\n      baz\n    </bar>\n  </foo>\n</root>\n',
       );
       expect(doc.css("xmlns|foo").css("xmlns|bar").length).toBe(1);
@@ -574,30 +567,30 @@ describe("TestDocument", () => {
     });
 
     it("to xml with indent", () => {
-      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>");
-      doc = XmlDocument.parse(doc.toXml({ indent: 5 }));
+      let doc = Document.parse("<root><foo><bar/></foo></root>");
+      doc = Document.parse(doc.toXml({ indent: 5 }));
 
       assertIndent(5, doc);
     });
 
     it("write xml to with indent", () => {
       const io = new StringIO();
-      let doc = XmlDocument.parse("<root><foo><bar/></foo></root>");
+      let doc = Document.parse("<root><foo><bar/></foo></root>");
       doc.writeXmlTo(io, { indent: 5 });
       io.rewind();
-      doc = XmlDocument.parse(io.read());
+      doc = Document.parse(io.read());
       assertIndent(5, doc);
     });
 
-    type Unported = XmlDocument & {
-      dup(): XmlDocument;
-      clone(): XmlDocument;
+    type Unported = Document & {
+      dup(): Document;
+      clone(): Document;
       removeNamespacesBang(): void;
-      createInternalSubset(name: string, externalId: null, systemId: null): XmlNode;
+      createInternalSubset(name: string, externalId: null, systemId: null): Node;
     };
 
-    const assertIndent = (amount: number, doc: XmlDocument) => {
-      const nodes: XmlNode[] = [];
+    const assertIndent = (amount: number, doc: Document) => {
+      const nodes: Node[] = [];
       doc.traverse((node) => {
         if (node.isText() && node.isBlank()) nodes.push(node);
       });
@@ -608,21 +601,21 @@ describe("TestDocument", () => {
       }
     };
 
-    const utilDecorate = (document: XmlDocument, decoratorModule: object) => {
-      document.decorators(XmlNode).push(decoratorModule);
+    const utilDecorate = (document: Document, decoratorModule: object) => {
+      document.decorators(Node).push(decoratorModule);
       document.decorators(NodeSet).push(decoratorModule);
       document.decorateBang();
     };
 
     // BLOCKED: nokogiri-xml-document-url-encoding-from-c-doc
     it.skip("encoding", () => {
-      const xml = XmlDocument.parse(STAFF, XML_FILE, "UTF-8");
+      const xml = Document.parse(STAFF, XML_FILE, "UTF-8");
       expect(xml.encoding).toBe("UTF-8");
     });
 
     // BLOCKED: nokogiri-xml-document-url-encoding-from-c-doc
     it.skip("encoding setter raising", () => {
-      const doc = XmlDocument.parse(`<?xml version="1.0" encoding="UTF-8"?><root/>`);
+      const doc = Document.parse(`<?xml version="1.0" encoding="UTF-8"?><root/>`);
       expect(doc.encoding).toBe("UTF-8");
 
       expect(() => {
@@ -634,7 +627,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-document-allocate-uninitialized-raises
     it.skip("encoding set on uninitialized document raises without crashing", () => {
-      const doc = Object.create(XmlDocument.prototype) as XmlDocument;
+      const doc = Object.create(Document.prototype) as Document;
 
       expect(() => {
         doc.encoding = "UTF-8";
@@ -642,20 +635,20 @@ describe("TestDocument", () => {
     });
 
     it("memory explosion on invalid xml", () => {
-      const doc = XmlDocument.parse("<<<");
+      const doc = Document.parse("<<<");
       expect(doc).not.toBeNull();
       expect(doc.errors).not.toBeEmpty();
     });
 
     it("memory explosion on wrong formatted element following the root element", () => {
-      const doc = XmlDocument.parse("<a/><\n");
+      const doc = Document.parse("<a/><\n");
       expect(doc).not.toBeNull();
       expect(doc.errors).not.toBeEmpty();
     });
 
     // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
     it.skip("document errors", () => {
-      const doc = XmlDocument.parse("<foo><bar></foo>") as Unported;
+      const doc = Document.parse("<foo><bar></foo>") as Unported;
 
       expect(doc.errors).not.toHaveLength(0);
       for (const error of doc.errors) {
@@ -668,23 +661,23 @@ describe("TestDocument", () => {
     });
 
     it("strict document throws syntax error", () => {
-      expect(() => XmlDocument.parse("<foo><bar></foo>", null, null, 0)).toThrow(XmlSyntaxError);
+      expect(() => Document.parse("<foo><bar></foo>", null, null, 0)).toThrow(XmlSyntaxError);
 
-      expect(() => XmlDocument.parse("<foo><bar></foo>", { options: 0 })).toThrow(XmlSyntaxError);
+      expect(() => Document.parse("<foo><bar></foo>", { options: 0 })).toThrow(XmlSyntaxError);
 
       expect(() =>
-        XmlDocument.parse("<foo><bar></foo>", null, null, undefined, (options) => options.strict()),
+        Document.parse("<foo><bar></foo>", null, null, undefined, (options) => options.strict()),
       ).toThrow(XmlSyntaxError);
 
       expect(() =>
-        XmlDocument.parse(new StringIO("<foo><bar></foo>"), null, null, undefined, (options) =>
+        Document.parse(new StringIO("<foo><bar></foo>"), null, null, undefined, (options) =>
           options.strict(),
         ),
       ).toThrow(XmlSyntaxError);
     });
 
     it("XML function", () => {
-      const xml = XmlDocument.parse(STAFF, XML_FILE);
+      const xml = Document.parse(STAFF, XML_FILE);
       expect(xml.isXml()).toBeTruthy();
     });
 
@@ -694,17 +687,17 @@ describe("TestDocument", () => {
     });
 
     it("url kwarg", () => {
-      const xml = XmlDocument.parse(STAFF, { url: XML_FILE });
+      const xml = Document.parse(STAFF, { url: XML_FILE });
       expect(xml.url).toBe(XML_FILE);
     });
 
     it("document parent", () => {
-      const xml = XmlDocument.parse(STAFF, XML_FILE);
+      const xml = Document.parse(STAFF, XML_FILE);
       expect(() => rbFSend(xml, "parent")).toThrow(NoMethodError);
     });
 
     it("document name", () => {
-      const xml = XmlDocument.parse(STAFF, XML_FILE);
+      const xml = Document.parse(STAFF, XML_FILE);
       expect(xml.name).toBe("document");
     });
 
@@ -712,7 +705,7 @@ describe("TestDocument", () => {
       const path = new Pathname(Dir.tmpdir()).join(`nokogiri-staff-${Date.now()}.xml`);
       await path.write(STAFF);
       const f = path.open("rb");
-      const xml = XmlDocument.parse(f as never);
+      const xml = Document.parse(f as never);
       expect(xml.isXml()).toBeTruthy();
       expect(xml.url).toBe(path.toString());
       const set = xml.search("//employee");
@@ -721,7 +714,7 @@ describe("TestDocument", () => {
     });
 
     it("parsing empty io", () => {
-      const doc = XmlDocument.parse(new StringIO(""));
+      const doc = Document.parse(new StringIO(""));
       expect(doc).not.toBeNull();
     });
 
@@ -734,7 +727,7 @@ describe("TestDocument", () => {
         }
       };
 
-      const doc = XmlDocument.parse(new klass());
+      const doc = Document.parse(new klass());
       expect(doc.atCss("div")!.content).toBe("foo");
     });
 
@@ -746,11 +739,11 @@ describe("TestDocument", () => {
         },
       };
 
-      expect(() => XmlDocument.parse(io as never)).toThrow(interrupt);
+      expect(() => Document.parse(io as never)).toThrow(interrupt);
     });
 
     it("parse io raising a non standard error does not leave a stale error handler", () => {
-      const c14nDoc = XmlDocument.parse(`<root xmlns="relative-uri"/>`);
+      const c14nDoc = Document.parse(`<root xmlns="relative-uri"/>`);
       const interrupt = class extends Exception {};
       const io = {
         read(_len?: number): string {
@@ -758,7 +751,7 @@ describe("TestDocument", () => {
         },
       };
 
-      expect(() => XmlDocument.parse(io as never)).toThrow(interrupt);
+      expect(() => Document.parse(io as never)).toThrow(interrupt);
 
       const canaries = Array.from({ length: 10_000 }, (): unknown[] => []);
       expect(() => c14nDoc.canonicalize()).toThrow(RuntimeError);
@@ -770,13 +763,13 @@ describe("TestDocument", () => {
         path: () => "/i/should/be/the/document/url",
       });
 
-      const doc = XmlDocument.parse(xml as never);
+      const doc = Document.parse(xml as never);
 
       expect(doc.url).toBe("/i/should/be/the/document/url");
     });
 
     it("search on empty documents", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       let ns = doc.search("//foo");
       expect(ns.length).toBe(0);
 
@@ -790,8 +783,8 @@ describe("TestDocument", () => {
     it("document search with multiple queries", () => {
       const xml =
         '<document>\n  <thing>\n    <div class="title">important thing</div>\n  </thing>\n  <thing>\n    <div class="content">stuff</div>\n  </thing>\n  <thing>\n    <p class="blah">more stuff</div>\n  </thing>\n</document>\n';
-      const document = XmlDocument.parse(xml);
-      expect(document).toBeInstanceOf(XmlDocument);
+      const document = Document.parse(xml);
+      expect(document).toBeInstanceOf(Document);
 
       expect(document.xpath(".//div", ".//p").length).toBe(3);
       expect(document.css(".title", ".content", "p").length).toBe(3);
@@ -803,7 +796,7 @@ describe("TestDocument", () => {
     });
 
     it("find with namespace", () => {
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         `<x xmlns:tenderlove='http://tenderlovemaking.com/'>\n  <tenderlove:foo awesome='true'>snuggles!</tenderlove:foo>\n</x>\n`,
       );
 
@@ -838,7 +831,7 @@ describe("TestDocument", () => {
       let nodeSet = doc.search("//name");
       expect(nodeSet).toBeTruthy();
       expect(nodeSet).not.toBeEmpty();
-      const node = nodeSet.first()! as unknown as XmlNode & { test(): string };
+      const node = nodeSet.first()! as unknown as Node & { test(): string };
       node.test = () => "test";
       nodeSet = doc.search("//name");
       expect(nodeSet).toBeTruthy();
@@ -880,7 +873,7 @@ describe("TestDocument", () => {
     });
 
     it("new", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
       expect(doc).toBeTruthy();
       expect(doc.isXml()).toBeTruthy();
       expect(doc.root).toBeNull();
@@ -888,7 +881,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
     it.skip("remove namespaces", () => {
-      const doc = XmlDocument.parse(
+      const doc = Document.parse(
         `<root xmlns:a="http://a.flavorjon.es/" xmlns:b="http://b.flavorjon.es/">\n  <a:foo>hello from a</a:foo>\n  <b:foo>hello from b</b:foo>\n  <container xmlns:c="http://c.flavorjon.es/">\n    <c:foo c:attr='attr-value'>hello from c</c:foo>\n  </container>\n</root>\n`,
       ) as Unported;
 
@@ -972,14 +965,14 @@ describe("TestDocument", () => {
       await path.write(STAFF);
       expect(() => {
         const f = path.open();
-        XmlDocument.parse(f as never);
+        Document.parse(f as never);
         f.close();
       }).not.toThrow();
       await path.delete();
     });
 
     it("million laugh attach 2", () => {
-      const doc = XmlDocument.parse(`<?xml version="1.0" encoding="UTF-8"?>
+      const doc = Document.parse(`<?xml version="1.0" encoding="UTF-8"?>
  <!DOCTYPE member [
    <!ENTITY a "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">
    <!ENTITY b "&c;&c;&c;&c;&c;&c;&c;&c;&c;&c;">
@@ -997,7 +990,7 @@ describe("TestDocument", () => {
     });
 
     it("collect namespaces", () => {
-      const doc = XmlDocument.parse(`<xml>
+      const doc = Document.parse(`<xml>
   <foo xmlns='hello'>
     <bar xmlns:foo='world' />
   </foo>
@@ -1033,7 +1026,7 @@ describe("TestDocument", () => {
     it("dup should not copy singleton class", () => {
       const m = defineModule({ foo() {} });
 
-      const doc = XmlDocument.parse("<root/>");
+      const doc = Document.parse("<root/>");
       extend(doc, m);
 
       expect(doc).toRespondTo("foo");
@@ -1043,7 +1036,7 @@ describe("TestDocument", () => {
     it("clone should copy singleton class", () => {
       const m = defineModule({ foo() {} });
 
-      const doc = XmlDocument.parse("<root/>");
+      const doc = Document.parse("<root/>");
       extend(doc, m);
 
       expect(doc).toRespondTo("foo");
@@ -1051,7 +1044,7 @@ describe("TestDocument", () => {
     });
 
     it("document should not have default ns", () => {
-      const doc = new XmlDocument();
+      const doc = new Document();
 
       expect(() => rbFSend(doc, "default_namespace=", "http://innernet.com/")).toThrow(
         NoMethodError,
@@ -1082,7 +1075,7 @@ describe("TestDocument", () => {
       try {
         expect(path.size()).toBeGreaterThan(4096);
 
-        const doc = XmlDocument.parse(path);
+        const doc = Document.parse(path);
 
         expect(
           doc.xpath("/xmlns:feed/xmlns:entry/xmlns:author", {
@@ -1096,7 +1089,7 @@ describe("TestDocument", () => {
     });
 
     it("ignore unknown namespace", () => {
-      const doc = XmlDocument.parse(`<xml>
+      const doc = Document.parse(`<xml>
   <unknown:foo xmlns='http://hello.com/' />
   <bar />
 </xml>
@@ -1110,7 +1103,7 @@ describe("TestDocument", () => {
     });
 
     it("inspect object with no data ptr", () => {
-      const doc = XmlDocument.parse("<root>");
+      const doc = Document.parse("<root>");
       expect(rbInspect(doc)).not.toContain("(no data)");
     });
 
@@ -1129,17 +1122,17 @@ describe("TestDocument", () => {
 
     // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port".
     it.skip("create element with a prefix declared on the root uses that namespace", () => {
-      const doc = XmlDocument.parse("<root xmlns:foo='http://example.org/foo'/>");
+      const doc = Document.parse("<root xmlns:foo='http://example.org/foo'/>");
       const node = doc.createElement("foo:child");
       doc.root!.addChild(node);
     });
 
     // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
     it.skip("subclass initialize modify", () => {
-      const doc = new (class extends XmlDocument {
+      const doc = new (class extends Document {
         constructor() {
           super();
-          const bodyNode = new (XmlNode as unknown as PendingNodeClass)("body", this);
+          const bodyNode = new (Node as unknown as PendingNodeClass)("body", this);
           bodyNode.content = "stuff";
           this.root = bodyNode;
         }
@@ -1149,7 +1142,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
     it.skip("manually adding reference entities", () => {
-      const d = new XmlDocument();
+      const d = new Document();
       const root = new (Element as unknown as PendingNodeClass)("bar", d);
       const txt = new (Text as unknown as PendingNodeClass)("foo", d);
       const ent = new (EntityReference as unknown as PendingNodeClass)(d, "#8217");
@@ -1176,7 +1169,7 @@ describe("TestDocument", () => {
 
     // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
     it.skip("create internal subset", () => {
-      const xml = pending(XmlDocument.parse("<root />"));
+      const xml = pending(Document.parse("<root />"));
       expect(xml.internalSubset).toBeNull();
 
       xml.createInternalSubset("name", null, "staff.dtd");
@@ -1203,7 +1196,7 @@ describe("TestDocument", () => {
     it.skip("external subset", () => {
       expect(pending(xml()).externalSubset).toBeNull();
       const doc = pending(
-        XmlDocument.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+        Document.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
       );
       expect(doc.externalSubset).toBeTruthy();
     });
@@ -1212,7 +1205,7 @@ describe("TestDocument", () => {
     it.skip("create external subset fails with existing subset", () => {
       expect(pending(xml()).externalSubset).toBeNull();
       const doc = pending(
-        XmlDocument.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+        Document.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
       );
       expect(doc.externalSubset).toBeTruthy();
 
@@ -1238,7 +1231,7 @@ describe("TestDocument", () => {
       // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
       it.skip(`document ${method}`, () => {
         const copy = pending(xml())[method]();
-        expect(copy).toBeInstanceOf(XmlDocument);
+        expect(copy).toBeInstanceOf(Document);
         expect(copy.isXml()).toBe(true);
         expect(copy.xpath("//employee")).not.toBeEmpty();
       });
@@ -1246,18 +1239,16 @@ describe("TestDocument", () => {
       // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
       it.skip(`node ownership after document ${method}`, () => {
         const html = "<html><head></head><body><div>replace me</div></body></html>";
-        const doc = pending(XmlDocument.parse(html));
+        const doc = pending(Document.parse(html));
         const copy = doc[method]();
         expect(copy.atCss("div")!.document).toBe(copy);
 
-        (copy.atCss("div") as XmlNode & { parse(tags: string): unknown }).parse(
-          "<div>replaced</div>",
-        );
+        (copy.atCss("div") as Node & { parse(tags: string): unknown }).parse("<div>replaced</div>");
       });
 
       // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
       it.skip(`document ${method} shallow copy`, () => {
-        const doc = pending(XmlDocument.parse("<root><child/></root>"));
+        const doc = pending(Document.parse("<root><child/></root>"));
         const copy = doc[method](0);
 
         expect(doc.atCss("child")).not.toBeNull();
@@ -1268,13 +1259,13 @@ describe("TestDocument", () => {
     describe("JRuby-only methods", () => {
       describe("Document.wrap", () => {
         it("does not have the method", () => {
-          expect(XmlDocument).not.toRespondTo("wrap");
+          expect(Document).not.toRespondTo("wrap");
         });
       });
 
       describe("Document#to_java", () => {
         it("does not have the method", () => {
-          expect(new XmlDocument()).not.toRespondTo("toJava");
+          expect(new Document()).not.toRespondTo("toJava");
         });
       });
     });
@@ -1294,7 +1285,7 @@ describe("TestDocument", () => {
             let error!: XmlSyntaxError;
             expect(() => {
               try {
-                XmlDocument.parse(input, null, null, xmlStrict());
+                Document.parse(input, null, null, xmlStrict());
               } catch (e) {
                 throw (error = e as XmlSyntaxError);
               }
@@ -1306,7 +1297,7 @@ describe("TestDocument", () => {
             let error!: XmlSyntaxError;
             expect(() => {
               try {
-                XmlDocument.parse(input, { options: xmlStrict() });
+                Document.parse(input, { options: xmlStrict() });
               } catch (e) {
                 throw (error = e as XmlSyntaxError);
               }
@@ -1317,7 +1308,7 @@ describe("TestDocument", () => {
 
         describe("default options", () => {
           it("does not raise exception on parse error", () => {
-            const doc = XmlDocument.parse(input);
+            const doc = Document.parse(input);
             expect(doc.errors.length).toBeGreaterThan(0);
           });
         });
@@ -1328,21 +1319,17 @@ describe("TestDocument", () => {
 
         describe("strict parsing", () => {
           it("raises exception on parse error", () => {
-            expect(() => XmlDocument.parse(input(), null, null, xmlStrict())).toThrow(
-              StandardError,
-            );
+            expect(() => Document.parse(input(), null, null, xmlStrict())).toThrow(StandardError);
           });
 
           it("raises exception on parse error with kwargs", () => {
-            expect(() => XmlDocument.parse(input(), { options: xmlStrict() })).toThrow(
-              StandardError,
-            );
+            expect(() => Document.parse(input(), { options: xmlStrict() })).toThrow(StandardError);
           });
         });
 
         describe("default options", () => {
           it("does not raise exception on parse error", () => {
-            const doc = XmlDocument.parse(input());
+            const doc = Document.parse(input());
             expect(doc.errors.length).toBeGreaterThan(0);
           });
         });
@@ -1350,7 +1337,7 @@ describe("TestDocument", () => {
     });
 
     describe("subclassing", () => {
-      class klass extends XmlDocument {
+      class klass extends Document {
         initializedWith: unknown[];
         initializedCount: number;
 
@@ -1411,7 +1398,7 @@ describe("TestDocument", () => {
 
     describe("#root=", () => {
       it("assigns a root node", () => {
-        const doc = new XmlDocument();
+        const doc = new Document();
         const node = doc.createElement("div");
         expect(doc.root).toBeNull();
 
@@ -1422,15 +1409,15 @@ describe("TestDocument", () => {
 
       it("allows removing the root node by setting to nil", () => {
         const doc = xml();
-        expect(doc.root).toBeInstanceOf(XmlNode);
+        expect(doc.root).toBeInstanceOf(Node);
         expect((doc.root = null)).toBeNull();
         expect(doc.root).toBeNull();
       });
 
       // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
       it.skip("supports moving nodes across documents", () => {
-        const source = XmlDocument.parse("<root>foo</root>");
-        const target = new XmlDocument();
+        const source = Document.parse("<root>foo</root>");
+        const target = new Document();
         expect(target.root).toBeNull();
         target.root = source.root;
         expect(target.root!.content).toBe("foo");
@@ -1438,7 +1425,7 @@ describe("TestDocument", () => {
 
       // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
       it.skip("raises an exception when assigning a non-element node as the root", () => {
-        const doc = XmlDocument.parse("<root/>") as Unported;
+        const doc = Document.parse("<root/>") as Unported;
         const dtd = doc.createInternalSubset("a", null, null);
         dtd.unlink();
 
@@ -1450,7 +1437,7 @@ describe("TestDocument", () => {
       });
 
       it("raises an exception if passed something besides a Node", () => {
-        const doc = XmlDocument.parse(
+        const doc = Document.parse(
           "<root>\n  <div>one</div>\n  <div>two</div>\n  <div>three</div>\n</root>\n",
         );
         const nodeSet = doc.css("div");
@@ -1471,7 +1458,7 @@ describe("TestDocument", () => {
       it("should return '/'", () => {
         const xml = "<root></root>\n";
 
-        const doc = XmlDocument.parse(xml);
+        const doc = Document.parse(xml);
         expect(doc.path).toBe("/");
         expect(doc.atXpath(doc.path)).toEqual(doc);
       });

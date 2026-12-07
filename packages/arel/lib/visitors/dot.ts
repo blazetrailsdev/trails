@@ -290,10 +290,6 @@ export class Dot extends Visitor {
     this.edge(method, () => this.visit(rbFSend(o, camelize(method, false))));
   }
 
-  /**
-   * @missingRailsName name — PERMANENT
-   * @missingRailsName objectId — PERMANENT
-   */
   protected override visit(o: unknown): unknown {
     let node = this.seen.get(rbObjId(o));
     if (node != null) {

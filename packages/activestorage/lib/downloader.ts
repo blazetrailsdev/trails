@@ -1,4 +1,5 @@
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import type { PathLike } from "@blazetrails/ruby-compat/file";
 import { Tempfile, type TempfileBasename } from "@blazetrails/ruby-compat/tempfile";
 import { IntegrityError } from "./errors.js";
 import type { Service } from "./service.js";
@@ -61,7 +62,7 @@ export class Downloader {
     file: Tempfile,
     { checksum }: { checksum: string | null },
   ): Promise<void> {
-    if (!((await OpenSSL.Digest.MD5.file(file.path()!)).base64digest() === checksum)) {
+    if (!((await OpenSSL.Digest.MD5.file(file as PathLike)).base64digest() === checksum)) {
       throw new IntegrityError();
     }
   }

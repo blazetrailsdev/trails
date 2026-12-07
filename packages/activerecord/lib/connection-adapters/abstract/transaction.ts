@@ -480,7 +480,6 @@ export class Transaction {
     }
   }
 
-  /** @missingRailsName callbacks — PERMANENT */
   async commitRecords(): Promise<void> {
     if (this.records) {
       let ite: TransactionRecord[] | undefined;
@@ -771,7 +770,6 @@ export class TransactionManager {
     this._connection = connection;
   }
 
-  /** @missingRailsName connection — PERMANENT */
   async beginTransaction(
     options: { isolation?: string | null; joinable?: boolean; _lazy?: boolean } = {},
   ): Promise<Transaction> {

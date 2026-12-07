@@ -32,7 +32,7 @@ runs:
         echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
     - id: restore
       if: steps.probe.outputs.present != 'true'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ steps.probe.outputs.debs }}
         key: activestorage-media-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.probe.outputs.packages }}-${{ steps.probe.outputs.week }}
@@ -76,7 +76,7 @@ runs:
         sudo chmod -R a+rX "$DEBS"
         find "$DEBS" -name "*.deb" | wc -l
     - if: always() && steps.probe.outputs.present != 'true' && steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6.1.0
       continue-on-error: true
       with:
         path: ${{ steps.probe.outputs.debs }}

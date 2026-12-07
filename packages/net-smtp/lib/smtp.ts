@@ -586,18 +586,21 @@ export class SMTP extends Protocol {
   }
 
   /** @internal */
-  private async tlsconnect(s: Connection, context: SSLContext | null): Promise<SSLSocket> {
+  private async tlsconnect(
+    s: Connection | SSLSocket,
+    context: SSLContext | null,
+  ): Promise<SSLSocket> {
     let verified = false;
-    const ssl = this.sslSocket(s, context!);
     try {
+      s = this.sslSocket(s as Connection, context!);
       this.logging("TLS connection started");
-      ssl.syncClose = true;
-      ssl.hostname = this.tlsHostname ?? this.address;
-      await this.sslSocketConnect(ssl, this.openTimeout);
+      s.syncClose = true;
+      s.hostname = this.tlsHostname ?? this.address;
+      await this.sslSocketConnect(s, this.openTimeout);
       verified = true;
-      return ssl;
+      return s;
     } finally {
-      if (!verified) ssl.close();
+      if (!verified) s.close();
     }
   }
 
@@ -650,13 +653,13 @@ export class SMTP extends Protocol {
     fromAddr: string | Address,
     ...toAddrs: Array<string | Address | Array<string | Address>>
   ): Promise<Response> {
-    const to = toAddrs.flat(Infinity) as Array<string | Address>;
+    toAddrs = toAddrs.flat(Infinity);
     if (this._socket == null) throw new IOError("closed session");
-    if (this.anyRequireSmtputf8(to) && this.isCapable("SMTPUTF8")) {
+    if (this.anyRequireSmtputf8(toAddrs as Array<string | Address>) && this.isCapable("SMTPUTF8")) {
       fromAddr = new Address(fromAddr, "SMTPUTF8");
     }
     await this.mailfrom(fromAddr);
-    return await this.rcpttoList(to, () => this.data(msgstr));
+    return await this.rcpttoList(toAddrs as Array<string | Address>, () => this.data(msgstr));
   }
 
   sendMail(
@@ -677,13 +680,13 @@ export class SMTP extends Protocol {
 
   async openMessageStream(fromAddr: string | Address, ...toAddrs: unknown[]): Promise<Response> {
     const block = toAddrs.pop() as (stream: { write(str: string): unknown }) => unknown;
-    const to = toAddrs.flat(Infinity) as Array<string | Address>;
+    toAddrs = toAddrs.flat(Infinity);
     if (this._socket == null) throw new IOError("closed session");
-    if (this.anyRequireSmtputf8(to) && this.isCapable("SMTPUTF8")) {
+    if (this.anyRequireSmtputf8(toAddrs as Array<string | Address>) && this.isCapable("SMTPUTF8")) {
       fromAddr = new Address(fromAddr, "SMTPUTF8");
     }
     await this.mailfrom(fromAddr);
-    return await this.rcpttoList(to, () => this.data(null, block));
+    return await this.rcpttoList(toAddrs as Array<string | Address>, () => this.data(null, block));
   }
 
   ready(fromAddr: string | Address, ...toAddrs: unknown[]): Promise<Response> {

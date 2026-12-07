@@ -87,7 +87,7 @@
         "@blazetrails/rack-test",
         "@blazetrails/rackup",
         "@blazetrails/ruby-compat",
-        "ua-parser-js@2.0.9"
+        "@blazetrails/useragent"
       ],
       "upstreams": [
         "rails@v8.0.5.2"
@@ -871,6 +871,15 @@
         "tzinfo-data@v1.2026.5"
       ]
     },
+    "@blazetrails/useragent": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "useragent@v0.16.11"
+      ]
+    },
     "@blazetrails/vite-assets": {
       "license": "MIT",
       "dependencies": [
@@ -1128,10 +1137,6 @@
       "license": "MIT",
       "dependencies": []
     },
-    "detect-europe-js@0.1.2": {
-      "license": "MIT",
-      "dependencies": []
-    },
     "dompurify@3.4.15": {
       "license": "(MPL-2.0 OR Apache-2.0)",
       "dependencies": []
@@ -1157,10 +1162,6 @@
       ]
     },
     "http-parser-js@0.5.10": {
-      "license": "MIT",
-      "dependencies": []
-    },
-    "is-standalone-pwa@0.1.1": {
       "license": "MIT",
       "dependencies": []
     },
@@ -1293,18 +1294,6 @@
     "typescript@7.1.0-dev.20260920.1": {
       "license": "Apache-2.0",
       "dependencies": []
-    },
-    "ua-is-frozen@0.1.2": {
-      "license": "MIT",
-      "dependencies": []
-    },
-    "ua-parser-js@2.0.9": {
-      "license": "AGPL-3.0-or-later",
-      "dependencies": [
-        "detect-europe-js@0.1.2",
-        "is-standalone-pwa@0.1.1",
-        "ua-is-frozen@0.1.2"
-      ]
     },
     "vite@7.3.1": {
       "license": "MIT",

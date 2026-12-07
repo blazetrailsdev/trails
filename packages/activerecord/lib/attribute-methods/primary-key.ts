@@ -86,19 +86,16 @@ export class PrimaryKey {
     return record._queryAttribute(record._primaryKey as string);
   }
 
-  /** @missingRailsName primaryKey — PERMANENT */
   get idBeforeTypeCast(): unknown {
     const record = this as unknown as PrimaryKeyRecord;
     return record.attributeBeforeTypeCast(record._primaryKey as string);
   }
 
-  /** @missingRailsName primaryKey — PERMANENT */
   get idWas(): unknown {
     const record = this as unknown as PrimaryKeyRecord;
     return record.attributeWas(record._primaryKey as string);
   }
 
-  /** @missingRailsName primaryKey — PERMANENT */
   get idInDatabase(): unknown {
     const record = this as unknown as PrimaryKeyRecord;
     return record.attributeInDatabase(record._primaryKey as string);

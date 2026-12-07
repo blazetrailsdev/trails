@@ -3,9 +3,8 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "ESNext.Temporal", "DOM", "DOM.Iterable"],
     "strict": true,
-    "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["vite/client"]

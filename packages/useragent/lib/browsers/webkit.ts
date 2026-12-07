@@ -28,7 +28,7 @@ export class Webkit extends Base {
     }
   }
 
-  build(): Version {
+  build(): Version | null {
     return this.webkit()!.version;
   }
 
@@ -74,7 +74,7 @@ export class Webkit extends Base {
     } else if ((m = this.os()?.match(/iOS ([\d.]+)/)) && this.browser() === "Safari") {
       str = m[1].replaceAll("_", ".");
     } else {
-      const build = this.build().toString();
+      const build = this.build()!.toString();
       str = Object.hasOwn(Webkit.BuildVersions, build) ? Webkit.BuildVersions[build] : null;
     }
 

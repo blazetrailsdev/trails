@@ -27,14 +27,14 @@ import { ${namespace.split("::")[0]} } from "../${root}lib/${namespaceDirs.join(
     include(this, ${namespace.replaceAll("::", ".")}.Engine.routes().urlHelpers());
 `
     : "";
-  const preamble = `import { describe, it } from "vitest";
+  const preamble = `import "${root}test-helper.js";
+import { describe, it } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 ${engineImport}import { ${modelClassName} } from "../${root}app/models/${[...namespaceDirs, ...this["classPath"](), dasherize(this.fileName)].join("/")}.js";
-import "${root}test-helper.js";
 
 export class ${testClassName} extends IntegrationTest {
   declare "@${singular}": ${modelClassName};

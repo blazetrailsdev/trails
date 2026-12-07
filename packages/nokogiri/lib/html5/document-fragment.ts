@@ -1,13 +1,14 @@
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
 import { Gumbo } from "../gumbo.js";
 
 import { Document } from "./document.js";
 import { childNodes, Node } from "./node.js";
 import { NodeSet } from "../xml/node-set.js";
-import { XmlNode } from "../xml/node.js";
+import { Node as XmlNode } from "../xml/node.js";
 import { isHash } from "../xml/searchable.js";
 import type { SyntaxError } from "../xml/syntax-error.js";
 import { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
@@ -15,7 +16,7 @@ import { HTML5 } from "../namespaces.js";
 
 type Parse5Parent = DefaultTreeAdapterMap["parentNode"];
 
-// @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side".
+/** @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side". */
 export class DocumentFragment extends XmlDocumentFragment {
   declare document: Document;
   declare at: (...args: unknown[]) => Node | null;
@@ -97,13 +98,14 @@ export class DocumentFragment extends XmlDocumentFragment {
     encoding: string | null = null,
     options: { context?: Node | string | null; [key: string]: unknown } = {},
   ): DocumentFragment {
-    const { context = null, ...rest } = options;
+    options = { ...options };
+    const context = (hashDelete(options, "context") ?? null) as Node | string | null;
 
     const document = new Document();
     document.encoding = "UTF-8";
     input = HTML5.readAndEncode(input, encoding);
 
-    return new this(document, input, context, rest);
+    return new this(document, input, context, options);
   }
 
   dup(): DocumentFragment {

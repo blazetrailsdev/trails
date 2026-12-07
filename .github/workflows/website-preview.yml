@@ -33,7 +33,7 @@ jobs:
       - name: Skip without Cloudflare credentials
         if: env.HAS_TOKEN != 'true'
         run: echo "::notice::CLOUDFLARE_API_TOKEN is not set; no preview deployed."
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: env.HAS_TOKEN == 'true'
       - uses: ./.github/actions/setup-pnpm
         if: env.HAS_TOKEN == 'true'

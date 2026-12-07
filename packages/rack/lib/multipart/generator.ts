@@ -38,10 +38,7 @@ export class Generator {
     );
   }
 
-  /**
-   * @internal
-   * @missingRailsName params — PERMANENT
-   */
+  /** @internal */
   private isMultipart(): boolean {
     const has = (value: unknown): boolean => {
       if (value instanceof UploadedFile) return true;

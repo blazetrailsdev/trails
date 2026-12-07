@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document } from "../../lib/xml/document.js";
 
 describe("Nokogiri::XML::Document (trails)", () => {
   it("records a non-fatal libxml2 warning in errors at its own level", () => {
-    const doc = XmlDocument.parse('<a xmlns="rel"/>');
+    const doc = Document.parse('<a xmlns="rel"/>');
 
     expect(doc.root!.name).toBe("a");
     expect(doc.errors).toHaveLength(1);
@@ -14,8 +14,8 @@ describe("Nokogiri::XML::Document (trails)", () => {
   });
 
   it("root= leaves the root in place when the new root is from another document", () => {
-    const doc = XmlDocument.parse("<a/>");
-    const other = XmlDocument.parse("<b/>");
+    const doc = Document.parse("<a/>");
+    const other = Document.parse("<b/>");
     expect(() => {
       doc.root = other.root;
     }).toThrow("Could not reparent node (xmlDocCopyNode)");
@@ -25,7 +25,7 @@ describe("Nokogiri::XML::Document (trails)", () => {
   });
 
   it("canonicalize with a block calls it for the children of a node it hid", () => {
-    const doc = XmlDocument.parse(`<a xmlns:x="urn:x"><b><c/></b></a>`);
+    const doc = Document.parse(`<a xmlns:x="urn:x"><b><c/></b></a>`);
     const c14n = doc.canonicalize(
       null,
       null,

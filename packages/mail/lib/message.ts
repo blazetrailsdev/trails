@@ -1243,7 +1243,8 @@ export class Message {
     let bodyContent: unknown = null;
 
     for (const [key, v] of passedInOptions.entries()) {
-      const k = Utilities.underscoreize(key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`));
+      let k = key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+      k = Utilities.underscoreize(k);
       if (k === "headers") {
         this.headers(v as Record<string, unknown>);
       } else if (k === "body") {

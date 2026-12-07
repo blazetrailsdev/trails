@@ -188,10 +188,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
     return Number(count) > 0;
   }
 
-  /**
-   * @missingRailsCall order:split,map — CONVERGEABLE pg-schema-statements-reflection-maps-rows-through-an-awaiting-map
-   * @missingRailsName gsub — PERMANENT
-   */
+  /** @missingRailsCall order:split,map — CONVERGEABLE pg-schema-statements-reflection-maps-rows-through-an-awaiting-map */
   async indexes(tableName: string): Promise<IndexDefinition[]> {
     const scope = this.quotedScope(tableName);
 

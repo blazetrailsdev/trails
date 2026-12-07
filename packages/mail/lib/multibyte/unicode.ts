@@ -112,6 +112,7 @@ export class UnicodeDatabase {
     this._cp1252 = value;
   }
 
+  /** @missingRailsName read — PERMANENT */
   load(): void {
     try {
       /** @inventedArm if — PERMANENT */

@@ -1659,8 +1659,8 @@ describe("CI runs every tooling test suite", () => {
       SCOPED_SOURCE: "${{ needs.changes.outputs.thor_only == 'true' && 'thor' || 'rails' }}",
     });
     const steps = job.steps as { uses?: string; run?: string }[];
-    expect(steps.map((step) => step.uses)).toContain("actions/cache/restore@v5");
-    expect(steps.map((step) => step.uses)).not.toContain("actions/cache@v5");
+    expect(steps.map((step) => step.uses)).toContain("actions/cache/restore@v6.1.0");
+    expect(steps.map((step) => step.uses)).not.toContain("actions/cache@v6.1.0");
     expect(steps.map((step) => step.run)).toContain('pnpm vendor:fetch --source "$SCOPED_SOURCE"');
     expect(steps.map((step) => step.run)).toContain(
       'bash scripts/ci/scoped-comparison.sh "$SCOPED_PACKAGE"',

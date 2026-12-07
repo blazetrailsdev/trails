@@ -849,7 +849,6 @@ ${requireStatements.join("\n")}`;
   }
 
   /**
-   * @missingRailsArgs join — PERMANENT
    * @missingRailsArgs remove_file — PERMANENT
    * @internal
    */

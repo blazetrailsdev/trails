@@ -157,7 +157,11 @@ export function namingFindings(
       pairs++;
       if (!m.receipts?.includes(r)) {
         out.push({ ...at, identifier: r, problem: "unreceipted" });
-      } else if (!permanent.has(classifyPair(r, t, thisTyped.get(m.package)))) {
+      } else if (
+        !permanent.has(
+          classifyPair(r, t, thisTyped.get(m.package), undefined, `${m.package} ${m.tsFile}`),
+        )
+      ) {
         out.push({ ...at, identifier: r, problem: "receipt-on-convergeable" });
       }
     }

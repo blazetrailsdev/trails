@@ -43,7 +43,7 @@ import { TestResponse } from "../action-dispatch/testing/test-response.js";
 import { Buffer, type Response } from "../action-dispatch/http/response.js";
 import { Assertions } from "../action-dispatch/testing/assertions.js";
 import { Assertions as DomTestingAssertions } from "@blazetrails/actionview/rails-dom-testing/assertions";
-import type { Html5Document, XmlDocument } from "@blazetrails/nokogiri";
+import type { Html5Document, Document } from "@blazetrails/nokogiri";
 import { TestRequest as AbstractTestRequest } from "../action-dispatch/testing/test-request.js";
 import type { ParameterParsers } from "../action-dispatch/http/parameters.js";
 import type { CookieJar, CookieResponse } from "../action-dispatch/middleware/cookies.js";
@@ -158,8 +158,8 @@ export interface Behavior extends Included<typeof TestProcess> {
   /** @internal */
   _responseKlass: typeof TestResponse<HashWithIndifferentAccess> | typeof LiveTestResponse;
   /** @internal */
-  _htmlDocument?: XmlDocument | Html5Document | null;
-  readonly htmlDocument: XmlDocument | Html5Document;
+  _htmlDocument?: Document | Html5Document | null;
+  readonly htmlDocument: Document | Html5Document;
   get: OmitThisParameter<typeof get>;
   post: OmitThisParameter<typeof post>;
   patch: OmitThisParameter<typeof patch>;
@@ -242,7 +242,6 @@ async function head(
 /**
  * @missingRailsName scrub_env! — PERMANENT
  * @missingRailsName class — PERMANENT
- * @missingRailsName responseKlass — PERMANENT
  */
 async function process(
   this: Behavior,
@@ -313,7 +312,6 @@ function queryParameterNames(this: Behavior, generatedExtras: [string, string[]]
   return [...generatedExtras[1], "controller", "action"];
 }
 
-/** @missingRailsName responseKlass — PERMANENT */
 async function setupControllerRequestAndResponse(this: Behavior): Promise<void> {
   if (this.controller === undefined) this.controller = null!;
 

@@ -1824,10 +1824,7 @@ export class Migrator {
     return this._targetVersion !== null && this._targetVersion !== 0 && !this.target();
   }
 
-  /**
-   * @internal
-   * @missingRailsName direction — PERMANENT
-   */
+  /** @internal */
   async executeMigrationInTransaction(
     migration: MigrationProxy,
   ): Promise<string | number | undefined> {

@@ -106,7 +106,7 @@ jobs:
       maria_shards: ${{ steps.self_hosted.outputs.maria_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: filter
@@ -455,7 +455,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -482,7 +482,7 @@ jobs:
       LINT_FILES: ${{ needs.changes.outputs.lint_files }}
       ACTIVE: ${{ matrix.shard == 'rest' || needs.changes.outputs.lint_files == '__ALL__' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: env.ACTIVE == 'true'
         with:
           fetch-depth: 2
@@ -529,7 +529,7 @@ jobs:
           - shard: rest
             filter: --except activerecord,actionpack,actionview,activesupport,trailties
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - uses: ./.github/actions/setup-pnpm
@@ -590,10 +590,10 @@ jobs:
       # Matched case-insensitively (grep -iE).
       ATTRIBUTION_RE: 'generated with \[?claude code|co-authored-by:[[:space:]]*claude|noreply@anthropic\.com|🤖 generated with'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.0
           # The prettier step runs via `npx` and never installs pnpm, but
@@ -935,7 +935,7 @@ jobs:
     env:
       SKIP: ""
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: gate
@@ -1015,7 +1015,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm test:types:virtualized
@@ -1029,12 +1029,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # scripts/stale-story-references.test.ts compares story citations in
       # comments against real story statuses; the story markdown is the source
       # of truth and the check throws without it, so the (public) tasks repo is
       # checked out where resolveTasksDir looks.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: blazetrailsdev/tasks
           path: tasks
@@ -1114,7 +1114,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.unit_shards) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1216,7 +1216,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - id: install
         run: pnpm install --frozen-lockfile --prefer-offline
@@ -1261,7 +1261,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm vitest run packages/actionpack --project "!system"
@@ -1280,7 +1280,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Resolve the playwright-core version
@@ -1288,7 +1288,7 @@ jobs:
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
       - name: Cache the chromium download
         id: playwright-cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
@@ -1333,7 +1333,7 @@ jobs:
           - shard: test-runner
             files: packages/trailties/test/application/test-runner.test.ts
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1367,7 +1367,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1396,7 +1396,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - uses: oven-sh/setup-bun@v2
         with:
@@ -1418,7 +1418,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1446,7 +1446,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/activestorage-media-binaries
@@ -1519,7 +1519,7 @@ jobs:
         # turn this non-gating job red (see RFC 0061-ci-failures).
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: |
@@ -1550,7 +1550,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.sqlite_shards) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1629,7 +1629,7 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1662,7 +1662,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1681,7 +1681,7 @@ jobs:
         # turn this non-gating job red (see RFC 0061-ci-failures).
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ar-coverage-report
           path: |
@@ -1710,7 +1710,7 @@ jobs:
     # 2-vCPU runner, so allow more wall time than the multi-fork trails-tsc job.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1733,7 +1733,7 @@ jobs:
         # turn this non-gating job red (see RFC 0061-ci-failures).
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ar-cli-coverage-report
           path: |
@@ -1755,7 +1755,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1785,7 +1785,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
@@ -1803,7 +1803,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -1831,7 +1831,7 @@ jobs:
         # turn this non-gating job red (see RFC 0061-ci-failures).
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trails-tsc-coverage-report
           path: |
@@ -1908,7 +1908,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -2021,7 +2021,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Start SeaweedFS, fake-gcs-server and Azurite
         run: |
           docker run -d --name seaweedfs -p 8333:8333 -e WEED_S3_SSE_KEY=trails-ci-not-a-secret \
@@ -2083,8 +2083,8 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: aws-actions/configure-aws-credentials@v5
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN }}
           aws-region: ${{ vars.AWS_S3_PUBLIC_REGION }}
@@ -2120,7 +2120,7 @@ jobs:
         ports:
           - 11211:11211
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts
@@ -2163,7 +2163,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Provision Rails' test role
@@ -2204,7 +2204,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
@@ -2257,7 +2257,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -2341,7 +2341,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -2437,7 +2437,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
@@ -2473,11 +2473,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Cache VitePress + Vite build artifacts
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: |
             packages/website/docs/.vitepress/cache
@@ -2509,7 +2509,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 30
       - uses: ./.github/actions/setup-pnpm
@@ -2520,7 +2520,7 @@ jobs:
       - uses: ./.github/actions/cache-build
       - run: pnpm build
       - name: Cache vendored upstream Ruby sources
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           # Cache only the gitignored clones (vendor/<source>/<version>/),
           # not tracked files under vendor/. Caching vendor/ wholesale would
@@ -2564,7 +2564,7 @@ jobs:
           echo "hash=$(cat "$dir"/* | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore Ruby extraction outputs
         id: ruby-extraction
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6.1.0
         with:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
@@ -2918,7 +2918,7 @@ jobs:
           steps.ruby-extraction.outputs.cache-hit != 'true' &&
           steps.extract-ruby-api.outcome == 'success' &&
           steps.extract-ruby-tests.outcome == 'success'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6.1.0
         with:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
@@ -2955,7 +2955,7 @@ jobs:
           cp packages/parity/lib/output/package-summary.json "$dir/packages/parity/lib/output/"
       - name: Upload parity outputs
         if: ${{ !cancelled() && github.event_name == 'push' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parity-outputs-${{ github.sha }}
           path: ${{ runner.temp }}/parity-outputs/
@@ -2990,7 +2990,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 30
       - uses: ./.github/actions/setup-pnpm
@@ -3001,7 +3001,7 @@ jobs:
       - uses: ./.github/actions/cache-build
       - run: pnpm build
       - name: Restore vendored upstream Ruby sources
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6.1.0
         with:
           path: vendor/*/*/
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
@@ -3021,13 +3021,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
       - name: Cache bundled gems
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
           key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
@@ -3037,7 +3037,7 @@ jobs:
         working-directory: packages/parity/lib/pipeline/schema/ruby
       - name: Upload Gemfile.lock artifact (commit this to the repo for stable caching)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parity-ruby-gemfile-lock
           path: packages/parity/lib/pipeline/schema/ruby/Gemfile.lock
@@ -3045,7 +3045,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Rails-side dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --side=rails
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: parity-rails-dumps
           path: packages/parity/lib/pipeline/.out/rails/
@@ -3060,14 +3060,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Build dependency packages for trails introspection
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --side=trails
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: parity-trails-dumps
           path: packages/parity/lib/pipeline/.out/trails/
@@ -3087,14 +3087,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: parity-rails-dumps
           path: packages/parity/lib/pipeline/.out/rails/
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: parity-trails-dumps
           path: packages/parity/lib/pipeline/.out/trails/
@@ -3134,13 +3134,13 @@ jobs:
     env:
       PARITY_FROZEN_AT: ${{ needs.query-parity-frozen-at.outputs.value }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
       - name: Cache bundled gems
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: packages/parity/lib/pipeline/schema/ruby/vendor/bundle
           key: ${{ runner.os }}-parity-gems-${{ hashFiles('packages/parity/lib/pipeline/schema/ruby/Gemfile', 'packages/parity/lib/pipeline/schema/ruby/Gemfile.lock') }}
@@ -3151,7 +3151,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run Rails-side query dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --type=query --side=rails
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: parity-query-rails-dumps
           path: packages/parity/lib/pipeline/.out/query/rails/
@@ -3170,14 +3170,14 @@ jobs:
     env:
       PARITY_FROZEN_AT: ${{ needs.query-parity-frozen-at.outputs.value }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Build activerecord and its workspace dependencies
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side query dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --type=query --side=trails
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: parity-query-trails-dumps
           path: packages/parity/lib/pipeline/.out/query/trails/
@@ -3197,14 +3197,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: parity-query-rails-dumps
           path: packages/parity/lib/pipeline/.out/query/rails/
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: parity-query-trails-dumps
           path: packages/parity/lib/pipeline/.out/query/trails/
@@ -3218,12 +3218,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter @blazetrails/ruby-compat build
       - name: Cache vendored upstream Ruby sources
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: |
             vendor/*/*/

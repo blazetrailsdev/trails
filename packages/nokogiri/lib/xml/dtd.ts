@@ -2,11 +2,11 @@ import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { AttributeDecl } from "./attribute-decl.js";
-import { XmlNode, nokoXmlNodeWrap } from "./node.js";
+import { Node, nokoXmlNodeWrap } from "./node.js";
 
-export class DTD extends XmlNode {
+export class DTD extends Node {
   /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
-  // @ts-expect-error TS2416
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
     const hash: Record<string, AttributeDecl> = {};
@@ -16,7 +16,7 @@ export class DTD extends XmlNode {
       cNode;
       cNode = libxml.XmlTreeCommonStruct.next(cNode)
     ) {
-      if (libxml.XmlTreeCommonStruct.type(cNode) !== XmlNode.ATTRIBUTE_DECL) continue;
+      if (libxml.XmlTreeCommonStruct.type(cNode) !== Node.ATTRIBUTE_DECL) continue;
       hash[libxml.XmlTreeCommonStruct.name_(cNode)] = nokoXmlNodeWrap(
         null,
         cNode,

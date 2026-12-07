@@ -58,6 +58,7 @@ export class QueueName {
   declare queueNamePrefix: unknown;
   declare isQueueNamePrefix: () => boolean;
 
+  /** @missingRailsName instanceExec — PERMANENT */
   get queueName(): unknown {
     if (rbObjIsProc(this._queueName)) {
       this._queueName = (rbObjClass(this) as unknown as QueueNameClass).queueNameFromPart(

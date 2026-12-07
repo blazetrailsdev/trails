@@ -1,10 +1,12 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DecodeConfiguration } from "./decode-configuration.js";
+import { JwkConfiguration } from "./jwk-configuration.js";
 
 const DEPRECATION_WARNINGS_VALUES = Object.freeze(["once", "warn", "silent"]);
 
 export class Container {
   decode!: DecodeConfiguration;
+  jwk!: JwkConfiguration;
   strictBase64Decoding?: unknown;
   private _deprecationWarnings!: string;
 
@@ -14,6 +16,7 @@ export class Container {
 
   resetBang(): void {
     this.decode = new DecodeConfiguration();
+    this.jwk = new JwkConfiguration();
 
     this.deprecationWarnings = "once";
   }

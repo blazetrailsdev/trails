@@ -22,9 +22,9 @@ export class Chrome extends Base {
   override version(): Version {
     let str;
     if (this.detectProduct("CriOs")) {
-      str = this.methodMissing("crios").version;
+      str = (this as unknown as Record<string, UserAgent>).crios.version;
     } else {
-      str = this.methodMissing("chrome").version;
+      str = (this as unknown as Record<string, UserAgent>).chrome.version;
     }
 
     return new Version(str);

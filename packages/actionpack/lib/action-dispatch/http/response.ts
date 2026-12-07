@@ -590,7 +590,6 @@ export class Response {
   /** @internal */
   declare parameterFilteredLocation: () => string;
 
-  /** @missingRailsName status — PERMANENT */
   toA(): [number, Headers, unknown] {
     this.commitBang();
     return this.rackResponse(this._status, this._headers.toHash() as Headers);

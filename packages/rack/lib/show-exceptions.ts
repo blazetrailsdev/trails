@@ -504,7 +504,6 @@ export class ShowExceptions {
     return ShowExceptions.TEMPLATE;
   }
 
-  /** @missingRailsName inspect — PERMANENT */
   h(obj: any): string {
     if (typeof obj === "string") {
       return escapeHtml(obj);

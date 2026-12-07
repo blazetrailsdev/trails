@@ -643,7 +643,6 @@ export class ConnectionPool implements ReapablePool {
     return this._available?.numWaiting() ?? 0;
   }
 
-  /** @missingRailsName connections — PERMANENT */
   stat(): {
     size: number;
     connections: number;

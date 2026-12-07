@@ -66,7 +66,10 @@ export class Registrable {
     return isPresent(this.process);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName processHeartbeatInterval — PERMANENT
+   */
   launchHeartbeat(this: RegistrableHost): void {
     this._heartbeatTask = new TimerTask(
       { executionInterval: SolidQueue.processHeartbeatInterval.toF() },

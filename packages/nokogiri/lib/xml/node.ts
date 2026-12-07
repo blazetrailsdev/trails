@@ -13,10 +13,10 @@ import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
-import type { Node } from "../html5/node.js";
+import type { Node as Html5Node } from "../html5/node.js";
 import type { Attr } from "./attr.js";
 import type { DTD } from "./dtd.js";
-import type { XmlDocument } from "./document.js";
+import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
@@ -31,18 +31,18 @@ export interface AttrNode {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- TS2425: a `declare css` property here conflicts with HTML5::DocumentFragment#css (html5/document_fragment.rb), a method; a class cannot declare a bodiless method.
-export interface XmlNode {
+export interface Node {
   css(...args: unknown[]): NodeSet;
-  atCss(...args: unknown[]): XmlNode | null;
-  at(...args: unknown[]): XmlNode | null;
+  atCss(...args: unknown[]): Node | null;
+  at(...args: unknown[]): Node | null;
   search(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;
-  atXpath(...args: unknown[]): XmlNode | null;
+  atXpath(...args: unknown[]): Node | null;
   relatedClass(className: string): unknown;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
-export class XmlNode {
+export class Node {
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly TEXT_NODE = 3;
@@ -95,30 +95,30 @@ export class XmlNode {
   equals(other: unknown): boolean {
     if (other == null) return false;
     if (!(typeof other === "object" && "pointerId" in other)) return false;
-    return this.pointerId === (other as XmlNode).pointerId;
+    return this.pointerId === (other as Node).pointerId;
   }
 
   decorateBang(): void {
-    (this.document as XmlDocument).decorate(this);
+    (this.document as Document).decorate(this);
   }
 
-  addChild(nodeOrTags: unknown): XmlNode | NodeSet {
-    const coerced = this.coerce(nodeOrTags);
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addChildNodeAndReparentAttrs(n));
+  addChild(nodeOrTags: unknown): Node | NodeSet {
+    nodeOrTags = this.coerce(nodeOrTags);
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addChildNodeAndReparentAttrs(n));
     } else {
-      this.addChildNodeAndReparentAttrs(coerced);
+      this.addChildNodeAndReparentAttrs(nodeOrTags as Node);
     }
-    return coerced;
+    return nodeOrTags as Node | NodeSet;
   }
 
-  prependChild(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+  prependChild(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     const first = this.children.first();
     if (first) {
       if (
         this.isDocument() &&
         !(
-          nodeOrTags instanceof XmlNode &&
+          nodeOrTags instanceof Node &&
           (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
         )
       ) {
@@ -132,17 +132,17 @@ export class XmlNode {
   }
 
   wrap(nodeOrTags: unknown): this {
-    let newParent: XmlNode | null;
+    let newParent: Node | null;
     if (typeof nodeOrTags === "string") {
-      const contextNode = (this.parent ?? this.document) as XmlNode;
+      const contextNode = (this.parent ?? this.document) as Node;
       newParent = (contextNode.coerce(nodeOrTags) as NodeSet).first();
       if (newParent == null) {
         throw new RuntimeError(
           `Failed to parse '${nodeOrTags}' in the context of a '${contextNode.name}' element`,
         );
       }
-    } else if (nodeOrTags instanceof XmlNode) {
-      newParent = (nodeOrTags as XmlNode & { dup(): XmlNode }).dup();
+    } else if (nodeOrTags instanceof Node) {
+      newParent = (nodeOrTags as Node & { dup(): Node }).dup();
     } else {
       throw new ArgumentError(
         `Requires a String or Node argument, and cannot accept a ${rbObjClassname(nodeOrTags)}`,
@@ -159,11 +159,11 @@ export class XmlNode {
     return this;
   }
 
-  addPreviousSibling(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+  addPreviousSibling(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     if (
       this.parent?.isDocument() &&
       !(
-        nodeOrTags instanceof XmlNode &&
+        nodeOrTags instanceof Node &&
         (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
       )
     ) {
@@ -173,11 +173,11 @@ export class XmlNode {
     return this.addSibling("previous", nodeOrTags);
   }
 
-  addNextSibling(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+  addNextSibling(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     if (
       this.parent?.isDocument() &&
       !(
-        nodeOrTags instanceof XmlNode &&
+        nodeOrTags instanceof Node &&
         (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
       )
     ) {
@@ -187,49 +187,49 @@ export class XmlNode {
     return this.addSibling("next", nodeOrTags);
   }
 
-  before(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): this {
+  before(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
     this.addPreviousSibling(nodeOrTags);
     return this;
   }
 
-  after(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): this {
+  after(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
     this.addNextSibling(nodeOrTags);
     return this;
   }
 
-  replace(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): XmlNode | NodeSet {
+  replace(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     if (!this.parent) throw new RuntimeError("Cannot replace a node with no parent");
 
     if (this.isText()) {
-      const replacee = (this.document as XmlDocument).createElement("dummy");
+      const replacee = (this.document as Document).createElement("dummy");
       this.addPreviousSiblingNode(replacee);
       this.unlink();
       return replacee.replace(nodeOrTags);
     }
 
-    const coerced = this.parent.coerce(nodeOrTags);
+    nodeOrTags = this.parent.coerce(nodeOrTags);
 
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addPreviousSibling(n));
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addPreviousSibling(n));
       this.unlink();
     } else {
-      this.replaceNode(coerced);
+      this.replaceNode(nodeOrTags);
     }
-    return coerced;
+    return nodeOrTags;
   }
 
-  get nextSibling(): XmlNode | null {
+  get nextSibling(): Node | null {
     const sibling = Nokogiri.LibXml2!.XmlTreeCommonStruct.next(this.pointerId);
     if (!sibling) return null;
 
     return nokoXmlNodeWrap(null, sibling, this.document);
   }
 
-  get next(): XmlNode | null {
+  get next(): Node | null {
     return this.nextSibling;
   }
 
-  set next(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string) {
+  set next(nodeOrTags: Node | NodeSet | DocumentFragment | string) {
     this.addNextSibling(nodeOrTags);
   }
 
@@ -245,19 +245,19 @@ export class XmlNode {
     return this.elementChildren;
   }
 
-  get parent(): XmlNode | null {
+  get parent(): Node | null {
     const cParent = Nokogiri.LibXml2!.XmlTreeCommonStruct.parent(this.pointerId);
     if (!cParent) return null;
     return nokoXmlNodeWrap(null, cParent, this.document);
   }
 
-  set parent(parentNode: XmlNode | DocumentFragment) {
+  set parent(parentNode: Node | DocumentFragment) {
     parentNode.addChild(this);
   }
 
   get namespace(): Namespace | null {
     const libxml = Nokogiri.LibXml2!;
-    if (this.type !== XmlNode.ELEMENT_NODE) return null;
+    if (this.type !== Node.ELEMENT_NODE) return null;
     const cNamespace = libxml.XmlNodeStruct.namespace(this.pointerId);
     if (cNamespace) return nokoXmlNamespaceWrap(cNamespace, this.document);
     return null;
@@ -296,7 +296,7 @@ export class XmlNode {
   get namespaceDefinitions(): Namespace[] {
     const libxml = Nokogiri.LibXml2!;
     const definitions: Namespace[] = [];
-    if (this.type !== XmlNode.ELEMENT_NODE) return definitions;
+    if (this.type !== Node.ELEMENT_NODE) return definitions;
 
     let cNamespace = libxml.XmlNodeStruct.nsDef(this.pointerId);
     if (!cNamespace) return definitions;
@@ -317,7 +317,7 @@ export class XmlNode {
     let cNamespace = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(cNode), cNode, prefix);
 
     if (!cNamespace) {
-      if (this.type !== XmlNode.ELEMENT_NODE) {
+      if (this.type !== Node.ELEMENT_NODE) {
         element = libxml.XmlTreeCommonStruct.parent(cNode);
       }
       cNamespace = libxml.xmlNewNs(element, href, prefix ?? undefined);
@@ -336,7 +336,7 @@ export class XmlNode {
     if (!("parent" in (this as object))) return new NodeSet(this.document);
     if (!this.parent) return new NodeSet(this.document);
 
-    const parents: XmlNode[] = [this.parent];
+    const parents: Node[] = [this.parent];
 
     while ("parent" in parents.at(-1)!) {
       const ctxParent = parents.at(-1)!.parent;
@@ -345,7 +345,7 @@ export class XmlNode {
       parents.push(ctxParent);
     }
 
-    if (selector === null) return new NodeSet(this.document, parents as Node[]);
+    if (selector === null) return new NodeSet(this.document, parents as Html5Node[]);
 
     const root = parents.at(-1)!;
     const searchResults = root.search(selector);
@@ -353,8 +353,8 @@ export class XmlNode {
     return new NodeSet(
       this.document,
       parents.filter((parent) =>
-        searchResults.toA().some((result) => (result as XmlNode).equals(parent)),
-      ) as Node[],
+        searchResults.toA().some((result) => (result as Node).equals(parent)),
+      ) as Html5Node[],
     );
   }
 
@@ -417,27 +417,27 @@ export class XmlNode {
   }
 
   isComment(): boolean {
-    return this.type === XmlNode.COMMENT_NODE;
+    return this.type === Node.COMMENT_NODE;
   }
 
   isProcessingInstruction(): boolean {
-    return this.type === XmlNode.PI_NODE;
+    return this.type === Node.PI_NODE;
   }
 
   isXml(): boolean {
-    return this.type === XmlNode.DOCUMENT_NODE;
+    return this.type === Node.DOCUMENT_NODE;
   }
 
   isHtml(): boolean {
-    return this.type === XmlNode.HTML_DOCUMENT_NODE;
+    return this.type === Node.HTML_DOCUMENT_NODE;
   }
 
   isDocument(): boolean {
-    return this.type === XmlNode.DOCUMENT_NODE || this.type === XmlNode.HTML_DOCUMENT_NODE;
+    return this.type === Node.DOCUMENT_NODE || this.type === Node.HTML_DOCUMENT_NODE;
   }
 
   isFragment(): boolean {
-    return this.type === XmlNode.DOCUMENT_FRAG_NODE;
+    return this.type === Node.DOCUMENT_FRAG_NODE;
   }
 
   get name(): string | null {
@@ -503,13 +503,13 @@ export class XmlNode {
 
   get children(): NodeSet {
     const libxml = Nokogiri.LibXml2!;
-    const result: XmlNode[] = [];
+    const result: Node[] = [];
     let child = libxml.XmlTreeCommonStruct.children(this.pointerId);
     while (child) {
       result.push(nokoXmlNodeWrap(null, child, this.document));
       child = libxml.XmlTreeCommonStruct.next(child);
     }
-    return new NodeSet(this.document, result as Node[]);
+    return new NodeSet(this.document, result as Html5Node[]);
   }
 
   get elementChildren(): NodeSet {
@@ -519,11 +519,11 @@ export class XmlNode {
     );
   }
 
-  setInnerHtml(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string): void {
+  setInnerHtml(nodeOrTags: Node | NodeSet | DocumentFragment | string): void {
     this.children = nodeOrTags;
   }
 
-  set children(nodeOrTags: XmlNode | NodeSet | DocumentFragment | string) {
+  set children(nodeOrTags: Node | NodeSet | DocumentFragment | string) {
     const coerced = this.coerce(nodeOrTags);
     this.children.unlink();
     if (coerced instanceof NodeSet) {
@@ -615,21 +615,21 @@ export class XmlNode {
   }
 
   fragment(tags: string): DocumentFragment {
-    return new ((this.document as XmlDocument).relatedClass(
+    return new ((this.document as Document).relatedClass(
       "DocumentFragment",
-    ) as typeof DocumentFragment)(this.document as XmlDocument, tags, this);
+    ) as typeof DocumentFragment)(this.document as Document, tags, this);
   }
 
   toString(): string {
-    return (this.document as XmlNode).isXml() ? this.toXml() : this.toHtml();
+    return (this.document as Node).isXml() ? this.toXml() : this.toHtml();
   }
 
-  traverse<T>(block: (node: XmlNode) => T): T {
+  traverse<T>(block: (node: Node) => T): T {
     this.children.each((j) => j.traverse(block));
     return block(this);
   }
 
-  accept(visitor: { visit(node: XmlNode): unknown }): unknown {
+  accept(visitor: { visit(node: Node): unknown }): unknown {
     return visitor.visit(this);
   }
 
@@ -678,13 +678,13 @@ export class XmlNode {
     inclusiveNamespaces: string[] | null = null,
     withComments: boolean | null = false,
   ): string {
-    const c14nRoot = this as XmlNode;
-    return (this.document as XmlDocument).canonicalize(
+    const c14nRoot = this as Node;
+    return (this.document as Document).canonicalize(
       mode,
       inclusiveNamespaces,
       withComments,
       (node, parent) => {
-        const tn = node instanceof XmlNode ? node : parent!;
+        const tn = node instanceof Node ? node : parent!;
         return tn.equals(c14nRoot) || tn.ancestors().isInclude(c14nRoot);
       },
     );
@@ -748,14 +748,14 @@ export class XmlNode {
   }
 
   /** @internal */
-  protected coerce(data: unknown): XmlNode | NodeSet {
+  protected coerce(data: unknown): Node | NodeSet {
     if (data instanceof NodeSet) {
       return data;
     } else if (data instanceof XML.DocumentFragment) {
       return data.children;
     } else if (typeof data === "string") {
       return this.fragment(data).children;
-    } else if (!(data instanceof XML.Document) && data instanceof XmlNode) {
+    } else if (!(data instanceof XML.Document) && data instanceof Node) {
       return data;
     }
 
@@ -767,8 +767,8 @@ export class XmlNode {
   /** @internal */
   protected addSibling(
     nextOrPrevious: "next" | "previous",
-    nodeOrTags: XmlNode | NodeSet | DocumentFragment | string,
-  ): XmlNode | NodeSet {
+    nodeOrTags: Node | NodeSet | DocumentFragment | string,
+  ): Node | NodeSet {
     if (!this.parent) throw new RuntimeError("Cannot add sibling to a node with no parent");
 
     const impl = nextOrPrevious === "next" ? "addNextSiblingNode" : "addPreviousSiblingNode";
@@ -776,9 +776,9 @@ export class XmlNode {
 
     const coerced = this.parent.coerce(nodeOrTags);
     if (coerced instanceof NodeSet) {
-      let pivot: XmlNode | undefined;
+      let pivot: Node | undefined;
       if (this.isText()) {
-        pivot = (this.document as XmlDocument).createElement("dummy");
+        pivot = (this.document as Document).createElement("dummy");
         this[impl](pivot);
       }
       const nodes = coerced.toA();
@@ -796,14 +796,14 @@ export class XmlNode {
   }
 
   /** @internal */
-  protected addNextSiblingNode(node: XmlNode): void {
+  protected addNextSiblingNode(node: Node): void {
     Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
     Nokogiri.LibXml2!.xmlAddNextSibling(this.pointerId, node.pointerId);
     relinkNamespace(node);
   }
 
   /** @internal */
-  protected addPreviousSiblingNode(node: XmlNode): void {
+  protected addPreviousSiblingNode(node: Node): void {
     Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
     Nokogiri.LibXml2!.xmlAddPrevSibling(this.pointerId, node.pointerId);
     relinkNamespace(node);
@@ -813,7 +813,7 @@ export class XmlNode {
    * @internal
    * @missingRailsCall xmlReplaceNode — CONVERGEABLE nokogiri-libxml2-wasm-replace-node
    */
-  protected replaceNode(node: XmlNode): void {
+  protected replaceNode(node: Node): void {
     this.addPreviousSiblingNode(node);
     this.unlink();
   }
@@ -828,7 +828,7 @@ export class XmlNode {
 
     if (
       ns &&
-      this.type === XmlNode.ELEMENT_NODE &&
+      this.type === Node.ELEMENT_NODE &&
       !libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, namespace!.prefix)
     ) {
       const definition = libxml.xmlNewNs(node, namespace!.href, namespace!.prefix ?? undefined);
@@ -837,14 +837,14 @@ export class XmlNode {
   }
 
   /** @internal */
-  protected addChildNode(node: XmlNode): void {
+  protected addChildNode(node: Node): void {
     Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
     Nokogiri.LibXml2!.xmlAddChild(this.pointerId, node.pointerId);
     relinkNamespace(node);
   }
 
   /** @internal */
-  protected addChildNodeAndReparentAttrs(node: XmlNode): void {
+  protected addChildNodeAndReparentAttrs(node: Node): void {
     this.addChildNode(node);
     if (!(node._node instanceof Nokogiri.LibXml2!.XmlElement)) return;
     for (const attrNode of node._node.attrs.filter((a) => a.name.includes(":"))) {
@@ -859,11 +859,11 @@ export class XmlNode {
  * @internal
  * @missingRailsCall xmlSplitQName2 — CONVERGEABLE nokogiri-relink-namespace-qname-and-nsdef-arms
  */
-function relinkNamespace(reparented: XmlNode): void {
+function relinkNamespace(reparented: Node): void {
   const libxml = Nokogiri.LibXml2!;
   const cReparented = reparented.pointerId;
 
-  if (reparented.type !== XmlNode.ELEMENT_NODE) return;
+  if (reparented.type !== Node.ELEMENT_NODE) return;
 
   const cNs = libxml.XmlNodeStruct.namespace(cReparented);
   if (!cNs || !libxml.XmlNsStruct.prefix(cNs)) {
@@ -881,7 +881,7 @@ function relinkNamespace(reparented: XmlNode): void {
   if (
     !libxml.XmlNodeStruct.namespace(cReparented) &&
     cDoc !== cParent &&
-    (reparented.document as XmlDocument | null)?.namespaceInheritance === true
+    (reparented.document as Document | null)?.namespaceInheritance === true
   ) {
     libxml.xmlSetNs(cReparented, libxml.XmlNodeStruct.namespace(cParent));
   }
@@ -898,18 +898,18 @@ export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void 
 }
 
 /** @internal */
-export const nodeCaches = new WeakMap<object, Map<number, XmlNode>>();
+export const nodeCaches = new WeakMap<object, Map<number, Node>>();
 
 /** @internal */
 export function nokoXmlNodeWrap(
   rbClass: { prototype: object } | null,
   cNode: number,
   rbDocument: unknown,
-): XmlNode {
+): Node {
   const libxml = Nokogiri.LibXml2!;
   const type = libxml.XmlTreeCommonStruct.type(cNode);
-  if (type === XmlNode.DOCUMENT_NODE || type === XmlNode.HTML_DOCUMENT_NODE) {
-    return rbDocument as XmlNode;
+  if (type === Node.DOCUMENT_NODE || type === Node.HTML_DOCUMENT_NODE) {
+    return rbDocument as Node;
   }
 
   const nodeHasADocument = rbDocument !== null;
@@ -919,55 +919,55 @@ export function nokoXmlNodeWrap(
 
   if (rbClass == null) {
     switch (type) {
-      case XmlNode.ELEMENT_NODE:
+      case Node.ELEMENT_NODE:
         rbClass = XML.Element;
         break;
-      case XmlNode.TEXT_NODE:
+      case Node.TEXT_NODE:
         rbClass = XML.Text;
         break;
-      case XmlNode.ATTRIBUTE_NODE:
+      case Node.ATTRIBUTE_NODE:
         rbClass = XML.Attr;
         break;
-      case XmlNode.ENTITY_REF_NODE:
+      case Node.ENTITY_REF_NODE:
         rbClass = XML.EntityReference;
         break;
-      case XmlNode.COMMENT_NODE:
+      case Node.COMMENT_NODE:
         rbClass = XML.Comment;
         break;
-      case XmlNode.DOCUMENT_FRAG_NODE:
+      case Node.DOCUMENT_FRAG_NODE:
         rbClass = XML.DocumentFragment;
         break;
-      case XmlNode.PI_NODE:
+      case Node.PI_NODE:
         rbClass = XML.ProcessingInstruction;
         break;
-      case XmlNode.ENTITY_DECL:
+      case Node.ENTITY_DECL:
         rbClass = XML.EntityDecl;
         break;
-      case XmlNode.CDATA_SECTION_NODE:
+      case Node.CDATA_SECTION_NODE:
         rbClass = XML.CDATA;
         break;
-      case XmlNode.DTD_NODE:
+      case Node.DTD_NODE:
         rbClass = XML.DTD;
         break;
-      case XmlNode.ATTRIBUTE_DECL:
+      case Node.ATTRIBUTE_DECL:
         rbClass = XML.AttributeDecl;
         break;
-      case XmlNode.ELEMENT_DECL:
+      case Node.ELEMENT_DECL:
         rbClass = XML.ElementDecl;
         break;
       default:
-        rbClass = XmlNode;
+        rbClass = Node;
     }
   }
 
-  const rbNewNode: XmlNode = Object.create(rbClass.prototype) as XmlNode;
+  const rbNewNode: Node = Object.create(rbClass.prototype) as Node;
   Object.assign(rbNewNode, { _node: libxml.createNode(cNode), document: rbDocument });
 
   if (nodeHasADocument) {
     let rbNodeCache = nodeCaches.get(rbDocument as object);
     if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
     rbNodeCache.set(cNode, rbNewNode);
-    (rbDocument as XmlDocument).decorate(rbNewNode);
+    (rbDocument as Document).decorate(rbNewNode);
   }
 
   return rbNewNode;
@@ -986,6 +986,6 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
   );
 }
 
-include(XmlNode, Searchable);
-include(XmlNode, ClassResolver);
-XML.Node = XmlNode;
+include(Node, Searchable);
+include(Node, ClassResolver);
+XML.Node = Node;

@@ -121,7 +121,6 @@ export class SchemaReflection {
     );
   }
 
-  /** @missingRailsName cachePath — PERMANENT */
   private possibleCacheAvailable(): boolean {
     return (
       SchemaReflection.useSchemaCacheDump && this._cachePath != null && File.isFile(this._cachePath)
@@ -577,12 +576,6 @@ export class SchemaCache {
     return isSchemaCacheIgnoredTable(tableName);
   }
 
-  /**
-   * @missingRailsName columns — PERMANENT
-   * @missingRailsName primaryKeys — PERMANENT
-   * @missingRailsName dataSources — PERMANENT
-   * @missingRailsName indexes — PERMANENT
-   */
   private deriveColumnsHashAndDeduplicateValues(): void {
     this._columns = this.deepDeduplicate(this._columns);
     this._columnsHash = transformValues(this._columns, (columns) =>

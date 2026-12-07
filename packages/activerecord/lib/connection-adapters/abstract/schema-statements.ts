@@ -1593,10 +1593,7 @@ export class SchemaStatements {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName config — PERMANENT
-   */
+  /** @internal */
   isForeignKeysEnabled(): boolean {
     const foreignKeys = fetch<unknown>(this._config, "foreignKeys", true);
     return foreignKeys != null && foreignKeys !== false;

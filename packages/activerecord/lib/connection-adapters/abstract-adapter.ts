@@ -899,7 +899,6 @@ export class AbstractAdapter implements Quoting {
   }
 
   /**
-   * @missingRailsName config — PERMANENT
    * @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache#initialize rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:194-197
    * @inlinedFrom ActiveRecord::ConnectionAdapters::DatabaseStatements#initialize rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:6-9
    */
@@ -1115,7 +1114,6 @@ export class AbstractAdapter implements Quoting {
     return Process.clockGettime(Process.CLOCK_MONOTONIC) - this._lastActivity;
   }
 
-  /** @missingRailsName objectId — PERMANENT */
   unpreparedStatement<T>(fn: () => Promise<T> | T): Promise<T> | T {
     let cache: Set<unknown> | undefined;
     return rbEnsure(

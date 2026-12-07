@@ -22,7 +22,7 @@ export class DisableJoinsAssociationRelation<T extends Base> extends Relation<T,
     return uniq(await this._ids);
   }
 
-  // @ts-expect-error — Rails' override returns an Array, not a Relation (activerecord/lib/active_record/disable_joins_association_relation.rb:13-15)
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
   override async limit(value: number | null): Promise<T[]> {
     const records = await this.toArray();
     return take(records, value as number);

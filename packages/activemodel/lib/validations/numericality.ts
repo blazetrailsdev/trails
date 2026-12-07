@@ -137,10 +137,7 @@ export function optionAsNumber(
   return parseAsNumber(this.resolveValue(record, optionValue), precision, scale);
 }
 
-/**
- * @internal
- * @missingRailsName float — PERMANENT
- */
+/** @internal */
 export function parseAsNumber(
   rawValue: unknown,
   precision: number,

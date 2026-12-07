@@ -64,6 +64,7 @@ import {
   apiComparePackageRoots,
   ATTRIBUTE_MACRO_CLASSES,
 } from "./config.js";
+import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -126,10 +127,8 @@ const OPTION_READER_FUNCTIONS = new Set([
  * computed name is Ruby's own `send(name)`. In ARGUMENT position the same literal names the descriptor (`call:usec` for
  * `rbFSend(value, "usec")`), as `dispatchedCallName` does for `X.call`.
  */
-const SEND_CALLEES = new Set(["rbFSend"]);
-const SEND_CALLEES_RUBY_NAME: Record<string, string> = {
-  rbFSend: "send",
-};
+const SEND_CALLEES = new Set(Object.keys(RUBY_COMPAT_RECORDED_NAMES));
+const SEND_CALLEES_RUBY_NAME = RUBY_COMPAT_RECORDED_NAMES;
 /**
  * ruby-compat's `Kernel#load` (`rb_f_load`, vendor/ruby/v3.3.11/load.c:903),
  * which is a call to Ruby's `load`, and `rbProcCall`, Ruby's
@@ -4967,7 +4966,8 @@ function isUnsetSlot(expr: ts.Expression): boolean {
  * per member, both halves (`Struct.new` defines `main_type` and `main_type=`),
  * and an `initialize` taking each member optionally
  * (mail/parsers/content_type_parser.rb:13). A `class X extends Struct.new(...)`
- * is a class declaration and is read by `extractClass`.
+ * is a class declaration and is read by `extractClass`. A trailing
+ * `{ keywordInit: true }` is `Struct.new`'s `keyword_init:` option, not a member.
  */
 export function structConstants(sourceFile: ts.SourceFile, file: string): ClassInfo[] {
   const out: ClassInfo[] = [];
@@ -4981,14 +4981,16 @@ export function structConstants(sourceFile: ts.SourceFile, file: string): ClassI
         !ts.isPropertyAccessExpression(call.expression) ||
         !ts.isIdentifier(call.expression.expression) ||
         call.expression.expression.text !== "Struct" ||
-        call.expression.name.text !== "new" ||
-        call.arguments.length === 0 ||
-        !call.arguments.every(ts.isStringLiteralLike)
+        call.expression.name.text !== "new"
       ) {
         continue;
       }
+      const last = call.arguments[call.arguments.length - 1];
+      const members =
+        last && ts.isObjectLiteralExpression(last) ? call.arguments.slice(0, -1) : call.arguments;
+      if (members.length === 0 || !members.every(ts.isStringLiteralLike)) continue;
       const line = sourceFile.getLineAndCharacterOfPosition(decl.getStart()).line + 1;
-      const names = call.arguments.map((a) => (a as ts.StringLiteralLike).text);
+      const names = members.map((a) => (a as ts.StringLiteralLike).text);
       out.push({
         name: decl.name.text,
         file,

@@ -14,7 +14,7 @@ import type { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import * as Searchable from "../xml/searchable.js";
 import { SaveOptions } from "../xml/node/save-options.js";
-import { XmlNode } from "../xml/node.js";
+import { Node as XmlNode } from "../xml/node.js";
 import type { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
 
 type Parse5Node = DefaultTreeAdapterMap["childNode"];

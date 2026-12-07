@@ -203,7 +203,6 @@ export class Wrapper {
     this.env = env;
   }
 
-  /** @missingRailsName response — PERMANENT */
   async response(): Promise<[number, Record<string, any>, any]> {
     if (this.env == null) throw new LintError("No env given");
     await this.checkEnvironment(this.env);

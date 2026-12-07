@@ -102,7 +102,6 @@ export abstract class CollectionAssociation extends Association {
     }
   }
 
-  /** @missingRailsName size — PERMANENT */
   async idsWriter(ids: unknown[]): Promise<void> {
     const primaryKey = this.reflection.associationPrimaryKey();
     const klass = this.klass;
@@ -142,7 +141,6 @@ export abstract class CollectionAssociation extends Association {
     this._associationIds = null;
   }
 
-  /** @missingRailsName size — PERMANENT */
   async find(...args: unknown[]): Promise<Base | Base[] | null> {
     if (this.options.inverseOf && this.isLoaded()) {
       const argsFlatten = args.flat(Infinity);

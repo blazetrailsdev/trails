@@ -29,6 +29,7 @@ import {
   type Part,
   type TestMailer,
 } from "@blazetrails/mail";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -487,7 +488,7 @@ export class Base extends AbstractController.Base {
     ) as string;
 
     const responses: Response[] = [];
-    for (const template of this.eachTemplate([templatesPath].flat() as string[], templatesName)) {
+    for (const template of this.eachTemplate(rbFArray(templatesPath) as string[], templatesName)) {
       const format = template.format || (this.formats as string[])[0];
       responses.push({
         body: await this.render({ template: template, formats: [format] }),

@@ -27,7 +27,9 @@ import {
 } from "./object.js";
 import { kDateP, rbEqual } from "./rb-equal.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
-import { rbStrCmp } from "./string/support.js";
+import { rbErrorArity, rbStrCmp } from "./string/support.js";
+import { Range } from "./range.js";
+import { TypeError } from "./type-error.js";
 
 /**
  * The receiver of the mixin: a class that defines `<=>`, spelled `compareTo`
@@ -352,6 +354,59 @@ export function equals(this: Comparable, other: unknown): boolean {
 export function isBetween(this: Comparable, min: unknown, max: unknown): boolean {
   return cmpint.call(this, min) >= 0 && cmpint.call(this, max) <= 0;
 }
+
+/**
+ * Ruby `Comparable#clamp` (`vendor/ruby/v3.3.11/compar.c:222` `cmp_clamp`): the
+ * two-argument form, or one `Range` whose exclusive end raises.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_clamp` (`vendor/ruby/v3.3.11/compar.c:222`).
+ */
+export function clamp(this: Comparable, ...argv: unknown[]): unknown {
+  if (argv.length < 1 || argv.length > 2) rbErrorArity(argv.length, 1, 2);
+  let min = argv[0] ?? null;
+  let max = argv[1] ?? null;
+  if (argv.length === 1) {
+    const range = min;
+    if (!(range instanceof Range)) {
+      throw new TypeError(`wrong argument type ${rbObjClassname(range)} (expected Range)`);
+    }
+    min = range.begin;
+    max = range.end;
+    if (max !== null) {
+      if (range.excludeEnd) throw new ArgumentError("cannot clamp with an exclusive range");
+    }
+  }
+  if (min !== null && max !== null && rbCmpint(cmp(min, max), min, max) > 0) {
+    throw new ArgumentError("min argument must be less than or equal to max argument");
+  }
+
+  if (min !== null) {
+    const c = cmpint.call(this, min);
+    if (c === 0) return this;
+    if (c < 0) return min;
+  }
+  if (max !== null) {
+    const c = cmpint.call(this, max);
+    if (c > 0) return max;
+  }
+  return this;
+}
+
+/**
+ * Ruby's core `Comparable` module (`vendor/ruby/v3.3.11/compar.c:313-330`
+ * `Init_Comparable`), a plain-object module a class takes with
+ * `include(Klass, Comparable)`. Seated as `rb_mComparable`.
+ * @noRailsEquivalent PERMANENT — Ruby core `Comparable` (`vendor/ruby/v3.3.11/compar.c:315`).
+ */
+export const Comparable = {
+  equals,
+  greaterThan,
+  greaterThanOrEqual,
+  lessThan,
+  lessThanOrEqual,
+  isBetween,
+  clamp,
+};
 
 /**
  * Ruby `Array#max` (`vendor/ruby/v3.3.11/array.c:5848` `rb_ary_max`), the

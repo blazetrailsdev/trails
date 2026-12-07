@@ -48,10 +48,7 @@ export function render(
   });
 }
 
-/**
- * @internal
- * @missingRailsName name — PERMANENT
- */
+/** @internal */
 export async function processAction(
   this: InstrumentationHost,
   ...args: unknown[]

@@ -373,7 +373,6 @@ export class Parser {
     return parser.result();
   }
 
-  /** @missingRailsName dup — PERMANENT */
   constructor(
     boundary: string,
     tempfile: ((filename: string, contentType: string) => any) | null,

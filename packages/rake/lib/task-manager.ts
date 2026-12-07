@@ -239,8 +239,8 @@ export class TaskManager {
   /** @inventedArm if — PERMANENT */
   inNamespace<T>(name: string | null, block: (ns: NameSpace) => T): InNamespaceResult<T> {
     name ??= this.generateName();
-    const tail = this._scope;
-    this._scope = new Scope(name, tail);
+    this._scope = new Scope(name, this._scope);
+    const tail = this._scope.tail;
     let pending = false;
     try {
       const ns = new NameSpace(this, this._scope);

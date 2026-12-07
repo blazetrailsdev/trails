@@ -107,10 +107,7 @@ export class Stream {
     }
   }
 
-  /**
-   * @missingRailsArgs pop — PERMANENT
-   * @missingRailsName writeHead — PERMANENT
-   */
+  /** @missingRailsArgs pop — PERMANENT */
   flushWriteBuffer(): boolean {
     return this._writeLock.synchronize(() => {
       for (;;) {
