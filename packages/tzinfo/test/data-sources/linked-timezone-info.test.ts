@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat";
-import { LinkedTimezoneInfo } from "../../lib/index.js";
+import { LinkedTimezone, LinkedTimezoneInfo } from "../../lib/index.js";
 import { assertRaises } from "../support/test-utils.js";
 
 describe("TCLinkedTimezoneInfo", () => {
@@ -47,10 +47,10 @@ describe("TCLinkedTimezoneInfo", () => {
     expect(Object.isFrozen(lti.linkToIdentifier)).toBe(true);
   });
 
-  // BLOCKED: tzinfo-timezone-subclasses
-  it.skip("construct timezone", () => {
+  it("construct timezone", () => {
     const lti = new LinkedTimezoneInfo("Test/Zone", "Europe/London");
     const tz = lti.createTimezone();
+    expect(tz).toBeInstanceOf(LinkedTimezone);
     expect(tz.identifier).toBe("Test/Zone");
   });
 

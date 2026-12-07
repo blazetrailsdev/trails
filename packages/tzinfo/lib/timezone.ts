@@ -18,9 +18,15 @@ import {
   tzdataOffsetInstant,
 } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { uniq } from "@blazetrails/ruby-compat/array";
+import { Comparable, cmp } from "@blazetrails/ruby-compat/comparable";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
+import { Country } from "./country.js";
+import { DataSource } from "./data-source.js";
 import { OffsetTimezonePeriod } from "./offset-timezone-period.js";
 import { TimezoneOffset } from "./timezone-offset.js";
 import { TimezonePeriod } from "./timezone-period.js";
@@ -433,6 +439,10 @@ class _IntlDataTimezoneInfo extends DataTimezoneInfo {
   }
 }
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+export interface Timezone extends Included<typeof Comparable> {}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Timezone {
   /** @internal */
   private static _defaultDst: boolean | null = null;
@@ -477,9 +487,38 @@ export class Timezone {
     return [...new Set([...Intl.supportedValuesOf("timeZone"), ...TZDB_NAMES])].sort();
   }
 
+  static allDataZones(): Timezone[] {
+    return this.getProxies(this.allDataZoneIdentifiers());
+  }
+
+  static allDataZoneIdentifiers(): readonly string[] {
+    return this.dataSource().dataTimezoneIdentifiers();
+  }
+
+  static allLinkedZones(): Timezone[] {
+    return this.getProxies(this.allLinkedZoneIdentifiers());
+  }
+
+  static allLinkedZoneIdentifiers(): readonly string[] {
+    return this.dataSource().linkedTimezoneIdentifiers();
+  }
+
+  static allCountryZones(): Timezone[] {
+    return uniq(Country.all().flatMap((country) => country.zones()));
+  }
+
+  static allCountryZoneIdentifiers(): string[] {
+    return [...new Set(Country.all().flatMap((country) => country.zoneIdentifiers()))];
+  }
+
   /** @internal */
   private static getProxies(identifiers: readonly string[]): TimezoneProxy[] {
     return identifiers.map((identifier) => this.getProxy(identifier));
+  }
+
+  /** @internal */
+  private static dataSource(): DataSource {
+    return DataSource.get();
   }
 
   constructor() {}
@@ -508,14 +547,6 @@ export class Timezone {
 
   canonicalZone(): Timezone {
     this.raiseUnknownTimezone();
-  }
-
-  equals(tz: unknown): boolean {
-    return tz instanceof Timezone && this.identifier === tz.identifier;
-  }
-
-  eql(tz: unknown): boolean {
-    return this.equals(tz);
   }
 
   get name(): string {
@@ -555,6 +586,19 @@ export class Timezone {
 
   observedUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
     return this.periodFor(time).observedUtcOffset;
+  }
+
+  compareTo(tz: unknown): number | null {
+    if (!(tz instanceof Timezone)) return null;
+    return cmp(this.identifier, tz.identifier);
+  }
+
+  eql(tz: unknown): boolean {
+    return this.equals(tz);
+  }
+
+  hash(): number {
+    return rbHash(this.identifier);
   }
 
   isDst(time: Time | DateTime | Timestamp = Time.now()): boolean {
@@ -666,6 +710,8 @@ export class Timezone {
     );
   }
 }
+
+include(Timezone, Comparable);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
