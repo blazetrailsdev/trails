@@ -1,10 +1,18 @@
 import { JWK as JWTJWKSeat } from "../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { aryDelete, sort, uniqBang } from "@blazetrails/ruby-compat/array";
+import {
+  aryDelete,
+  rbFArray,
+  rejectBang,
+  selectBang,
+  sort,
+  uniqBang,
+} from "@blazetrails/ruby-compat/array";
 import { Enumerable, toA } from "@blazetrails/ruby-compat/enumerable";
 import { type Enumerator, toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
-import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { UnsupportedKeyType } from "../error.js";
 import { JWK } from "../jwk.js";
@@ -38,7 +46,9 @@ export class Set {
     return { keys: this.keys.map((k) => k.export(options)) };
   }
 
-  each(block: (key: KeyBase) => void): KeyBase[] {
+  each(block?: (key: KeyBase) => void): KeyBase[] | Enumerator<KeyBase> {
+    if (block === undefined) return toEnum<KeyBase>(this.keys);
+
     this.keys.forEach((k) => block(k));
     return this.keys;
   }
@@ -47,36 +57,30 @@ export class Set {
     return this.keys.length;
   }
 
-  delete(key: KeyBase): KeyBase | null {
-    return aryDelete(this.keys, key, () => null);
+  delete<U = null>(key: KeyBase, block?: (key: KeyBase) => U): KeyBase | U | null {
+    return aryDelete(this.keys, key, block ?? (() => null));
   }
 
-  dig(idx: number): KeyBase | null {
-    return this.keys.at(idx) ?? null;
+  dig(idx: number, ...rest: unknown[]): unknown {
+    const obj: unknown = this.keys.at(idx) ?? null;
+    if (rest.length === 0 || obj == null) return obj;
+    const dig = (obj as { dig?: unknown }).dig;
+    if (typeof dig !== "function") {
+      throw new TypeError(`${rbModName(rbObjClass(obj))} does not have #dig method`);
+    }
+    return dig.call(obj, ...rest);
   }
 
   selectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
     if (block === undefined) return toEnum<KeyBase>(this.keys, "select!");
 
-    const before = this.keys.length;
-    this.keys.splice(
-      0,
-      before,
-      ...this.keys.filter((k) => {
-        const v = block(k);
-        return v != null && v !== false;
-      }),
-    );
-    return this.keys.length === before ? null : this;
+    return selectBang(this.keys, block) ? this : null;
   }
 
   rejectBang(block?: (key: KeyBase) => unknown): this | null | Enumerator<KeyBase> {
     if (block === undefined) return toEnum<KeyBase>(this.keys, "reject!");
 
-    return this.selectBang((k) => {
-      const v = block(k);
-      return v == null || v === false;
-    });
+    return rejectBang(this.keys, block) ? this : null;
   }
 
   uniqBang(block?: (key: KeyBase) => unknown): this | null {
@@ -116,7 +120,7 @@ export class Set {
   /** @internal */
   private buildSupportedKeys(keys: unknown, options: object): KeyBase[] {
     const arr: KeyBase[] = [];
-    for (const key of keys == null ? [] : Array.isArray(keys) ? keys : [keys]) {
+    for (const key of rbFArray(keys)) {
       try {
         arr.push(JWK.new(key, null, options));
       } catch (e) {

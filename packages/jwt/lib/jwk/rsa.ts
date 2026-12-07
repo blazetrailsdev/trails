@@ -1,9 +1,10 @@
 import { JWK as JWTJWKSeat } from "../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { Base64 } from "../base64.js";
 import { JWKError } from "../error.js";
+import { isOpenssl3 } from "../version.js";
 import { KeyBase, type KeyBaseOptions } from "./key-base.js";
 
 type PKeyRSA = InstanceType<typeof OpenSSL.PKey.RSA>;
@@ -100,7 +101,7 @@ export class RSA extends KeyBase {
 
   /** @internal */
   private rsaKey(): PKeyRSA {
-    return (this._rsaKey ??= RSA.createRsaKey(
+    return (this._rsaKey ??= (this.constructor as typeof RSA).createRsaKey(
       this.jwkAttributes(...RSA_KEY_ELEMENTS.filter((e) => e !== "kty")),
     ));
   }
@@ -123,9 +124,14 @@ export class RSA extends KeyBase {
       throw new ArgumentError("cannot overwrite cryptographic key attributes");
     }
     if (keyParams.kty !== KTY) {
-      throw new JWKError(`Incorrect 'kty' value: ${keyParams.kty}, expected ${KTY}`);
+      throw new JWKError(`Incorrect 'kty' value: ${keyParams.kty ?? ""}, expected ${KTY}`);
     }
-    if (keyParams.n == null || keyParams.e == null) {
+    if (
+      keyParams.n == null ||
+      keyParams.n === false ||
+      keyParams.e == null ||
+      keyParams.e === false
+    ) {
       throw new JWKError("Key format is invalid for RSA");
     }
   }
@@ -165,7 +171,7 @@ export class RSA extends KeyBase {
 
   /** @internal */
   private decodeOpenSslBn(jwkData: string | null | undefined): BN | null {
-    return RSA.decodeOpenSslBn(jwkData);
+    return (this.constructor as typeof RSA).decodeOpenSslBn(jwkData);
   }
 
   static import(jwkData: Record<string, unknown>): RSA {
@@ -201,6 +207,35 @@ export class RSA extends KeyBase {
     return new OpenSSL.PKey.RSA(new OpenSSL.ASN1.Sequence(sequence).toDer());
   }
 
+  static createRsaKeyUsingSets(rsaParameters: Record<string, BN | null>): PKeyRSA {
+    RSA.validateRsaParametersBang(rsaParameters);
+
+    const rsaKey = new OpenSSL.PKey.RSA();
+    rsaKey.setKey(rsaParameters.n, rsaParameters.e, rsaParameters.d);
+    if (rsaParameters.p != null && rsaParameters.q != null) {
+      rsaKey.setFactors(rsaParameters.p, rsaParameters.q);
+    }
+    if (rsaParameters.dp != null && rsaParameters.dq != null && rsaParameters.qi != null) {
+      rsaKey.setCrtParams(rsaParameters.dp, rsaParameters.dq, rsaParameters.qi);
+    }
+    return rsaKey;
+  }
+
+  static createRsaKeyUsingAccessors(rsaParameters: Record<string, BN | null>): PKeyRSA {
+    RSA.validateRsaParametersBang(rsaParameters);
+
+    const rsaKey = new OpenSSL.PKey.RSA() as unknown as Record<string, BN | null>;
+    rsaKey.n = rsaParameters.n;
+    rsaKey.e = rsaParameters.e;
+    if (rsaParameters.d != null) rsaKey.d = rsaParameters.d;
+    if (rsaParameters.p != null) rsaKey.p = rsaParameters.p;
+    if (rsaParameters.q != null) rsaKey.q = rsaParameters.q;
+    if (rsaParameters.dp != null) rsaKey.dmp1 = rsaParameters.dp;
+    if (rsaParameters.dq != null) rsaKey.dmq1 = rsaParameters.dq;
+    if (rsaParameters.qi != null) rsaKey.iqmp = rsaParameters.qi;
+    return rsaKey as unknown as PKeyRSA;
+  }
+
   static validateRsaParametersBang(rsaParameters: Record<string, unknown>): void {
     if (!Object.hasOwn(rsaParameters, "d")) return;
 
@@ -212,7 +247,11 @@ export class RSA extends KeyBase {
     );
   }
 
-  static createRsaKey = RSA.createRsaKeyUsingDer;
+  static createRsaKey = isOpenssl3()
+    ? RSA.createRsaKeyUsingDer
+    : rbModMethodDefined(OpenSSL.PKey.RSA, "setKey")
+      ? RSA.createRsaKeyUsingSets
+      : RSA.createRsaKeyUsingAccessors;
 }
 
 JWTJWKSeat.RSA = RSA;

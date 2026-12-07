@@ -1492,6 +1492,39 @@ export class RSA {
   }
 
   /**
+   * `RSA#set_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:616`), built against
+   * OpenSSL 3.0, where `OSSL_PKEY_BN_DEF_SETTER3` raises
+   * (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.h:178-190`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  setKey(_n: BN | null, _e: BN | null, _d: BN | null): never {
+    throw new PKeyError("rsa#set_key= is incompatible with OpenSSL 3.0");
+  }
+
+  /**
+   * `RSA#set_factors` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:617`), built against
+   * OpenSSL 3.0, where `OSSL_PKEY_BN_DEF_SETTER2` raises
+   * (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.h:178-190`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  setFactors(_p: BN | null, _q: BN | null): never {
+    throw new PKeyError("rsa#set_factors= is incompatible with OpenSSL 3.0");
+  }
+
+  /**
+   * `RSA#set_crt_params` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:618`), built against
+   * OpenSSL 3.0, where `OSSL_PKEY_BN_DEF_SETTER3` raises
+   * (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.h:178-190`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  setCrtParams(_dmp1: BN | null, _dmq1: BN | null, _iqmp: BN | null): never {
+    throw new PKeyError("rsa#set_crt_params= is incompatible with OpenSSL 3.0");
+  }
+
+  /**
    * `ossl_rsa_is_public` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_rsa.c:175`).
    *
    * @noRailsEquivalent PERMANENT

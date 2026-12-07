@@ -1,10 +1,13 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import type {} from "@blazetrails/vitest-matchers";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { afterEach, describe, expect, it } from "vitest";
 import { JWT } from "../../lib/jwt.js";
 import { JWKError, VerificationKeyError } from "../../lib/error.js";
 import { RSA } from "../../lib/jwk/rsa.js";
+import { isOpenssl3, opensslVersion } from "../../lib/version.js";
 
 const slice = (h: Record<string, unknown>, ...keys: string[]): Record<string, string> =>
   Object.fromEntries(keys.filter((k) => Object.hasOwn(h, k)).map((k) => [k, h[k] as string]));
@@ -238,6 +241,118 @@ describe("JWT::JWK::RSA", () => {
           ),
         );
       });
+    });
+  });
+
+  describe(".create_rsa_key_using_sets", () => {
+    const skip = !rbModMethodDefined(OpenSSL.PKey.RSA, "setKey") || isOpenssl3();
+    const skipPartial = skip || opensslVersion().compare(new Gem.Version("2.2"))! < 0;
+    const allJwkParameters = new RSA(rsaKey).export({ includePrivate: true });
+    const subject = (...keys: string[]) =>
+      RSA.createRsaKeyUsingSets(
+        Object.fromEntries(
+          Object.entries(slice(allJwkParameters, ...keys)).map(([k, v]) => [
+            k,
+            RSA.decodeOpenSslBn(v),
+          ]),
+        ),
+      );
+
+    it.skipIf(skip)("creates a valid RSA object representing a public key", () => {
+      const rsa = subject("e", "n");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(false);
+    });
+
+    it.skipIf(skip)("raises an error telling all the exponents are required", () => {
+      expect(() => subject("e", "n", "d", "p", "q")).toThrow(
+        new JWKError(
+          "When one of p, q, dp, dq or qi is given all the other optimization parameters also needs to be defined",
+        ),
+      );
+    });
+
+    it.skipIf(skip)("creates a valid RSA object representing a public key", () => {
+      const rsa = subject("n", "e", "d", "p", "q", "dp", "dq", "qi");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(true);
+    });
+
+    it.skipIf(skipPartial)("creates a valid RSA object representing a private key", () => {
+      const rsa = subject("e", "n", "d");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(true);
+    });
+
+    it.skipIf(skipPartial)("can be used for encryption and decryption", () => {
+      const rsa = subject("e", "n", "d") as unknown as {
+        privateDecrypt(data: Uint8Array): string;
+        publicEncrypt(data: string): Uint8Array;
+      };
+      expect(rsa.privateDecrypt(rsa.publicEncrypt("secret"))).toBe("secret");
+    });
+
+    it.skipIf(skipPartial)("can be used for signing and verification", () => {
+      const rsa = subject("e", "n", "d");
+      const data = "data_to_sign";
+      const signature = rsa.sign(OpenSSL.Digest.new("SHA512"), data);
+      expect(rsa.verify(OpenSSL.Digest.new("SHA512"), signature, data)).toBe(true);
+    });
+  });
+
+  describe(".create_rsa_key_using_accessors", () => {
+    const skip = !rbModMethodDefined(OpenSSL.PKey.RSA, "d=");
+    const skipPartial = skip || opensslVersion().compare(new Gem.Version("2.2"))! < 0;
+    const allJwkParameters = new RSA(rsaKey).export({ includePrivate: true });
+    const subject = (...keys: string[]) =>
+      RSA.createRsaKeyUsingAccessors(
+        Object.fromEntries(
+          Object.entries(slice(allJwkParameters, ...keys)).map(([k, v]) => [
+            k,
+            RSA.decodeOpenSslBn(v),
+          ]),
+        ),
+      );
+
+    it.skipIf(skip)("creates a valid RSA object representing a public key", () => {
+      const rsa = subject("e", "n");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(false);
+    });
+
+    it.skipIf(skip)("raises an error telling all the exponents are required", () => {
+      expect(() => subject("e", "n", "d", "p", "q")).toThrow(
+        new JWKError(
+          "When one of p, q, dp, dq or qi is given all the other optimization parameters also needs to be defined",
+        ),
+      );
+    });
+
+    it.skipIf(skip)("creates a valid RSA object representing a public key", () => {
+      const rsa = subject("n", "e", "d", "p", "q", "dp", "dq", "qi");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(true);
+    });
+
+    it.skipIf(skipPartial)("creates a valid RSA object representing a private key", () => {
+      const rsa = subject("e", "n", "d");
+      expect(rsa).toBeInstanceOf(OpenSSL.PKey.RSA);
+      expect(rsa.isPrivate()).toBe(true);
+    });
+
+    it.skipIf(skipPartial)("can be used for encryption and decryption", () => {
+      const rsa = subject("e", "n", "d") as unknown as {
+        privateDecrypt(data: Uint8Array): string;
+        publicEncrypt(data: string): Uint8Array;
+      };
+      expect(rsa.privateDecrypt(rsa.publicEncrypt("secret"))).toBe("secret");
+    });
+
+    it.skipIf(skipPartial)("can be used for signing and verification", () => {
+      const rsa = subject("e", "n", "d");
+      const data = "data_to_sign";
+      const signature = rsa.sign(OpenSSL.Digest.new("SHA512"), data);
+      expect(rsa.verify(OpenSSL.Digest.new("SHA512"), signature, data)).toBe(true);
     });
   });
 });

@@ -63,7 +63,7 @@ export class KeyFinder {
   private resolveKey(kid: string | null | undefined, keyField: string): KeyBase | null {
     const keyMatcher = (key: KeyBase): boolean =>
       (kid == null && this._allowNilKid != null && this._allowNilKid !== false) ||
-      key.get(keyField) === kid;
+      (key.get(keyField) ?? null) === (kid ?? null);
 
     this._jwks ??= new Set(rbProcCall(this._jwksLoader, { [keyField]: kid }));
     const jwk = this._jwks.find((key) => keyMatcher(key));
