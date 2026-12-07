@@ -24,7 +24,7 @@ describe("EditorValueMethodsTest", () => {
   beforeEach(async () => {
     t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
     page = await t.page();
-    await page.goto(t.methodMissing("editPostUrl", await fx.posts("empty")) as string);
+    await page.goto(t.editPostUrl(await fx.posts("empty")));
   });
 
   afterEach(async () => {
@@ -39,11 +39,13 @@ describe("EditorValueMethodsTest", () => {
     await waitUntil(
       page,
       async () => !(await findEditor(page).isEmpty()) && !(await findEditor(page).isBlank()),
-    ).catch((error: unknown) => {
+    ).catch(async (error: unknown) => {
       if (!(error instanceof Timeout.Error)) throw error;
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect(await findEditor(page).isEmpty()).toBeFalsy();
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect(await findEditor(page).isBlank()).toBeFalsy();
     });
-    expect(await findEditor(page).isEmpty()).toBeFalsy();
-    expect(await findEditor(page).isBlank()).toBeFalsy();
   }, 60_000);
 
   it("An editor with prompt content is neither empty nor blank", async () => {

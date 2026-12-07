@@ -100,7 +100,7 @@ async function hasCss(page: Page, selector: string): Promise<boolean> {
     await page
       .locator(selector)
       .first()
-      .waitFor({ state: "attached", timeout: DEFAULT_MAX_WAIT_TIME * 1000 });
+      .waitFor({ state: "visible", timeout: DEFAULT_MAX_WAIT_TIME * 1000 });
     return true;
   } catch {
     return false;

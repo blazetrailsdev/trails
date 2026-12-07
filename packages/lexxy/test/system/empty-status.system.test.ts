@@ -23,7 +23,7 @@ describe("EmptyStatusTest", () => {
   });
 
   it("don't flag as empty when there is only attachments", async () => {
-    await page.goto(t.methodMissing("editPostUrl", await fx.posts("empty")) as string);
+    await page.goto(t.editPostUrl(await fx.posts("empty")));
 
     await assertEmptyClass();
 

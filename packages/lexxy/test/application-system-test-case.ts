@@ -15,5 +15,17 @@ await SystemTestCase.startApplication(
   await import("playwright"),
 );
 
-export class ApplicationSystemTestCase extends SystemTestCase {}
+export class ApplicationSystemTestCase extends SystemTestCase {
+  postsUrl(): string {
+    return this.methodMissing("postsUrl") as string;
+  }
+
+  newPostPath(): string {
+    return this.methodMissing("newPostPath") as string;
+  }
+
+  editPostUrl(post: unknown): string {
+    return this.methodMissing("editPostUrl", post) as string;
+  }
+}
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });

@@ -25,7 +25,7 @@ describe("FormTest", () => {
   });
 
   it("can create new records", async () => {
-    await page.goto(t.methodMissing("postsUrl") as string);
+    await page.goto(t.postsUrl());
     await page.getByText("New post").click();
 
     await findEditor(page).send("Hello");
@@ -40,7 +40,7 @@ describe("FormTest", () => {
   }, 60_000);
 
   it("edit existing records", async () => {
-    await page.goto(t.methodMissing("editPostUrl", await fx.posts("empty")) as string);
+    await page.goto(t.editPostUrl(await fx.posts("empty")));
 
     await findEditor(page).send("Hello");
     await findEditor(page).send(":enter");
@@ -54,7 +54,7 @@ describe("FormTest", () => {
   }, 60_000);
 
   it("resets editor to initial state when empty", async () => {
-    await page.goto(t.methodMissing("postsUrl") as string);
+    await page.goto(t.postsUrl());
     await page.getByText("New post").click();
 
     await findEditor(page).send("This");
@@ -69,7 +69,7 @@ describe("FormTest", () => {
   }, 60_000);
 
   it("resets editor to initial state when form is reset", async () => {
-    await page.goto(t.methodMissing("editPostUrl", await fx.posts("hello_world")) as string);
+    await page.goto(t.editPostUrl(await fx.posts("hello_world")));
 
     await findEditor(page).send(" Changed!");
 
@@ -79,17 +79,17 @@ describe("FormTest", () => {
   }, 60_000);
 
   it("supports required field", async () => {
-    await page.goto(t.methodMissing("postsUrl") as string);
+    await page.goto(t.postsUrl());
     await page.getByText("New post").click();
 
     await page.getByRole("button", { name: "Create Post" }).click();
 
     await expect.element(page.locator("lexxy-editor:invalid")).toBeVisible();
-    await assertCurrentPath(page, t.methodMissing("newPostPath") as string);
+    await assertCurrentPath(page, t.newPostPath());
   }, 60_000);
 
   it("Clearing value of editor keeps an empty paragraph", async () => {
-    await page.goto(t.methodMissing("editPostUrl", await fx.posts("hello_world")) as string);
+    await page.goto(t.editPostUrl(await fx.posts("hello_world")));
 
     await findEditor(page).setValue("");
 

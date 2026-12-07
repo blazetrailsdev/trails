@@ -1878,7 +1878,8 @@ function _prependIntoIncluders(mod: AnyClass, before: PropertyDescriptorMap): vo
       const written = Object.getOwnPropertyDescriptor(proto, name);
       if (
         written !== undefined &&
-        halves.some((half) => written[half] === desc[half] && desc[half] !== undefined)
+        !_isReopenablePrepender(mod, proto) &&
+        halves.every((half) => written[half] === desc[half])
       ) {
         trackedKeys(proto).add(name);
       }

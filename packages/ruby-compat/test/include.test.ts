@@ -3147,4 +3147,46 @@ describe("prepend() into a reopenable class module", () => {
     prepend(H, O);
     expect((new V() as unknown as { title: string }).title).toBe("title");
   });
+
+  it("keeps a prepended module above a module the prepender includes later", () => {
+    class H {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "helper";
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    prepend(V, H);
+    class O {
+      static readonly [classModule] = true;
+      wave(): string {
+        return "prepended";
+      }
+    }
+    prepend(H, O);
+    include(V, { wave: () => "later" });
+    expect((new V() as unknown as { wave(): string }).wave()).toBe("prepended");
+  });
+
+  it("keeps an includer's own getter when a later include follows a prepended setter", () => {
+    const H = freshHelper();
+    class V {
+      get w(): string {
+        return "own";
+      }
+    }
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      set w(_value: string) {}
+    }
+    prepend(H, O);
+    include(V, {
+      get w(): string {
+        return "later";
+      },
+    });
+    expect(new V().w).toBe("own");
+  });
 });

@@ -4,10 +4,19 @@ const KEYS: Record<string, string> = {
   ":enter": "Enter",
   ":backspace": "Backspace",
   ":tab": "Tab",
+  ":arrow_left": "ArrowLeft",
+  ":arrow_right": "ArrowRight",
+  ":arrow_up": "ArrowUp",
+  ":arrow_down": "ArrowDown",
   ":left": "ArrowLeft",
   ":right": "ArrowRight",
   ":up": "ArrowUp",
   ":down": "ArrowDown",
+  ":end": "End",
+  ":home": "Home",
+  ":delete": "Delete",
+  ":escape": "Escape",
+  ":space": "Space",
 };
 
 export class EditorHandler {
@@ -210,7 +219,13 @@ export class EditorHandler {
   }
 
   /** @internal */
-  private isContentElementActive(): Promise<boolean> {
-    return this.contentElement().evaluate((el) => document.activeElement === el);
+  private async isContentElementActive(): Promise<boolean> {
+    const activeElement = await this.activeElement();
+    return this.contentElement().evaluate((el, active) => el === active, activeElement);
+  }
+
+  /** @internal */
+  private activeElement() {
+    return this.page.evaluateHandle(() => document.activeElement);
   }
 }
