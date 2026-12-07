@@ -56,4 +56,4 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `mail/field.rb`                                       | Proxy (proto chain)   |
 | `action_text/attachment.rb`                           | Proxy (proto chain)   |
 | `warden/errors.rb`                                    | named method, no trap |
-| `user_agent/browsers/base.rb`                         | named method, no trap |
+| `user_agent/browsers/base.rb`                         | Proxy (proto chain)   |

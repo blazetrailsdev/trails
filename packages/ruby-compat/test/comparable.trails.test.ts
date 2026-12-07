@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Range } from "../lib/range.js";
+import { Complex } from "../lib/complex.js";
+import { Rational } from "../lib/rational.js";
 import {
+  clamp,
   cmp,
   equals,
   greaterThan,
@@ -204,5 +207,38 @@ describe("cmp against nil (trails)", () => {
     expect(cmp(null, always)).toBeNull();
     expect(cmp(null, undefined)).toBe(0);
     expect(cmp(1, null)).toBeNull();
+  });
+});
+
+describe("Comparable#clamp", () => {
+  it("clamps between two bounds", () => {
+    expect(clamp.call(12 as never, 0, 10)).toBe(10);
+    expect(clamp.call(-1 as never, 0, 10)).toBe(0);
+    expect(clamp.call(5 as never, 0, 10)).toBe(5);
+    expect(clamp.call(0 as never, 0, 10)).toBe(0);
+  });
+
+  it("clamps to a Range, beginless and endless included", () => {
+    expect(clamp.call(12 as never, new Range(0, 10))).toBe(10);
+    expect(clamp.call(-5 as never, new Range(0, null))).toBe(0);
+    expect(clamp.call(50 as never, new Range(null, 10))).toBe(10);
+  });
+
+  it("raises as cmp_clamp does", () => {
+    expect(() => clamp.call(1 as never, new Range(0, 10, true))).toThrow(
+      "cannot clamp with an exclusive range",
+    );
+    expect(() => clamp.call(1 as never, 10, 0)).toThrow(
+      "min argument must be less than or equal to max argument",
+    );
+    expect(() => clamp.call(1 as never, 5)).toThrow("wrong argument type Integer (expected Range)");
+    expect(() => clamp.call(1 as never)).toThrow(
+      "wrong number of arguments (given 0, expected 1..2)",
+    );
+  });
+
+  it("is undefined on Complex", () => {
+    expect((Complex.prototype as { clamp?: unknown }).clamp).toBeUndefined();
+    expect((Rational.prototype as { clamp?: unknown }).clamp).toBe(clamp);
   });
 });

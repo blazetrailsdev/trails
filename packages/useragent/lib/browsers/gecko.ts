@@ -1,6 +1,7 @@
 import { Browsers as BrowsersSeat } from "../namespaces.js";
 import { OperatingSystems } from "../operating-systems.js";
 import type { Version } from "../version.js";
+import type { UserAgent } from "../user-agent.js";
 import { Base } from "./base.js";
 
 export class Gecko extends Base {
@@ -22,7 +23,7 @@ export class Gecko extends Base {
   }
 
   override version(): Version | null {
-    const v = this.methodMissing(this.browser()!).version;
+    const v = (this as unknown as Record<string, UserAgent>)[this.browser()!].version;
     return v.isNil() ? super.version() : v;
   }
 
