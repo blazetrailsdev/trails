@@ -1070,8 +1070,8 @@ export class Message {
     return flatten(this.parts.map((p) => [p, p.allParts()])) as Part[];
   }
 
-  findFirstMimeType(mt: string): Part | null {
-    return this.allParts().find((p) => p.mimeType() === mt && !p.isAttachment()) ?? null;
+  findFirstMimeType(mt: unknown): Part | null {
+    return this.allParts().find((p) => rbEqual(p.mimeType(), mt) && !p.isAttachment()) ?? null;
   }
 
   skipDeletion(): void {

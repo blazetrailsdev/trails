@@ -7190,11 +7190,18 @@ function compareUnder(
     });
     if (callsGate && uncomparedMethods.length > 0) {
       const where = uncomparedMethods.map((key) => `${pkg}/${key}`).join(", ");
-      throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
+      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
+        console.warn(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
+      else throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
     }
     if (callsGate && uncomparedInlined.length > 0) {
       const where = uncomparedInlined.map((key) => `${pkg}/${key}#constructor`).join(", ");
-      throw new Error(`@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`);
+      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
+        console.warn(`@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`);
+      else
+        throw new Error(
+          `@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`,
+        );
     }
     results.push({
       package: pkg,

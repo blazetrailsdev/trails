@@ -131,7 +131,7 @@ export class MailersController extends ApplicationController {
   private findPreferredPart(...formats: MimeType[]): Part | Message | null {
     for (const format of formats) {
       let part;
-      if ((part = this.email.findFirstMimeType(format.toStr()))) {
+      if ((part = this.email.findFirstMimeType(format))) {
         return part;
       }
     }
@@ -145,7 +145,7 @@ export class MailersController extends ApplicationController {
   /** @internal */
   private findPart(format: MimeType): Part | Message | null {
     let part;
-    if ((part = this.email.findFirstMimeType(format.toStr()))) {
+    if ((part = this.email.findFirstMimeType(format))) {
       return part;
     } else if (format.equals(this.email.mimeType())) {
       return this.email;

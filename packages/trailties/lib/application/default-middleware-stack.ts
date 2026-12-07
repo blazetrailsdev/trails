@@ -1,3 +1,4 @@
+import { Trails } from "../trails.js";
 import {
   ActionableExceptions,
   AssumeSSL,
@@ -200,6 +201,6 @@ export class DefaultMiddlewareStack {
 
   /** @internal */
   private _showExceptionsApp(): unknown {
-    return this.config.exceptionsApp ?? new PublicExceptions(this.paths.get("public")!.first()!);
+    return this.config.exceptionsApp ?? new PublicExceptions(Trails.publicPath()!);
   }
 }
