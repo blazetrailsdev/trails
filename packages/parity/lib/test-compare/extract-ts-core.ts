@@ -973,7 +973,7 @@ export function extractTestsFromSource(
     }
     const gate = agreedGate(callSiteGates.get(name));
     if (gate) gateStack.push(gate);
-    const prev = replayingShared;
+    const prev: boolean = replayingShared;
     replayingShared = true;
     try {
       visit(body);

@@ -35,7 +35,7 @@ describe("UserAgent: Mozilla/5.0 (PLAYSTATION 3 4.75) AppleWebKit/531.22.8 (KHTM
   });
 
   it("returns 4.75 as its version", () => {
-    expect(useragent.version().toA()).toEqual([4, 75]);
+    expect(useragent.version()!.toA()).toEqual([4, 75]);
   });
 });
 
@@ -51,7 +51,7 @@ describe("UserAgent: Mozilla/5.0 (PLAYSTATION 3; 1.00)", () => {
   });
 
   it("returns 1.0 as its version", () => {
-    expect(useragent.version().toA()).toEqual([1, 0]);
+    expect(useragent.version()!.toA()).toEqual([1, 0]);
   });
 });
 
@@ -75,7 +75,7 @@ describe("UserAgent: Mozilla/5.0 (PlayStation Vita 3.52) AppleWebKit/537.73 (KHT
   });
 
   it("returns 3.2 as its version", () => {
-    expect(useragent.version().toA()).toEqual([3, 2]);
+    expect(useragent.version()!.toA()).toEqual([3, 2]);
   });
 
   it("returns true for mobile?", () => {
@@ -103,7 +103,7 @@ describe("UserAgent: Mozilla/5.0 (PlayStation 4 2.57) AppleWebKit/537.73 (KHTML,
   });
 
   it("returns 2.57 as its version", () => {
-    expect(useragent.version().toA()).toEqual([2, 57]);
+    expect(useragent.version()!.toA()).toEqual([2, 57]);
   });
 
   it("returns false for mobile?", () => {
