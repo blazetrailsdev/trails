@@ -433,6 +433,18 @@ function countAssertions(
  * it up with Rails' `assert_not_*`/`refute_*` twin. Walks the chain down to its
  * base to confirm it bottoms out at an `expect(...)` call.
  */
+function isChangeFromTo(call: ts.CallExpression): boolean {
+  const options = call.arguments[1];
+  return (
+    options !== undefined &&
+    ts.isObjectLiteralExpression(options) &&
+    options.properties.some(
+      (p) =>
+        p.name !== undefined && ts.isIdentifier(p.name) && ["from", "to"].includes(p.name.text),
+    )
+  );
+}
+
 function expectChainMatcher(call: ts.CallExpression): string | null {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
   const matcher = call.expression.name.text;
@@ -561,7 +573,7 @@ function collectAssertionKinds(
       if (name === null) {
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
-          kinds.push(matcher);
+          kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
           values.push(literalToken(n.arguments[0], sourceFile));
         } else if (isReceiverExpect(n)) {
           kinds.push("expect");

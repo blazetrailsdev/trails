@@ -299,6 +299,7 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toBeTypeOfAnd: "kindOf",
   toBeExactInstanceOf: "instanceOf",
   toEqualRuby: "equal",
+  toChangeFromTo: "equal",
   toBeRubyTruthy: "truthy",
   toBeRubyFalsy: "falsy",
   toBeWithinDelta: "inDelta",
