@@ -18,6 +18,7 @@ export class ControllerGenerator extends Base {
   _path?: string;
 
   /**
+   * @missingRailsArgs join — PERMANENT
    * @inventedArm dasherize — PERMANENT
    * @missingRailsName action — PERMANENT
    */
