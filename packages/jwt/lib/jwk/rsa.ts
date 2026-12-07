@@ -185,7 +185,7 @@ export class RSA extends KeyBase {
   }
 
   static createRsaKeyUsingDer(rsaParameters: Record<string, BN | null>): PKeyRSA {
-    RSA.validateRsaParametersBang(rsaParameters);
+    this.validateRsaParametersBang(rsaParameters);
 
     const sequence: InstanceType<typeof OpenSSL.ASN1.Integer>[] = [];
     for (const key of RSA_ASN1_SEQUENCE) {
@@ -208,7 +208,7 @@ export class RSA extends KeyBase {
   }
 
   static createRsaKeyUsingSets(rsaParameters: Record<string, BN | null>): PKeyRSA {
-    RSA.validateRsaParametersBang(rsaParameters);
+    this.validateRsaParametersBang(rsaParameters);
 
     const rsaKey = new OpenSSL.PKey.RSA();
     rsaKey.setKey(rsaParameters.n, rsaParameters.e, rsaParameters.d);
@@ -222,7 +222,7 @@ export class RSA extends KeyBase {
   }
 
   static createRsaKeyUsingAccessors(rsaParameters: Record<string, BN | null>): PKeyRSA {
-    RSA.validateRsaParametersBang(rsaParameters);
+    this.validateRsaParametersBang(rsaParameters);
 
     const rsaKey = new OpenSSL.PKey.RSA() as unknown as Record<string, BN | null>;
     rsaKey.n = rsaParameters.n;
