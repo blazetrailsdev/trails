@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COLOR_GRAYSCALE_ALPHA,
   COLOR_INDEXED,
@@ -8,6 +8,10 @@ import {
   ChunkyPNG,
   Color,
 } from "../lib/chunky-png.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("ChunyPNG.Color", () => {
   it("should interpret 4 arguments as RGBA values", () => {
@@ -25,12 +29,8 @@ describe("ChunyPNG.Color", () => {
 
   it("should interpret 1 argument as a color to parse", () => {
     const parse = vi.spyOn(Color, "parse");
-    try {
-      ChunkyPNG.Color("0x0a649664");
-      expect(parse).toHaveBeenCalledWith("0x0a649664");
-    } finally {
-      parse.mockRestore();
-    }
+    ChunkyPNG.Color("0x0a649664");
+    expect(parse).toHaveBeenCalledWith("0x0a649664");
   });
 });
 
