@@ -57,4 +57,11 @@ describe("JWT.decode with an async keyfinder", () => {
       JWT.decode(token, null, true, { algorithm: "HS256" }, () => Promise.resolve("secret")),
     ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
   });
+
+  it("raises for an array of promised keys", () => {
+    const token = JWT.encode({ pay: "load" }, "secret", "HS256");
+    expect(() =>
+      JWT.decode(token, null, true, { algorithm: "HS256" }, () => [Promise.resolve("secret")]),
+    ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
+  });
 });

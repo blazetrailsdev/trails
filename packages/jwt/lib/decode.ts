@@ -132,7 +132,7 @@ export class Decode {
       keyfinder.length === 2
         ? keyfinder(this.token.header, this.token.unverifiedPayload)
         : keyfinder(this.token.header);
-    if (typeof (key as PromiseLike<unknown> | null)?.then === "function") {
+    if (rbFArray(key).some((k) => typeof (k as PromiseLike<unknown> | null)?.then === "function")) {
       throw new ArgumentError("keyfinder must return the key, not a Promise");
     }
     if (rtest(key) && rbFArray(key).length !== 0) return key;
