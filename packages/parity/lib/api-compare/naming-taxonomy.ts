@@ -352,12 +352,14 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
  * native form out: `self` or a constant (a `Hash` / `Map` subclass, a
  * `Range`), or a proven value of another class. An unproven `local` / `ivar` /
  * `expr` receiver is read as the port's plain value, as enumerable-idioms.ts's
- * `uncreditedKinds` reads it; an implicit-self site records no kind and is
- * never credited.
+ * `uncreditedKinds` reads it: Ripper cannot tell a ruby-compat `Hash` held in
+ * one from a plain object. An unqualified `merge!(x)` records `self`; a bare
+ * `vcall` / `fcall` records no kind and is never credited.
  */
 const NOT_AN_ARRAY: ReadonlySet<string> = new Set([
   "self",
   "const",
+  "class",
   "hash",
   "string",
   "symbol",
@@ -367,6 +369,7 @@ const NOT_AN_ARRAY: ReadonlySet<string> = new Set([
 const NOT_A_HASH: ReadonlySet<string> = new Set([
   "self",
   "const",
+  "class",
   "array",
   "string",
   "symbol",

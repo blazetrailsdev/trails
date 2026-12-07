@@ -1930,6 +1930,16 @@ describe("a receiver-restricted native spelling (NATIVE_RECEIVER_KINDS)", () => 
     expect(compareCallArgs(site("foo", ["call:merge!~self"]), ts).verdict).toBe("mismatch");
   });
 
+  it("reports a matched argument without its receiver kind", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:dup~local", "id:a"]),
+      site("foo", ["call:dup", "id:b"]),
+    );
+    expect(result.rubyArgs).toEqual(["ref:dup", "ref:a"]);
+    const denied = compareCallArgs(site("foo", ["call:dup~class"]), site("foo", ["call:slice"]));
+    expect(denied.rubyArgs).toEqual(["ref:dup~class"]);
+  });
+
   it("reads flatten as flat only on an Array receiver", () => {
     const ts = site("foo", ["call:flat"]);
     expect(compareCallArgs(site("foo", ["call:flatten~array"]), ts).verdict).toBe("match");

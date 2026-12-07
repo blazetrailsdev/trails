@@ -30,7 +30,11 @@ import {
 import { NO_JS_CALL_FORM } from "./compare.js";
 import { KERNEL_CALLEES } from "./kernel-callees.js";
 import { RECEIVER_AS_FIRST_ARG } from "./receiver-as-first-arg.js";
-import { isEquivalentSpelling } from "./naming-taxonomy.js";
+import {
+  isEquivalentSpelling,
+  NATIVE_RECEIVER_KINDS,
+  NO_JS_EQUIVALENT,
+} from "./naming-taxonomy.js";
 import {
   ENUMERABLE_FREE_FUNCTIONS,
   RECEIVER_KEYED_RUBY_COMPAT_EXPORTS,
@@ -1694,6 +1698,57 @@ export function compareCallArgs(
   calleeSigs?: ParamInfo[][],
   calleeRubyParams?: ParamInfo[],
   conventions: Conventions = TRAILS_CONVENTIONS,
+): CallArgResult {
+  const result = compareKindedCallArgs(
+    ruby,
+    ts,
+    enclosingRubyName,
+    calleeSigs,
+    calleeRubyParams,
+    conventions,
+  );
+  return {
+    ...result,
+    rubyArgs: result.rubyArgs.map((arg, i) =>
+      withoutReceiverKind(arg, result.tsArgs[i], conventions),
+    ),
+  };
+}
+
+const RECEIVER_KIND = /~[a-z]+(?=[,}]|$)/g;
+
+/** A Ruby argument without its `~kind` (extract-ruby-api.rb#describe_arg),
+ *  except on the native spelling the kind ruled out: that pair keeps it, so
+ *  naming-taxonomy.ts#classifyPair reads it as convergeable and no
+ *  `@missingRailsName` receipt credits it. */
+function withoutReceiverKind(
+  rubyArg: string,
+  tsArg: string | undefined,
+  conventions: Conventions,
+): string {
+  if (!rubyArg.startsWith("ref:") || !rubyArg.includes("~")) {
+    return rubyArg.replace(RECEIVER_KIND, "");
+  }
+  const tilde = rubyArg.indexOf("~");
+  const name = rubyArg.slice("ref:".length, tilde);
+  const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
+    ([rubyName]) => rubyName === name || snakeToCamel(rubyName, conventions) === name,
+  );
+  const tsName = tsArg?.startsWith("ref:") ? tsArg.slice("ref:".length) : undefined;
+  return restricted !== undefined &&
+    tsName !== undefined &&
+    NO_JS_EQUIVALENT[restricted[0]].includes(tsName)
+    ? rubyArg
+    : rubyArg.slice(0, tilde);
+}
+
+function compareKindedCallArgs(
+  ruby: CallSite,
+  ts: CallSite,
+  enclosingRubyName: string | undefined,
+  calleeSigs: ParamInfo[][] | undefined,
+  calleeRubyParams: ParamInfo[] | undefined,
+  conventions: Conventions,
 ): CallArgResult {
   const skipped = (reason: CallArgSkipReason): CallArgResult => ({
     verdict: "skip",

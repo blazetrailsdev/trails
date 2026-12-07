@@ -2889,7 +2889,7 @@ class ApiExtractor
     entry[:callReceivers] = call_receivers unless call_receivers.empty?
     entry[:callReceiverNames] = call_receiver_names unless call_receiver_names.empty?
     entry[:stringEvalCalls] = string_eval_calls unless string_eval_calls.empty?
-    call_args = collect_call_args(compared)
+    call_args = collect_call_args(compared, params_node)
     entry[:callArgs] = call_args unless call_args.empty?
     skeleton = collect_method_skeleton(compared)
     entry[:skeleton] = skeleton unless skeleton.empty?
@@ -3998,7 +3998,7 @@ class ApiExtractor
     return "expr" unless inner.is_a?(Array)
 
     case inner[0]
-    when :@ident then @hash_locals&.include?(inner[1]) ? "hash" : "local"
+    when :@ident then @hash_locals.include?(inner[1]) ? "hash" : "local"
     when :@ivar
       key = [@namespace_stack.join("::"), inner[1]]
       ivar_receiver_kind(@in_sclass || @in_defs ? key + [:singleton] : key)
@@ -4217,9 +4217,11 @@ class ApiExtractor
   # descriptors (RFC 0025 §1). Kept beside collect_method_calls rather than
   # folded into it: `calls` is a de-duplicated NAME set, so it drops both the
   # repeats and the zero-argument sites the argument comparator has to see.
-  def collect_call_args(body_node)
+  def collect_call_args(body_node, params_node = nil)
     sites = []
-    with_capture_locals { walk_for_call_args(body_node, sites) }
+    with_capture_locals do
+      with_call_receivers(body_node, params_node) { walk_for_call_args(body_node, sites) }
+    end
     sites
   end
 
