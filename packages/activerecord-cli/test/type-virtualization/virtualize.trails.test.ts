@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import * as ts from "typescript/unstable/ast";
+import * as ts from "typescript/ast";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -749,7 +749,8 @@ describe("virtualize — multiple classes", () => {
       "    }\n" +
       "  });\n" +
       "});\n";
-    const sf = tsApi().createSourceFile("file.ts", src);
+    using retained = tsApi().createSourceFile("file.ts", src);
+    const sf = retained.sourceFile;
     const baseRooted = new Set<string>();
     const visit = (node: ts.Node): void => {
       if (ts.isClassDeclaration(node) && node.name?.text === "Client" && baseRooted.size === 0) {

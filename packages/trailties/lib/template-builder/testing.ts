@@ -1,5 +1,5 @@
-import { API, ModuleKind, type Diagnostic } from "typescript/unstable/sync";
-import { ScriptTarget } from "typescript/unstable/ast";
+import { API, ModuleKind, type Diagnostic } from "typescript/sync";
+import { ScriptTarget } from "typescript/ast";
 
 export { assertNoRubySource } from "./no-ruby-source.js";
 

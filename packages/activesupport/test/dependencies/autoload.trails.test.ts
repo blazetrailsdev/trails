@@ -1,6 +1,6 @@
 import { readFile } from "fs/promises";
-import { API, ModuleKind } from "typescript/unstable/sync";
-import * as ts from "typescript/unstable/ast";
+import { API, ModuleKind } from "typescript/sync";
+import * as ts from "typescript/ast";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { describe, expect, it } from "vitest";
 import * as Autoload from "../../lib/dependencies/autoload.js";
@@ -16,7 +16,8 @@ describe("ActiveSupport::Autoload registry", () => {
       const { outputText } = api.transpileModule(source, {
         compilerOptions: { module: ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
       });
-      const file = api.createSourceFile("autoload.js", outputText);
+      using retained = api.createSourceFile("autoload.js", outputText);
+      const file = retained.sourceFile;
       const staticImports = file.statements.filter(
         (s) => ts.isImportDeclaration(s) || (ts.isExportDeclaration(s) && s.moduleSpecifier),
       );

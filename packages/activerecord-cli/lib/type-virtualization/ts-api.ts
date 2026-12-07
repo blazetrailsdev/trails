@@ -1,4 +1,4 @@
-import { API } from "typescript/unstable/sync";
+import { API } from "typescript/sync";
 
 let api: API | undefined;
 

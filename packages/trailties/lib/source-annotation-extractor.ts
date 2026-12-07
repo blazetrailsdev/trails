@@ -3,17 +3,13 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { rbFRequire, rbRequireLoaded } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
-import type * as Ast from "typescript/unstable/ast";
-import type { Node } from "typescript/unstable/ast";
-import type * as Scanner from "typescript/unstable/ast/scanner";
-import type * as Sync from "typescript/unstable/sync";
-import type { API } from "typescript/unstable/sync";
+import type * as Ast from "typescript/ast";
+import type { Node } from "typescript/ast";
+import type * as Scanner from "typescript/ast/scanner";
+import type * as Sync from "typescript/sync";
+import type { API } from "typescript/sync";
 
-const TOKENIZER_FEATURES = [
-  "typescript/unstable/ast",
-  "typescript/unstable/ast/scanner",
-  "typescript/unstable/sync",
-] as const;
+const TOKENIZER_FEATURES = ["typescript/ast", "typescript/ast/scanner", "typescript/sync"] as const;
 
 /** @noRailsEquivalent PERMANENT */
 async function requireTokenizer() {
@@ -24,9 +20,9 @@ async function requireTokenizer() {
     if (e instanceof LoadError) return null;
     throw e;
   }
-  const ast = rbRequireLoaded("typescript/unstable/ast") as unknown as typeof Ast;
-  const scanner = rbRequireLoaded("typescript/unstable/ast/scanner") as unknown as typeof Scanner;
-  const sync = rbRequireLoaded("typescript/unstable/sync") as unknown as typeof Sync;
+  const ast = rbRequireLoaded("typescript/ast") as unknown as typeof Ast;
+  const scanner = rbRequireLoaded("typescript/ast/scanner") as unknown as typeof Scanner;
+  const sync = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
   return {
     API: sync.API,
     SyntaxKind: ast.SyntaxKind,
@@ -61,7 +57,8 @@ export class ParserExtractor {
   annotations(file: string): Annotation[] {
     const source = File.read(file);
     api ??= new tokenizer!.API();
-    const result = api.createSourceFile(file, source);
+    using retained = api.createSourceFile(file, source);
+    const result = retained.sourceFile;
     const { diagnostics } = api.transpileModule(source, {
       fileName: file,
       reportDiagnostics: true,

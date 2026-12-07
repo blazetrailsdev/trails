@@ -135,7 +135,8 @@ export function virtualize(
   fileName: string,
   options: VirtualizeOptions,
 ): VirtualizeResult {
-  const sf = ts.tsParser().createSourceFile(fileName, originalText);
+  using retained = ts.tsParser().createSourceFile(fileName, originalText);
+  const sf = retained.sourceFile;
   const classes = walk(sf, options);
   const { superNameOf: inFileSuperNameOf, ancestorsOf } = buildInheritance(classes);
   const superNameOf: ReadonlyMap<string, string> = (() => {

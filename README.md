@@ -896,16 +896,15 @@ No real publish runs until RFC 0100's publish-shape stories land:
 - **Node >= 26**, enforced by `engines`. The repo and a generated app pin
   `26.13.0` in `.node-version`.
 - **pnpm**, through `corepack enable` (Node 26 dropped the bundled corepack: `npm install -g corepack` first). The repo pins `pnpm@12.3.4`.
-- **TypeScript 7.1** for the workspace, pinned to the exact nightly
-  `7.1.0-dev.20260920.1` that CI builds with. The pin moves to 7.1 stable when
-  it ships (scheduled 2026-11-24). The packages that touch the compiler API use
-  `typescript/unstable/*`, which carries no semver guarantee, so their ranges
-  are the exact build they were verified against:
+- **TypeScript 7.1** for the workspace, pinned to `7.1.1-rc`, the release
+  candidate CI builds with. The pin moves to `~7.1.x` when 7.1 is final on
+  npm. The packages that touch the compiler API import `typescript/sync`,
+  `typescript/ast` and `typescript/fs`, and take it as a peer:
 
 | package                         | `typescript`                                    | why                                                                                                               |
 | ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@blazetrails/trailties`        | optional peer, `7.1.0-dev.20260920.1`           | `./template-builder/testing`'s `parseTs()` uses `API#transpileModule`.                                            |
-| `@blazetrails/activerecord-cli` | dependency, `7.1.0-dev.20260920.1`              | the `trails-tsc` typecheck bin runs on the 7.1 API.                                                               |
+| `@blazetrails/trailties`        | optional peer, `>=7.1.1-rc <8`                  | `./template-builder/testing`'s `parseTs()`, `trails notes` and the test runner's line filter load it lazily.      |
+| `@blazetrails/activerecord-cli` | peer, `>=7.1.1-rc <8`                           | the `trails-tsc` typecheck bin and `ar`'s tsconfig merge run on the 7.1 API.                                      |
 | `@blazetrails/trails-tsc`       | dependency, `typescript-5@npm:typescript@5.9.3` | it drives a programmatic `--build` and hosts a language-service plugin, neither of which TypeScript 7 offers yet. |
 
 For `trailties` the peer is optional. Its runtime does not need the compiler,
