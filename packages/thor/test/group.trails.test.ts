@@ -298,7 +298,7 @@ describe("Thor::Group.invoke_from_option", () => {
       { shell },
     );
     await instance.invokeAll();
-    expect(shell.out[0]).toMatch(/^invoke resource_route /);
+    expect(shell.out[0]).toMatch(/^invoke resource-route /);
   });
 
   it("answers isCommandExists for either spelling of a kebab-keyed command", () => {

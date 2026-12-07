@@ -10,7 +10,8 @@ import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 
 const EXAMPLE_KEY = "trails-browser:example";
-const requested = new URLSearchParams(location.search).get("example");
+const linked = new URLSearchParams(location.hash.slice(1));
+const requested = linked.get("app") ?? new URLSearchParams(location.search).get("example");
 const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
 const appId = (id: string | null): id is string =>
   id !== null && /^[\w-]+$/.test(id) && EXAMPLES[id]?.listed !== false;
@@ -114,6 +115,7 @@ let memoryDb: Uint8Array | null = null;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
 let current = "";
+let openRoute: string | null = null;
 let session = 0;
 let runtime: HTMLIFrameElement | null = null;
 let problems: Problem[] = [];
@@ -358,7 +360,45 @@ function open(path: string): void {
   $("editor-path").textContent = path;
   renderTree();
   renderProblems();
+  showPhoneSource();
+  saveHash();
 }
+
+function saveHash(): void {
+  const hash = new URLSearchParams({ app: example });
+  if (current) hash.set("file", current);
+  const path = previewLocation() ?? urlInput.value;
+  if (path) hash.set("path", path);
+  window.history.replaceState(window.history.state, "", `#${hash}`);
+}
+
+function openAt(path: string, line: number): void {
+  if (!(path in files)) return;
+  open(path);
+  if (code) code.goToLine(line);
+  else $<HTMLDetailsElement>("phone-code").open = true;
+}
+
+const phoneFile = $<HTMLSelectElement>("phone-file");
+function showPhoneSource(): void {
+  if (wide.matches) return;
+  const paths = Object.keys(files).sort();
+  if ([...phoneFile.options].map((o) => o.value).join("\n") !== paths.join("\n")) {
+    phoneFile.replaceChildren(...paths.map((path) => new Option(path, path)));
+  }
+  phoneFile.value = current;
+  $("phone-source").textContent = files[current] ?? "";
+}
+phoneFile.addEventListener("change", () => open(phoneFile.value));
+addEventListener("hashchange", () => {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if ((hash.get("app") ?? example) !== example) return location.reload();
+  const file = hash.get("file");
+  const line = Number(hash.get("line"));
+  if (file && (file !== current || line)) openAt(file, line || 1);
+  const path = hash.get("path");
+  if (path && path !== previewLocation()) navigate(path);
+});
 
 /** Sends edits, creates, renames and deletes to the runtime, which writes them into the image. */
 function write(changes: Record<string, string | null>): void {
@@ -450,12 +490,18 @@ async function loadEditor(): Promise<void> {
   );
   Object.assign(globalThis, { playgroundEditor: code });
   if (current) open(current);
+  const line = Number(linked.get("line"));
+  if (line && current === linked.get("file") && current in files) {
+    code.goToLine(line);
+    linked.delete("line");
+  }
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
   if (wide.matches && !typeChecking) checkTypes();
 }
 wide.addEventListener("change", onWiden);
+wide.addEventListener("change", showPhoneSource);
 
 function className(path: string): string {
   const base = path.split("/").at(-1)!.replace(/\.ts$/, "").replace(/^\d+_/, "");
@@ -555,6 +601,7 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   wrote(written) {
     const paths = Object.keys(written).sort();
     if (!paths.length) return log("system", "The generator wrote no files.");
+    const route = addedRoute(files["/config/routes.ts"] ?? "", written["/config/routes.ts"]);
     for (const path of paths) {
       if (written[path] === null) delete files[path];
       else files[path] = written[path];
@@ -566,9 +613,34 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
         added[0] ??
         (current in files ? current : Object.keys(files).sort()[0]),
     );
+    if (route) {
+      log("system", `The generator added ${route}. The preview opens it once the app restarts.`);
+      urlInput.value = route;
+      openRoute = route;
+    }
     restart();
   },
 });
+
+function addedRoute(before: string, after: string | null | undefined): string | null {
+  if (!after) return null;
+  const had = new Set(before.split("\n"));
+  const scopes: { indent: number; name: string }[] = [];
+  for (const line of after.split("\n")) {
+    if (!line.trim()) continue;
+    const indent = line.search(/\S/);
+    while (scopes.length && scopes.at(-1)!.indent >= indent) scopes.pop();
+    const call = /this\.(namespace|resources?|get)\("([^"]+)"/.exec(line);
+    if (!call) continue;
+    if (call[1] === "namespace") {
+      scopes.push({ indent, name: call[2] });
+      continue;
+    }
+    if (had.has(line)) continue;
+    return `/${[...scopes.map((s) => s.name), call[2]].join("/")}`;
+  }
+  return null;
+}
 $("rename-file").onclick = () => {
   const from = current;
   askPath(`Rename ${from}`, "Rename", from, (path) => {
@@ -621,7 +693,9 @@ const LAYOUT_VIEWPORT = 980;
 function fitPreview(): void {
   let declared = true;
   try {
-    declared = preview.contentDocument?.querySelector('meta[name="viewport"]') != null;
+    declared =
+      preview.contentDocument?.querySelector('meta[name="viewport"]') != null ||
+      previewLocation()?.startsWith("/trails/info") === true;
   } catch {
     /* cross-origin */
   }
@@ -656,9 +730,67 @@ preview.addEventListener("load", () => {
     titleWatch.observe(head, { childList: true, subtree: true, characterData: true });
   }
   const path = previewLocation();
-  if (path) urlInput.value = path;
+  $("left-app").hidden = path !== null;
+  if (path) {
+    urlInput.value = path;
+    keepInApp(preview.contentDocument!);
+    if (path.startsWith("/trails/info/routes")) linkSources(preview.contentDocument!);
+  } else urlInput.value = "";
+  saveHash();
   if (!$("database").hidden) showDatabase();
 });
+$("back-to-app").onclick = () => navigate("/");
+
+const outsideApp = (url: string | null): url is string =>
+  url != null &&
+  url.startsWith("/") &&
+  !url.startsWith("//") &&
+  url !== previewPath &&
+  !url.startsWith(`${previewPath}/`);
+
+function keepInApp(doc: Document): void {
+  doc.addEventListener(
+    "click",
+    (e) => {
+      const source = (e.target as Element).closest?.<HTMLElement>("a[data-source]");
+      if (source) {
+        e.preventDefault();
+        const [, path, line] = /^(.+):(\d+)$/.exec(source.dataset.source!)!;
+        openAt(path, Number(line));
+        return;
+      }
+      const link = (e.target as Element).closest?.("a[href]");
+      const href = link?.getAttribute("href") ?? null;
+      if (outsideApp(href)) link!.setAttribute("href", `${previewPath}${href}`);
+    },
+    true,
+  );
+  doc.addEventListener(
+    "submit",
+    (e) => {
+      const form = e.target as HTMLFormElement;
+      const action = form.getAttribute("action");
+      if (outsideApp(action)) form.setAttribute("action", `${previewPath}${action}`);
+      const submitter = e.submitter;
+      const formaction = submitter?.getAttribute("formaction") ?? null;
+      if (outsideApp(formaction))
+        submitter!.setAttribute("formaction", `${previewPath}${formaction}`);
+    },
+    true,
+  );
+}
+
+function linkSources(doc: Document): void {
+  for (const cell of doc.querySelectorAll("td")) {
+    const match = /^(\/\S+):(\d+)$/.exec(cell.textContent?.trim() ?? "");
+    if (!match || !(match[1] in files)) continue;
+    const link = doc.createElement("a");
+    link.href = "#";
+    link.textContent = cell.textContent.trim();
+    link.dataset.source = match[0];
+    cell.replaceChildren(link);
+  }
+}
 $<HTMLFormElement>("address").addEventListener("submit", (e) => {
   e.preventDefault();
   navigate(urlInput.value);
@@ -966,6 +1098,9 @@ addEventListener("message", (event: MessageEvent) => {
       {
         const wanted = current || data.open || "";
         open(wanted in files ? wanted : Object.keys(files).sort()[0]);
+        const line = Number(linked.get("line"));
+        if (line && current === linked.get("file")) openAt(current, line);
+        if (code || !wide.matches) linked.delete("line");
       }
       flushWrites();
       for (const run of waitingForRuntime.splice(0)) run();
@@ -1008,7 +1143,8 @@ addEventListener("message", (event: MessageEvent) => {
     case "booted":
       overlay.hidden = true;
       if (!typeChecking) checkTypes();
-      navigate(previewLocation() ?? (urlInput.value || "/"));
+      navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));
+      openRoute = null;
       break;
   }
 });
@@ -1071,11 +1207,6 @@ function renderApps(): void {
   );
 }
 renderApps();
-const readOnlyName = (): void => {
-  appButton.disabled = !wide.matches;
-};
-readOnlyName();
-wide.addEventListener("change", readOnlyName);
 
 appMenu.addEventListener("beforetoggle", (event) => {
   const open = event.newState === "open";
@@ -1093,7 +1224,7 @@ appMenu.addEventListener("click", (event) => {
 function switchTo(id: string): void {
   sessionStorage.setItem(EXAMPLE_KEY, id);
   localStorage.setItem(EXAMPLE_KEY, id);
-  location.search = "";
+  location.href = location.pathname;
 }
 
 /** Fills the app list from the runtime, which reads the `apps` pool. */
@@ -1288,8 +1419,9 @@ async function start(): Promise<void> {
   }
   tmp = stored(TMP_KEY, {});
   cookies = stored(COOKIES_KEY, {});
-  current = localStorage.getItem(CURRENT_KEY) ?? "";
-  if (!localStorage.getItem(CURRENT_KEY))
+  current = linked.get("file") ?? localStorage.getItem(CURRENT_KEY) ?? "";
+  if (linked.has("path")) urlInput.value = linked.get("path")!;
+  else if (!localStorage.getItem(CURRENT_KEY))
     urlInput.value = Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].path : "/";
   restart();
   onWiden();
