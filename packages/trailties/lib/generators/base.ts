@@ -200,6 +200,10 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return this._sourceRoot;
   }
 
+  /**
+   * @missingRailsName read — PERMANENT
+   * @missingRailsName binding — PERMANENT
+   */
   static async desc(description: string | null = null): Promise<string | null> {
     const klass = this as unknown as GroupClass;
     if (description != null) return (Group as unknown as GroupClass).desc.call(klass, description);
@@ -315,6 +319,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   log = Actions.log;
   executeCommand = Actions.executeCommand;
 
+  /** @missingRailsName merge! — PERMANENT */
   static hookFor(...names: Array<string | HookForOptions | HookBlock>): void {
     const block = typeof names.at(-1) === "function" ? (names.pop() as HookBlock) : undefined;
     const options = extractOptionsBang(names) as HookForOptions;

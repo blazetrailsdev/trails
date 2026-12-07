@@ -114,6 +114,7 @@ export class CredentialsCommand extends Base {
     this.say(presence(await credentials.read()) ?? (await this.missingCredentialsMessage()));
   }
 
+  /** @missingRailsName read — PERMANENT */
   async diff(contentPath: string | null = null): Promise<void> {
     try {
       this._contentPath = contentPath;
