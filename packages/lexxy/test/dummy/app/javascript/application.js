@@ -1,0 +1,2 @@
+import "../../../../node_modules/@37signals/lexxy/dist/stylesheets/lexxy.css";
+import "@37signals/lexxy";

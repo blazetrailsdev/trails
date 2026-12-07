@@ -1,0 +1,10 @@
+<div class="container">
+  <%= linkTo("← Back to posts", postsPath(), { class: "btn" }) %>
+  <%= linkTo("Edit in Trix", editTrixPostPath(this.post), { class: "btn" }) %>
+
+  <h1>Editing post</h1>
+
+  <article class="post">
+    <%= await render("form", { post: this.post }) %>
+  </article>
+</div>
