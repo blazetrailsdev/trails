@@ -1,5 +1,5 @@
-import * as ts from "typescript/unstable/ast";
-import type { Project, Symbol } from "typescript/unstable/sync";
+import * as ts from "typescript/ast";
+import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import { isActiveRecordBaseFile } from "./walker.js";
 

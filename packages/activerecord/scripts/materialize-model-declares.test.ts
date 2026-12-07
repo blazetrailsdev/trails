@@ -70,7 +70,8 @@ describe("materialized polymorphic reader", () => {
     ].join("\n");
     const file = "/x/picture.ts";
     const { text: virtualized } = virtualize(source, file, { isModelClass: () => true });
-    const sf = tsApi().createSourceFile(file, source);
+    using retained = tsApi().createSourceFile(file, source);
+    const sf = retained.sourceFile;
     const { text } = hoistInlineImports(virtualized, collectScopeSources(sf), "/x");
     expect(text).toContain(`get imageable(): import("@blazetrails/activerecord").Base | null`);
   });

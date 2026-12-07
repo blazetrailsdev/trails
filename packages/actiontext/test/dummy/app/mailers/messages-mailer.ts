@@ -5,7 +5,7 @@ import { ApplicationMailer } from "./application-mailer.js";
 export class MessagesMailer extends ApplicationMailer {
   override message: never = null as never;
 
-  notification() {
+  notification(): ReturnType<ApplicationMailer["mail"]> {
     this.message = this.params.message as never;
     return this.mail({
       to: this.params.recipient,

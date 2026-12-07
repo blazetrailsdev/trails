@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import * as ts from "typescript/unstable/ast";
-import type { Diagnostic } from "typescript/unstable/sync";
+import * as ts from "typescript/ast";
+import type { Diagnostic } from "typescript/sync";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import * as os from "node:os";

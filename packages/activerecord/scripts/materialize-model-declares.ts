@@ -1,4 +1,4 @@
-import * as ts from "typescript/unstable/ast";
+import * as ts from "typescript/ast";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -55,7 +55,8 @@ function buildModelRegistry(): Map<string, string> {
   for (const entry of fs.readdirSync(MODELS_DIR)) {
     if (!entry.endsWith(".ts") || entry.endsWith(".test.ts")) continue;
     const file = path.join(MODELS_DIR, entry);
-    const sf = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    using retained = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    const sf = retained.sourceFile;
     for (const stmt of sf.statements) {
       if (ts.isClassDeclaration(stmt) && stmt.name && !registry.has(stmt.name.text)) {
         registry.set(stmt.name.text, file);
@@ -74,7 +75,8 @@ function buildNamespacedClassRegistry(registry: ReadonlyMap<string, string>): Ma
     ts.isIdentifier(node.expression) &&
     node.expression.text === callee;
   for (const file of files) {
-    const sf = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    using retained = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    const sf = retained.sourceFile;
     for (const stmt of sf.statements) {
       if (ts.isExpressionStatement(stmt) && isCall(stmt.expression, "constSet")) {
         const [owner, name, value] = stmt.expression.arguments;
@@ -211,7 +213,8 @@ function buildGlobalSuperNameOf(registry: ReadonlyMap<string, string>): Map<stri
   for (const [, file] of registry) {
     if (walkedFiles.has(file)) continue;
     walkedFiles.add(file);
-    const sf = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    using retained = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    const sf = retained.sourceFile;
     for (const stmt of sf.statements) {
       if (!ts.isClassDeclaration(stmt) || !stmt.name) continue;
       const superName = superClassNameOf(stmt);
@@ -238,7 +241,8 @@ function buildModelAssociationLookup(
     }
     if (walkedFiles.has(file)) return;
     walkedFiles.add(file);
-    const sf = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    using retained = tsApi().createSourceFile(file, fs.readFileSync(file, "utf8"));
+    const sf = retained.sourceFile;
     for (const info of walk(sf, { isModelClass: () => true })) {
       if (!ownByClassName.has(info.name)) {
         ownByClassName.set(info.name, associationCalls(info));
@@ -627,7 +631,8 @@ async function main(): Promise<void> {
   const namespacedClassRegistry = buildNamespacedClassRegistry(registry);
   for (const file of targets) {
     const source = fs.readFileSync(file, "utf8");
-    const sf = tsApi().createSourceFile(file, source);
+    using retained = tsApi().createSourceFile(file, source);
+    const sf = retained.sourceFile;
     const modelSpans = new Set<string>();
     for (const cls of collectModelClassNodes(sf)) modelSpans.add(`${cls.pos}:${cls.end}`);
     const isModelClass = (cls: ts.ClassDeclaration): boolean =>

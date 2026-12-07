@@ -198,7 +198,8 @@ function visitNode(node: ts.Node, result: SchemaColumnsByTable): void {
 }
 
 export function parseSchemaTs(source: string, filePath: string): SchemaColumnsByTable {
-  const sourceFile = ts.tsParser().createSourceFile(filePath, source);
+  using retained = ts.tsParser().createSourceFile(filePath, source);
+  const { sourceFile } = retained;
   const result: SchemaColumnsByTable = Object.create(null);
   visitNode(sourceFile, result);
   return result;

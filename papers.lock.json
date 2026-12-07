@@ -182,7 +182,7 @@
         "@blazetrails/ruby-compat",
         "@blazetrails/thor",
         "@blazetrails/tsc-core",
-        "typescript@7.1.0-dev.20260920.1"
+        "typescript@7.1.1-rc"
       ],
       "upstreams": []
     },
@@ -819,7 +819,7 @@
         "@blazetrails/tse-compiler",
         "@blazetrails/tzinfo",
         "@blazetrails/zeitwerk",
-        "typescript@7.1.0-dev.20260920.1",
+        "typescript@7.1.1-rc",
         "vite@7.3.1"
       ],
       "upstreams": [
@@ -1291,7 +1291,7 @@
       "license": "Apache-2.0",
       "dependencies": []
     },
-    "typescript@7.1.0-dev.20260920.1": {
+    "typescript@7.1.1-rc": {
       "license": "Apache-2.0",
       "dependencies": []
     },
