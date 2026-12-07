@@ -74,7 +74,7 @@
         <%= translationButton("currentPassword") %>
 
         <label class="flex align-center gap flex-item-grow input input--actor">
-          <%= form.passwordField("passwordChallenge", { class: "input txt-large", autocomplete: "current-password",
+          <%= form.passwordField("password_challenge", { class: "input txt-large", autocomplete: "current-password",
                 placeholder: "Current password", required: false, maxlength: 72 }) %>
           <%= imageTag("password.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
         </label>
