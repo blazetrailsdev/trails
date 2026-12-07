@@ -1,6 +1,7 @@
 import ts from "typescript-5";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
+  decodeLineMappings,
   awaitFlowReads,
   emitSteps,
   BLOCK_MARK,
@@ -14,7 +15,7 @@ import {
 } from "@blazetrails/tse-compiler";
 import type { LineDelta } from "@blazetrails/tsc-core";
 
-export { parseLocalsSignature };
+export { decodeLineMappings, parseLocalsSignature };
 export { LocalsSignatureError as TseLocalsSignatureError };
 
 export function localsParamType(ast: TseAst, locals: LocalEntry[]): string {
@@ -776,4 +777,23 @@ export function transpileTse(source: string): { outputText: string; sourceMapTex
     throw new SyntaxError(ts.flattenDiagnosticMessageText(diagnostics[0].messageText, "\n"));
   }
   return { outputText, sourceMapText: sourceMapText! };
+}
+
+export function chainLineMappings(
+  jsMappings: readonly LineMapping[],
+  tsMappings: readonly LineMapping[],
+): LineMapping[] {
+  const byLine = new Map<number, LineMapping[]>();
+  for (const m of tsMappings) {
+    byLine.set(m.genLine, [...(byLine.get(m.genLine) ?? []), m]);
+  }
+  const mappings: LineMapping[] = [];
+  for (const m of jsMappings) {
+    const line = byLine.get(m.srcLine);
+    if (line === undefined) continue;
+    const t = line.filter((c) => (c.genCol ?? 0) <= (m.srcCol ?? 0)).at(-1) ?? line[0];
+    const srcCol = (t.srcCol ?? 0) + Math.max(0, (m.srcCol ?? 0) - (t.genCol ?? 0));
+    mappings.push({ genLine: m.genLine, genCol: m.genCol, srcLine: t.srcLine, srcCol });
+  }
+  return mappings;
 }

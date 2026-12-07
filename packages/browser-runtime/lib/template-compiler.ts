@@ -1,4 +1,6 @@
 import {
+  chainLineMappings,
+  decodeLineMappings,
   transpileTse,
   tseHandlerScope,
   virtualizeHandler,
@@ -54,17 +56,51 @@ function tseScope(template: Template): TseScope {
   };
 }
 
+const FUNCTION_HEADER_LINES = new Function("exports", "require", "/*body*/")
+  .toString()
+  .split("/*body*/")[0]
+  .split("\n").length;
+
+type StandIn = (...args: unknown[]) => unknown;
+
 function compile(template: Template, source: string): { default: never } {
-  const { ts } =
+  const { ts, mappings } =
     template.handler instanceof TSE
       ? virtualizeTseWithDeltas(tseSource(template.handler, source), tseScope(template))
       : virtualizeHandler(template.handler.call(template, source), source);
-  const { outputText } = transpileTse(ts);
-  const exports: { default?: never } = {};
+  const { outputText, sourceMapText } = transpileTse(ts);
+  const chained = chainLineMappings(
+    decodeLineMappings((JSON.parse(sourceMapText) as { mappings: string }).mappings),
+    mappings,
+  );
+  const url = `${template.identifier}?${++compiled}`;
+  const exports: { default?: StandIn } = {};
   new Function(
     "exports",
     "require",
-    `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${template.identifier}?${++compiled}`,
+    `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${url}`,
   )(exports, (id: string) => MODULES[id]);
-  return { default: exports.default! };
+  const render = exports.default!;
+  const frames = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)(:\\d+)?`, "gu");
+  const mapped = (error: unknown) => {
+    if (!(error instanceof Error) || !error.stack) return error;
+    error.stack = error.stack.replace(frames, (whole, line: string, column?: string) => {
+      const jsLine = Number(line) - FUNCTION_HEADER_LINES;
+      const jsColumn = Number(column?.slice(1) ?? 1) - 1;
+      const m = chained.filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn).at(-1);
+      if (m === undefined) return whole;
+      const tseColumn = (m.srcCol ?? 0) + jsColumn - (m.genCol ?? 0);
+      return `${template.identifier}:${m.srcLine + 1}:${tseColumn + 1}`;
+    });
+    return error;
+  };
+  return {
+    default: async function (this: unknown, ...args: unknown[]) {
+      try {
+        return await render.apply(this, args);
+      } catch (error) {
+        throw mapped(error);
+      }
+    } as never,
+  };
 }

@@ -289,12 +289,21 @@ try {
 
   await page.locator("#tree .file", { hasText: "post.ts" }).click();
   const model = await source();
+  const firstLineTop = () =>
+    page
+      .locator("#code .view-line")
+      .first()
+      .evaluate((line) => line.getBoundingClientRect().top);
+  const topBefore = await firstLineTop();
   await type(model.replace("export class Post", "export clas Post"));
   await page
     .locator("#overlay", { hasText: "/app/models/post.ts:4:" })
     .waitFor({ timeout: 30_000 });
   if ((await status.getAttribute("data-state")) !== "error") throw new Error("status is not red");
   await page.locator("#problems", { hasText: "Line 4" }).waitFor();
+  if ((await firstLineTop()) !== topBefore)
+    throw new Error("the problems strip pushed the editor's lines down");
+  console.log("diagnostics leave the editor's lines where they were");
   await shot("syntax-error");
   await type(model);
   await page.locator("#overlay").waitFor({ state: "hidden", timeout: 30_000 });

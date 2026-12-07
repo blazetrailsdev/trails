@@ -11,6 +11,7 @@ export {
   type VirtualizeOutput,
 } from "@blazetrails/tsc-core";
 export {
+  chainLineMappings,
   transpileTse,
   tseHandlerScope,
   tseLookupTransformer,
@@ -19,12 +20,7 @@ export {
   virtualizeTseWithDeltas,
 } from "./plugins/tse.js";
 export { decodeLineMappings } from "@blazetrails/tse-compiler";
-export {
-  buildViews,
-  chainLineMappings,
-  type BuildViewsOptions,
-  type BuildViewsResult,
-} from "./build-views.js";
+export { buildViews, type BuildViewsOptions, type BuildViewsResult } from "./build-views.js";
 export { watchViews, type WatchHandle, type WatchViewsOptions } from "./watch-views.js";
 export { init as lspPluginInit } from "./lsp-plugin.js";
 export { buildTemplates } from "./build-templates.js";
