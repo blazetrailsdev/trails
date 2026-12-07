@@ -178,12 +178,7 @@ Object.setPrototypeOf(
   Base.prototype,
   new Proxy(Object.create(Array.prototype) as object, {
     get(target, prop: string | symbol, receiver: Base) {
-      if (
-        typeof prop === "symbol" ||
-        PROTOCOL_PROBES.has(prop) ||
-        Reflect.has(target, prop) ||
-        receiver === Base.prototype
-      ) {
+      if (typeof prop === "symbol" || PROTOCOL_PROBES.has(prop) || Reflect.has(target, prop)) {
         return Reflect.get(target, prop, receiver);
       }
       if (receiver.isRespondTo(prop)) return receiver.methodMissing(prop);
