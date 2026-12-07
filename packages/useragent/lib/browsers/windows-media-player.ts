@@ -20,8 +20,7 @@ export class WindowsMediaPlayer extends Base {
   }
 
   hasWmfsdk(version: string): boolean {
-    const wmfsdkVersion = this.wmfsdkVersion();
-    if (wmfsdkVersion && new RegExp(`^${version}`).test(wmfsdkVersion.toString())) {
+    if (this.wmfsdkVersion() && new RegExp(`^${version}`).test(this.wmfsdkVersion()!.toString())) {
       return true;
     } else {
       return false;
