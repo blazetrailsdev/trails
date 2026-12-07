@@ -17,20 +17,10 @@ export class MailerGenerator extends Base {
   /** @internal */
   _path?: string;
 
-<<<<<<< HEAD
-  /** @inventedArm dasherize — PERMANENT */
-||||||| parent of fd29821fce (refactor(trailties): generators and commands spell Rails' argument identifiers; classify the permanent idioms)
   /**
-   * @missingRailsArgs template — PERMANENT
-   * @inventedArm dasherize — PERMANENT
-   */
-=======
-  /**
-   * @missingRailsArgs template — PERMANENT
    * @inventedArm dasherize — PERMANENT
    * @missingRailsName action — PERMANENT
    */
->>>>>>> fd29821fce (refactor(trailties): generators and commands spell Rails' argument identifiers; classify the permanent idioms)
   async copyViewFiles(): Promise<void> {
     const viewBasePath = File.join(
       "app/views",
