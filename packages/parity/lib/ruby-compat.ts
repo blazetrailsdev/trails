@@ -40,6 +40,15 @@
  */
 
 /**
+ * ruby-compat dispatchers the TS extractor records under the Ruby call they
+ * port when the dispatched name is computed: `rbFSend(recv, name)` records as
+ * Ruby's own `send`.
+ */
+export const RUBY_COMPAT_RECORDED_NAMES: Readonly<Record<string, string>> = {
+  rbFSend: "send",
+};
+
+/**
  * MRI spelling → the `@blazetrails/ruby-compat` export that is its port.
  *
  * `Regexp.escape` (`vendor/ruby/v3.3.11/re.c:4144` `rb_reg_s_quote`) is the entry folded
@@ -58,15 +67,6 @@
  * port of `rb_f_public_send` (`vendor/ruby/v3.3.11/vm_eval.c:1350`) that CLAUDE.md,
  * "A dispatch by name is spelled directly", names for a surviving `public_send`.
  */
-/**
- * ruby-compat dispatchers the TS extractor records under the Ruby call they
- * port when the dispatched name is computed: `rbFSend(recv, name)` records as
- * Ruby's own `send`.
- */
-export const RUBY_COMPAT_RECORDED_NAMES: Readonly<Record<string, string>> = {
-  rbFSend: "send",
-};
-
 export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Comparable#<=>", "cmp"],
   ["Comparable#between?", "isBetween"],
