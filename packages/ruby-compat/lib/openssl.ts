@@ -2073,7 +2073,7 @@ export class Config {
    */
   readonly _sections = new Map<string, Record<string, string>>();
 
-  /** `config_s_parse` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91`). */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91` */
   static parse(str: string): Config {
     const config = new Config();
     let section = "default";
@@ -2105,7 +2105,7 @@ export class Config {
     return config;
   }
 
-  /** `config_get_value` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201`). */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:185-201` */
   getValue(section: string, key: string): string | null {
     _stringValueCStr(section);
     _stringValueCStr(key);
@@ -2116,13 +2116,13 @@ export class Config {
     return defaults && Object.hasOwn(defaults, key) ? defaults[key] : null;
   }
 
-  /** `config_get_section` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244`), Ruby `[]`. */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244` */
   get(section: string): Record<string, string> {
     _stringValueCStr(section);
     return { ...this._sections.get(section) };
   }
 
-  /** `config_get_sections` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:264`). */
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:264` */
   get sections(): string[] {
     return [...this._sections.keys()];
   }
