@@ -490,6 +490,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     const gated = (rows: GateRow[]) =>
       f === "call-skeletons.json"
         ? rows.filter((r) => {
+            if (!Array.isArray(r.ruby) || !Array.isArray(r.ts)) return false;
             const arms = compareArms(r as unknown as Parameters<typeof compareArms>[0]);
             return arms !== undefined && "missing" in arms && arms.missing.includes("throw");
           })
