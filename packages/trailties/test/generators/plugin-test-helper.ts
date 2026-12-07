@@ -8,7 +8,7 @@ interface PluginTestHelperHost {
 
 export interface PluginTestHelper {
   createTestFile(name: string, options?: { pass?: boolean }): Promise<void>;
-  pluginFile(path: string, contents: string): Promise<void>;
+  pluginFile(path: string, contents: string, options?: { mode?: string }): Promise<void>;
 }
 
 export const PluginTestHelper = {
@@ -31,8 +31,13 @@ describe("${camelize(name)}Test", () => {
     );
   },
 
-  async pluginFile(this: PluginTestHelperHost, path: string, contents: string): Promise<void> {
+  async pluginFile(
+    this: PluginTestHelperHost,
+    path: string,
+    contents: string,
+    { mode = "w" }: { mode?: string } = {},
+  ): Promise<void> {
     await FileUtils.mkdirPAsync(File.dirname(`${this.pluginPath()}/${path}`));
-    await File.writeAsync(`${this.pluginPath()}/${path}`, `${contents}\n`);
+    await File.writeAsync(`${this.pluginPath()}/${path}`, `${contents}\n`, { mode });
   },
 };

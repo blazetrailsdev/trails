@@ -16,10 +16,12 @@ interface PluginTestRunnerTest extends PluginTestHelper, EnvHelpers, PluginHelpe
 class PluginTestRunnerTest {
   declare _destinationRoot: string;
 
-  pluginPath(): string {
+  /** @internal */
+  protected pluginPath(): string {
     return `${this._destinationRoot}/bukkits`;
   }
 
+  /** @internal */
   runTestCommand(arguments_ = ""): Promise<string> {
     return Dir.chdir(this.pluginPath(), () => rbFBackquote(`bin/test ${arguments_}`));
   }

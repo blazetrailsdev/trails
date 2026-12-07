@@ -21,14 +21,17 @@ export class PluginHelpers {
     await this.preparePlugin(pluginPath);
   }
 
-  /** @inventedArm writeAsync — PERMANENT */
+  /**
+   * @inventedArm writeAsync — PERMANENT
+   * @missingRailsCall inPluginContext — PERMANENT
+   */
   async preparePlugin(pluginPath: string): Promise<void> {
-    const manifestPath = `${pluginPath}/package.json`;
-    const manifest = (await File.readAsync(manifestPath)).replace(
+    const gemspecPath = `${pluginPath}/package.json`;
+    const gemspec = (await File.readAsync(gemspecPath)).replace(
       /"TODO.*"/g,
       JSON.stringify("http://example.com"),
     );
-    await File.writeAsync(manifestPath, manifest);
+    await File.writeAsync(gemspecPath, gemspec);
 
     await File.writeAsync(`${pluginPath}/vitest.config.ts`, "export default {};\n");
   }
