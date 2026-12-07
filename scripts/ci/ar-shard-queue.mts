@@ -55,16 +55,19 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
       (status === 429 ||
         (status === 403 &&
           (response.headers.has("retry-after") ||
-            response.headers.get("x-ratelimit-remaining") === "0")));
+            response.headers.get("x-ratelimit-remaining") === "0" ||
+            /secondary rate limit/i.test(await response.clone().text()))));
     if (response instanceof Response && !limited && status < 500) return response;
     if (attempt === 5) throw new Error(`${method} ${path} failed with ${status}`);
     const retryAfter = response instanceof Response ? response.headers.get("retry-after") : null;
     const reset = response instanceof Response ? response.headers.get("x-ratelimit-reset") : null;
     const wait = retryAfter
       ? Number(retryAfter) * 1000
-      : reset && limited
+      : reset && response.headers.get("x-ratelimit-remaining") === "0"
         ? Math.max(0, Number(reset) * 1000 - Date.now())
-        : 2000 * attempt;
+        : limited
+          ? 60_000
+          : 2000 * attempt;
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
@@ -78,7 +81,7 @@ async function create(ref: string): Promise<boolean> {
     shared = false;
     return false;
   }
-  throw new Error(`creating ${ref} failed with ${response.status}`);
+  throw new Error(`creating ${ref} failed with ${response.status}: ${await response.text()}`);
 }
 
 let claimedAny = false;
@@ -147,21 +150,28 @@ console.log(`${specs.length} files in ${queued.length} batches; leg ${index}/${c
 const keepAlive = setInterval(() => {}, 60_000);
 let ran = 0;
 let failed = false;
-const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
-for (let i = 0; i < queued.length; i++) {
-  if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
-  ran += queued[i].length;
-  console.log(`::group::batch ${i + 1}/${queued.length} (${queued[i].length} files)`);
-  for (const spec of queued[i]) console.log(`  ${specKey(vitest.config.root, spec)}`);
-  console.log("::endgroup::");
-  const { testModules, unhandledErrors } = await vitest.runTestSpecifications(queued[i], false);
-  if (unhandledErrors.length || testModules.some((module) => !module.ok())) failed = true;
-  if (testModules.length < queued[i].length) {
-    console.log(
-      `::error title=AR batch ran short::batch ${i + 1} ran ${testModules.length} of ${queued[i].length} files`,
-    );
-    failed = true;
+try {
+  const rerun = shared && Number(GITHUB_RUN_ATTEMPT ?? 1) > 1 ? await rerunBatches() : null;
+  for (let i = 0; i < queued.length; i++) {
+    if (rerun ? !rerun.has(i) && !(await claim(i)) : !(await claim(i))) continue;
+    ran += queued[i].length;
+    console.log(`::group::batch ${i + 1}/${queued.length} (${queued[i].length} files)`);
+    for (const spec of queued[i]) console.log(`  ${specKey(vitest.config.root, spec)}`);
+    console.log("::endgroup::");
+    const { testModules, unhandledErrors } = await vitest.runTestSpecifications(queued[i], false);
+    if (unhandledErrors.length || testModules.some((module) => !module.ok())) failed = true;
+    if (testModules.length < queued[i].length) {
+      console.log(
+        `::error title=AR batch ran short::batch ${i + 1} ran ${testModules.length} of ${queued[i].length} files`,
+      );
+      failed = true;
+    }
   }
+} catch (error) {
+  console.log(
+    `::error title=AR shard queue::${error instanceof Error ? error.stack : String(error)}`,
+  );
+  process.exit(1);
 }
 console.log(`leg ${index}/${count} ran ${ran} of ${specs.length} files`);
 clearInterval(keepAlive);
