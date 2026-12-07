@@ -3225,4 +3225,33 @@ describe("prepend() into a reopenable class module", () => {
     rbModDefineMethod(H, "t", { get: () => "redefined" });
     expect((new V() as unknown as { t: string }).t).toBe("redefined");
   });
+
+  it("keeps the other accessor half when a prepend defines only one", () => {
+    let stored = "";
+    class H {
+      static readonly [classModule] = true;
+      get t(): string {
+        return `helper ${stored}`;
+      }
+      set t(value: string) {
+        stored = value;
+      }
+    }
+    Object.defineProperty(H, reopenable, { value: true });
+    class V {}
+    include(V, H);
+    class O {
+      static readonly [classModule] = true;
+      get t(): string {
+        return `prepended ${stored}`;
+      }
+    }
+    prepend(H, O);
+    const v = new V() as unknown as { t: string };
+    v.t = "x";
+    expect(v.t).toBe("prepended x");
+    const h = new H();
+    h.t = "y";
+    expect(h.t).toBe("prepended y");
+  });
 });

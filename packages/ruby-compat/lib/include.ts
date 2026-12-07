@@ -1841,6 +1841,16 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
     if (descriptor && (typeof mod === "function" || descriptor.enumerable)) {
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
+      if (!("value" in descriptor)) {
+        let link: object | null = klass.prototype;
+        let below: PropertyDescriptor | undefined;
+        while (link !== null && below === undefined) {
+          below = Object.getOwnPropertyDescriptor(link, key);
+          link = Object.getPrototypeOf(link) as object | null;
+        }
+        descriptor.get ??= below?.get;
+        descriptor.set ??= below?.set;
+      }
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
         let methods = _prependedMethods.get(klass.prototype);
