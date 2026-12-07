@@ -18,11 +18,11 @@ function language(path: string): string {
   return "plaintext";
 }
 
+const VOID_ELEMENTS = "area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr";
+
 /**
  * A `.tse` view: HTML with `<% %>` / `<%= %>` tags. Its brackets know the tag
- * delimiters, so `%>` is never read as half of an HTML `<…>` pair, and its
- * indentation rules indent after an open element or a `<% … { %>` and outdent at
- * the matching close, as TypeScript's do for braces.
+ * delimiters, so `%>` is never read as half of an HTML `<…>` pair.
  */
 monaco.languages.register({ id: "tse", extensions: [".tse"] });
 monaco.languages.setMonarchTokensProvider("tse", htmlLanguage);
@@ -35,7 +35,6 @@ monaco.languages.setLanguageConfiguration("tse", {
     ["(", ")"],
   ],
   surroundingPairs: htmlConf.surroundingPairs?.filter((pair) => pair.open !== "<"),
-  onEnterRules: [...(htmlConf.onEnterRules ?? [])],
 });
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -81,9 +80,11 @@ function applyTheme(): void {
 }
 
 /**
- * The line that opens the block `lineNumber` closes: the unmatched `{` before
- * it (inside `<% %>` tags only, in a view), or for a closing tag the unmatched
- * open tag of the same name.
+ * The line that opens the block `lineNumber` closes, matched over all the text
+ * before it: for a closing tag, the unmatched open tag of the same name (which
+ * may span lines); else the unmatched `{`, read through Monaco's TypeScript
+ * tokens so a brace in a string, comment or regex is not counted, and in a view
+ * only inside `<% %>` tags.
  */
 function openerLine(
   model: monaco.editor.ITextModel,
@@ -91,19 +92,37 @@ function openerLine(
   tag: string | null,
   tse: boolean,
 ): number | null {
+  const before = model.getValueInRange(new monaco.Range(1, 1, lineNumber, 1));
   let depth = 0;
-  for (let line = lineNumber - 1; line > 0; line -= 1) {
-    const text = model.getLineContent(line);
-    const units = tag
-      ? [...text.matchAll(new RegExp(`<(/?)${tag}(?=[\\s>/])(?:<%.*?%>|[^>])*?(/?)>`, "gi"))].map(
-          (m) => (m[2] ? 0 : m[1] ? -1 : 1),
-        )
-      : [...(tse ? [...text.matchAll(/<%(.*?)%>/g)].map((m) => m[1]).join(" ") : text)]
-          .filter((c) => c === "{" || c === "}")
-          .map((c) => (c === "{" ? 1 : -1));
-    for (const unit of units.reverse()) {
-      depth += unit;
-      if (depth > 0) return line;
+  if (tag) {
+    const tags = [
+      ...before.matchAll(
+        new RegExp(`<(/?)${tag}(?=[\\s>/]|$)(?:<%[\\s\\S]*?%>|[^>])*?(/?)>`, "gim"),
+      ),
+    ];
+    for (const m of tags.reverse()) {
+      depth += m[2] ? 0 : m[1] ? -1 : 1;
+      if (depth > 0) return model.getPositionAt(m.index).lineNumber;
+    }
+    return null;
+  }
+  const code = tse
+    ? before.replace(/<%=?-?([\s\S]*?)-?%>|[^\n]/g, (whole, inner: string | undefined) =>
+        inner === undefined ? " " : `${" ".repeat(whole.length - inner.length - 2)}${inner}  `,
+      )
+    : before;
+  const lines = code.split("\n");
+  const tokens = monaco.editor.tokenize(code, "typescript");
+  for (let line = lines.length - 1; line >= 0; line -= 1) {
+    const text = lines[line];
+    const lineTokens = tokens[line] ?? [];
+    for (let column = text.length - 1; column >= 0; column -= 1) {
+      const c = text[column];
+      if (c !== "{" && c !== "}") continue;
+      const token = lineTokens.findLast((t) => t.offset <= column);
+      if (token && /string|comment|regexp/.test(token.type)) continue;
+      depth += c === "{" ? 1 : -1;
+      if (depth > 0) return line + 1;
     }
   }
   return null;
@@ -133,6 +152,7 @@ export class Editor {
       scrollBeyondLastLine: false,
       tabSize: 2,
       autoClosingBrackets: "never",
+      autoClosingQuotes: "never",
       acceptSuggestionOnEnter: "off",
       ariaLabel: "File contents. Press Escape, then Tab, to leave the editor.",
     });
@@ -165,18 +185,19 @@ export class Editor {
   }
 
   /**
-   * Monaco's advanced auto-indent reads `onEnterRules` but not a
-   * `decreaseIndentPattern`, so a closing line (`}` in TypeScript, a closing tag
-   * or `<% } %>` in a view) could stay at the indent Enter gave it. Typing its
-   * last character puts it back at its opener's level, alike in both.
-   */
-  /**
-   * After Enter on a `.tse` line that ends `<% … { %>`, indents the new line one
-   * level past it, whatever Monaco's enter rules made of the embedded tag.
+   * After Enter on a `.tse` line that ends `<% … { %>` or opens an element,
+   * indents the new line one level past it, whatever Monaco's enter rules made
+   * of the embedded tags.
    */
   private indentBlock(model: monaco.editor.ITextModel, lineNumber: number): void {
     const opener = model.getLineContent(lineNumber);
-    if (!/<%.*\{\s*-?%>\s*$/.test(opener) || lineNumber >= model.getLineCount()) return;
+    const opens =
+      /<%.*\{\s*-?%>\s*$/.test(opener) ||
+      new RegExp(
+        `^\\s*<(?!(?:${VOID_ELEMENTS})\\b)([a-z][\\w-]*)\\b(?:<%.*?%>|[^>])*(?<!/)>(?!.*</\\1)\\s*$`,
+        "i",
+      ).test(opener);
+    if (!opens || lineNumber >= model.getLineCount()) return;
     const indent = (line: string) => /^\s*/.exec(line)![0].length;
     const next = model.getLineContent(lineNumber + 1);
     const target = indent(opener) + 2;
@@ -190,6 +211,12 @@ export class Editor {
     ]);
   }
 
+  /**
+   * Monaco's advanced auto-indent reads `onEnterRules` but not a
+   * `decreaseIndentPattern`, so a closing line (`}` in TypeScript, a closing tag
+   * or `<% } %>` in a view) could stay at the indent Enter gave it. Typing its
+   * last character puts it back at its opener's level, alike in both.
+   */
   private outdentClose(model: monaco.editor.ITextModel, lineNumber: number): void {
     const text = model.getLineContent(lineNumber);
     const tse = model.getLanguageId() === "tse";
