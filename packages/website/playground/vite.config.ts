@@ -111,8 +111,8 @@ export default defineConfig(
     plugins: [trailsTypeCheckUrl(), trailsDeclarations(), trailsStarterImages()],
     resolve: {
       alias: {
-        "typescript/unstable/ast": resolve("src/host/model-types/ast.ts"),
-        "typescript/unstable/sync": resolve("src/host/model-types/sync.ts"),
+        "typescript/ast": resolve("src/host/model-types/ast.ts"),
+        "typescript/sync": resolve("src/host/model-types/sync.ts"),
       },
     },
     worker: {

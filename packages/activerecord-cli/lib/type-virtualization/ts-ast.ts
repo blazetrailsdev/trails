@@ -1,8 +1,8 @@
-import * as Ast from "typescript/unstable/ast";
+import * as Ast from "typescript/ast";
 import type ts5 from "typescript-5";
 import { tsApi } from "./ts-api.js";
 
-export type * from "typescript/unstable/ast";
+export type * from "typescript/ast";
 export type SyntaxKind = Ast.SyntaxKind;
 
 /** @noRailsEquivalent PERMANENT */
@@ -45,7 +45,7 @@ export let isVariableStatement = Ast.isVariableStatement;
 export let createScanner = (skipTrivia: boolean): Ast.Scanner => Ast.createScanner(skipTrivia);
 
 interface Parser {
-  createSourceFile(fileName: string, text: string): Ast.SourceFile;
+  createSourceFile(fileName: string, text: string): { sourceFile: Ast.SourceFile } & Disposable;
 }
 
 let parser: Parser | undefined;
@@ -189,13 +189,15 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
         skipTrivia,
       ) as unknown as Ast.Scanner,
     parser: {
-      createSourceFile: (fileName, text) =>
-        typescript.createSourceFile(
+      createSourceFile: (fileName, text) => ({
+        sourceFile: typescript.createSourceFile(
           fileName,
           text,
           typescript.ScriptTarget.Latest,
           true,
         ) as unknown as Ast.SourceFile,
+        [Symbol.dispose]() {},
+      }),
     },
   });
   try {

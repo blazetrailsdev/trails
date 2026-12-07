@@ -54,7 +54,7 @@
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/thor": "workspace:*",
     "@blazetrails/tsc-core": "workspace:*",
-    "typescript": "7.1.0-dev.20260920.1"
+    "typescript": "7.1.1-rc"
   },
   "peerDependencies": {
     "@blazetrails/trails-tsc": "workspace:*"

@@ -3,7 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
-import * as ts from "typescript/unstable/ast";
+import * as ts from "typescript/ast";
 import { tsApi } from "./type-virtualization/ts-api.js";
 
 const AR_PACKAGE = "@blazetrails/activerecord";
@@ -149,7 +149,8 @@ export async function scanModels(modelsDir: string): Promise<ModelEntry[]> {
   const byFile = new Map<string, FileInfo>();
   for (const file of files) {
     const text = File.read(File.join(modelsDir, file));
-    const sf = tsApi().createSourceFile(file, text);
+    using retained = tsApi().createSourceFile(file, text);
+    const sf = retained.sourceFile;
     const classes = new Map<string, ClassNode>();
     for (const stmt of sf.statements) {
       if (!ts.isClassDeclaration(stmt) || !stmt.name) continue;

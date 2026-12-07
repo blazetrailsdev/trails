@@ -1,5 +1,4 @@
-import { API } from "typescript/unstable/sync";
-import { createVirtualFileSystem } from "typescript/unstable/fs";
+import { API } from "typescript/sync";
 
 const AR_REQUIRED_OPTIONS: ReadonlyArray<readonly [string, unknown]> = [
   ["target", "ES2022"],
@@ -53,9 +52,9 @@ export interface TsconfigMergeResult {
 }
 
 function parseJsonc(text: string): unknown {
-  const api = new API({ fs: createVirtualFileSystem({ "/tsconfig.json": text }) });
+  const api = new API();
   try {
-    const { config, error } = api.readConfigFile("/tsconfig.json");
+    const { config, error } = api.parseConfigFileTextToJson("/tsconfig.json", text);
     if (error) {
       throw new SyntaxError(`tsconfig.json parse error: ${error.text}`);
     }

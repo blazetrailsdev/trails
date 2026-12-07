@@ -1,4 +1,4 @@
-import * as ts from "typescript/unstable/ast";
+import * as ts from "typescript/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import { singularize } from "@blazetrails/activesupport";
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
@@ -140,7 +140,8 @@ function visitTables(
 }
 
 export function parseSchemaForModels(source: string, filePath: string): IntrospectedTable[] {
-  const sourceFile = tsApi().createSourceFile(filePath, source);
+  using retained = tsApi().createSourceFile(filePath, source);
+  const { sourceFile } = retained;
   const byTable = new Map<string, ForeignKeyDefinition[]>();
   visitForeignKeys(sourceFile, byTable);
   const tables: IntrospectedTable[] = [];

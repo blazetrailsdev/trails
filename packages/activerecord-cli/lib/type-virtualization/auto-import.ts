@@ -10,7 +10,8 @@ export function resolveAutoImports(
   options: WalkOptions,
   defaultModels: ReadonlySet<string> = new Set(),
 ): string[] {
-  const sf = ts.tsParser().createSourceFile(fileName, originalText);
+  using retained = ts.tsParser().createSourceFile(fileName, originalText);
+  const sf = retained.sourceFile;
   const classes = walk(sf, options);
 
   const neededNames = new Set<string>();
