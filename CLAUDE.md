@@ -703,6 +703,13 @@ Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
   port reads the version at call time). `GeneratedRelationMethods` does not
   generate: a delegated class method answers through the Relation Proxy's
   miss path.
+- **A seated `super` does not see a later include** (RFC 0266 question 3,
+  option C, operator, 2026-12-05). `Integration::Runner#method_missing` /
+  `respond_to_missing?` and `RoutingAssertions#method_missing` reach
+  `ActiveRecord::TestFixtures` through `rbCallSuper`, so `TestFixtures` is
+  included into `ActiveSupport::TestCase` (`test_help`) before
+  `IntegrationTest` loads; a `TestFixtures` include after the integration
+  modules are seated is not seen by their `super`, a permanent limit.
 
 `pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
 the `new Module` expressions, `superMethod(` calls, `extends Module` classes
