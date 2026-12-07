@@ -224,4 +224,74 @@ describe("OpenSSL::X509::Store", () => {
       "/C=US/ST=CA/L=Here/CN=caf\\xC3\\xA9",
     );
   });
+
+  it("round-trips CRL and certificate PEM, also held as bytes", () => {
+    const crl = issueCrl([2], root, rootKey);
+    expect(new X509.CRL(crl.toPem()).revoked[0].serial.toI()).toBe(2n);
+    const bundle = rootKey.toPem() + root.toPem();
+    expect(new X509.Certificate(bundle).subject.toString()).toBe(root.subject.toString());
+    expect(new X509.Certificate(new TextEncoder().encode(root.toPem())).toDer()).toEqual(
+      root.toDer(),
+    );
+  });
+
+  it("accepts a v1 root and a keyCertSign root without basicConstraints", () => {
+    for (const ext of [null, "keyCertSign, cRLSign"]) {
+      const ca = generateCert("/CN=Bare CA", rootKey, 11, null);
+      if (ext === null) ca.version = 0;
+      else ca.addExtension(new X509.ExtensionFactory().createExtension("keyUsage", ext));
+      ca.sign(rootKey, "sha256");
+      const end = generateCert("/CN=End", leafKey, 12, ca);
+      end.sign(rootKey, "sha256");
+      expect(new X509.Store().addCert(ca).verify(end)).toBe(true);
+    }
+  });
+
+  it("rejects a CRL from an issuer without cRLSign", () => {
+    const ca = generateCert("/CN=Sign CA", rootKey, 13, null);
+    ca.addExtension(new X509.ExtensionFactory().createExtension("keyUsage", "keyCertSign"));
+    ca.sign(rootKey, "sha256");
+    const end = generateCert("/CN=End", leafKey, 14, ca);
+    end.sign(rootKey, "sha256");
+    const s = store([ca], [issueCrl([], ca, rootKey)]);
+    expect(s.verify(end)).toBe(false);
+    expect(s.errorString).toBe("key usage does not include CRL signing");
+  });
+
+  it("fails closed on a CA carrying nameConstraints and passes a critical crlDistributionPoints", () => {
+    const ca = generateCert("/CN=NC CA", rootKey, 15, null);
+    ca.addExtension(new X509.ExtensionFactory().createExtension("basicConstraints", "CA:TRUE"));
+    ca.addExtension(new X509.Extension("nameConstraints", new Uint8Array([0x30, 0])));
+    ca.sign(rootKey, "sha256");
+    const end = generateCert("/CN=End", leafKey, 16, ca);
+    end.sign(rootKey, "sha256");
+    const s = new X509.Store().addCert(ca);
+    expect(s.verify(end)).toBe(false);
+    expect(s.error).toBe(X509.V_ERR_UNSUPPORTED_CONSTRAINT_TYPE);
+    const cdp = generateCert("/CN=CDP", leafKey, 18, root);
+    cdp.addExtension(new X509.Extension("crlDistributionPoints", new Uint8Array([0x30, 0]), true));
+    cdp.sign(rootKey, "sha256");
+    expect(new X509.Store().addCert(root).verify(cdp)).toBe(true);
+  });
+
+  it("skips a same-named issuer whose key cannot have made the signature", () => {
+    const ec = OpenSSL.PKey.EC.generate("prime256v1");
+    const ecRoot = generateCert("/DC=org/DC=fake-ca/CN=Fake CA", leafKey, 17, null);
+    ecRoot.publicKey = ec;
+    ecRoot.addExtension(new X509.ExtensionFactory().createExtension("basicConstraints", "CA:TRUE"));
+    ecRoot.sign(ec, "sha256");
+    expect(new X509.Store().addCert(ecRoot).addCert(root).verify(leaf())).toBe(true);
+  });
+
+  it("round-trips a notAfter past 2049", () => {
+    const cert = generateCert("/CN=far", leafKey, 1, root, new Date(Date.UTC(2060, 0, 1)));
+    cert.sign(rootKey, "sha256");
+    expect(new X509.Certificate(cert.toDer()).notAfter!.getUTCFullYear()).toBe(2060);
+  });
+
+  it("raises ExtensionError for an unknown extension name", () => {
+    expect(() => new X509.Extension("noSuchExtension", new Uint8Array([5, 0]))._toDer()).toThrow(
+      X509.ExtensionError,
+    );
+  });
 });

@@ -98,6 +98,8 @@ const X509_VERIFY_RESULTS = {
   V_ERR_INVALID_CA: 24,
   V_ERR_PATH_LENGTH_EXCEEDED: 25,
   V_ERR_KEYUSAGE_NO_CERTSIGN: 32,
+  V_ERR_KEYUSAGE_NO_CRL_SIGN: 35,
+  V_ERR_UNSUPPORTED_CONSTRAINT_TYPE: 49,
   V_ERR_UNHANDLED_CRITICAL_EXTENSION: 34,
   V_ERR_CERT_UNTRUSTED: 27,
   V_ERR_CERT_REJECTED: 28,
@@ -136,6 +138,8 @@ const X509_VERIFY_CERT_ERROR_STRINGS: Record<number, string> = {
   25: "path length constraint exceeded",
   32: "key usage does not include certificate signing",
   34: "unhandled critical extension",
+  35: "key usage does not include CRL signing",
+  49: "unsupported or invalid name constraint syntax",
 };
 
 const HANDLED_CRITICAL_EXTENSIONS = [
@@ -144,6 +148,8 @@ const HANDLED_CRITICAL_EXTENSIONS = [
   "subjectAltName",
   "extendedKeyUsage",
   "crlNumber",
+  "crlDistributionPoints",
+  "certificatePolicies",
 ];
 
 /**
@@ -192,15 +198,9 @@ export class Store {
    * @noRailsEquivalent PERMANENT
    */
   _defaultPaths = false;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _trusted: Certificate[] = [];
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _crls: CRL[] = [];
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:247` */
   flags = 0;
@@ -219,15 +219,18 @@ export class Store {
   async addFile(file: string): Promise<this> {
     const text = new TextDecoder().decode(await getFs().readFile(file));
     this._certs.push(text);
+    let count = 0;
     for (const [pem] of text.matchAll(
       /-----BEGIN (CERTIFICATE|X509 CRL)-----[\s\S]*?-----END \1-----/g,
     )) {
+      count++;
       if (pem.includes("X509 CRL")) {
         this._crls.push(new CRL(pem));
       } else {
         this._trusted.push(new Certificate(pem));
       }
     }
+    if (count === 0) throw new StoreError("X509_LOOKUP_load_file");
     return this;
   }
 
@@ -288,20 +291,11 @@ export class StoreContext {
 
   /** `ossl_x509stctx_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509store.c:576-611`). */
   constructor(
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
+    /** @internal */
     readonly _store: Store,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
+    /** @internal */
     readonly _cert: Certificate | null = null,
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
+    /** @internal */
     readonly _untrusted: Certificate[] | null = null,
   ) {
     this.flags = _store.flags;
@@ -346,8 +340,13 @@ export class StoreContext {
     candidates: Certificate[],
     now: Date,
   ): Certificate | undefined {
+    const ecdsa = _derSigned(x.toDer()).algorithm.startsWith("ecdsa-");
     const issuers = candidates.filter(
-      (c) => !this.chain!.includes(c) && c !== x && _nameEq(c.subject, x.issuer),
+      (c) =>
+        !this.chain!.includes(c) &&
+        c !== x &&
+        _nameEq(c.subject, x.issuer) &&
+        c.publicKey instanceof EC === ecdsa,
     );
     return (
       issuers.find(
@@ -404,14 +403,9 @@ export class StoreContext {
       if (i === 0) continue;
       const bc = byOid("basicConstraints");
       const fields = bc === undefined ? [] : _derSeq(_derRead(bc._value, 0).value);
-      const ca = fields[0]?.tag === 0x01 && fields[0].value[0] !== 0;
-      if (!ca) return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA);
-      const ku = byOid("keyUsage");
-      if (ku !== undefined) {
-        const bits = _derRead(ku._value, 0).value;
-        if (!(bits[1] & (0x80 >> KEY_USAGE_BITS.indexOf("keyCertSign")))) {
-          return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CERTSIGN);
-        }
+      if (!_checkCa(x, fields)) return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA);
+      if (byOid("nameConstraints") !== undefined) {
+        return this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_UNSUPPORTED_CONSTRAINT_TYPE);
       }
       const pathlen = fields.find((f) => f.tag === 0x02);
       if (pathlen !== undefined && plen > Number(_toInt(pathlen.value))) {
@@ -438,6 +432,9 @@ export class StoreContext {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_HAS_EXPIRED);
     }
     const issuer = chain[depth + 1] ?? x;
+    if (_hasKeyUsage(issuer, "cRLSign") === false) {
+      return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_KEYUSAGE_NO_CRL_SIGN);
+    }
     if (!crl.verify(issuer.publicKey!)) {
       return this._verifyCbCert(depth, X509_VERIFY_RESULTS.V_ERR_CRL_SIGNATURE_FAILURE);
     }
@@ -1250,6 +1247,7 @@ const OIDS: Record<string, string> = {
   extendedKeyUsage: "2.5.29.37",
   nameConstraints: "2.5.29.30",
   crlDistributionPoints: "2.5.29.31",
+  certificatePolicies: "2.5.29.32",
 };
 
 /** `DEFAULT_OBJECT_TYPE` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:553`), `V_ASN1_UTF8STRING`. */
@@ -1800,10 +1798,12 @@ function _derToTime(field: { tag: number; value: Uint8Array }): Date {
 
 function _derToName(value: Uint8Array): Name {
   return new Name(
-    _derSeq(value).map((rdn) => {
-      const [oid, entry] = _derSeq(_derSeq(rdn.value)[0].value);
-      return [_derToOid(oid.value), new TextDecoder().decode(entry.value)] as [string, string];
-    }),
+    _derSeq(value)
+      .flatMap((rdn) => _derSeq(rdn.value))
+      .map((attr) => {
+        const [oid, entry] = _derSeq(attr.value);
+        return [_derToOid(oid.value), new TextDecoder().decode(entry.value)] as [string, string];
+      }),
   );
 }
 
@@ -1836,6 +1836,37 @@ function _verifySigned(
     return key.verify(ecdsa[1].toLowerCase(), signature, tbs);
   }
   throw new errorClass(`unsupported signature algorithm: ${algorithm}`);
+}
+
+function _derOrPem(arg: Uint8Array | string, label: string): Uint8Array {
+  const bytes = typeof arg === "string" ? _utf8(arg) : arg;
+  try {
+    _derSigned(bytes);
+    return bytes;
+  } catch {
+    const m = new TextDecoder()
+      .decode(bytes)
+      .match(new RegExp(`-----BEGIN ${label}-----([\\s\\S]*?)-----END ${label}-----`));
+    if (m === null) throw new ArgumentError("no PEM block");
+    return Uint8Array.from(atob(m[1].replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  }
+}
+
+function _hasKeyUsage(x: Certificate, usage: string): boolean | null {
+  const ku = x.extensions.find((e) => e.oid === "keyUsage");
+  if (ku === undefined) return null;
+  const bits = _derRead(ku._value, 0).value;
+  const at = KEY_USAGE_BITS.indexOf(usage);
+  return ((bits[1 + (at >> 3)] ?? 0) & (0x80 >> (at & 7))) !== 0;
+}
+
+function _checkCa(x: Certificate, fields: { tag: number; value: Uint8Array }[]): boolean {
+  const certSign = _hasKeyUsage(x, "keyCertSign");
+  if (certSign === false) return false;
+  if (x.extensions.some((e) => e.oid === "basicConstraints")) {
+    return fields[0]?.tag === 0x01 && fields[0].value[0] !== 0;
+  }
+  return (x.version === 0 && _nameEq(x.subject, x.issuer)) || certSign === true;
 }
 
 function _nameEq(a: Name, b: Name): boolean {
@@ -1998,10 +2029,7 @@ export class ExtensionFactory {
 export class Certificate {
   /** @noRailsEquivalent PERMANENT */
   version = 0;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _serial = 0n;
   /** @noRailsEquivalent PERMANENT */
   subject: Name = new Name();
@@ -2028,7 +2056,7 @@ export class Certificate {
   constructor(der: Uint8Array | string | null = null) {
     if (der === null) return;
     try {
-      this._load(typeof der === "string" ? (_unpem(der)?.der ?? _utf8(der)) : der);
+      this._load(_derOrPem(der, "CERTIFICATE"));
     } catch {
       throw new CertificateError("PEM_read_bio_X509");
     }
@@ -2055,7 +2083,11 @@ export class Certificate {
     this.notBefore = _derToTime(notBefore);
     this.notAfter = _derToTime(notAfter);
     this.subject = _derToName(tbs[offset + 4].value);
-    this.publicKey = pkeyRead(tbs[offset + 5].raw.slice());
+    try {
+      this.publicKey = pkeyRead(tbs[offset + 5].raw.slice());
+    } catch {
+      this.publicKey = null;
+    }
     const extensions = tbs.find((field) => field.tag === 0xa3);
     if (extensions !== undefined) this.extensions = _derToExtensions(extensions.value);
   }
@@ -2109,10 +2141,7 @@ export class Certificate {
  * @noRailsEquivalent PERMANENT
  */
 export class Revoked {
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _serial = 0n;
   /** @noRailsEquivalent PERMANENT */
   time: Date | null = null;
@@ -2176,7 +2205,7 @@ export class CRL {
   constructor(der: Uint8Array | string | null = null) {
     if (der === null) return;
     try {
-      this._load(typeof der === "string" ? (_unpem(der)?.der ?? _utf8(der)) : der);
+      this._load(_derOrPem(der, "X509 CRL"));
     } catch {
       throw new CRLError("PEM_read_bio_X509_CRL");
     }
