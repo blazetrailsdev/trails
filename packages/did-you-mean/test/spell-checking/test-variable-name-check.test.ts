@@ -90,6 +90,16 @@ describe("VariableNameCheckTest", () => {
     expect(getMessage(error)).toMatch("Did you mean?  fromModule");
   });
 
+  // PERMANENT-SKIP: `NameError#local_variables` reads the raising frame's binding (`variable_name_checker.rb:70`); a JS frame exposes no local-variable table, so no error carries one.
+  it.skip("corrections include local variable name", () => {
+    const person = null;
+    const error = captureNameError(() => raiseUndefined("eprson"));
+
+    assertCorrection("person", error.corrections);
+    expect(getMessage(error)).toMatch("Did you mean?  person");
+    void person;
+  });
+
   it("corrections include ruby predefined objects", () => {
     expect(() => raiseUndefined("fals")).toThrow(NameError);
     const falseError = captureNameError(() => raiseUndefined("fals"));
@@ -141,6 +151,14 @@ describe("VariableNameCheckTest", () => {
     expect(getMessage(error)).toMatch("Did you mean?  ciaCodename");
   });
 
+  // BLOCKED: did-you-mean-class-variable-names
+  it.skip("corrections include class variable name", () => {
+    const error = captureNameError(() => raiseUndefined("@@doesnt_exist", user));
+
+    assertCorrection("@@does_exist", error.corrections);
+    expect(getMessage(error)).toMatch("Did you mean?  @@does_exist");
+  });
+
   it("struct name error", () => {
     const value = new (Struct.new("doesExist"))();
     const block = () => {
@@ -159,5 +177,16 @@ describe("VariableNameCheckTest", () => {
     expect(() => raiseUndefined("foo")).toThrow(NameError);
     const error = captureNameError(() => raiseUndefined("foo"));
     expect(error.corrections).toBeEmpty();
+  });
+
+  // PERMANENT-SKIP: the test evals source against the caller's `binding` to define a local and a method of one name; JS has no binding to eval into and no local-variable table to read (`NameError#local_variables`).
+  it.skip("exclude duplicates with same name", () => {
+    const source = `bar = 1
+def bar;end
+zar
+`;
+    const error = captureNameError(() => raiseUndefined("zar", source));
+
+    assertCorrection(["bar"], error.corrections);
   });
 });
