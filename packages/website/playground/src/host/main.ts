@@ -291,7 +291,20 @@ function setStatus(text: string): void {
     text === "Running" ? "ok" : /failed|could not/i.test(text) ? "error" : "busy";
 }
 
+function renderConsoleHint(): void {
+  const model = Object.keys(files)
+    .sort()
+    .map((path) => /^\/app\/models\/([^/]+)\.ts$/.exec(path)?.[1])
+    .find((base) => base && base !== "application-record");
+  const example = model
+    ? `await ${model.replace(/(^|-)(\w)/g, (_, _dash: string, c: string) => c.toUpperCase())}.count()`
+    : "1 + 1";
+  $<HTMLInputElement>("repl-input").placeholder = example;
+  $("hint-example").textContent = example;
+}
+
 function renderTree(): void {
+  renderConsoleHint();
   tree.replaceChildren();
   const deleteFile = $<HTMLButtonElement>("delete-file");
   deleteFile.disabled = Object.keys(files).length === 1;
@@ -734,8 +747,14 @@ replInput.addEventListener("keydown", (e) => {
   replInput.value = history[recalled] ?? "";
 });
 
-const INTERNAL_TABLES = new Set(["ar_internal_metadata", "schema_migrations"]);
+const INTERNAL_TABLES = new Set([
+  "ar_internal_metadata",
+  "schema_migrations",
+  "sqlar",
+  "trails_meta",
+]);
 let table: string | null = null;
+let showSystemTables = false;
 function showDatabase(): void {
   refreshDatabase().catch((e: unknown) => log("error", `The database tab failed: ${String(e)}`));
 }
@@ -755,7 +774,12 @@ async function refreshDatabase(): Promise<void> {
   }
   const list = document.createElement("div");
   list.className = "tables";
-  for (const t of tables) {
+  const system = tables.filter((t) => INTERNAL_TABLES.has(t.name));
+  const shown =
+    showSystemTables || INTERNAL_TABLES.has(table ?? "")
+      ? tables
+      : tables.filter((t) => !INTERNAL_TABLES.has(t.name));
+  for (const t of shown) {
     const pick = document.createElement("button");
     pick.textContent = `${t.name} (${t.count})`;
     pick.setAttribute("aria-pressed", String(t.name === table));
@@ -764,6 +788,19 @@ async function refreshDatabase(): Promise<void> {
       showDatabase();
     };
     list.append(pick);
+  }
+  if (system.length) {
+    const toggle = document.createElement("button");
+    toggle.className = "system-toggle";
+    toggle.textContent = showSystemTables
+      ? "Hide system tables"
+      : `System tables (${system.length})`;
+    toggle.onclick = () => {
+      showSystemTables = !showSystemTables;
+      if (!showSystemTables && INTERNAL_TABLES.has(table ?? "")) table = null;
+      showDatabase();
+    };
+    list.append(toggle);
   }
   const grid = document.createElement("table");
   if (table) {
