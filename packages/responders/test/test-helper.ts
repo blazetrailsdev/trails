@@ -2,8 +2,17 @@ import { Conversion, Naming } from "@blazetrails/activemodel";
 import { Validations } from "../../activemodel/lib/validations.js";
 import { RouteSet } from "@blazetrails/actionpack";
 import { include, extend } from "@blazetrails/ruby-compat";
+import { I18n } from "@blazetrails/activesupport";
+import { File } from "@blazetrails/ruby-compat/file";
 import { Engine } from "@blazetrails/trailties/engine";
 import { Responders } from "../lib/index.js";
+import { en } from "./locales/en.js";
+
+I18n.setEnforceAvailableLocales(true);
+const enPath = File.expandPath("locales/en.js", import.meta.dirname);
+I18n.registerLocaleModule(enPath, { en });
+I18n.loadPath().push(enPath);
+await I18n.reloadBang();
 
 export const Routes = new RouteSet();
 Routes.draw(function () {
