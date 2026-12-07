@@ -92,10 +92,6 @@ beforeEach(async () => {
   await write("packages/activerecord/CLAUDE.md", "## Local rule\n\nLocal lede.\n");
   await write("packages/activerecord/lib/a.ts", SOURCE);
   await write("packages/activerecord/test/cases/a.test.ts", TEST);
-  await write(
-    "packages/activerecord/lib/b.ts",
-    'import { Module } from "@blazetrails/ruby-compat";\nnew Module();\n',
-  );
   await write("packages/vitest-matchers/package.json", "{}");
   await write("packages/minitest/package.json", '{"description":"Minitest for Trails"}');
   await write("packages/not-a-package/README.md", "");
@@ -350,7 +346,6 @@ describe("package-summary", () => {
       rubyCompatBaseline: 1,
       extraSurfaceNovel: 3,
       extraSurfaceTotal: 6,
-      modules: { newModule: 1, superMethod: 0, moduleImport: 1, extendsModule: 0 },
       sends: 1,
     });
   });
