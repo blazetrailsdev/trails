@@ -99,8 +99,9 @@ include, or is left on a `Module` until its own story settles it" — and the
 second clause was doing the work, with 61 `new Module` sites outstanding across
 six packages when the clause was struck. ruby-compat's `Module` is a carrier
 trails invented, not a shape Ruby has; the remedy for an awkward definition
-order is to fix the order. `pnpm parity:modules` holds the line, only-shrink
-with every mark's destination 0, and the mark file is deleted with the class.
+order is to fix the order. `pnpm parity:modules` held the line, only-shrink
+with every mark's destination 0, until the class was deleted (trails#11215);
+the gate and its last mark file were retired with it (trails#11223).
 
 ## Method visibility is compile-time only
 
