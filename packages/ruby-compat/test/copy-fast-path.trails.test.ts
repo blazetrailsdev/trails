@@ -136,7 +136,8 @@ describe("copy protocol over a method_missing Proxy", () => {
     });
     assigned.length = 0;
     const copy = rbObjDup(obj);
-    expect(assigned).toEqual(["a", "b"]);
+    expect(assigned).toEqual([]);
+    expect(Object.getPrototypeOf(copy)).toBe(proto);
     expect([copy.a, copy.b]).toEqual([1, 2]);
   });
 });
