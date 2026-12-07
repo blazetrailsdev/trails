@@ -133,14 +133,16 @@ describe("YAML.load", () => {
     YAML.load(complexKey1);
   });
 
-  // PERMANENT-SKIP: load_spec.rb:7 runs it only under `Psych::VERSION < "4.0.0"`; the port is Psych 4.
-  it.skip("computes the microseconds", () => {
-    YAML.load("2011-03-22t23:32:11.2233+01:00");
-  });
+  describe("with iso8601 timestamp", () => {
+    // PERMANENT-SKIP: load_spec.rb:7 runs it only under `Psych::VERSION < "4.0.0"`; the port is Psych 4.
+    it.skip("computes the microseconds", () => {
+      YAML.load("2011-03-22t23:32:11.2233+01:00");
+    });
 
-  // PERMANENT-SKIP: load_spec.rb:7 runs it only under `Psych::VERSION < "4.0.0"`; the port is Psych 4.
-  it.skip("rounds values smaller than 1 usec to 0 ", () => {
-    YAML.load("2011-03-22t23:32:11.000000342222+01:00");
+    // PERMANENT-SKIP: load_spec.rb:7 runs it only under `Psych::VERSION < "4.0.0"`; the port is Psych 4.
+    it.skip("rounds values smaller than 1 usec to 0 ", () => {
+      YAML.load("2011-03-22t23:32:11.000000342222+01:00");
+    });
   });
 
   // PERMANENT-SKIP: load_spec.rb:7 runs it only under `Psych::VERSION < "4.0.0"`; the port is Psych 4.
