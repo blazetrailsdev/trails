@@ -182,10 +182,7 @@ export class Proxy {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName tr — PERMANENT
-   */
+  /** @internal */
   protected static reconstructHeaderName(name: string): string {
     return this.titleize(name.replace(/^HTTP_/m, "").replaceAll("_", "-"));
   }

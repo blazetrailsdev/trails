@@ -205,7 +205,6 @@ export class Thor {
     return this._map;
   }
 
-  /** @missingRailsName methodOptions — PERMANENT */
   static methodOptions(
     this: ThorClass,
     options: Record<string, unknown> | null = null,
@@ -489,10 +488,7 @@ export class Thor {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName size — PERMANENT
-   */
+  /** @internal */
   static async dispatch(
     this: ThorClass,
     meth: string | null | undefined,

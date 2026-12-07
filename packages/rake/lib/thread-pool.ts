@@ -23,7 +23,6 @@ export class ThreadPool {
     this._maxActiveThreads = Math.max(threadCount, 0);
   }
 
-  /** @missingRailsName objectId — PERMANENT */
   future<T>(...args: unknown[]): RakePromise<T> {
     const block = (rbBlockGivenP(args.at(-1)) ? args.pop() : null) as (
       ...args: unknown[]
@@ -63,10 +62,7 @@ export class ThreadPool {
     };
   }
 
-  /**
-   * @internal
-   * @missingRailsName objectId — PERMANENT
-   */
+  /** @internal */
   private async processQueueItem(): Promise<boolean> {
     if (this._queue.length === 0) return false;
     const promise = this._queue.shift()!;
@@ -86,8 +82,6 @@ export class ThreadPool {
   /**
    * @internal
    * @missingRailsCall count — PERMANENT
-   * @missingRailsName objectId — PERMANENT
-   * @missingRailsName count — PERMANENT
    */
   private startThread(): void {
     if (!(this._threads.size < this._maxActiveThreads)) return;

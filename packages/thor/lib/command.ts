@@ -83,7 +83,6 @@ export class Command extends Struct.new(
     return false;
   }
 
-  /** @missingRailsName caller — PERMANENT */
   async run(instance: Instance, args: unknown[] = []): Promise<unknown> {
     let arity: number | null = null;
 

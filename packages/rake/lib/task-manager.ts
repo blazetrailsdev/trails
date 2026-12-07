@@ -47,7 +47,6 @@ export class TaskManager {
     this._rules.push([pattern, resolvedArgs, deps, orderOnly, block]);
   }
 
-  /** @missingRailsName scope — PERMANENT */
   defineTask(taskClass: typeof Task, ...args: unknown[]): Task {
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as TaskAction) : undefined;
     const resolved = this.resolveArgs(args);
@@ -237,10 +236,7 @@ export class TaskManager {
     return this._scope;
   }
 
-  /**
-   * @inventedArm if — PERMANENT
-   * @missingRailsName scope — PERMANENT
-   */
+  /** @inventedArm if — PERMANENT */
   inNamespace<T>(name: string | null, block: (ns: NameSpace) => T): InNamespaceResult<T> {
     name ??= this.generateName();
     this._scope = new Scope(name, this._scope);

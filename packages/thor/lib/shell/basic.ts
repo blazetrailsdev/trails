@@ -222,10 +222,7 @@ export class Basic {
     return false;
   }
 
-  /**
-   * @internal
-   * @missingRailsName upcase — PERMANENT
-   */
+  /** @internal */
   protected lookupColor(color: unknown): unknown {
     if (!isSymbol(color)) return color;
     return constGet(this.constructor, symbolToS(color).toUpperCase());

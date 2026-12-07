@@ -874,10 +874,7 @@ export class Application {
     await this.loadImports();
   }
 
-  /**
-   * @internal
-   * @missingRailsName tr — PERMANENT
-   */
+  /** @internal */
   private async glob(path: string, block: (name: string) => void): Promise<void> {
     (await FileList.glob(path.replaceAll("\\", "/"))).forEach(block);
   }

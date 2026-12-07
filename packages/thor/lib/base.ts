@@ -309,7 +309,6 @@ export const ClassMethods = {
       (this.fromSuperclass("arguments", []) as Argument[]));
   },
 
-  /** @missingRailsName classOptions — PERMANENT */
   classOptions(
     this: BaseClass,
     options: Record<string, unknown> | null = null,
@@ -384,7 +383,6 @@ export const ClassMethods = {
   },
   tasks: undefined as unknown as BaseClass["commands"],
 
-  /** @missingRailsName constructor — PERMANENT */
   allCommands(this: BaseClass): Record<string, Command> {
     if (!Object.hasOwn(this, "_allCommands")) {
       this._allCommands = this.fromSuperclass("allCommands", Object.create(null)) as Record<
@@ -439,7 +437,6 @@ export const ClassMethods = {
     }
   },
 
-  /** @missingRailsName dup — PERMANENT */
   async start(
     this: BaseClass,
     givenArgs: string[] = rbArgv(),
@@ -566,10 +563,7 @@ export const ClassMethods = {
     );
   },
 
-  /**
-   * @internal
-   * @missingRailsName merge! — PERMANENT
-   */
+  /** @internal */
   buildOption(
     this: BaseClass,
     name: string,
@@ -632,10 +626,7 @@ export const ClassMethods = {
 
   fromSuperclass,
 
-  /**
-   * @internal
-   * @missingRailsName PROGRAMNAME — PERMANENT
-   */
+  /** @internal */
   basename(this: BaseClass): string | null {
     return stringSplit(File.basename(rbProgname()), " ")[0] ?? null;
   },
