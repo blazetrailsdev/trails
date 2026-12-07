@@ -186,4 +186,65 @@ describe("Cluster", () => {
     await cluster.stop();
     await running;
   }, 30000);
+
+  it("stops background threads before the before_restart hooks run", async () => {
+    let ticks = 0;
+    let moved: boolean | null = null;
+    class Watchdog extends Plugin {
+      override start(launcher: Launcher): void {
+        this.inBackground(async () => {
+          for (;;) {
+            await rbFSleep(0.01);
+            ticks += 1;
+          }
+        });
+        launcher.events.beforeRestart(async () => {
+          if (moved != null) return;
+          const snapshot = ticks;
+          await rbFSleep(0.05);
+          moved = ticks !== snapshot;
+        });
+      }
+    }
+    Plugin.create("watchdog", Watchdog);
+    setEnv("PORT", String(await freePort()));
+    const cluster = new Cluster(entry, { workers: 1, plugins: ["watchdog"] });
+    const running = cluster.run();
+    await until(() => ticks > 0);
+
+    await cluster.restart();
+    expect(moved).toBe(false);
+
+    await cluster.stop();
+    await running;
+  }, 30000);
+
+  it("finishes a restart requested from a background thread", async () => {
+    const log: string[] = [];
+    class SelfRestarting extends Plugin {
+      override start(launcher: Launcher): void {
+        if (log.includes("booted")) return;
+        this.inBackground(async () => {
+          await until(() => log.includes("booted"));
+          await launcher.restart();
+        });
+        launcher.events.afterBooted(() => log.push("booted"));
+        launcher.events.beforeRestart(async () => {
+          await rbFSleep(0.05);
+          log.push("restart");
+        });
+      }
+    }
+    Plugin.create("self_restarting", SelfRestarting);
+    setEnv("PORT", String(await freePort()));
+    const cluster = new Cluster(entry, { workers: 1, plugins: ["self_restarting"] });
+    const running = cluster.run();
+    await until(() => log.includes("restart"));
+    await until(() => cluster.workers.length === 1);
+    await cluster.workers[0]!.listening;
+    expect(log).toEqual(["booted", "restart"]);
+
+    await cluster.stop();
+    await running;
+  }, 30000);
 });
