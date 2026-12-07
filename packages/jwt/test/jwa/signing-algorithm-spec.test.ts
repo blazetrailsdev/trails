@@ -19,12 +19,12 @@ const expectedToken =
 
 const customAlgorithm = (before: (klass: { prototype: object }) => void = () => {}) => {
   class Custom {
-    alg: string;
+    _alg: string;
     signature: string;
 
     constructor({ signature = "custom_signature", alg = "custom" }: Options = {}) {
       this.signature = signature;
-      this.alg = alg;
+      this._alg = alg;
     }
 
     sign(..._args: unknown[]): string {

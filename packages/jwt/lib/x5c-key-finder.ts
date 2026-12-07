@@ -13,7 +13,8 @@ export class X5cKeyFinder {
   private _store: Store;
 
   constructor(rootCertificates: Certificate[] | null | undefined, crls: CRL[] | null = null) {
-    if (rootCertificates == null) throw new ArgumentError("Root certificates must be specified");
+    if (rootCertificates == null || (rootCertificates as unknown) === false)
+      throw new ArgumentError("Root certificates must be specified");
 
     this._store = this.buildStore(rootCertificates, crls);
   }

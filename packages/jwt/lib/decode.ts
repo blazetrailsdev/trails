@@ -1,4 +1,5 @@
 import { JWT as JWTSeat } from "./namespaces.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { strCount } from "@blazetrails/ruby-compat/string/tr";
@@ -13,9 +14,9 @@ import { X5cKeyFinder } from "./x5c-key-finder.js";
 type Options = Record<string, unknown>;
 type Keyfinder = (header: Record<string, unknown>, payload?: unknown) => unknown;
 
-const ALGORITHM_KEYS: readonly string[] = Object.freeze(["algorithm", "algorithms"]);
-
 export class Decode {
+  static readonly ALGORITHM_KEYS: readonly string[] = Object.freeze(["algorithm", "algorithms"]);
+
   /** @internal */
   private token: EncodedToken;
   /** @internal */
@@ -108,7 +109,7 @@ export class Decode {
 
   /** @internal */
   private givenAlgorithms(): unknown[] {
-    const algKey = ALGORITHM_KEYS.find((key) => rtest(this._options[key]));
+    const algKey = Decode.ALGORITHM_KEYS.find((key) => rtest(this._options[key]));
     return rbFArray(this._options[algKey as string]);
   }
 
@@ -122,12 +123,18 @@ export class Decode {
     return this.givenAlgorithms().map((alg) => JWA.resolve(alg));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   */
   private findKey(keyfinder: Keyfinder): unknown {
     const key =
       keyfinder.length === 2
         ? keyfinder(this.token.header, this.token.unverifiedPayload)
         : keyfinder(this.token.header);
+    if (typeof (key as PromiseLike<unknown> | null)?.then === "function") {
+      throw new ArgumentError("keyfinder must return the key, not a Promise");
+    }
     if (rtest(key) && rbFArray(key).length !== 0) return key;
 
     throw new SignatureError("No verification key available");

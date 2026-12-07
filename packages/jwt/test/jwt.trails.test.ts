@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { describe, expect, it } from "vitest";
 import { Base64, Ecdsa, EncodedToken, JWT, MalformedTokenError } from "../lib/jwt.js";
 
@@ -46,5 +47,14 @@ describe("JWT.encode ES256", () => {
     expect(() => token.unverifiedPayload).toThrow(
       new MalformedTokenError("Invalid segment encoding"),
     );
+  });
+});
+
+describe("JWT.decode with an async keyfinder", () => {
+  it("raises rather than using the promise as the key", () => {
+    const token = JWT.encode({ pay: "load" }, "secret", "HS256");
+    expect(() =>
+      JWT.decode(token, null, true, { algorithm: "HS256" }, () => Promise.resolve("secret")),
+    ).toThrow(new ArgumentError("keyfinder must return the key, not a Promise"));
   });
 });
