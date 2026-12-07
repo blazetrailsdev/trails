@@ -269,10 +269,14 @@ try {
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  await see("body", "where line #1 raised");
-  await see("body", "Extracted source (around line #1)");
-  await see(".source .line.active", 'throw new Error("raised by the smoke test")');
-  console.log("the error page names the template line and shows its source");
+  if (engine === "chromium") {
+    await see("body", "where line #1 raised");
+    await see("body", "Extracted source (around line #1)");
+    await see(".source .line.active", 'throw new Error("raised by the smoke test")');
+    console.log("the error page names the template line and shows its source");
+  } else {
+    console.log(`${engine} has no V8 stack, so the error page names no template line`);
+  }
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
   await type(index);
