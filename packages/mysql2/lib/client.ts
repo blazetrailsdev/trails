@@ -1079,11 +1079,7 @@ export class Client {
     sql: string,
     opts: QueryOptions,
   ): Promise<Mysql2Result | Mysql2StreamResult | null> {
-    if (
-      this.reconnect === true &&
-      this.connection.connection?._closing !== true &&
-      this.isClosed()
-    ) {
+    if (this.reconnect === true && this.isClosed()) {
       await this.connect(...this.connectArgs);
     }
     if (typeof sql !== "string") {
