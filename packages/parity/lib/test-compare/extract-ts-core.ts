@@ -426,13 +426,6 @@ function countAssertions(
   return count;
 }
 
-/**
- * The terminal matcher of an `expect(...).matcher(...)` chain, or `null` when
- * the call isn't such a chain. `expect(x).not.toBeNull()` yields `not:toBeNull`
- * — the negation is folded into the token so downstream normalization can line
- * it up with Rails' `assert_not_*`/`refute_*` twin. Walks the chain down to its
- * base to confirm it bottoms out at an `expect(...)` call.
- */
 function isChangeFromTo(call: ts.CallExpression): boolean {
   const options = call.arguments[1];
   return (
@@ -445,6 +438,13 @@ function isChangeFromTo(call: ts.CallExpression): boolean {
   );
 }
 
+/**
+ * The terminal matcher of an `expect(...).matcher(...)` chain, or `null` when
+ * the call isn't such a chain. `expect(x).not.toBeNull()` yields `not:toBeNull`
+ * — the negation is folded into the token so downstream normalization can line
+ * it up with Rails' `assert_not_*`/`refute_*` twin. Walks the chain down to its
+ * base to confirm it bottoms out at an `expect(...)` call.
+ */
 function expectChainMatcher(call: ts.CallExpression): string | null {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
   const matcher = call.expression.name.text;
