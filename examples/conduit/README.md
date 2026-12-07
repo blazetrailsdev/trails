@@ -88,10 +88,18 @@ the load script fixes, so req/s does not separate them.
   about 6.2 ms each) against ~430 ms on `f8fb864232`, with the same ~60 mark-compacts. Main holds
   ~230 MB less memory.
 - Locally (one core, `/health`, 150 users, `--trace-gc --trace-gc-nvp`), main promotes about 9 KB per
-  request on every scavenge, and about 25 KB on the feed mix. The holder is a dead, old-space copy of
-  the once-wrapper `BroadcastLogger#dispatch` builds for a block (`broadcast_logger.rb:207-214`): its
-  recorded old-to-new slot keeps the request's young objects alive until the next mark-compact
-  (`request-graph-outlives-a-scavenge-interval`).
+  request on every scavenge, and about 25 KB on the feed mix. The holders are dead old-space objects
+  whose recorded old-to-new slots keep the request's young objects alive until the next mark-compact
+  (`request-graph-outlives-a-scavenge-interval`), found with a Node build that dumps the old-to-new
+  remembered set by host:
+  - the once-wrapper `BroadcastLogger#dispatch` builds for a block (`broadcast_logger.rb:207-214`),
+    which V8 allocates in old space because it is assigned straight to a property;
+  - the obsolete hash table `Map#clear` leaves behind on the long-lived `ExecutionContext` store
+    (`execution_context.rb:43-45`) and on the query cache's `Store` (`query_cache.rb:83-86`);
+  - the `stripThenable` proxy handler, rebuilt per call.
+
+  With the four released, promotion falls from 25 to 11.7 KB per request on the feed mix (9 to 0.2 on
+  `/health`) and heap growth per scavenge from 3.06 to 1.46 MB.
 
 Shares of busy CPU on main (`PASS=cpu`, 250 µs interval), for the sites RFC 0271's stories targeted
 (before: the RFC's 2026-12-02 profile):
