@@ -156,7 +156,7 @@ export class Node {
   }
 
   /** @perf 7us — PERMANENT */
-  _process(work: () => Promise<void>): Promise<void> {
+  private _process(work: () => Promise<void>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       this.threadPool.push(() => work().then(resolve, reject));
     });

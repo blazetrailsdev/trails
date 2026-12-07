@@ -8,7 +8,7 @@ export class Error extends StandardError {
   file: string | null = null;
   line: number | null = null;
 
-  static _handler: ErrorHandler | null = null;
+  private static _handler: ErrorHandler | null = null;
 
   static readonly VERBOSE_HANDLER: ErrorHandler = (error) => {
     STDERR.write(error.toString() + "\n");

@@ -19,7 +19,7 @@ const COMPILER_FILES = [
 
 export const RACC_UNPORTED_FILES: UnportedFile[] = [
   ...COMPILER_FILES.map((file) => ({
-    pattern: `racc/${file}`,
+    pattern: `/${file}`,
     package: "racc",
     reason: `Part of the racc grammar compiler. ${COMPILER}`,
   })),

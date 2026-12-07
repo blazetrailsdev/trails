@@ -430,9 +430,11 @@ export function differingRefPairs(
       }
       continue;
     }
-    const r = refName(rubyArg);
+    const ref = refName(rubyArg);
     const t = refName(tsArg);
-    if (r === undefined || t === undefined || r === t) continue;
+    if (ref === undefined || t === undefined) continue;
+    const r = ref.replace(/^@/, "");
+    if (r === t || (ref !== r && t === `_${r}`)) continue;
     if (RECEIVER_DROPPING_CONVERSIONS.has(r) && IDENTIFIER_STRING.test(t)) continue;
     pairs.push([r, t]);
   }
@@ -573,15 +575,16 @@ export function classifyPair(
  * Is the TS identifier the same name as the Ruby one, spelled by a rule the
  * repo already sanctions: the JS builtin doing the same work
  * ({@link NO_JS_EQUIVALENT}), the ruby-compat export that ports it, the
- * conventions table's spelling, or the `_` ivar spelling? call-args.ts reads
+ * conventions table's spelling? call-args.ts reads
  * these as equal, so they never reach the gate as a `naming` row. The cited
  * one-off pairs, and the classes that keep a real difference (reserved words,
  * encoding tags, implicit `to_s`), stay rows.
  *
  * The check is receiver-blind: it cannot see whether a `flatten` / `dup` /
  * `merge!` receiver is the Array or plain object CLAUDE.md's native tables
- * require, and it reads a bare Ruby name as an ivar because the recorder strips
- * the `@`. Adopted on the operator's request (trails#11208).
+ * require. The `_` ivar spelling is not read here: a bare Ruby name is a method
+ * call or a local, and only call-args.ts, which keeps an ivar's `@`, may pair
+ * `@foo` with `_foo`. Adopted on the operator's request (trails#11208).
  */
 export function isEquivalentSpelling(
   rubyRef: string,
@@ -589,7 +592,7 @@ export function isEquivalentSpelling(
   conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
   const cls = classifyPair(rubyRef, tsRef, undefined, conventions);
-  return cls === "no-js-equivalent" || cls === "conventions-rename" || cls === "ivar-underscore";
+  return cls === "no-js-equivalent" || cls === "conventions-rename";
 }
 
 /**

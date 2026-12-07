@@ -227,10 +227,14 @@ describe("differingRefPairs receiver-dropping conversions", () => {
 });
 
 describe("isEquivalentSpelling", () => {
-  it("reads a JS builtin, a ruby-compat export and the ivar spelling as equal", () => {
+  it("reads a JS builtin and a ruby-compat export as equal", () => {
     expect(isEquivalentSpelling("upcase", "toUpperCase")).toBe(true);
     expect(isEquivalentSpelling("array", "jsFArray")).toBe(true);
-    expect(isEquivalentSpelling("options", "_options")).toBe(true);
+    expect(isEquivalentSpelling("@options", "_options")).toBe(true);
+  });
+
+  it("does not read a non-ivar foo as equal to _foo", () => {
+    expect(isEquivalentSpelling("options", "_options")).toBe(false);
   });
 
   it("keeps cited one-off pairs and the classes with a real difference as rows", () => {

@@ -2,7 +2,7 @@ import { Attr } from "./attr.js";
 import type { XmlElement } from "libxml2-wasm";
 
 export class Attributes {
-  constructor(readonly _xnode: XmlElement | null) {}
+  constructor(private readonly _xnode: XmlElement | null) {}
 
   get length(): number {
     return this._xnode?.attrs.length ?? 0;

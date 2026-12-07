@@ -468,6 +468,7 @@ export class Document extends Node {
     nodeCaches.delete(this);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   [Symbol.dispose](): void {
     this.dispose();
   }
