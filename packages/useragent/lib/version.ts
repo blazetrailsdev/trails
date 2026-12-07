@@ -1,10 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
-import {
-  greaterThanOrEqual,
-  lessThanOrEqual,
-  Comparable,
-} from "@blazetrails/ruby-compat/comparable";
+import { Comparable } from "@blazetrails/ruby-compat/comparable";
 import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 type Sequence = number | string;
@@ -119,9 +115,6 @@ export class Version {
   inspect(): string {
     return `#<${rbObjClassname(this)} ${this.toString()}>`;
   }
-
-  lessThanOrEqual = lessThanOrEqual;
-  greaterThanOrEqual = greaterThanOrEqual;
 }
 
 include(Version, Comparable);

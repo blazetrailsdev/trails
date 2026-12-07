@@ -1,12 +1,6 @@
 import { TimeZone } from "./values/time-zone.js";
 import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
-import {
-  greaterThan,
-  greaterThanOrEqual,
-  lessThan,
-  lessThanOrEqual,
-  Comparable,
-} from "@blazetrails/ruby-compat/comparable";
+import { greaterThan, lessThan, Comparable } from "@blazetrails/ruby-compat/comparable";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { basicObjRespondTo, rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
@@ -659,10 +653,6 @@ export class TimeWithZone {
     return null;
   }
 
-  lessThanOrEqual = lessThanOrEqual;
-
-  greaterThanOrEqual = greaterThanOrEqual;
-
   eql(other: unknown): boolean {
     if (other instanceof TimeWithZone) {
       return this._zoned.epochNanoseconds === other._zoned.epochNanoseconds;
@@ -682,6 +672,10 @@ export class TimeWithZone {
 
   hash(): number {
     return rbHash(this.utc());
+  }
+
+  isBetween(min: unknown, max: unknown): boolean {
+    return this.utc().isBetween(min, max);
   }
 
   isPast(): boolean {

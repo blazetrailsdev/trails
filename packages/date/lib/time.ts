@@ -1,3 +1,5 @@
+import type { Comparable } from "@blazetrails/ruby-compat/comparable";
+import type { Included } from "@blazetrails/ruby-compat/include";
 import { tzdataAbbreviation } from "./tzdata-abbreviations.js";
 import { tzdataIsdst, tzdataOffsetInstant } from "./tzdata-isdst.js";
 import { rbWarning } from "./rb-warning.js";
@@ -552,6 +554,10 @@ export function rbTimeZoneAbbreviation(zone: unknown, time: Time): string {
   return abbr == null ? "" : String(abbr);
 }
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `Time` includes `Comparable` (`vendor/ruby/v3.3.11/time.c:5834`); ruby-compat includes it into `rb_cTime`. */
+export interface Time extends Included<typeof Comparable> {}
+
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Time extends rbCTime {
   #vtmMemo: Vtm | null;
   /** @internal */

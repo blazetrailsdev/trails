@@ -4,13 +4,7 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet, include, type Included } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import {
-  cmp,
-  greaterThanOrEqual,
-  isBetween,
-  lessThanOrEqual,
-  Comparable,
-} from "@blazetrails/ruby-compat/comparable";
+import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import {
   rbCDate,
@@ -4243,12 +4237,6 @@ export class DateInfinity {
     }
     return null;
   }
-
-  lessThanOrEqual = lessThanOrEqual;
-
-  greaterThanOrEqual = greaterThanOrEqual;
-
-  isBetween = isBetween;
 
   coerce(other: unknown): [number, number] {
     if (typeof other === "number" || other instanceof Rational) {
