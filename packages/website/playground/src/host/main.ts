@@ -364,7 +364,6 @@ function open(path: string): void {
   saveHash();
 }
 
-/** Keeps the open app, file and preview path in the URL hash, so a reload or a shared link reopens them. */
 function saveHash(): void {
   const hash = new URLSearchParams({ app: example });
   if (current) hash.set("file", current);
@@ -373,7 +372,6 @@ function saveHash(): void {
   window.history.replaceState(window.history.state, "", `#${hash}`);
 }
 
-/** Opens `path` at `line`: in the editor, or in the read-only view where there is none. */
 function openAt(path: string, line: number): void {
   if (!(path in files)) return;
   open(path);
@@ -609,11 +607,6 @@ installGenerate($<HTMLDialogElement>("generate-dialog"), $("generate"), {
   },
 });
 
-/**
- * The first path a generator's edit to config/routes.ts added: a
- * `resources("posts")` line, or a `get("welcome/index")` line, under the
- * `namespace` lines above it.
- */
 function addedRoute(before: string, after: string | null | undefined): string | null {
   if (!after) return null;
   const had = new Set(before.split("\n"));
@@ -739,11 +732,6 @@ const outsideApp = (url: string | null): url is string =>
   url !== previewPath &&
   !url.startsWith(`${previewPath}/`);
 
-/**
- * A root-relative link or form action in the app (`href="/"`) names a path
- * on this site, not in the app the preview serves under `previewPath`, so it
- * is rewritten as it is followed.
- */
 function keepInApp(doc: Document): void {
   doc.addEventListener(
     "click",
@@ -765,7 +753,6 @@ function keepInApp(doc: Document): void {
   );
 }
 
-/** Makes each `/config/routes.ts:3` source location on the routes page open that line. */
 function linkSources(doc: Document): void {
   for (const cell of doc.querySelectorAll("td")) {
     const match = /^(\/\S+):(\d+)$/.exec(cell.textContent?.trim() ?? "");

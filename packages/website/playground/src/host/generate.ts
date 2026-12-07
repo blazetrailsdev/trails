@@ -20,7 +20,6 @@ function field(label: string, hint: string, input: HTMLInputElement): HTMLLabelE
   return el;
 }
 
-/** Generators that write files a browser app cannot use. */
 const BROWSERLESS = new Set(["benchmark", "devcontainer"]);
 const LAST_KEY = "trails-browser:last-generator";
 
