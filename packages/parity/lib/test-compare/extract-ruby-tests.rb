@@ -682,9 +682,10 @@ class TestExtractor
     return unless name
     line = extract_line(node)
     (@shared_examples[name] || []).each do |t|
+      ancestors = @describe_stack + t[:ancestors]
       @test_cases << t.merge(
-        path: (@describe_stack + [t[:description]]).join(" > "),
-        ancestors: @describe_stack.dup,
+        path: (ancestors + [t[:description]]).join(" > "),
+        ancestors: ancestors,
         file: @current_file,
         line: line,
         shared: true,

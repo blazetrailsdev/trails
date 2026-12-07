@@ -133,14 +133,16 @@ describe("YAML.unsafe_load", () => {
     YAML.unsafeLoad(complexKey1);
   });
 
-  // PERMANENT-SKIP: a timestamp scalar revives as no ruby-compat Time with `usec`.
-  it.skip("computes the microseconds", () => {
-    YAML.unsafeLoad("2011-03-22t23:32:11.2233+01:00");
-  });
+  describe("with iso8601 timestamp", () => {
+    // PERMANENT-SKIP: a timestamp scalar revives as no ruby-compat Time with `usec`.
+    it.skip("computes the microseconds", () => {
+      YAML.unsafeLoad("2011-03-22t23:32:11.2233+01:00");
+    });
 
-  // PERMANENT-SKIP: a timestamp scalar revives as no ruby-compat Time with `usec`.
-  it.skip("rounds values smaller than 1 usec to 0 ", () => {
-    YAML.unsafeLoad("2011-03-22t23:32:11.000000342222+01:00");
+    // PERMANENT-SKIP: a timestamp scalar revives as no ruby-compat Time with `usec`.
+    it.skip("rounds values smaller than 1 usec to 0 ", () => {
+      YAML.unsafeLoad("2011-03-22t23:32:11.000000342222+01:00");
+    });
   });
 
   // PERMANENT-SKIP: ruby-compat does not port OpenStruct.

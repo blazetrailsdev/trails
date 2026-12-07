@@ -20,6 +20,13 @@ describe("OpenSSL::TestASN1", () => {
     encodeDecodeTest(B("0202FF7F"), new ASN1.Integer(-129));
   });
 
+  it("enumerated", () => {
+    encodeDecodeTest(B("0A0100"), new ASN1.Enumerated(0));
+    encodeDecodeTest(B("0A0148"), new ASN1.Enumerated(72));
+    encodeDecodeTest(B("0A020080"), new ASN1.Enumerated(128));
+    encodeDecodeTest(B("0A09010000000000000000"), new ASN1.Enumerated(2n ** 64n));
+  });
+
   it("octet string", () => {
     encodeDecodeTest(B("0400"), new ASN1.OctetString(B("")));
     encodeDecodeTest(B("040161"), new ASN1.OctetString(B("61")));
