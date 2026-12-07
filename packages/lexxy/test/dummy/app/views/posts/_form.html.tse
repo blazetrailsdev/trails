@@ -1,0 +1,53 @@
+<%= await formWith({ model: post, data: { controller: "events-logger file-acceptance unfurl-link",
+  file_acceptance_type_value: controller.params.get("attachment_type"),
+  action: "lexxy:focus->events-logger#log lexxy:blur->events-logger#log lexxy:change->events-logger#log lexxy:insert-link->events-logger#log lexxy:insert-link->unfurl-link#unfurl lexxy:insert-markdown->events-logger#log lexxy:file-accept->file-acceptance#acceptFile lexxy:upload-start->events-logger#log lexxy:upload-progress->events-logger#log lexxy:upload-end->events-logger#log" } }, async (form) => { %>
+  <div class="title">
+    <%= form.textField("title", { placeholder: "Post title", "aria-label": "Post title" }) %>
+  </div>
+
+  <div class="body">
+    <% if (controller.params.get("toolbar_external") != null) { %>
+      <lexxy-toolbar id="external_toolbar">
+        <button class="lexxy-editor__toolbar-button" type="button" name="bold" data-command="bold" title="Bold">bold</button>
+        <details class="lexxy-editor__toolbar-overflow">
+          <summary class="lexxy-editor__toolbar-button" aria-label="Show more toolbar buttons">•••</summary>
+          <div class="lexxy-editor__toolbar-overflow-menu" aria-label="More toolbar buttons"></div>
+        </details>
+      </lexxy-toolbar>
+    <% } %>
+
+    <%= await form.richTextArea("body", { placeholder: "Write something...",
+          autofocus: controller.params.get("autofocus") != null ? "true" : null,
+          attachments: controller.params.get("attachments_disabled") !== "true",
+          markdown: controller.params.get("markdown_disabled") != null ? "false" : null,
+          "single-line": controller.params.get("multi_line_disabled") != null ? "true" : null,
+          "rich-text": controller.params.get("rich_text_disabled") != null ? "false" : null,
+          toolbar: controller.params.get("toolbar_disabled") != null ? "false" : (controller.params.get("toolbar_external") != null ? "external_toolbar" : null),
+          required: true }, async () => { %>
+      <lexxy-prompt trigger="1" empty-results="No results"  name="mention">
+        <%= await render({ partial: "people/prompt_item", collection: await TopLevel.Person.all(), as: "person" }) %>
+      </lexxy-prompt>
+
+      <lexxy-prompt trigger="2" src="<%= peoplePath() %>" name="mention">
+      </lexxy-prompt>
+
+      <lexxy-prompt trigger="3" src="<%= peoplePath() %>" name="mention" remote-filtering insert-editable-text supports-space-in-searches>
+      </lexxy-prompt>
+
+      <lexxy-prompt trigger="person:" src="<%= peoplePath() %>" name="mention" supports-space-in-searches>
+      </lexxy-prompt>
+    <% }) %>
+
+    <% if (controller.params.get("refresh") != null) { %>
+      <%= hiddenFieldTag("refresh", controller.params.get("refresh")) %>
+    <% } %>
+  </div>
+
+  <div class="actions">
+    <button type="reset" class="btn">Reset</button>
+    <%= form.submit() %>
+  </div>
+
+  <div class="events" data-events-logger-target="log">
+  </div>
+<% }) %>

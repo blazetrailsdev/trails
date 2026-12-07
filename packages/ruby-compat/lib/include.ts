@@ -1831,6 +1831,9 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
+  const before = isClassReceiver(klass)
+    ? undefined
+    : Object.getOwnPropertyDescriptors((klass as AnyClass).prototype);
   const seated: PropertyDescriptorMap = {};
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
@@ -1846,6 +1849,40 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   Object.defineProperties(klass.prototype, seated);
+  if (before) _prependIntoIncluders(klass, before);
+}
+
+/**
+ * The subclass walk of `rb_prepend_module`
+ * (vendor/ruby/v3.3.11/class.c:1443-1470): a module just prepended into the
+ * reopenable module `mod` reaches every includer of `mod`. Each member `mod`
+ * now answers differently from `before` is written onto an includer still
+ * holding `mod`'s earlier copy, or answering nothing, with its `super` seated
+ * on the copy it replaces. A member the includer defines itself outranks
+ * both, as the iclass sits below the class.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _prependIntoIncluders(mod: AnyClass, before: PropertyDescriptorMap): void {
+  const table = mod.prototype;
+  const changed = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
+    ([name, desc]) =>
+      name !== "constructor" &&
+      typeof desc.value === "function" &&
+      before[name]?.value !== desc.value,
+  );
+  if (changed.length === 0) return;
+  for (const proto of _reopenableIncluders(mod)) {
+    const seats: PropertyDescriptorMap = {};
+    for (const [name, desc] of changed) {
+      const own = Object.getOwnPropertyDescriptor(proto, name);
+      if (own !== undefined && own.value !== before[name]?.value) continue;
+      rbSeatSuper(proto, name, desc.value, seats);
+      Object.defineProperty(proto, name, { ...desc, enumerable: false });
+    }
+    Object.defineProperties(proto, seats);
+  }
 }
 
 /**
