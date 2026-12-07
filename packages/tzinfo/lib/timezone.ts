@@ -601,6 +601,11 @@ export class Timezone {
     return rbHash(this.identifier);
   }
 
+  matchOperator(regexp: RegExp): number | null {
+    const index = this.identifier.search(regexp);
+    return index === -1 ? null : index;
+  }
+
   isDst(time: Time | DateTime | Timestamp = Time.now()): boolean {
     return this.periodFor(time).isDst();
   }
