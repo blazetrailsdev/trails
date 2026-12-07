@@ -641,6 +641,18 @@
         "rake@v13.3.0"
       ]
     },
+    "@blazetrails/responders": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "responders@v3.2.1"
+      ]
+    },
     "@blazetrails/rqrcode": {
       "license": "MIT",
       "dependencies": [

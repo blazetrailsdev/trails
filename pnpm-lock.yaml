@@ -1952,6 +1952,25 @@ importers:
         specifier: 25.3.5
         version: 25.3.5
 
+  packages/responders:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+    devDependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+
   packages/rqrcode:
     dependencies:
       '@blazetrails/activesupport':
@@ -2877,6 +2896,9 @@ importers:
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake
+      '@blazetrails/responders':
+        specifier: workspace:*
+        version: link:../../packages/responders
       '@blazetrails/rqrcode':
         specifier: workspace:*
         version: link:../../packages/rqrcode

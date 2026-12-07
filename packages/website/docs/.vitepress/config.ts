@@ -245,6 +245,7 @@ export default defineConfig({
             { text: "rack-test", link: "/api/@blazetrails/rack-test/README" },
             { text: "rackup", link: "/api/@blazetrails/rackup/README" },
             { text: "rake", link: "/api/@blazetrails/rake/README" },
+            { text: "responders", link: "/api/@blazetrails/responders/README" },
             { text: "rqrcode", link: "/api/@blazetrails/rqrcode/README" },
             { text: "rqrcode-core", link: "/api/@blazetrails/rqrcode-core/README" },
             { text: "ruby-compat", link: "/api/@blazetrails/ruby-compat/README" },
