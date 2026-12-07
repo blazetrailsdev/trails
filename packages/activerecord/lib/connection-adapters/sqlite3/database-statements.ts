@@ -210,7 +210,7 @@ export async function performQuery(
       stmt = await rawConnection.prepare(sql);
       await this._statements.set(sql, stmt);
     }
-    /** @perf 12% — PERMANENT */
+    /** @perf 5% — PERMANENT */
     const reset = stmt.resetBang();
     if (reset instanceof Promise) await reset;
     const bound = stmt.bindParams(typeCastedBinds);

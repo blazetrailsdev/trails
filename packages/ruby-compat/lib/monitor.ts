@@ -186,7 +186,7 @@ export function monSynchronize<T>(this: object, block: () => T | Promise<T>): T 
   return _monRunHeld(data, owner, block);
 }
 
-/** @perf 9% — PERMANENT */
+/** @perf 4% — PERMANENT */
 function _monRunHeld<T>(data: MonData, owner: symbol, block: () => T | Promise<T>): T | Promise<T> {
   let result: T | Promise<T>;
   try {
