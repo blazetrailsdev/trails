@@ -1035,7 +1035,7 @@
     }
   },
   "jwt": {
-    "rows": 65,
+    "rows": 67,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
