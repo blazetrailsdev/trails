@@ -1,4 +1,7 @@
 import {
+  chainLineMappings,
+  decodeLineMappings,
+  templateStack,
   transpileTse,
   tseHandlerScope,
   virtualizeHandler,
@@ -54,17 +57,36 @@ function tseScope(template: Template): TseScope {
   };
 }
 
+type StandIn = (...args: unknown[]) => unknown;
+
 function compile(template: Template, source: string): { default: never } {
-  const { ts } =
+  const { ts, mappings } =
     template.handler instanceof TSE
       ? virtualizeTseWithDeltas(tseSource(template.handler, source), tseScope(template))
       : virtualizeHandler(template.handler.call(template, source), source);
-  const { outputText } = transpileTse(ts);
-  const exports: { default?: never } = {};
+  const { outputText, sourceMapText } = transpileTse(ts);
+  const chained = chainLineMappings(
+    decodeLineMappings((JSON.parse(sourceMapText) as { mappings: string }).mappings),
+    mappings,
+  );
+  const url = `${template.identifier}?${++compiled}`;
+  const exports: { default?: StandIn } = {};
   new Function(
     "exports",
     "require",
-    `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${template.identifier}?${++compiled}`,
+    `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${url}`,
   )(exports, (id: string) => MODULES[id]);
-  return { default: exports.default! };
+  const render = exports.default!;
+  return {
+    default: async function (this: unknown, ...args: unknown[]) {
+      try {
+        return await render.apply(this, args);
+      } catch (error) {
+        if (error instanceof Error && error.stack) {
+          error.stack = templateStack(error.stack, url, chained, template.identifier);
+        }
+        throw error;
+      }
+    } as never,
+  };
 }

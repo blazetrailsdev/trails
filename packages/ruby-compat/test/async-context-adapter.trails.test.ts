@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { asyncContextAdapterConfig, getAsyncContext } from "../lib/async-context-adapter.js";
+import { Monitor, MonitorConditionVariable, newCond } from "../lib/monitor.js";
+import { Mutex } from "../lib/mutex.js";
+import { Queue, SizedQueue } from "../lib/queue.js";
 import { Thread } from "../lib/thread.js";
 import { ThreadPoolExecutor } from "../lib/thread-pool-executor.js";
 
@@ -211,6 +214,99 @@ describe("fallback AsyncContextAdapter", () => {
         }),
       );
       expect(seen).toEqual(["a:a", "a:a", "b:b", "b:b", "request"]);
+    });
+
+    it("a turn pops from a queue that a queued child turn pushes to", async () => {
+      const adapter = getAsyncContext();
+      const queue = new Queue<string>();
+      const result = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() => adapter.turn!(seat, async () => queue.push("task")));
+        return await queue.pop();
+      });
+      expect(result).toBe("task");
+    });
+
+    it("a turn locks a mutex that a queued child turn has its holder release", async () => {
+      const adapter = getAsyncContext();
+      const mutex = new Mutex();
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const holder = new Thread(() => mutex.synchronize(() => released));
+      await tick();
+      await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() => adapter.turn!(seat, async () => release()));
+        await mutex.lock();
+        mutex.unlock();
+      });
+      await holder.join();
+    });
+
+    it("a turn synchronizes on a mutex that a queued child turn has its holder release", async () => {
+      const adapter = getAsyncContext();
+      const mutex = new Mutex();
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const holder = new Thread(() => mutex.synchronize(() => released));
+      await tick();
+      const result = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() => adapter.turn!(seat, async () => release()));
+        return await mutex.synchronize(() => "locked");
+      });
+      expect(result).toBe("locked");
+      await holder.join();
+    });
+
+    it("a turn pushes to a full sized queue that a queued child turn pops from", async () => {
+      const adapter = getAsyncContext();
+      const queue = new SizedQueue<string>(1);
+      await queue.push("first");
+      const popped = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        let value: unknown;
+        new Thread(() => adapter.turn!(seat, async () => (value = await queue.pop())));
+        await queue.push("second");
+        return value;
+      });
+      expect(popped).toBe("first");
+    });
+
+    it("a turn enters a monitor that a queued child turn has its holder exit", async () => {
+      const adapter = getAsyncContext();
+      const monitor = new Monitor();
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const holder = new Thread(() => monitor.synchronize(() => released));
+      await tick();
+      const result = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() => adapter.turn!(seat, async () => release()));
+        return await monitor.synchronize(() => "entered");
+      });
+      expect(result).toBe("entered");
+      await holder.join();
+    });
+
+    it("a turn waits on a monitor condition that a queued child turn signals", async () => {
+      const adapter = getAsyncContext();
+      const monitor = new Monitor();
+      const cond: MonitorConditionVariable = newCond.call(monitor);
+      let ready = false;
+      await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        new Thread(() =>
+          adapter.turn!(seat, () =>
+            monitor.synchronize(() => {
+              ready = true;
+              cond.broadcast();
+            }),
+          ),
+        );
+        await monitor.synchronize(() => cond.waitWhile(() => !ready));
+      });
+      expect(ready).toBe(true);
     });
 
     it("Thread#value inside a turn raises what the thread died of", async () => {

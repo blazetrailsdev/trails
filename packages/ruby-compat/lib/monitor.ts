@@ -71,7 +71,7 @@ function acquire(
     data.entries.push(...entries);
     return;
   }
-  return new Promise<void>((resolve) => {
+  const granted = new Promise<void>((resolve) => {
     data.waiters.push({
       parent,
       grant: () => {
@@ -80,6 +80,8 @@ function acquire(
       },
     });
   });
+  const adapter = getAsyncContext();
+  return Promise.resolve(adapter.blocking ? adapter.blocking(granted) : granted);
 }
 
 function release(data: MonData, owner: Owner): MonEntry {
@@ -278,7 +280,7 @@ export class MonitorConditionVariable {
     const held = data.entries.splice(index);
     wakeWaiter(data);
     try {
-      await new Promise<void>((resolve) => {
+      const signaled = new Promise<void>((resolve) => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const wake = () => {
           clearTimeout(timer);
@@ -293,6 +295,8 @@ export class MonitorConditionVariable {
           }, timeout * 1000);
         }
       });
+      const adapter = getAsyncContext();
+      await (adapter.blocking ? adapter.blocking(signaled) : signaled);
     } finally {
       await acquire(data, parent, ...held);
       wakeWaiter(data);
