@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Document } from "../../lib/html5/document.js";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document as XmlDocument } from "../../lib/xml/document.js";
 import type { NodeSet } from "../../lib/xml/node-set.js";
 import type { Attr } from "../../lib/xml/attr.js";
 import type { Namespace } from "../../lib/xml/namespace.js";

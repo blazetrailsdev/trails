@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { Builder } from "../../lib/xml/builder.js";
-import { XmlNode } from "../../lib/xml/node.js";
+import { Node } from "../../lib/xml/node.js";
 
-const AS_XML = XmlNode.SaveOptions.AS_XML;
+const AS_XML = Node.SaveOptions.AS_XML;
 
 describe("serializing namespaces", () => {
   // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms

@@ -1,8 +1,8 @@
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { Nokogiri, XML } from "../namespaces.js";
-import { XmlNode } from "./node.js";
+import { Node } from "./node.js";
 
-export class AttributeDecl extends XmlNode {
+export class AttributeDecl extends Node {
   get default(): string | null {
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;

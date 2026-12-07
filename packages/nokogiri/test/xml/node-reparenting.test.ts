@@ -1,26 +1,26 @@
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { XmlDocument } from "../../lib/xml/document.js";
-import type { XmlNode } from "../../lib/xml/node.js";
+import { Document } from "../../lib/xml/document.js";
+import type { Node } from "../../lib/xml/node.js";
 
 describe("Nokogiri::XML::TestNodeReparenting", () => {
   describe("standard node reparenting behavior", () => {
     const source = "<root><a1>First node</a1><a2>Second node</a2><a3>Third <bx />node</a3></root>";
-    let doc: XmlDocument;
-    let doc2: XmlDocument;
+    let doc: Document;
+    let doc2: Document;
     const fragmentString = "<b1>foo</b1><b2>bar</b2>";
 
     beforeEach(() => {
-      doc = XmlDocument.parse(source);
-      doc2 = XmlDocument.parse(source);
+      doc = Document.parse(source);
+      doc2 = Document.parse(source);
     });
 
     describe("#children=", () => {
       describe("passed a Node", () => {
         for (const which of ["current", "another"] as const) {
           describe(`passed a Node in the ${which} document`, () => {
-            let otherDoc: XmlDocument;
-            let otherNode: XmlNode;
+            let otherDoc: Document;
+            let otherNode: Node;
 
             beforeEach(() => {
               otherDoc = which === "current" ? doc : doc2;

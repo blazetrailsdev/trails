@@ -7,8 +7,8 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { XML } from "../namespaces.js";
 import { ClassResolver } from "../class-resolver.js";
 
-import { XmlDocument } from "./document.js";
-import { XmlNode } from "./node.js";
+import { Document } from "./document.js";
+import { Node } from "./node.js";
 import type { NodeSet } from "./node-set.js";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a block takes whatever its caller yields.
@@ -20,19 +20,19 @@ export class Builder {
 
   static readonly DEFAULT_DOCUMENT_OPTIONS = { namespaceInheritance: true };
 
-  doc: XmlDocument;
-  parent: XmlNode;
+  doc: Document;
+  parent: Node;
   context: unknown;
   arity: number | null;
   private nsPrefix: string | null;
 
-  static with(root: XmlNode, block?: Block): Builder {
+  static with(root: Node, block?: Block): Builder {
     return new this({}, root, block);
   }
 
   constructor(
     options: Record<string, unknown> | Block = {},
-    root: XmlNode | Block | null = null,
+    root: Node | Block | null = null,
     block?: Block,
   ) {
     if (typeof options === "function") {
@@ -45,10 +45,10 @@ export class Builder {
     }
 
     if (root) {
-      this.doc = root.document as XmlDocument;
+      this.doc = root.document as Document;
       this.parent = root;
     } else {
-      this.parent = this.doc = new (this.relatedClass("Document") as typeof XmlDocument)();
+      this.parent = this.doc = new (this.relatedClass("Document") as typeof Document)();
     }
 
     this.context = null;
@@ -89,7 +89,7 @@ export class Builder {
     return this;
   }
 
-  toXml(...args: Parameters<XmlDocument["toXml"]>): string {
+  toXml(...args: Parameters<Document["toXml"]>): string {
     return this.doc.toXml(...args);
   }
 
@@ -115,10 +115,10 @@ export class Builder {
   }
 
   /** @internal */
-  private bindNs(node: XmlNode): void {
+  private bindNs(node: Node): void {
     if (this.nsPrefix === null) return;
 
-    const ancestors = [node, this.parent, ...this.parent.ancestors().toA()] as (XmlNode | null)[];
+    const ancestors = [node, this.parent, ...this.parent.ancestors().toA()] as (Node | null)[];
     for (const ancestor of ancestors) {
       if (ancestor == null || ancestor.equals(this.doc)) break;
 
@@ -136,8 +136,8 @@ export class Builder {
   }
 
   /** @internal */
-  private insert(node: XmlNode, block?: Block): NodeBuilder {
-    node = this.parent.addChild(node) as XmlNode;
+  private insert(node: Node, block?: Block): NodeBuilder {
+    node = this.parent.addChild(node) as Node;
     if (block) {
       const oldParent = this.parent;
       try {
@@ -167,10 +167,10 @@ methodMissingPrototype(Builder, { delegate: (receiver) => receiver.context });
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see Builder above.
 export class NodeBuilder {
-  private node: XmlNode;
+  private node: Node;
   private docBuilder: Builder;
 
-  constructor(node: XmlNode, docBuilder: Builder) {
+  constructor(node: Node, docBuilder: Builder) {
     this.node = node;
     this.docBuilder = docBuilder;
   }

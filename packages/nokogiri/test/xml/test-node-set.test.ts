@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { XmlDocument } from "../../lib/xml/document.js";
+import { Document } from "../../lib/xml/document.js";
 import { NodeSet } from "../../lib/xml/node-set.js";
 
 const STAFF = `<?xml version="1.0"?><staff>${[1, 2, 3, 4, 5]
@@ -12,7 +12,7 @@ const STAFF = `<?xml version="1.0"?><staff>${[1, 2, 3, 4, 5]
 describe("TestNodeSet", () => {
   describe("Nokogiri::XML::NodeSet", () => {
     const setup = () => {
-      const xml = XmlDocument.parse(STAFF);
+      const xml = Document.parse(STAFF);
       return { xml, list: xml.css("employee") };
     };
 
@@ -53,7 +53,7 @@ describe("TestNodeSet", () => {
     }
 
     it("#attr on XML gets attribute from first node", () => {
-      const doc = XmlDocument.parse("<root><child name='ruby' /><child name='python' /></root>");
+      const doc = Document.parse("<root><child name='ruby' /><child name='python' /></root>");
       const children = doc.css("child");
 
       expect(children.attr("name")).not.toBeNull();
@@ -67,7 +67,7 @@ describe("TestNodeSet", () => {
     });
 
     it("#attribute with no args on empty set", () => {
-      const set = new NodeSet(new XmlDocument());
+      const set = new NodeSet(new Document());
       expect(set.attribute("foo")).toBeNull();
     });
 

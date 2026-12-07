@@ -1,15 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Builder } from "../../lib/xml/builder.js";
-import { XmlDocument } from "../../lib/xml/document.js";
-import type { XmlNode } from "../../lib/xml/node.js";
+import { Document } from "../../lib/xml/document.js";
+import type { Node } from "../../lib/xml/node.js";
 
 describe("Nokogiri::XML::TestBuilder", () => {
   it("attribute sensitivity", () => {
     const xml = new Builder((x: Builder) => {
       x.tag("hello", { abcDef: "world" });
     }).toXml();
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.root!.get("abcDef")).toBe("world");
   });
 
@@ -43,7 +43,7 @@ describe("Nokogiri::XML::TestBuilder", () => {
     const xml = new Builder((x: Builder) => {
       x.condition("value < 1", { attr: "value < 1" });
     }).toXml();
-    const doc = XmlDocument.parse(xml);
+    const doc = Document.parse(xml);
     expect(doc.root!.get("attr")).toBe("value < 1");
     expect(doc.root!.content).toBe("value < 1");
   });
@@ -186,6 +186,6 @@ describe("Nokogiri::XML::TestBuilder", () => {
         this.comment("this is a comment");
       });
     });
-    expect((builder.doc.root!.children.first() as XmlNode).isComment()).toBe(true);
+    expect((builder.doc.root!.children.first() as Node).isComment()).toBe(true);
   });
 });

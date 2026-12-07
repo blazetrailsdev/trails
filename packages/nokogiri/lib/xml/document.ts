@@ -20,7 +20,7 @@ import type { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
 import {
-  XmlNode,
+  Node,
   nodeCaches,
   nokoXmlDocumentPinNode,
   nokoXmlNamespaceWrap,
@@ -36,16 +36,16 @@ import { type Readable, readSource } from "../readable.js";
 import { SyntaxError } from "./syntax-error.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
 
-export class XmlDocument extends XmlNode {
+export class Document extends Node {
   declare css: (...args: unknown[]) => NodeSet;
-  declare atCss: (...args: unknown[]) => XmlNode | null;
+  declare atCss: (...args: unknown[]) => Node | null;
   declare xpath: (...args: unknown[]) => NodeSet;
-  declare atXpath: (...args: unknown[]) => XmlNode | null;
+  declare atXpath: (...args: unknown[]) => Node | null;
 
   static readonly NCNAME_START_CHAR = "A-Za-z_";
-  static readonly NCNAME_CHAR = XmlDocument.NCNAME_START_CHAR + "\\-\\.0-9";
+  static readonly NCNAME_CHAR = Document.NCNAME_START_CHAR + "\\-\\.0-9";
   static readonly NCNAME_RE = new RegExp(
-    `^xmlns(?::([${XmlDocument.NCNAME_START_CHAR}][${XmlDocument.NCNAME_CHAR}]*))?$`,
+    `^xmlns(?::([${Document.NCNAME_START_CHAR}][${Document.NCNAME_CHAR}]*))?$`,
   );
 
   static readonly IMPLIED_XPATH_CONTEXTS = ["//"] as const;
@@ -54,7 +54,7 @@ export class XmlDocument extends XmlNode {
   static [Symbol.hasInstance](other: unknown): boolean {
     return (
       Function.prototype[Symbol.hasInstance].call(this, other) ||
-      (this === XmlDocument && other instanceof HTML5.Document)
+      (this === Document && other instanceof HTML5.Document)
     );
   }
 
@@ -87,7 +87,7 @@ export class XmlDocument extends XmlNode {
     encoding: string | null = null,
     options: ParseOptions | number = ParseOptions.DEFAULT_XML,
     block?: (options: ParseOptions) => void,
-  ): XmlDocument {
+  ): Document {
     if (url !== null && typeof url === "object") {
       ({ url = null, encoding = encoding, options = options } = url);
     }
@@ -98,7 +98,7 @@ export class XmlDocument extends XmlNode {
       ? (stringOrIo as unknown as { path(): string | null }).path()
       : null;
 
-    if (XmlDocument.isEmptyDoc(stringOrIo)) {
+    if (Document.isEmptyDoc(stringOrIo)) {
       if (options.isStrict()) {
         throw new SyntaxError("Empty document");
       } else {
@@ -108,7 +108,7 @@ export class XmlDocument extends XmlNode {
       }
     }
 
-    let doc: XmlDocument;
+    let doc: Document;
     if (typeof stringOrIo === "object" && stringOrIo !== null && "read" in stringOrIo) {
       if (stringOrIo instanceof Pathname) {
         const file = stringOrIo.expandPath().open();
@@ -146,7 +146,7 @@ export class XmlDocument extends XmlNode {
     url: string | null,
     encoding: string | null,
     options: number,
-  ): XmlDocument {
+  ): Document {
     return this.readMemory(readSource(io), url, encoding, options);
   }
 
@@ -155,7 +155,7 @@ export class XmlDocument extends XmlNode {
     url: string | null,
     encoding: string | null,
     options: number,
-  ): XmlDocument {
+  ): Document {
     const libxml = Nokogiri.LibXml2!;
     const ctxt = libxml.xmlNewParserCtxt();
     const errIndex = libxml.error.storage.allocate([]);
@@ -217,7 +217,7 @@ export class XmlDocument extends XmlNode {
     }
   }
 
-  get root(): XmlNode | null {
+  get root(): Node | null {
     if (this._doc === null) return null;
     const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
@@ -225,13 +225,13 @@ export class XmlDocument extends XmlNode {
   }
 
   /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
-  set root(rbNewRoot: XmlNode | null) {
+  set root(rbNewRoot: Node | null) {
     const libxml = Nokogiri.LibXml2!;
     const cDocument = this.pointerId;
     let cNewRoot = 0;
 
     if (rbNewRoot != null) {
-      if (!(rbNewRoot instanceof XmlNode)) {
+      if (!(rbNewRoot instanceof Node)) {
         throw new ArgumentError(
           `expected Nokogiri::XML::Node but received ${rbObjClassname(rbNewRoot)}`,
         );
@@ -239,7 +239,7 @@ export class XmlDocument extends XmlNode {
 
       cNewRoot = rbNewRoot.pointerId;
 
-      if (libxml.XmlTreeCommonStruct.type(cNewRoot) !== XmlNode.ELEMENT_NODE) {
+      if (libxml.XmlTreeCommonStruct.type(cNewRoot) !== Node.ELEMENT_NODE) {
         throw new TypeError("root must be a Nokogiri::XML::Element");
       }
     }
@@ -325,10 +325,10 @@ export class XmlDocument extends XmlNode {
 
   createElement(
     name: string,
-    ...contentsOrAttrs: (string | Record<string, unknown> | ((node: XmlNode) => void))[]
-  ): XmlNode {
+    ...contentsOrAttrs: (string | Record<string, unknown> | ((node: Node) => void))[]
+  ): Node {
     const block = rbBlockGivenP(contentsOrAttrs.at(-1))
-      ? (contentsOrAttrs.pop() as (node: XmlNode) => void)
+      ? (contentsOrAttrs.pop() as (node: Node) => void)
       : undefined;
     const libxml = Nokogiri.LibXml2!;
     const elm = new Element(libxml.createNode(libxml.xmlNewDocNode(this.pointerId, 0, name)), this);
@@ -337,7 +337,7 @@ export class XmlDocument extends XmlNode {
       if (arg !== null && typeof arg === "object") {
         for (const [k, v] of Object.entries(arg)) {
           const key = String(k);
-          const match = XmlDocument.NCNAME_RE.exec(key);
+          const match = Document.NCNAME_RE.exec(key);
           if (match) {
             const nsName = match[1] ?? null;
             elm.addNamespaceDefinition(nsName, v as string);
@@ -356,7 +356,7 @@ export class XmlDocument extends XmlNode {
     return elm;
   }
 
-  createTextNode(string: unknown, block?: (node: XmlNode) => void): XmlNode {
+  createTextNode(string: unknown, block?: (node: Node) => void): Node {
     const libxml = Nokogiri.LibXml2!;
     const node = new Text(
       libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))),
@@ -366,7 +366,7 @@ export class XmlDocument extends XmlNode {
     return node;
   }
 
-  createCdata(string: unknown, block?: (node: XmlNode) => void): XmlNode {
+  createCdata(string: unknown, block?: (node: Node) => void): Node {
     const libxml = Nokogiri.LibXml2!;
     const node = new CDATA(
       libxml.createNode(libxml.xmlNewCDataBlock(this.pointerId, String(string))),
@@ -376,7 +376,7 @@ export class XmlDocument extends XmlNode {
     return node;
   }
 
-  createComment(string: unknown, block?: (node: XmlNode) => void): XmlNode {
+  createComment(string: unknown, block?: (node: Node) => void): Node {
     const libxml = Nokogiri.LibXml2!;
     const node = new Comment(
       libxml.createNode(libxml.xmlNewDocComment(this.pointerId, String(string))),
@@ -410,7 +410,7 @@ export class XmlDocument extends XmlNode {
     if (this._decorators == null) return;
 
     for (const [klass, list] of this._decorators) {
-      if (!(node instanceof (klass as typeof XmlNode))) continue;
+      if (!(node instanceof (klass as typeof Node))) continue;
 
       for (const mod of list) {
         for (const [name, value] of Object.entries(mod)) {
@@ -420,13 +420,13 @@ export class XmlDocument extends XmlNode {
     }
   }
 
-  override addChild(nodeOrTags: unknown): XmlNode | NodeSet {
+  override addChild(nodeOrTags: unknown): Node | NodeSet {
     const root = this.root;
     if (
       root &&
       root.name !== "nokogiri_text_wrapper" &&
       !(
-        nodeOrTags instanceof XmlNode &&
+        nodeOrTags instanceof Node &&
         (nodeOrTags.isComment() || nodeOrTags.isProcessingInstruction())
       )
     ) {
@@ -474,7 +474,7 @@ export class XmlDocument extends XmlNode {
 }
 
 rbModUndefMethod(
-  XmlDocument,
+  Document,
   "parent",
   "namespace",
   "addNamespaceDefinition",
@@ -482,10 +482,10 @@ rbModUndefMethod(
   "namespaceDefinitions",
 );
 
-include(XmlDocument, Searchable);
-XML.Document = XmlDocument;
+include(Document, Searchable);
+XML.Document = Document;
 
-type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
+type C14nBlock = (node: Node | Namespace, parent: Node | null) => unknown;
 
 /**
  * @internal
@@ -495,12 +495,12 @@ type C14nBlock = (node: XmlNode | Namespace, parent: XmlNode | null) => unknown;
 function deallocNodeI2(key: number, node: number, doc: number): void {
   const libxml = Nokogiri.LibXml2!;
   switch (libxml.XmlTreeCommonStruct.type(node)) {
-    case XmlNode.ATTRIBUTE_NODE:
+    case Node.ATTRIBUTE_NODE:
       libxml.xmlFreeNode(node);
       break;
-    case XmlNode.NAMESPACE_DECL:
+    case Node.NAMESPACE_DECL:
       break;
-    case XmlNode.DTD_NODE:
+    case Node.DTD_NODE:
       libxml.xmlFreeDtd(node);
       break;
     default:
@@ -515,7 +515,7 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const c14nBlocks = new Map<number, [C14nBlock, XmlDocument]>();
+const c14nBlocks = new Map<number, [C14nBlock, Document]>();
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -531,9 +531,9 @@ let cBlockCaller: number | null = null;
 function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
   const libxml = Nokogiri.LibXml2!;
   const [block, document] = c14nBlocks.get(ctx)!;
-  let rbNode: XmlNode | Namespace;
+  let rbNode: Node | Namespace;
 
-  if (libxml.XmlTreeCommonStruct.type(cNode) === XmlNode.NAMESPACE_DECL) {
+  if (libxml.XmlTreeCommonStruct.type(cNode) === Node.NAMESPACE_DECL) {
     rbNode = nokoXmlNamespaceWrap(cNode, document);
   } else {
     rbNode = nokoXmlNodeWrap(null, cNode, document);
@@ -551,10 +551,10 @@ let _wrappedCDocument: number | null = null;
 
 /** @internal */
 function nokoXmlDocumentWrap(
-  klass: typeof XmlDocument,
+  klass: typeof Document,
   cDocument: number,
   ...args: [version?: string | null, ...args: unknown[]]
-): XmlDocument {
+): Document {
   _wrappedCDocument = cDocument;
   try {
     return new klass(...args);

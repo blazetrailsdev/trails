@@ -1,7 +1,7 @@
 import { parse5PointerId } from "../html5/node.js";
 import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
-import { XmlNode } from "./node.js";
+import { Node } from "./node.js";
 
 interface AttrStruct {
   readonly name: string;
@@ -10,7 +10,7 @@ interface AttrStruct {
   readonly namespace?: string;
 }
 
-export class Attr extends XmlNode {
+export class Attr extends Node {
   declare readonly _node: AttrStruct;
 
   constructor(

@@ -8,7 +8,7 @@ import { Gumbo } from "../gumbo.js";
 import { Document } from "./document.js";
 import { childNodes, Node } from "./node.js";
 import { NodeSet } from "../xml/node-set.js";
-import { XmlNode } from "../xml/node.js";
+import { Node as XmlNode } from "../xml/node.js";
 import { isHash } from "../xml/searchable.js";
 import type { SyntaxError } from "../xml/syntax-error.js";
 import { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
