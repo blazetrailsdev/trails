@@ -28,7 +28,8 @@ const VERIFIERS: Readonly<Record<string, (options: Options) => Built>> = Object.
     new NotBefore({
       leeway: (rtest(options.nbfLeeway) ? options.nbfLeeway : options.leeway) as number,
     }),
-  verifyIss: (options: Options) => rtest(options.iss) && new Issuer({ issuers: options.iss }),
+  verifyIss: (options: Options) =>
+    rtest(options.iss) ? new Issuer({ issuers: options.iss }) : (options.iss as Built),
   verifyIat: (options: Options) =>
     new IssuedAt({
       leeway: rbObjIsKindOf(options.verifyIat, Hash)
@@ -37,9 +38,9 @@ const VERIFIERS: Readonly<Record<string, (options: Options) => Built>> = Object.
     }),
   verifyJti: (options: Options) => new JwtId({ validator: options.verifyJti }),
   verifyAud: (options: Options) =>
-    rtest(options.aud) && new Audience({ expectedAudience: options.aud }),
+    rtest(options.aud) ? new Audience({ expectedAudience: options.aud }) : (options.aud as Built),
   verifySub: (options: Options) =>
-    rtest(options.sub) && new Subject({ expectedSubject: options.sub }),
+    rtest(options.sub) ? new Subject({ expectedSubject: options.sub }) : (options.sub as Built),
   requiredClaims: (options: Options) =>
     new Required({ requiredClaims: options.requiredClaims as string[] }),
 });
