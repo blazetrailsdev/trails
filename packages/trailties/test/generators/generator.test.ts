@@ -1,17 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { AppBase } from "../../lib/generators/app-base.js";
 
 describe("GeneratorTest", () => {
-  it("recommended rails versions", () => {
-    const generator = Object.create(AppBase.prototype) as AppBase;
+  function makeBuilderClass() {
+    const klass = class extends AppBase {
+      static {
+        this.addSharedOptionsFor("application");
+      }
+    };
 
-    const specifierFor = (v: string) =>
-      (
-        generator as unknown as {
-          trailsVersionSpecifier(gemVersion: InstanceType<typeof Gem.Version>): string | string[];
-        }
-      ).trailsVersionSpecifier(new Gem.Version(v));
+    const mod = {
+      async invokeAll(this: AppBase) {
+        await rbCallSuper(this, mod.invokeAll);
+        return this;
+      },
+    };
+    include(klass, mod);
+    return klass;
+  }
+
+  it("recommended rails versions", async () => {
+    const klass = makeBuilderClass();
+    const generator = (await klass.start(["new", "blah"])) as {
+      trailsVersionSpecifier(gemVersion: InstanceType<typeof Gem.Version>): string | string[];
+    };
+
+    const specifierFor = (v: string) => generator.trailsVersionSpecifier(new Gem.Version(v));
 
     expect(specifierFor("4.1.13")).toEqual("~4.1.13");
     expect(specifierFor("4.1.6.rc1")).toEqual("~4.1.6-rc1");
