@@ -283,7 +283,6 @@ describe("compare.ts --calls over a constructor carrying @inlinedFrom", () => {
   const local = tag({ module: "ActiveModel::Thing::Local", firstLine: 1, lastLine: 2 });
   it.each([
     ["a stale citation", "citation is stale", { inlinedFrom: [tag({ firstLine: 81 })] }],
-    ["an unresolvable tag", "names no Ruby body", { inlinedFrom: [tag({ module: "A::Missing" })] }],
     ["a same-file tag", "is redundant", { inlinedFrom: [local], sameFileModule: true }],
     [
       "an unpaired constructor",
@@ -297,6 +296,10 @@ describe("compare.ts --calls over a constructor carrying @inlinedFrom", () => {
     expect(() => compare(fixture)).toThrow(
       new RegExp(`^@inlinedFrom ${message}: activemodel/thing\\.ts Thing#constructor`),
     );
+  });
+
+  it("completes on a tag whose Rails body the manifest lacks, for the inlined-from gate to report", () => {
+    expect(() => compare({ inlinedFrom: [tag({ module: "A::Missing" })] })).not.toThrow();
   });
 
   const unpaired = { rubyInitialize: false, rubyClass: false };
