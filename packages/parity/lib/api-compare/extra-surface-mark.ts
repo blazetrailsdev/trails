@@ -189,6 +189,7 @@ export const ROWLESS_PACKAGES = [
   "thor",
   "useragent",
   "warden",
+  "responders",
 ] as const;
 
 /**
