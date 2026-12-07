@@ -15,9 +15,5 @@ await SystemTestCase.startApplication(
   await import("playwright"),
 );
 
-export class ApplicationSystemTestCase extends SystemTestCase {
-  url(path: string): string {
-    return new URL(path.replace(/^\//, ""), vite.url).href;
-  }
-}
+export class ApplicationSystemTestCase extends SystemTestCase {}
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });
