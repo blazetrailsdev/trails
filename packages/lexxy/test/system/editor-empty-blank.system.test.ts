@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { Timeout } from "@blazetrails/ruby-compat";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
@@ -38,7 +39,9 @@ describe("EditorValueMethodsTest", () => {
     await waitUntil(
       page,
       async () => !(await findEditor(page).isEmpty()) && !(await findEditor(page).isBlank()),
-    );
+    ).catch((error: unknown) => {
+      if (!(error instanceof Timeout.Error)) throw error;
+    });
     expect(await findEditor(page).isEmpty()).toBeFalsy();
     expect(await findEditor(page).isBlank()).toBeFalsy();
   }, 60_000);

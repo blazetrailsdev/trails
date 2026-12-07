@@ -36,7 +36,7 @@ describe("EmptyStatusTest", () => {
   }, 60_000);
 
   async function assertEmptyClass(): Promise<void> {
-    await expect.element(page.locator(EMPTY_SELECTOR)).toBeInTheDocument();
+    await expect.element(page.locator(EMPTY_SELECTOR)).toBeVisible();
   }
 
   async function assertNoEmptyClass(): Promise<void> {

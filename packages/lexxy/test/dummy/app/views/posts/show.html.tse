@@ -1,13 +1,12 @@
 <div class="container">
   <%= linkTo("← Back to posts", postsPath(), { class: "btn" }) %>
 
-  <% const message = await notice %>
-  <% if (message != null && String(message).trim() !== "") { %>
-    <p class="notice"><%= message %></p>
+  <% if (isPresent(await notice)) { %>
+    <p class="notice"><%= await notice %></p>
   <% } %>
 
   <header>
-    <h1><%= (this.post.title ?? "").trim() !== "" ? this.post.title : "Untitled" %></h1>
+    <h1><%= presence(this.post.title) ?? "Untitled" %></h1>
     <div class="actions">
       <%= linkTo("Edit this post", editPostPath(this.post), { class: "btn" }) %>
       <%= buttonTo("Delete this post", this.post, { method: "delete", class: "btn btn--destroy" }) %>

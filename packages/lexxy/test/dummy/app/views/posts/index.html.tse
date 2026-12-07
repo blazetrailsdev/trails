@@ -6,7 +6,7 @@
 
   <% for (const post of await this.posts) { %>
     <article class="post" id="<%= domId(post) %>">
-      <h2><%= linkTo((post.title ?? "").trim() !== "" ? post.title : "Untitled", post) %></h2>
+      <h2><%= linkTo(presence(post.title) ?? "Untitled", post) %></h2>
 
       <% await post.richTextBody %>
       <div data-controller="code-highlight">

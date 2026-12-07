@@ -38,7 +38,7 @@
       </lexxy-prompt>
     <% }) %>
 
-    <% if (controller.params.get("refresh") != null) { %>
+    <% if (isPresent(controller.params.get("refresh"))) { %>
       <%= hiddenFieldTag("refresh", controller.params.get("refresh")) %>
     <% } %>
   </div>

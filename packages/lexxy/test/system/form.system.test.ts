@@ -84,7 +84,7 @@ describe("FormTest", () => {
 
     await page.getByRole("button", { name: "Create Post" }).click();
 
-    await expect.element(page.locator("lexxy-editor:invalid")).toBeInTheDocument();
+    await expect.element(page.locator("lexxy-editor:invalid")).toBeVisible();
     await assertCurrentPath(page, t.methodMissing("newPostPath") as string);
   }, 60_000);
 

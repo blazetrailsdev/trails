@@ -1,9 +1,10 @@
 import { expect } from "vitest";
 import type { Page } from "playwright";
+import { Timeout } from "@blazetrails/ruby-compat";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
-const DEFAULT_MAX_WAIT_TIME = 2_000;
+const DEFAULT_MAX_WAIT_TIME = 2;
 
 const handlersBySelector = new WeakMap<Page, Record<string, EditorHandler>>();
 
@@ -14,33 +15,39 @@ export function findEditor(page: Page, selector = "lexxy-editor"): EditorHandler
 }
 
 export async function assertEditorPlainText(page: Page, value: string): Promise<void> {
-  if (await waitUntil(page, async () => (await findEditor(page).plainTextValue()) === value))
-    return;
-  expect(await findEditor(page).plainTextValue()).toBe(value);
+  try {
+    await waitUntil(page, async () => (await findEditor(page).plainTextValue()) === value);
+  } catch (error) {
+    if (!(error instanceof Timeout.Error)) throw error;
+    expect(await findEditor(page).plainTextValue()).toBe(value);
+  }
 }
 
 export async function assertEditorHtml(page: Page, expected: string): Promise<void> {
-  if (
+  try {
     await waitUntil(
       page,
       async () => normalizeHtml(await findEditor(page).value()) === normalizeHtml(expected),
-    )
-  )
-    return;
-  expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected));
+    );
+  } catch (error) {
+    if (!(error instanceof Timeout.Error)) throw error;
+    expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected));
+  }
 }
 
 export async function waitUntil(
   page: Page,
   block: () => Promise<boolean>,
   { timeout = DEFAULT_MAX_WAIT_TIME }: { timeout?: number } = {},
-): Promise<boolean> {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    if (await block()) return true;
-    await findEditor(page).flushLexicalUpdates();
+): Promise<void> {
+  let expired = false;
+  try {
+    await Timeout.timeout(timeout, null, null, async () => {
+      while (!expired && !(await block())) await findEditor(page).flushLexicalUpdates();
+    });
+  } finally {
+    expired = true;
   }
-  return false;
 }
 
 export async function assertImageFigureAttachment(
@@ -73,13 +80,31 @@ export async function clickOnPrompt(page: Page, name: string): Promise<void> {
 
 export async function waitForEditor(page: Page): Promise<void> {
   await page.locator("lexxy-editor[connected]").waitFor();
-  if ((await page.locator("lexxy-toolbar").count()) > 0) {
-    await page.locator("lexxy-toolbar[connected]").waitFor();
-  }
+  if (await hasCss(page, "lexxy-toolbar")) await page.locator("lexxy-toolbar[connected]").waitFor();
 }
 
 export async function assertCurrentPath(page: Page, path: string): Promise<void> {
-  await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+  await expect
+    .poll(
+      () => {
+        const url = new URL(page.url());
+        return url.pathname + url.search;
+      },
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+    )
+    .toBe(path);
+}
+
+async function hasCss(page: Page, selector: string): Promise<boolean> {
+  try {
+    await page
+      .locator(selector)
+      .first()
+      .waitFor({ state: "attached", timeout: DEFAULT_MAX_WAIT_TIME * 1000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function attachFile(

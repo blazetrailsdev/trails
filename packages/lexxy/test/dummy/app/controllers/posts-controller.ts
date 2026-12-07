@@ -36,7 +36,7 @@ export class PostsController extends ApplicationController {
   async update(): Promise<void> {
     if (await this.post.update(this._postParams())) {
       if (this.params.get("refresh") != null) {
-        await this.redirectBackOrTo(this.post as unknown as string);
+        await this.redirectBackOrTo(this.post);
       } else {
         await this.redirectTo(this.post, {
           notice: "Post was successfully updated.",

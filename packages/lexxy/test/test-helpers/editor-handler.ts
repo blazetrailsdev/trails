@@ -1,7 +1,5 @@
 import type { Locator, Page } from "playwright";
 
-type Key = string | ":enter" | ":backspace" | ":tab";
-
 const KEYS: Record<string, string> = {
   ":enter": "Enter",
   ":backspace": "Backspace",
@@ -66,10 +64,10 @@ export class EditorHandler {
     await this.contentElement().click();
   }
 
-  async send(...keys: Key[]): Promise<void> {
+  async send(...keys: string[]): Promise<void> {
     await this.simulateFirstInteractionIfNeeded();
     for (const key of keys) {
-      if (key in KEYS) await this.contentElement().press(KEYS[key]);
+      if (Object.hasOwn(KEYS, key)) await this.contentElement().press(KEYS[key]);
       else await this.contentElement().pressSequentially(key);
     }
   }
@@ -181,11 +179,8 @@ export class EditorHandler {
 
   async toggleCommand(command: string, toolbarSelector = "lexxy-toolbar"): Promise<void> {
     const button = this.page.locator(`${toolbarSelector} [data-command="${command}"]`);
-    if (
-      (await button
-        .locator("xpath=ancestor::*[contains(@class, 'lexxy-editor__toolbar-overflow-menu')]")
-        .count()) > 0
-    ) {
+    await button.waitFor({ state: "attached" });
+    if (await button.evaluate((el) => el.matches(".lexxy-editor__toolbar-overflow-menu *"))) {
       await this.page
         .locator(`${toolbarSelector} .lexxy-editor__toolbar-overflow [data-dropdown-trigger]`)
         .click();
