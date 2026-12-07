@@ -1717,14 +1717,26 @@ const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unkn
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
+  if (Object.keys(obj).length !== keys.length) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
-    if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
-      return null;
-    }
+    if (_lookupGetter.call(obj, key) !== undefined) return null;
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
+  if (
+    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
+    Object.prototype.toString.call(obj) === "[object Object]"
+  ) {
+    const copy = { ...obj };
+    const values = Object.values(copy);
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) return null;
+    }
+    return Object.setPrototypeOf(copy, proto) as object;
+  }
+  for (let i = 0; i < keys.length; i++) {
+    if (_lookupSetter.call(obj, keys[i]) !== undefined) return null;
+  }
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
   const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
