@@ -37,7 +37,7 @@ export interface ViewContext {
   cacheFragmentName?(key: unknown, options?: Record<string, unknown>): unknown;
 }
 
-// @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side".
+/** @ts-expect-error TS2417: CLAUDE.md, "Override signature on the static side". */
 export class JbuilderTemplate extends Jbuilder {
   static templateLookupOptions: { handlers: string[] } = { handlers: [":jbuilder"] };
 
