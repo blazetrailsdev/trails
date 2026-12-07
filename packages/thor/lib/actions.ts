@@ -59,6 +59,7 @@ export interface ActionsClassHost {
   fromSuperclass(method: string, defaultValue?: unknown): unknown;
   /** @internal */
   _sourcePaths?: string[];
+  /** @internal */
   _sourceRoot?: string | null;
   sourcePaths(): string[];
   sourceRoot(path?: string | null): string | null | undefined | Promise<string | null | undefined>;

@@ -72,6 +72,7 @@ export class Blob extends Record {
 
   declare static unattached: () => Relation<Blob>;
   declare static services: Registry;
+  /** @internal */
   declare static _signedIdVerifier: MessageVerifier | undefined;
   declare static service: Service | null | undefined;
   declare services: Registry;

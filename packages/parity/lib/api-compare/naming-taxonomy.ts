@@ -345,6 +345,42 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
 };
 
 /**
+ * The {@link NO_JS_EQUIVALENT} pairs CLAUDE.md's native tables ("Hash calls on
+ * a plain object", "Array, String and Enumerable calls on a native value")
+ * allow only on an Array or a plain object, keyed by the Ruby name and valued
+ * by the Ruby receiver kinds (extract-ruby-api.rb#receiver_kind) that rule the
+ * native form out: `self` or a constant (a `Hash` / `Map` subclass, a
+ * `Range`), or a proven value of another class. An unproven `local` / `ivar` /
+ * `expr` receiver is read as the port's plain value, as enumerable-idioms.ts's
+ * `uncreditedKinds` reads it; an implicit-self site records no kind and is
+ * never credited.
+ */
+const NOT_AN_ARRAY: ReadonlySet<string> = new Set([
+  "self",
+  "const",
+  "hash",
+  "string",
+  "symbol",
+  "regexp",
+  "numeric",
+]);
+const NOT_A_HASH: ReadonlySet<string> = new Set([
+  "self",
+  "const",
+  "array",
+  "string",
+  "symbol",
+  "regexp",
+  "numeric",
+]);
+export const NATIVE_RECEIVER_KINDS: Record<string, ReadonlySet<string>> = {
+  flatten: NOT_AN_ARRAY,
+  dup: NOT_AN_ARRAY,
+  find_all: NOT_AN_ARRAY,
+  "merge!": NOT_A_HASH,
+};
+
+/**
  * {@link NO_JS_EQUIVALENT} keyed by the camelCased Ruby name as well. The
  * recorder camelCases a Ruby `ref:` argument that is a plain identifier
  * (`object_id` reaches the artifact as `objectId`, `to_i` as `toI`) while
@@ -614,9 +650,10 @@ export function classifyPair(
  * one-off pairs, and the classes that keep a real difference (reserved words,
  * encoding tags, implicit `to_s`), stay rows.
  *
- * The check is receiver-blind: it cannot see whether a `flatten` / `dup` /
- * `merge!` receiver is the Array or plain object CLAUDE.md's native tables
- * require. A `_` spelling is equal only for a Ruby ivar, passed with its `@`
+ * A {@link NATIVE_RECEIVER_KINDS} pair is not equal on a receiver kind that
+ * rules out CLAUDE.md's native form, read off the Ruby site
+ * (`call:merge!~const`, extract-ruby-api.rb#describe_arg): there the receiver
+ * may be a `Hash`, a `Map`, an Enumerable or a `Range`, and the helper stays. A `_` spelling is equal only for a Ruby ivar, passed with its `@`
  * (`@options` / `_options`); a bare `options` is a method call or a local, and
  * its `_options` spelling is debt. Adopted on the operator's request
  * (trails#11208).
@@ -625,8 +662,20 @@ export function isEquivalentSpelling(
   rubyRef: string,
   tsRef: string,
   conventions: Conventions = TRAILS_CONVENTIONS,
+  receiverKind?: string,
 ): boolean {
   const cls = classifyPair(rubyRef, tsRef, undefined, conventions);
+  const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
+    ([name]) => name === rubyRef || snakeToCamel(name, conventions) === rubyRef,
+  );
+  if (
+    cls === "no-js-equivalent" &&
+    restricted !== undefined &&
+    NO_JS_EQUIVALENT[restricted[0]].includes(tsRef) &&
+    (receiverKind === undefined || restricted[1].has(receiverKind))
+  ) {
+    return false;
+  }
   return cls === "no-js-equivalent" || cls === "conventions-rename";
 }
 

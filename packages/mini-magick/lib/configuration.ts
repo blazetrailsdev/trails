@@ -4,14 +4,23 @@ import { classModule, extended } from "@blazetrails/ruby-compat/include";
 import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 export class Configuration {
+  /** @internal */
   declare _graphicsmagick: unknown;
+  /** @internal */
   declare _cliPrefix: unknown;
+  /** @internal */
   declare _cliEnv: unknown;
+  /** @internal */
   declare _restrictedEnv: unknown;
+  /** @internal */
   declare _timeout: unknown;
+  /** @internal */
   declare _logger: Logger | null;
+  /** @internal */
   declare _tmpdir: string | null;
+  /** @internal */
   declare _errors: unknown;
+  /** @internal */
   declare _warnings: unknown;
 
   /** @noRailsEquivalent PERMANENT */

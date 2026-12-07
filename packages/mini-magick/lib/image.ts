@@ -47,8 +47,11 @@ export interface Image {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Image {
+  /** @internal */
   declare _path: string;
+  /** @internal */
   declare _tempfile: Tempfile | null;
+  /** @internal */
   declare _info: Info;
   static read(
     stream: string | Uint8Array | StringIO<string | Uint8Array> | Tempfile | IO,

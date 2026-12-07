@@ -268,6 +268,16 @@ describe("differingRefPairs receiver-dropping conversions", () => {
 });
 
 describe("isEquivalentSpelling", () => {
+  it("credits merge! as assign on a plain-object receiver, not a Hash-kind one", () => {
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "hash")).toBe(true);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "local")).toBe(true);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "const")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "self")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign")).toBe(false);
+    expect(isEquivalentSpelling("findAll", "filter", undefined, "array")).toBe(true);
+    expect(isEquivalentSpelling("findAll", "filter", undefined, "hash")).toBe(false);
+  });
+
   it("reads a JS builtin and a ruby-compat export as equal", () => {
     expect(isEquivalentSpelling("upcase", "toUpperCase")).toBe(true);
     expect(isEquivalentSpelling("array", "jsFArray")).toBe(true);
