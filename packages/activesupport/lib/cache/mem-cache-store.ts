@@ -83,10 +83,13 @@ export class MemCacheStore extends Store implements CacheStore {
     } else {
       const client = Client.create(servers, options);
       return Object.assign(client, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> =>
-          await Promise.resolve()
-            .then(() => block(client))
-            .catch(_raiseDalliError),
+        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => {
+          try {
+            return await block(client);
+          } catch (error) {
+            _raiseDalliError(error);
+          }
+        },
       });
     }
   }

@@ -2,7 +2,6 @@ import "../constants.redis-cache-store.generated.js";
 import { createPool, type Pool } from "generic-pool";
 import { TimeoutError } from "generic-pool/lib/errors.js";
 import { Redis, ReplyError, type ChainableCommander, type RedisOptions } from "ioredis";
-import { MaxRetriesPerRequestError } from "ioredis/built/errors/index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -54,6 +53,9 @@ const SCAN_BATCH_SIZE = 1000;
 
 /** @noRailsEquivalent PERMANENT */
 class BaseError extends Error {}
+
+/** @noRailsEquivalent PERMANENT */
+const RedisError = Object.getPrototypeOf(ReplyError) as typeof Error;
 
 /** @noRailsEquivalent PERMANENT */
 function _parseInfo(info: string): Record<string, string> {
@@ -266,12 +268,19 @@ export class RedisCacheStore extends Store implements CacheStore {
     entries: [Buffer, T][],
     block: (pipe: ChainableCommander, entries: [Buffer, T][]) => void | Promise<void>,
   ): Promise<void> {
+    let blockError: unknown = null;
     await _then(this.redis, async (c) => {
       const pipe = c.pipeline();
-      await block(pipe, entries);
+      try {
+        await block(pipe, entries);
+      } catch (error) {
+        blockError = error;
+        return;
+      }
       const error = (await pipe.exec())?.find(([e]) => e != null)?.[0];
       if (error != null) throw error;
     });
+    if (blockError != null) throw blockError;
   }
 
   /** @internal */
@@ -523,11 +532,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (
-        error instanceof ReplyError ||
-        error instanceof MaxRetriesPerRequestError ||
-        error instanceof BaseError
-      ) {
+      if (error instanceof RedisError || error instanceof BaseError) {
         this._errorHandler?.({ method, exception: error, returning });
         return returning;
       }
