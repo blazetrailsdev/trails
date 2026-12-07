@@ -1,46 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { camelize } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
-import { PluginHelpers } from "../support/plugin-helpers.js";
+import { EnvHelpers } from "../support/env-helpers.js";
 import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
+import { PluginHelpers } from "../support/plugin-helpers.js";
+import { PluginTestHelper } from "./plugin-test-helper.js";
 
-class PluginTestRunnerTest extends PluginHelpers {
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+interface PluginTestRunnerTest extends PluginTestHelper, EnvHelpers, PluginHelpers {}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class PluginTestRunnerTest {
   declare _destinationRoot: string;
 
   pluginPath(): string {
     return `${this._destinationRoot}/bukkits`;
   }
 
-  createTestFile(name: string, { pass = true } = {}): Promise<void> {
-    return this.pluginFile(
-      `test/${name}.test.ts`,
-      `import "./test_helper.js";
-import { describe, expect, it } from "vitest";
-
-describe("${camelize(name)}Test", () => {
-  it("truth", () => {
-    console.log("${camelize(name)}Test");
-    expect(${pass}, "wups!").toBe(true);
-  });
-});
-`,
-    );
-  }
-
-  async pluginFile(path: string, contents: string): Promise<void> {
-    await FileUtils.mkdirPAsync(File.dirname(`${this.pluginPath()}/${path}`));
-    await File.writeAsync(`${this.pluginPath()}/${path}`, `${contents}\n`);
-  }
-
   runTestCommand(arguments_ = ""): Promise<string> {
-    return this.inPluginContext(this.pluginPath(), () =>
-      rbFBackquote(`bin/test ${arguments_} 2>&1`),
-    );
+    return Dir.chdir(this.pluginPath(), () => rbFBackquote(`bin/test ${arguments_}`));
   }
 }
+include(PluginTestRunnerTest, PluginTestHelper);
+include(PluginTestRunnerTest, EnvHelpers);
+include(PluginTestRunnerTest, PluginHelpers);
 
 describe("PluginTestRunnerTest", () => {
   let t: PluginTestRunnerTest;

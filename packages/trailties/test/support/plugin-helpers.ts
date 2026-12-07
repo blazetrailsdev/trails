@@ -21,6 +21,7 @@ export class PluginHelpers {
     await this.preparePlugin(pluginPath);
   }
 
+  /** @inventedArm writeAsync — PERMANENT */
   async preparePlugin(pluginPath: string): Promise<void> {
     const manifestPath = `${pluginPath}/package.json`;
     const manifest = (await File.readAsync(manifestPath)).replace(
