@@ -8,7 +8,7 @@ class Monitored {
 describe("MonitorMixin", () => {
   it("returns the block value", async () => {
     const host = new Monitored();
-    await expect(host.synchronize(() => 42)).resolves.toBe(42);
+    expect(await host.synchronize(() => 42)).toBe(42);
   });
 
   it("serializes concurrent critical sections", async () => {
@@ -65,12 +65,12 @@ describe("MonitorMixin", () => {
 
   it("releases the lock when the block raises", async () => {
     const host = new Monitored();
-    await expect(
+    expect(() =>
       host.synchronize(() => {
         throw new Error("boom");
       }),
-    ).rejects.toThrow("boom");
-    await expect(host.synchronize(() => "after")).resolves.toBe("after");
+    ).toThrow("boom");
+    expect(await host.synchronize(() => "after")).toBe("after");
   });
 
   it("serves waiters in arrival order when a late caller enters in the release turn", async () => {

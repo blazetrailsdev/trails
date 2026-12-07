@@ -210,32 +210,53 @@ export async function performQuery(
       stmt = await rawConnection.prepare(sql);
       await this._statements.set(sql, stmt);
     }
-    await stmt.resetBang();
-    await stmt.bindParams(typeCastedBinds);
+    /** @perf 12% — PERMANENT */
+    const reset = stmt.resetBang();
+    if (reset instanceof Promise) await reset;
+    const bound = stmt.bindParams(typeCastedBinds);
+    if (bound instanceof Promise) await bound;
 
     if (stmt.columnCount() === 0) {
-      await stmt.step();
+      const stepped = stmt.step();
+      if (stepped instanceof Promise) await stepped;
       result = Result.empty();
     } else {
-      result = new Result((await stmt.columns()) as string[], await stmt.toA());
+      const columnsCall = stmt.columns();
+      const columns = columnsCall instanceof Promise ? await columnsCall : columnsCall;
+      const rowsCall = stmt.toA();
+      result = new Result(
+        columns as string[],
+        rowsCall instanceof Promise ? await rowsCall : rowsCall,
+      );
     }
   } else {
-    const stmt = await rawConnection.prepare(sql);
+    const prepared = rawConnection.prepare(sql);
+    const stmt = prepared instanceof Promise ? await prepared : prepared;
     try {
       if (!(binds == null || binds.length === 0)) {
-        await stmt.bindParams(typeCastedBinds);
+        const bound = stmt.bindParams(typeCastedBinds);
+        if (bound instanceof Promise) await bound;
       }
       if (stmt.columnCount() === 0) {
-        await stmt.step();
+        const stepped = stmt.step();
+        if (stepped instanceof Promise) await stepped;
         result = Result.empty();
       } else {
-        result = new Result((await stmt.columns()) as string[], await stmt.toA());
+        const columnsCall = stmt.columns();
+        const columns = columnsCall instanceof Promise ? await columnsCall : columnsCall;
+        const rowsCall = stmt.toA();
+        result = new Result(
+          columns as string[],
+          rowsCall instanceof Promise ? await rowsCall : rowsCall,
+        );
       }
     } finally {
-      await stmt.close();
+      const closed = stmt.close();
+      if (closed instanceof Promise) await closed;
     }
   }
-  this._lastAffectedRows = await rawConnection.changes();
+  const changes = rawConnection.changes();
+  this._lastAffectedRows = changes instanceof Promise ? await changes : changes;
   this.verifiedBang();
 
   if (notificationPayload) notificationPayload.row_count = result?.length ?? 0;

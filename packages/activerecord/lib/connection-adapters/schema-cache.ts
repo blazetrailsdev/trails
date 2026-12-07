@@ -115,10 +115,11 @@ export class SchemaReflection {
   }
 
   private cache(pool: Pool): Promise<SchemaCache> {
-    return (synchronize<SchemaCache>).call(
-      this,
-      async () => (this._cache ||= (await this.loadCache(pool)) || this.emptyCache()),
-    );
+    return (async () =>
+      (synchronize<SchemaCache>).call(
+        this,
+        async () => (this._cache ||= (await this.loadCache(pool)) || this.emptyCache()),
+      ))();
   }
 
   private possibleCacheAvailable(): boolean {
