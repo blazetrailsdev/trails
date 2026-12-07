@@ -20,12 +20,12 @@ function language(path: string): string {
 
 const VOID_ELEMENTS = "area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr";
 
+monaco.editor.tokenize("", "typescript");
+
 /**
  * A `.tse` view: HTML with `<% %>` / `<%= %>` tags. Its brackets know the tag
  * delimiters, so `%>` is never read as half of an HTML `<…>` pair.
  */
-monaco.editor.tokenize("", "typescript");
-
 monaco.languages.register({ id: "tse", extensions: [".tse"] });
 monaco.languages.setMonarchTokensProvider("tse", htmlLanguage);
 monaco.languages.setLanguageConfiguration("tse", {
