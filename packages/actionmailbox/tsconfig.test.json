@@ -19,6 +19,9 @@
     },
     {
       "path": "../vitest-matchers"
+    },
+    {
+      "path": "../actiontext"
     }
   ]
 }
