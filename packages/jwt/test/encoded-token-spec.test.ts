@@ -2,7 +2,14 @@ import { createHmac } from "node:crypto";
 import { include } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type {} from "@blazetrails/vitest-matchers";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { describe, expect, it, vi } from "vitest";
+import { JWK } from "../lib/jwk.js";
+import type { KeyBase } from "../lib/jwk/key-base.js";
+import { KeyFinder } from "../lib/jwk/key-finder.js";
+import { Set as JWKSet } from "../lib/jwk/set.js";
 import { Base64 } from "../lib/base64.js";
 import {
   DecodeError,
@@ -38,6 +45,17 @@ const detachedPayloadToken = (payload: Payload = PAYLOAD): Token => {
 
 const subject = (encodedToken: string = signedJwt()): EncodedToken =>
   new EncodedToken(encodedToken);
+
+const testPkey = (name: string): unknown =>
+  OpenSSL.PKey.read(readFileSync(join(import.meta.dirname, "fixtures", "keys", name), "utf8"));
+
+const rsaJwk = (): KeyBase => JWK.new(testPkey("rsa-2048-private.pem"), { alg: "RS256" });
+
+const rsaSignedJwt = (jwk: KeyBase, header: Payload = {}): string => {
+  const t = new Token({ payload: PAYLOAD, header });
+  t.signBang({ algorithm: "RS256", key: jwk.signingKey() });
+  return t.jwt();
+};
 
 const raisingKeyFinder = (_token: unknown): never => {
   throw new globalThis.Error("key finder should not be called");
@@ -450,8 +468,17 @@ describe("JWT::EncodedToken", () => {
         ).toThrow(new VerificationKeyError("Algorithm not supported"));
       });
 
-      // BLOCKED: jwt-jwk-rsa-set-port
-      it.skip("does not load the JWKS through the JWK key finder", () => {});
+      it("does not load the JWKS through the JWK key finder", () => {
+        const loader = { call: vi.fn() };
+
+        expect(() =>
+          subject().verifySignatureBang({
+            algorithm: "RS256",
+            keyFinder: new KeyFinder({ jwks: loader }),
+          }),
+        ).toThrow(new VerificationError("Signature verification failed"));
+        expect(loader.call).not.toHaveBeenCalled();
+      });
 
       describe("when the token algorithm is not allowed", () => {
         it("raises without calling the key finder", () => {
@@ -505,8 +532,11 @@ describe("JWT::EncodedToken", () => {
       }
 
       describe("when no algorithm is given and the key finder provides a JWK", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("uses the JWK for verification", () => {});
+        it("uses the JWK for verification", () => {
+          const jwk = rsaJwk();
+          const token = subject(rsaSignedJwt(jwk));
+          expect(token.verifySignatureBang({ algorithm: [], keyFinder: () => jwk })).toBe(null);
+        });
       });
     });
 
@@ -541,24 +571,50 @@ describe("JWT::EncodedToken", () => {
     });
 
     describe("when JWT::KeyFinder is used as a key_finder", () => {
-      // BLOCKED: jwt-jwk-rsa-set-port
-      it.skip("uses the keys provided by the JWK key finder", () => {});
+      it("uses the keys provided by the JWK key finder", () => {
+        const jwk = JWK.new(testPkey("rsa-2048-private.pem"));
+        const token = subject(rsaSignedJwt(jwk, { kid: jwk.kid() }));
+        const keyFinder = new KeyFinder({ jwks: new JWKSet(jwk) });
+        expect(token.verifySignatureBang({ algorithm: "RS256", keyFinder })).toBe(null);
+      });
     });
 
     describe("when RSA JWK is given as a key", () => {
       describe("with empty algorithm array provided", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("uses the JWK for verification", () => {});
+        it("uses the JWK for verification", () => {
+          const jwk = rsaJwk();
+          expect(subject(rsaSignedJwt(jwk)).verifySignatureBang({ key: jwk, algorithm: [] })).toBe(
+            null,
+          );
+        });
       });
 
       describe("with algorithms supported by key provided", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("uses the JWK for verification", () => {});
+        it("uses the JWK for verification", () => {
+          const jwk = rsaJwk();
+          expect(
+            subject(rsaSignedJwt(jwk)).verifySignatureBang({
+              algorithm: ["RS256", "RS512"],
+              key: jwk,
+            }),
+          ).toBe(null);
+        });
       });
 
       describe("with algorithms not supported by key provided", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("raises JWT::VerificationKeyError", () => {});
+        it("raises JWT::VerificationKeyError", () => {
+          const jwk = rsaJwk();
+          expect(() =>
+            subject(rsaSignedJwt(jwk)).verifySignatureBang({
+              algorithm: ["RS384", "RS512"],
+              key: jwk,
+            }),
+          ).toThrow(
+            new VerificationKeyError(
+              "Provided JWKs do not support one of the specified algorithms: RS384, RS512",
+            ),
+          );
+        });
       });
     });
   });

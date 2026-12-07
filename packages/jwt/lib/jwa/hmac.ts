@@ -17,13 +17,14 @@ export class Hmac {
   static readonly MIN_KEY_LENGTHS = MIN_KEY_LENGTHS;
   declare static readonly SecurityUtils: typeof SecurityUtils;
 
-  readonly alg: string;
+  /** @internal */
+  _alg: string;
 
   /** @internal */
   private readonly digest: DigestClass;
 
   constructor(alg: string, digest: DigestClass) {
-    this.alg = alg;
+    this._alg = alg;
     this.digest = digest;
   }
 
@@ -64,7 +65,7 @@ export class Hmac {
       return null;
     }
 
-    const minLength = MIN_KEY_LENGTHS[this.alg];
+    const minLength = MIN_KEY_LENGTHS[this.alg!];
     if (rbStrBytesize(key) < minLength) {
       return block(`HMAC key must be at least ${minLength} bytes for ${this.alg} algorithm`);
     }
