@@ -1,6 +1,7 @@
 import { JWT as JWTSeat } from "./namespaces.js";
 import { Base64 } from "./base64.js";
 import { Verifier } from "./claims/verifier.js";
+import type { Error as ClaimsError } from "./claims.js";
 import { EncodeError } from "./error.js";
 import { JWA } from "./jwa.js";
 import { JSON } from "./json.js";
@@ -66,7 +67,13 @@ export class Token {
     return null;
   }
 
-  signBang({ key, algorithm }: { key: unknown; algorithm: string }): null {
+  signBang({
+    key,
+    algorithm,
+  }: {
+    key: unknown;
+    algorithm: Parameters<typeof JWA.createSigner>[0]["algorithm"];
+  }): null {
     if (this._signature != null) throw new EncodeError("Token already signed");
 
     const signer = JWA.createSigner({ algorithm, key });
@@ -80,6 +87,14 @@ export class Token {
 
   verifyClaimsBang(...options: unknown[]): null {
     return Verifier.verifyBang(this, ...options);
+  }
+
+  claimErrors(...options: unknown[]): InstanceType<typeof ClaimsError>[] {
+    return Verifier.errors(this, ...options);
+  }
+
+  isValidClaims(...options: unknown[]): boolean {
+    return this.claimErrors(...options).length === 0;
   }
 
   toString(): string {

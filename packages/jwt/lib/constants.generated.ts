@@ -18,30 +18,32 @@ import * as m15 from "./configuration/container.js";
 import * as m16 from "./configuration/decode-configuration.js";
 import * as m17 from "./configuration/jwk-configuration.js";
 import * as m18 from "./encode.js";
-import * as m19 from "./error.js";
-import * as m20 from "./json.js";
-import * as m21 from "./jwa.js";
-import * as m22 from "./jwa/ecdsa.js";
-import * as m23 from "./jwa/hmac.js";
-import * as m24 from "./jwa/none.js";
-import * as m25 from "./jwa/ps.js";
-import * as m26 from "./jwa/rsa.js";
-import * as m27 from "./jwa/signer-context.js";
-import * as m28 from "./jwa/signing-algorithm.js";
-import * as m29 from "./jwa/unsupported.js";
-import * as m30 from "./jwa/verifier-context.js";
-import * as m31 from "./jwk.js";
-import * as m32 from "./jwk/ec.js";
-import * as m33 from "./jwk/hmac.js";
-import * as m34 from "./jwk/key-base.js";
-import * as m35 from "./jwk/kid-as-key-digest.js";
-import * as m36 from "./jwk/thumbprint.js";
-import * as m37 from "./token.js";
-import * as m38 from "./version.js";
+import * as m19 from "./encoded-token.js";
+import * as m20 from "./encoded-token/claims-context.js";
+import * as m21 from "./error.js";
+import * as m22 from "./json.js";
+import * as m23 from "./jwa.js";
+import * as m24 from "./jwa/ecdsa.js";
+import * as m25 from "./jwa/hmac.js";
+import * as m26 from "./jwa/none.js";
+import * as m27 from "./jwa/ps.js";
+import * as m28 from "./jwa/rsa.js";
+import * as m29 from "./jwa/signer-context.js";
+import * as m30 from "./jwa/signing-algorithm.js";
+import * as m31 from "./jwa/unsupported.js";
+import * as m32 from "./jwa/verifier-context.js";
+import * as m33 from "./jwk.js";
+import * as m34 from "./jwk/ec.js";
+import * as m35 from "./jwk/hmac.js";
+import * as m36 from "./jwk/key-base.js";
+import * as m37 from "./jwk/kid-as-key-digest.js";
+import * as m38 from "./jwk/thumbprint.js";
+import * as m39 from "./token.js";
+import * as m40 from "./version.js";
 
 defineConstants([
   [() => m0, "Base64", "JWT::Base64"],
-  [() => m19, "Base64DecodeError", "JWT::Base64DecodeError"],
+  [() => m21, "Base64DecodeError", "JWT::Base64DecodeError"],
   [() => m1, "Claims", "JWT::Claims"],
   [() => m2, "Audience", "JWT::Claims::Audience"],
   [() => m3, "Crit", "JWT::Claims::Crit"],
@@ -57,52 +59,54 @@ defineConstants([
   [() => m12, "Subject", "JWT::Claims::Subject"],
   [() => m4, "VerificationContext", "JWT::Claims::VerificationContext"],
   [() => m13, "Verifier", "JWT::Claims::Verifier"],
-  [() => m19, "ClaimValidationError", "JWT::ClaimValidationError"],
+  [() => m21, "ClaimValidationError", "JWT::ClaimValidationError"],
   [() => m14, "Configuration", "JWT::Configuration"],
   [() => m15, "Container", "JWT::Configuration::Container"],
   [() => m16, "DecodeConfiguration", "JWT::Configuration::DecodeConfiguration"],
   [() => m17, "JwkConfiguration", "JWT::Configuration::JwkConfiguration"],
-  [() => m19, "DecodeError", "JWT::DecodeError"],
+  [() => m21, "DecodeError", "JWT::DecodeError"],
   [() => m18, "Encode", "JWT::Encode"],
-  [() => m19, "EncodeError", "JWT::EncodeError"],
-  [() => m19, "Error", "JWT::Error"],
-  [() => m19, "ExpiredSignature", "JWT::ExpiredSignature"],
-  [() => m19, "ImmatureSignature", "JWT::ImmatureSignature"],
-  [() => m19, "IncorrectAlgorithm", "JWT::IncorrectAlgorithm"],
-  [() => m19, "InvalidAudError", "JWT::InvalidAudError"],
-  [() => m19, "InvalidCritError", "JWT::InvalidCritError"],
-  [() => m19, "InvalidIatError", "JWT::InvalidIatError"],
-  [() => m19, "InvalidIssuerError", "JWT::InvalidIssuerError"],
-  [() => m19, "InvalidJtiError", "JWT::InvalidJtiError"],
-  [() => m19, "InvalidPayload", "JWT::InvalidPayload"],
-  [() => m19, "InvalidSubError", "JWT::InvalidSubError"],
-  [() => m20, "JSON", "JWT::JSON"],
-  [() => m21, "JWA", "JWT::JWA"],
-  [() => m22, "Ecdsa", "JWT::JWA::Ecdsa"],
-  [() => m23, "Hmac", "JWT::JWA::Hmac"],
-  [() => m23, "SecurityUtils", "JWT::JWA::Hmac::SecurityUtils"],
-  [() => m24, "None", "JWT::JWA::None"],
-  [() => m25, "Ps", "JWT::JWA::Ps"],
-  [() => m26, "Rsa", "JWT::JWA::Rsa"],
-  [() => m27, "SignerContext", "JWT::JWA::SignerContext"],
-  [() => m28, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],
-  [() => m29, "Unsupported", "JWT::JWA::Unsupported"],
-  [() => m30, "VerifierContext", "JWT::JWA::VerifierContext"],
-  [() => m31, "JWK", "JWT::JWK"],
-  [() => m32, "EC", "JWT::JWK::EC"],
-  [() => m33, "HMAC", "JWT::JWK::HMAC"],
-  [() => m34, "KeyBase", "JWT::JWK::KeyBase"],
-  [() => m35, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
-  [() => m36, "Thumbprint", "JWT::JWK::Thumbprint"],
-  [() => m19, "JWKError", "JWT::JWKError"],
-  [() => m19, "MalformedTokenError", "JWT::MalformedTokenError"],
-  [() => m19, "MissingRequiredClaim", "JWT::MissingRequiredClaim"],
-  [() => m19, "SignatureError", "JWT::SignatureError"],
-  [() => m37, "Token", "JWT::Token"],
-  [() => m19, "TokenError", "JWT::TokenError"],
-  [() => m19, "UnsupportedEcdsaCurve", "JWT::UnsupportedEcdsaCurve"],
-  [() => m19, "UnsupportedKeyType", "JWT::UnsupportedKeyType"],
-  [() => m19, "VerificationError", "JWT::VerificationError"],
-  [() => m19, "VerificationKeyError", "JWT::VerificationKeyError"],
-  [() => m38, "VERSION", "JWT::VERSION"],
+  [() => m19, "EncodedToken", "JWT::EncodedToken"],
+  [() => m20, "ClaimsContext", "JWT::EncodedToken::ClaimsContext"],
+  [() => m21, "EncodeError", "JWT::EncodeError"],
+  [() => m21, "Error", "JWT::Error"],
+  [() => m21, "ExpiredSignature", "JWT::ExpiredSignature"],
+  [() => m21, "ImmatureSignature", "JWT::ImmatureSignature"],
+  [() => m21, "IncorrectAlgorithm", "JWT::IncorrectAlgorithm"],
+  [() => m21, "InvalidAudError", "JWT::InvalidAudError"],
+  [() => m21, "InvalidCritError", "JWT::InvalidCritError"],
+  [() => m21, "InvalidIatError", "JWT::InvalidIatError"],
+  [() => m21, "InvalidIssuerError", "JWT::InvalidIssuerError"],
+  [() => m21, "InvalidJtiError", "JWT::InvalidJtiError"],
+  [() => m21, "InvalidPayload", "JWT::InvalidPayload"],
+  [() => m21, "InvalidSubError", "JWT::InvalidSubError"],
+  [() => m22, "JSON", "JWT::JSON"],
+  [() => m23, "JWA", "JWT::JWA"],
+  [() => m24, "Ecdsa", "JWT::JWA::Ecdsa"],
+  [() => m25, "Hmac", "JWT::JWA::Hmac"],
+  [() => m25, "SecurityUtils", "JWT::JWA::Hmac::SecurityUtils"],
+  [() => m26, "None", "JWT::JWA::None"],
+  [() => m27, "Ps", "JWT::JWA::Ps"],
+  [() => m28, "Rsa", "JWT::JWA::Rsa"],
+  [() => m29, "SignerContext", "JWT::JWA::SignerContext"],
+  [() => m30, "SigningAlgorithm", "JWT::JWA::SigningAlgorithm"],
+  [() => m31, "Unsupported", "JWT::JWA::Unsupported"],
+  [() => m32, "VerifierContext", "JWT::JWA::VerifierContext"],
+  [() => m33, "JWK", "JWT::JWK"],
+  [() => m34, "EC", "JWT::JWK::EC"],
+  [() => m35, "HMAC", "JWT::JWK::HMAC"],
+  [() => m36, "KeyBase", "JWT::JWK::KeyBase"],
+  [() => m37, "KidAsKeyDigest", "JWT::JWK::KidAsKeyDigest"],
+  [() => m38, "Thumbprint", "JWT::JWK::Thumbprint"],
+  [() => m21, "JWKError", "JWT::JWKError"],
+  [() => m21, "MalformedTokenError", "JWT::MalformedTokenError"],
+  [() => m21, "MissingRequiredClaim", "JWT::MissingRequiredClaim"],
+  [() => m21, "SignatureError", "JWT::SignatureError"],
+  [() => m39, "Token", "JWT::Token"],
+  [() => m21, "TokenError", "JWT::TokenError"],
+  [() => m21, "UnsupportedEcdsaCurve", "JWT::UnsupportedEcdsaCurve"],
+  [() => m21, "UnsupportedKeyType", "JWT::UnsupportedKeyType"],
+  [() => m21, "VerificationError", "JWT::VerificationError"],
+  [() => m21, "VerificationKeyError", "JWT::VerificationKeyError"],
+  [() => m40, "VERSION", "JWT::VERSION"],
 ]);

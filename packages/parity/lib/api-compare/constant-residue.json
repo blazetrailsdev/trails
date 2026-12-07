@@ -1033,7 +1033,7 @@
     }
   },
   "jwt": {
-    "rows": 65,
+    "rows": 67,
     "excluded": ["namespaces.ts::Claims"],
     "unwalked": [],
     "residue": {
@@ -1058,6 +1058,8 @@
       "configuration/decode-configuration.ts::DecodeConfiguration": "JWT::Configuration::DecodeConfiguration",
       "configuration/jwk-configuration.ts::JwkConfiguration": "JWT::Configuration::JwkConfiguration",
       "encode.ts::Encode": "JWT::Encode",
+      "encoded-token.ts::EncodedToken": "JWT::EncodedToken",
+      "encoded-token/claims-context.ts::ClaimsContext": "JWT::EncodedToken::ClaimsContext",
       "error.ts::Base64DecodeError": "JWT::Base64DecodeError",
       "error.ts::ClaimValidationError": "JWT::ClaimValidationError",
       "error.ts::DecodeError": "JWT::DecodeError",

@@ -16,7 +16,7 @@ import { EncodeError, VerificationKeyError } from "./error.js";
 import { KeyBase } from "./jwk/key-base.js";
 
 export const JWA = {
-  resolve(algorithm: string | SigningAlgorithm | null | undefined): SigningAlgorithm {
+  resolve(algorithm: unknown): SigningAlgorithm {
     if (typeof algorithm === "string") return SigningAlgorithmJWA.find(algorithm);
 
     if (algorithm == null) throw new ArgumentError("Algorithm must be provided");
@@ -27,7 +27,7 @@ export const JWA = {
       );
     }
 
-    return algorithm;
+    return algorithm as SigningAlgorithm;
   },
 
   resolveAndSort({
@@ -38,7 +38,7 @@ export const JWA = {
     preferredAlgorithm: string;
   }): SigningAlgorithm[] {
     return partition(
-      rbFArray(algorithms).map((alg) => JWA.resolve(alg as string | SigningAlgorithm)),
+      rbFArray(algorithms).map((alg) => JWA.resolve(alg)),
       (alg) => alg.isValidAlg(preferredAlgorithm),
     ).flat();
   },
@@ -47,7 +47,7 @@ export const JWA = {
     algorithm,
     key,
   }: {
-    algorithm: string | SigningAlgorithm;
+    algorithm: string | SigningAlgorithm | unknown[];
     key: unknown;
   }): SignerContext | KeyBase {
     if (key instanceof KeyBase) {
