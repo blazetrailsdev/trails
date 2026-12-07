@@ -7,11 +7,10 @@ import { rbClassSuperclass, rbInspect } from "@blazetrails/ruby-compat/object";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { OrmAdapter } from "./orm-adapter.js";
 
-export type OrderPair = [unknown, string];
-
 export class Base {
   klass: unknown;
 
+  /** @noRailsEquivalent PERMANENT */
   static [inherited](adapter: typeof Base): void {
     OrmAdapter.adapters().push(adapter);
   }
@@ -68,7 +67,7 @@ export class Base {
   /** @internal */
   protected extractConditionsBang(
     options: Record<string, unknown> = {},
-  ): [unknown, OrderPair[], unknown, unknown] {
+  ): [unknown, [unknown, string][], unknown, unknown] {
     const order = this.normalizeOrder(hashDelete(options, "order"));
     const limit = hashDelete(options, "limit");
     const offset = hashDelete(options, "offset");
@@ -78,7 +77,7 @@ export class Base {
   }
 
   /** @internal */
-  protected normalizeOrder(order: unknown): OrderPair[] {
+  protected normalizeOrder(order: unknown): [unknown, string][] {
     let pairs = rbFArray(order);
 
     if (
@@ -104,7 +103,7 @@ export class Base {
       }
     }
 
-    return pairs as OrderPair[];
+    return pairs as [unknown, string][];
   }
 }
 
