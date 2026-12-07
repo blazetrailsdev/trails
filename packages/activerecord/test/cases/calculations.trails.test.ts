@@ -285,7 +285,7 @@ describe("empty-scope aggregate identities", () => {
     };
     const rows = Number(await firm.accounts.sum(1));
     expect(rows).toBeGreaterThan(0);
-    expect(await firm.accounts.sum(1000)).toBe(1000 * rows);
+    expect(Number(await firm.accounts.sum(1000))).toBe(1000 * rows);
   });
 
   it("keeps the empty identity for every aggregate on a contradictory scope", async () => {

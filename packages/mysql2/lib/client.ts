@@ -527,6 +527,8 @@ export class Client {
   private writeTimeout: number | undefined;
   private localInfile: boolean | undefined;
   private reconnect: boolean | undefined;
+  /** @internal */
+  private closed = false;
   private secureAuth: boolean | undefined;
   private enableCleartextPlugin: boolean | undefined;
   private defaultFile: string | undefined;
@@ -1012,6 +1014,7 @@ export class Client {
       })
       .catch((e: unknown) => this.raiseMysql2Error(e, config))) as NpmConnection;
     this.connection = connection;
+    this.closed = false;
     if (this.initCommand != null) {
       await connection.query(this.initCommand).catch((e: unknown) => this.raiseMysql2Error(e));
     }
@@ -1231,7 +1234,7 @@ export class Client {
   }
 
   async prepare(sql: string): Promise<Statement> {
-    if (this.isClosed()) throw new Mysql2Error("MySQL client is not connected");
+    this.requireConnected();
     const stmt = await this.connection
       .prepare(this.options(sql, this.queryOptions) as never)
       .catch((e: unknown) => this.raiseMysql2Error(e));
@@ -1364,6 +1367,8 @@ export class Client {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
+    this.reconnect = false;
     await this.connection.end();
   }
 
@@ -1399,7 +1404,7 @@ export class Client {
   }
 
   private requireConnected(): void {
-    if (this.isClosed() && this.reconnect !== true) {
+    if (this.closed && this.reconnect !== true) {
       throw new Mysql2Error("MySQL client is not connected");
     }
   }
