@@ -18,9 +18,7 @@ describe("Thread::Backtrace::Location", () => {
     expect(loc.lineno).toBe(3);
     expect(loc.column).toBe(11);
     expect(loc.path).toBe("(eval at compile (x.js:1:2))");
-    expect(loc.toString()).toBe(
-      "at Base._app_views_posts_show (eval at compile (x.js:1:2), <anonymous>:3:11)",
-    );
+    expect(loc.toString()).toBe("(eval at compile (x.js:1:2)):3:in `_app_views_posts_show'");
   });
 
   it("answers a nil label and a 0 lineno for a frame with neither", () => {
@@ -88,6 +86,32 @@ describe("Exception#backtrace", () => {
 });
 
 describe("Exception#set_backtrace", () => {
+  it("round-trips MRI-shaped frames through backtrace_locations", () => {
+    const exc = new Error("boom");
+    excSetBacktrace(exc, ["/app/a.rb:3:in `foo'", "/app/b.rb:7:in unknown method"]);
+    const locations = excBacktraceLocations(exc)!;
+    expect(locations.map((l) => [l.path, l.lineno, l.label])).toEqual([
+      ["/app/a.rb", 3, "foo"],
+      ["/app/b.rb", 7, null],
+    ]);
+    expect(locations.map(String)).toEqual([
+      "/app/a.rb:3:in `foo'",
+      "/app/b.rb:7:in unknown method",
+    ]);
+  });
+
+  it("names a constructor frame initialize and an aliased frame by its definition", () => {
+    expect(new Location("    at new Foo (/a.js:1:2)").label).toBe("initialize");
+    expect(new Location("    at X.y [as z] (/a.js:1:2)").label).toBe("y");
+    expect(new Location("    at get title [as title] (/a.js:1:2)").label).toBe("title");
+    expect(new Location("    at set title [as title] (/a.js:1:2)").label).toBe("title=");
+  });
+
+  it("does not read the message header as a frame", () => {
+    const exc = new Error("a.rb:1:in `f'");
+    expect(excBacktraceLocations(exc)!.map(String)).not.toContain("Error: a.rb:1:in `f'");
+  });
+
   it("replaces the frames and keeps the message line", () => {
     const exc = new Error("boom");
     excSetBacktrace(exc, ["at foo (a.js:1:2)", "at bar (b.js:3:4)"]);

@@ -10,6 +10,7 @@ import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { atExit, trap, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
@@ -264,6 +265,7 @@ export class ServerCommand extends Base {
     this._originalOptions = (args[1] as string[]).filter((option) => option !== "--restart");
   }
 
+  /** @missingRailsName root — PERMANENT */
   async perform(): Promise<void> {
     this.setApplicationDirectoryBang();
     this.prepareRestart();
@@ -273,7 +275,7 @@ export class ServerCommand extends Base {
     Dir.chdir(Trails.application!.root()!.toString());
 
     if (await server.isServeable()) {
-      this.printBootInformation((await server.server()).name, await server.servedUrl());
+      this.printBootInformation(await server.server(), await server.servedUrl());
       const afterStopCallback = () => {
         if (!this.options.daemon) this.say("Exiting");
       };
@@ -435,9 +437,12 @@ Run \`${this.executable()} --help\` for more options.
     }
   }
 
-  /** @internal */
-  private printBootInformation(server: string, url: string | undefined): void {
-    this.say(`=> Booting ${demodulize(server)}
+  /**
+   * @internal
+   * @missingRailsName server — PERMANENT
+   */
+  private printBootInformation(server: object, url: string | undefined): void {
+    this.say(`=> Booting ${demodulize(rbModName(server)!)}
 => Trails ${Trails.version()} application starting in ${Trails.env} ${url}
 => Run \`${this.executable()} --help\` for more startup options
 `);

@@ -1,3 +1,4 @@
+import { Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import type { ThreadLocalVar } from "../thread-local-var.js";
 import type { AllowMatcher, Disallowed } from "./disallowed.js";
@@ -8,7 +9,7 @@ export interface CallerLocation {
   path: string;
   absolutePath?: string;
   lineno: number;
-  label: string;
+  label: string | null;
   callSite?: CallSite;
   toString(): string;
 }
@@ -53,8 +54,8 @@ export function callerLocations(start = 1, length?: number): CallerLocation[] {
     const absolutePath = callSite?.isEval() ? undefined : path;
     const lineno = Number(m[2] ?? m[4]);
     const label = v8
-      ? (/at ([^ (]+)/.exec(line.trim())?.[1] ?? "")
-      : line.trim().slice(0, line.trim().indexOf("@"));
+      ? new Location(line).label
+      : line.trim().slice(0, line.trim().indexOf("@")) || null;
     return [
       {
         path,
@@ -62,7 +63,7 @@ export function callerLocations(start = 1, length?: number): CallerLocation[] {
         lineno,
         label,
         callSite,
-        toString: () => `${path}:${lineno}:in '${label}'`,
+        toString: () => `${path}:${lineno}:in ${label === null ? "unknown method" : `\`${label}'`}`,
       },
     ];
   });
@@ -91,13 +92,14 @@ function callerLocationsViaCallSites(start: number, length?: number): CallerLoca
     const raw = typeof site?.scriptName === "string" ? site.scriptName : "";
     const path = raw.startsWith("file://") ? decodeURIComponent(raw.slice("file://".length)) : raw;
     const lineno = Number.isFinite(site?.lineNumber) ? Number(site.lineNumber) : 0;
-    const label = typeof site?.functionName === "string" ? site.functionName : "";
+    const label =
+      typeof site?.functionName === "string" && site.functionName !== "" ? site.functionName : null;
     return {
       path,
       absolutePath: path === "" ? undefined : path,
       lineno,
       label,
-      toString: () => `${path}:${lineno}:in '${label}'`,
+      toString: () => `${path}:${lineno}:in ${label === null ? "unknown method" : `\`${label}'`}`,
     };
   });
   return length == null ? locations : locations.slice(0, length);
@@ -177,7 +179,7 @@ export class Reporting {
   }
 
   /** @internal */
-  extractCallstack(callstack: CallerLocation[]): [string, number, string] | [] {
+  extractCallstack(callstack: CallerLocation[]): [string, number, string | null] | [] {
     if (callstack.length === 0) return [];
 
     const offendingLine =

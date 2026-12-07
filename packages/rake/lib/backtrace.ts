@@ -18,18 +18,14 @@ const SUPPRESSED_PATHS = SYS_PATHS.map((s) => s.replaceAll("\\", "/"))
   .filter((s) => !/^ *$/m.test(s));
 /** @noRailsEquivalent PERMANENT */
 const SUPPRESSED_PATHS_RE =
-  SUPPRESSED_PATHS.map((f) => regexpEscape(f)).join("|") +
-  "|^<internal:\\w+>|node:|<anonymous>\\)$";
+  SUPPRESSED_PATHS.map((f) => regexpEscape(f)).join("|") + "|^<internal:\\w+>|node:|<anonymous>:";
 
 export const Backtrace = {
   SYS_KEYS,
   SYS_PATHS,
   SUPPRESSED_PATHS,
   SUPPRESSED_PATHS_RE,
-  SUPPRESS_PATTERN: new RegExp(
-    `^(?:at (?:async )?(?:.*\\()?(?:file://)?)?(?:${SUPPRESSED_PATHS_RE})|bin/rake:\\d+`,
-    "i",
-  ),
+  SUPPRESS_PATTERN: new RegExp(`^(?:${SUPPRESSED_PATHS_RE})|bin/rake:\\d+`, "i"),
 
   collapse(backtrace: string[]): string[] {
     const pattern =

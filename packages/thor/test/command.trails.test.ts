@@ -138,15 +138,12 @@ describe("Thor::Command", () => {
 
   it("drops Thor's own frames and the caller's from a backtrace", () => {
     const thor = new URL("../lib/", import.meta.url).pathname;
-    const own = [
-      `at async Command.run (file://${thor}command.js:27:3)`,
-      `at ${thor}command.ts:1:1`,
-    ];
+    const own = [`${thor}command.js:27:in \`run'`, `${thor}command.ts:1:in unknown method`];
     const sans = (command() as unknown as Record<string, (...frames: string[][]) => string[]>)
       .sansBacktrace;
-    expect(sans([...own, "at App.canHas (/app.js:3:1)", "at main"], ["at main"])).toEqual([
-      "at App.canHas (/app.js:3:1)",
-    ]);
+    expect(
+      sans([...own, "/app.js:3:in `canHas'", "/main.js:1:in `main'"], ["/main.js:1:in `main'"]),
+    ).toEqual(["/app.js:3:in `canHas'"]);
   });
   it("required_options sorts the usages by byte, as Array#sort does", () => {
     const option = (usage: string) => ({ isRequired: () => true, usage: () => usage }) as never;

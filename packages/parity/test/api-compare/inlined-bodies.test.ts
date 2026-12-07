@@ -267,10 +267,9 @@ describe("same-file module bodies join by convention", () => {
     expect(uncomparedInlinedTags(byFileOwner, new Set())).toEqual(["config.ts Stray"]);
   });
 
-  it("reds on a tag that resolves to no Ruby body", () => {
-    expect(() => taggedBodies(ruby, [tag("ActiveModel::Missing")], [], at)).toThrow(
-      /@inlinedFrom names no Ruby body: activemodel\/model\.ts Model#constructor/,
-    );
+  it("leaves a tag that resolves to no Ruby body to the inlined-from gate", () => {
+    expect(taggedBodies(ruby, [tag("ActiveModel::Missing")], [], at)).toEqual([]);
+    expect(inlinedHookBody(ruby, tag("ActiveModel::Missing"), at)).toBeUndefined();
   });
 
   it.each([
@@ -555,9 +554,7 @@ describe("a module hook is credited through the tag on an includer's constructor
       ({
         packages: { activerecord: { classes: { Base: tsClass("base.ts", [tag]) } } },
       }) as unknown as ApiManifest;
-    expect(() => inlinedHookTags(tagged(tagOf("ActiveModel::APl")), ruby)).toThrow(
-      /^@inlinedFrom names no Ruby body: activerecord\/base\.ts Base#constructor/,
-    );
+    expect(inlinedHookTags(tagged(tagOf("ActiveModel::APl")), ruby).size).toBe(0);
     expect(() =>
       inlinedHookTags(tagged({ ...tagOf("ActiveModel::API"), lastLine: 3 }), ruby),
     ).toThrow(/^@inlinedFrom citation is stale: activerecord\/base\.ts Base#constructor/);

@@ -8,7 +8,7 @@ describe("SyntaxErrorProxy (trails)", () => {
     const proxy = new SyntaxErrorProxy(error);
     expect(proxy.backtrace()).toEqual([
       "/app/a.js:5: (eval at foo):1: unexpected end",
-      "at render (/app/a.js:5:7)",
+      "/app/a.js:5:in `render'",
     ]);
   });
 
@@ -27,6 +27,6 @@ describe("SyntaxErrorProxy (trails)", () => {
     }[];
     expect([first.path, first.lineno]).toEqual(["a.tse", 3]);
     expect(String(first)).toBe("a.tse:3: unexpected end");
-    expect(String(second)).toBe("at render (/app/a.js:5:7)");
+    expect(String(second)).toBe("/app/a.js:5:in `render'");
   });
 });

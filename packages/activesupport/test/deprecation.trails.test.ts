@@ -1,3 +1,4 @@
+import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -119,5 +120,34 @@ describe("callerLocations (trails)", () => {
     expect(frame.path).toEqual("/path/to/template.html.tse");
     expect(frame.absolutePath).toBeUndefined();
     expect(callerLocations(0, 1)[0].absolutePath).toEqual(new URL(import.meta.url).pathname);
+  });
+});
+
+describe("Deprecation backtraces (trails)", () => {
+  it("a deprecation raised under :raise reads its locations back", () => {
+    const dep = new Deprecation("2.0", "Test");
+    dep.behavior = "raise";
+    const callstack = callerLocations();
+
+    let raised: Error | undefined;
+    try {
+      dep.behavior[0]("Revise this deprecated stuff now!", callstack, dep);
+    } catch (e) {
+      raised = e as Error;
+    }
+
+    const locations = excBacktraceLocations(raised!)!;
+    expect(locations).toHaveLength(callstack.length);
+    expect(locations.map((l) => [l.path, l.lineno])).toEqual(
+      callstack.map((l) => [l.path, l.lineno]),
+    );
+  });
+
+  it("an anonymous frame takes the file:line arm of the caller message", () => {
+    const [frame] = [0].map(() => callerLocations(0, 1))[0];
+    expect(frame.label).toBeNull();
+    expect(new Deprecation("2.0", "Test").deprecationCallerMessage([frame])).toBe(
+      `(called from ${frame.path}:${frame.lineno})`,
+    );
   });
 });

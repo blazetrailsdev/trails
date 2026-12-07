@@ -87,6 +87,7 @@ export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Kernel#public_send", "rbFSend"],
   ["Kernel#throw", "kernelThrow"],
   ["Kernel#Rational", "rational"],
+  ["Kernel#binding", "rbFBinding"],
   ["Module#define_method", "rbModDefineMethod"],
   ["Module#name", "rbModName"],
   ["Object#to_yaml", "toYaml"],

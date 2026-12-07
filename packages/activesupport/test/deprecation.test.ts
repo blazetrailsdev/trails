@@ -1,3 +1,4 @@
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { stderr } from "@blazetrails/ruby-compat/process-adapter";
@@ -391,7 +392,7 @@ describe("DeprecationTest", () => {
       deprecator.behavior[0](message, callstack, deprecator);
     });
     expect(e.message).toEqual(message);
-    expect(e.stack?.split("\n")).toEqual(callstack.map((l) => String(l)));
+    expect(excBacktrace(e)?.map((l) => String(l))).toEqual(callstack.map((l) => String(l)));
   });
 
   it(":stderr behavior", () => {

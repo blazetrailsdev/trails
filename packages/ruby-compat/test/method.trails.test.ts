@@ -193,8 +193,8 @@ describe("rbFCaller", () => {
     const caller = (function outer() {
       return inner();
     })();
-    expect(caller[0]).toMatch(/^at outer /);
-    expect(caller.some((frame) => /^at inner /.test(frame))).toBe(false);
+    expect(caller[0]).toMatch(/:in `outer'$/);
+    expect(caller.some((frame) => /:in `inner'$/.test(frame))).toBe(false);
   });
 });
 

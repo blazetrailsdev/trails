@@ -131,7 +131,7 @@ describe("ExceptionWrapperTest", () => {
     const exception = new Error("test");
     exception.stack = BACKTRACE;
     const wrapper = new ExceptionWrapper(makeCleaner(), exception);
-    expect(wrapper.applicationTrace.map(String)).toEqual(["at index (lib/file.ts:42:1)"]);
+    expect(wrapper.applicationTrace.map(String)).toEqual(["lib/file.ts:42:in `index'"]);
   });
 
   it("#status_code returns 400 for Rack::Utils::ParameterTypeError", () => {
@@ -162,9 +162,7 @@ describe("ExceptionWrapperTest", () => {
     const exception = new Error("test");
     exception.stack = BACKTRACE;
     const wrapper = new ExceptionWrapper(makeCleaner(), exception);
-    expect(wrapper.frameworkTrace.map(String)).toEqual([
-      "at run (node_modules/vitest/index.js:7:3)",
-    ]);
+    expect(wrapper.frameworkTrace.map(String)).toEqual(["node_modules/vitest/index.js:7:in `run'"]);
   });
 
   it("#framework_trace cannot be nil", () => {

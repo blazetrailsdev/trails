@@ -73,7 +73,8 @@ export class ScaffoldGenerator extends Base {
   }
 
   async createRootFolder(): Promise<void> {
-    await this.emptyDirectory(File.join("app/views", dasherize(this.controllerFilePath())));
+    const controllerFilePath = dasherize(this.controllerFilePath());
+    await this.emptyDirectory(File.join("app/views", controllerFilePath));
   }
 
   async copyViewFiles(): Promise<void> {
