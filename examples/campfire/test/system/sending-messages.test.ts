@@ -11,7 +11,7 @@ describe("SendingMessagesTest", () => {
   let t: ApplicationSystemTestCase;
 
   beforeEach(async () => {
-    t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    t = new ApplicationSystemTestCase("test");
     await t.setup();
     const page = await t.page();
     await t.signIn(page, "jz@37signals.com");

@@ -1,4 +1,5 @@
-import { File } from "@blazetrails/ruby-compat";
+import { File, include } from "@blazetrails/ruby-compat";
+import { TestHelper as ActiveJobTestHelper } from "@blazetrails/activejob/test-helper";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 import { vite } from "../../../packages/actionpack/dist/action-dispatch/system-testing/server.js";
 import type { Locator, Page } from "playwright";
@@ -13,8 +14,11 @@ await SystemTestCase.startApplication(
 );
 
 /** Campfire's `ApplicationSystemTestCase`, with `SystemTestHelper` and `RichTextEditorHelper`. */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationSystemTestCase extends SystemTestCase {
   private namedSessions = new Map<string, Page>();
+
+  test(): void {}
 
   url(path: string): string {
     return new URL(path, vite.url).href;
@@ -22,12 +26,14 @@ export class ApplicationSystemTestCase extends SystemTestCase {
 
   async setup(): Promise<void> {
     await loadFixtures();
+    await (this as unknown as { beforeSetup(): Promise<unknown> }).beforeSetup();
   }
 
   async teardown(): Promise<void> {
     for (const page of this.namedSessions.values()) await page.context().close();
     this.namedSessions.clear();
     await this._context?.close();
+    await (this as unknown as { afterTeardown(): Promise<unknown> }).afterTeardown();
   }
 
   /** Capybara's `using_session(name)`: a second browser, with its own cookies. */
@@ -57,6 +63,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
       )
       .or(scope.getByRole("button", { name: locator, exact: true }))
       .or(scope.getByRole("link", { name: locator, exact: true }))
+      .filter({ visible: true })
       .first()
       .click();
   }
@@ -105,17 +112,17 @@ export class ApplicationSystemTestCase extends SystemTestCase {
     }
   }
 
-  async assertRoomRead(page: Page, room: { name: string }): Promise<void> {
+  async assertRoomRead(page: Page, room: { name: string | null }): Promise<void> {
     await expect
-      .poll(() => page.locator(".rooms a:not(.unread)", { hasText: room.name }).count(), {
+      .poll(() => page.locator(".rooms a:not(.unread)", { hasText: room.name! }).count(), {
         timeout: 5_000,
       })
       .toBeGreaterThan(0);
   }
 
-  async assertRoomUnread(page: Page, room: { name: string }): Promise<void> {
+  async assertRoomUnread(page: Page, room: { name: string | null }): Promise<void> {
     await expect
-      .poll(() => page.locator(".rooms a.unread", { hasText: room.name }).count(), {
+      .poll(() => page.locator(".rooms a.unread", { hasText: room.name! }).count(), {
         timeout: 5_000,
       })
       .toBeGreaterThan(0);
@@ -218,4 +225,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
       .toBeInTheDocument();
   }
 }
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+export interface ApplicationSystemTestCase extends InstanceType<typeof ActiveJobTestHelper> {}
+include(ApplicationSystemTestCase, ActiveJobTestHelper);
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium", screenSize: [1400, 1400] });
