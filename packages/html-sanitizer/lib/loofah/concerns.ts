@@ -4,7 +4,7 @@ import {
   type Html5DocumentFragment,
   type Html5Node,
   type NodeSet,
-  type Node as XmlNode,
+  type Node,
 } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
@@ -16,7 +16,7 @@ import { Scrubbers } from "./scrubbers.js";
 
 export const ScrubBehavior = {
   Node: {
-    scrubBang<T extends XmlNode>(this: T, scrubber: unknown): T {
+    scrubBang<T extends Node>(this: T, scrubber: unknown): T {
       scrubber = ScrubBehavior.resolveScrubber(scrubber);
       if (this instanceof XML.Document) {
         const root = this.root;
@@ -53,7 +53,7 @@ type ScrubNode = Html5Node & Included<typeof ScrubBehavior.Node>;
 type ScrubNodeSet = NodeSet & Included<typeof ScrubBehavior.NodeSet>;
 
 interface TextBehaviorHost {
-  serializeRoot(): XmlNode | null;
+  serializeRoot(): Node | null;
   encodeSpecialChars(string: string): string;
   dup(): TextBehaviorHost & { scrubBang(scrubber: unknown): TextBehaviorHost };
   text(options?: TextBehaviorOptions): string;
@@ -164,7 +164,7 @@ export const HtmlFragmentBehavior = {
     extend(base, HtmlFragmentBehavior.ClassMethods);
   },
 
-  toString(this: Html5DocumentFragment & { serializeRoot(): XmlNode }): string {
+  toString(this: Html5DocumentFragment & { serializeRoot(): Node }): string {
     return this.serializeRoot().children.toString();
   },
 
@@ -172,7 +172,7 @@ export const HtmlFragmentBehavior = {
     return this.toString();
   },
 
-  serializeRoot(this: Html5DocumentFragment): XmlNode {
+  serializeRoot(this: Html5DocumentFragment): Node {
     return this.atXpath("./body") ?? this;
   },
 };
