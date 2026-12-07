@@ -83,7 +83,7 @@ describe("OpenSSL::X509::Store", () => {
     const cert = leaf();
     expect(cert.subject.toString()).toBe("/DC=org/DC=fake/CN=Fake");
     expect(cert.issuer.toString()).toBe("/DC=org/DC=fake-ca/CN=Fake CA");
-    expect(cert.serial).toBe(2);
+    expect(cert.serial.toI()).toBe(2n);
     expect(cert.publicKey!.toDer()).toEqual(leafKey.publicKey.toDer());
     expect(cert.verify(rootKey)).toBe(true);
   });
@@ -136,7 +136,104 @@ describe("OpenSSL::X509::Store", () => {
   it("round-trips a CRL through DER", () => {
     const crl = new X509.CRL(issueCrl([2], root, rootKey).toDer());
     expect(crl.issuer.toString()).toBe("/DC=org/DC=fake-ca/CN=Fake CA");
-    expect(crl.revoked.map((r) => r.serial)).toEqual([2]);
+    expect(crl.revoked.map((r) => r.serial.toI())).toEqual([2n]);
     expect(crl.verify(rootKey)).toBe(true);
+  });
+
+  it("rejects an end-entity certificate acting as an issuer", () => {
+    const issued = generateCert("/CN=Forged", new OpenSSL.PKey.RSA(2048), 3, leaf());
+    issued.sign(leafKey, "sha256");
+    const ctx = new X509.StoreContext(store([root]), issued, [leaf()]);
+    expect(ctx.verify()).toBe(false);
+    expect(ctx.errorString).toBe("invalid CA certificate");
+  });
+
+  it("requires the chain to reach a self-signed trusted certificate", () => {
+    const intermediateKey = new OpenSSL.PKey.RSA(2048);
+    const intermediate = generateCert("/CN=Intermediate", intermediateKey, 4, root);
+    intermediate.addExtension(
+      new X509.ExtensionFactory().createExtension("basicConstraints", "CA:TRUE", true),
+    );
+    intermediate.sign(rootKey, "sha256");
+    const end = generateCert("/CN=End", leafKey, 5, intermediate);
+    end.sign(intermediateKey, "sha256");
+    const s = new X509.Store();
+    s.addCert(intermediate);
+    expect(s.verify(end)).toBe(false);
+    expect(s.errorString).toBe("unable to get issuer certificate");
+  });
+
+  it("treats a re-parsed copy of a trusted root as trusted", () => {
+    const s = new X509.Store();
+    s.addCert(root);
+    expect(s.verify(new X509.Certificate(root.toDer()))).toBe(true);
+    expect(s.chain).toHaveLength(1);
+  });
+
+  it("prefers a time-valid issuer among roots of the same name", () => {
+    const old = generateCert(
+      "/DC=org/DC=fake-ca/CN=Fake CA",
+      rootKey,
+      9,
+      null,
+      new Date(Date.now() - 60 * 1000),
+    );
+    old.addExtension(
+      new X509.ExtensionFactory().createExtension("basicConstraints", "CA:TRUE", true),
+    );
+    old.sign(rootKey, "sha256");
+    const s = new X509.Store();
+    s.addCert(old);
+    s.addCert(root);
+    expect(s.verify(leaf())).toBe(true);
+  });
+
+  it("reads a certificate whose key is EC", () => {
+    const ec = OpenSSL.PKey.EC.generate("prime256v1");
+    const cert = generateCert("/CN=ec", leafKey, 6, root);
+    cert.publicKey = ec;
+    cert.sign(rootKey, "sha256");
+    const parsed = new X509.Certificate(cert.toDer());
+    expect(parsed.publicKey).toBeInstanceOf(OpenSSL.PKey.EC);
+    expect(parsed.verify(rootKey)).toBe(true);
+  });
+
+  it("verifies sha384 and ECDSA signatures", () => {
+    const cert = generateCert("/CN=384", leafKey, 7, root);
+    cert.sign(rootKey, "sha384");
+    expect(new X509.Certificate(cert.toDer()).verify(rootKey)).toBe(true);
+    const ec = OpenSSL.PKey.EC.generate("prime256v1");
+    const self = generateCert("/CN=ecself", leafKey, 8, null);
+    self.publicKey = ec;
+    self.sign(ec, "sha256");
+    expect(new X509.Certificate(self.toDer()).verify(ec)).toBe(true);
+  });
+
+  it("keeps a 20-byte serial exact", () => {
+    const big = (1n << 159n) + 12345n;
+    const cert = generateCert("/CN=big", leafKey, 1, root);
+    cert.serial = big;
+    cert.sign(rootKey, "sha256");
+    expect(new X509.Certificate(cert.toDer()).serial.toI()).toBe(big);
+  });
+
+  it("round-trips a notAfter past 2049", () => {
+    const cert = generateCert("/CN=far", leafKey, 1, root, new Date(Date.UTC(2060, 0, 1)));
+    cert.sign(rootKey, "sha256");
+    expect(new X509.Certificate(cert.toDer()).notAfter!.getUTCFullYear()).toBe(2060);
+  });
+
+  it("renders a name as OpenSSL's oneline form", () => {
+    const cert = generateCert("/C=US/ST=CA/L=Here/CN=caf\u00e9", leafKey, 1, root);
+    cert.sign(rootKey, "sha256");
+    expect(new X509.Certificate(cert.toDer()).subject.toString()).toBe(
+      "/C=US/ST=CA/L=Here/CN=caf\\xC3\\xA9",
+    );
+  });
+
+  it("raises ExtensionError for an unknown extension name", () => {
+    expect(() => new X509.Extension("noSuchExtension", new Uint8Array([5, 0]))._toDer()).toThrow(
+      X509.ExtensionError,
+    );
   });
 });
