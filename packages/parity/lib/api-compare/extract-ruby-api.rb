@@ -5352,7 +5352,7 @@ class ApiExtractor
       descriptors = describe_args(args, site_flags)
       site = { name: name, args: descriptors, flags: site_flags.uniq }
       if callee[0] == :call || callee[0] == :command_call
-        recv = describe_arg(callee[1], site_flags)
+        recv = describe_arg(callee[1], site_flags)&.sub(/~[a-z]+\z/, "")
         site[:recv] = recv if recv && recv != "?"
       end
       sites << site
