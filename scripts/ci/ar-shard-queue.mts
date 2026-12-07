@@ -58,12 +58,17 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
             response.headers.get("x-ratelimit-remaining") === "0" ||
             /secondary rate limit/i.test(await response.clone().text()))));
     if (response instanceof Response && !limited && status < 500) return response;
-    if (attempt === 5) throw new Error(`${method} ${path} failed with ${status}`);
+    if (attempt === 5)
+      throw new Error(
+        `${method} ${path} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
+      );
     const retryAfter = response instanceof Response ? response.headers.get("retry-after") : null;
     const reset = response instanceof Response ? response.headers.get("x-ratelimit-reset") : null;
     const wait = retryAfter
       ? Number(retryAfter) * 1000
-      : reset && response.headers.get("x-ratelimit-remaining") === "0"
+      : reset &&
+          response instanceof Response &&
+          response.headers.get("x-ratelimit-remaining") === "0"
         ? Math.max(0, Number(reset) * 1000 - Date.now())
         : limited
           ? 60_000
