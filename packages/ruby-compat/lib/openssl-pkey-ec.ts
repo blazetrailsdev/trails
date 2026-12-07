@@ -243,7 +243,7 @@ export function _pem(label: string, der: Uint8Array): string {
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
  */
 export function _unpem(text: string): { label: string; der: Uint8Array } | null {
-  const m = text.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+  const m = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
   if (!m) return null;
   const bin = atob(m[2].replace(/\s+/g, ""));
   return { label: m[1], der: Uint8Array.from(bin, (ch) => ch.charCodeAt(0)) };
