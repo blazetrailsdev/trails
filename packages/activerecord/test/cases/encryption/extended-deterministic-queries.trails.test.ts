@@ -20,6 +20,7 @@ import "../../../lib/encryption.js";
 import { Base } from "../../../lib/base.js";
 import { Relation } from "../../../lib/relation.js";
 import { Psych } from "@blazetrails/ruby-compat/psych";
+import { setUseYamlUnsafeLoad, useYamlUnsafeLoad } from "../../../lib/active-record.js";
 
 fixtures([], { useTransactionalTests: false });
 
@@ -61,11 +62,14 @@ describe("ActiveRecord::Encryption::ExtendedDeterministicQueriesTest (trails ext
     primaryKey: Encryption.config.primaryKey,
     deterministicKey: Encryption.config.deterministicKey,
   };
+  let useYamlUnsafeLoadWas: boolean;
   const relProto = Relation.prototype as unknown as Record<string, unknown>;
   const baseStatics = Base as unknown as Record<string, unknown>;
   const savedMethods: Record<string, unknown> = {};
 
   beforeAll(async () => {
+    useYamlUnsafeLoadWas = useYamlUnsafeLoad();
+    setUseYamlUnsafeLoad(false);
     Encryption.config.extendQueries = true;
     Encryption.config.supportUnencryptedData = true;
     Encryption.config.keyDerivationSalt = "test-salt";
@@ -101,6 +105,7 @@ describe("ActiveRecord::Encryption::ExtendedDeterministicQueriesTest (trails ext
     Encryption.config.keyDerivationSalt = savedConfig.keyDerivationSalt;
     Encryption.config.primaryKey = savedConfig.primaryKey;
     Encryption.config.deterministicKey = savedConfig.deterministicKey;
+    setUseYamlUnsafeLoad(useYamlUnsafeLoadWas);
   });
 
   it("finds records by plaintext when a deterministic attribute is serialized after encryption", async () => {

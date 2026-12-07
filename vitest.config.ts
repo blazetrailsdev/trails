@@ -685,6 +685,8 @@ const otherSetupFiles = [
 
 const AR_SPLIT = process.env.AR_SPLIT;
 const AR_ISOLATED_CASES = [
+  // Asserts module defaults that serialized-attribute.test.ts leaks: needs a fresh module graph.
+  "packages/activerecord/test/cases/ar-config.trails.test.ts",
   "packages/activerecord/test/cases/connection-adapters/registration.test.ts",
   // Asserts `active_support/message_pack` was never loaded: needs a fresh module graph.
   "packages/activerecord/test/cases/encryption/message-pack-message-serializer.trails.test.ts",
