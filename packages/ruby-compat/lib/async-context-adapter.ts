@@ -11,6 +11,8 @@ export interface AsyncContextAdapter {
   turn?<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R>;
   /** @noRailsEquivalent PERMANENT */
   fork?<R>(fn: () => R): R;
+  /** @noRailsEquivalent PERMANENT */
+  blocking?<R>(wait: PromiseLike<R>): PromiseLike<R>;
 }
 
 type NodeAsyncHooks = {
@@ -55,24 +57,60 @@ function createFallbackAdapter(): AsyncContextAdapter {
   const snapshot = () => new Map([...seated].map((cell) => [cell, cell.current]));
   let forking = false;
   let turns: Promise<unknown> = Promise.resolve();
+  const turnCell = newCell();
+  const blocked = new Map<unknown, number>();
+  const queued = new Map<unknown, Set<() => void>>();
+  const nested = new Map<unknown, Promise<unknown>>();
   return {
     snapshot(): unknown {
       return tc39AsyncContext() ? undefined : snapshot();
     },
     turn<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R> {
       if (tc39AsyncContext()) return (async () => fn())();
+      const parent = (seat as Map<Cell, unknown> | undefined)?.get(turnCell);
+      const token = {};
       const run = async () => {
         const before = snapshot();
         seatAll(seat as Map<Cell, unknown> | undefined);
+        turnCell.current = token;
         try {
           return await fn();
         } finally {
           seatAll(before);
         }
       };
-      const result = turns.then(run, run);
-      turns = result;
+      const runNested = () => {
+        const chain = (nested.get(parent) ?? Promise.resolve()).then(run, run);
+        nested.set(parent, Promise.allSettled([chain]));
+        return chain;
+      };
+      if (parent !== undefined && blocked.has(parent)) return runNested();
+      let start!: () => void;
+      const released = new Promise<true>((resolve) => (start = () => resolve(true)));
+      if (parent !== undefined) {
+        const waiting = queued.get(parent) ?? new Set();
+        waiting.add(start);
+        queued.set(parent, waiting);
+      }
+      const inOrder = Promise.allSettled([turns]).then(() => false);
+      const result = Promise.race([inOrder, released]).then((early) => {
+        queued.get(parent)?.delete(start);
+        return early ? runNested() : run();
+      });
+      turns = Promise.allSettled([turns, result]);
       return result;
+    },
+    blocking<R>(wait: PromiseLike<R>): PromiseLike<R> {
+      const current = turnCell.current;
+      if (tc39AsyncContext() || current === undefined) return wait;
+      blocked.set(current, (blocked.get(current) ?? 0) + 1);
+      for (const start of queued.get(current) ?? []) start();
+      const unblock = () => {
+        const depth = blocked.get(current)! - 1;
+        if (depth === 0) blocked.delete(current);
+        else blocked.set(current, depth);
+      };
+      return Promise.resolve(wait).finally(unblock);
     },
     fork<R>(fn: () => R): R {
       if (tc39AsyncContext()) return fn();

@@ -157,5 +157,74 @@ describe("fallback AsyncContextAdapter", () => {
       expect(taskThread).not.toBe(Thread.main);
       pool.shutdown();
     });
+
+    it("a turn that joins a thread waiting on a turn behind it runs that turn nested", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const order: string[] = [];
+      await adapter.turn!(undefined, async () => {
+        const worker = ctx.run("task", () => {
+          const seat = adapter.snapshot!();
+          return new Thread(() =>
+            adapter.turn!(seat, async () => {
+              await tick();
+              order.push(`task:${ctx.getStore()}`);
+            }),
+          );
+        });
+        await worker.join();
+        order.push("request");
+      });
+      expect(order).toEqual(["task:task", "request"]);
+    });
+
+    it("a turn that reads the value of a thread waiting on a turn behind it runs that turn nested", async () => {
+      const adapter = getAsyncContext();
+      const result = await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        const worker = new Thread(() => adapter.turn!(seat, async () => "task"));
+        return await worker.value();
+      });
+      expect(result).toBe("task");
+    });
+
+    it("a turn's queued children run one at a time and hand the turn back its own store", async () => {
+      const adapter = getAsyncContext();
+      const ctx = adapter.create<string>();
+      const seen: Array<string | undefined> = [];
+      await ctx.run("request", () =>
+        adapter.turn!(adapter.snapshot!(), async () => {
+          await tick();
+          const spawn = (name: string) => {
+            const seat = ctx.run(name, () => adapter.snapshot!());
+            return new Thread(() =>
+              adapter.turn!(seat, async () => {
+                seen.push(`${name}:${ctx.getStore()}`);
+                await tick(3);
+                seen.push(`${name}:${ctx.getStore()}`);
+              }),
+            );
+          };
+          const [a, b] = [spawn("a"), spawn("b")];
+          await Promise.all([a.join(), b.join()]);
+          seen.push(ctx.getStore());
+        }),
+      );
+      expect(seen).toEqual(["a:a", "a:a", "b:b", "b:b", "request"]);
+    });
+
+    it("Thread#value inside a turn raises what the thread died of", async () => {
+      const adapter = getAsyncContext();
+      await adapter.turn!(undefined, async () => {
+        const seat = adapter.snapshot!();
+        const worker = new Thread(() =>
+          adapter.turn!(seat, async () => {
+            throw new Error("boom");
+          }),
+        );
+        worker.reportOnException = false;
+        await expect(worker.value()).rejects.toThrow("boom");
+      });
+    });
   });
 });
