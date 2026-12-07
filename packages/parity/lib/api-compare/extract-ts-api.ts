@@ -1489,20 +1489,6 @@ export function extractFromProgram(
       .filter(ts.isClassDeclaration)
       .flatMap((klass) => klass.members.filter(ts.isClassStaticBlockDeclaration))
       .flatMap((staticBlock) => [...staticBlock.body.statements]);
-    for (const statement of [...sourceFile.statements, ...staticBlockStatements]) {
-      const call = ts.isExpressionStatement(statement) ? statement.expression : undefined;
-      if (!call || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
-        continue;
-      }
-      const [alias, original] = call.arguments;
-      if (call.expression.name.text !== "aliasMethod" || !alias || !original) continue;
-      if (!ts.isStringLiteralLike(alias) || !ts.isStringLiteralLike(original)) continue;
-      const mod = info.modules[`${relPath}:${call.expression.expression.getText(sourceFile)}`];
-      const aliased = mod?.instanceMethods.find((m) => m.name === original.text);
-      if (!mod || !aliased || mod.instanceMethods.some((m) => m.name === alias.text)) continue;
-      mod.instanceMethods.push({ ...aliased, name: alias.text, aliasOf: original.text });
-    }
-
     // `ClassMethods.tasks = ClassMethods.commands;` — Ruby's
     // `alias_method :tasks, :commands` on a plain-object module whose literal
     // types the alias with a placeholder slot.
@@ -4335,7 +4321,7 @@ function rbModAttrMacro(name: string): { reader: boolean; writer: boolean } | un
 /**
  * The `.call` receivers of `attr_internal_*` (`core_ext/module/attr_internal.rb:5-23`),
  * which define instance methods only: `attrInternal.call(m, "x")` is `x` and `x=`
- * on `m`, the `moduleEval` carrier of the module it is called inside.
+ * on `m`, the module it is called inside.
  */
 function attrInternalMacro(name: string): { reader: boolean; writer: boolean } | undefined {
   switch (name) {
@@ -4707,9 +4693,6 @@ function enclosingEntity(node: ts.Node): { name: string; seatsModule: boolean } 
   for (let cur: ts.Node | undefined = node.parent; cur; cur = cur.parent) {
     if (ts.isClassDeclaration(cur) && cur.name) return { name: cur.name.text, seatsModule: false };
     if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name)) {
-      if (isExportedModuleConst(cur.getSourceFile(), cur.name.text)) {
-        return { name: cur.name.text, seatsModule: true };
-      }
       const seatsModule =
         cur.initializer !== undefined &&
         ts.isObjectLiteralExpression(cur.initializer) &&
@@ -4732,7 +4715,7 @@ function enclosingEntity(node: ts.Node): { name: string; seatsModule: boolean } 
       if (name !== undefined) {
         return {
           name,
-          seatsModule: isExportedModuleConst(cur.parent, name) || isExportedConst(cur.parent, name),
+          seatsModule: isExportedConst(cur.parent, name),
         };
       }
     }
@@ -4873,24 +4856,6 @@ function isExportedConst(sourceFile: ts.SourceFile, name: string): boolean {
       stmt.declarationList.declarations.some(
         (decl) => ts.isIdentifier(decl.name) && decl.name.text === name,
       ),
-  );
-}
-
-function isExportedModuleConst(sourceFile: ts.SourceFile, name: string): boolean {
-  return sourceFile.statements.some(
-    (stmt) =>
-      ts.isVariableStatement(stmt) &&
-      isExported(stmt) &&
-      stmt.declarationList.declarations.some((decl) => {
-        if (!ts.isIdentifier(decl.name) || decl.name.text !== name || !decl.initializer)
-          return false;
-        const init = unwrapAssertions(decl.initializer);
-        return (
-          ts.isNewExpression(init) &&
-          ts.isIdentifier(init.expression) &&
-          init.expression.text === "Module"
-        );
-      }),
   );
 }
 
@@ -5100,10 +5065,10 @@ function blockMethodInfo(
 }
 
 /**
- * The methods a module block defines on its `mod` parameter: the block of a
- * Concern's `X.classMethods((mod) => …)` (Ruby's `class_methods do … end`). Each of `mod.defineMethod("m", fn)`,
- * `mod.m = fn`, `mod.include({ … })` and `delegate.call(mod, "m", …)` is one
- * Ruby `def` (or `delegate`) inside the module body.
+ * The methods a Concern's `X.classMethods((mod) => …)` block (Ruby's
+ * `class_methods do … end`) defines on its `mod` parameter. Each `mod.m = fn`
+ * and `delegate.call(mod, "m", …)` is one Ruby `def` (or `delegate`) inside the
+ * module body.
  */
 export function harvestModuleBlockMethods(
   block: ts.Expression,
@@ -5157,19 +5122,6 @@ export function harvestModuleBlockMethods(
       }
       return;
     }
-    if (!ts.isIdentifier(receiver) || receiver.text !== mod.text) return;
-    if (node.expression.name.text === "include") {
-      const literal =
-        node.arguments[0] && sameFileObjectLiteral(unwrapAssertions(node.arguments[0]));
-      if (literal)
-        out.push(...harvestObjectLiteralMethods(literal, checker, file, undefined, conventions));
-      return;
-    }
-    if (node.expression.name.text !== "defineMethod") return;
-    const [name, body] = node.arguments;
-    if (!name || !ts.isStringLiteralLike(name) || !body) return;
-    const method = blockMethodInfo(node, name.text, body, checker, file, conventions);
-    if (method) out.push(method);
   };
   visit(block.body);
   return out;
@@ -5268,25 +5220,6 @@ function harvestDefineMethodSeat(
     ...(callArgs !== undefined ? { callArgs } : {}),
     ...(skeleton !== undefined ? { skeleton } : {}),
   };
-}
-
-/**
- * An object literal, or a same-file `const` an identifier names whose
- * initializer is one: `mod.include(ExtensionsMethods)`.
- */
-function sameFileObjectLiteral(expr: ts.Expression): ts.ObjectLiteralExpression | undefined {
-  if (ts.isObjectLiteralExpression(expr)) return expr;
-  if (!ts.isIdentifier(expr)) return undefined;
-  for (const statement of expr.getSourceFile().statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const decl of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(decl.name) || decl.name.text !== expr.text || !decl.initializer)
-        continue;
-      const init = unwrapAssertions(decl.initializer);
-      return ts.isObjectLiteralExpression(init) ? init : undefined;
-    }
-  }
-  return undefined;
 }
 
 export function harvestObjectLiteralMethods(
