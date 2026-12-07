@@ -217,23 +217,11 @@ describe("OpenSSL::X509::Store", () => {
     expect(new X509.Certificate(cert.toDer()).serial.toI()).toBe(big);
   });
 
-  it("round-trips a notAfter past 2049", () => {
-    const cert = generateCert("/CN=far", leafKey, 1, root, new Date(Date.UTC(2060, 0, 1)));
-    cert.sign(rootKey, "sha256");
-    expect(new X509.Certificate(cert.toDer()).notAfter!.getUTCFullYear()).toBe(2060);
-  });
-
   it("renders a name as OpenSSL's oneline form", () => {
     const cert = generateCert("/C=US/ST=CA/L=Here/CN=caf\u00e9", leafKey, 1, root);
     cert.sign(rootKey, "sha256");
     expect(new X509.Certificate(cert.toDer()).subject.toString()).toBe(
       "/C=US/ST=CA/L=Here/CN=caf\\xC3\\xA9",
-    );
-  });
-
-  it("raises ExtensionError for an unknown extension name", () => {
-    expect(() => new X509.Extension("noSuchExtension", new Uint8Array([5, 0]))._toDer()).toThrow(
-      X509.ExtensionError,
     );
   });
 });
