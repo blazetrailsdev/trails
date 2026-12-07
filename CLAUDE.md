@@ -1008,10 +1008,11 @@ gone. It is spelled exactly
 that way, so a grep finds every instance. This section is its receipt.
 Ruled by the operator on 2026-11-16 (trails#10171).
 
-**The directive is a `/** _/`block, never a`//`line.**`tsc`drops`//`comments from the`.d.ts`it emits and keeps`/\*\* _/`ones, so a`//`directive
-silences the source while the published declaration still fails every app
-that type-checks without`skipLibCheck`. `examples/browser-sqlite` does, and
-CI's examples-typecheck holds it.
+**The directive is a block comment, never a line comment.** `tsc` drops line
+comments from the `.d.ts` it emits and keeps block comments, so a line-comment
+directive silences the source while the published declaration still fails
+every app that type-checks without `skipLibCheck`. `examples/browser-sqlite`
+does, and CI's examples-typecheck holds it.
 
 ### Override signature on the instance side
 
