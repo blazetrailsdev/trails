@@ -30,3 +30,9 @@ describe("Responders::Railtie", () => {
     expect(Trailtie.railtieName()).toBe("responders_trailtie");
   });
 });
+
+describe("Customer#to_json", () => {
+  it("encodes its hash", () => {
+    expect(new Customer("david", 13).toJSON()).toBe('{"name":"david","id":13}');
+  });
+});

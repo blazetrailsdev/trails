@@ -1,5 +1,5 @@
 import { Conversion, Naming, type ModelName } from "@blazetrails/activemodel";
-import { isPresent } from "@blazetrails/activesupport";
+import { ActiveSupportJSON, isPresent } from "@blazetrails/activesupport";
 import { constSet, extend, include, rbInspect, Struct, TopLevel } from "@blazetrails/ruby-compat";
 
 export class Customer extends Struct.new("name", "id") {
@@ -12,8 +12,8 @@ export class Customer extends Struct.new("name", "id") {
     include(this, Conversion);
   }
 
-  toJSON(): unknown {
-    return this.toH();
+  toJSON(..._args: unknown[]): string {
+    return ActiveSupportJSON.encode(this.toH());
   }
 
   toXml(options: { builder?: { name(name: string): unknown } } = {}): unknown {
