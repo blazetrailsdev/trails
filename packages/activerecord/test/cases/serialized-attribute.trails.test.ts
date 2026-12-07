@@ -192,7 +192,10 @@ describe("SerializedAttributeTest with an async coder", () => {
         this.tableName = "topics";
       }
     }
-    const created = await AsyncCoderTopic.create({ content: new Loaded("late") });
+    const created = new AsyncCoderTopic();
+    created.content = new Loaded("late");
+    await loadSerializedAttributes(created);
+    await created.saveBang();
     await LateAsyncTopic.find(created.id);
     LateAsyncTopic.defineAttribute("content", AsyncCoderTopic.typeForAttribute("content"));
 
