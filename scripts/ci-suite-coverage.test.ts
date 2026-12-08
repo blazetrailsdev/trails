@@ -1947,6 +1947,36 @@ describe("CI runs every tooling test suite", () => {
     }
   });
 
+  it("hands the scoped job's naming-shape gate the whole rails-api.json", async () => {
+    type Step = {
+      id?: string;
+      name?: string;
+      run?: string;
+      uses?: string;
+      with?: { path?: string; key?: string };
+    };
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const restoreOf = (job: string): Step =>
+      (wf.jobs[job].steps as Step[]).find((step) => step.id === "ruby-extraction")!;
+    const keyOf = (job: string): Step =>
+      (wf.jobs[job].steps as Step[]).find((step) => step.id === "ruby-extraction-key")!;
+    const steps = wf.jobs["rails-comparison-scoped"].steps as Step[];
+    const whole = restoreOf("rails-comparison");
+    const scoped = restoreOf("rails-comparison-scoped");
+    expect(scoped.uses).toMatch(/^actions\/cache\/restore@/);
+    expect(scoped.with).toEqual(whole.with);
+    expect(keyOf("rails-comparison-scoped").run).toBe(keyOf("rails-comparison").run);
+    const gate = steps.findIndex((step) => step.name === "Naming-shape gate");
+    expect(steps.indexOf(scoped)).toBeLessThan(gate);
+    expect(steps.findIndex((step) => step.name === "Scoped comparison")).toBeLessThan(
+      steps.indexOf(scoped),
+    );
+    const run = steps[gate].run!;
+    expect(run).toMatch(
+      /if \[ "\$RUBY_EXTRACTION_HIT" != true \]; then\s+\(cd packages\/parity\/lib\/api-compare && API_COMPARE_FORCE=1 LIB_PATHS_JSON=\$\(cat "\$RUNNER_TEMP\/ruby-extraction\/lib-paths\.json"\)[^\n]* ruby extract-ruby-api\.rb\)\s+fi\s+pnpm parity:api:naming-shape/,
+    );
+  });
+
   it("sends a shared, re-keyed or uncompared package to the right comparison job", async () => {
     const { stdout } = await execFileAsync("bash", [
       path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"),
