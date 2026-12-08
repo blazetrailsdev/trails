@@ -133,7 +133,6 @@ export class Canvas {
     return ChunkyPNG.Image.fromCanvas(this);
   }
 
-  /** @internal */
   inspect(): string {
     let inspected = `<${rbModName(rbObjClass(this))} ${this.width}x${this.height} [`;
     for (let y = 0; y < this.height; y++) {
