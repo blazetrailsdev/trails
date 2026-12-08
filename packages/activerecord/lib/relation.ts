@@ -1947,7 +1947,7 @@ export interface Relation<T extends Base, G extends boolean = false> extends Rel
   /** @noRailsEquivalent PERMANENT */
   finally(onfinally?: (() => void) | null): Promise<T[]>;
   /** @internal */
-  _take: T | null;
+  _take?: T | null;
 }
 
 export interface Relation<T extends Base, G extends boolean = false> {
@@ -1980,7 +1980,7 @@ export interface Relation<T extends Base, G extends boolean = false> {
   havingClause: WhereClause;
   fromClause: FromClause;
   /** @internal */
-  _arel: SelectManager | null;
+  _arel?: SelectManager | null;
 }
 
 type QueryMethodsChainKeys = {

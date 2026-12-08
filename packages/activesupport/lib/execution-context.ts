@@ -57,7 +57,10 @@ export const ExecutionContext = {
   store(): Record<string, unknown> {
     return (
       IsolatedExecutionState.get<Record<string, unknown>>(ACTIVE_SUPPORT_EXECUTION_CONTEXT) ??
-      IsolatedExecutionState.set(ACTIVE_SUPPORT_EXECUTION_CONTEXT, {})
+      IsolatedExecutionState.set<Record<string, unknown>>(
+        ACTIVE_SUPPORT_EXECUTION_CONTEXT,
+        Object.create(null),
+      )
     );
   },
 };

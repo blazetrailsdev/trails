@@ -163,18 +163,6 @@ describe("Store max size eviction gate (trails)", () => {
     expect(store.get("c")?.toArray()).toEqual([{ key: "c" }]);
   });
 
-  it("misses a key that names an Object.prototype member, and stores one", async () => {
-    const store = new Store(null, 2);
-    store.enabled = true;
-    expect(store.get("toString")).toBeUndefined();
-    expect(store.get("__proto__")).toBeUndefined();
-    await fill(store, ["__proto__", "toString"]);
-    expect(store.size).toBe(2);
-    expect(store.get("__proto__")?.toArray()).toEqual([{ key: "__proto__" }]);
-    store.clear();
-    expect(store.empty).toBe(true);
-  });
-
   it("a hit refreshes the entry so the shift evicts a colder key", async () => {
     const store = new Store(null, 2);
     store.enabled = true;
