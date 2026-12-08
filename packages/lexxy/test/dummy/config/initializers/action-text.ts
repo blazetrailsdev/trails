@@ -7,14 +7,14 @@ type SanitizerClass = { allowedTags: Set<string>; allowedAttributes: Set<string>
 Trails.application!.config.toPrepare(() => {
   const sanitizerClass = ContentHelper.sanitizer.constructor as unknown as SanitizerClass;
   ContentHelper.allowedTags = [
-    ...sanitizerClass.allowedTags,
+    ...(ContentHelper.allowedTags ?? sanitizerClass.allowedTags),
     Attachment.tagName,
     "figure",
     "figcaption",
     "bc-mention",
   ];
   ContentHelper.allowedAttributes = [
-    ...sanitizerClass.allowedAttributes,
+    ...(ContentHelper.allowedAttributes ?? sanitizerClass.allowedAttributes),
     ...Attachment.ATTRIBUTES,
     "gid",
   ];

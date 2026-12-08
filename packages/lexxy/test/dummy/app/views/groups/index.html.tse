@@ -1,7 +1,6 @@
-<% let index = 0 %>
-<% for (const people of this.groups) { %>
+<% for (const [index, people] of [...this.groups].entries()) { %>
   <%= await render("prompt_item", { locals: {
-    groupName: `Group ${index++}`,
+    groupName: `Group ${index}`,
     people: people
   } }) %>
 <% } %>

@@ -43,11 +43,15 @@ describe("UploadFocusTest", () => {
       const origOpen = OrigXHR.prototype.open;
       const origSend = OrigXHR.prototype.send;
 
-      OrigXHR.prototype.open = function (this: DeferredXhr, method: string, url: string) {
+      OrigXHR.prototype.open = function (
+        this: DeferredXhr,
+        method: string,
+        url: string,
+        ...rest: [boolean, string?, string?]
+      ) {
         this.__url = url;
-        // eslint-disable-next-line prefer-rest-params
-        return origOpen.apply(this, arguments as unknown as Parameters<typeof origOpen>);
-      };
+        return origOpen.call(this, method, url, ...rest);
+      } as typeof origOpen;
 
       OrigXHR.prototype.send = function (this: DeferredXhr, body) {
         if (this.__url && this.__url.includes("direct_uploads")) {
@@ -99,11 +103,15 @@ describe("UploadFocusTest", () => {
       const origOpen = OrigXHR.prototype.open;
       const origSend = OrigXHR.prototype.send;
 
-      OrigXHR.prototype.open = function (this: DeferredXhr, method: string, url: string) {
+      OrigXHR.prototype.open = function (
+        this: DeferredXhr,
+        method: string,
+        url: string,
+        ...rest: [boolean, string?, string?]
+      ) {
         this.__url = url;
-        // eslint-disable-next-line prefer-rest-params
-        return origOpen.apply(this, arguments as unknown as Parameters<typeof origOpen>);
-      };
+        return origOpen.call(this, method, url, ...rest);
+      } as typeof origOpen;
 
       OrigXHR.prototype.send = function (this: DeferredXhr, body) {
         if (this.__url && this.__url.includes("direct_uploads")) {
