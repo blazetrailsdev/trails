@@ -29,7 +29,7 @@ export class Deprecation {
 
   deprecationHorizon: string;
 
-  constructor(deprecationHorizon = "8.1", gemName = "Trails") {
+  constructor(deprecationHorizon = "8.2", gemName = "Trails") {
     this.gemName = gemName;
     this.deprecationHorizon = deprecationHorizon;
     this._silenceCounter = new ThreadLocalVar(0);
