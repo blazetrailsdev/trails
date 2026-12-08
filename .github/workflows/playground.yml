@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      # flake check (RFC 0061): webkit runs whenever this file changes.
       - id: pick
         run: |
           set -euo pipefail

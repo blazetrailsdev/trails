@@ -1,0 +1,93 @@
+# TEMPORARY: repeats the flaky solid-queue tests on hosted runners to
+# measure their flake rate (RFC 0061 stories). Removed before merge.
+name: Flake check
+on:
+  pull_request:
+    paths:
+      - .github/workflows/flake-check.yml
+      - packages/solid-queue/**
+jobs:
+  postgres:
+    name: solid-queue flake check (postgres ${{ matrix.leg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: activerecord_unittest
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: "--no-sync"
+        ports:
+          - 5432:5432
+        options: >-
+          --mount type=tmpfs,destination=/var/lib/postgresql/data
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - run: psql -h localhost -U postgres -d activerecord_unittest -v ON_ERROR_STOP=1 -f scripts/db-init/postgres/01-rails-role.sql
+      - name: Repeat the flaky files
+        env:
+          ARCONN: postgresql
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: rails
+        run: |
+          fails=0
+          for i in $(seq 1 10); do
+            pnpm vitest run packages/solid-queue/test/integration/puma/plugin-fork.test.ts packages/solid-queue/test/integration/concurrency-controls.test.ts --project '!system' > run.log 2>&1 || { fails=$((fails+1)); echo "::warning::iteration $i failed"; grep -E "FAIL|AssertionError|expected" run.log | head -20; }
+          done
+          echo "failures: $fails/10"
+          [ "$fails" -eq 0 ]
+  mariadb:
+    name: solid-queue flake check (mariadb ${{ matrix.leg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [1, 2, 3, 4]
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: activerecord_unittest
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - run: mysql -h 127.0.0.1 -uroot < scripts/db-init/mysql/01-rails-user.sql
+      - name: Repeat the flaky files
+        env:
+          ARCONN: mysql2
+          MYSQL_HOST: localhost
+          MYSQL_PORT: "3306"
+        run: |
+          fails=0
+          for i in $(seq 1 10); do
+            pnpm vitest run packages/solid-queue/test/integration/concurrency-controls.test.ts packages/solid-queue/test/integration/puma/plugin-fork.test.ts --project '!system' > run.log 2>&1 || { fails=$((fails+1)); echo "::warning::iteration $i failed"; grep -E "FAIL|AssertionError|expected" run.log | head -20; }
+          done
+          echo "failures: $fails/10"
+          [ "$fails" -eq 0 ]
