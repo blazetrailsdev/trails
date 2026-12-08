@@ -614,6 +614,16 @@
         "rack-cors@v3.0.0"
       ]
     },
+    "@blazetrails/rack-protection": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rack-protection@v4.2.2"
+      ]
+    },
     "@blazetrails/rack-proxy": {
       "license": "MIT",
       "dependencies": [

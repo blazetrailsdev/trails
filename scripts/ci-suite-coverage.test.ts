@@ -777,19 +777,19 @@ describe("CI runs every tooling test suite", () => {
 
       const broken = yml
         .replace(
-          "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden\n",
-          "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-proxy\n",
+          "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden\n",
+          "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-protection packages/rack-proxy\n",
         )
         .replace(
-          "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|rack-session|",
-          "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|",
+          "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-protection|rack-proxy|rack-session|",
+          "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-protection|rack-proxy|",
         );
       expect(broken).not.toEqual(yml);
       expect((await packageCoverage(broken, dirs)).uncovered).toEqual(["packages/rack-session"]);
 
       const filterOnly = broken.replace(
-        "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-proxy\n",
-        "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden\n",
+        "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-protection packages/rack-proxy\n",
+        "run: pnpm vitest run packages/rack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden\n",
       );
       expect(filterOnly).not.toEqual(broken);
       const halfFixed = await packageCoverage(filterOnly, dirs);
@@ -797,8 +797,8 @@ describe("CI runs every tooling test suite", () => {
       expect(halfFixed.ungated).toEqual(["packages/rack-session"]);
 
       const fixed = filterOnly.replace(
-        "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|",
-        "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-proxy|rack-session|",
+        "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-protection|rack-proxy|",
+        "RACK_PKGS_RE='^packages/(rack|rack-cors|rack-protection|rack-proxy|rack-session|",
       );
       expect(fixed).not.toEqual(filterOnly);
       expect(await packageCoverage(fixed, dirs)).toEqual({ uncovered: [], ungated: [] });
