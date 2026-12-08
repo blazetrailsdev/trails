@@ -25,6 +25,6 @@ describe("ChunkyPNG::Dimension and ChunkyPNG::Point as callable classes", () => 
     expect(new Dimension(2, 3).isInclude(1, 2)).toBe(true);
     expect(new Dimension(2, 3).isInclude(2, 2)).toBe(false);
     expect(new Dimension(1, 2).eql({ width: 1, height: 2 })).toBe(false);
-    expect(() => new Point(1, 2).eql({ x: 1, y: 2 })).toThrow(NoMethodError);
+    expect(() => new Point(1, 2).eql({ x: 1, y: 2 } as unknown as Point)).toThrow(NoMethodError);
   });
 });
