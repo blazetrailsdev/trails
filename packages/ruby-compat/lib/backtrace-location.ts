@@ -52,10 +52,15 @@ export class Location {
 
     const gecko = NON_V8_FRAME.exec(frame);
     if (gecko) {
-      const name = gecko[1].replace(/[/<*]+$/, "");
-      this.label = /^(?:|global code|eval code|module code)$/.test(name)
-        ? null
-        : name.slice(name.lastIndexOf(".") + 1);
+      const setter = gecko[1].startsWith("set ");
+      const name = gecko[1]
+        .replace(/^(?:[\w ]+\*|[gs]et )/, "")
+        .replace(/[/<*]+$/, "")
+        .replace(/^.*[/.]/, "");
+      this.label =
+        name === "" || /^(?:global|eval|module) code$/.test(gecko[1])
+          ? null
+          : `${name}${setter ? "=" : ""}`;
       const at = /^(.*):(\d+):(\d+)$/.exec(gecko[2]);
       const file = at ? at[1] : gecko[2];
       const fileURLToPath = getPath().fileURLToPath;
@@ -108,7 +113,7 @@ export class Location {
 const MRI_FRAME = /^(.+?)(?::(\d+))?:in (?:`([^']*)'|unknown method)$/;
 
 const NON_V8_FRAME =
-  /^(?:async\*)?([^\s@:]*|global code|eval code|module code)@(.*(?::\d+:\d+|\[native code\]))$/;
+  /^(?:async\*)?((?:[\w ]+\*|[gs]et )?[^\s@:]*|global code|eval code|module code)@(.*(?::\d+:\d+|\[native code\]))$/;
 
 const SEND_FRAME = /^\s+at\s+(?:async\s+)?(?:sendInternal|rbFSend)\s.*\bobject\.[jt]s:/;
 

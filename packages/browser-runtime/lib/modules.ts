@@ -140,7 +140,7 @@ export function consoleLine(code: string): string {
   const declared = JSON.stringify([...new Set(names)]);
   return asyncCall(`{
 const __lexical = (__scope[Symbol.for("trails:console-lexical")] ??= new Set());
-for (const name of ${JSON.stringify(lexical)})
+for (const name of ${JSON.stringify([...new Set(names)])})
 if (__lexical.has(name)) throw new SyntaxError(\`Identifier '\${name}' has already been declared\`);
 const __bind = (bound, constant) => {
 for (const name of bound) {

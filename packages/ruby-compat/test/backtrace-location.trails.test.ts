@@ -31,6 +31,11 @@ describe("Thread::Backtrace::Location", () => {
     ]);
     expect(new Location("async*window.r<@/a.js:3:8").label).toBe("r");
     expect(new Location("global code@/a.js:1:2").label).toBeNull();
+    expect(new Location("get foo@/a.js:1:2").label).toBe("foo");
+    expect(new Location("set foo@/a.js:1:2").label).toBe("foo=");
+    expect(new Location("promise callback*f@/a.js:1:2").label).toBe("f");
+    expect(new Location("setTimeout handler*@/a.js:1:2").label).toBeNull();
+    expect(new Location("outer/inner@/a.js:1:2").label).toBe("inner");
     const native = new Location("forEach@[native code]");
     expect([native.label, native.path, native.lineno]).toEqual(["forEach", "[native code]", 0]);
   });
