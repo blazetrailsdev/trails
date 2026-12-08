@@ -125,8 +125,8 @@
       "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     },
     "gzip": {
-      "value": 1341212,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
+      "value": 1354835,
+      "reason": "LibXML::XML::Attr's attr.rb members (Enumerable, siblings, to_h/to_a) reach Base via activesupport's xml-mini/libxml; ported as written, not trimmed (trails#11254)"
     }
   }
 }
