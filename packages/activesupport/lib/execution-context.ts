@@ -6,14 +6,6 @@ import type { TestHelper } from "./execution-context/test-helper.js";
 
 const ACTIVE_SUPPORT_EXECUTION_CONTEXT = "active_support_execution_context";
 
-/** @internal */
-function store(): Record<string, unknown> {
-  return (
-    IsolatedExecutionState.get<Record<string, unknown>>(ACTIVE_SUPPORT_EXECUTION_CONTEXT) ??
-    IsolatedExecutionState.set(ACTIVE_SUPPORT_EXECUTION_CONTEXT, {})
-  );
-}
-
 const _afterChangeCallbacks: Array<() => void> = [];
 
 export const ExecutionContext = {
@@ -26,39 +18,47 @@ export const ExecutionContext = {
   set<T = void>(options: Record<string, unknown>, block?: () => T): T | void {
     const keys = Object.keys(options);
 
-    const contextStore = store();
+    const store = ExecutionContext.store();
 
     const previousContext = Object.fromEntries(
-      keys.map((key) => [key, Object.hasOwn(contextStore, key) ? contextStore[key] : null]),
+      keys.map((key) => [key, Object.hasOwn(store, key) ? store[key] : null]),
     );
 
-    Object.assign(contextStore, options);
+    Object.assign(store, options);
     for (const callback of _afterChangeCallbacks) callback();
 
     if (block) {
       return rbEnsure(block, () => {
-        Object.assign(contextStore, previousContext);
+        Object.assign(store, previousContext);
         for (const callback of _afterChangeCallbacks) callback();
       });
     }
   },
 
   get(key: string): unknown {
-    const contextStore = store();
-    return Object.hasOwn(contextStore, key) ? contextStore[key] : undefined;
+    const store = ExecutionContext.store();
+    return Object.hasOwn(store, key) ? store[key] : undefined;
   },
 
   setKey(key: string, value: unknown): void {
-    store()[key] = value;
+    ExecutionContext.store()[key] = value;
     for (const callback of _afterChangeCallbacks) callback();
   },
 
   toH(): Record<string, unknown> {
-    return rbObjDup(store());
+    return rbObjDup(ExecutionContext.store());
   },
 
   clear(): void {
-    hashClear(store());
+    hashClear(ExecutionContext.store());
+  },
+
+  /** @internal */
+  store(): Record<string, unknown> {
+    return (
+      IsolatedExecutionState.get<Record<string, unknown>>(ACTIVE_SUPPORT_EXECUTION_CONTEXT) ??
+      IsolatedExecutionState.set(ACTIVE_SUPPORT_EXECUTION_CONTEXT, {})
+    );
   },
 };
 
