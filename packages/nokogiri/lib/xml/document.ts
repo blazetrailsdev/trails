@@ -9,7 +9,7 @@ import {
   rbObjClassname,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { stringValue, stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
@@ -75,7 +75,7 @@ export class Document extends Node {
 
   set encoding(encoding: string) {
     nokoXmlDocumentUnwrap(this);
-    this._encoding = stringValue(encoding);
+    this._encoding = stringValueCStr(encoding);
   }
 
   constructor(version: string | null = null, ..._args: unknown[]) {
@@ -230,7 +230,7 @@ export class Document extends Node {
   }
 
   get root(): Node | null {
-    if (this._doc === null) return null;
+    nokoXmlDocumentUnwrap(this);
     const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
     return nokoXmlNodeWrap(null, root, this);
@@ -239,6 +239,7 @@ export class Document extends Node {
   /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set root(rbNewRoot: Node | null) {
     const libxml = Nokogiri.LibXml2!;
+    nokoXmlDocumentUnwrap(this);
     const cDocument = this.pointerId;
     let cNewRoot = 0;
 
