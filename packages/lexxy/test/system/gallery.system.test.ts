@@ -40,6 +40,7 @@ describe("GalleryTest", () => {
     await assertGalleryWithImages({ count: 2 });
 
     await page.getByRole("button", { name: "Update Post" }).click();
+    await page.waitForURL(t.postUrl(await fx.posts("empty")));
 
     await page.goto(t.postUrl(await fx.posts("empty")));
     await assertGalleryWithImages({ count: 2 });
