@@ -907,6 +907,16 @@
     "unwalked": [],
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
+  "devise": {
+    "rows": 13,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
+      "orm.ts::DirtyTrackingActiveRecordMethods": "Devise::Orm::DirtyTrackingActiveRecordMethods",
+      "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods"
+    }
+  },
   "did-you-mean": {
     "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],
@@ -1294,10 +1304,11 @@
     }
   },
   "orm-adapter": {
-    "rows": 3,
+    "rows": 4,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "adapters/active-record.ts::ActiveRecord": "OrmAdapter::ActiveRecord",
       "base.ts::Base": "OrmAdapter::Base",
       "base.ts::NotSupportedError": "OrmAdapter::NotSupportedError",
       "to-adapter.ts::ToAdapter": "OrmAdapter::ToAdapter"
@@ -1467,7 +1478,16 @@
       "win32.ts::Win32HomeError": "Rake::Win32::Win32HomeError"
     }
   },
-  "responders": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "responders": {
+    "rows": 7,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "action-controller/respond-with.ts::ClassMethods": "ActionController::RespondWith::ClassMethods",
+      "action-controller/respond-with.ts::RespondWith": "ActionController::RespondWith",
+      "action-controller/responder.ts::Responder": "ActionController::Responder"
+    }
+  },
   "rqrcode": {
     "rows": 8,
     "excluded": [],

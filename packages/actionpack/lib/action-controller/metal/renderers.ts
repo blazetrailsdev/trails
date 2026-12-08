@@ -8,6 +8,7 @@ import {
   removePossibleMethod,
   type ToJsonWithActiveSupportEncoderHost,
 } from "@blazetrails/activesupport";
+import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
 import { include, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -165,7 +166,9 @@ Renderers.add("js", function (js, options) {
 
 Renderers.add("xml", function (xml, options) {
   if (this.mediaType == null) this.contentType = Mime.get("xml")!.toString();
-  return rbObjRespondTo(xml, "toXml")
-    ? (xml as { toXml(options: Record<string, unknown>): unknown }).toXml(options)
-    : xml;
+  if (!rbObjRespondTo(xml, "toXml")) return xml;
+  const toXml = (xml as { toXml?: unknown }).toXml;
+  return typeof toXml === "function"
+    ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
+    : ARRAY_METHOD_TABLE.toXml(xml as unknown[], options as never);
 });
