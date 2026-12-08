@@ -1,4 +1,5 @@
 import * as path from "path";
+import { globSync } from "tinyglobby";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -19,6 +20,7 @@ import {
 } from "../lib/config.js";
 import { libPathsManifest } from "../../../vendor/sources.js";
 import parityConfig from "../../../parity.config.js";
+import type { UnportedFile } from "../lib/unported-files/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");
 
@@ -56,9 +58,18 @@ describe("loadParityConfig", () => {
 });
 
 describe("loadPackageParityConfigs", () => {
-  it("collects every package's units into the root config", async () => {
+  it("lists every package's unported-files export in its config", async () => {
     const configs = await loadPackageParityConfigs(ROOT_DIR);
-    expect(parityConfig.packages).toEqual(configs.flatMap((c) => c.units));
+    const listed = new Set(configs.flatMap((c) => c.unportedFiles ?? []));
+    const files = globSync("packages/*/parity/unported-files.ts", { cwd: ROOT_DIR });
+    expect(files.length).toBeGreaterThan(0);
+    const unlisted: string[] = [];
+    for (const file of files) {
+      const mod = (await import(path.join(ROOT_DIR, file))) as Record<string, UnportedFile[]>;
+      for (const [name, entries] of Object.entries(mod))
+        if (entries.some((entry) => !listed.has(entry))) unlisted.push(`${file}: ${name}`);
+    }
+    expect(unlisted).toEqual([]);
   });
 
   it("keeps a package's units together in its own file", async () => {

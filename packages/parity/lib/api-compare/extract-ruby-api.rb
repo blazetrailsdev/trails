@@ -34,14 +34,21 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # LIB_PATHS_JSON/LOCKFILE_PATH env vars or kicking off a full manifest build.
 # The files a manifest is current against: the lockfile and `sources.ts` beside
 # it (LOCKFILE_PATH, set wherever the config vendors sources), the
-# `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH),
+# `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
+# with the `packages/*/parity.config.ts` it collects,
 # and this extractor.
 def ruby_api_inputs
   inputs = []
   if (lockfile = ENV["LOCKFILE_PATH"])
     inputs << lockfile << File.join(File.dirname(lockfile), "sources.ts")
   end
-  inputs << ENV["PARITY_CONFIG_PATH"] if ENV["PARITY_CONFIG_PATH"]
+  if (config = ENV["PARITY_CONFIG_PATH"])
+    inputs << config
+    inputs.concat(
+      Dir.glob(File.join(File.dirname(config), "packages/*/parity.config.ts"))
+        .sort_by { |f| File.basename(File.dirname(f)) },
+    )
+  end
   inputs << __FILE__
 end
 

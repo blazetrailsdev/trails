@@ -1,4 +1,5 @@
-import { access, readdir } from "fs/promises";
+import { existsSync, readdirSync } from "fs";
+import { access } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
@@ -214,19 +215,24 @@ export function definePackageParityConfig(
 }
 
 /**
- * Every `packages/<dir>/parity.config.ts` under `root`, imported, in
- * directory order.
+ * The absolute paths of every `packages/<dir>/parity.config.ts` under `root`,
+ * sorted by `<dir>`. `extract-ruby-api.rb`'s `ruby_api_inputs` lists them in
+ * the same order.
  */
-export async function loadPackageParityConfigs(root: string): Promise<PackageParityConfig[]> {
+export function packageParityConfigFiles(root: string): string[] {
   const packagesDir = path.join(root, "packages");
-  const dirs = (await readdir(packagesDir, { withFileTypes: true }))
+  return readdirSync(packagesDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .sort();
+    .sort()
+    .map((dir) => path.join(packagesDir, dir, "parity.config.ts"))
+    .filter((file) => existsSync(file));
+}
+
+/** Every `packages/<dir>/parity.config.ts` under `root`, imported, in directory order. */
+export async function loadPackageParityConfigs(root: string): Promise<PackageParityConfig[]> {
   const configs: PackageParityConfig[] = [];
-  for (const dir of dirs) {
-    const file = path.join(packagesDir, dir, "parity.config.ts");
-    if (!(await exists(file))) continue;
+  for (const file of packageParityConfigFiles(root)) {
     const mod = (await import(pathToFileURL(file).href)) as { default?: PackageParityConfig };
     if (mod.default?.kind !== "package") throw new Error(`${file} is not a package parity config`);
     configs.push(mod.default);

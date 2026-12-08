@@ -33,7 +33,10 @@ array per `package` value, so `packages/html-sanitizer` holds crass's, loofah's
 and rails-html-sanitizer's), plus the root `parity/unscoped.ts`
 for the entries that carry no `package` (those match across every package —
 that is what "unscoped" means, and it is why they cannot be filed under a
-package name). `index.ts` concatenates them into `UNPORTED_FILES`
+package name). Each package's `parity.config.ts` lists its modules' arrays under
+`unportedFiles`, and a module not listed there is ignored. `index.ts`
+concatenates every package config's `unportedFiles` with `parity/unscoped.ts`
+into `UNPORTED_FILES`
 and owns the three `is*Unported` predicates every consumer imports through the
 `@blazetrails/parity/unported-files` subpath; `types.ts` is the single home for
 the entry schema and the `UnportedFile` type. Never move an entry between

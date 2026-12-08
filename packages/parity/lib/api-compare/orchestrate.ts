@@ -47,7 +47,7 @@ import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
-import { findParityConfig, importParityConfig } from "../config.js";
+import { findParityConfig, importParityConfig, packageParityConfigFiles } from "../config.js";
 import { manifestRootOf } from "./config.js";
 import { compileConventions } from "../conventions.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
@@ -74,13 +74,14 @@ const OUTPUT_DIR = join(DIR, "output");
 
 // The inputs the Ruby extractor's mtime gate watches: the lockfile
 // (re-fetch), sources.ts (registry edits), parity.config.ts (package Ruby
-// roots), and the extractor script
+// roots) with each package's own config, and the extractor script
 // (output-shape changes). The shared cache keys on their CONTENT instead, so a
 // key computed in one worktree matches another's.
 const RAILS_INPUTS = [
   join(ROOT, "vendor/sources.lock.json"),
   join(ROOT, "vendor/sources.ts"),
   join(ROOT, "parity.config.ts"),
+  ...packageParityConfigFiles(ROOT),
   join(DIR, "extract-ruby-api.rb"),
 ];
 
