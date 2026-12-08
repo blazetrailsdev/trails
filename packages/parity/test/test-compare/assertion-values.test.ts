@@ -90,13 +90,11 @@ describe("assertionValueMismatch", () => {
     ]);
   });
 
-  it("folds a kebab-case Symbol value onto the camelCased Ruby Symbol token", () => {
-    // Ruby `assert_equal :my_template, …` extracts as `s:myTemplate`; trails
-    // spells the value kebab-case, `"my-template"`.
+  it("folds a kebab-case value onto the snake_case Rails token it translates", () => {
     expect(
       assertionValueMismatch(
         ["assert_equal"],
-        ["s:myTemplate"],
+        ["s:my_template"],
         ["toBe"],
         ["s:my-template"],
         false,
@@ -105,12 +103,48 @@ describe("assertionValueMismatch", () => {
     expect(
       assertionValueMismatch(
         ["assert_equal"],
-        ["s:myTemplate"],
+        ["s:my_template"],
         ["toBe"],
         ["s:other-template"],
         false,
       ),
-    ).toEqual([{ kind: "equal", rails: ["s:myTemplate"], trails: ["s:otherTemplate"] }]);
+    ).toEqual([{ kind: "equal", rails: ["s:myTemplate"], trails: ["s:other-template"] }]);
+  });
+
+  it("still compares a hyphenated Rails literal verbatim", () => {
+    expect(
+      assertionValueMismatch(["assert_equal"], ["s:utf-8"], ["toBe"], ["s:utf8"], false),
+    ).toEqual([{ kind: "equal", rails: ["s:utf-8"], trails: ["s:utf8"] }]);
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:content-type"],
+        ["toBe"],
+        ["s:contentType"],
+        false,
+      ),
+    ).toEqual([{ kind: "equal", rails: ["s:content-type"], trails: ["s:contentType"] }]);
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:content-type"],
+        ["toBe"],
+        ["s:content-type"],
+        false,
+      ),
+    ).toBeNull();
+  });
+
+  it("keeps the rails token rename inside a snake_case value", () => {
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:my_rails_app"],
+        ["toBe"],
+        ["s:my_trails_app"],
+        false,
+      ),
+    ).toBeNull();
   });
 
   it("folds a snake_case attribute-name literal onto its camelCase spelling", () => {

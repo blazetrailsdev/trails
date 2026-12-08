@@ -21,7 +21,9 @@
 // `s:foo` token as the string `"foo"` (symbol-vs-string is not a fidelity
 // divergence for a ported assertion); a bare lower-snake identifier folds onto
 // its camelCase spelling (`s:author_name` and `s:authorName` are one token),
-// since trails camelCases every attribute/method name and Rails does not. NOT
+// since trails camelCases every attribute/method name and Rails does not; a
+// whole-token kebab trails value matches the Rails snake_case token it
+// translates (`s:my-template` against `s:my_template`, foldKebabValues). NOT
 // normalized: numeric width/precision
 // (`n:5` ≠ `n:5.0`), string case/whitespace, or regex/array/hash literals (those
 // arrive as `null` — a non-literal — and are skipped, never compared).
@@ -82,6 +84,8 @@ interface SideKind {
    * `must_equal` operand verbatim.
    */
   loose: Set<number>;
+  /** The unfolded tokens, for {@link foldKebabValues}. */
+  raw: string[];
 }
 
 /**
@@ -103,33 +107,21 @@ function collectSide(
     if (!kind || !VALUE_BEARING_KINDS.has(kind)) continue;
     let entry = map.get(kind);
     if (!entry) {
-      entry = { total: 0, captured: [], loose: new Set() };
+      entry = { total: 0, captured: [], loose: new Set(), raw: [] };
       map.set(kind, entry);
     }
     entry.total++;
     const value = values?.[i];
     if (value != null) {
       if (LOOSE_RAILS_KINDS.has(kinds[i])) entry.loose.add(entry.captured.length);
-      const token = foldCasingToken(foldIvarToken(foldSymbolToken(value)));
+      entry.raw.push(value);
+      const token = foldIvarToken(foldSymbolToken(value));
       entry.captured.push(
         foldRenamedExtensionToken(side === "trails" ? foldDumpStatementToken(token) : token),
       );
     }
   }
   return map;
-}
-
-/**
- * Fold a kebab-case or snake_case identifier token to camelCase: CLAUDE.md
- * "Casing is translated, never mirrored" makes `:my_template` `"my-template"`
- * in trails, while the Ruby extractor renders a Symbol camelCased
- * (`s:myTemplate`). A difference of casing alone is not a deviation, so both
- * spellings fold onto one token.
- */
-function foldCasingToken(token: string): string {
-  const match = /^s:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)+)$/.exec(token);
-  if (!match) return token;
-  return `s:${match[1].replace(/[-_]([a-z0-9])/g, (_, c: string) => c.toUpperCase())}`;
 }
 
 /**
@@ -394,11 +386,32 @@ export function assertionValueMismatch(
     if (!r || !t || r.total !== t.total) continue;
     // Some expected argument was a non-literal on either side — can't compare.
     if (r.captured.length < r.total || t.captured.length < t.total) continue;
+    const tCaptured = foldKebabValues(r, t);
     const mismatch =
-      r.loose.size > 0 ? looseMismatch(r, t.captured) : exactMismatch(r.captured, t.captured);
+      r.loose.size > 0 ? looseMismatch(r, tCaptured) : exactMismatch(r.captured, tCaptured);
     if (mismatch) deltas.push({ kind, ...mismatch });
   }
   return deltas.length > 0 ? deltas : null;
+}
+
+const KEBAB_VALUE_RE = /^s:[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+
+/**
+ * A value Rails spells snake_case is kebab-case in trails (CLAUDE.md, "Casing
+ * is translated, never mirrored"): `assert_equal :my_template`
+ * (railties/test/application/generators_test.rb:154) is `"my-template"`. The
+ * Ruby extractor emits the raw `s:my_template`. Only that pair folds: a
+ * whole-token kebab trails value takes the Rails token's folded spelling when
+ * the Rails side holds its exact snake_case form, so a Rails literal that is
+ * already hyphenated (`utf-8`, `content-type`) is still compared verbatim.
+ */
+function foldKebabValues(r: SideKind, t: SideKind): string[] {
+  return t.captured.map((token, i) => {
+    const raw = t.raw[i];
+    if (!KEBAB_VALUE_RE.test(raw)) return token;
+    const j = r.raw.indexOf(raw.replaceAll("-", "_"));
+    return j === -1 ? token : r.captured[j];
+  });
 }
 
 /**
