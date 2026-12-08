@@ -165,7 +165,7 @@ export const VENDORED_RUBY_PAIRINGS: Readonly<Record<string, VendoredRubyEntity>
 
 /**
  * A gem C extension's hidden ivars, keyed `<package>/<src-relative TS file>`:
- * the IDs its `rb_iv_set` calls name, which `rails-api.json` (assigned Ruby
+ * the IDs its `rb_ivar_set` calls name, which `rails-api.json` (assigned Ruby
  * ivars only) does not record. `site` is relative to `vendor/`.
  */
 export const EXTENSION_IVARS: Readonly<Record<string, VendoredRubyEntity>> = {

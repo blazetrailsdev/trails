@@ -4,6 +4,7 @@ import {
   labelNamingShapes,
   nameShape,
   type RubyPairing,
+  EXTENSION_IVARS,
 } from "../../lib/api-compare/naming-shape.js";
 
 const pairing = (methods: Record<string, boolean> = {}, ivars: string[] = []): RubyPairing => ({
@@ -123,6 +124,17 @@ describe("nameShape", () => {
     expect(nameShape({ name: "Racc_arg", isStatic: true }, pairing())).toBe("plain");
     expect(nameShape({ name: "MAX_LENGTH", isStatic: true }, pairing())).toBe("plain");
     expect(nameShape({ name: "Is_valid" }, pairing())).toBe("snake");
+    expect(nameShape({ name: "MAX_LENGTH" }, pairing())).toBe("plain");
+  });
+
+  it("pairs a C extension's rb_ivar_set ivar from EXTENSION_IVARS", () => {
+    expect(EXTENSION_IVARS["pg/connection.ts"]?.ivars).toContain("iopts_for_reset");
+    expect(
+      nameShape(
+        { name: "_ioptsForReset" },
+        pairing({}, [...EXTENSION_IVARS["pg/connection.ts"].ivars!]),
+      ),
+    ).toBe("ivar");
   });
 
   it("labels a declared column attribute reader plain, and a snake_case method still snake", () => {

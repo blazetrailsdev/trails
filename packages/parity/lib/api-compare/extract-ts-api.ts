@@ -5827,9 +5827,6 @@ function extendsRecordBase(
   return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
 }
 
-const ATTRIBUTE_METHOD_NAME =
-  /_[a-z0-9_]*(Changed|PreviouslyChanged|Was|Change|WillChange|BeforeLastSave|InDatabase)$/;
-
 function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
   return node.members.some(
     (m) =>
@@ -6116,7 +6113,10 @@ export function extractClass(
         !isStatic &&
         !refParams &&
         ((extendsRecordBase(node, checker) &&
-          (!callableDeclare || ATTRIBUTE_METHOD_NAME.test(memberName))) ||
+          (!callableDeclare ||
+            /^(savedChangeTo|willSaveChangeTo)[A-Z][A-Za-z0-9]*_|_[a-z0-9_]*(Changed|PreviouslyChanged|Was|Change|WillChange|BeforeLastSave|InDatabase|BeforeTypeCast|ForDatabase|CameFromUser|ChangeToBeSaved|PreviousChange)$/.test(
+              memberName,
+            ))) ||
           (!callableDeclare && isClassModule(node)))
           ? { attributeReader: true }
           : {}),
