@@ -7,6 +7,8 @@ import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
 import { Resampling } from "./canvas/resampling.js";
 import { Color } from "./color.js";
+import { Dimension } from "./dimension.js";
+import { Point } from "./point.js";
 import { ChunkyPNG } from "./namespaces.js";
 import { Palette } from "./palette.js";
 import type { Image } from "./image.js";
@@ -51,6 +53,10 @@ export class Canvas {
 
   static fromCanvas<T extends typeof Canvas>(this: T, canvas: Canvas): InstanceType<T> {
     return new this(canvas.width, canvas.height, canvas.pixels.slice()) as InstanceType<T>;
+  }
+
+  dimension(): Dimension {
+    return new Dimension(this.width, this.height);
   }
 
   area(): number {
@@ -102,6 +108,14 @@ export class Canvas {
     for (let y = 0; y < this.height; y++) {
       this.setPixel(x, y, vector[y]);
     }
+  }
+
+  isIncludePoint(...pointLike: unknown[]): boolean {
+    return this.dimension().isInclude(Point(...pointLike));
+  }
+
+  isInclude(...pointLike: unknown[]): boolean {
+    return this.isIncludePoint(...pointLike);
   }
 
   isIncludeXy(x: number, y: number): boolean {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { Canvas } from "../../lib/chunky-png.js";
+import { Canvas, ChunkyPNG } from "../../lib/chunky-png.js";
 
 describe("ChunkyPNG::Canvas::Resampling", () => {
   let subject: Canvas;
@@ -26,11 +26,24 @@ describe("ChunkyPNG::Canvas::Resampling", () => {
     it("should not return itself", () => {
       expect(subject.resampleNearestNeighbor(1, 1)).not.toBe(subject);
     });
+
+    it("should not change the original image's dimensions", () => {
+      const before = subject.dimension();
+      subject.resampleNearestNeighbor(1, 1);
+      expect(subject.dimension().eql(before)).toBe(true);
+    });
   });
 
   describe("#resample_nearest_neighbor!", () => {
     it("should return itself", () => {
       expect(subject.resampleNearestNeighborBang(1, 1)).toBe(subject);
+    });
+
+    it("should change the original image's dimensions", () => {
+      const before = subject.dimension();
+      subject.resampleNearestNeighborBang(1, 1);
+      expect(subject.dimension().eql(before)).toBe(false);
+      expect(subject.dimension().eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
     });
   });
 });

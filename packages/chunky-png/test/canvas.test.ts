@@ -46,7 +46,30 @@ describe("ChunkyPNG::Canvas", () => {
     });
   });
 
+  describe("#dimension", () => {
+    it("should return the dimensions as a Dimension instance", () => {
+      expect(subject.dimension().eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
+    });
+  });
+
+  describe("#area", () => {
+    it("should return the dimensions as two-item array", () => {
+      expect(subject.area()).toBe(ChunkyPNG.Dimension("1x1").area());
+    });
+  });
+
   describe("#include?", () => {
+    it("should accept strings, arrays, hashes and points as well", () => {
+      expect(subject.isInclude("0, 0")).toBe(true);
+      expect(subject.isInclude("0, 1")).toBe(false);
+      expect(subject.isInclude([0, 0])).toBe(true);
+      expect(subject.isInclude([0, 1])).toBe(false);
+      expect(subject.isInclude({ y: 0, x: 0 })).toBe(true);
+      expect(subject.isInclude({ y: 1, x: 0 })).toBe(false);
+      expect(subject.isInclude(new ChunkyPNG.Point(0, 0))).toBe(true);
+      expect(subject.isInclude(new ChunkyPNG.Point(0, 1))).toBe(false);
+    });
+
     it("should return true if the coordinates are within bounds, false otherwise", () => {
       expect(subject.isIncludeXy(0, 0)).toEqual(true);
       expect(subject.isIncludeXy(-1, 0)).toEqual(false);
@@ -227,6 +250,13 @@ describe("ChunkyPNG::Canvas", () => {
   });
 
   describe("#replace_canvas", () => {
+    it("should change the dimension of the canvas", () => {
+      const from = subject.dimension();
+      subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
+      expect(from.eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
+      expect(subject.dimension().eql(ChunkyPNG.Dimension("2x2"))).toBe(true);
+    });
+
     it("should change the pixel array", () => {
       const from = subject.pixels;
       subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);

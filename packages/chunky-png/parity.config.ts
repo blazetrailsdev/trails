@@ -4,8 +4,6 @@ const NOT_NEEDED = "rqrcode's PNG export (`rqrcode/export/png.rb`) is the only c
 
 const DECODES = "Builds its fixture or its expectation by decoding a PNG (`Canvas.from_file` / " + "`Datastream.from_blob`, spec_helper's `reference_canvas`); PNG decoding is unported (operator ruling on 2026-12-07, trails#11229).";
 
-const NEEDS_DIMENSION = "Asserts through `ChunkyPNG::Dimension`, which is unported (see `dimension.rb` above).";
-
 const UNPORTED_SOURCE: [string, string][] = [
   ["canvas/data_url_exporting.rb", "canvas/data_url_exporting_spec.rb"],
   ["canvas/data_url_importing.rb", "canvas/data_url_importing_spec.rb"],
@@ -15,8 +13,6 @@ const UNPORTED_SOURCE: [string, string][] = [
   ["canvas/png_decoding.rb", "canvas/png_decoding_spec.rb"],
   ["canvas/stream_exporting.rb", "canvas/stream_exporting_spec.rb"],
   ["canvas/stream_importing.rb", "canvas/stream_importing_spec.rb"],
-  ["/dimension.rb", "/dimension_spec.rb"],
-  ["/point.rb", "/point_spec.rb"],
   ["/vector.rb", "/vector_spec.rb"],
   ["/rmagick.rb", "/rmagick_spec.rb"],
 ];
@@ -30,18 +26,6 @@ export default {
       testFile,
       reason: NOT_NEEDED,
     })),
-    {
-      testFile: "canvas/resampling_spec.rb",
-      className: "#resample_nearest_neighbor",
-      tests: ["should not change the original image's dimensions"],
-      reason: NEEDS_DIMENSION,
-    },
-    {
-      testFile: "canvas/resampling_spec.rb",
-      className: "#resample_nearest_neighbor!",
-      tests: ["should change the original image's dimensions"],
-      reason: NEEDS_DIMENSION,
-    },
     ...(
       [
         [".from_io", ["should raise an error when loading a file with a bad signature", "should raise an error if the CRC of a chunk is incorrect", "should raise an error for a stream that is too short", "should read a stream with trailing data without failing"]],
@@ -56,30 +40,6 @@ export default {
       reason: DECODES,
     })),
     { package: "chunky-png", testFile: "/image_spec.rb", reason: DECODES },
-    {
-      testFile: "canvas_spec.rb",
-      className: "#dimension",
-      tests: ["should return the dimensions as a Dimension instance"],
-      reason: NEEDS_DIMENSION,
-    },
-    {
-      testFile: "canvas_spec.rb",
-      className: "#area",
-      tests: ["should return the dimensions as two-item array"],
-      reason: NEEDS_DIMENSION,
-    },
-    {
-      testFile: "canvas_spec.rb",
-      className: "#include?",
-      tests: ["should accept strings, arrays, hashes and points as well"],
-      reason: NOT_NEEDED,
-    },
-    {
-      testFile: "canvas_spec.rb",
-      className: "#replace_canvas",
-      tests: ["should change the dimension of the canvas"],
-      reason: NEEDS_DIMENSION,
-    },
     {
       testFile: "canvas_spec.rb",
       className: "#inspect",

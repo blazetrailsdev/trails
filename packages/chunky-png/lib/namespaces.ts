@@ -1,7 +1,9 @@
 import type * as Root from "./chunky-png.js";
 import type { Canvas } from "./canvas.js";
 import type { Color } from "./color.js";
+import type { Dimension } from "./dimension.js";
 import type { Image } from "./image.js";
+import type { Point } from "./point.js";
 
 type RootConstant =
   | "COLOR_GRAYSCALE"
@@ -36,5 +38,7 @@ export const ChunkyPNG = { name: "ChunkyPNG" } as { name: string } & Pick<
 > & {
     Canvas: typeof Canvas;
     Color: typeof Color;
+    Dimension: typeof Dimension;
     Image: typeof Image;
+    Point: typeof Point;
   };
