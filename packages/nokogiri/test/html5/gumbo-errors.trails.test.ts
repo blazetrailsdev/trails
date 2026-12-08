@@ -229,7 +229,7 @@ describe("gumbo tree-construction errors", () => {
 
   it("records nothing for well-formed markup", () => {
     const html =
-      "<!DOCTYPE html><title>t</title><p>a<p>b<ul><li>x</ul><table><tr><td>1<td>2</table>";
+      "<!DOCTYPE html><html><head><title>t</title></head><body><p>a<p>b<ul><li>x<li>y</ul><table><tr><td>1<td>2<tr><td>3</table><select><option>a<option>b</select><b>x</b><a href=x>y</a></body></html>";
     expect(first(html)).toEqual([]);
   });
 
