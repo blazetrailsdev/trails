@@ -4,14 +4,9 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import type { ActionView } from "@blazetrails/actionview/namespaces.js";
+import { TranslationHelper } from "@blazetrails/actionview/helpers/translation-helper";
 import { Translation } from "@blazetrails/activemodel";
-import {
-  TopLevel,
-  onLoad,
-  type FileUpdateChecker,
-  type Reloader,
-} from "@blazetrails/activesupport";
+import { onLoad, type FileUpdateChecker, type Reloader } from "@blazetrails/activesupport";
 import type { Application } from "../application.js";
 import type { Path } from "../paths.js";
 import { Trails } from "../trails.js";
@@ -154,9 +149,7 @@ export class Trailtie extends BaseTrailtie {
 
   static setupRaiseOnMissingTranslationsConfig(app: Application, strict: boolean): void {
     onLoad("action_view", () => {
-      (
-        TopLevel.ActionView as typeof ActionView
-      ).Helpers.TranslationHelper.setRaiseOnMissingTranslations(
+      TranslationHelper.setRaiseOnMissingTranslations(
         app.config.i18n.raiseOnMissingTranslations as boolean | null,
       );
     });

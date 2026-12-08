@@ -1609,7 +1609,7 @@
     }
   },
   "trailties": {
-    "rows": 172,
+    "rows": 173,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
@@ -1689,6 +1689,7 @@
       "engine/lazy-route-set.ts::NamedRouteCollection": "Trails::Engine::LazyRouteSet::NamedRouteCollection",
       "engine/trailties.ts::Trailties": "Trails::Engine::Trailties",
       "gem-version.ts::VERSION": "Trails::VERSION",
+      "generators.ts::Generators": "Trails::Generators",
       "generators/actions/create-migration.ts::CreateMigration": "Trails::Generators::Actions::CreateMigration",
       "generators/active-model.ts::ActiveModel": "Trails::Generators::ActiveModel",
       "generators/active-record.ts::Base": "ActiveRecord::Generators::Base",

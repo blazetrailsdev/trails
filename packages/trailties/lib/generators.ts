@@ -1,3 +1,4 @@
+import "./constants.generators.generated.js";
 import { dasherize, deepMergeBang, mattrAccessor, underscore } from "@blazetrails/activesupport";
 import "@blazetrails/activesupport/core-ext/string/inflections";
 import { File } from "@blazetrails/ruby-compat/file";

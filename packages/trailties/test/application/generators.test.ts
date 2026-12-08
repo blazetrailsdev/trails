@@ -2,6 +2,7 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   childProcessAdapterConfig,
+  getChildProcess,
   registerChildProcessAdapter,
 } from "@blazetrails/ruby-compat/child-process-adapter";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -17,6 +18,28 @@ import { Generators as TrailsGenerators } from "../../lib/generators.js";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
 import { Basic } from "@blazetrails/thor/shell/basic";
 import { Color } from "@blazetrails/thor/shell/color";
+import { DescendantsTracker } from "@blazetrails/activesupport";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { Isolation } from "@blazetrails/activesupport/testing/isolation";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { assertMatch } from "@blazetrails/activesupport/testing/assertions";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { ARGV } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+import { invoke as commandInvoke } from "../../lib/command.js";
+import { Base as GeneratorsBase } from "../../lib/generators/base.js";
+import { Trails } from "../../lib/trails.js";
+import type { Generation } from "../support/isolation/abstract-unit.js";
+import "../support/isolation/abstract-unit.js";
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+interface GeneratorsTestCase extends Generation {}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class GeneratorsTestCase extends TestCase {}
+include(GeneratorsTestCase, Isolation);
+registerSpecType(/^GeneratorsTest$/, GeneratorsTestCase);
 
 type ConfiguredGenerators = Generators & Record<string, unknown>;
 
@@ -29,6 +52,37 @@ function toHash(hash: Map<unknown, unknown>): Record<string, unknown> {
 }
 
 describe("GeneratorsTest", () => {
+  let t: GeneratorsTestCase;
+
+  beforeEach(async () => {
+    t = new GeneratorsTestCase("test");
+    await t.buildApp();
+  });
+
+  afterEach(() => t.teardownApp());
+
+  it(
+    "allow running plugin new generator inside Rails app directory",
+    { timeout: 120_000 },
+    async () => {
+      await t.trails("plugin", "new", "vendor/plugins/bukkits");
+      expect(
+        File.isExist(
+          File.join(await t.appPath(), "vendor/plugins/bukkits/test/dummy/config/application.ts"),
+        ),
+      ).toBeTruthy();
+    },
+  );
+
+  it("allow generating plugin inside Rails app directory", { timeout: 120_000 }, async () => {
+    await t.trails("generate", "plugin", "vendor/plugins/bukkits");
+    expect(
+      File.isExist(
+        File.join(await t.appPath(), "vendor/plugins/bukkits/test/dummy/config/application.ts"),
+      ),
+    ).toBeTruthy();
+  });
+
   it("generators default values", () => {
     withBareConfig((c) => {
       expect(c.generators().colorizeLogging).toBe(true);
@@ -137,6 +191,7 @@ describe("GeneratorsTest", () => {
     appRoot = File.join(Dir.tmpdir(), `trails-generators-${SecureRandom.hex(8)}`);
     FileUtils.mkdirP(appRoot);
     registerChildProcessAdapter("application-generators-test", {
+      ...getChildProcess(),
       spawnSync() {
         return { status: 0, signal: null, stdout: "", stderr: "" };
       },
@@ -231,4 +286,89 @@ describe("GeneratorsTest", () => {
       trails("generate", "model", "post", "title:string", "body:string", "--pretend"),
     );
   });
+
+  it(
+    "generators aliases, options, templates and fallbacks on initialization",
+    { timeout: 120_000 },
+    async () => {
+      await t.addToConfig(`
+        const generators = this.config.generators() as unknown as Record<string, (...args: unknown[]) => void> & { fallbacks: Record<string, unknown>; templates: string[] };
+        generators.trails({ aliases: { testFramework: "-w" } });
+        generators.orm("data_mapper");
+        generators.testFramework("rspec");
+        generators.fallbacks.shoulda = "test_unit";
+        generators.templates.push("some/where");
+      `);
+
+      await t.bootTrails();
+      await Trails.application!.loadGenerators();
+
+      expect(TrailsGenerators.options().trails.testFramework).toBe("rspec");
+      expect(TrailsGenerators.aliases().trails.testFramework).toBe("-w");
+      expect(TrailsGenerators.fallbacks()).toEqual({ shoulda: "test_unit" });
+      expect(TrailsGenerators.templatesPath()).toEqual(["some/where"]);
+    },
+  );
+
+  it("ARGV is populated", { timeout: 120_000 }, async () => {
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
+
+    class CheckArgvGenerator extends GeneratorsBase {
+      static {
+        this.methodAdded("checkExpected");
+      }
+
+      checkExpected(): void {
+        if (ARGV[0] !== "expected") throw new RuntimeError("ARGV.first is not expected");
+      }
+    }
+    constSet(
+      constGet(Object, "Trails::Generators") as object,
+      "CheckArgvGenerator",
+      CheckArgvGenerator,
+    );
+    DescendantsTracker.registerSubclass(GeneratorsBase, CheckArgvGenerator);
+
+    await quietly(() => commandInvoke("generate", ["check_argv", "expected"]));
+  });
+
+  it("help does not show hidden namespaces and hidden commands", { timeout: 120_000 }, async () => {
+    let output = await t.trails("generate", "--help");
+    assertNoMatch("active-record:migration", output);
+    assertNoMatch("credentials", output);
+
+    output = await t.trails("destroy", "--help");
+    assertNoMatch("active-record:migration", output);
+  });
+
+  it("skip collision check", { timeout: 120_000 }, async () => {
+    await t.trails("generate", "model", "post", "title:string");
+
+    let output = await t.trails("generate", "model", "post", "title:string", "body:string");
+    assertMatch(/The name 'Post' is either already used in your application or reserved/, output);
+
+    output = await t.trails(
+      "generate",
+      "model",
+      "post",
+      "title:string",
+      "body:string",
+      "--skip-collision-check",
+    );
+    assertNoMatch(/The name 'Post' is either already used in your application or reserved/, output);
+  });
+
+  it("force", { timeout: 120_000 }, async () => {
+    await t.trails("generate", "model", "post", "title:string");
+
+    let output = await t.trails("generate", "model", "post", "title:string", "body:string");
+    assertMatch(/The name 'Post' is either already used in your application or reserved/, output);
+
+    output = await t.trails("generate", "model", "post", "title:string", "body:string", "--force");
+    assertNoMatch(/The name 'Post' is either already used in your application or reserved/, output);
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`): the after_generate block is registered in the test process and reaches `rails generate` only through the forked child's copy of its heap.
+  it.skip("generators with after_generate callback", () => {});
 });

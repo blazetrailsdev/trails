@@ -6,7 +6,7 @@ import {
   type Extended,
 } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
-import { ActionView, Tags } from "./namespaces.js";
+import { Tags } from "./namespaces.js";
 import { ActiveModelHelper } from "./helpers/active-model-helper.js";
 import { AtomFeedHelper } from "./helpers/atom-feed-helper.js";
 import { AssetTagHelper } from "./helpers/asset-tag-helper.js";
@@ -43,18 +43,12 @@ import { TranslationHelper } from "./helpers/translation-helper.js";
 import { UrlHelper } from "./helpers/url-helper.js";
 
 type HelpersModule = Autoload.Autoload &
-  Extended<typeof Autoload> & {
-    Tags: typeof Tags;
-    TranslationHelper: typeof TranslationHelper;
-    eagerLoadBang(): Promise<void>;
-  };
+  Extended<typeof Autoload> & { Tags: typeof Tags; eagerLoadBang(): Promise<void> };
 
 export const Helpers = {} as HelpersModule;
 extend(Helpers, Autoload);
 Helpers.autoload("Tags");
 Helpers.Tags = Tags;
-Helpers.TranslationHelper = TranslationHelper;
-ActionView.Helpers = Helpers;
 export async function eagerLoadBang(this: HelpersModule): Promise<void> {
   await Autoload.eagerLoadBang.call(this);
   await Tags.eagerLoadBang();
