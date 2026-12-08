@@ -26,6 +26,7 @@ describe("Rack::Test::Utils with a ruby-compat Hash", () => {
       hash([
         ["a", hash([["file", file]])],
         ["b", "c"],
+        ["d", [hash([["id", "1"]]), hash([["id", "2"]])]],
       ]),
     );
     const env = MockRequest.envFor("/", {
@@ -36,6 +37,7 @@ describe("Rack::Test::Utils with a ruby-compat Hash", () => {
     const params = Multipart.parseMultipart(env)!;
     expect(params["b"]).toBe("c");
     expect(params["a"]["file"]["filename"]).toBe("f.txt");
+    expect(params["d"]).toEqual([{ id: "1" }, { id: "2" }]);
   });
 
   it("build_multipart answers nil for a Hash with no upload", () => {
