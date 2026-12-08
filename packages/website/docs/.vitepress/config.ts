@@ -215,6 +215,7 @@ export default defineConfig({
             { text: "chronic", link: "/api/@blazetrails/chronic/README" },
             { text: "chunky-png", link: "/api/@blazetrails/chunky-png/README" },
             { text: "date", link: "/api/@blazetrails/date/README" },
+            { text: "devise", link: "/api/@blazetrails/devise/README" },
             { text: "did-you-mean", link: "/api/@blazetrails/did-you-mean/README" },
             { text: "et-orbi", link: "/api/@blazetrails/et-orbi/README" },
             { text: "fugit", link: "/api/@blazetrails/fugit/README" },

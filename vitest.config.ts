@@ -494,6 +494,7 @@ const alias = {
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
+  "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
@@ -625,6 +626,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/orm-adapter$/,
     replacement: path.resolve(__dirname, "packages/orm-adapter/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise$/,
+    replacement: path.resolve(__dirname, "packages/devise/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/addressable$/,

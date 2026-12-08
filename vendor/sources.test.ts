@@ -251,6 +251,7 @@ describe("vendor/sources.ts", () => {
       "responders",
       "geared-pagination",
       "orm-adapter",
+      "devise",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -441,6 +442,7 @@ describe("vendor/sources.ts", () => {
         "fugit",
         "geared-pagination",
         "orm-adapter",
+        "devise",
         "globalid",
         "i18n",
         "image-processing",
@@ -538,6 +540,7 @@ describe("vendor/sources.ts", () => {
         "fugit",
         "geared-pagination",
         "orm-adapter",
+        "devise",
         "globalid",
         "i18n",
         "jbuilder",

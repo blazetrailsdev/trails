@@ -1,0 +1,61 @@
+{
+  "name": "@blazetrails/devise",
+  "version": "0.1.0-alpha0.8",
+  "description": "Authentication for Trails, mirroring the devise gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/devise"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/devise#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/bcrypt": "workspace:*",
+    "@blazetrails/orm-adapter": "workspace:*",
+    "@blazetrails/responders": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/warden": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "devise",
+      "ref": "v5.0.4",
+      "sha": "9ea459de9aec5f1217ad738c58e0d23fb9f5beaa"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

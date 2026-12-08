@@ -28,6 +28,10 @@
       "ref": "v3.4.1",
       "sha": "a3295ad262773a80ad61526beb500b29e770b817"
     },
+    "devise": {
+      "ref": "v5.0.4",
+      "sha": "9ea459de9aec5f1217ad738c58e0d23fb9f5beaa"
+    },
     "did_you_mean": {
       "ref": "v1.6.3",
       "sha": "f7703add765054b6e63ef581818a0c307fdd4abf"

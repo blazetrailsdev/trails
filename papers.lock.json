@@ -305,6 +305,21 @@
         "date@v3.4.1"
       ]
     },
+    "@blazetrails/devise": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/bcrypt",
+        "@blazetrails/orm-adapter",
+        "@blazetrails/responders",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties",
+        "@blazetrails/warden"
+      ],
+      "upstreams": [
+        "devise@v5.0.4"
+      ]
+    },
     "@blazetrails/did-you-mean": {
       "license": "MIT",
       "dependencies": [
