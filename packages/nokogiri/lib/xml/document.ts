@@ -13,6 +13,7 @@ import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { HTML5, XML, Nokogiri } from "../namespaces.js";
 
 import type { DocumentFragment } from "./document-fragment.js";
@@ -62,9 +63,20 @@ export class Document extends Node {
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
   url: string | null = null;
-  encoding: string | null = null;
+  /** @internal */
+  _encoding: string | null = null;
 
   private _doc: LibXmlDocument | null;
+
+  get encoding(): string | null {
+    nokoXmlDocumentUnwrap(this);
+    return this._encoding;
+  }
+
+  set encoding(encoding: string) {
+    nokoXmlDocumentUnwrap(this);
+    this._encoding = stringValue(encoding);
+  }
 
   constructor(version: string | null = null, ..._args: unknown[]) {
     let cDocument = _wrappedCDocument;
@@ -562,4 +574,15 @@ function nokoXmlDocumentWrap(
   } finally {
     _wrappedCDocument = null;
   }
+}
+
+/** @internal */
+function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
+  const cDocument = (rbDocument as unknown as { _doc?: LibXmlDocument | null })._doc;
+  if (cDocument == null) {
+    throw new RuntimeError(
+      `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
+    );
+  }
+  return cDocument;
 }

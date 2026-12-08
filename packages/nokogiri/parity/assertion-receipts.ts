@@ -11,6 +11,16 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/test_document.rb:221 `assert_raises(Java::OrgW3cDom::DOMException)` is the `if Nokogiri.jruby?` arm; trails is the libxml2 arm",
       },
     ],
+  "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › encoding set on uninitialized document raises without crashing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_document.rb:683 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); a JS heap has no C allocations to check",
+      },
+    ],
   "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › ignore unknown namespace":
     [
       {

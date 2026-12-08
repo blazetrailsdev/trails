@@ -100,7 +100,23 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
   walk(xmlOutputNode, null);
 }
 
-const InsertionMode = { INITIAL: 0 } as const;
+const InsertionMode = {
+  INITIAL: 0,
+  BEFORE_HEAD: 2,
+  IN_HEAD: 3,
+  IN_HEAD_NO_SCRIPT: 4,
+  AFTER_HEAD: 5,
+  IN_BODY: 6,
+  IN_TABLE_TEXT: 9,
+  IN_TABLE: 8,
+  IN_CAPTION: 10,
+  IN_COLUMN_GROUP: 11,
+  IN_TABLE_BODY: 12,
+  IN_ROW: 13,
+  IN_CELL: 14,
+  IN_SELECT: 15,
+  IN_SELECT_IN_TABLE: 16,
+} as const;
 
 const TokenizerState = {
   COMMENT_START: 42,
@@ -298,6 +314,48 @@ function caretDiagnosticToString(error: GumboError, sourceText: string): string 
   return output + "^\n";
 }
 
+const NONCLOSABLE_TAGS = new Set([
+  "dd",
+  "dt",
+  "li",
+  "optgroup",
+  "option",
+  "p",
+  "rb",
+  "rp",
+  "rt",
+  "rtc",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "body",
+  "html",
+]);
+
+const DOCTYPE_REPORTED_INSERTION_MODES: number[] = [
+  InsertionMode.INITIAL,
+  InsertionMode.BEFORE_HEAD,
+  InsertionMode.IN_HEAD,
+  InsertionMode.IN_HEAD_NO_SCRIPT,
+  InsertionMode.AFTER_HEAD,
+  InsertionMode.IN_TABLE_TEXT,
+];
+
+const BODY_EOF_INSERTION_MODES: number[] = [
+  InsertionMode.IN_BODY,
+  InsertionMode.IN_TABLE,
+  InsertionMode.IN_CAPTION,
+  InsertionMode.IN_COLUMN_GROUP,
+  InsertionMode.IN_TABLE_BODY,
+  InsertionMode.IN_ROW,
+  InsertionMode.IN_CELL,
+  InsertionMode.IN_SELECT,
+  InsertionMode.IN_SELECT_IN_TABLE,
+];
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -308,11 +366,20 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   maxErrors = -1;
   private errCount = 0;
 
-  setLimits(maxAttributes: number, maxErrors: number): this {
+  setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
     this.maxErrors = maxErrors;
     const tokenizer = this.tokenizer as unknown as {
       currentToken: { attrs: unknown[] };
       _leaveAttrName(): void;
+      _consume(): number;
+    };
+    const openElements = this.openElements;
+    const consume = tokenizer._consume;
+    tokenizer._consume = function (this: typeof tokenizer) {
+      if (maxTreeDepth >= 0 && openElements.stackTop + 1 > maxTreeDepth) {
+        throw new ArgumentError("Document tree depth limit exceeded");
+      }
+      return consume.call(this);
     };
     const leaveAttrName = tokenizer._leaveAttrName;
     tokenizer._leaveAttrName = function (this: typeof tokenizer) {
@@ -375,6 +442,36 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     );
   }
 
+  override onDoctype(token: Token.DoctypeToken): void {
+    if (!DOCTYPE_REPORTED_INSERTION_MODES.includes(this.insertionMode)) {
+      this._err(token, "misplaced-doctype" as ErrorCodes);
+    }
+    super.onDoctype(token);
+  }
+
+  override onEof(token: Token.EOFToken): void {
+    if (
+      BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
+      this.tmplInsertionModeStack.length === 0 &&
+      this.stackContainsNonclosableElement()
+    ) {
+      this._err(token, "eof-in-body" as ErrorCodes);
+    }
+    super.onEof(token);
+  }
+
+  stackContainsNonclosableElement(): boolean {
+    for (let i = 0; i <= this.openElements.stackTop; ++i) {
+      const node = this.openElements.items[i] as DefaultTreeAdapterMap["element"];
+      if (
+        defaultTreeAdapter.getNamespaceURI(node) !== html.NS.HTML ||
+        !NONCLOSABLE_TAGS.has(defaultTreeAdapter.getTagName(node))
+      )
+        return true;
+    }
+    return false;
+  }
+
   override onEndTag(token: Token.TagToken): void {
     const insertionMode = this.insertionMode;
     const stackTop = this.openElements.stackTop;
@@ -390,27 +487,6 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     ) {
       this._err(token, "end-tag-without-matching-open-element" as ErrorCodes);
     }
-  }
-}
-
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-max-tree-depth-checks-open-elements
- */
-function performParse(root: DefaultTreeAdapterMap["parentNode"], maxTreeDepth: number): void {
-  const stack: [DefaultTreeAdapterMap["childNode"], number][] = [];
-  const pushChildren = (parent: DefaultTreeAdapterMap["parentNode"], depth: number) => {
-    const children = defaultTreeAdapter.getChildNodes(parent);
-    for (let i = children.length - 1; i >= 0; i--) stack.push([children[i], depth]);
-  };
-  pushChildren(root, 1);
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!;
-    if (!defaultTreeAdapter.isElementNode(node)) continue;
-    if (maxTreeDepth >= 0 && depth > maxTreeDepth) {
-      throw new ArgumentError("Document tree depth limit exceeded");
-    }
-    pushChildren("content" in node ? node.content : node, depth + 1);
   }
 }
 
@@ -459,11 +535,10 @@ export function parse(
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => parser!.addError(err, null),
-  }).setLimits(options.maxAttributes, options.maxErrors);
+  }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.input = input;
   parser.tokenizer.write(input, true);
   const output = parser.document;
-  performParse(output, options.maxTreeDepth);
   const rdoc = nokoXmlDocumentWrap(klass, output);
   buildTree(rdoc, output);
 
@@ -580,6 +655,9 @@ export function fragment(
     }[defaultTreeAdapter.getDocumentMode(docNode)];
   }
 
+  let maxTreeDepth = options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH;
+  if (maxTreeDepth >= 0) maxTreeDepth++;
+
   let parser: GumboParser | null = null;
   parser = (
     GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
@@ -590,6 +668,7 @@ export function fragment(
   ).setLimits(
     options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
     options.maxErrors ?? DEFAULT_MAX_ERRORS,
+    maxTreeDepth,
   );
   defaultTreeAdapter.setDocumentMode(
     parser.document,
@@ -607,7 +686,6 @@ export function fragment(
   parser.input = tags;
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
-  performParse(docFragment._node, options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH);
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;

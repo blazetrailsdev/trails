@@ -625,8 +625,7 @@ describe("TestDocument", () => {
       expect(doc.encoding).toBe("UTF-8");
     });
 
-    // BLOCKED: nokogiri-document-allocate-uninitialized-raises
-    it.skip("encoding set on uninitialized document raises without crashing", () => {
+    it("encoding set on uninitialized document raises without crashing", () => {
       const doc = Object.create(Document.prototype) as Document;
 
       expect(() => {
