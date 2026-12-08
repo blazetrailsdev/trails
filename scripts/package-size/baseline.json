@@ -126,7 +126,7 @@
     },
     "gzip": {
       "value": 1354835,
-      "reason": "LibXML::XML::Attr's attr.rb members (Enumerable, siblings, to_h/to_a) reach Base via activesupport's xml-mini/libxml; ported as written, not trimmed (trails#11254)"
+      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254)"
     }
   }
 }
