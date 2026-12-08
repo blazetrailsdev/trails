@@ -2330,17 +2330,25 @@ export class Config {
       let line: string;
       if (bio.lines.length === 0) {
         if (!again) {
-          const dir = bio.inDir ? biosk.findLast((b) => b.next !== undefined) : undefined;
-          const path = (bio.next ?? dir?.next)?.shift();
-          if (path === undefined && dir !== undefined) dir.next = undefined;
-          if (bio.next === undefined && path !== undefined) biosk.pop();
-          if (path === undefined) {
-            biosk.pop();
-            continue;
+          const dir =
+            bio.next !== undefined
+              ? bio
+              : bio.inDir
+                ? biosk.findLast((b) => b.next !== undefined)
+                : undefined;
+          if (bio !== dir) biosk.pop();
+          let opened = false;
+          while (!opened && dir?.next !== undefined && dir.next.length > 0) {
+            const path = dir.next.shift()!;
+            const file = await _processInclude(path, true);
+            opened = file !== null && "text" in file;
+            if (opened)
+              biosk.push({ lines: split((file as { text: string }).text), path, inDir: true });
           }
-          const file = await _processInclude(path, true);
-          if (file !== null && "text" in file)
-            biosk.push({ lines: split(file.text), path, inDir: true });
+          if (!opened && dir !== undefined) {
+            dir.next = undefined;
+            if (bio === dir) biosk.pop();
+          }
           continue;
         }
         line = "";

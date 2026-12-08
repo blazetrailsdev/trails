@@ -94,4 +94,19 @@ describe("OpenSSL::Config.parse .include", () => {
       });
     });
   });
+
+  it("skips an unreadable directory entry before resuming the including file", async () => {
+    await inTmpdir(async () => {
+      Dir.mkdir("d");
+      Dir.mkdir("d/b.conf");
+      await File.writeAsync("d/a.conf", ".include f.cnf\ny = $x\n");
+      await File.writeAsync("d/c.conf", "x = 1\n");
+      await File.writeAsync("f.cnf", "j = 1\n");
+      expect((await OpenSSL.Config.parse(".include d\n")).get("default")).toEqual({
+        j: "1",
+        x: "1",
+        y: "1",
+      });
+    });
+  });
 });
