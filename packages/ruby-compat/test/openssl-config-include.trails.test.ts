@@ -65,4 +65,19 @@ describe("OpenSSL::Config.parse .include", () => {
       (await OpenSSL.Config.parse(`a = ${"x".repeat(65535)}\nb = $a\n`)).getValue("", "b"),
     ).toHaveLength(65535);
   });
+
+  it("reads the rest of a directory before resuming the file that included a file", async () => {
+    await inTmpdir(async () => {
+      Dir.mkdir("d");
+      await File.writeAsync("d/a.conf", ".include f.cnf\nk = a\ny = $x\n");
+      await File.writeAsync("d/b.conf", "k = b\nx = 1\n");
+      await File.writeAsync("f.cnf", "j = 1\n");
+      expect((await OpenSSL.Config.parse(".include d\n")).get("default")).toEqual({
+        j: "1",
+        k: "a",
+        x: "1",
+        y: "1",
+      });
+    });
+  });
 });

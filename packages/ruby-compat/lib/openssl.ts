@@ -2330,7 +2330,9 @@ export class Config {
       let line: string;
       if (bio.lines.length === 0) {
         if (!again) {
-          const path = bio.next?.shift();
+          const dir = bio.inDir ? biosk.findLast((b) => b.next !== undefined) : undefined;
+          const path = (bio.next ?? dir?.next)?.shift();
+          if (bio.next === undefined && path !== undefined) biosk.pop();
           if (path === undefined) {
             biosk.pop();
             continue;
