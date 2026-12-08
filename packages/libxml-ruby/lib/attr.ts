@@ -1,6 +1,17 @@
-import { reduce } from "@blazetrails/ruby-compat/enumerable";
+import { include } from "@blazetrails/ruby-compat/include";
+import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { XmlAttribute } from "libxml2-wasm";
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
+export interface Attr {
+  eachAttr(blk: (attr: Attr) => void): null;
+  each(blk: (attr: Attr) => void): null;
+  map<R>(block: (attr: Attr) => R): R[];
+  [Symbol.iterator](): IterableIterator<Attr>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
 export class Attr {
   /**
    * @internal
@@ -48,17 +59,9 @@ export class Attr {
     return this.siblings(this, blk);
   }
 
-  eachAttr(blk: (attr: Attr) => void): null {
-    return this.eachSibling(blk);
-  }
-
-  each(blk: (attr: Attr) => void): null {
-    return this.eachSibling(blk);
-  }
-
   toH(): Record<string, string> {
     return reduce(this, {}, (h: Record<string, string>, a: Attr) => {
-      h[a.name] = a.value;
+      hashAset(h, a.name, a.value);
       return h;
     }) as Record<string, string>;
   }
@@ -70,3 +73,8 @@ export class Attr {
     }) as [string, string][];
   }
 }
+
+Attr.prototype.eachAttr = Attr.prototype.eachSibling;
+Attr.prototype.each = Attr.prototype.eachSibling;
+
+include(Attr, Enumerable);
