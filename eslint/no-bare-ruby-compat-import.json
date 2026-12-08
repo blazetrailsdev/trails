@@ -31,6 +31,7 @@
   "net-smtp",
   "raabro",
   "rack",
+  "rack-attack",
   "rack-cache",
   "rack-cors",
   "rack-proxy",

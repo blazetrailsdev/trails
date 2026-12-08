@@ -302,6 +302,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rack-attack",
+    origin: {
+      type: "git",
+      url: "https://github.com/rack/rack-attack.git",
+      // v6.8.0 is the latest release on rubygems.org.
+      ref: "v6.8.0",
+    },
+    packages: [
+      {
+        name: "rack-attack",
+        libPath: "lib/rack",
+        libEntryFile: "lib/rack/attack.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rack-proxy",
     origin: {
       type: "git",

@@ -86,6 +86,7 @@ export const ActiveSupport = {
   HashWithIndifferentAccess: typeof HashWithIndifferentAccess;
   Inflector: typeof Inflector;
   MessagePack?: typeof MessagePack;
+  Notifications?: typeof import("./notifications.js").Notifications;
   testOrder: string | null;
   testParallelizationThreshold: number;
   errorReporter: ErrorReporter;
