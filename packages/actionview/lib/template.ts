@@ -1,4 +1,5 @@
 import {
+  IsolatedExecutionState,
   Notifications,
   pluralize,
   SafeBuffer,
@@ -312,35 +313,41 @@ export class Template {
     try {
       return await this.instrumentRenderTemplate<Promise<string | SafeBuffer | null>>(async () => {
         await this.compileBang(view);
+        /** @inventedArm fork — CONVERGEABLE views-assert-singular-associations-loaded */
+        return IsolatedExecutionState.fork("action_view_rendering_template", async () => {
+          IsolatedExecutionState.set("action_view_rendering_template", this.shortIdentifier);
 
-        if (this.isStrictLocals() && this._strictLocalKeys && implicitLocals.length > 0) {
-          const localsToIgnore = implicitLocals.filter((l) => !this._strictLocalKeys!.includes(l));
-          for (const key of localsToIgnore) delete locals[key];
-        }
+          if (this.isStrictLocals() && this._strictLocalKeys && implicitLocals.length > 0) {
+            const localsToIgnore = implicitLocals.filter(
+              (l) => !this._strictLocalKeys!.includes(l),
+            );
+            for (const key of localsToIgnore) delete locals[key];
+          }
 
-        if (buffer) {
-          await view._run(
-            this.methodName(),
-            this,
-            locals,
-            buffer as OutputBuffer,
-            { addToStack, hasStrictLocals: this.isStrictLocals() },
-            block,
-          );
-          return null;
-        } else {
-          const result = await view._run(
-            this.methodName(),
-            this,
-            locals,
-            new OutputBuffer(),
-            { addToStack, hasStrictLocals: this.isStrictLocals() },
-            block,
-          );
-          return result instanceof OutputBuffer
-            ? result.toString()
-            : (result as string | SafeBuffer);
-        }
+          if (buffer) {
+            await view._run(
+              this.methodName(),
+              this,
+              locals,
+              buffer as OutputBuffer,
+              { addToStack, hasStrictLocals: this.isStrictLocals() },
+              block,
+            );
+            return null;
+          } else {
+            const result = await view._run(
+              this.methodName(),
+              this,
+              locals,
+              new OutputBuffer(),
+              { addToStack, hasStrictLocals: this.isStrictLocals() },
+              block,
+            );
+            return result instanceof OutputBuffer
+              ? result.toString()
+              : (result as string | SafeBuffer);
+          }
+        });
       });
     } catch (e) {
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;
