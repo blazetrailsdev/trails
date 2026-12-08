@@ -50,19 +50,25 @@ export class Location {
       return;
     }
 
+    const gecko = NON_V8_FRAME.exec(frame);
     const label =
       /^at\s+(?:async\s+)?(new\s+)?(?:(get|set)\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(
         frame,
-      );
+      ) ??
+      (gecko && /^(?:[\w ]+\*|(get|set) )?(?:.*[/.])?([^/.<*\s]+)[/<*]*$/.exec(gecko[1]));
     this.label = label
-      ? label[1]
+      ? label[1] && !gecko
         ? "initialize"
-        : `${label[3].slice(label[3].lastIndexOf(".") + 1)}${label[2] === "set" ? "=" : ""}`
+        : `${label[3] ?? label[2]}`.replace(/^.*\./, "") +
+          ((gecko ? label[1] : label[2]) === "set" ? "=" : "")
       : null;
 
     const body = frame.replace(/^at\s+(?:async\s+)?/, "");
-    const location =
-      body.endsWith(")") && body.includes(" (") ? body.slice(body.indexOf(" (") + 2, -1) : body;
+    const location = gecko
+      ? gecko[2]
+      : body.endsWith(")") && body.includes(" (")
+        ? body.slice(body.indexOf(" (") + 2, -1)
+        : body;
     const path = /^(.+):\d+:\d+$/.exec(location);
     if (location.startsWith("eval at ")) {
       this.path = `(${location.slice(0, location.lastIndexOf(", "))})`;
@@ -91,6 +97,9 @@ export class Location {
 
 const MRI_FRAME = /^(.+?)(?::(\d+))?:in (?:`([^']*)'|unknown method)$/;
 
+const NON_V8_FRAME =
+  /^(?:async\*)?((?:[\w ]+\*|[gs]et )?[^\s@:]*|global code|eval code|module code)@(.*(?::\d+:\d+|\[native code\]))$/;
+
 const SEND_FRAME = /^\s+at\s+(?:async\s+)?(?:sendInternal|rbFSend)\s.*\bobject\.[jt]s:/;
 
 const setBacktraces = new WeakMap<Error, string[] | null>();
@@ -113,8 +122,11 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
     .split("\n")
     .filter(
       (line) =>
-        (/^\s+at\s/.test(line) || (/^ {4}\S/.test(line) && MRI_FRAME.test(line.trim()))) &&
-        !SEND_FRAME.test(line),
+        (/^\s+at\s/.test(line) ||
+          (/^ {4}\S/.test(line) && MRI_FRAME.test(line.trim())) ||
+          NON_V8_FRAME.test(line)) &&
+        !SEND_FRAME.test(line) &&
+        !/^(?:sendInternal|rbFSend)@.*\bobject\.[jt]s:/.test(line),
     )
     .map((line) => new Location(line));
 }

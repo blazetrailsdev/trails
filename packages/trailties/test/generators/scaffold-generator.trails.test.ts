@@ -1,7 +1,7 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { beforeAll, beforeEach, describe, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Application } from "../../lib/application.js";
 import "../../lib/trailties/active-record.js";
 import "../../lib/test-unit/trailtie.js";
@@ -43,5 +43,14 @@ describe("ScaffoldGeneratorCompiledViewsTest", () => {
     await t.assertFile(".trails/views/posts/index.html.tse.js");
     await t.runGenerator(["post"], { behavior: "revoke" });
     t.assertNoFile(".trails/views/posts/index.html.tse.js");
+  });
+
+  it("uses each attribute's field type in the form", async () => {
+    await t.runGenerator(["trail", "difficulty:integer", "length_miles:decimal", "open:boolean"]);
+    await t.assertFile("app/views/trails/_form.html.tse", (content) => {
+      expect(content).toMatch('form.numberField("difficulty")');
+      expect(content).toMatch('form.textField("length_miles")');
+      expect(content).toMatch('form.checkbox("open")');
+    });
   });
 });

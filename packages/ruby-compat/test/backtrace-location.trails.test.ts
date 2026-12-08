@@ -21,6 +21,37 @@ describe("Thread::Backtrace::Location", () => {
     expect(loc.toString()).toBe("(eval at compile (x.js:1:2)):3:in `_app_views_posts_show'");
   });
 
+  it("reads a SpiderMonkey or JavaScriptCore frame", () => {
+    const loc = new Location("inner@/app/views/posts/index.html.tse.js?1:4:25");
+    expect([loc.label, loc.path, loc.lineno, loc.column]).toEqual([
+      "inner",
+      "/app/views/posts/index.html.tse.js?1",
+      4,
+      25,
+    ]);
+    expect(new Location("async*window.r<@/a.js:3:8").label).toBe("r");
+    expect(new Location("global code@/a.js:1:2").label).toBeNull();
+    expect(new Location("get foo@/a.js:1:2").label).toBe("foo");
+    expect(new Location("set foo@/a.js:1:2").label).toBe("foo=");
+    expect(new Location("promise callback*f@/a.js:1:2").label).toBe("f");
+    expect(new Location("setTimeout handler*@/a.js:1:2").label).toBeNull();
+    expect(new Location("outer/inner@/a.js:1:2").label).toBe("inner");
+    const native = new Location("forEach@[native code]");
+    expect([native.label, native.path, native.lineno]).toEqual(["forEach", "[native code]", 0]);
+  });
+
+  it("keeps the frames of a non-V8 stack", () => {
+    const error = new Error("x");
+    error.stack = "inner@/a.js:4:25\n@/b.js:5:1\n";
+    expect(excBacktrace(error)).toEqual(["/a.js:4:in `inner'", "/b.js:5:in unknown method"]);
+  });
+
+  it("does not read an @ in a V8 message as a frame", () => {
+    const error = new Error("x");
+    error.stack = "Error: mail\nuser@example.com\ngit@github.com:o/r.git\n    at f (/a.js:1:2)";
+    expect(excBacktrace(error)).toEqual(["/a.js:1:in `f'"]);
+  });
+
   it("answers a nil label and a 0 lineno for a frame with neither", () => {
     const loc = new Location("    at <anonymous>");
     expect(loc.label).toBeNull();

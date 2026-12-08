@@ -125,8 +125,8 @@
       "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
     },
     "gzip": {
-      "value": 1341212,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
+      "value": 1342000,
+      "reason": "Thread::Backtrace::Location reads SpiderMonkey/JavaScriptCore name@url:line:col frames, so Exception#backtrace is non-empty off V8 (trails#11255)"
     }
   }
 }
