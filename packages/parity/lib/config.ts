@@ -1,8 +1,9 @@
-import { access } from "fs/promises";
+import { access, readdir } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
 import { activeVersion, type UpstreamSource } from "../../../vendor/sources.js";
+import type { UnportedFile } from "./unported-files/types.js";
 
 /**
  * The config file names the engine resolves, as ESLint and Vitest resolve
@@ -195,27 +196,72 @@ export interface ParityConfig {
   eslintManifestDir: string;
 }
 
+/**
+ * A `packages/<dir>/parity.config.ts`: the parity units one npm package
+ * holds, and the Ruby files it does not port.
+ */
+export interface PackageParityConfig {
+  kind: "package";
+  units: readonly ParityPackage[];
+  unportedFiles?: readonly UnportedFile[];
+}
+
+/** Identity: types a package's `parity.config.ts` default export. */
+export function definePackageParityConfig(
+  config: Omit<PackageParityConfig, "kind">,
+): PackageParityConfig {
+  return { kind: "package", ...config };
+}
+
+/**
+ * Every `packages/<dir>/parity.config.ts` under `root`, imported, in
+ * directory order.
+ */
+export async function loadPackageParityConfigs(root: string): Promise<PackageParityConfig[]> {
+  const packagesDir = path.join(root, "packages");
+  const dirs = (await readdir(packagesDir, { withFileTypes: true }))
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+  const configs: PackageParityConfig[] = [];
+  for (const dir of dirs) {
+    const file = path.join(packagesDir, dir, "parity.config.ts");
+    if (!(await exists(file))) continue;
+    const mod = (await import(pathToFileURL(file).href)) as { default?: PackageParityConfig };
+    if (mod.default?.kind !== "package") throw new Error(`${file} is not a package parity config`);
+    configs.push(mod.default);
+  }
+  return configs;
+}
+
+async function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function isPackageConfig(file: string): Promise<boolean> {
+  const mod = (await import(pathToFileURL(file).href)) as { default?: { kind?: string } };
+  return mod.default?.kind === "package";
+}
+
 /** Identity: types a `parity.config.ts` default export. */
 export function defineParityConfig(config: ParityConfig): ParityConfig {
   return config;
 }
 
 /**
- * The nearest `parity.config.ts` (or `.mts`) at or above `cwd`, or `null`
- * when no directory up to the filesystem root holds one.
+ * The nearest root `parity.config.ts` at or above `cwd`, or `null` when no
+ * directory up to the filesystem root holds one. A package's own config is
+ * walked past.
  */
 export async function findParityConfig(cwd: string): Promise<string | null> {
   let dir = path.resolve(cwd);
   for (;;) {
     for (const name of PARITY_CONFIG_FILES) {
       const candidate = path.join(dir, name);
-      if (
-        await access(candidate).then(
-          () => true,
-          () => false,
-        )
-      )
-        return candidate;
+      if ((await exists(candidate)) && !(await isPackageConfig(candidate))) return candidate;
     }
     const parent = path.dirname(dir);
     if (parent === dir) return null;
