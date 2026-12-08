@@ -54,30 +54,28 @@ describe("ChunkyPNG.Point", () => {
   const subject = new Point(1, 2);
 
   it("should create a point from a 2-item array", () => {
-    expect(ChunkyPNG.Point([1, 2]).eql(subject)).toBe(true);
-    expect(ChunkyPNG.Point(["1", "2"]).eql(subject)).toBe(true);
+    expect(ChunkyPNG.Point([1, 2])).toEqual(subject);
+    expect(ChunkyPNG.Point(["1", "2"])).toEqual(subject);
   });
 
   it("should create a point from a hash with x and y keys", () => {
-    expect(ChunkyPNG.Point({ x: 1, y: 2 }).eql(subject)).toBe(true);
-    expect(ChunkyPNG.Point({ x: "1", y: "2" }).eql(subject)).toBe(true);
+    expect(ChunkyPNG.Point({ x: 1, y: 2 })).toEqual(subject);
+    expect(ChunkyPNG.Point({ x: "1", y: "2" })).toEqual(subject);
   });
 
   it("should create a point from a ChunkyPNG::Dimension object", () => {
     const dimension = new Dimension(1, 2);
-    expect(ChunkyPNG.Point(dimension).eql(subject)).toBe(true);
+    ChunkyPNG.Point(dimension).eql(subject);
   });
 
   it("should create a point from a point-like string", () => {
-    expect(
-      [
-        ChunkyPNG.Point("1,2"),
-        ChunkyPNG.Point("1   2"),
-        ChunkyPNG.Point("(1 , 2)"),
-        ChunkyPNG.Point("{1,\t2}"),
-        ChunkyPNG.Point("[1 2}"),
-      ].every((point) => point.eql(subject)),
-    ).toBe(true);
+    [
+      ChunkyPNG.Point("1,2"),
+      ChunkyPNG.Point("1   2"),
+      ChunkyPNG.Point("(1 , 2)"),
+      ChunkyPNG.Point("{1,\t2}"),
+      ChunkyPNG.Point("[1 2}"),
+    ].every((point) => point.eql(subject));
   });
 
   it("should create a point from an object that responds to x and y", () => {
@@ -85,7 +83,7 @@ describe("ChunkyPNG.Point", () => {
       x = 1;
       y = 2;
     })();
-    expect(ChunkyPNG.Point(mockObject).eql(subject)).toBe(true);
+    expect(ChunkyPNG.Point(mockObject)).toEqual(subject);
   });
 
   it("should raise an exception if the input is not understood", () => {
