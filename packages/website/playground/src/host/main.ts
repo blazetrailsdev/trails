@@ -1149,9 +1149,17 @@ addEventListener("message", (event: MessageEvent) => {
   }
 });
 
+let bootQueued = false;
 function restart(): void {
+  clearTimeout(restartTimer);
   listening = false;
-  writes.then(boot, boot);
+  if (bootQueued) return;
+  bootQueued = true;
+  const start = (): void => {
+    bootQueued = false;
+    boot();
+  };
+  writes.then(start, start);
 }
 
 function boot(): void {

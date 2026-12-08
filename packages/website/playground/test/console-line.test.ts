@@ -44,6 +44,25 @@ describe("consoleLine", () => {
     expect(await run("n")).toBe(6);
   });
 
+  it("keeps a top-level const constant", async () => {
+    const run = console();
+    await run("const x = 1");
+    await expect(run("x = 2")).rejects.toThrow(new TypeError("Assignment to constant variable."));
+    expect(await run("x")).toBe(1);
+  });
+
+  it("refuses to redeclare a kept const or let", async () => {
+    const run = console();
+    await run("const x = 1; let y = 2");
+    await expect(run("const x = 3")).rejects.toThrow(
+      new SyntaxError("Identifier 'x' has already been declared"),
+    );
+    await expect(run("let y = 3")).rejects.toThrow(
+      new SyntaxError("Identifier 'y' has already been declared"),
+    );
+    expect(await run("[x, y]")).toEqual([1, 2]);
+  });
+
   it("does not keep a declaration whose initializer threw", async () => {
     const run = console();
     await expect(run("const boom = (() => { throw new Error('x') })()")).rejects.toThrow("x");
