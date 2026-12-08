@@ -54,3 +54,18 @@ describe("gumbo caret diagnostics", () => {
     expect(first("<!DOCTYPE html><head></head><body></body></html>")).toEqual([]);
   });
 });
+
+describe("gumbo tree-construction errors", () => {
+  it("records a premature end of file with its tag stack", () => {
+    expect(errors("<!DOCTYPE html><div>")).toEqual([
+      "1:21: ERROR: Premature end of file. Currently open tags: html, body, div.\n<!DOCTYPE html><div>\n                    ^",
+    ]);
+    expect(errors("<!DOCTYPE html><p>x")).toEqual([]);
+  });
+
+  it("records a misplaced doctype", () => {
+    expect(errors(`<p>public "x</p><!DOCTYPE html PUBLIC 'a>`)[2]).toEqual(
+      `1:17: ERROR: This is not a legal doctype\n<p>public "x</p><!DOCTYPE html PUBLIC 'a>\n                ^`,
+    );
+  });
+});

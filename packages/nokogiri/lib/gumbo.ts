@@ -100,7 +100,23 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
   walk(xmlOutputNode, null);
 }
 
-const InsertionMode = { INITIAL: 0 } as const;
+const InsertionMode = {
+  INITIAL: 0,
+  BEFORE_HEAD: 2,
+  IN_HEAD: 3,
+  IN_HEAD_NO_SCRIPT: 4,
+  AFTER_HEAD: 5,
+  IN_BODY: 6,
+  IN_TABLE_TEXT: 9,
+  IN_TABLE: 8,
+  IN_CAPTION: 10,
+  IN_COLUMN_GROUP: 11,
+  IN_TABLE_BODY: 12,
+  IN_ROW: 13,
+  IN_CELL: 14,
+  IN_SELECT: 15,
+  IN_SELECT_IN_TABLE: 16,
+} as const;
 
 const TokenizerState = {
   COMMENT_START: 42,
@@ -298,6 +314,48 @@ function caretDiagnosticToString(error: GumboError, sourceText: string): string 
   return output + "^\n";
 }
 
+const NONCLOSABLE_TAGS = new Set([
+  "dd",
+  "dt",
+  "li",
+  "optgroup",
+  "option",
+  "p",
+  "rb",
+  "rp",
+  "rt",
+  "rtc",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "body",
+  "html",
+]);
+
+const DOCTYPE_REPORTED_INSERTION_MODES: number[] = [
+  InsertionMode.INITIAL,
+  InsertionMode.BEFORE_HEAD,
+  InsertionMode.IN_HEAD,
+  InsertionMode.IN_HEAD_NO_SCRIPT,
+  InsertionMode.AFTER_HEAD,
+  InsertionMode.IN_TABLE_TEXT,
+];
+
+const BODY_EOF_INSERTION_MODES: number[] = [
+  InsertionMode.IN_BODY,
+  InsertionMode.IN_TABLE,
+  InsertionMode.IN_CAPTION,
+  InsertionMode.IN_COLUMN_GROUP,
+  InsertionMode.IN_TABLE_BODY,
+  InsertionMode.IN_ROW,
+  InsertionMode.IN_CELL,
+  InsertionMode.IN_SELECT,
+  InsertionMode.IN_SELECT_IN_TABLE,
+];
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -382,6 +440,36 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       } as ParserError,
       token,
     );
+  }
+
+  override onDoctype(token: Token.DoctypeToken): void {
+    if (!DOCTYPE_REPORTED_INSERTION_MODES.includes(this.insertionMode)) {
+      this._err(token, "misplaced-doctype" as ErrorCodes);
+    }
+    super.onDoctype(token);
+  }
+
+  override onEof(token: Token.EOFToken): void {
+    if (
+      BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
+      this.tmplInsertionModeStack.length === 0 &&
+      this.stackContainsNonclosableElement()
+    ) {
+      this._err(token, "eof-in-body" as ErrorCodes);
+    }
+    super.onEof(token);
+  }
+
+  stackContainsNonclosableElement(): boolean {
+    for (let i = 0; i <= this.openElements.stackTop; ++i) {
+      const node = this.openElements.items[i] as DefaultTreeAdapterMap["element"];
+      if (
+        defaultTreeAdapter.getNamespaceURI(node) !== html.NS.HTML ||
+        !NONCLOSABLE_TAGS.has(defaultTreeAdapter.getTagName(node))
+      )
+        return true;
+    }
+    return false;
   }
 
   override onEndTag(token: Token.TagToken): void {
