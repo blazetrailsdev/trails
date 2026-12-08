@@ -9,6 +9,8 @@ import {
   HttpOrigin,
   IPSpoofing,
   JsonCsrf,
+  StrictTransport,
+  XSSHeader,
 } from "../lib/index.js";
 
 const ok = (): RackResponse => [200, { "content-type": "text/plain" }, ["ok"]];
@@ -86,6 +88,22 @@ describe("Rack::Protection (trails)", () => {
       error = e;
     }
     expect((error as NameError).constantName).toBe("denny");
+  });
+
+  it("renders a nil option value as an empty string", async () => {
+    const html = (): RackResponse => [200, { "content-type": "text/html" }, ["ok"]];
+    const csp = new ContentSecurityPolicy(ok, { reportUri: undefined, sandbox: null });
+    expect(csp.cspPolicy()).toBe("default-src 'self'; report-uri ; sandbox ");
+
+    const hsts = new StrictTransport(html, { maxAge: null });
+    expect(
+      ((await hsts.call(post()))[1] as Record<string, string>)["strict-transport-security"],
+    ).toBe("max-age=");
+
+    const xss = new XSSHeader(html, { xssMode: undefined });
+    expect(((await xss.call(post()))[1] as Record<string, string>)["x-xss-protection"]).toBe(
+      "1; mode=",
+    );
   });
 
   it("renders directive names as the gem does", () => {

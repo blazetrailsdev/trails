@@ -1,6 +1,6 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 
@@ -14,7 +14,7 @@ export class XSSHeader extends Base {
     if (this.isHtml(headers)) {
       const protection = hashAref(headers, "x-xss-protection");
       if (protection == null || protection === false) {
-        hashAset(headers, "x-xss-protection", `1; mode=${this.options.xssMode}`);
+        hashAset(headers, "x-xss-protection", `1; mode=${rbObjAsString(this.options.xssMode)}`);
       }
     }
     const nosniff = this.options.nosniff;

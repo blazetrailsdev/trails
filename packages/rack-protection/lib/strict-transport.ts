@@ -1,6 +1,6 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 
@@ -14,7 +14,7 @@ export class StrictTransport extends Base {
 
   strictTransport(): string {
     return (this._strictTransport ||= (() => {
-      let strictTransport = `max-age=${this.options.maxAge}`;
+      let strictTransport = `max-age=${rbObjAsString(this.options.maxAge)}`;
       const includeSubdomains = this.options.includeSubdomains;
       if (includeSubdomains != null && includeSubdomains !== false) {
         strictTransport += "; includeSubDomains";

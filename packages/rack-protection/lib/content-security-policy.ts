@@ -1,6 +1,6 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 
@@ -49,7 +49,7 @@ export class ContentSecurityPolicy extends Base {
     for (const d of ContentSecurityPolicy.DIRECTIVES) {
       if (Object.hasOwn(this.options, d)) {
         directives.push(
-          `${d.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).replace(/_/, "-")} ${this.options[d]}`,
+          `${d.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).replace(/_/, "-")} ${rbObjAsString(this.options[d])}`,
         );
       }
     }
