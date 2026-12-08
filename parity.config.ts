@@ -1,4 +1,8 @@
-import { defineParityConfig, loadPackageParityConfigs } from "@blazetrails/parity/config";
+import {
+  defineParityConfig,
+  loadPackageParityConfigs,
+  mergePackageConventions,
+} from "@blazetrails/parity/config";
 import {
   ARITY_OVERRIDE_GROUPS,
   INHERITANCE_SKIP_CLASSES,
@@ -13,23 +17,28 @@ import {
 } from "./parity/conventions.js";
 import { SOURCES } from "./vendor/sources.js";
 
+const packageConfigs = await loadPackageParityConfigs(import.meta.dirname);
+
 export default defineParityConfig({
   sources: SOURCES,
   eslintManifestDir: "packages/parity/eslint",
-  packages: (await loadPackageParityConfigs(import.meta.dirname)).flatMap((c) => c.units),
-  conventions: {
-    pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
-    rubyFileTsOverrideGroups: RUBY_FILE_TS_OVERRIDE_GROUPS,
-    tokenRenames: TOKEN_RENAMES,
-    tsClassRenames: TS_CLASS_RENAMES,
-    phraseRenames: PHRASE_RENAMES,
-    rubyOnlyClasses: RUBY_ONLY_CLASSES,
-    inheritanceSkipClasses: INHERITANCE_SKIP_CLASSES,
-    arityOverrideGroups: ARITY_OVERRIDE_GROUPS,
-    protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
-    skipGroups: SKIP_GROUPS,
-    scopedSkipGroups: SCOPED_SKIP_GROUPS,
-  },
+  packages: packageConfigs.flatMap((c) => c.units),
+  conventions: mergePackageConventions(
+    {
+      pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
+      rubyFileTsOverrideGroups: RUBY_FILE_TS_OVERRIDE_GROUPS,
+      tokenRenames: TOKEN_RENAMES,
+      tsClassRenames: TS_CLASS_RENAMES,
+      phraseRenames: PHRASE_RENAMES,
+      rubyOnlyClasses: RUBY_ONLY_CLASSES,
+      inheritanceSkipClasses: INHERITANCE_SKIP_CLASSES,
+      arityOverrideGroups: ARITY_OVERRIDE_GROUPS,
+      protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
+      skipGroups: SKIP_GROUPS,
+      scopedSkipGroups: SCOPED_SKIP_GROUPS,
+    },
+    packageConfigs,
+  ),
   // prettier-ignore
   enrollment: {
     protocolDefinition: ["abstractcontroller", "actioncontroller", "actiondispatch", "actionview", "activemodel", "activerecord", "activerecord-test-support", "activesupport", "arel", "bcrypt", "did-you-mean", "globalid", "i18n", "mysql2", "pg", "rack", "rack-session", "rack-test", "ruby-compat", "sqlite3", "thor", "trailties", "warden", "actionpackversion", "actioncable", "activejob", "actionmailer", "activestorage", "actionmailbox", "actiontext", "rack-cors", "rack-proxy", "rack-cache", "rackup", "msgpack", "marcel", "builder", "mini-magick", "image-processing", "rake", "zeitwerk", "date", "rails-dom-testing", "rails-html-sanitizer", "loofah", "crass", "autolink", "erubi", "solid-cache", "solid-queue", "solid-cable", "raabro", "et-orbi", "chronic", "mini-mime", "net-smtp", "listen", "turbo-rails", "stimulus-rails", "vite-assets", "vite-trails", "rqrcode-core", "rqrcode", "web-push", "jbuilder", "geared-pagination", "lexxy", "useragent", "fugit", "mail", "racc", "responders", "orm-adapter", "addressable", "jwt", "devise", "libxml-ruby", "chunky-png", "tzinfo"],

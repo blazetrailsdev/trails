@@ -11,6 +11,7 @@ import {
   findParityConfig,
   libPathsFromConfig,
   loadPackageParityConfigs,
+  mergePackageConventions,
   validatePackageParityConfig,
   loadParityConfig,
   packageRegisterDir,
@@ -127,5 +128,31 @@ describe("parity.config.ts", () => {
   it("names each package once", () => {
     const names = parityConfig.packages.map((pkg) => pkg.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("mergePackageConventions", () => {
+  const units = [{ name: "a", tsRoot: "packages/a/lib" }];
+  const root = parityConfig.conventions;
+
+  it("appends a package's rows after the root's and leaves repo-wide tables alone", () => {
+    const row = { fqn: "A::Shim", reason: "r" };
+    const merged = mergePackageConventions({ ...root, rubyOnlyClasses: [] }, [
+      { units, conventions: { rubyOnlyClasses: [row], tsClassRenames: { Shim: "Shimmed" } } },
+    ]);
+    expect(merged.rubyOnlyClasses).toEqual([row]);
+    expect(merged.tsClassRenames.Shim).toBe("Shimmed");
+    expect(merged.skipGroups).toBe(root.skipGroups);
+  });
+
+  it("carries the package-held rows into the root config", () => {
+    expect(root.rubyOnlyClasses.map((c) => c.fqn)).toContain("I18n::JSON");
+    expect(root.arityOverrideGroups.flatMap((g) => g.names)).toContain("prepare_delete_statement");
+  });
+
+  it("refuses a repo-wide table in a package config", () => {
+    expect(() =>
+      validatePackageParityConfig({ units, conventions: { skipGroups: [] } }, "x.ts"),
+    ).toThrow("conventions: unknown or repo-wide key `skipGroups`");
   });
 });

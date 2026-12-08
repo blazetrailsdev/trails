@@ -206,6 +206,50 @@ export interface ParityConfig {
 export interface PackageParityConfig {
   units: readonly ParityPackage[];
   unportedFiles?: readonly UnportedFile[];
+  /** The convention rows about this package, merged after the root's. */
+  conventions?: PackageConventions;
+}
+
+/**
+ * The {@link ParityConventions} tables whose rows are each about one package,
+ * so a package config may hold them. Repo-wide tables stay in the root.
+ */
+export type PackageConventions = Partial<
+  Pick<
+    ParityConventions,
+    | "scopedSkipGroups"
+    | "rubyFileTsOverrideGroups"
+    | "tsClassRenames"
+    | "arityOverrideGroups"
+    | "rubyOnlyClasses"
+  >
+>;
+
+const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array" | "object"> = {
+  scopedSkipGroups: "array",
+  rubyFileTsOverrideGroups: "array",
+  tsClassRenames: "object",
+  arityOverrideGroups: "array",
+  rubyOnlyClasses: "array",
+};
+
+/**
+ * The root `conventions` with each package config's rows appended, in
+ * directory order: a table's root rows come first, then each package's.
+ */
+export function mergePackageConventions(
+  conventions: ParityConventions,
+  configs: readonly PackageParityConfig[],
+): ParityConventions {
+  const merged = { ...conventions };
+  for (const { conventions: own } of configs) {
+    if (own === undefined) continue;
+    for (const key of Object.keys(own) as (keyof PackageConventions)[]) {
+      if (key === "tsClassRenames") merged[key] = { ...merged[key], ...own[key] };
+      else merged[key] = [...merged[key], ...(own[key] as never[])];
+    }
+  }
+  return merged;
 }
 
 const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
@@ -259,7 +303,8 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
   const problems: string[] = [];
   if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
   for (const key of Object.keys(value))
-    if (key !== "units" && key !== "unportedFiles") problems.push(`unknown key \`${key}\``);
+    if (key !== "units" && key !== "unportedFiles" && key !== "conventions")
+      problems.push(`unknown key \`${key}\``);
   if (!Array.isArray(value.units) || value.units.length === 0)
     problems.push("`units` must be a non-empty array");
   else
@@ -281,6 +326,18 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
           problems.push(`${where}: needs a \`pattern\` or a \`testFile\``);
         checkKeys(entry, UNPORTED_KEYS, where, problems);
       });
+  }
+  if (value.conventions !== undefined) {
+    if (!isPlainObject(value.conventions)) problems.push("`conventions` must be an object");
+    else
+      for (const [key, table] of Object.entries(value.conventions)) {
+        const kind = Object.hasOwn(PACKAGE_CONVENTION_KEYS, key)
+          ? PACKAGE_CONVENTION_KEYS[key as keyof PackageConventions]
+          : undefined;
+        if (kind === undefined) problems.push(`conventions: unknown or repo-wide key \`${key}\``);
+        else if (kind === "array" ? !Array.isArray(table) : !isPlainObject(table))
+          problems.push(`conventions.${key}: expected an ${kind}`);
+      }
   }
   if (problems.length > 0) throw new Error(`${file}:\n  ${problems.join("\n  ")}`);
   return value as unknown as PackageParityConfig;
