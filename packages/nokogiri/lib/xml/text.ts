@@ -1,13 +1,18 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
-import { type Document, nokoXmlDocumentUnwrap } from "./document.js";
-import { Node, nokoXmlDocumentPinNode } from "./node.js";
+import type { Document } from "./document.js";
+import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
 
 export class Text extends CharacterData {
-  constructor(string: string | Node["_node"], document: unknown = null) {
+  constructor(
+    string: string | Node["_node"],
+    document: unknown = null,
+    block?: (node: Text) => void,
+  ) {
     if (typeof string !== "string") {
       super(string, document);
       return;
@@ -33,6 +38,8 @@ export class Text extends CharacterData {
     nokoXmlDocumentPinNode(cNode, rbDocument);
     super(libxml.createNode(cNode), rbDocument);
     (rbDocument as Document).decorate(this);
+
+    if (rbBlockGivenP(block)) block(this);
   }
 
   override get content(): string {

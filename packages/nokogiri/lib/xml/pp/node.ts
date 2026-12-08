@@ -14,17 +14,19 @@ import { XML } from "../../namespaces.js";
 
 interface NodeHost {
   isDataPtr?(): boolean;
+  inspectAttributes(): string[];
 }
 
-const COLLECTIONS = ["attributeNodes", "children"];
-
 export const Node = {
-  inspect(this: NodeHost): string {
-    if (rbObjRespondTo(this, "isDataPtr") && !this.isDataPtr!()) {
+  COLLECTIONS: ["attributeNodes", "children"],
+
+  inspect(this: object): string {
+    const self = this as NodeHost;
+    if (rbObjRespondTo(this, "isDataPtr") && !self.isDataPtr!()) {
       return `#<${rbModName(rbObjClass(this))}:0x${rbObjId(this).toString(16)} (no data)>`;
     }
 
-    const inspectAttributes = rbFSend(this, "inspectAttributes") as string[];
+    const inspectAttributes = self.inspectAttributes();
     let attributes: string | string[] = inspectAttributes.filter((x) => {
       try {
         const attribute = rbFSend(this, x);
@@ -47,19 +49,19 @@ export const Node = {
     return `#<${rbModName(rbObjClass(this))}:0x${rbObjId(this).toString(16)} ${attributes}>`;
   },
 
-  prettyPrint(this: NodeHost, pp: PrettyPrinter): void | Promise<void> {
+  prettyPrint(this: object, pp: PrettyPrinter): void | Promise<void> {
     const niceName = rbModName(rbObjClass(this))!.split("::").at(-1);
-    return pp.group(2, `#(${niceName}:0x${rbObjId(this).toString(16)} {`, "})", async () => {
+    return pp.group(2, `#(${niceName}:0x${rbObjId(this).toString(16)} {`, "})", () => {
       pp.breakable();
 
-      const inspectAttributes = rbFSend(this, "inspectAttributes") as string[];
+      const inspectAttributes = (this as NodeHost).inspectAttributes();
       const attrs = inspectAttributes
         .flatMap((t): [string, unknown][] =>
           rbObjRespondTo(this, t) ? [[t, rbFSend(this, t)]] : [],
         )
         .filter((x) => {
           if (x[1] != null && x[1] !== false) {
-            if (COLLECTIONS.includes(x[0])) {
+            if (Node.COLLECTIONS.includes(x[0])) {
               return !isEmpty(x[1]);
             } else {
               return true;
@@ -68,11 +70,12 @@ export const Node = {
           return false;
         });
 
+      let printed: void | Promise<void>;
       if (inspectAttributes.length === 1) {
-        await pp.pp(attrs[0][1]);
+        printed = pp.pp(attrs[0][1]);
       } else {
-        await pp.seplist(attrs, null, (v) => {
-          if (COLLECTIONS.includes(v[0])) {
+        printed = pp.seplist(attrs, null, (v) => {
+          if (Node.COLLECTIONS.includes(v[0])) {
             return pp.group(2, `${v[0]} = [`, "]", () => {
               pp.breakable();
               return pp.seplist(v[1] as Iterable<unknown>, null, (item) => pp.pp(item));
@@ -84,12 +87,10 @@ export const Node = {
         });
       }
 
-      pp.breakable();
+      return printed instanceof Promise ? printed.then(() => pp.breakable()) : pp.breakable();
     });
   },
 };
-
-Object.defineProperty(Node, "COLLECTIONS", { value: COLLECTIONS });
 
 export const PP: { name: string; Node: typeof Node; CharacterData?: object } = {
   name: "Nokogiri::XML::PP",

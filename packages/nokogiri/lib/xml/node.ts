@@ -5,12 +5,13 @@ import type {
 } from "libxml2-wasm";
 import type { DefaultTreeAdapterMap, Token } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -72,7 +73,11 @@ export class Node {
   readonly _node!: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute;
   document: unknown;
 
-  constructor(name: string | Node["_node"], document: unknown = null) {
+  constructor(
+    name: string | Node["_node"],
+    document: unknown = null,
+    block?: (node: Node) => void,
+  ) {
     if (typeof name === "string") {
       const rbDocumentNode = document;
       if (!(rbDocumentNode instanceof Node)) {
@@ -90,11 +95,15 @@ export class Node {
       const cNode = libxml.xmlNewDocNode(libxml.XmlTreeCommonStruct.doc(cDocumentNode), 0, name);
       nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
 
-      return nokoXmlNodeWrap(
+      const rbNode = nokoXmlNodeWrap(
         new.target === Node ? null : new.target,
         cNode,
         rbDocumentNode.document,
       );
+
+      if (rbBlockGivenP(block)) block(rbNode);
+
+      return rbNode;
     }
     this._node = name;
     this.document = document;
@@ -934,6 +943,17 @@ export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void 
   let tuple = unlinkedNodes.get(rbDocument as object);
   if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
   tuple.add(node);
+}
+
+/** @internal */
+export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
+  const cDocument = (rbDocument as unknown as { _doc?: object | null })._doc;
+  if (cDocument == null) {
+    throw new RuntimeError(
+      `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
+    );
+  }
+  return cDocument;
 }
 
 /** @internal */

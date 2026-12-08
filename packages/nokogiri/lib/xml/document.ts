@@ -5,9 +5,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   rbBuiltinClassName,
-  rbModName,
   rbModUndefMethod,
-  rbObjClass,
   rbObjClassname,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
@@ -28,6 +26,7 @@ import {
   nokoXmlNamespaceWrap,
   nokoXmlNodeWrap,
   unlinkedNodes,
+  nokoXmlDocumentUnwrap,
 } from "./node.js";
 import { Element } from "./element.js";
 import { Text } from "./text.js";
@@ -353,9 +352,7 @@ export class Document extends Node {
     const block = rbBlockGivenP(contentsOrAttrs.at(-1))
       ? (contentsOrAttrs.pop() as (node: Node) => void)
       : undefined;
-    const libxml = Nokogiri.LibXml2!;
-    const elm = new Element(libxml.createNode(libxml.xmlNewDocNode(this.pointerId, 0, name)), this);
-    if (block) block(elm);
+    const elm = new Element(name, this, block);
     for (const arg of contentsOrAttrs) {
       if (arg !== null && typeof arg === "object") {
         for (const [k, v] of Object.entries(arg)) {
@@ -380,13 +377,7 @@ export class Document extends Node {
   }
 
   createTextNode(string: unknown, block?: (node: Node) => void): Node {
-    const libxml = Nokogiri.LibXml2!;
-    const node = new Text(
-      libxml.createNode(libxml.xmlNewDocText(this.pointerId, String(string))),
-      this,
-    );
-    if (block) block(node);
-    return node;
+    return new Text(String(string), this, block);
   }
 
   createCdata(string: unknown, block?: (node: Node) => void): Node {
@@ -585,15 +576,4 @@ function nokoXmlDocumentWrap(
   } finally {
     _wrappedCDocument = null;
   }
-}
-
-/** @internal */
-export function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
-  const cDocument = (rbDocument as unknown as { _doc?: LibXmlDocument | null })._doc;
-  if (cDocument == null) {
-    throw new RuntimeError(
-      `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
-    );
-  }
-  return cDocument;
 }

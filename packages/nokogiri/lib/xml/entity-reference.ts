@@ -1,10 +1,11 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { Nokogiri, XML } from "../namespaces.js";
-import { type Document, nokoXmlDocumentUnwrap } from "./document.js";
-import { Node, nokoXmlDocumentPinNode } from "./node.js";
+import type { Document } from "./document.js";
+import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
 import { NodeSet } from "./node-set.js";
 
 export class EntityReference extends Node {
-  constructor(document: Document, name: string) {
+  constructor(document: Document, name: string, block?: (node: EntityReference) => void) {
     const libxml = Nokogiri.LibXml2!;
     nokoXmlDocumentUnwrap(document);
 
@@ -14,6 +15,8 @@ export class EntityReference extends Node {
 
     super(libxml.createNode(node), document);
     document.decorate(this);
+
+    if (rbBlockGivenP(block)) block(this);
   }
 
   override get children(): NodeSet {
