@@ -99,7 +99,14 @@ import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
 import { projectPrivateNames } from "./privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
-import { type LedgerRow, ledgerPath, ledgerScope, mixinHosts } from "./bump-ledger.js";
+import {
+  type LedgerRow,
+  definedMethods,
+  heldPairs,
+  ledgerPath,
+  ledgeredTsNames,
+  mixinHosts,
+} from "./bump-ledger.js";
 import { keyOf } from "./body-pins.js";
 import { SOURCES } from "../../../../vendor/sources.js";
 
@@ -313,12 +320,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   };
 
   const ledger = ledgerRows(loaded.root);
-  const hashesPath = path.join(path.dirname(loaded.railsApiPath), "body-hashes.json");
-  const hashes =
-    ledger.length > 0 && fs.existsSync(hashesPath)
-      ? JSON.parse(fs.readFileSync(hashesPath, "utf8")).hashes
-      : [];
-  for (const k of ledgerScope(ledger, hashes, mixinHosts(railsApi)).tsNames()) {
+  for (const k of ledgeredTsNames(ledger, mixinHosts(railsApi), definedMethods(railsApi))) {
     const pkgDir = loaded.packageDirs[k.package];
     if (!pkgDir) continue;
     const tsRel = path.posix.join(pkgDir, k.tsFile.split(path.sep).join("/"));
@@ -640,7 +642,7 @@ function walkRubyFiles(dir: string, out: string[]): void {
 function buildDeprecatedManifest(loaded: ManifestRoot): { files: Record<string, string[]> } | null {
   const libPaths = loaded.libPaths;
   const files: Record<string, string[]> = {};
-  const ledgered = new Set(ledgerRows(loaded.root).map(keyOf));
+  const ledgered = heldPairs(ledgerRows(loaded.root));
   for (const [pkg, pkgDir] of Object.entries(loaded.packageDirs)) {
     const libDir = libPaths[pkg];
     if (!libDir || !fs.existsSync(libDir)) return null;

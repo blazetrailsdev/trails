@@ -22,6 +22,9 @@ import {
   ledgerPath,
   liveRows,
   loadLedgered,
+  definedMethods,
+  heldPairs,
+  ledgeredTsNames,
   mixinHosts,
   saveLedgerFile,
   ledgerScope,
@@ -465,9 +468,15 @@ describe("ledgerScope", () => {
   });
 
   it("rails-private lints: names every TS spelling a ledgered pair may be declared at", () => {
-    const names = scope.tsNames().map((k) => `${k.tsFile} ${k.tsName}`);
+    const names = ledgeredTsNames(rows, new Map(), new Set()).map((k) => `${k.tsFile} ${k.tsName}`);
     expect(names).toEqual(expect.arrayContaining(["core.ts inspect", "gone.ts gone"]));
     expect(names).not.toContain("core.ts hash");
+  });
+
+  it("rails-private lints: a signature row holds no name and no deprecation", () => {
+    const sig: LedgerRow = { ...rows[0], rubyName: "hash", kind: "signature" };
+    expect(ledgeredTsNames([sig], new Map(), new Set())).toEqual([]);
+    expect([...heldPairs([sig, rows[0]])]).toEqual(["activerecord core.rb inspect"]);
   });
 });
 
@@ -619,6 +628,41 @@ describe("member rows and mixin hosts", () => {
       ledgerScope([memberRow], []).removedTsName(at("connection-adapters/abstract-adapter.ts")),
     ).toBe(false);
     expect(scope.pair(memberRow)).toBe(false);
+  });
+
+  it("ledgeredTsNames holds a host file unless it defines an un-ledgered method of that name", () => {
+    const files = (defined: string[], rows = [memberRow]) =>
+      ledgeredTsNames(rows, mixinHosts(ruby), new Set(defined))
+        .filter((k) => k.tsName === "lookupCastType")
+        .map((k) => k.tsFile);
+    const own = "connection-adapters/abstract/quoting.ts";
+    const host = "connection-adapters/abstract-adapter.ts";
+    const live = "activerecord connection_adapters/abstract_adapter.rb lookup_cast_type";
+    expect(files([])).toEqual([own, host]);
+    expect(files([live])).toEqual([own]);
+    const hostRow = { ...memberRow, rubyFile: "connection_adapters/abstract_adapter.rb" };
+    expect(files([live], [memberRow, hostRow])).toEqual([own, host]);
+  });
+
+  it("definedMethods keys each method by the file that defines it", () => {
+    const api = {
+      packages: {
+        activerecord: {
+          modules: {
+            "ActiveRecord::Core": {
+              file: "core.rb",
+              instanceMethods: [{ name: "inspect" }, { name: "reopened", file: "base.rb" }],
+              classMethods: [{ name: "find" }],
+            },
+          },
+        },
+      },
+    };
+    expect([...definedMethods(api)]).toEqual([
+      "activerecord core.rb inspect",
+      "activerecord base.rb reopened",
+      "activerecord core.rb find",
+    ]);
   });
 
   it("checkRows leaves a member row to the extra-surface gate", () => {

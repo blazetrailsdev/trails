@@ -171,15 +171,20 @@ function summarize(out: string): string {
   return (counted.length > 0 ? counted.slice(0, 4) : lines.slice(-2)).join(" / ").slice(0, 400);
 }
 
+/** Runs each step and keeps its whole output under `<outDir>/steps/<label>/`. */
 async function runSteps(
   env: Env,
   label: string,
+  outDir: string,
   steps = STEPS,
   missingReport = true,
 ): Promise<StepResult[]> {
   const results: StepResult[] = [];
+  const logDir = path.join(outDir, "steps", label);
+  await fs.mkdir(logDir, { recursive: true });
   for (const step of steps) {
     const { code, out } = await sh("pnpm", step.args, env);
+    await fs.writeFile(path.join(logDir, `${step.name.replace(/\W+/g, "-")}.log`), out);
     const result: StepResult = {
       name: step.name,
       status: code === 0 ? "green" : "red",
@@ -192,7 +197,6 @@ async function runSteps(
   return results;
 }
 
-/** Every extra-surface name `lint-extra-surface-ratchet.ts` measures, as a gate row. */
 /** A manifest directory's extra-surface names and its `internal` names. */
 async function surfaceRows(dir: string): Promise<{ extras: GateRow[]; internal: GateRow[] }> {
   const ruby = await readJson<Parameters<typeof buildReport>[0]>(path.join(dir, "rails-api.json"));
@@ -328,7 +332,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     { ...env, TEST_PATHS_JSON: JSON.stringify(testPaths) },
     path.join(ROOT, "packages/parity/lib/test-compare"),
   );
-  const activeSteps = await runSteps(childEnv, "active");
+  const activeSteps = await runSteps(childEnv, "active", outDir);
   await snapshot(path.join(outDir, "active"));
 
   let candidateSteps: StepResult[];
@@ -388,7 +392,11 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     await must("pnpm", ["build"], env);
     const extractTs = [...TSX, "packages/parity/lib/api-compare/extract-ts-api.ts"];
     await must("pnpm", extractTs, { ...childEnv, API_COMPARE_FORCE: "1" });
-    candidateSteps = await runSteps({ ...childEnv, API_COMPARE_BUMP_CANDIDATE: "1" }, "candidate");
+    candidateSteps = await runSteps(
+      { ...childEnv, API_COMPARE_BUMP_CANDIDATE: "1" },
+      "candidate",
+      outDir,
+    );
     await snapshot(path.join(outDir, "candidate"));
     const seedPins = (await loadManifest()).filter((p) => packages.includes(p.package));
     const bodySeed = pairSeed(
@@ -456,6 +464,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     ledgeredSteps = await runSteps(
       childEnv,
       "ledgered",
+      outDir,
       STEPS.filter((s) => LEDGERED_STEPS.has(s.name)),
       false,
     );

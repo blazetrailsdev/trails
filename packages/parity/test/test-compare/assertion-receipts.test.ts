@@ -7,6 +7,7 @@ import {
   assertionReceiptKey,
   unconsumedAssertionReceipts,
   type AssertionReceipt,
+  ledgeredReceipts,
 } from "../../lib/test-compare/assertion-receipts.js";
 
 const tc = {
@@ -84,5 +85,37 @@ describe("applyAssertionReceipts", () => {
     for (const [pkg, record] of Object.entries(ASSERTION_RECEIPTS_BY_PACKAGE)) {
       for (const key of Object.keys(record)) expect(key.slice(0, key.indexOf(":"))).toBe(pkg);
     }
+  });
+});
+
+describe("ledgeredReceipts", () => {
+  const receipts = {
+    "arel:nodes_test.rb › Nodes › Equality › should handle nil": [
+      { kind: "assert_equal", reason: "r" },
+      { kind: "assert_nil", reason: "r" },
+    ],
+    "arel:nodes_test.rb › Nodes › kept": [{ kind: "assert_equal", reason: "r" }],
+  } as unknown as Parameters<typeof ledgeredReceipts>[1];
+  const row = { package: "arel", rubyFile: "nodes_test.rb" };
+
+  it("holds every receipt of a ledgered test", () => {
+    const keys = ledgeredReceipts(
+      [{ ...row, path: "Nodes > Equality > should handle nil" }],
+      receipts,
+    );
+    expect(keys).toEqual([
+      "arel:nodes_test.rb › Nodes › Equality › should handle nil#0",
+      "arel:nodes_test.rb › Nodes › Equality › should handle nil#1",
+    ]);
+  });
+
+  it("holds a moved test's receipts under the path it left", () => {
+    const moved = {
+      ...row,
+      path: "Nodes > Equality > should handle nil",
+      toPath: "Tree > Nodes > Equality > should handle nil",
+    };
+    expect(ledgeredReceipts([moved], receipts)).toHaveLength(2);
+    expect(ledgeredReceipts([{ ...row, path: "Nodes > other" }], receipts)).toEqual([]);
   });
 });

@@ -296,21 +296,83 @@ export interface LedgerScope {
   removedTsName(k: { package: string; tsFile: string; tsName: string }): boolean;
   /** A TS file a removed row's own Ruby file maps to: every extra of one with no Ruby file left is the row's. */
   removedTsFile(k: { package: string; tsFile: string }): boolean;
-  /** Every TS (file, name) a ledgered pair may be declared at, for the rails-private lints. */
-  tsNames(): { package: string; tsFile: string; tsName: string }[];
 }
 
-/** `rails-api.json`, as far as {@link mixinHosts} reads it. */
+/** `rails-api.json`, as far as {@link mixinHosts} and {@link definedMethods} read it. */
 export interface MixinManifest {
   packages: Record<
     string,
     Partial<
       Record<
         "classes" | "modules",
-        Record<string, { file?: string; includes?: string[]; extends?: string[] }>
+        Record<
+          string,
+          {
+            file?: string;
+            includes?: string[];
+            extends?: string[];
+            instanceMethods?: { name: string; file?: string }[];
+            classMethods?: { name: string; file?: string }[];
+          }
+        >
       >
     >
   >;
+}
+
+/** `<package> <rubyFile> <rubyName>` for every method `rails-api.json` holds. */
+export function definedMethods(ruby: MixinManifest): Set<string> {
+  const out = new Set<string>();
+  for (const [pkg, p] of Object.entries(ruby.packages)) {
+    for (const entity of Object.values({ ...p.modules, ...p.classes })) {
+      for (const m of [...(entity.instanceMethods ?? []), ...(entity.classMethods ?? [])]) {
+        const file = m.file ?? entity.file;
+        if (file !== undefined) out.add(`${pkg} ${file} ${m.name}`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The pairs whose port the lints leave to the burn-down. A `signature` row
+ * holds nothing here: only the parameter-name and block-parameter gates read it.
+ */
+export function heldPairs(rows: readonly LedgerRow[]): Set<string> {
+  return new Set(rows.filter((r) => r.kind !== "signature").map(keyOf));
+}
+
+/**
+ * Every TS (file, name) a ledgered pair may be declared at, for the
+ * rails-private lints. It reads no comparison artifact, so it answers the same
+ * before and after `compare.ts` runs: the file is the path convention's, plus
+ * each file that mixes the row's module in. A host file that still defines an
+ * un-ledgered method of that name keeps its own verdict.
+ */
+export function ledgeredTsNames(
+  rows: readonly LedgerRow[],
+  hosts: ReadonlyMap<string, ReadonlySet<string>>,
+  defined: ReadonlySet<string>,
+): { package: string; tsFile: string; tsName: string }[] {
+  const ledgered = heldPairs(rows);
+  const held = rows.filter((r) => ledgered.has(keyOf(r)));
+  const out = new Map<string, { package: string; tsFile: string; tsName: string }>();
+  for (const r of held) {
+    const live = (rubyFile: string) => {
+      const k = `${r.package} ${rubyFile} ${r.rubyName}`;
+      return defined.has(k) && !ledgered.has(k);
+    };
+    const files = [...(hosts.get(`${r.package} ${r.rubyFile}`) ?? [])].filter((f) => !live(f));
+    for (const rubyFile of [r.rubyFile, ...files]) {
+      const tsFile = rubyFileToTs(rubyFile, r.package);
+      for (const tsName of [
+        r.rubyName,
+        ...(rubyMethodToTs(r.rubyName, undefined, r.package) ?? []),
+      ])
+        out.set(`${r.package} ${tsFile} ${tsName}`, { package: r.package, tsFile, tsName });
+    }
+  }
+  return [...out.values()];
 }
 
 /**
@@ -396,10 +458,6 @@ export function ledgerScope(
       removedTsNames.has(`${k.package} ${k.tsFile} ${k.tsName}`) ||
       removed.has(`${k.package} ${k.tsFile} ${k.tsName}`),
     removedTsFile: (k) => removedTsFiles.has(`${k.package} ${k.tsFile}`),
-    tsNames: () =>
-      [...removed, ...removedTsNames, ...[...byTsName].filter(([, hit]) => hit).map(([k]) => k)]
-        .map((k) => k.split(" "))
-        .map(([pkg, tsFile, tsName]) => ({ package: pkg, tsFile, tsName })),
   };
 }
 

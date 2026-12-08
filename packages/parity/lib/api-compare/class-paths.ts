@@ -1332,12 +1332,23 @@ async function holdLedgeredClasses(tables: Map<string, ClassPathEntry[]>): Promi
         }),
     );
     if (held.size === 0 || record[dir] === undefined) continue;
-    const paired = new Set(entries.map(entryKey));
-    for (const e of await walkedClassPaths(dir, record[dir])) {
-      const key = `${e.from ?? e.file}::${e.tsName.split(".").at(-1)}`;
-      if (held.has(key) && !paired.has(entryKey(e))) entries.push(e);
-    }
+    entries.push(...ledgeredClassEntries(held, entries, await walkedClassPaths(dir, record[dir])));
   }
+}
+
+/**
+ * The walked entries a `constant` ledger row holds: `held` names each as
+ * `<ts file>::<class>`, and one the manifest already pairs is left alone.
+ */
+export function ledgeredClassEntries(
+  held: ReadonlySet<string>,
+  paired: readonly ClassPathEntry[],
+  walked: readonly ClassPathEntry[],
+): ClassPathEntry[] {
+  const seen = new Set(paired.map(entryKey));
+  return walked.filter(
+    (e) => held.has(`${e.from ?? e.file}::${e.tsName.split(".").at(-1)}`) && !seen.has(entryKey(e)),
+  );
 }
 
 /**

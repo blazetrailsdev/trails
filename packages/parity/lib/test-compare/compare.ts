@@ -79,7 +79,7 @@ import { isTestCaseUnported, isTestFileUnported } from "@blazetrails/parity/unpo
 import {
   ASSERTION_RECEIPTS,
   applyAssertionReceipts,
-  assertionReceiptKey,
+  ledgeredReceipts,
   unconsumedAssertionReceipts,
 } from "./assertion-receipts.js";
 import { PATH_SEGMENT_ALIASES } from "@blazetrails/parity/conventions";
@@ -1075,7 +1075,7 @@ export function main(
 
   const results: ConventionPackageResult[] = [];
 
-  const consumedReceipts = new Set<string>();
+  const consumedReceipts = new Set<string>(ledgeredReceipts(testLedger));
 
   for (const [pkg, pkgInfo] of Object.entries(ruby.packages)) {
     if (filterPkg && pkg !== filterPkg) continue;
@@ -1131,11 +1131,6 @@ export function main(
       file.testCases = file.testCases.map((tc) =>
         applyAssertionReceipts(pkg, file.file, tc, ASSERTION_RECEIPTS, consumedReceipts),
       );
-      for (const tc of file.testCases) {
-        if (!ledgerKeys.has(testLedgerKey(pkg, file.file, tc.path))) continue;
-        const key = assertionReceiptKey(pkg, file.file, tc);
-        (ASSERTION_RECEIPTS[key] ?? []).forEach((_row, i) => consumedReceipts.add(`${key}#${i}`));
-      }
       const crossPackage = Object.hasOwn(CROSS_PACKAGE_TEST_FILES, `${pkg}:${file.file}`)
         ? CROSS_PACKAGE_TEST_FILES[`${pkg}:${file.file}`]
         : undefined;
