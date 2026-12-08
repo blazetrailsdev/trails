@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { OpenSSL } from "../lib/openssl.js";
-import { NotImplementedError } from "../lib/not-implemented-error.js";
 
 const X509 = OpenSSL.X509;
 const HOUR = 3600 * 1000;
@@ -117,9 +116,9 @@ describe("OpenSSL::X509::Store", () => {
     expect(ctx.errorString).toBe("certificate revoked");
   });
 
-  it("builds a CRL distribution point from a config section and a CRLReason revocation", () => {
+  it("builds a CRL distribution point from a config section and a CRLReason revocation", async () => {
     const ef = new X509.ExtensionFactory();
-    ef.config = OpenSSL.Config.parse(`    [crlDistPts]
+    ef.config = await OpenSSL.Config.parse(`    [crlDistPts]
     URI.1 = http://www.example.com/crl
 `);
     const ext = ef.createExtension("crlDistributionPoints", "@crlDistPts");
@@ -143,7 +142,7 @@ describe("OpenSSL::X509::Store", () => {
     expect(ctx.error).toBe(X509.V_ERR_CERT_REVOKED);
   });
 
-  it("builds an inline crlDistributionPoints value and raises ExtensionError for an empty one", () => {
+  it("builds an inline crlDistributionPoints value and raises ExtensionError for an empty one", async () => {
     const ef = new X509.ExtensionFactory();
     expect(hex(ef.createExtension("crlDistributionPoints", "URI : http://a/c")._value)).toBe(
       "30123010a00ea00c860a687474703a2f2f612f63",
@@ -166,31 +165,43 @@ describe("OpenSSL::X509::Store", () => {
     expect(() => ef.createExtension("crlDistributionPoints", "foo:x", true)).toThrow(
       "crlDistributionPoints = critical,foo:x: error in extension (name=crlDistributionPoints, value=foo:x)",
     );
-    ef.config = OpenSSL.Config.parse("[e]\n");
+    ef.config = await OpenSSL.Config.parse("[e]\n");
     expect(() => ef.createExtension("crlDistributionPoints", "@e")).toThrow(X509.ExtensionError);
     expect(() => ef.createExtension("crlDistributionPoints", "@missing")).toThrow(
       X509.ExtensionError,
     );
   });
 
-  it("parses Config section headers and raises ConfigError on malformed lines", () => {
-    expect(OpenSSL.Config.parse("[a  b]\nx=1\n").sections).toEqual(["default", "a  b"]);
-    expect(() => OpenSSL.Config.parse("[third\n")).toThrow(
+  it("parses Config section headers and raises ConfigError on malformed lines", async () => {
+    expect((await OpenSSL.Config.parse("[a  b]\nx=1\n")).sections).toEqual(["default", "a  b"]);
+    await expect(OpenSSL.Config.parse("[third\n")).rejects.toThrow(
       "error in line 1: missing close square bracket (line 1)",
     );
-    expect(() => OpenSSL.Config.parse("f o = x\n")).toThrow(
+    await expect(OpenSSL.Config.parse("f o = x\n")).rejects.toThrow(
       "error in line 1: missing equal sign (HERE-->o = xline 1)",
     );
-    expect(() => OpenSSL.Config.parse('k = "v"\n')).toThrow(NotImplementedError);
-    expect(() => OpenSSL.Config.parse("a = `x`\n")).toThrow(NotImplementedError);
-    expect(() => OpenSSL.Config.parse(".include /path\n")).toThrow(NotImplementedError);
-    expect(() => OpenSSL.Config.parse(".pragma abspath:true\n")).toThrow(NotImplementedError);
-    expect(OpenSSL.Config.parse(".foo = 1\n").getValue("", ".foo")).toBe("1");
-    expect(() => OpenSSL.Config.parse("# c \\\nk = v\n")).toThrow(NotImplementedError);
-    expect(OpenSSL.Config.parse("file-a = 1 # don't edit\n").getValue("", "file-a")).toBe("1");
+    expect((await OpenSSL.Config.parse('k = "v"\n')).getValue("", "k")).toBe("v");
+    expect((await OpenSSL.Config.parse("a = `x`\n")).getValue("", "a")).toBe("x");
+    await expect(OpenSSL.Config.parse(".pragma abspath:true\n.include rel\n")).rejects.toThrow(
+      "error in line 2: relative path (line 2)",
+    );
+    await expect(OpenSSL.Config.parse(".pragma abspath:maybe\n")).rejects.toThrow(
+      "error in line 1: invalid pragma (line 1)",
+    );
+    expect((await OpenSSL.Config.parse(".include /no/such/path\nk = v\n")).getValue("", "k")).toBe(
+      "v",
+    );
+    expect((await OpenSSL.Config.parse(".foo = 1\n")).getValue("", ".foo")).toBe("1");
+    expect((await OpenSSL.Config.parse("# c \\\nk = v\nj = w\n")).sections).toEqual(["default"]);
+    expect((await OpenSSL.Config.parse("# c \\\nk = v\nj = w\n")).get("default")).toEqual({
+      j: "w",
+    });
+    expect((await OpenSSL.Config.parse("k = a\\\n b\n")).getValue("", "k")).toBe("a b");
+    expect((await OpenSSL.Config.parse("file-a = 1 # don't edit\n")).getValue("", "file-a")).toBe(
+      "1",
+    );
     expect(new OpenSSL.Config().sections).toEqual([]);
-    expect(OpenSSL.Config.parse("__proto__ = x\n").getValue("", "__proto__")).toBe("x");
-    expect(() => new OpenSSL.Config().getValue("ENV", "HOME")).toThrow(NotImplementedError);
+    expect((await OpenSSL.Config.parse("__proto__ = x\n")).getValue("", "__proto__")).toBe("x");
     expect(() => new OpenSSL.Config().getValue(null as unknown as string, "HOME")).toThrow(
       "no implicit conversion of nil into String",
     );

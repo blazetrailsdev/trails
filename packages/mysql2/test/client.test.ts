@@ -463,7 +463,7 @@ describe("Mysql2::Client", () => {
       expect(state.client.queryOptions["something"]).toBeUndefined();
     });
     it("should return results as a hash by default", async () => {
-      expect((await state.client.query("SELECT 1"))!.toA()[0]).not.toBeInstanceOf(Array);
+      expect((await state.client.query("SELECT 1"))!.toA()[0]).toBeExactInstanceOf(Object);
     });
     it("should be able to return results as an array", async () => {
       expect((await state.client.query("SELECT 1", { as: "array" }))!.first()).toBeInstanceOf(
