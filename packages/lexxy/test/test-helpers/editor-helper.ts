@@ -1,6 +1,8 @@
 import { expect } from "vitest";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
+import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
+import { assertNoSelector } from "./capybara-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
@@ -23,15 +25,26 @@ export async function assertEditorPlainText(page: Page, value: string): Promise<
   }
 }
 
-export async function assertEditorHtml(page: Page, expected: string): Promise<void> {
+export type EditorHtml = ReturnType<typeof Nokogiri.HTML5.fragment>;
+
+export async function assertEditorHtml(
+  page: Page,
+  expected: string | null | ((html: EditorHtml) => unknown) = null,
+  block?: (html: EditorHtml) => unknown,
+): Promise<void> {
+  if (typeof expected === "function") [expected, block] = [null, expected];
   try {
-    await waitUntil(
-      page,
-      async () => normalizeHtml(await findEditor(page).value()) === normalizeHtml(expected),
-    );
+    if (block) {
+      await block(Nokogiri.HTML5.fragment(await findEditor(page).value()));
+    } else {
+      await waitUntil(
+        page,
+        async () => normalizeHtml(await findEditor(page).value()) === normalizeHtml(expected!),
+      );
+    }
   } catch (error) {
     if (!(error instanceof Timeout.Error)) throw error;
-    expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected));
+    expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected!));
   }
 }
 
@@ -50,15 +63,33 @@ export async function waitUntil(
   }
 }
 
+export async function assertFigureAttachment(
+  page: Page,
+  { contentType }: { contentType: string },
+  block?: (figure: Locator) => Promise<void>,
+): Promise<void> {
+  const figure = page.locator(`figure.attachment[data-content-type='${contentType}']`);
+  await figure.waitFor();
+  if (block) await block(figure);
+}
+
 export async function assertImageFigureAttachment(
   page: Page,
   { contentType = "image/png", caption }: { contentType?: string; caption: string },
 ): Promise<void> {
-  const figure = page.locator(`figure.attachment[data-content-type='${contentType}']`);
-  await expect.element(figure.locator("img[src*='/trails/active_storage']")).toBeVisible();
-  await expect
-    .element(figure.locator(`figcaption textarea[placeholder='${caption}']`))
-    .toBeVisible();
+  await assertFigureAttachment(page, { contentType }, async (figure) => {
+    await expect.element(figure.locator("img[src*='/trails/active_storage']")).toBeVisible();
+    await expect
+      .element(figure.locator(`figcaption textarea[placeholder='${caption}']`))
+      .toBeVisible();
+  });
+}
+
+export async function assertNoAttachment(
+  page: Page,
+  { contentType }: { contentType: string },
+): Promise<void> {
+  await assertNoSelector(page, `figure.attachment[data-content-type='${contentType}']`);
 }
 
 export async function assertMentionAttachment(
@@ -74,6 +105,16 @@ export async function assertMentionAttachment(
     .toBeVisible();
 }
 
+export async function assertNoMentionAttachments(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page
+        .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
+        .count(),
+    )
+    .toBe(0);
+}
+
 export async function clickOnPrompt(page: Page, name: string): Promise<void> {
   await page.locator(".lexxy-prompt-menu__item", { hasText: name }).click();
 }
@@ -81,6 +122,15 @@ export async function clickOnPrompt(page: Page, name: string): Promise<void> {
 export async function waitForEditor(page: Page): Promise<void> {
   await page.locator("lexxy-editor[connected]").waitFor();
   if (await hasCss(page, "lexxy-toolbar")) await page.locator("lexxy-toolbar[connected]").waitFor();
+}
+
+export async function assertTableStructure(
+  page: Page | Locator,
+  cols: number,
+  rows: number,
+): Promise<void> {
+  await expect.poll(() => page.locator("tr").count()).toBe(rows);
+  await expect.poll(() => page.locator("tr").first().locator("td, th").count()).toBe(cols);
 }
 
 export async function assertCurrentPath(page: Page, path: string): Promise<void> {
@@ -109,7 +159,7 @@ async function hasCss(page: Page, selector: string): Promise<boolean> {
 
 export async function attachFile(
   page: Page,
-  path: string,
+  path: string | string[],
   block: () => Promise<void>,
 ): Promise<void> {
   const [fileChooser] = await Promise.all([page.waitForEvent("filechooser"), block()]);

@@ -198,6 +198,70 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
     package: "lexxy",
     tsFile: "system/empty-status.system.test.ts",
   },
+  "lexxy:system/color_highlighter_test.rb": {
+    package: "lexxy",
+    tsFile: "system/color-highlighter.system.test.ts",
+  },
+  "lexxy:system/gallery_test.rb": {
+    package: "lexxy",
+    tsFile: "system/gallery.system.test.ts",
+  },
+  "lexxy:system/mention_round_trip_test.rb": {
+    package: "lexxy",
+    tsFile: "system/mention-round-trip.system.test.ts",
+  },
+  "lexxy:system/ordered_list_numbering_test.rb": {
+    package: "lexxy",
+    tsFile: "system/ordered-list-numbering.system.test.ts",
+  },
+  "lexxy:system/paste_with_styles_test.rb": {
+    package: "lexxy",
+    tsFile: "system/paste-with-styles.system.test.ts",
+  },
+  "lexxy:system/prompts_test.rb": {
+    package: "lexxy",
+    tsFile: "system/prompts.system.test.ts",
+  },
+  "lexxy:system/tables_test.rb": {
+    package: "lexxy",
+    tsFile: "system/tables.system.test.ts",
+  },
+  "lexxy:system/upload_focus_test.rb": {
+    package: "lexxy",
+    tsFile: "system/upload-focus.system.test.ts",
+  },
+  "lexxy:system/action_text_load_test.rb": {
+    package: "lexxy",
+    tsFile: "system/action-text-load.system.test.ts",
+  },
+  "lexxy:system/page_refreshes_test.rb": {
+    package: "lexxy",
+    tsFile: "system/page-refreshes.system.test.ts",
+  },
+  "lexxy:system/events_test.rb": {
+    package: "lexxy",
+    tsFile: "system/events.system.test.ts",
+  },
+  "lexxy:system/code_highlighting_test.rb": {
+    package: "lexxy",
+    tsFile: "system/code-highlighting.system.test.ts",
+  },
+  "lexxy:system/attachments_test.rb": {
+    package: "lexxy",
+    tsFile: "system/attachments.system.test.ts",
+  },
+  "lexxy:system/sandbox_test.rb": {
+    package: "lexxy",
+    tsFile: "system/sandbox.system.test.ts",
+  },
+  "lexxy:system/trix/from_lexxy_to_trix_test.rb": {
+    package: "lexxy",
+    tsFile: "system/trix/from-lexxy-to-trix.system.test.ts",
+  },
+  "lexxy:system/trix/from_trix_to_lexxy_test.rb": {
+    package: "lexxy",
+    tsFile: "system/trix/from-trix-to-lexxy.system.test.ts",
+  },
 };
 
 /**

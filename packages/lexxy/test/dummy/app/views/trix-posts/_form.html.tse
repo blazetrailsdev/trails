@@ -1,0 +1,20 @@
+<% contentFor("head", () => { %>
+  <%= javascriptIncludeTag("/app/javascript/trix.js", { type: "module" }) %>
+<% }) %>
+
+<%= await formWith({ model: post, url: (post.isPersisted() ? trixPostPath(post) : trixPostsPath()), data: { turbo: false } }, async (form) => { %>
+  <div class="title">
+    <%= form.textField("title", { placeholder: "Post title", "aria-label": "Post title" }) %>
+  </div>
+
+  <div class="body">
+    <%= hiddenFieldTag("post[body]", await toTrixHtml(post.body), { id: "trix_post_body_input" }) %>
+    <trix-editor input="trix_post_body_input"
+      data-direct-upload-url="<%= mainApp.trailsDirectUploadsUrl() %>"
+      data-blob-url-template="<%= mainApp.trailsServiceBlobUrl(":signed_id", ":filename") %>"></trix-editor>
+  </div>
+
+  <div class="actions">
+    <%= form.submit() %>
+  </div>
+<% }) %>
