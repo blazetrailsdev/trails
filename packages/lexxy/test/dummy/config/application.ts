@@ -1,5 +1,7 @@
 import { Application } from "@blazetrails/trailties";
 import "@blazetrails/trailties/all";
+import "@blazetrails/turbo/engine";
+import "@blazetrails/activestorage/transformers/image-processing-transformer.js";
 import "../../../lib/lexxy/engine.js";
 
 export class Dummy extends Application {

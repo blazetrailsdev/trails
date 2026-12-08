@@ -10,6 +10,7 @@
     { "path": "../activerecord/tsconfig.test.json" },
     { "path": "../actiontext/tsconfig.test.json" },
     { "path": "../activestorage" },
-    { "path": "../actionpack" }
+    { "path": "../actionpack" },
+    { "path": "../vitest-matchers" }
   ]
 }
