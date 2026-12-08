@@ -300,25 +300,24 @@ addEventListener("message", (event: MessageEvent) => {
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   const fail = (e: unknown) =>
     reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
-  const settled = <T>(fn: () => Promise<T>) =>
-    serially(async () => {
-      await writing;
-      return fn();
-    });
+  const turnsBefore = app || bootError ? Promise.allSettled([serialize]) : Promise.resolve();
   if (request.type === "host:write") {
-    serially(async () => {
+    const apply = () => {
       for (const [path, text] of Object.entries(request.files)) {
         if (text !== null) vfs.write(path, text);
         else if (vfs.get(path)) vfs.remove(path, true);
       }
-      await writing;
-      return appFiles();
-    }, false).then((list) => reply({ files: list }), fail);
+      return writing;
+    };
+    turnsBefore.then(apply).then(() => reply({ files: appFiles() }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
     if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
     const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
-    if (ask) settled(() => ask(list)).then((value) => reply({ value }), fail);
+    if (ask)
+      (list.op === "apps" ? writing : turnsBefore.then(() => writing))
+        .then(() => ask(list))
+        .then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);
       reply({
@@ -541,72 +540,74 @@ async function evaluate(code: string): Promise<unknown> {
   return run(...names.map((n) => scope[n]));
 }
 
-try {
-  const problems = Object.entries(vfs.files()).flatMap(([path, source]) =>
-    path.endsWith(".ts") && typeof source === "string" ? syntaxErrors(source, path) : [],
-  );
-  post({ type: "problems", problems });
-  if (problems.length) {
-    const lines = problems.map((p) => `${p.path}:${p.line}:${p.column} ${p.message}`);
-    throw new SyntaxError(`the app has syntax errors\n  ${lines.join("\n  ")}`);
-  }
-  const viewProblems = Object.entries(vfs.files()).flatMap(([path, source]) =>
-    path.endsWith(".tse") && typeof source === "string" ? templateProblems(source, path) : [],
-  );
-  if (viewProblems.length) {
-    post({ type: "problems", problems: viewProblems });
-    for (const p of viewProblems) console.error(`${p.path}:${p.line}:${p.column} ${p.message}`);
-  }
-  status("Booting the application…");
-  const trailties =
-    (await import("@blazetrails/trailties")) as typeof import("@blazetrails/trailties");
-  Trails = trailties.Trails;
-  await import(`${moduleBase}config/environment.ts`);
-  status("Running migrations…");
-  const activerecord = await import("@blazetrails/activerecord");
-  const tasks = await import("@blazetrails/activerecord/tasks/database-tasks.js");
-  DatabaseTasks = tasks.DatabaseTasks;
-  const { ImageDatabaseTasks } = await import("./image-database-tasks.ts");
-  tasks.DatabaseTasks.registerTask(/sqlite/, ImageDatabaseTasks);
-  for (const table of image.IMAGE_TABLES) {
-    if (!activerecord.SchemaDumper.ignoreTables.includes(table)) {
-      activerecord.SchemaDumper.ignoreTables.push(table);
+await serially(async () => {
+  try {
+    const problems = Object.entries(vfs.files()).flatMap(([path, source]) =>
+      path.endsWith(".ts") && typeof source === "string" ? syntaxErrors(source, path) : [],
+    );
+    post({ type: "problems", problems });
+    if (problems.length) {
+      const lines = problems.map((p) => `${p.path}:${p.line}:${p.column} ${p.message}`);
+      throw new SyntaxError(`the app has syntax errors\n  ${lines.join("\n  ")}`);
     }
-  }
-  Base = activerecord.Base;
-  const pool = activerecord.Base.connectionPool();
-  await pool.migrationContext.migrate();
-  if (activerecord.dumpSchemaAfterMigration()) {
-    const { StringIO } = await import("@blazetrails/ruby-compat/string-io");
-    const io = await activerecord.SchemaDumper.dump(pool, new StringIO(), { schemaFormat: "ts" });
-    if (!vfs.get("/db/schema.ts") || vfs.readText("/db/schema.ts") !== io.string()) {
-      vfs.write("/db/schema.ts", io.string());
+    const viewProblems = Object.entries(vfs.files()).flatMap(([path, source]) =>
+      path.endsWith(".tse") && typeof source === "string" ? templateProblems(source, path) : [],
+    );
+    if (viewProblems.length) {
+      post({ type: "problems", problems: viewProblems });
+      for (const p of viewProblems) console.error(`${p.path}:${p.line}:${p.column} ${p.message}`);
     }
-    post({ type: "schema", path: "/db/schema.ts", text: io.string() });
-  }
-  pool.schemaReflection.clearBang();
-  await pool.schemaReflection.loadAllBang(pool);
-  if (seedPending) {
-    status("Seeding the database…");
-    await tasks.DatabaseTasks.loadSeed();
-    await image.seedDone(imageDb);
-  }
-  if (storage === "memory") {
-    try {
-      const bytes = await sqlite.exportDatabase("browser.db");
-      if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
-    } catch (e) {
-      console.error("Could not keep the in-memory database:", e);
+    status("Booting the application…");
+    const trailties =
+      (await import("@blazetrails/trailties")) as typeof import("@blazetrails/trailties");
+    Trails = trailties.Trails;
+    await import(`${moduleBase}config/environment.ts`);
+    status("Running migrations…");
+    const activerecord = await import("@blazetrails/activerecord");
+    const tasks = await import("@blazetrails/activerecord/tasks/database-tasks.js");
+    DatabaseTasks = tasks.DatabaseTasks;
+    const { ImageDatabaseTasks } = await import("./image-database-tasks.ts");
+    tasks.DatabaseTasks.registerTask(/sqlite/, ImageDatabaseTasks);
+    for (const table of image.IMAGE_TABLES) {
+      if (!activerecord.SchemaDumper.ignoreTables.includes(table)) {
+        activerecord.SchemaDumper.ignoreTables.push(table);
+      }
     }
+    Base = activerecord.Base;
+    const pool = activerecord.Base.connectionPool();
+    await pool.migrationContext.migrate();
+    if (activerecord.dumpSchemaAfterMigration()) {
+      const { StringIO } = await import("@blazetrails/ruby-compat/string-io");
+      const io = await activerecord.SchemaDumper.dump(pool, new StringIO(), { schemaFormat: "ts" });
+      if (!vfs.get("/db/schema.ts") || vfs.readText("/db/schema.ts") !== io.string()) {
+        vfs.write("/db/schema.ts", io.string());
+      }
+      post({ type: "schema", path: "/db/schema.ts", text: io.string() });
+    }
+    pool.schemaReflection.clearBang();
+    await pool.schemaReflection.loadAllBang(pool);
+    if (seedPending) {
+      status("Seeding the database…");
+      await tasks.DatabaseTasks.loadSeed();
+      await image.seedDone(imageDb);
+    }
+    if (storage === "memory") {
+      try {
+        const bytes = await sqlite.exportDatabase("browser.db");
+        if (bytes) post({ type: "db", bytes }, [bytes.buffer]);
+      } catch (e) {
+        console.error("Could not keep the in-memory database:", e);
+      }
+    }
+    const application = trailties.Trails.application!;
+    application.reloadRoutesUnlessLoaded();
+    app = application;
+    status("Running");
+    post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
+  } catch (e) {
+    bootError = e;
+    console.error("Boot failed:", e);
+    status("Boot failed");
+    post({ type: "boot-failed", text: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
   }
-  const application = trailties.Trails.application!;
-  application.reloadRoutesUnlessLoaded();
-  app = application;
-  status("Running");
-  post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
-} catch (e) {
-  bootError = e;
-  console.error("Boot failed:", e);
-  status("Boot failed");
-  post({ type: "boot-failed", text: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
-}
+}, false);
