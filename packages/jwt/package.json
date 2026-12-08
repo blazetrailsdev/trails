@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/jwt",
-  "version": "0.1.0-alpha0.9",
+  "version": "0.1.0-alpha0.10",
   "description": "JWT encoding for Trails, mirroring the jwt gem",
   "license": "MIT",
   "repository": {
