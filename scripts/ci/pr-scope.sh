@@ -7,15 +7,13 @@ ALL_PROMISE_SHARDS='[{"shard":"activerecord","filter":"--only activerecord"},{"s
 PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.json$|pnpm-lock\.yaml$|packages/parity/lib/promise-count)|(^|/)tsconfig[^/]*\.json$|(^|/)promise-count-mark\.json$'
 PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
 
-SATELLITES='activestorage:activestorage:dependencies
-actioncable:actioncable:dependencies
-standalone:activerecord-cli:dependencies
-genapp:trailties:dependencies
-compat:website:dependencies,devDependencies'
+SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
+actioncable:actioncable:dependencies,peerDependencies,devDependencies
+compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | tr '\n' ' ' | sed 's/ $//')
-SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/(ci/pr-scope\.sh$|generated-app-smoke\.sh$|standalone-ar-install-smoke/))'
+SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
-COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo tse-compiler activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
 COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
 COMPARISON_MAX_PKGS=4
@@ -104,12 +102,13 @@ if [ "${1:-}" = --self-test ]; then
   expect "packages/jwt/lib/jwt.ts" sat_lanes ""
   expect "packages/activestorage/lib/service.ts" sat_lanes "activestorage"
   expect "packages/actioncable/lib/server.ts" sat_lanes "actioncable"
-  expect "packages/tsc-core/lib/a.ts" sat_lanes "standalone"
+  expect "packages/tsc-core/lib/a.ts" sat_lanes ""
+  expect "packages/pg/lib/a.ts" sat_lanes "actioncable"
+  expect "packages/image-processing/lib/a.ts" sat_lanes "activestorage"
   expect "packages/browser-runtime/lib/a.ts" sat_lanes "compat"
   expect "packages/ruby-compat/lib/object.ts" sat_lanes "$ALL_SAT_LANES"
   expect "pnpm-lock.yaml" sat_lanes "$ALL_SAT_LANES"
   expect ".github/workflows/ci.yml" sat_lanes "$ALL_SAT_LANES"
-  expect "scripts/generated-app-smoke.sh" sat_lanes "$ALL_SAT_LANES"
   expect "scripts/bench/conduit/run.sh" sat_lanes ""
 
   expect "packages/jwt/lib/jwt.ts" comparison_scope "jwt"
@@ -118,6 +117,7 @@ if [ "${1:-}" = --self-test ]; then
   expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""
+  expect "packages/tse-compiler/lib/a.ts" comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\nvendor/sources.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""

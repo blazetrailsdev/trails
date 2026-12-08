@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
+import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
+import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -498,6 +500,68 @@ function gateRegex(yml: string, name: string): RegExp {
  *    unit-tests keeps only the thor_only guard set, for the same reasons.
  *    The ci aggregate accepts each skip only when actioncable_only is true.
  *
+ *  INFRA_CARVEOUT_RE: bench, boot-graph, package-size, papers
+ *  Carved out on the last 98 merged PRs' evidence: they were the only infra
+ *  path on a diff that then ran every package lane. scripts/bench/ is read by
+ *  perf.yml and release-perf.yml alone; boot-graph/ and package-size/ run in
+ *  build-and-typecheck, which no package gate guards, and their tests ride
+ *  UNIT_TESTS_PKGS_RE's `scripts/`; papers/ has its own papers_affected gate.
+ *  scripts/boot-graph/scc-map.json is in LINT_ALL_RE because
+ *  eslint/no-node-builtins.mjs imports it.
+ *
+ *  INFRA_CARVEOUT_RE: generate-*.ts
+ *  The table generators, by name, write committed files; no lane runs one.
+ *  scripts/generate-tzinfo-data.ts is not among them: it is tzinfo's
+ *  `build:data` step, so it stays infra. Their
+ *  freshness tests run in rails-comparison (COMPARISON_RE's `scripts/generate-`)
+ *  and repo-checks (UNIT_TESTS_PKGS_RE's `scripts/`).
+ *
+ *  is_additive_registration: .github/workflows/ci.yml
+ *  A hunk that only adds `packages/<name>` or `scripts/**.test.ts` lines is a
+ *  suite joining a job's vitest filter list, the ci.yml half of registering a
+ *  package. It can change only the job it joins. Every path a registration
+ *  names, in any of the four files, must also be in the diff, so the gate of
+ *  the job it joins fires on the PR that registers it; otherwise the file is
+ *  an infra change. vitest.config.ts admits a test path only as a package's
+ *  whole-suite glob.
+ *
+ *  lint_shards (the `self_hosted` step)
+ *  Only `rest` lints a changed-files list, so the four path shards are in the
+ *  matrix only under the `__ALL__` fallback. Each one used to bill a minute
+ *  on every PR to check out nothing.
+ *
+ *  promise_shards, sat_lanes, comparison_scope (scripts/ci/pr-scope.sh)
+ *  Pull requests only; the `changes` job's outputs read "everything" on every
+ *  other event and on a release PR, so push-to-main is the backstop for each.
+ *  - promise_shards is the promise-counts matrix: the shards holding a
+ *    package promise-count.ts's `--changed` would measure. The others
+ *    installed and measured nothing.
+ *  - sat_lanes names the satellite lanes a diff reaches: Active Storage's
+ *    cloud and S3 jobs, Action Cable's Redis and PostgreSQL jobs and the
+ *    playground's second (no regex modifier groups) pass. Each runs when its
+ *    own package or a workspace package its package.json names (dependencies,
+ *    peerDependencies, devDependencies) changed, read from package.json at
+ *    run time, and ANDs with the job's existing gate. Lockfile, workspace,
+ *    root package.json and .github/ changes reach all. The standalone
+ *    install and generated-app smoke pack their whole closure, so they are
+ *    not narrowed.
+ *  - comparison_scope lists the packages rails-comparison-scoped compares
+ *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
+ *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
+ *    rails-comparison runs when it is empty. It is empty when the diff holds
+ *    a COMPARISON_FULL_PKGS package (one other packages call into, one
+ *    compared under another key than its directory, or one owning a gate in
+ *    SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts or an infra path,
+ *    or more than four packages. The ratchet reseed-drift step is
+ *    whole-surface only: `lint-call-mismatches.ts --write` refuses a
+ *    `--package` artifact, and the scoped ratchet already reds a new row, a
+ *    stale row and mark slack for the package. The naming-shape gate reads
+ *    every package's pairing, so the scoped job restores (or extracts) the
+ *    whole rails-api.json before it. A cross-package effect of a scoped diff
+ *    surfaces on main, as it does for `pnpm parity:changed`. The vendor cache
+ *    is restore-only there, so the scoped job never saves under the key
+ *    rails-comparison shares.
+ *
  *  case "${{ github.event_name }}" in
  *  Website label opt-in. The Website job otherwise gates only on
  *  packages/website/ paths, so PRs that need a site preview (or
@@ -856,21 +920,25 @@ describe("CI runs every tooling test suite", () => {
   it("does not sweep an additive workspace-package registration into the infra gate", async () => {
     const yml = await readFile(CI_YML, "utf8");
     const runGate = await gateRunner(yml);
+    const registration = await diffRepo({
+      "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
+      "tsconfig.json": TSCONFIG_BEFORE.replace(
+        '    { "path": "packages/rack" },',
+        '    { "path": "packages/rack" },\n    { "path": "packages/rack-session" },',
+      ),
+      "vitest.config.ts": VITEST_BEFORE.replace(
+        '  "@blazetrails/rack": ',
+        '  "@blazetrails/rack-session/": "packages/rack-session/lib/",\n  "@blazetrails/rack": ',
+      ),
+    });
     const fired = await runGate(
-      INFRA_FILES.join("\n"),
-      await diffRepo({
-        "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
-        "tsconfig.json": TSCONFIG_BEFORE.replace(
-          '    { "path": "packages/rack" },',
-          '    { "path": "packages/rack" },\n    { "path": "packages/rack-session" },',
-        ),
-        "vitest.config.ts": VITEST_BEFORE.replace(
-          '  "@blazetrails/rack": ',
-          '  "@blazetrails/rack-session/": "packages/rack-session/lib/",\n  "@blazetrails/rack": ',
-        ),
-      }),
+      [...INFRA_FILES, "packages/rack-session/package.json"].join("\n"),
+      registration,
     );
+    expect(fired.rack_affected).toBe("true");
     expect(fired.activerecord_affected).toBe("false");
+    const alone = await runGate(INFRA_FILES.join("\n"), registration);
+    expect(alone.activerecord_affected).toBe("true");
     expect(fired.db_adapter_affected).toBe("false");
     expect(fired.actionpack_affected).toBe("false");
   });
@@ -878,7 +946,7 @@ describe("CI runs every tooling test suite", () => {
   it("reads a test-project reference and a regex alias as a registration too", async () => {
     const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
     const fired = await runGate(
-      INFRA_FILES.join("\n"),
+      [...INFRA_FILES, "packages/rack-session/package.json"].join("\n"),
       await diffRepo({
         "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
         "tsconfig.json": TSCONFIG_BEFORE.replace(
@@ -905,28 +973,41 @@ describe("CI runs every tooling test suite", () => {
     expect(fired.activerecord_affected).toBe("false");
     expect(fired.trailties_affected).toBe("false");
 
-    const option = await runGate(
-      "vitest.config.ts",
-      await diffRepo({ "vitest.config.ts": `${VITEST_BEFORE}const pool = { maxForks: 2 };\n` }),
+    const excluded = await runGate(
+      "vitest.config.ts\npackages/rack-session/package.json",
+      await diffRepo({
+        "vitest.config.ts": `${VITEST_BEFORE}  "packages/rack-session/test/store.test.ts",\n`,
+      }),
     );
-    expect(option.activerecord_affected).toBe("true");
+    expect(excluded.activerecord_affected).toBe("true");
   });
 
   it("does not sweep a vitest path filter added to ci.yml into the infra gate", async () => {
     const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
     const files = ".github/workflows/ci.yml\npackages/rack-session/lib/index.ts";
+    const registration = CI_YML_BEFORE.replace(
+      "          packages/rack\n",
+      "          packages/rack\n          packages/rack-session\n",
+    );
+    const alone = await runGate(
+      ".github/workflows/ci.yml",
+      await diffRepo({ ".github/workflows/ci.yml": registration }),
+    );
+    expect(alone.activerecord_affected).toBe("true");
     const added = await runGate(
       files,
+      await diffRepo({ ".github/workflows/ci.yml": registration }),
+    );
+    const suite = await runGate(
+      `${files}\nscripts/tasks/cli.test.ts`,
       await diffRepo({
-        ".github/workflows/ci.yml": CI_YML_BEFORE.replace(
-          "          packages/rack\n",
-          "          packages/rack\n          packages/rack-session\n",
-        ).replace(
+        ".github/workflows/ci.yml": registration.replace(
           "          scripts/strip-asany.test.ts\n",
-          "          scripts/strip-asany.test.ts\n          scripts/layout/no-src.test.ts\n",
+          "          scripts/strip-asany.test.ts\n          scripts/tasks/cli.test.ts\n",
         ),
       }),
     );
+    expect(suite.activerecord_affected).toBe("false");
     expect(added.rack_affected).toBe("true");
     expect(added.activerecord_affected).toBe("false");
     expect(added.trailties_affected).toBe("false");
@@ -1794,9 +1875,10 @@ describe("CI runs every tooling test suite", () => {
       "activestorage-s3-public-tests": "activestorage",
       "actioncable-redis-tests": "actioncable",
       "actioncable-postgres-tests": "actioncable",
-      "standalone-ar-install": "standalone",
-      "generated-app-tests": "genapp",
     };
+    for (const job of ["standalone-ar-install", "generated-app-tests"]) {
+      expect(wf.jobs[job].if, job).not.toContain("sat_lanes");
+    }
     for (const [job, lane] of Object.entries(jobs)) {
       expect(flat(wf.jobs[job].if), job).toContain(
         `contains(needs.changes.outputs.sat_lanes, '${lane}') &&`,
@@ -1841,35 +1923,55 @@ describe("CI runs every tooling test suite", () => {
     );
   });
 
+  it("measures every package for the paths promise-count.ts re-measures every package for", async () => {
+    const driver = await readFile(path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"), "utf8");
+    const all = new RegExp(/^PROMISE_ALL_RE='(.+)'$/m.exec(driver)![1]);
+    for (const file of [
+      "eslint/no-node-builtins.mjs",
+      "packages/parity/eslint/no-swallowed-rejection.mjs",
+      "eslint.config.mjs",
+      "package.json",
+      "pnpm-lock.yaml",
+      "packages/parity/lib/promise-count.ts",
+      "packages/parity/lib/promise-count/rules.ts",
+      "packages/jwt/parity/promise-count-mark.json",
+      "tsconfig.json",
+      "packages/jwt/tsconfig.test.json",
+      "packages/jwt/package.json",
+      "packages/jwt/lib/jwt.ts",
+      "packages/parity/lib/config.ts",
+      "scripts/papers/cli.ts",
+      "docs/x.md",
+    ]) {
+      expect(all.test(file), file).toBe(changesEveryPackage(file));
+    }
+  });
+
   it("sends a shared, re-keyed or uncompared package to the right comparison job", async () => {
     const { stdout } = await execFileAsync("bash", [
       path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"),
       "--print-comparison-full-packages",
     ]);
     const full = stdout.trim().split(" ");
-    const { stdout: libPaths } = await execFileAsync(
-      "pnpm",
-      ["--silent", "vendor:fetch", "--print-lib-paths"],
-      { cwd: REPO_ROOT },
-    );
-    const enrolled = new Set(Object.keys(JSON.parse(libPaths) as Record<string, string>));
-    const uncompared = [
-      "activerecord-cli",
-      "browser-runtime",
-      "trails",
-      "trails-tsc",
-      "tsc-core",
-      "tse-compiler",
-      "vitest-matchers",
-      "website",
-    ];
+    const config = await loadParityConfig(REPO_ROOT);
+    const enrolled = new Set(Object.keys(libPathsFromConfig(config, REPO_ROOT)));
+    const keys = new Map<string, string[]>();
+    for (const unit of config.packages) {
+      if (!enrolled.has(unit.name)) continue;
+      const dir = path.basename(packageDir(unit));
+      keys.set(dir, [...(keys.get(dir) ?? []), unit.name]);
+    }
+    const rekeyed = [...keys].filter(([dir, names]) => names.join() !== dir).map(([dir]) => dir);
+    expect(rekeyed.filter((dir) => !full.includes(dir))).toEqual([]);
+    expect(rekeyed).toContain("tse-compiler");
     const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
-    expect(
-      dirs.filter((d) => !full.includes(d) && !enrolled.has(d) && !uncompared.includes(d)),
-    ).toEqual([]);
-    expect(uncompared.filter((d) => enrolled.has(d) || full.includes(d))).toEqual([]);
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const scoped = wf.jobs["rails-comparison-scoped"].steps.find(
+      (step: { name?: string }) => step.name === "Scoped comparison",
+    ).run as string;
+    expect(scoped).toContain('if grep -qxF "$pkg" <<<"$enrolled"; then');
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });
 

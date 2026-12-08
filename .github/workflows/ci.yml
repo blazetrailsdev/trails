@@ -107,7 +107,7 @@ jobs:
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
       lint_shards: ${{ steps.self_hosted.outputs.lint_shards }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
-      sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable standalone genapp compat' || steps.pr_lanes.outputs.sat_lanes }}
+      sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable compat' || steps.pr_lanes.outputs.sat_lanes }}
       comparison_scope: ${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}
     steps:
       - uses: actions/checkout@v7
@@ -131,7 +131,7 @@ jobs:
           # Additive-registration narrowing: see the gate reference.
           ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|\.github/workflows/ci\.yml)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
-          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-[a-z-]+)(\.test)?\.ts$)'
+          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)'
           AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|lexxy|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|orm-adapter|devise|addressable|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
@@ -183,13 +183,17 @@ jobs:
                 if grep -qvE '^\+[[:space:]]*([]{}[,]*|\{[[:space:]]*"path"[[:space:]]*:[[:space:]]*"packages/[a-z0-9-]+(/tsconfig[a-z.]*\.json)?"[[:space:]]*\},?)$' <<<"$body"; then return 1; fi
                 ;;
               vitest*.config.ts)
-                if grep -qvE '^\+[[:space:]]*([]{}[(),]*|"@blazetrails/[a-z0-9/-]+"[[:space:]]*:.*|find:[[:space:]]*/\^@blazetrails\\/[^/]+/,|replacement:[[:space:]]*path\.resolve\(.*|__dirname,|"packages/[a-z0-9-]+/[^"]*",?)$' <<<"$body"; then return 1; fi
+                if grep -qvE '^\+[[:space:]]*([]{}[(),]*|"@blazetrails/[a-z0-9/-]+"[[:space:]]*:.*|find:[[:space:]]*/\^@blazetrails\\/[^/]+/,|replacement:[[:space:]]*path\.resolve\(.*|__dirname,|"packages/[a-z0-9-]+/((lib|src)/[^"*]*|test/\*\*/\*\.test\.ts)",?)$' <<<"$body"; then return 1; fi
                 ;;
               .github/workflows/ci.yml)
                 if grep -qvE '^\+[[:space:]]*(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$' <<<"$body"; then return 1; fi
                 ;;
               *) return 1 ;;
             esac
+            local p
+            while IFS= read -r p; do
+              if [ -n "$p" ] && ! grep -qE "^$p(/|\$)" <<<"$files"; then return 1; fi
+            done < <(grep -oE '(^\+[[:space:]]*|")(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))' <<<"$body" | sed -E 's/^[+"[:space:]]*//' | sort -u)
             return 0
           }
           force_all_affected() {
@@ -1335,7 +1339,6 @@ jobs:
     if: >-
       (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
       (needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'genapp') &&
       (needs.changes.outputs.trailties_affected == 'true' ||
       needs.changes.outputs.activerecord_affected == 'true'))
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
@@ -1755,7 +1758,6 @@ jobs:
     # app with no views stack present.
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'standalone') &&
       (needs.changes.outputs.activerecord_affected == 'true' ||
       needs.changes.outputs.trails_tsc_affected == 'true')
     runs-on: ubuntu-24.04
@@ -3007,9 +3009,38 @@ jobs:
             fi
           done
           exit "$status"
+      - name: Ruby extraction inputs
+        id: ruby-extraction-key
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          dir=$RUNNER_TEMP/ruby-extraction
+          mkdir -p "$dir"
+          pnpm --silent vendor:fetch --print-lib-paths > "$dir/lib-paths.json"
+          pnpm --silent vendor:fetch --print-lib-entry-files > "$dir/lib-entry-files.json"
+          pnpm --silent vendor:fetch --print-lib-extra-paths > "$dir/lib-extra-paths.json"
+          pnpm --silent vendor:fetch --print-test-paths > "$dir/test-paths.json"
+          ruby -e 'print RUBY_DESCRIPTION' > "$dir/ruby-version.txt"
+          echo "hash=$(cat "$dir"/* | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore Ruby extraction outputs
+        id: ruby-extraction
+        if: ${{ !cancelled() }}
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            packages/parity/lib/api-compare/output/rails-api.json
+            packages/parity/lib/test-compare/output/rails-tests.json
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
-        run: pnpm parity:api:naming-shape
+        env:
+          RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [ "$RUBY_EXTRACTION_HIT" != true ]; then
+            (cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 LIB_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-paths.json") LIB_ENTRY_FILES_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-entry-files.json") LIB_EXTRA_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-extra-paths.json") LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb)
+          fi
+          pnpm parity:api:naming-shape
 
   schema-parity-rails:
     name: Schema Parity (Rails side)
@@ -3429,7 +3460,7 @@ jobs:
                   fi
                   ;;
                 generated-app-tests)
-                  if { [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; } || ! sat genapp; then
+                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; then
                     continue
                   fi
                   ;;
@@ -3485,7 +3516,7 @@ jobs:
                   continue
                   ;;
                 standalone-ar-install)
-                  if { [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; } || ! sat standalone; then
+                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; then
                     continue
                   fi
                   ;;
