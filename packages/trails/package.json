@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trails",
-  "version": "0.1.0-alpha0.8",
+  "version": "0.1.0-alpha0.9",
   "description": "Full-stack web application framework for TypeScript, mirroring the rails gem",
   "license": "MIT",
   "repository": {
