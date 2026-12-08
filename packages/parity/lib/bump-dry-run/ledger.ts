@@ -7,6 +7,8 @@
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 
+import type { ArmMismatch, SkeletonRow } from "../api-compare/report-arms.js";
+
 /** A body pin's identity: `body-pins.ts`'s `keyOf` grain. */
 export interface PairKey {
   package: string;
@@ -218,6 +220,22 @@ export function gateRows(artifact: unknown): GateRow[] {
   };
   walk(artifact);
   return out;
+}
+
+/**
+ * The `call-skeletons.json` rows whose arms miss a `throw`. `gateRows` also
+ * collects the artifact's `uncomparedArmTags` entries, which carry no
+ * `ruby` / `ts` skeletons, so they are dropped before `compareArms` sees them.
+ */
+export function skeletonThrowRows(
+  rows: readonly GateRow[],
+  compareArms: (row: SkeletonRow) => ArmMismatch | undefined,
+): GateRow[] {
+  return rows.filter((r) => {
+    if (!Array.isArray(r.ruby) || !Array.isArray(r.ts)) return false;
+    const arms = compareArms(r as unknown as SkeletonRow);
+    return arms !== undefined && "missing" in arms && arms.missing.includes("throw");
+  });
 }
 
 /** The rows of `candidate` that `active` does not carry. */

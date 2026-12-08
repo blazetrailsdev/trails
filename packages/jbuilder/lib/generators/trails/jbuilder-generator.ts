@@ -33,8 +33,8 @@ export class JbuilderGenerator extends NamedBase {
   declare attributes: GeneratedAttribute[];
 
   /**
-   * @inlinedFrom Rails::Generators::ModelHelpers#initialize rails/v8.0.5.2/railties/lib/rails/generators/model_helpers.rb:26-45
-   * @inlinedFrom Rails::Generators::ResourceHelpers#initialize rails/v8.0.5.2/railties/lib/rails/generators/resource_helpers.rb:17-26
+   * @inlinedFrom Rails::Generators::ModelHelpers#initialize rails/v8.1.4.1/railties/lib/rails/generators/model_helpers.rb:26-45
+   * @inlinedFrom Rails::Generators::ResourceHelpers#initialize rails/v8.1.4.1/railties/lib/rails/generators/resource_helpers.rb:17-26
    */
   constructor(...args: ConstructorParameters<typeof NamedBase>) {
     super(...args);
