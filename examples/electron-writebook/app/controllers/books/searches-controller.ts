@@ -4,10 +4,8 @@ import { BookScoped } from "../concerns/book-scoped.ts";
 import type { Book } from "../../models/book.ts";
 import type { Leaf } from "../../models/leaf.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface SearchesController extends Included<typeof BookScoped> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SearchesController extends ApplicationController {
   declare book: Book;
   declare leaves: Leaf[];

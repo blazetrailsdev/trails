@@ -19,10 +19,8 @@ export interface BookScopes {
 
 export type BookRelation = Relation<Book> & BookScopes;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Book extends Included<typeof Accessable>, Included<typeof Sluggable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Book extends ApplicationRecord {
   declare title: string;
   declare subtitle: string | null;

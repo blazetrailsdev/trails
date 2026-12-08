@@ -4,10 +4,8 @@ import { PageLeafScoped } from "../concerns/page-leaf-scoped.ts";
 import type { Edit } from "../../models/edit.ts";
 import type { Leaf } from "../../models/leaf.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface EditsController extends Included<typeof PageLeafScoped> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EditsController extends ApplicationController {
   declare leaf: Leaf;
   declare edit: Edit;

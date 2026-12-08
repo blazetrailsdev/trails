@@ -1513,4 +1513,14 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ["examples/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-object-type": [
+        "error",
+        { allowInterfaces: "with-single-extends" },
+      ],
+      "@typescript-eslint/no-unsafe-declaration-merging": "off",
+    },
+  },
 );

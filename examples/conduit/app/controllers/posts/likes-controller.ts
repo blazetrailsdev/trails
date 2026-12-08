@@ -4,10 +4,8 @@ import { PostIdentifiable } from "../concerns/post-identifiable.ts";
 import { Current } from "../../models/current.ts";
 import { Post } from "../../models/post.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface LikesController extends Included<typeof PostIdentifiable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LikesController extends ApplicationController {
   static {
     include(this, PostIdentifiable);
