@@ -206,12 +206,6 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
 const ROUTES = "/config/routes.ts";
 const CONTROLLERS = "/app/controllers/";
 
-/**
- * The named routes `config/routes.ts` draws through `root`, `resources` and
- * `resource`, as the route set would name them: `resources("trails")` gives
- * `trails`, `trail`, `new_trail` and `edit_trail`, cut by `only` / `except`,
- * and a nested block prefixes its parent's member name.
- */
 function routeNames(text: string): string[] {
   const names = new Set<string>();
   const strings = (node: ts.Expression | undefined): string[] | null =>
@@ -256,12 +250,6 @@ function routeNames(text: string): string[] {
   return [...names];
 }
 
-/**
- * A controller with the route helpers `config/routes.ts` defines merged into
- * each class it exports, as the route set's `url_helpers` module is included
- * into every controller. A helper some controller declares itself is left
- * to it, so a subclass's merge cannot conflict with its parent's declaration.
- */
 function controllerClasses(text: string): { file: ts.SourceFile; classes: ts.ClassDeclaration[] } {
   const file = ts.createSourceFile("controller.ts", text, ts.ScriptTarget.Latest, true);
   const classes = file.statements.filter(
