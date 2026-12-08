@@ -466,8 +466,8 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   }
 
   resetScope(): this {
-    this._offsets = undefined;
-    this._take = undefined;
+    this._offsets = null;
+    this._take = null;
     this._scope = undefined;
     return this;
   }

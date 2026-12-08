@@ -1,3 +1,5 @@
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { IsolatedExecutionState } from "./isolated-execution-state.js";
 import type { TestHelper } from "./execution-context/test-helper.js";
@@ -5,108 +7,58 @@ import type { TestHelper } from "./execution-context/test-helper.js";
 const ACTIVE_SUPPORT_EXECUTION_CONTEXT = "active_support_execution_context";
 
 /** @internal */
-function store(): Map<string, unknown> {
+function store(): Record<string, unknown> {
   return (
-    IsolatedExecutionState.get<Map<string, unknown>>(ACTIVE_SUPPORT_EXECUTION_CONTEXT) ??
-    IsolatedExecutionState.set(ACTIVE_SUPPORT_EXECUTION_CONTEXT, new Map<string, unknown>())
+    IsolatedExecutionState.get<Record<string, unknown>>(ACTIVE_SUPPORT_EXECUTION_CONTEXT) ??
+    IsolatedExecutionState.set(ACTIVE_SUPPORT_EXECUTION_CONTEXT, {})
   );
 }
 
 const _afterChangeCallbacks: Array<() => void> = [];
 
-function runAfterChange(): void {
-  for (const cb of _afterChangeCallbacks) {
-    cb();
-  }
-}
-
-function saveAndApply(
-  attrs: Record<string, unknown>,
-): Map<string, { hadKey: boolean; value: unknown }> {
-  const saved = new Map<string, { hadKey: boolean; value: unknown }>();
-  const s = store();
-  for (const key of Object.keys(attrs)) {
-    saved.set(key, { hadKey: s.has(key), value: s.get(key) });
-    s.set(key, attrs[key]);
-  }
-  return saved;
-}
-
-function restore(saved: Map<string, { hadKey: boolean; value: unknown }>): void {
-  const s = store();
-  for (const [key, entry] of saved) {
-    if (entry.hadKey) {
-      s.set(key, entry.value);
-    } else {
-      s.delete(key);
-    }
-  }
-}
-
 export const ExecutionContext = {
   TestHelper: undefined as unknown as typeof TestHelper,
 
-  afterChange(fn: () => void): void {
-    _afterChangeCallbacks.push(fn);
+  afterChange(block: () => void): void {
+    _afterChangeCallbacks.push(block);
   },
 
-  set<T = void>(options: Record<string, unknown>, fn?: () => T): T | void {
-    if (!fn) {
-      for (const key of Object.keys(options)) {
-        store().set(key, options[key]);
-      }
-      runAfterChange();
-      return;
-    }
+  set<T = void>(options: Record<string, unknown>, block?: () => T): T | void {
+    const keys = Object.keys(options);
 
-    const saved = saveAndApply(options);
-    runAfterChange();
-    let result: T;
-    try {
-      result = fn();
-    } catch (e) {
-      restore(saved);
-      runAfterChange();
-      throw e;
-    }
+    const contextStore = store();
 
-    if (result && typeof (result as unknown as Promise<unknown>).then === "function") {
-      return (result as unknown as Promise<unknown>).then(
-        (val) => {
-          restore(saved);
-          runAfterChange();
-          return val;
-        },
-        (e) => {
-          restore(saved);
-          runAfterChange();
-          throw e;
-        },
-      ) as unknown as T;
-    }
+    const previousContext = Object.fromEntries(
+      keys.map((key) => [key, Object.hasOwn(contextStore, key) ? contextStore[key] : null]),
+    );
 
-    restore(saved);
-    runAfterChange();
-    return result;
+    Object.assign(contextStore, options);
+    for (const callback of _afterChangeCallbacks) callback();
+
+    if (block) {
+      return rbEnsure(block, () => {
+        Object.assign(contextStore, previousContext);
+        for (const callback of _afterChangeCallbacks) callback();
+      });
+    }
   },
 
   get(key: string): unknown {
-    return store().get(key);
+    const contextStore = store();
+    return Object.hasOwn(contextStore, key) ? contextStore[key] : undefined;
   },
 
   setKey(key: string, value: unknown): void {
-    store().set(key, value);
-    runAfterChange();
+    store()[key] = value;
+    for (const callback of _afterChangeCallbacks) callback();
   },
 
   toH(): Record<string, unknown> {
-    return Object.fromEntries(rbObjDup(store()));
+    return rbObjDup(store());
   },
 
   clear(): void {
-    /** @perf 40% — PERMANENT */
-    const contextStore = store();
-    for (const key of contextStore.keys()) contextStore.delete(key);
+    hashClear(store());
   },
 };
 

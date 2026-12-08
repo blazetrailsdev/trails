@@ -10,6 +10,7 @@ import { FutureResult, Complete as FutureResultComplete } from "../../future-res
 import { ActiveRecord, ConnectionAdapters } from "../../namespaces.js";
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { included, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -19,7 +20,7 @@ const LOCKED_QUERY = /\bFOR\s+(UPDATE|SHARE|NO\s+KEY\s+UPDATE|KEY\s+SHARE)\b/i;
 export const DEFAULT_SIZE = 100;
 
 export class Store {
-  private _map = new Map<string, Result>();
+  private _map: Record<string, Result> = Object.create(null);
   private _maxSize: number | null;
   private _version: { value: number } | null;
   private _currentVersion: number;
@@ -38,21 +39,21 @@ export class Store {
 
   get size(): number {
     this.checkVersion();
-    return this._map.size;
+    return Object.keys(this._map).length;
   }
 
   get empty(): boolean {
     this.checkVersion();
-    return this._map.size === 0;
+    return Object.keys(this._map).length === 0;
   }
 
   get(key: string): Result | undefined {
     this.checkVersion();
     if (!this.enabled) return undefined;
-    const entry = this._map.get(key);
+    const entry = this._map[key];
     if (entry) {
-      this._map.delete(key);
-      this._map.set(key, entry);
+      delete this._map[key];
+      this._map[key] = entry;
     }
     return entry;
   }
@@ -62,38 +63,36 @@ export class Store {
 
     if (!this.enabled) return compute();
 
-    const entry = this._map.get(key);
+    const entry = this._map[key];
     if (entry) {
-      this._map.delete(key);
-      this._map.set(key, entry);
+      delete this._map[key];
+      this._map[key] = entry;
       return Promise.resolve(entry);
     }
 
-    if (this._maxSize != null && this._map.size >= this._maxSize) {
-      const oldestKey = this._map.keys().next().value;
-      if (oldestKey !== undefined) this._map.delete(oldestKey);
+    if (this._maxSize != null && Object.keys(this._map).length >= this._maxSize) {
+      for (const oldestKey in this._map) {
+        delete this._map[oldestKey];
+        break;
+      }
     }
 
     return compute().then((result) => {
-      const stored = this._map.get(key);
+      const stored = this._map[key];
       if (stored) return stored;
-      this._map.set(key, result);
+      this._map[key] = result;
       return result;
     });
   }
 
   clear(): void {
-    /** @perf 40% — PERMANENT */
-    const map = this._map;
-    for (const key of map.keys()) map.delete(key);
+    hashClear(this._map);
   }
 
   /** @internal */
   private checkVersion(): void {
     if (this._version && this._version.value !== this._currentVersion) {
-      /** @perf 40% — PERMANENT */
-      const map = this._map;
-      for (const key of map.keys()) map.delete(key);
+      hashClear(this._map);
       this._currentVersion = this._version.value;
     }
   }

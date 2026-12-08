@@ -1723,16 +1723,19 @@ function _plainDataClone(obj: object): object | null {
     if (_lookupGetter.call(obj, key) !== undefined) return null;
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
-  if (
+  let ordinary =
     rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
-    !(obj instanceof Date || obj instanceof Map || obj instanceof Set || ArrayBuffer.isView(obj))
-  ) {
-    const copy = { ...obj };
+    !ArrayBuffer.isView(obj);
+  for (let o = proto; ordinary && o !== null; o = Object.getPrototypeOf(o) as object | null) {
+    ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+  }
+  if (ordinary) {
+    const copy: object = { __proto__: proto, ...obj };
     const values = Object.values(copy);
     for (let i = 0; i < values.length; i++) {
       if (values[i] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) return null;
     }
-    return Object.setPrototypeOf(copy, proto) as object;
+    return copy;
   }
   for (let i = 0; i < keys.length; i++) {
     if (_lookupSetter.call(obj, keys[i]) !== undefined) return null;

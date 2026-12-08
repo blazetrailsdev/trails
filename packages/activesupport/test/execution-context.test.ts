@@ -19,7 +19,7 @@ describe("ExecutionContextTest", () => {
       ExecutionContext.set({ multi_assignment: "present" });
     });
 
-    expect(ExecutionContext.toH().foo).toBeUndefined();
+    expect(ExecutionContext.toH().foo).toBeNull();
     expect(ExecutionContext.toH().direct_assignment).toBe("present");
     expect(ExecutionContext.toH().multi_assignment).toBe("present");
   });
@@ -49,7 +49,7 @@ describe("ExecutionContextTest", () => {
       return 99;
     });
     await result;
-    expect(ExecutionContext.toH().async_key).toBeUndefined();
+    expect(ExecutionContext.toH().async_key).toBeNull();
     expect(ExecutionContext.toH().before).toBe("yes");
   });
 
@@ -59,7 +59,7 @@ describe("ExecutionContextTest", () => {
         throw new Error("async error");
       }),
     ).rejects.toThrow("async error");
-    expect(ExecutionContext.toH().fail_key).toBeUndefined();
+    expect(ExecutionContext.toH().fail_key).toBeNull();
   });
 
   it("#after_change fires the callback when #[]= assigns a key", () => {
