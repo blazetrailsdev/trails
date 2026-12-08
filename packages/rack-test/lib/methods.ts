@@ -1,4 +1,4 @@
-import { defineModule } from "@blazetrails/activesupport";
+import { defineModule } from "@blazetrails/ruby-compat/include";
 import type { RackApp } from "@blazetrails/rack";
 import { Session } from "./test.js";
 
