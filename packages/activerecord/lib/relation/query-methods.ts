@@ -193,7 +193,7 @@ export interface QueryMethodsHost {
   /** @internal */
   _values: Record<string, unknown>;
   /** @internal */
-  _arel?: SelectManager;
+  _arel?: SelectManager | null;
   whereClause: WhereClause;
   havingClause: WhereClause;
   fromClause: FromClause;

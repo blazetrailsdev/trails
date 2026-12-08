@@ -155,14 +155,22 @@ Each `@perf` tag RFC 0271's second-profile work added names the bench below. Pro
 counts were measured locally on one core with the feed mix (600 users) and `/health` (150 users),
 using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for promises.
 
-| Tag  | Where                                                                                    | Measures                                                |
-| ---- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 97%  | `BroadcastLogger#dispatch` once-wrapper (`activesupport/lib/broadcast-logger.ts`)        | promoted bytes per `/health` request, 9 → 0.2 KB        |
-| 40%  | `ExecutionContext.clear`, `QueryCache::Store#clear` and `#check_version` (delete by key) | promoted bytes per feed request, the clears together    |
-| 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)                | promoted bytes per feed request                         |
-| 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                             | promises per feed request, 200 → 192.5                  |
-| 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                              | time per cached-miss lookup, microbenchmark             |
-| 1.5x | `_slotHolder` and its memo (`ruby-compat/lib/include.ts`)                                | `rbCallSuper` busy share on the feed mix, 1.01% → 0.69% |
+| Tag  | Where                                                                             | Measures                                                |
+| ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 97%  | `BroadcastLogger#dispatch` once-wrapper (`activesupport/lib/broadcast-logger.ts`) | promoted bytes per `/health` request, 9 → 0.2 KB        |
+| 40%  | `QueryCache::Store#clear` and `#check_version` (delete by key)                    | promoted bytes per feed request, the clears together    |
+| 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)         | promoted bytes per feed request                         |
+| 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                      | promises per feed request, 200 → 192.5                  |
+| 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                       | time per cached-miss lookup, microbenchmark             |
+| 1.5x | `_slotHolder` and its memo (`ruby-compat/lib/include.ts`)                         | `rbCallSuper` busy share on the feed mix, 1.01% → 0.69% |
 
 With all four holders released, about 11.7 KB per feed request is still promoted, at 40 users as at 600. It is not requests caught in flight by a scavenge, and no old-to-new slot host shows it. It is
 filed as `request-promotes-eleven-kb-with-no-slot-holder`.
+
+`ExecutionContext.clear` no longer carries the 40% tag. Its store is a plain object with no prototype,
+as a Ruby `{}` is, and `clear` is `hashClear`, which leaves no obsolete table. `QueryCache::Store`
+keeps its `Map` and its tag: a plain object there made `size` and `@map.shift` O(n). Promoted bytes per
+`/feed` request, measured locally on 2026-12-08 with `--trace-gc-nvp` at 600 users (one core, a
+synthetic 30,000-post seed, `ab -k` on `/feed` only, 40,000 requests): 22.01 KB before and 21.96 KB
+after. With both stores on `Map#clear` the same run gives 36.41 KB. The challenge's k6 mix was not
+available for this run, so these compare with each other and not with the 11.7 KB figure.

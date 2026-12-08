@@ -379,13 +379,17 @@ export class Relation<T extends Base, G extends boolean = false> {
     this._recordsStore = records;
   }
   /** @internal */
-  _offsets?: Record<number, T | null>;
-  private _futureResult?: FutureResult | Complete | Promise<{ rows: Result } | { error: unknown }>;
+  _offsets: Record<number, T | null> | null = null;
+  private _futureResult:
+    | FutureResult
+    | Complete
+    | Promise<{ rows: Result } | { error: unknown }>
+    | null = null;
   /**
    * @internal
    * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge
    */
-  _loadResult?: Promise<T[]>;
+  _loadResult: Promise<T[]> | null = null;
   private _loadToken = 0;
 
   private _joinDependency: JoinDependency | null = null;
@@ -467,20 +471,20 @@ export class Relation<T extends Base, G extends boolean = false> {
   }
 
   reset(): this {
-    this._arel = undefined;
+    this._arel = null;
     this._fromLimitedIds = null;
     this._loaded = false;
     this._delegateToModel = false;
-    this._offsets = undefined;
-    this._take = undefined;
+    this._offsets = null;
+    this._take = null;
     this._records = [];
-    this._shouldEagerLoad = undefined;
-    this._cacheKeys = undefined;
-    this._cacheVersions = undefined;
+    this._shouldEagerLoad = null;
+    this._cacheKeys = null;
+    this._cacheVersions = null;
     this._loadToken += 1;
     if (this._futureResult instanceof FutureResult) this._futureResult.cancel();
-    this._futureResult = undefined;
-    this._loadResult = undefined;
+    this._futureResult = null;
+    this._loadResult = null;
     return this;
   }
 
@@ -569,7 +573,7 @@ export class Relation<T extends Base, G extends boolean = false> {
             }
             return records;
           })().finally(() => {
-            if (this._loadResult === prewarm) this._loadResult = undefined;
+            if (this._loadResult === prewarm) this._loadResult = null;
           });
           this._loadResult = prewarm;
         } else if (result instanceof Promise) {
@@ -752,7 +756,7 @@ export class Relation<T extends Base, G extends boolean = false> {
       try {
         records = await loadResult;
       } finally {
-        if (this._loadResult === loadResult) this._loadResult = undefined;
+        if (this._loadResult === loadResult) this._loadResult = null;
       }
       if (token === this._loadToken) this.loadRecords(records);
     }
@@ -782,7 +786,7 @@ export class Relation<T extends Base, G extends boolean = false> {
       let rows: Result;
       if (this.isScheduled) {
         const future = this._futureResult!;
-        this._futureResult = undefined;
+        this._futureResult = null;
         if (future instanceof Promise) {
           const settled = await future;
           if ("error" in settled) throw settled.error;
@@ -1182,7 +1186,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
     return (async () => {
       if (deferredFrom) {
-        this._arel = undefined;
+        this._arel = null;
         this._fromLimitedIds = [from, await from._materializeDistinctPkIds()];
       }
       for (let i = 0; i < predicates.length; i++) {
@@ -1700,10 +1704,10 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
   }
 
-  private _shouldEagerLoad: boolean | undefined;
+  private _shouldEagerLoad: boolean | null = null;
 
-  private _cacheKeys: Record<string, Promise<string>> | undefined;
-  private _cacheVersions: Record<string, Promise<string>> | undefined;
+  private _cacheKeys: Record<string, Promise<string>> | null = null;
+  private _cacheVersions: Record<string, Promise<string>> | null = null;
 
   async cacheKey(timestampColumn = "updated_at"): Promise<string> {
     this._cacheKeys ||= {};
@@ -1976,7 +1980,7 @@ export interface Relation<T extends Base, G extends boolean = false> {
   havingClause: WhereClause;
   fromClause: FromClause;
   /** @internal */
-  _arel?: SelectManager;
+  _arel?: SelectManager | null;
 }
 
 type QueryMethodsChainKeys = {

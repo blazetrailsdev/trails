@@ -164,7 +164,7 @@ interface CalculationRelation {
   /** @internal */
   readonly isScheduled: boolean;
   /** @internal */
-  readonly _loadResult?: Promise<unknown>;
+  readonly _loadResult?: Promise<unknown> | null;
   records(): Promise<
     Array<{ _readAttribute(name: string): unknown; get(attrName: string): unknown }>
   >;
