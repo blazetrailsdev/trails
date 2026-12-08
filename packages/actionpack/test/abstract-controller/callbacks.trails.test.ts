@@ -32,11 +32,8 @@ describe("Concern#included", () => {
         });
       },
     );
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
-    interface Concerned extends Included<typeof Answered> {}
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class Concerned extends API {}
     include(Concerned, Answered);
-    expect(new Concerned().requireAnswer).toBe(Answered.requireAnswer);
+    expect(Reflect.get(Concerned.prototype, "requireAnswer")).toBe(Answered.requireAnswer);
   });
 });
