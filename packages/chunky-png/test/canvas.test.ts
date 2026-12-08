@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Canvas, ChunkyPNG, Color, OutOfBounds } from "../lib/chunky-png.js";

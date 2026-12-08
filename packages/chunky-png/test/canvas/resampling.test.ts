@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Canvas, ChunkyPNG } from "../../lib/chunky-png.js";
 
