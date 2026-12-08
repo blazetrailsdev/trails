@@ -269,13 +269,15 @@ try {
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  if (engine === "chromium") {
+  if (engine !== "webkit") {
     await see("body", "where line #1 raised");
     await see("body", "Extracted source (around line #1)");
     await see(".source .line.active", 'throw new Error("raised by the smoke test")');
     console.log("the error page names the template line and shows its source");
   } else {
-    console.log(`${engine} has no V8 stack, so the error page names no template line`);
+    console.log(
+      "webkit's stack drops a new Function's sourceURL, so the error page names no template line",
+    );
   }
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
@@ -600,6 +602,15 @@ try {
   await rebooted(before);
   await see("h1", "Notes");
   console.log("after generate scaffold the preview opens the route it added");
+  await file("/app/controllers/notes-controller.ts").click();
+  await page.locator("#editor-path", { hasText: "notes-controller.ts" }).waitFor();
+  await page.waitForTimeout(3000);
+  if (await page.locator("#problems").isVisible()) {
+    throw new Error(
+      `the scaffold controller has type problems: ${await page.locator("#problems").innerText()}`,
+    );
+  }
+  console.log("the scaffold controller type-checks, its route helpers typed from config/routes.ts");
   await frame.locator("body").evaluate((body) => {
     const home = body.ownerDocument.createElement("a");
     home.id = "smoke-home";

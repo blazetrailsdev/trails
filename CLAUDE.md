@@ -1478,9 +1478,14 @@ ratified here so no port re-derives them.
 - **`initialize` on an allocated receiver.** See § "A revived object copies a
   constructed instance".
 
-- **A non-V8 stack.** `Location` and `Command.FILE_REGEXP` read V8 frames, so on
-  an engine with another stack format `excBacktraceLocations` answers no frames
-  and `Thor::Command#handle_argument_error?` hands every arity-like
+- **A non-V8 stack.** `Location` reads V8 `at …` frames and SpiderMonkey /
+  JavaScriptCore `name@url:line:col` frames, so `excBacktraceLocations` answers
+  frames on all three engines, and a template's `sourceURL` frame maps back to
+  its line on Firefox as on Chromium. JavaScriptCore drops the `sourceURL` of
+  `new Function` and `eval` code from its frames, so on WebKit a template
+  frame has no path and the error page names no template line.
+  `Command.FILE_REGEXP` still reads V8 frames only, so off V8
+  `Thor::Command#handle_argument_error?` hands every arity-like
   `ArgumentError` to `handle_argument_error`: `sans_backtrace` is empty, which
   is the usage error, the answer for a CLI user. Ruby-compat's own send frames
   are dropped by the same reader, as `vm_call_opt_send` pushes none.
