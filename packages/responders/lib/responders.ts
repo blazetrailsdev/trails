@@ -11,6 +11,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import { include } from "@blazetrails/ruby-compat/include";
 import { RespondWith } from "./action-controller/respond-with.js";
+import "./controller-method.js";
 import { en } from "./responders/locales/en.js";
 import { Responders } from "./namespaces.js";
 

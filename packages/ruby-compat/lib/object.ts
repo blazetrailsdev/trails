@@ -757,7 +757,8 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
   if (mid === "toYaml") {
     if (typeof obj === "object" || typeof obj === "function") {
       for (let o = obj; o; o = Object.getPrototypeOf(o) as object | null) {
-        if (UNDEF_METHOD_NAMES.get(o)?.has(mid)) return false;
+        if (!Object.hasOwn(o, mid)) continue;
+        return !UNDEF_METHOD_NAMES.get(o)?.has(mid);
       }
     }
     return true;
@@ -1204,7 +1205,7 @@ function checkDefinition(mod: { prototype: object }, mid: string, inherit = true
       return true;
     }
   }
-  return mid === "toYaml";
+  return inherit && mid === "toYaml";
 }
 
 const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");

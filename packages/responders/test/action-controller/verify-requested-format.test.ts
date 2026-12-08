@@ -3,17 +3,12 @@ import { ActionController } from "@blazetrails/actionpack";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { ApplicationController, Routes } from "../test-helper.js";
 
-type RespondWithClass = {
-  clearRespondTo(): void;
-  respondTo(...mimes: (string | { only?: string[]; except?: string[] })[]): void;
-};
-
 class ThingsController extends ApplicationController {
   static {
-    (this as unknown as RespondWithClass).clearRespondTo();
+    this.clearRespondTo();
 
-    (this as unknown as RespondWithClass).respondTo("js");
-    (this as unknown as RespondWithClass).respondTo("html", { only: ["show", "new"] });
+    this.respondTo("js");
+    this.respondTo("html", { only: ["show", "new"] });
 
     this.beforeAction(":verifyRequestedFormatBang");
   }

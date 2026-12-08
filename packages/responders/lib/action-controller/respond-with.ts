@@ -13,14 +13,15 @@ import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Responder } from "./responder.js";
 
-type MimeConfig = { only?: string[]; except?: string[] };
-type Mimes = Readonly<Record<string, MimeConfig>>;
+type MimeConfig = { only?: string | string[]; except?: string | string[] };
+type StoredConfig = { only?: string[]; except?: string[] };
+type Mimes = Readonly<Record<string, StoredConfig>>;
 type Options = Record<string, unknown>;
 type Collector = InstanceType<typeof ActionController.Collector>;
 type Request = Parameters<Collector["negotiateFormat"]>[0] & { variant: readonly string[] | null };
 
 interface RespondWithClassHost {
-  responder: { call(...args: unknown[]): unknown };
+  responder: unknown;
   mimesForRespondTo: Mimes;
   clearRespondTo(): void;
 }
@@ -33,13 +34,13 @@ interface RespondWithHost {
   collectMimesFromClassLevel(): string[];
 }
 
-export function respondTo(this: RespondWithClassHost, ...mimes: (string | Options)[]): void {
+export function respondTo(this: RespondWithClassHost, ...mimes: (string | MimeConfig)[]): void {
   const options = extractOptionsBang(mimes) as Options;
 
   const onlyActions = rbFArray(hashDelete(options, "only")).map(String);
   const exceptActions = rbFArray(hashDelete(options, "except")).map(String);
 
-  const hash: Record<string, MimeConfig> = { ...this.mimesForRespondTo };
+  const hash: Record<string, StoredConfig> = { ...this.mimesForRespondTo };
   for (let mime of mimes as string[]) {
     mime = String(mime);
     hash[mime] = {};
@@ -54,6 +55,31 @@ export function clearRespondTo(this: RespondWithClassHost): void {
 }
 
 export const ClassMethods = { respondTo, clearRespondTo };
+
+type Responds = (...resources: unknown[]) => Promise<unknown>;
+
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    interface Base {
+      respondWith: Responds;
+    }
+    interface API {
+      respondWith: Responds;
+    }
+    namespace Base {
+      let responder: unknown;
+      let mimesForRespondTo: Mimes;
+      function respondTo(...mimes: (string | MimeConfig)[]): void;
+      function clearRespondTo(): void;
+    }
+    namespace API {
+      let responder: unknown;
+      let mimesForRespondTo: Mimes;
+      function respondTo(...mimes: (string | MimeConfig)[]): void;
+      function clearRespondTo(): void;
+    }
+  }
+}
 
 export async function respondWith(
   this: RespondWithHost,
@@ -80,10 +106,13 @@ export async function respondWith(
     let options = resources.length === 1 ? {} : (extractOptionsBang(resources) as Options);
     options = rbObjClone(options);
     options.defaultResponse = collector.response;
-    const responder = hashDelete(options, "responder") as RespondWithClassHost["responder"] | null;
-    return (
-      responder != null && (responder as unknown) !== false ? responder : klass.responder
-    ).call(this, resources, options);
+    const responder = hashDelete(options, "responder");
+    return rbProcCall(
+      responder != null && responder !== false ? responder : klass.responder,
+      this,
+      resources,
+      options,
+    );
   } else {
     throw new ActionController.UnknownFormat();
   }

@@ -5,22 +5,17 @@ import "../test-helper.js";
 import { Routes } from "../test-helper.js";
 import { Customer } from "../support/models.js";
 
-type RespondWith = { respondWith(...resources: unknown[]): Promise<unknown> };
-
 class ApiRespondWithController extends ActionController.API {
   static {
-    (this as unknown as { respondTo(...mimes: string[]): void }).respondTo("json");
+    this.respondTo("json");
   }
 
   async index() {
-    await (this as unknown as RespondWith).respondWith([
-      new Customer("Foo", 1),
-      new Customer("Bar", 2),
-    ]);
+    await this.respondWith([new Customer("Foo", 1), new Customer("Bar", 2)]);
   }
 
   async create() {
-    await (this as unknown as RespondWith).respondWith(new Customer("Foo", 1), {
+    await this.respondWith(new Customer("Foo", 1), {
       location: "http://test.host/",
     });
   }

@@ -18,6 +18,8 @@ import {
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
 
+import { Responders } from "../namespaces.js";
+
 type Options = Record<string, unknown>;
 
 interface Request {
@@ -69,6 +71,8 @@ export class Responder {
   private _action: unknown;
   /** @internal */
   private _defaultResponse: unknown;
+  /** @internal */
+  protected _httpCache: unknown;
 
   static {
     classAttribute.call(this, "errorStatus", {
@@ -90,6 +94,10 @@ export class Responder {
     if (rbModMethodDefined(this, "toYaml")) rbModUndefMethod(this, "toYaml");
   }
 
+  /**
+   * @inlinedFrom Responders::HttpCacheResponder#initialize responders/v3.2.1/lib/responders/http_cache_responder.rb:14-17
+   * @inventedArm if — PERMANENT
+   */
   constructor(controller: Controller, resources: unknown[], options: Options = {}) {
     this.controller = controller;
     this.request = this.controller.request;
@@ -104,6 +112,10 @@ export class Responder {
     if (rbObjRespondTo(options.location, "call")) {
       const location = hashDelete(options, "location");
       if (!this.hasErrors()) options.location = rbProcCall(location);
+    }
+
+    if (isModuleIncluded(new.target, Responders.HttpCacheResponder as never)) {
+      this._httpCache = hashDelete(options, "httpCache");
     }
   }
 

@@ -2163,5 +2163,13 @@ describe("to_yaml and undef_method", () => {
     expect(rbObjRespondTo(new (class extends Undefined {})(), "toYaml")).toBe(false);
     expect(rbObjRespondTo(new Plain(), "toYaml")).toBe(true);
     expect(rbObjRespondTo("text", "toYaml")).toBe(true);
+    class Redefined extends Undefined {
+      toYaml(): string {
+        return "";
+      }
+    }
+    expect(rbObjRespondTo(new Redefined(), "toYaml")).toBe(true);
+    expect(rbModMethodDefined(Plain, "toYaml", false)).toBe(false);
+    expect(rbModMethodDefined(Redefined, "toYaml", false)).toBe(true);
   });
 });
