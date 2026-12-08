@@ -6,7 +6,7 @@
  * `packages/ruby-compat/lib/include.ts`), so nothing in the JS prototype
  * chain above the class holds the module's member. Ruby's `super` from an
  * override of that member (`def password=(v); ...; super; end`,
- * `vendor/rails/v8.0.5.2/activemodel/test/models/user.rb:19-23`) is
+ * `vendor/rails/v8.1.4.1/activemodel/test/models/user.rb:19-23`) is
  * `rbCallSuper(this, <own member>, ...args)`. A JS `super.password = v`
  * finds no setter and writes an own data property, silently; a
  * `super.authenticate(v)` is a `TypeError` far from the cause.
@@ -15,7 +15,7 @@
  * from its static block or from a same-file call naming the class, through
  * `hasSecurePassword.call(K, "<attr>")` or `K.hasSecurePassword("<attr>")` (every member
  * `InstanceMethodsOnActivation` defines,
- * `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:186-219`)
+ * `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:186-219`)
  * or `include(K, X)`. With type information, `X`'s members are read from
  * its type: a plain-object module's own members, a class module's prototype
  * own members, a module instance's own enumerable function or accessor

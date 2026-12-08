@@ -178,7 +178,7 @@ resolution is root § "Call-time constant resolution".
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
-Rails' `Engine.find_root` (`vendor/rails/v8.0.5.2/railties/lib/rails/engine.rb:375-377`)
+Rails' `Engine.find_root` (`vendor/rails/v8.1.4.1/railties/lib/rails/engine.rb:375-377`)
 is `find_root_with_flag "lib", from`: it walks up from `called_from` to the
 first directory holding `lib/`, which for a gem is the gem's root. An npm
 package has `src/` and `dist/`, never `lib/`, so the walk from an engine's
@@ -214,13 +214,13 @@ declaration, so this section is its receipt.
 
 `Base.inherited` adds a named subclass not ending in `Base` to
 `Rails::Command.subclasses`
-(`vendor/rails/v8.0.5.2/railties/lib/rails/command/base.rb:59-65`). JS has no hook
+(`vendor/rails/v8.1.4.1/railties/lib/rails/command/base.rb:59-65`). JS has no hook
 at `extends` (CLAUDE.md § "`inherited` is deferred to own-property memo guards"),
 so `Base.methodAdded` seats the class the first time it adds a command, and
 `Base.namespace(name)` seats it when it names its namespace, both with
 `inherited`'s guard. That second seat registers a class that defines no command
 of its own (`RakeCommand` calls `namespace "rake"`,
-`vendor/rails/v8.0.5.2/railties/lib/rails/commands/rake/rake_command.rb`) and
+`vendor/rails/v8.1.4.1/railties/lib/rails/commands/rake/rake_command.rb`) and
 answers through `printing_commands` / `perform`. A subclass that does neither is
 never seated, which loses nothing: `find_by_namespace` has nothing to dispatch.
 
@@ -228,7 +228,7 @@ never seated, which loses nothing: `find_by_namespace` has nothing to dispatch.
 
 `trails test` hands off to Vitest (RFC 0212 open question 1, trails#9567), so
 `Rails::TestUnitReporter < Minitest::StatisticsReporter`
-(`vendor/rails/v8.0.5.2/railties/lib/rails/test_unit/reporter.rb:7`) has no
+(`vendor/rails/v8.1.4.1/railties/lib/rails/test_unit/reporter.rb:7`) has no
 superclass here, and its `super` calls have nothing to reach.
 `test-unit/vitest-reporter.ts` is the sole reporter of a `trails test` run. Its
 `VitestReporter` stands in for Minitest's reporter calls, and carries the
@@ -261,7 +261,7 @@ exists to handle. The fallback's nineteen members are a scoped skip in
 ## `runner` evaluates its code argument (`RunnerCommand#perform`'s `eval`)
 
 `RunnerCommand#perform` evals a code string or stdin at `TOPLEVEL_BINDING`
-(`vendor/rails/v8.0.5.2/railties/lib/rails/commands/runner/runner_command.rb:37,48`).
+(`vendor/rails/v8.1.4.1/railties/lib/rails/commands/runner/runner_command.rb:37,48`).
 JS has no such binding, so `evalToplevel` in `commands/runner.ts` builds a
 sloppy-mode async function with `with (TopLevel)`, where constants resolve.
 Root § "Templates are precompiled" keeps eval out of what serves production; a
@@ -271,7 +271,7 @@ the operator on 2026-11-02 (trails#9630).
 ## A `require` in the `Application` class body runs after the class (`add_to_config`)
 
 Ruby's class body is ordinary code, so `add_to_config`
-(`vendor/rails/v8.0.5.2/railties/test/isolation/abstract_unit.rb`) can put a
+(`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb`) can put a
 `require "foo"` there (`test/application/initializers/load_path_test.rb:27-43`),
 and it resolves because `Application.inherited` has already run
 `add_lib_to_load_path!` (`railties/lib/rails/application.rb`). The generated
@@ -317,7 +317,7 @@ mechanism"; its cross-table rules and
 ## A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)
 
 A trails app ships through npm and pnpm, so Rails' Gemfile, Bundler and
-gemspec surface (`vendor/rails/v8.0.5.2/railties/lib/rails/generators/app_base.rb`'s
+gemspec surface (`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb`'s
 `GemfileEntry`, `gemfile_entries`, the `*_gemfile_entry` builders,
 `exec_bundle_command`, `add_bundler_platforms`; `plugin_generator.rb`'s gemspec;
 `benchmark_generator.rb`'s `add_ips_to_gemfile`) is ported onto this mapping.
@@ -367,8 +367,8 @@ Ruled by the operator on 2026-11-19.
 
 `AppBase#version_manager_ruby_version` reads rbenv's `RBENV_VERSION`, rvm's
 `rvm_ruby_string`, `RUBY_ENGINE` and `Gem.ruby_version`
-(`vendor/rails/v8.0.5.2/railties/lib/rails/generators/app_base.rb:751-761`;
-`vendor/rails/v8.0.5.2/railties/test/generators/generator_test.rb:47-112`).
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb:751-761`;
+`vendor/rails/v8.1.4.1/railties/test/generators/generator_test.rb:47-112`).
 None has a Node source, and the generated version file is already
 `.node-version` (§ "A Gemfile is a package.json"), so the method is not ported
 and its five tests are parked `PERMANENT-SKIP:` citing this section. Ruled by
@@ -380,7 +380,7 @@ A generated trails app runs its tests with `bin/trails test` and its
 `package.json` scripts. It has no `bin/rake` and no `test` rake task, so a test
 of the rake front-end (`TEST=`, `TESTOPTS=`, `rake test:*` chaining, rake's
 exit status, `DEFAULT_TEST_EXCLUDE` through rake,
-`vendor/rails/v8.0.5.2/railties/test/application/test_runner_test.rb:1000-1280`)
+`vendor/rails/v8.1.4.1/railties/test/application/test_runner_test.rb:1000-1280`)
 is parked `PERMANENT-SKIP:` citing this section. A test file runs only under
 Vitest, so a test that runs one with a bare interpreter
 (`running with ruby …`, `test_runner_test.rb:1041`, `:1058`) is parked the
@@ -388,7 +388,7 @@ same way. Ruled by the operator on 2026-12-04.
 
 ## Config files are TypeScript modules (`config_for`, `ActiveSupport::ConfigurationFile`)
 
-Rails' `Application#config_for` (`vendor/rails/v8.0.5.2/railties/lib/rails/application.rb:292-316`)
+Rails' `Application#config_for` (`vendor/rails/v8.1.4.1/railties/lib/rails/application.rb:292-316`)
 reads `config/<name>.yml` through `ActiveSupport::ConfigurationFile.parse`,
 which runs ERB and rescues `Psych::SyntaxError`. A trails app's config files
 are TypeScript modules: `configFor` loads `config/<name>.ts` / `.js` and reads
@@ -411,7 +411,7 @@ PERMANENT`. Ruled by the operator on 2026-12-01.
 ## A sqlite `db:drop` in a read-only directory fails upstream too (`dbs_test.rb`'s bad permissions)
 
 `test "db:drop failure because bad permissions"`
-(`vendor/rails/v8.0.5.2/railties/test/application/rake/dbs_test.rb:251-259`)
+(`vendor/rails/v8.1.4.1/railties/test/application/rake/dbs_test.rb:251-259`)
 expects `Couldn't drop`, but SQLite opens the database in WAL mode, which needs
 to write `-wal` / `-shm` beside it, so connecting in a `chmod 0555` directory
 raises `SQLite3::ReadOnlyException` before `drop` runs. Rails 8.0.5.1 fails the
@@ -432,7 +432,7 @@ operator on 2026-12-03.
 
 ## A framework package is not stubbed per app (`add_gem_stub`)
 
-`add_gem_stub` (`vendor/rails/v8.0.5.2/railties/test/isolation/abstract_unit.rb`)
+`add_gem_stub` (`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb`)
 puts a fake gem first on the app's load path, so the framework's own
 `require "mini_magick"` loads the fake. A trails framework package imports its
 dependencies from its own `node_modules`, not the app's, so an app cannot

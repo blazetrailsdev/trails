@@ -1,6 +1,6 @@
 # @blazetrails/activestorage
 
-The port of Rails' `activestorage` gem (`vendor/rails/v8.0.5.2/activestorage/`).
+The port of Rails' `activestorage` gem (`vendor/rails/v8.1.4.1/activestorage/`).
 
 ## Azure without a shared key (Entra ID)
 
