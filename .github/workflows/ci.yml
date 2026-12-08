@@ -105,8 +105,6 @@ jobs:
       postgres_shards: ${{ steps.self_hosted.outputs.postgres_shards }}
       maria_shards: ${{ steps.self_hosted.outputs.maria_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
-      # The three below are narrowed by scripts/ci/pr-scope.sh on a pull
-      # request and are whole on every other event and on a release PR.
       lint_shards: ${{ steps.self_hosted.outputs.lint_shards }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
       sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable standalone genapp compat' || steps.pr_lanes.outputs.sat_lanes }}
@@ -412,8 +410,6 @@ jobs:
           UNIT_PACKAGES: ${{ steps.filter.outputs.unit_packages }}
           LINT_FILES: ${{ steps.filter.outputs.lint_files }}
         run: |
-          # Only `rest` lints a changed-files list; the path shards have work
-          # only under the `__ALL__` fallback, so they are not started without it.
           lint_shards='["rest"]'
           if [ "$LINT_FILES" = "__ALL__" ]; then
             lint_shards='["activerecord", "rails-and-scripts", "rest-a", "rest-b", "rest"]'
@@ -1281,9 +1277,6 @@ jobs:
           pnpm exec tsc --build tsconfig.json
           pnpm --filter @blazetrails/website exec playwright install chromium
           pnpm --filter @blazetrails/website run playground:smoke
-      # The same boot with regex modifier groups unavailable, as on Safari
-      # before 26. A second full pass, so a PR runs it only when the playground
-      # or a package it depends on directly changed.
       - name: Boot the browser playground without regex modifier groups
         if: contains(needs.changes.outputs.sat_lanes, 'compat')
         run: REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
@@ -2964,10 +2957,6 @@ jobs:
         if: always()
         run: node scripts/ci/bg-gates.mjs summary
 
-  # The comparison for a pull request confined to packages nothing else in the
-  # compare set builds on: scripts/ci/pr-scope.sh names them, and each is
-  # compared alone by the driver `pnpm parity:changed` runs locally. The
-  # whole-surface job above is the backstop on every push to main.
   rails-comparison-scoped:
     name: Rails API/Test Comparison (scoped)
     needs: changes
@@ -3000,8 +2989,6 @@ jobs:
             vendor/*/*/
             !vendor/*/bump-ledger/
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
-      # Every source, not the scoped package's alone: the driver also reads the
-      # gems a scoped package mixes in or inlines from.
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
       - name: Scoped comparison

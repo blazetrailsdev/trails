@@ -1,47 +1,20 @@
 #!/usr/bin/env bash
-# Pull-request-only lane narrowing for the `changes` job. Every other event
-# runs each lane whole, so the job's outputs fall back to "everything" when
-# this script did not run.
-#
-#   pr-scope.sh <base> <head>     print the outputs for a PR diff
-#   pr-scope.sh --self-test
-#
-# Outputs:
-#   promise_shards    JSON matrix rows for the promise-counts job: the shards
-#                     holding a changed package, as promise-count.ts's
-#                     `--changed` scopes them. `[]` when none does.
-#   sat_lanes         the satellite lanes this diff reaches, space-separated.
-#                     A satellite runs when its own package, or a workspace
-#                     package its package.json depends on directly, changed.
-#   comparison_scope  the packages scripts/ci/scoped-comparison.sh compares in
-#                     place of the whole-surface Rails API/Test Comparison job,
-#                     space-separated; empty when the whole surface is compared.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 ALL_PROMISE_SHARDS='[{"shard":"activerecord","filter":"--only activerecord"},{"shard":"action-and-support","filter":"--only actionpack,actionview,activesupport,trailties"},{"shard":"rest","filter":"--except activerecord,actionpack,actionview,activesupport,trailties"}]'
-# packages/parity/lib/promise-count.ts `changesEveryPackage`.
 PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.json$|pnpm-lock\.yaml$|packages/parity/lib/promise-count)|(^|/)tsconfig[^/]*\.json$|(^|/)promise-count-mark\.json$'
 PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
 
-# name:package:package.json fields whose @blazetrails/* entries are its direct
-# dependencies. `compat` is the playground's second smoke pass.
 SATELLITES='activestorage:activestorage:dependencies
 actioncable:actioncable:dependencies
 standalone:activerecord-cli:dependencies
 genapp:trailties:dependencies
 compat:website:dependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | tr '\n' ' ' | sed 's/ $//')
-# Workspace topology and the workflow itself reach every satellite, as does a
-# satellite's own driver script.
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/(ci/pr-scope\.sh$|generated-app-smoke\.sh$|standalone-ar-install-smoke/))'
 
-# Packages the scoped driver cannot stand in for: other packages call into the
-# first three; actionpack, html-sanitizer, stimulus and turbo are compared
-# under other keys than their directory name; the rest own a gate only the
-# whole-surface job runs (receipt audit, dependency lint, fixtures and schema
-# comparison, method order, test names, the generator freshness checks).
 COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
 COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'

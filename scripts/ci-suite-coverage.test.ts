@@ -455,7 +455,6 @@ function gateRegex(yml: string, name: string): RegExp {
  *    committed call-mismatch shards. mixin-declaration-drift and
  *    non-transactional-row-writes are not kept: they read only
  *    packages/activerecord/.
- *  - the comparison is scoped by comparison_scope, below.
  *
  *  ar_scope (scripts/ci/scoped-only.sh)
  *  Set when every AR_PKGS_RE path in a non-infra diff is in activestorage,
@@ -498,56 +497,6 @@ function gateRegex(yml: string, name: string): RegExp {
  *  - virtualized-dx-type-tests and leaf-tests' DX type step skip, and
  *    unit-tests keeps only the thor_only guard set, for the same reasons.
  *    The ci aggregate accepts each skip only when actioncable_only is true.
- *  - the comparison is scoped by comparison_scope, below.
- *
- *  INFRA_CARVEOUT_RE: bench, boot-graph, package-size, papers
- *  Carved out on the last 98 merged PRs' evidence: they were the only infra
- *  path on a diff that then ran every package lane. scripts/bench/ is read by
- *  perf.yml and release-perf.yml alone; boot-graph/ and package-size/ run in
- *  build-and-typecheck, which no package gate guards, and their tests ride
- *  UNIT_TESTS_PKGS_RE's `scripts/`; papers/ has its own papers_affected gate.
- *  scripts/boot-graph/scc-map.json is in LINT_ALL_RE because
- *  eslint/no-node-builtins.mjs imports it.
- *
- *  INFRA_CARVEOUT_RE: generate-*.ts
- *  The table generators write committed files; no lane runs one. Their
- *  freshness tests run in rails-comparison (COMPARISON_RE's `scripts/generate-`)
- *  and repo-checks (UNIT_TESTS_PKGS_RE's `scripts/`).
- *
- *  is_additive_registration: .github/workflows/ci.yml
- *  A hunk that only adds `packages/<name>` or `scripts/**.test.ts` lines is a
- *  suite joining a job's vitest filter list, the ci.yml half of registering a
- *  package. It can change only the job it joins.
- *
- *  lint_shards (the `self_hosted` step)
- *  Only `rest` lints a changed-files list, so the four path shards are in the
- *  matrix only under the `__ALL__` fallback. Each one used to bill a minute
- *  on every PR to check out nothing.
- *
- *  promise_shards, sat_lanes, comparison_scope (scripts/ci/pr-scope.sh)
- *  Pull requests only; the `changes` job's outputs read "everything" on every
- *  other event and on a release PR, so push-to-main is the backstop for each.
- *  - promise_shards is the promise-counts matrix: the shards holding a
- *    package promise-count.ts's `--changed` would measure. The others
- *    installed and measured nothing.
- *  - sat_lanes names the satellite lanes a diff reaches: Active Storage's
- *    cloud and S3 jobs, Action Cable's Redis and PostgreSQL jobs, the
- *    standalone activerecord install, the generated-app smoke and the
- *    playground's second (no regex modifier groups) pass. Each runs when its
- *    own package or a workspace package its package.json names changed, read
- *    from package.json at run time, and ANDs with the job's existing gate.
- *    Lockfile, workspace, root package.json and .github/ changes reach all.
- *  - comparison_scope lists the packages rails-comparison-scoped compares
- *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
- *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
- *    rails-comparison runs when it is empty. It is empty when the diff holds
- *    a COMPARISON_FULL_PKGS package (one other packages call into, one
- *    compared under another key than its directory, or one owning a gate in
- *    SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts or an infra path,
- *    or more than four packages. A cross-package effect of a scoped diff
- *    surfaces on main, as it does for `pnpm parity:changed`. The vendor cache
- *    is restore-only there, so the scoped job never saves under the key
- *    rails-comparison shares.
  *
  *  case "${{ github.event_name }}" in
  *  Website label opt-in. The Website job otherwise gates only on
@@ -926,9 +875,6 @@ describe("CI runs every tooling test suite", () => {
     expect(fired.actionpack_affected).toBe("false");
   });
 
-  // The shapes a registration really takes (trails#11195, #11246): a test
-  // project reference, a regex alias, a multi-line `path.resolve`, and a
-  // project include glob.
   it("reads a test-project reference and a regex alias as a registration too", async () => {
     const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
     const fired = await runGate(
@@ -966,10 +912,6 @@ describe("CI runs every tooling test suite", () => {
     expect(option.activerecord_affected).toBe("true");
   });
 
-  // A new package or tooling suite is wired into CI by adding its path to a
-  // job's vitest filter list. That line can only make the job it joins run
-  // more, and that job's own gate already fires for the new path, so it is
-  // not a reason to run every other lane. Any other edit to ci.yml still is.
   it("does not sweep a vitest path filter added to ci.yml into the infra gate", async () => {
     const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
     const files = ".github/workflows/ci.yml\npackages/rack-session/lib/index.ts";
@@ -1772,7 +1714,6 @@ describe("CI runs every tooling test suite", () => {
       'rails-comparison-scoped) if [ "$COMPARISON_AFFECTED" = "false" ] || ' +
         '[ -z "$COMPARISON_SCOPE" ]; then continue',
     );
-    // Whole on every event pr-scope.sh does not run for, and on a release PR.
     expect(wf.jobs.changes.outputs.comparison_scope).toBe(
       "${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}",
     );
@@ -1786,11 +1727,6 @@ describe("CI runs every tooling test suite", () => {
     expect(steps.some((step) => step.run?.includes('scoped-comparison.sh "$pkg"'))).toBe(true);
   });
 
-  // trailmap's stats sync (lib/stats-sync/sync.ts) reads the push-to-main run
-  // of each merge commit: the log of the job named exactly
-  // `Rails API/Test Comparison`, classified step by step from its commands,
-  // and the `parity-outputs-<sha>` artifact. Scoping is a pull-request
-  // concern only, so that run must stay the whole-surface job.
   it("keeps the whole-surface comparison and its artifact on every push to main", async () => {
     const yml = await readFile(CI_YML, "utf8");
     const wf = parseYaml(yml);
@@ -1917,9 +1853,6 @@ describe("CI runs every tooling test suite", () => {
       { cwd: REPO_ROOT },
     );
     const enrolled = new Set(Object.keys(JSON.parse(libPaths) as Record<string, string>));
-    // Workspace packages no vendored gem is compared against. The scoped job
-    // skips them; a new package is enrolled, sent to the whole-surface job in
-    // pr-scope.sh's COMPARISON_FULL_PKGS, or listed here.
     const uncompared = [
       "activerecord-cli",
       "browser-runtime",
