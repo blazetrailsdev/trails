@@ -1,0 +1,152 @@
+/**
+ * The frameworks of the API reference, and the packages each one is made of.
+ * The one list behind the `/api/` sidebar, the generated `/api/README` index
+ * and TypeDoc's entry points, so a package cannot be documented and unlisted
+ * or listed and undocumented. `scripts/api-frameworks.test.ts` holds it
+ * against the published packages.
+ *
+ * Erasable syntax only: `typedoc.config.mjs` and `scripts/api-index.mjs`
+ * import this file through Node's type stripping.
+ */
+
+export interface ApiPackage {
+  /** The directory under `packages/`. */
+  dir: string;
+  /** Workspace dependencies of `dir` that are listed beneath it instead of on their own. */
+  includes?: readonly string[];
+}
+
+export interface ApiFramework {
+  text: string;
+  /** A published package with no API of its own that stands for the whole framework. */
+  meta?: string;
+  packages: readonly ApiPackage[];
+}
+
+export const API_FRAMEWORKS: readonly ApiFramework[] = [
+  {
+    text: "Trails",
+    meta: "trails",
+    packages: [
+      { dir: "activerecord", includes: ["arel"] },
+      { dir: "activemodel" },
+      { dir: "activesupport", includes: ["i18n", "tzinfo"] },
+      { dir: "actionpack", includes: ["useragent"] },
+      { dir: "actionview", includes: ["builder", "html-sanitizer"] },
+      { dir: "actionmailer" },
+      { dir: "actionmailbox" },
+      { dir: "actiontext" },
+      { dir: "activejob", includes: ["globalid"] },
+      { dir: "actioncable" },
+      { dir: "activestorage", includes: ["marcel"] },
+      { dir: "trailties", includes: ["activerecord-cli"] },
+      { dir: "lexxy" },
+      { dir: "jbuilder" },
+      { dir: "geared-pagination", includes: ["addressable"] },
+      { dir: "autolink" },
+    ],
+  },
+  {
+    text: "Solid",
+    packages: [
+      { dir: "solid-queue", includes: ["fugit", "et-orbi", "raabro"] },
+      { dir: "solid-cache", includes: ["msgpack"] },
+      { dir: "solid-cable" },
+    ],
+  },
+  {
+    text: "Rack",
+    packages: [
+      { dir: "rack" },
+      { dir: "rackup" },
+      { dir: "rack-session" },
+      { dir: "rack-test" },
+      { dir: "rack-cache" },
+      { dir: "rack-cors" },
+      { dir: "rack-proxy" },
+    ],
+  },
+  {
+    text: "Devise",
+    packages: [{ dir: "devise", includes: ["warden", "orm-adapter", "responders", "bcrypt"] }],
+  },
+  { text: "Hotwire", packages: [{ dir: "turbo" }, { dir: "stimulus" }] },
+  { text: "Vite", packages: [{ dir: "vite-trails", includes: ["vite-assets"] }] },
+  { text: "Mail", packages: [{ dir: "mail", includes: ["mini-mime", "net-smtp"] }] },
+  { text: "Nokogiri", packages: [{ dir: "nokogiri" }, { dir: "libxml-ruby" }] },
+  { text: "Databases", packages: [{ dir: "sqlite3" }, { dir: "pg" }, { dir: "mysql2" }] },
+  {
+    text: "Images",
+    packages: [
+      { dir: "image-processing", includes: ["mini-magick"] },
+      { dir: "rqrcode", includes: ["rqrcode-core", "chunky-png"] },
+    ],
+  },
+  { text: "Web Push", packages: [{ dir: "web-push", includes: ["jwt"] }] },
+  {
+    text: "Ruby",
+    packages: [
+      { dir: "ruby-compat" },
+      { dir: "date" },
+      { dir: "rake" },
+      { dir: "thor" },
+      { dir: "zeitwerk" },
+      { dir: "listen" },
+      { dir: "chronic" },
+      { dir: "did-you-mean" },
+    ],
+  },
+  {
+    text: "TypeScript",
+    packages: [
+      { dir: "trails-tsc", includes: ["tsc-core", "tse-compiler"] },
+      { dir: "vitest-matchers" },
+    ],
+  },
+];
+
+/** Every documented package directory, in sidebar order. */
+export function apiPackageDirs(frameworks: readonly ApiFramework[] = API_FRAMEWORKS): string[] {
+  return frameworks.flatMap((f) => f.packages.flatMap((p) => [p.dir, ...(p.includes ?? [])]));
+}
+
+const apiLink = (dir: string) => `/api/@blazetrails/${dir}/README`;
+
+/** The `/api/` sidebar: one group per framework, a package's included dependencies beneath it. */
+export function apiSidebar(frameworks: readonly ApiFramework[] = API_FRAMEWORKS) {
+  return frameworks.map((f, i) => ({
+    text: f.text,
+    collapsed: i > 0,
+    items: [
+      ...(f.meta === undefined ? [] : [{ text: f.meta, link: `/packages/${f.meta}` }]),
+      ...f.packages.map((p) => ({
+        text: p.dir,
+        link: apiLink(p.dir),
+        ...(p.includes === undefined
+          ? {}
+          : { items: p.includes.map((dir) => ({ text: dir, link: apiLink(dir) })) }),
+      })),
+    ],
+  }));
+}
+
+/** The body of `/api/README`: the same grouping, with each package's description. */
+export function apiIndexMarkdown(
+  descriptions: ReadonlyMap<string, string | null>,
+  frameworks: readonly ApiFramework[] = API_FRAMEWORKS,
+): string {
+  const line = (dir: string, indent: string) => {
+    const description = descriptions.get(dir);
+    return `${indent}- [@blazetrails/${dir}](@blazetrails/${dir}/README.md)${description ? `: ${description}` : ""}`;
+  };
+  const out = ["# API Reference", ""];
+  for (const f of frameworks) {
+    out.push(`## ${f.text}`, "");
+    for (const p of f.packages) {
+      out.push(line(p.dir, ""));
+      for (const dir of p.includes ?? []) out.push(line(dir, "  "));
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
