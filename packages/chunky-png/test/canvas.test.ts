@@ -60,14 +60,14 @@ describe("ChunkyPNG::Canvas", () => {
 
   describe("#include?", () => {
     it("should accept strings, arrays, hashes and points as well", () => {
-      expect(subject.isInclude("0, 0")).toBe(true);
-      expect(subject.isInclude("0, 1")).toBe(false);
-      expect(subject.isInclude([0, 0])).toBe(true);
-      expect(subject.isInclude([0, 1])).toBe(false);
-      expect(subject.isInclude({ y: 0, x: 0 })).toBe(true);
-      expect(subject.isInclude({ y: 1, x: 0 })).toBe(false);
-      expect(subject.isInclude(new ChunkyPNG.Point(0, 0))).toBe(true);
-      expect(subject.isInclude(new ChunkyPNG.Point(0, 1))).toBe(false);
+      expect(subject).toInclude("0, 0");
+      expect(subject).not.toInclude("0, 1");
+      expect(subject).toInclude([0, 0]);
+      expect(subject).not.toInclude([0, 1]);
+      expect(subject).toInclude({ y: 0, x: 0 });
+      expect(subject).not.toInclude({ y: 1, x: 0 });
+      expect(subject).toInclude(new ChunkyPNG.Point(0, 0));
+      expect(subject).not.toInclude(new ChunkyPNG.Point(0, 1));
     });
 
     it("should return true if the coordinates are within bounds, false otherwise", () => {
