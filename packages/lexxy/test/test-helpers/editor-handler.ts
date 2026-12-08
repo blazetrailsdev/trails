@@ -186,6 +186,10 @@ export class EditorHandler {
     );
   }
 
+  async withinContents(block: (contents: Locator) => Promise<void>): Promise<void> {
+    await block(this.contentElement());
+  }
+
   async toggleCommand(command: string, toolbarSelector = "lexxy-toolbar"): Promise<void> {
     const button = this.page.locator(`${toolbarSelector} [data-command="${command}"]`);
     await button.waitFor({ state: "attached" });

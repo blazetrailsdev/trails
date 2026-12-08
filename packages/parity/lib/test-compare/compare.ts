@@ -198,6 +198,38 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
     package: "lexxy",
     tsFile: "system/empty-status.system.test.ts",
   },
+  "lexxy:system/color_highlighter_test.rb": {
+    package: "lexxy",
+    tsFile: "system/color-highlighter.system.test.ts",
+  },
+  "lexxy:system/gallery_test.rb": {
+    package: "lexxy",
+    tsFile: "system/gallery.system.test.ts",
+  },
+  "lexxy:system/mention_round_trip_test.rb": {
+    package: "lexxy",
+    tsFile: "system/mention-round-trip.system.test.ts",
+  },
+  "lexxy:system/ordered_list_numbering_test.rb": {
+    package: "lexxy",
+    tsFile: "system/ordered-list-numbering.system.test.ts",
+  },
+  "lexxy:system/paste_with_styles_test.rb": {
+    package: "lexxy",
+    tsFile: "system/paste-with-styles.system.test.ts",
+  },
+  "lexxy:system/prompts_test.rb": {
+    package: "lexxy",
+    tsFile: "system/prompts.system.test.ts",
+  },
+  "lexxy:system/tables_test.rb": {
+    package: "lexxy",
+    tsFile: "system/tables.system.test.ts",
+  },
+  "lexxy:system/upload_focus_test.rb": {
+    package: "lexxy",
+    tsFile: "system/upload-focus.system.test.ts",
+  },
 };
 
 /**

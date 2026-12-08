@@ -7,6 +7,7 @@ import "../../activerecord/test/cases/helper.js";
 import "./test-helper.js";
 import "./dummy/app/controllers/posts-controller.js";
 import "./dummy/app/controllers/people-controller.js";
+import "./dummy/app/controllers/groups-controller.js";
 
 vite.config.root = File.expandPath("dummy", import.meta.dirname);
 await SystemTestCase.startApplication(
@@ -24,8 +25,12 @@ export class ApplicationSystemTestCase extends SystemTestCase {
     return this.methodMissing("newPostPath") as string;
   }
 
-  editPostUrl(post: unknown): string {
-    return this.methodMissing("editPostUrl", post) as string;
+  postUrl(post: unknown): string {
+    return this.methodMissing("postUrl", post) as string;
+  }
+
+  editPostUrl(post: unknown, options: Record<string, unknown> = {}): string {
+    return this.methodMissing("editPostUrl", post, options) as string;
   }
 }
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });

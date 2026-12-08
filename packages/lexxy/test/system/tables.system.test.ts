@@ -1,0 +1,32 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Page } from "playwright";
+import { findEditor, assertTableStructure, waitForEditor } from "../test-helpers/editor-helper.js";
+import { ApplicationSystemTestCase } from "../application-system-test-case.js";
+import { fixturesAll } from "../test-helper.js";
+
+describe("TableTest", () => {
+  const fx = fixturesAll() as Record<string, (name: string) => Promise<{ id: unknown }>>;
+
+  let t: ApplicationSystemTestCase;
+  let page: Page;
+
+  beforeEach(async () => {
+    t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    page = await t.page();
+    await page.goto(t.editPostUrl(await fx.posts("empty")));
+    await waitForEditor(page);
+  });
+
+  afterEach(async () => {
+    await t._context?.close();
+  });
+
+  it("tables render with action text", async () => {
+    await findEditor(page).toggleCommand("insertTable");
+    await findEditor(page).send("Hello");
+    await page.getByRole("button", { name: "Update Post" }).click();
+
+    await expect.poll(() => page.locator("lexxy-editor").count()).toBe(0);
+    await assertTableStructure(page, 3, 3);
+  }, 60_000);
+});

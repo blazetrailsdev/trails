@@ -1,3 +1,11 @@
+<% const contentTypeNamespace = controller.params.get("attachment_content_type_namespace") %>
+<% if (contentTypeNamespace != null) { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { attachmentContentTypeNamespace: "<%= contentTypeNamespace %>" }})
+  </script>
+<% } %>
+
 <%= await formWith({ model: post, data: { controller: "events-logger file-acceptance unfurl-link",
   file_acceptance_type_value: controller.params.get("attachment_type"),
   action: "lexxy:focus->events-logger#log lexxy:blur->events-logger#log lexxy:change->events-logger#log lexxy:insert-link->events-logger#log lexxy:insert-link->unfurl-link#unfurl lexxy:insert-markdown->events-logger#log lexxy:file-accept->file-acceptance#acceptFile lexxy:upload-start->events-logger#log lexxy:upload-progress->events-logger#log lexxy:upload-end->events-logger#log" } }, async (form) => { %>
@@ -32,6 +40,9 @@
       </lexxy-prompt>
 
       <lexxy-prompt trigger="3" src="<%= peoplePath() %>" name="mention" remote-filtering insert-editable-text supports-space-in-searches>
+      </lexxy-prompt>
+
+      <lexxy-prompt trigger="group:" src="<%= groupsPath() %>" name="mention">
       </lexxy-prompt>
 
       <lexxy-prompt trigger="person:" src="<%= peoplePath() %>" name="mention" supports-space-in-searches>
