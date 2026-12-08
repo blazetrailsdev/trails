@@ -139,6 +139,7 @@ describe("extractClass — a declared column attribute reader", () => {
         declare content_typePreviouslyChanged: () => boolean;
         declare savedChangeToContent_type: () => boolean;
         declare restoreContent_type: () => void;
+        declare content_typePreviouslyWas: () => unknown;
         declare content_typeBeforeTypeCast: () => unknown;
         declare do_thing: () => void;
         declare helper_fn: typeof helper_fn;
@@ -149,6 +150,7 @@ describe("extractClass — a declared column attribute reader", () => {
     expect(reader(cls, "content_typePreviouslyChanged")).toBe(true);
     expect(reader(cls, "savedChangeToContent_type")).toBe(true);
     expect(reader(cls, "restoreContent_type")).toBe(true);
+    expect(reader(cls, "content_typePreviouslyWas")).toBe(true);
     expect(reader(cls, "content_typeBeforeTypeCast")).toBe(true);
     expect(reader(cls, "do_thing")).toBeUndefined();
     expect(reader(cls, "helper_fn")).toBeUndefined();
