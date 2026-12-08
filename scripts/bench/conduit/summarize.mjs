@@ -20,19 +20,13 @@ const major = gc
   .map(([, d]) => d)
   .sort((a, b) => a - b);
 const growth = [];
-let promoted = 0;
 for (const f of (await readdir(`${out}/prof`)).filter((f) => f.startsWith("gcprof-"))) {
   const { statistics } = JSON.parse(await readFile(`${out}/prof/${f}`, "utf8"));
-  let prev = null;
-  for (const s of statistics) {
-    if (s.gcType !== "Scavenge") continue;
-    const old = (g) => g.heapSpaceStatistics.find((x) => x.spaceName === "old_space").spaceUsedSize;
-    promoted += old(s.afterGC) - old(s.beforeGC);
-    const used = s.afterGC.heapStatistics.usedHeapSize;
-    if (prev !== null) growth.push(used - prev);
-    prev = used;
-  }
+  const old = (g) => g.heapSpaceStatistics.find((x) => x.spaceName === "old_space").spaceUsedSize;
+  for (const s of statistics)
+    if (s.gcType === "Scavenge") growth.push(old(s.afterGC) - old(s.beforeGC));
 }
+const promoted = growth.reduce((a, b) => a + b, 0);
 const gcMs = gc.reduce((s, [, d]) => s + d, 0);
 
 const rollup = await readFile(`${out}/smaps_rollup`, "utf8").catch(() => "");
