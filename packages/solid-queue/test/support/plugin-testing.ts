@@ -40,16 +40,14 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
   afterAll(() => setPermanentConnectionCheckout(oldPermanentConnectionCheckout));
 
   beforeEach(async () => {
-    setEnv("SOLID_QUEUE_SKIP_RECURRING", "true");
     setEnv("PORT", String(await findAvailablePort()));
     pid.value = rbFFork(`${import.meta.dirname}/puma-fork-entry.js`, {
       boot: `${dummyRoot}/config/environment.ts`,
       solidQueueMode,
     });
-    setEnv("SOLID_QUEUE_SKIP_RECURRING", undefined);
     setEnv("PORT", undefined);
 
-    await waitForRegisteredProcesses(4, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: 5 });
   });
 
   afterEach(async () => {
@@ -73,7 +71,7 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
   it("stop the queue on puma's restart", async () => {
     RbProcess.kill("SIGUSR2", pid.value);
     await waitForRegisteredProcesses(0, { timeout: 5 });
-    await waitForRegisteredProcesses(4, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: 5 });
 
     await StoreResultJob.performLater("puma_plugin");
     await waitForJobsToFinishFor(2);
