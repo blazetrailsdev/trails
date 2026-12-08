@@ -1643,12 +1643,27 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/rack-cors':
+        specifier: workspace:*
+        version: link:../rack-cors
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
+      '@blazetrails/turbo':
+        specifier: workspace:*
+        version: link:../turbo
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+      '@hotwired/stimulus':
+        specifier: 3.2.2
+        version: 3.2.2
+      '@hotwired/turbo-rails':
+        specifier: 8.0.23
+        version: 8.0.23
+      '@rails/actiontext':
+        specifier: 8.0.200
+        version: 8.0.200(trix@2.1.19)
       '@rails/activestorage':
         specifier: 8.0.200
         version: 8.0.200

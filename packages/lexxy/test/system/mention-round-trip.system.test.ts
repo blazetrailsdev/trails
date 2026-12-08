@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Page } from "playwright";
+import { isPresent } from "@blazetrails/activesupport";
+import { CGI } from "@blazetrails/ruby-compat";
+import { Nokogiri } from "@blazetrails/nokogiri";
+import { findEditor, waitForEditor } from "../test-helpers/editor-helper.js";
+import { assertSelector } from "../test-helpers/capybara-helper.js";
+import type { Person } from "../dummy/app/models/person.js";
+import { ApplicationSystemTestCase } from "../application-system-test-case.js";
+import { fixturesAll } from "../test-helper.js";
+
+describe("MentionRoundTripTest", () => {
+  const fx = fixturesAll() as Record<string, (name: string) => Promise<{ id: unknown }>>;
+
+  let t: ApplicationSystemTestCase;
+  let page: Page;
+
+  beforeEach(async () => {
+    t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    await t.beforeSetup();
+    page = await t.page();
+  });
+
+  afterEach(async () => {
+    try {
+      await t.runCallbacks("teardown");
+    } finally {
+      await t._context?.close();
+    }
+  });
+
+  it("mention attachment round-trips through edit, save, show, and re-edit", async () => {
+    const post = await fx.posts("hello_james");
+    const person = (await fx.people("james")) as Person;
+
+    await page.goto(t.editPostUrl(post));
+    await waitForEditor(page);
+
+    await assertEditorValueHasMentionFor(person);
+
+    await page.getByRole("button", { name: "Update Post" }).click();
+
+    await expect
+      .element(
+        page
+          .locator("article.post")
+          .locator(
+            `action-text-attachment[sgid][content-type="application/vnd.actiontext.mention"] bc-mention[gid="${person.toGid()}"]`,
+            { hasText: person.name! },
+          ),
+      )
+      .toBeVisible();
+
+    await page.getByText("Edit this post").click();
+    await waitForEditor(page);
+
+    await assertEditorValueHasMentionFor(person);
+  }, 60_000);
+
+  async function assertEditorValueHasMentionFor(person: Person): Promise<void> {
+    const value = Nokogiri.HTML5.fragment(await findEditor(page).value());
+    const attachment = value.at(
+      'action-text-attachment[content-type="application/vnd.actiontext.mention"]',
+    )!;
+    expect(isPresent(attachment.get("sgid"))).toBe(true);
+
+    const mentionMarkup = CGI.unescapeHTML(attachment.get("content")!);
+    const mentionFragment = Nokogiri.HTML5.fragment(mentionMarkup);
+    await assertSelector(mentionFragment, `bc-mention[gid="${person.toGid()}"]`, {
+      text: person.name!,
+    });
+  }
+});
