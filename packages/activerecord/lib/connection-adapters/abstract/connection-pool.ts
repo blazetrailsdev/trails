@@ -579,9 +579,7 @@ export class ConnectionPool implements ReapablePool {
 
     this.connectionLease().clear(conn);
 
-    conn._runCheckinCallbacks(() => {
-      conn.expire();
-    });
+    conn.expire();
 
     this._available!.add(conn);
   }
@@ -704,9 +702,7 @@ export class ConnectionPool implements ReapablePool {
 
   private async checkoutAndVerify(c: DatabaseAdapter): Promise<DatabaseAdapter> {
     try {
-      await c._runCheckoutCallbacks(() => {
-        c.cleanBang();
-      });
+      await c.cleanBang();
       return c;
     } catch (err) {
       await this.remove(c);
@@ -860,9 +856,7 @@ export class ConnectionPool implements ReapablePool {
       );
     }
     try {
-      const ran = conn._runCheckoutCallbacks(() => {
-        conn.cleanBang();
-      });
+      const ran = conn.cleanBang();
       if (ran instanceof Promise) {
         const error = new RuntimeError(
           "Async :checkout callback on a synchronous connection lease",
