@@ -1,6 +1,7 @@
 import { isPlainObject } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Dimension } from "./dimension.js";
@@ -41,7 +42,11 @@ class Point {
     [this.x, this.y] = [toI(x) as number, toI(y) as number];
   }
 
+  /** @inventedArm if — PERMANENT */
   eql(other: { x: unknown; y: unknown }): boolean {
+    if (isPlainObject(other)) {
+      throw new NoMethodError("undefined method `x' for an instance of Hash");
+    }
     return other.x === this.x && other.y === this.y;
   }
 
