@@ -220,6 +220,25 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(relation.except("order")).toEqualTypeOf<typeof relation>();
   });
 
+  it("a preloading relation is still a relation of its model", () => {
+    const relation: Relation<Profile> = Profile.includes("author");
+    const generic = <T extends Base>(r: Relation<T>): Relation<T> => r;
+    expectTypeOf(generic(Profile.includes("author"))).toMatchTypeOf<Relation<Profile>>();
+    let reassigned = Profile.all();
+    reassigned = reassigned.includes("author");
+    expectTypeOf(Profile.all().or(Profile.includes("author"))).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(Profile.includes("author").or(Profile.where({ bio: "hi" }))).toEqualTypeOf<
+      Relation<Preloaded<Profile, "author">, false, Profile>
+    >();
+    expectTypeOf(Profile.includes("author").and(Profile.where({ bio: "hi" }))).toEqualTypeOf<
+      Relation<Preloaded<Profile, "author">, false, Profile>
+    >();
+    const declared: Relation<Preloaded<Profile, "author">, false, Profile> = Profile.includes(
+      "author",
+    );
+    void [relation, reassigned, declared];
+  });
+
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
     expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();

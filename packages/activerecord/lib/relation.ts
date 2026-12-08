@@ -1797,7 +1797,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this.cacheKey();
   }
 
-  initializeCopy(other: Relation<T, G, M>): this {
+  initializeCopy(other: Relation<M, boolean, M>): this {
     this._values = { ...this._values };
     this.reset();
     this._fromLimitedIds = other._fromLimitedIds;
@@ -2168,9 +2168,9 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   where(args: unknown[]): Relation<T, G, M>;
   rewhere(conditions: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M>;
   invertWhere(): Relation<T, G, M>;
-  isStructurallyCompatible(other: Relation<T, boolean>): boolean;
-  and(other: Relation<T, boolean>): Relation<T, G, M>;
-  or(other: Relation<T, boolean>): Relation<T, G, M>;
+  isStructurallyCompatible(other: Relation<M, boolean, M>): boolean;
+  and(other: Relation<M, boolean, M>): Relation<T, G, M>;
+  or(other: Relation<M, boolean, M>): Relation<T, G, M>;
   excluding(...records: unknown[]): Relation<T, G, M>;
   without(...records: unknown[]): Relation<T, G, M>;
   having(condition: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
@@ -2274,12 +2274,12 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   isIntersect(other: T[]): Promise<boolean>;
   reverse(): Promise<T[]>;
   compact(): Promise<T[]>;
-  index(valueOrFn: T | ((record: T) => unknown)): Promise<number | null>;
-  rindex(valueOrFn: T | ((record: T) => unknown)): Promise<number | null>;
+  index(valueOrFn: M | ((record: T) => unknown)): Promise<number | null>;
+  rindex(valueOrFn: M | ((record: T) => unknown)): Promise<number | null>;
   sample(n?: number): Promise<T | T[] | null>;
   rotate(count?: number): Promise<T[]>;
   shuffle(): Promise<T[]>;
-  split(valueOrFn: T | ((record: T) => boolean)): Promise<T[][]>;
+  split(valueOrFn: M | ((record: T) => boolean)): Promise<T[][]>;
   inGroups(number: number, fillWith?: T | null | false): Promise<(T | null | false)[][]>;
   inGroupsOf(number: number, fillWith?: T | null | false): Promise<(T | null | false)[][]>;
   toSentence(options?: ToSentenceOptions): Promise<string>;
