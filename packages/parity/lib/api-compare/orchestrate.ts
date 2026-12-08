@@ -47,7 +47,12 @@ import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
 import { runRubyExtract } from "./ruby-extract.js";
-import { findParityConfig, importParityConfig, packageParityConfigFiles } from "../config.js";
+import {
+  findParityConfig,
+  importParityConfig,
+  packageConfigSetUnchanged,
+  packageParityConfigFiles,
+} from "../config.js";
 import { manifestRootOf } from "./config.js";
 import { compileConventions } from "../conventions.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
@@ -98,11 +103,17 @@ async function railsCacheKey(): Promise<string | null> {
  * Ruby would no-op. We check it before touching the shared cache so the common
  * warm path stays a few stats, not a multi-MB read+rewrite that bumps mtime.
  */
-async function railsOutputFresh(railsOut: string): Promise<boolean> {
+export async function railsOutputFresh(
+  railsOut: string,
+  inputs: readonly string[] = RAILS_INPUTS,
+  root: string = ROOT,
+): Promise<boolean> {
   try {
     const outMtime = (await stat(railsOut)).mtimeMs;
-    const inMtimes = await Promise.all(RAILS_INPUTS.map((p) => stat(p).then((s) => s.mtimeMs)));
-    return inMtimes.every((m) => outMtime >= m);
+    const inMtimes = await Promise.all(inputs.map((p) => stat(p).then((s) => s.mtimeMs)));
+    return (
+      inMtimes.every((m) => outMtime >= m) && (await packageConfigSetUnchanged(root, railsOut))
+    );
   } catch {
     return false;
   }

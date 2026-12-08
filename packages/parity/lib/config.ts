@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "fs";
-import { access } from "fs/promises";
+import { access, open } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
@@ -206,6 +206,55 @@ export interface ParityConfig {
 export interface PackageParityConfig {
   units: readonly ParityPackage[];
   unportedFiles?: readonly UnportedFile[];
+  /** The convention rows about this package, merged after the root's. */
+  conventions?: PackageConventions;
+}
+
+/**
+ * The {@link ParityConventions} tables whose rows are each about one package,
+ * so a package config may hold them. Repo-wide tables stay in the root.
+ */
+export type PackageConventions = Partial<
+  Pick<
+    ParityConventions,
+    "scopedSkipGroups" | "rubyFileTsOverrideGroups" | "arityOverrideGroups" | "rubyOnlyClasses"
+  >
+>;
+
+const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array"> = {
+  scopedSkipGroups: "array",
+  rubyFileTsOverrideGroups: "array",
+  arityOverrideGroups: "array",
+  rubyOnlyClasses: "array",
+};
+
+/**
+ * The root `conventions` with each package config's rows appended, in
+ * directory order: a table's root rows come first, then each package's.
+ */
+export function mergePackageConventions(
+  conventions: ParityConventions,
+  configs: readonly PackageParityConfig[],
+): ParityConventions {
+  return {
+    ...conventions,
+    scopedSkipGroups: [
+      ...conventions.scopedSkipGroups,
+      ...configs.flatMap((c) => c.conventions?.scopedSkipGroups ?? []),
+    ],
+    rubyFileTsOverrideGroups: [
+      ...conventions.rubyFileTsOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.rubyFileTsOverrideGroups ?? []),
+    ],
+    arityOverrideGroups: [
+      ...conventions.arityOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.arityOverrideGroups ?? []),
+    ],
+    rubyOnlyClasses: [
+      ...conventions.rubyOnlyClasses,
+      ...configs.flatMap((c) => c.conventions?.rubyOnlyClasses ?? []),
+    ],
+  };
 }
 
 const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
@@ -259,7 +308,8 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
   const problems: string[] = [];
   if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
   for (const key of Object.keys(value))
-    if (key !== "units" && key !== "unportedFiles") problems.push(`unknown key \`${key}\``);
+    if (key !== "units" && key !== "unportedFiles" && key !== "conventions")
+      problems.push(`unknown key \`${key}\``);
   if (!Array.isArray(value.units) || value.units.length === 0)
     problems.push("`units` must be a non-empty array");
   else
@@ -282,6 +332,17 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
         checkKeys(entry, UNPORTED_KEYS, where, problems);
       });
   }
+  if (value.conventions !== undefined) {
+    if (!isPlainObject(value.conventions)) problems.push("`conventions` must be an object");
+    else
+      for (const [key, table] of Object.entries(value.conventions)) {
+        const kind = Object.hasOwn(PACKAGE_CONVENTION_KEYS, key)
+          ? PACKAGE_CONVENTION_KEYS[key as keyof PackageConventions]
+          : undefined;
+        if (kind === undefined) problems.push(`conventions: unknown or repo-wide key \`${key}\``);
+        else if (!Array.isArray(table)) problems.push(`conventions.${key}: expected an ${kind}`);
+      }
+  }
   if (problems.length > 0) throw new Error(`${file}:\n  ${problems.join("\n  ")}`);
   return value as unknown as PackageParityConfig;
 }
@@ -299,6 +360,50 @@ export function packageParityConfigFiles(root: string): string[] {
     .sort()
     .map((dir) => path.join(packagesDir, dir, "parity.config.ts"))
     .filter((file) => existsSync(file));
+}
+
+/**
+ * The `packageConfigs` header of the Rails manifest at `manifest`: the
+ * root-relative package configs it was built from, as `extract-ruby-api.rb`'s
+ * `recorded_package_configs` reads it. Only the header is read, never the
+ * package tables. `null` when the file is missing or records none.
+ */
+export async function recordedPackageConfigs(manifest: string): Promise<string[] | null> {
+  const handle = await open(manifest, "r").catch(() => null);
+  if (handle === null) return null;
+  try {
+    const chunk = Buffer.alloc(1 << 16);
+    let header = "";
+    for (;;) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      header += chunk.toString("utf8", 0, bytesRead);
+      const end = header.indexOf('\n  "packages":');
+      if (end !== -1) {
+        try {
+          const parsed = JSON.parse(`${header.slice(0, end).replace(/,\s*$/, "")}}`) as {
+            packageConfigs?: string[];
+          };
+          return parsed.packageConfigs ?? null;
+        } catch {
+          return null;
+        }
+      }
+      if (bytesRead === 0) return null;
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * True when the Rails manifest at `manifest` was built from exactly the
+ * package configs under `root` today. A deleted config leaves every remaining
+ * input's mtime untouched, so an mtime gate needs this too.
+ */
+export async function packageConfigSetUnchanged(root: string, manifest: string): Promise<boolean> {
+  const recorded = await recordedPackageConfigs(manifest);
+  const current = packageParityConfigFiles(root).map((f) => path.relative(root, f));
+  return recorded !== null && recorded.join("\n") === current.join("\n");
 }
 
 /** Every `packages/<dir>/parity.config.ts` under `root`, imported, in directory order. */
