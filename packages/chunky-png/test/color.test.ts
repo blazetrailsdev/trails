@@ -170,4 +170,22 @@ describe("ChunkyPNG::Color", () => {
       expect(Color.toTruecolorAlphaBytes(nonOpaque)).toEqual([10, 100, 150, 100]);
     });
   });
+
+  describe("#to_hex", () => {
+    it("should represent colors correcly using hex notation", () => {
+      expect(Color.toHex(white)).toEqual("#ffffffff");
+      expect(Color.toHex(black)).toEqual("#000000ff");
+      expect(Color.toHex(opaque)).toEqual("#0a6496ff");
+      expect(Color.toHex(nonOpaque)).toEqual("#0a649664");
+      expect(Color.toHex(fullyTransparent)).toEqual("#0a649600");
+    });
+
+    it("should represent colors correcly using hex notation without alpha channel", () => {
+      expect(Color.toHex(white, false)).toEqual("#ffffff");
+      expect(Color.toHex(black, false)).toEqual("#000000");
+      expect(Color.toHex(opaque, false)).toEqual("#0a6496");
+      expect(Color.toHex(nonOpaque, false)).toEqual("#0a6496");
+      expect(Color.toHex(fullyTransparent, false)).toEqual("#0a6496");
+    });
+  });
 });

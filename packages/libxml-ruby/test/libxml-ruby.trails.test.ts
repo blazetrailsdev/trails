@@ -96,3 +96,18 @@ describe("LibXML::XML (trails)", () => {
     expect(result).toContain("error");
   });
 });
+
+describe("LibXML::XML::Attr (trails)", () => {
+  it("to_h and to_a walk the attribute and its following siblings", () => {
+    const doc = LibXML.XML.Parser.io(new StringIO('<a x="1" y="2"/>')).parse();
+    let first: InstanceType<typeof LibXML.XML.Attr> | null = null;
+    doc.root!.eachAttr((attr) => {
+      first ??= attr;
+    });
+    expect(first!.toH()).toEqual({ x: "1", y: "2" });
+    expect(first!.toA()).toEqual([
+      ["x", "1"],
+      ["y", "2"],
+    ]);
+  });
+});
