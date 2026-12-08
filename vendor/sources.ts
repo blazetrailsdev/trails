@@ -302,6 +302,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rack-protection",
+    origin: {
+      type: "git",
+      // rack-protection is released from the sinatra repository, under
+      // `rack-protection/`; v4.2.2 is the latest release on rubygems.org.
+      url: "https://github.com/sinatra/sinatra.git",
+      ref: "v4.2.2",
+    },
+    packages: [
+      {
+        name: "rack-protection",
+        libPath: "rack-protection/lib/rack/protection",
+        libEntryFile: "rack-protection/lib/rack/protection.rb",
+        testPath: "rack-protection/spec",
+      },
+    ],
+  },
+  {
     name: "rack-proxy",
     origin: {
       type: "git",

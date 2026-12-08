@@ -1392,6 +1392,7 @@
         }
       }
     },
+    "rack-protection": {},
     "rack-proxy": {},
     "rack-session": {},
     "rack-test": {},
@@ -1432,6 +1433,7 @@
     "i18n": [],
     "msgpack": [],
     "rack-cors": [],
+    "rack-protection": [],
     "rack-proxy": [],
     "rack-session": [],
     "rack-test": [],

@@ -955,6 +955,8 @@ const RUBY_MANIFEST_FILES: Record<string, readonly string[]> = {
   "str:%name%.gemspec": ["str:package.json"],
 };
 
+const CONSTANT_SHAPED_SEND = /^ref:[A-Z][A-Z0-9_]*$/;
+
 /** Two argument keys naming the same value. Only `ref:` keys and a Ruby gem
  *  manifest ({@link RUBY_MANIFEST_FILES}) have more than one spelling; any other
  *  literal key is already canonical. */
@@ -967,6 +969,9 @@ function argKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   }
   if (rubyKey.startsWith("ref:") && tsKey.startsWith("ref:"))
     return refKeysEqual(rubyKey, tsKey, conventions);
+  if (CONSTANT_SHAPED_SEND.test(rubyKey) && tsKey === `const:${rubyKey.slice("ref:".length)}`) {
+    return true;
+  }
   if (rubyKey.startsWith("kwargs{") && tsKey.startsWith("kwargs{")) {
     return kwargsKeysEqual(rubyKey, tsKey, conventions);
   }
