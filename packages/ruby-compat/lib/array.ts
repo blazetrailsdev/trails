@@ -1828,9 +1828,9 @@ type Block = (...args: unknown[]) => unknown;
  * (`vendor/ruby/v3.3.11/array.c:8606`) and `Enumerable`
  * (`vendor/ruby/v3.3.11/enum.c:5047`) define that a Relation sends its
  * records: by `delegate ..., to: :records`
- * (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/relation/delegation.rb:98-103`)
+ * (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/relation/delegation.rb:98-103`)
  * and by `include Enumerable`
- * (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/relation.rb:67`).
+ * (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/relation.rb:67`).
  * A name the ported `Enumerable` module answers is repeated here, so an Array
  * send finds it without building an `each` receiver. `-`, `|` and `&` go by the method Ruby
  * also names them (`difference`, `union`, `intersection`) and `+` is `plus`;

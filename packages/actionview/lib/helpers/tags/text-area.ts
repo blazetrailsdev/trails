@@ -10,7 +10,7 @@ import { Translator } from "./translator.js";
 
 export class TextArea extends Base {
   /**
-   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
+   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.1.4.1/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
    * @missingRailsName objectName — PERMANENT
    * @missingRailsName methodName — PERMANENT
    */

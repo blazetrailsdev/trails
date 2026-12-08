@@ -39,10 +39,7 @@ export function javascriptCdataSection(content: unknown): SafeBuffer {
   return htmlSafe(`\n//${cdataSection(`\n${String(content ?? "")}\n//`).toString()}\n`);
 }
 
-/**
- * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
- */
+/** @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge */
 export function javascriptTag(
   this: TagHelperHost & { contentSecurityPolicyNonce(): string | null },
   contentOrOptionsWithBlock: unknown = null,

@@ -17,7 +17,7 @@ import {
   Migration,
   Current,
 } from "../../lib/migration.js";
-import { V7_1, V7_2, V8_0 } from "../../lib/migration/compatibility.js";
+import { V7_1, V7_2, V8_0, V8_1 } from "../../lib/migration/compatibility.js";
 import type { MigrationProxy } from "../../lib/migration.js";
 import { Base } from "../../lib/base.js";
 import { SchemaMigration } from "../../lib/schema-migration.js";
@@ -240,12 +240,12 @@ describe("Migrator trails extensions", () => {
   });
 
   it("Migration.version returns Current for the current version", () => {
-    const Klass = Migration.get(8.0);
+    const Klass = Migration.get(8.1);
     expect(Klass).toBe(Current);
   });
 
   it("Migration.version returns Current for string version", () => {
-    const Klass = Migration.get("8.0");
+    const Klass = Migration.get("8.1");
     expect(Klass).toBe(Current);
   });
 
@@ -254,17 +254,19 @@ describe("Migrator trails extensions", () => {
   });
 
   it("currentVersion returns the current version string", () => {
-    expect(Migration.currentVersion()).toBe(8.0);
+    expect(Migration.currentVersion()).toBe(8.1);
   });
 
   it("findVersion raises for a version above the highest registered one", () => {
     expect(() => Migration.get(8.5)).toThrow(
-      /Unknown migration version "8\.5"; expected one of "4\.2", "5\.0", "5\.1", "5\.2", "6\.0", "6\.1", "7\.0", "7\.1", "7\.2", "8\.0"/,
+      /Unknown migration version "8\.5"; expected one of "4\.2", "5\.0", "5\.1", "5\.2", "6\.0", "6\.1", "7\.0", "7\.1", "7\.2", "8\.0", "8\.1"/,
     );
   });
 
   it("Migration.version resolves every ported Compatibility version", () => {
-    expect(V8_0).toBe(Current);
+    expect(V8_1).toBe(Current);
+    expect(Migration.get(8.1)).toBe(V8_1);
+    expect(Object.getPrototypeOf(V8_0)).toBe(V8_1);
     expect(Migration.get(8.0)).toBe(V8_0);
     expect(Migration.get("7.2")).toBe(V7_2);
     expect(Migration.get(7.1)).toBe(V7_1);
