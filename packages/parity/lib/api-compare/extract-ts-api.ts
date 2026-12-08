@@ -9733,7 +9733,7 @@ function nativeSpellingOnOtherReceiver(call: ts.CallExpression, name: string): b
 /**
  * An allowlist: an Array or tuple, or an object type written in the program
  * as an object literal, a type literal, a mapped type or an interface that
- * declares no method and extends only such types. A lib type (`Uint8Array`, `Date`,
+ * extends only such types, none of whose properties is declared as a method. A lib type (`Uint8Array`, `Date`,
  * `Map`), a class instance, anything callable, `any` and `unknown` are not. A
  * type parameter answers for its constraint.
  */
@@ -9755,6 +9755,12 @@ function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boole
   if (checker.isArrayType(type) || checker.isTupleType(type)) return true;
   if (!(type.flags & ts.TypeFlags.Object)) return false;
   if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return false;
+  const declaresMethod = checker
+    .getPropertiesOfType(type)
+    .some((prop) =>
+      (prop.declarations ?? []).some((d) => ts.isMethodSignature(d) || ts.isMethodDeclaration(d)),
+    );
+  if (declaresMethod) return false;
   const symbol = type.getSymbol();
   if (symbol === undefined) return true;
   if (symbol.flags & (ts.SymbolFlags.ObjectLiteral | ts.SymbolFlags.TypeLiteral)) return true;
@@ -9765,10 +9771,7 @@ function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boole
     return false;
   }
   const bases = checker.getBaseTypes(type as ts.InterfaceType) ?? [];
-  if (!bases.every((base) => isArrayOrPlainObjectType(checker, base))) return false;
-  return !declarations.some(
-    (d) => ts.isInterfaceDeclaration(d) && d.members.some((m) => ts.isMethodSignature(m)),
-  );
+  return bases.every((base) => isArrayOrPlainObjectType(checker, base));
 }
 
 function admitsFunction(p: ts.ParameterDeclaration): boolean {

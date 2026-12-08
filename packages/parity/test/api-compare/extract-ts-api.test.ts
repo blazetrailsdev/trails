@@ -9341,9 +9341,11 @@ describe("native spelling receiver type", () => {
         "interface Extended extends Plain { b?: string }",
         "interface Fetching { fetch(k: string): unknown }",
         "interface H extends Map<string, number> {}",
+        "type F = { fetch(k: string): unknown };",
         "declare function use(x: unknown): void;",
-        "export function a(h: Hash, m: Map<string, number>, x: H, f: Fetching) {",
+        "export function a(h: Hash, m: Map<string, number>, x: H, f: Fetching, g: F, r: Readonly<Map<string, number>>, pd: Partial<Date>) {",
         "  use(Object.assign(h, {})); use(Object.assign(m, {})); use(Object.assign(x, {})); use(Object.assign(f, {}));",
+        "  use(Object.assign(g, {})); use(Object.assign(r, {})); use(Object.assign(pd, {}));",
         "}",
         "export function b(o: Record<string, unknown>, p: Plain, x: Extended) {",
         "  use(Object.assign({}, o)); use(Object.assign(p, {})); use(Object.assign(x, {}));",
@@ -9354,12 +9356,7 @@ describe("native spelling receiver type", () => {
         "export function e<T extends number[]>(xs: T, u: unknown) { use(xs.slice()); use(u as number[]); }",
       ].join("\n"),
     );
-    expect(args.a).toEqual([
-      "call:assign~other",
-      "call:assign~other",
-      "call:assign~other",
-      "call:assign~other",
-    ]);
+    expect(args.a).toEqual(Array(7).fill("call:assign~other"));
     expect(args.b).toEqual(["call:assign", "call:assign", "call:assign"]);
     expect(args.c).toEqual([
       "call:flat",
