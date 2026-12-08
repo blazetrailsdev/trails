@@ -14,27 +14,17 @@ export class BooksController extends ApplicationController {
   async index(): Promise<void> {
     this.query = String(this.params.get("q") ?? "").trim();
     const books = this.query === "" ? Book.all() : Book.search(this.query);
-    this.books = (await books.includes("author", "genre").order("title").toArray()) as Preloaded<
-      Book,
-      "author" | "genre"
-    >[];
+    this.books = await books.includes("author", "genre").order("title").toArray();
     this.topRated =
-      this.query === ""
-        ? ((await Book.topRated().includes("author").limit(5).toArray()) as Preloaded<
-            Book,
-            "author"
-          >[])
-        : [];
+      this.query === "" ? await Book.topRated().includes("author").limit(5).toArray() : [];
   }
 
   async show(): Promise<void> {
-    this.book = (await Book.includes("author", "genre").find(
-      this.params.expect("id"),
-    )) as Preloaded<Book, "author" | "genre">;
-    this.reviews = (await this.book.reviews
+    this.book = await Book.includes("author", "genre").find(this.params.expect("id"));
+    this.reviews = await this.book.reviews
       .includes("reader")
       .order({ created_at: "desc" })
-      .toArray()) as Preloaded<Review, "reader">[];
+      .toArray();
     this.review = new Review({ rating: 5 });
   }
 }
