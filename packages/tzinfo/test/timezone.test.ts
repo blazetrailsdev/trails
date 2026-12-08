@@ -1532,4 +1532,27 @@ describe("TCTimezone", () => {
       expect(tz.baseUtcOffset(h.time(2017, 6, 30, 20, 0, 0, 0, -14400) as Time)).toBe(-18000);
     });
   });
+
+  for (const [method, call] of [
+    ["abbreviation", (tz: Timezone, t: unknown) => tz.abbreviation(t as Time)],
+    ["abbr", (tz: Timezone, t: unknown) => tz.abbr(t as Time)],
+    ["dst?", (tz: Timezone, t: unknown) => tz.isDst(t as Time)],
+    ["base_utc_offset", (tz: Timezone, t: unknown) => tz.baseUtcOffset(t as Time)],
+  ] as const) {
+    it(`${method} time with unspecified offset`, () => {
+      const tz = Timezone.get("Europe/London");
+
+      timeTypesHelpers("unspecified_offset", (h) => {
+        const t = h.time(2006, 7, 15, 22, 12, 2, 0, null);
+        const error = assertRaises(ArgumentError, () => call(tz, t));
+        expect(error.message).toBe("time must have a specified utc_offset");
+      });
+    });
+
+    it(`${method} nil time`, () => {
+      const tz = Timezone.get("Europe/London");
+      const error = assertRaises(ArgumentError, () => call(tz, null));
+      expect(error.message).toBe("time must be specified");
+    });
+  }
 });
