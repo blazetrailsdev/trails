@@ -935,7 +935,12 @@ does. Elsewhere the rule is enforced by review.
    ([docs/ruby-ts-conventions.md:120-128](docs/ruby-ts-conventions.md)), and
    `_rest` for override arity only (§ "Override arity").
 4. **snake_case in a declaration name** is debt. Object keys are data and are
-   not measured.
+   not measured, and so is a name that is its column's: a `declare`d column
+   reader, or a generated attribute method (`content_typePreviouslyChanged`),
+   on an `ActiveRecord::Base` descendant, and a `declare`d non-callable field
+   on a class module, which types its host record's column. A static constant
+   keeps its Ruby spelling (racc's `Racc_arg`) and is not measured either.
+   Ruled by the operator on 2026-12-08.
 5. **JS protocol members** (static `call`, `valueOf`, `toJSON`, `Symbol.*`
    keys) carry a `@noRailsEquivalent PERMANENT` receipt citing the section
    that ratifies them. **`then` is ratified as a class**: a thenable needs no

@@ -144,7 +144,10 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
   readonly collations: Record<string, unknown>;
   resultsAsHash: boolean | null;
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _engine!: E;
   #openEngine: DatabaseOptions<E>["engine"];
   #readonly: boolean;
@@ -634,7 +637,10 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
     return this;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _busyRetry<T>(attempt: () => T): T | Promise<T> {
     return withBusyHandler(this._engine, () => this.#busyHandler, attempt);
   }

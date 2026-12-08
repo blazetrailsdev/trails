@@ -52,19 +52,40 @@ export class Connection {
   prepared = new Map<string, string>();
   readyForQuery = "I";
   bad = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _pipelineStatus: number = PG.PQ_PIPELINE_OFF;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _cmdQueue: ("query" | "sync")[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _results: (Result | null)[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _resultWaiters: (() => void)[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _submittable: NodePg.PgconnSubmittable | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _sendError: unknown = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _chunkSize = 0;
   typeMapForResults: TypeMap = _pgTypemapAllStrings;
   typeMapForQueries: TypeMap = _pgTypemapAllStrings;
@@ -80,40 +101,49 @@ export class Connection {
   _flushData = false;
   /** @internal */
   _callsToPutCopyData = 0;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyIn = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyOut = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyOutData: Uint8Array[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyDone = false;
   /** @internal */
   private _errorMessage = "";
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   * @noRailsEquivalent PERMANENT
    */
   private _pollStatus: number = PG.PGRES_POLLING_OK;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   * @noRailsEquivalent PERMANENT
    */
   private _connecting: Promise<void> | null = null;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   * @noRailsEquivalent PERMANENT
    */
   private _connectError: unknown = null;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   * @noRailsEquivalent PERMANENT
    */
   private _whichhost = 0;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
-   */
+  /** @internal */
   private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];
