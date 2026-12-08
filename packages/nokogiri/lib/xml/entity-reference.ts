@@ -1,3 +1,4 @@
+import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
@@ -8,7 +9,7 @@ export class EntityReference extends Node {
     const libxml = Nokogiri.LibXml2!;
     nokoXmlDocumentUnwrap(document);
 
-    const node = libxml.xmlNewReference(document.pointerId, name);
+    const node = libxml.xmlNewReference(document.pointerId, stringValueCStr(name));
 
     nokoXmlDocumentPinNode(node, document);
 

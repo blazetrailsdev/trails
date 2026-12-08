@@ -1,5 +1,6 @@
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbBuiltinClassName, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
@@ -39,7 +40,7 @@ export class Text extends CharacterData {
       cDocument = rbDocument.pointerId;
     }
 
-    const cNode = libxml.xmlNewDocText(cDocument, string);
+    const cNode = libxml.xmlNewDocText(cDocument, stringValueCStr(string));
     nokoXmlDocumentPinNode(cNode, rbDocument.document);
     super(libxml.createNode(cNode), rbDocument.document);
     (rbDocument.document as Document).decorate(this);

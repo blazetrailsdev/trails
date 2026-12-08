@@ -313,6 +313,10 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
     );
     expect(() => new Node(null as never, doc)).toThrow("no implicit conversion of nil into String");
     expect(new Text("x", doc.root).document).toBe(doc);
+    expect(() => new Text("a\0b", doc)).toThrow("string contains null byte");
+    expect(() => new EntityReference(doc, null as never)).toThrow(
+      "no implicit conversion of nil into String",
+    );
   });
 
   it("inherits type and xml? from XML::Node", () => {
