@@ -245,6 +245,7 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Extra-surface ratchet",
   "Parameter-name ratchet",
   "Block-parameter ratchet",
+  "Class-path table gate",
   "Test comparison",
   "Assertion-mismatch ratchet",
 ]);

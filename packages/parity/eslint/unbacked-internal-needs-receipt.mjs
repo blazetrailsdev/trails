@@ -110,6 +110,8 @@ function check(context, node, name) {
   const manifest = loadManifest();
   const rel = relFromRepoRoot(filename);
   if (manifest.files?.[rel]?.includes(name)) return;
+  // A bump-ledgered pair: its Rails side moved and the port is not re-read yet.
+  if (manifest.ledgered?.[rel]?.includes(name)) return;
   if (isInstanceMember(node)) {
     if (manifest.instanceFiles?.[rel]?.includes(name)) return;
     if (entityPrivate(manifest, rel, enclosingEntityName(node), name)) return;

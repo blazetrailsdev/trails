@@ -119,7 +119,7 @@ export async function main(argv: string[]): Promise<number> {
     topN: 0,
     concernHooks: await loadConcernHooks(ruby, scope),
   });
-  const ledgered = withoutRemoved(report.packages, (await loadLedgerScope()).removedTsName);
+  const ledgered = withoutRemoved(report.packages, await loadLedgerScope(undefined, ruby));
   console.log(renderSkipped("extra-surface gate", ledgered.skipped));
   const staleConstants = staleConstantRows(
     [...(await loadLedgers()).values()].flat().filter((r) => inScope(r.package)),
@@ -183,8 +183,11 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const internalMarks = await loadInternalMarks();
-  const currentInternal = measureInternal(ledgered.packages);
-  const internal = internalViolations(internalMarks, currentInternal);
+  const measuredInternal = measureInternal(report.packages);
+  const internal = {
+    ...internalViolations(internalMarks, measureInternal(ledgered.packages)),
+    stale: internalViolations(internalMarks, measuredInternal).stale,
+  };
   if (internal.unmarked.length > 0) {
     console.error(
       `\nextra-surface gate: ${internal.unmarked.length} gated package(s) carry no ` +
@@ -215,7 +218,7 @@ export async function main(argv: string[]): Promise<number> {
       return 1;
     }
     await writeMarks(tightened(marks, measured));
-    await writeInternalMarks(tightenedInternal(internalMarks, currentInternal));
+    await writeInternalMarks(tightenedInternal(internalMarks, measuredInternal));
     console.log(
       `Wrote each package's ${MARK_GATE}-mark.json: narrowed ${stale.length} dimension(s).`,
     );
@@ -286,7 +289,7 @@ export async function main(argv: string[]): Promise<number> {
             (m.inlinedFrom === undefined
               ? ""
               : `, inlined-from ${m.inlinedFrom}/${marks[name].inlinedFrom}`)) +
-        `, internal ${currentInternal[name]}/${internalMarks[name]}`,
+        `, internal ${measuredInternal[name]}/${internalMarks[name]}`,
     )
     .join("; ");
   console.log(`extra-surface gate: OK (${summary})`);

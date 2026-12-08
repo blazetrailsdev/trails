@@ -13,7 +13,7 @@ const FIXTURE = {
     // include-graph resolution (Rails Base extends Inheritance::ClassMethods
     // through the Concern `included` hook). Both rules just do a file-scoped
     // lookup.
-    "packages/activerecord/lib/inheritance.ts": ["computeType"],
+    "packages/activerecord/lib/inheritance.ts": ["computeType", "tagString"],
     "packages/activerecord/lib/base.ts": ["computeType"],
     // Rails' `Rack::Lock` declares a private `unlock` (rack/lib/rack/lock.rb);
     // lock.ts also hosts a local `Mutex` protocol whose `unlock` mirrors the
@@ -28,6 +28,7 @@ const FIXTURE = {
     // association.rb:91), public on `Association` (:197).
     "packages/activerecord/lib/associations/preloader/association.ts": [],
   },
+  ledgered: { "packages/activerecord/lib/inheritance.ts": ["tagString"] },
   entities: {
     "packages/rack/lib/lock.ts": ["Lock", "Rack"],
     "packages/activerecord/lib/associations/preloader/association.ts": [
@@ -73,6 +74,11 @@ const tester = new RuleTester({
 
 tester.run("rails-private-jsdoc", rule, {
   valid: [
+    // `tagString` turned private at a bump whose pair is still ledgered.
+    {
+      filename: path.join(REPO_ROOT, "packages/activerecord/lib/inheritance.ts"),
+      code: `export function tagString() {}\n`,
+    },
     // Already tagged.
     {
       filename: inheritanceFile,
