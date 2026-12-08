@@ -1,6 +1,8 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { Psych } from "@blazetrails/ruby-compat/psych";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -753,6 +755,30 @@ describe("when parsed from 'http://example.com'", () => {
     uri = URI.parse("http://example.com")!;
   });
 
+  it("when inspected, should have the correct URI", () => {
+    expect(uri.inspect()).toContain("http://example.com");
+  });
+
+  it("when inspected, should have the correct class name", () => {
+    expect(uri.inspect()).toContain("Addressable::URI");
+  });
+
+  it("when inspected, should have the correct object id", () => {
+    expect(uri.inspect()).toContain(sprintf("%#0x", rbObjId(uri)));
+  });
+
+  describe("when Addressable::URI has been sub-classed", () => {
+    class CustomURIClass extends URI {}
+
+    beforeEach(() => {
+      uri = CustomURIClass.parse("http://example.com")!;
+    });
+
+    it("when inspected, should have the sub-classes name", () => {
+      expect(uri.inspect()).toContain("CustomURIClass");
+    });
+  });
+
   it("should use the 'http' scheme", () => {
     expect(uri.scheme).toBe("http");
   });
@@ -845,6 +871,19 @@ describe("when parsed from 'http://example.com'", () => {
     expect(uri.userinfo).toBe(null);
     expect(uri.user).toBe(null);
     expect(uri.password).toBe(null);
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: null,
+      path: "",
+      query: null,
+      fragment: null,
+    });
   });
 });
 
@@ -1287,6 +1326,19 @@ describe("when parsed from 'http://example.com:80/'", () => {
   it("should have no fragment", () => {
     expect(uri.fragment).toBe(null);
   });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: 80,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
+  });
 });
 
 describe("when parsed from 'http://example.com:8080/'", () => {
@@ -1328,6 +1380,19 @@ describe("when parsed from 'http://example.com:8080/'", () => {
 
   it("should have no fragment", () => {
     expect(uri.fragment).toBe(null);
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: 8080,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
   });
 });
 
@@ -1386,6 +1451,19 @@ describe("when parsed from 'http://example.com/path/to/resource/'", () => {
 
   it("should have no fragment", () => {
     expect(uri.fragment).toBe(null);
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: null,
+      path: "/path/to/resource/",
+      query: null,
+      fragment: null,
+    });
   });
 });
 
@@ -2841,6 +2919,34 @@ describe("when assigning path values", () => {
       uri.path = "uuid:0b3ecf60-3f93-11df-a9c3-001f5bfffe12";
       uri.scheme = "urn";
     }).not.toThrow();
+  });
+});
+
+describe("support serialization roundtrip", () => {
+  beforeEach(() => {
+    uri = new URI({
+      scheme: "http",
+      user: "user",
+      password: "password",
+      host: "example.com",
+      port: 80,
+      path: "/path",
+      query: "query=value",
+      fragment: "fragment",
+    });
+  });
+
+  it("is in a working state after being serialized with YAML", () => {
+    uri = URI.parse("http://example.com")!;
+    const clonedUri = Psych.unsafeLoad(Psych.dump(uri)) as URI;
+    expect(clonedUri.normalizedScheme()).toBe(uri.normalizedScheme());
+  });
+});
+
+describe("YAML safe loading", () => {
+  it("doesn't serialize anonymous objects", () => {
+    const url = URI.parse("http://example.com/")!;
+    expect(Psych.dump(url)).not.toContain("!ruby/object {}");
   });
 });
 

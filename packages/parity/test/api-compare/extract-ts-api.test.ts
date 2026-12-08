@@ -9303,3 +9303,79 @@ describe("extractClass — a static async new built by rbClassNewInstance", () =
     expect(ctor.inlinedFrom).toBeUndefined();
   });
 });
+
+describe("native spelling receiver type", () => {
+  function sitesWithLib(source: string): Record<string, CallSite[]> {
+    const file = "/p/merge.ts";
+    const options = { target: ts.ScriptTarget.Latest, module: ts.ModuleKind.ESNext };
+    const base = ts.createCompilerHost(options);
+    const host: ts.CompilerHost = {
+      ...base,
+      getSourceFile: (name, version) =>
+        name === file
+          ? ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true)
+          : base.getSourceFile(name, version),
+      fileExists: (name) => name === file || base.fileExists(name),
+      readFile: (name) => (name === file ? source : base.readFile(name)),
+    };
+    const info = extractFromProgram(ts.createProgram([file], options, host), "/p");
+    return Object.fromEntries(
+      fileFunctionsOf(info, "merge.ts").map((fn) => [fn.name, fn.callArgs ?? []]),
+    );
+  }
+
+  function argsWithLib(source: string): Record<string, string[]> {
+    return Object.fromEntries(
+      Object.entries(sitesWithLib(source)).map(([name, sites]) => [
+        name,
+        sites.filter((site) => site.name === "use").map((site) => site.args[0]),
+      ]),
+    );
+  }
+
+  it("marks a native spelling ~other unless the receiver is an Array or a plain object", () => {
+    const args = argsWithLib(
+      [
+        "class Hash { [k: string]: unknown }",
+        "interface Plain { a?: number }",
+        "interface Extended extends Plain { b?: string }",
+        "interface Fetching { fetch(k: string): unknown }",
+        "interface H extends Map<string, number> {}",
+        "type F = { fetch(k: string): unknown };",
+        "declare function use(x: unknown): void;",
+        "export function a(h: Hash, m: Map<string, number>, x: H, f: Fetching, g: F, r: Readonly<Map<string, number>>, pd: Partial<Date>) {",
+        "  use(Object.assign(h, {})); use(Object.assign(m, {})); use(Object.assign(x, {})); use(Object.assign(f, {}));",
+        "  use(Object.assign(g, {})); use(Object.assign(r, {})); use(Object.assign(pd, {}));",
+        "}",
+        "export function b(o: Record<string, unknown>, p: Plain, x: Extended) {",
+        "  use(Object.assign({}, o)); use(Object.assign(p, {})); use(Object.assign(x, {}));",
+        "}",
+        "export function c(xs: number[][], t: [number], bytes: Uint8Array, d: Date) {",
+        "  use(xs.flat()); use(t.slice()); use(xs.filter((x) => x)); use(bytes.slice()); use(bytes.filter((x) => x)); use(d);",
+        "}",
+        "export function e<T extends number[]>(xs: T, u: unknown) { use(xs.slice()); use(u as number[]); }",
+      ].join("\n"),
+    );
+    expect(args.a).toEqual(Array(7).fill("call:assign~other"));
+    expect(args.b).toEqual(["call:assign", "call:assign", "call:assign"]);
+    expect(args.c).toEqual([
+      "call:flat",
+      "call:slice",
+      "call:filter",
+      "call:slice~other",
+      "call:filter~other",
+      "id:d",
+    ]);
+    expect(args.e).toEqual(["call:slice", "id:u"]);
+  });
+
+  it("keeps ~other off a call's receiver", () => {
+    const sites = sitesWithLib(
+      [
+        "declare function use(x: unknown): void;",
+        "export function f(bytes: Uint8Array) { bytes.filter((x) => x).forEach(use); }",
+      ].join("\n"),
+    );
+    expect(sites.f.find((site) => site.name === "forEach")?.recv).toBe("call:filter");
+  });
+});
