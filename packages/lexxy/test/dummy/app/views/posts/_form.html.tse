@@ -1,3 +1,18 @@
+<% const tagName = controller.params.get("attachment_tag_name") %>
+<% if (tagName != null) { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { attachmentTagName: "<%= tagName %>" }})
+  </script>
+<% } %>
+
+<% if (controller.params.get("configure_authenticated_uploads") === "true") { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { authenticatedUploads: true }})
+  </script>
+<% } %>
+
 <% const contentTypeNamespace = controller.params.get("attachment_content_type_namespace") %>
 <% if (contentTypeNamespace != null) { %>
   <script type="module">
@@ -31,6 +46,7 @@
           "single-line": controller.params.get("multi_line_disabled") != null ? "true" : null,
           "rich-text": controller.params.get("rich_text_disabled") != null ? "false" : null,
           toolbar: controller.params.get("toolbar_disabled") != null ? "false" : (controller.params.get("toolbar_external") != null ? "external_toolbar" : null),
+          data: controller.params.get("authenticated_storage") === "true" ? { direct_upload_url: authenticatedDirectUploadsUrl() } : {},
           required: true }, async () => { %>
       <lexxy-prompt trigger="1" empty-results="No results"  name="mention">
         <%= await render({ partial: "people/prompt_item", collection: await TopLevel.Person.all(), as: "person" }) %>

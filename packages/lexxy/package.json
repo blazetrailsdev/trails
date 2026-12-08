@@ -50,6 +50,7 @@
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/rack-cors": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

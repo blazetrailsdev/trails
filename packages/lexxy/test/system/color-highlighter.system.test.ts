@@ -14,12 +14,17 @@ describe("ColorHighlighterTest", () => {
 
   beforeEach(async () => {
     t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    await t.beforeSetup();
     page = await t.page();
     await page.goto(t.editPostUrl(await fx.posts("hello_world")));
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    try {
+      await t.runCallbacks("teardown");
+    } finally {
+      await t._context?.close();
+    }
   });
 
   it("use bold and italic together", async () => {

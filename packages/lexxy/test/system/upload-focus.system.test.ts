@@ -23,13 +23,18 @@ describe("UploadFocusTest", () => {
 
   beforeEach(async () => {
     t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    await t.beforeSetup();
     page = await t.page();
     await page.goto(t.editPostUrl(await fx.posts("empty")));
     await waitForEditor(page);
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    try {
+      await t.runCallbacks("teardown");
+    } finally {
+      await t._context?.close();
+    }
   });
 
   it("upload completion does not steal focus from title field", async () => {

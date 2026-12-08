@@ -1643,6 +1643,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/rack-cors':
+        specifier: workspace:*
+        version: link:../rack-cors
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
