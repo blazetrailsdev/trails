@@ -21,6 +21,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import { Comparable, cmp } from "@blazetrails/ruby-compat/comparable";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Set as RbSet } from "@blazetrails/ruby-compat/set";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -580,8 +582,51 @@ export class Timezone {
     return `#<${rbModName(this.constructor)}: ${this.identifier}>`;
   }
 
-  abbr(time: Time | DateTime | Timestamp = Time.now()): string {
+  offsetsUpTo(
+    to: Time | DateTime | Timestamp,
+    from: Time | DateTime | Timestamp | null = null,
+  ): TimezoneOffset[] {
+    if (to == null) throw new ArgumentError("to must be specified");
+
+    const toTimestamp = Timestamp.for(to) as Timestamp;
+    const fromTimestamp = from != null ? (Timestamp.for(from) as Timestamp) : from;
+    const transitions = this.transitionsUpTo(toTimestamp, fromTimestamp);
+
+    if (transitions.length === 0) {
+      let period: TimezonePeriod;
+      if (fromTimestamp != null) {
+        period = this.periodFor(fromTimestamp);
+      } else {
+        period = this.periodFor(toTimestamp.addAndSetUtcOffset(-3600, "utc"));
+      }
+
+      return [period.offset];
+    } else {
+      const result = new RbSet<TimezoneOffset>();
+
+      const first = transitions[0];
+      if (!(fromTimestamp != null && rbEqual(first.at(), fromTimestamp))) {
+        result.add(first.previousOffset);
+      }
+
+      for (const t of transitions) {
+        result.add(t.offset);
+      }
+
+      return [...result];
+    }
+  }
+
+  abbreviation(time: Time | DateTime | Timestamp = Time.now()): string {
     return this.periodFor(time).abbreviation;
+  }
+
+  abbr(time: Time | DateTime | Timestamp = Time.now()): string {
+    return this.abbreviation(time);
+  }
+
+  baseUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
+    return this.periodFor(time).baseUtcOffset;
   }
 
   observedUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
@@ -706,6 +751,15 @@ export class Timezone {
 
       return ts.addAndSetUtcOffset(-period.observedUtcOffset, "utc");
     });
+  }
+
+  _dump(_limit: number): string {
+    return this.identifier;
+  }
+
+  /** @missingRailsName data — PERMANENT */
+  static _load(data: string | typeof String.prototype): Timezone {
+    return Timezone.get(data.valueOf());
   }
 
   /** @internal */
