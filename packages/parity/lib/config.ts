@@ -115,7 +115,7 @@ export interface ScopedSkipGroup {
  * class is neither expected as a superclass host nor scored for its members.
  *
  * This is deliberately narrow. A class trails simply has not ported yet is a
- * gap and belongs in `unported-files.ts` (whole file) or stays reported.
+ * gap and belongs in its package config's `unportedFiles` (whole file) or stays reported.
  */
 export interface RubyOnlyClass {
   fqn: string;
@@ -208,7 +208,7 @@ export interface PackageParityConfig {
   unportedFiles?: readonly UnportedFile[];
 }
 
-const UNIT_KEYS: Record<string, "string" | "boolean" | "strings"> = {
+const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
   name: "string",
   tsRoot: "string",
   testRoot: "string",
@@ -219,7 +219,9 @@ const UNIT_KEYS: Record<string, "string" | "boolean" | "strings"> = {
   registerDir: "string",
 };
 
-const UNPORTED_KEYS: Record<string, "string" | "strings"> = {
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+const UNPORTED_KEYS: Record<KeysOfUnion<UnportedFile>, "string" | "strings"> = {
   reason: "string",
   pattern: "string",
   testFile: "string",
@@ -235,12 +237,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function checkKeys(
   value: Record<string, unknown>,
-  keys: Record<string, string>,
+  keys: Readonly<Record<string, string>>,
   where: string,
   problems: string[],
 ): void {
   for (const [key, field] of Object.entries(value)) {
-    const kind = keys[key];
+    const kind = Object.hasOwn(keys, key) ? keys[key] : undefined;
     if (kind === undefined) problems.push(`${where}: unknown key \`${key}\``);
     else if (kind === "strings") {
       if (!Array.isArray(field) || field.some((s) => typeof s !== "string"))
