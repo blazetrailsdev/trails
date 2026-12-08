@@ -265,10 +265,10 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rack/rack-session.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:450 resolves rack-session (2.1.1), inside
+      // vendor/rails/v8.1.4.1/Gemfile.lock:426 resolves rack-session (2.1.2), inside
       // both declared ranges (actionpack `>= 1.0.1`,
       // vendor/rails/v8.1.4.1/actionpack/actionpack.gemspec:40;
-      // vendor/rails/v8.1.4.1/Gemfile.lock:590 requires rack-session (>= 2.0.0, < 3)
+      // vendor/rails/v8.1.4.1/Gemfile.lock:566 requires rack-session (>= 2.0.0, < 3)
       // under sinatra).
       ref: "v2.1.1",
     },
@@ -326,7 +326,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/rack/rack-test.git",
       // vendor/rails/v8.1.4.1/actionpack/actionpack.gemspec:41 declares
       // `add_dependency "rack-test", ">= 0.6.3"`;
-      // vendor/rails/v8.1.4.1/Gemfile.lock:453 resolves rack-test (2.2.0).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:429 resolves rack-test (2.2.0).
       ref: "v2.2.0",
     },
     packages: [
@@ -386,8 +386,8 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rack/rackup.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:455 resolves rackup (2.2.1), required by
-      // vendor/rails/v8.1.4.1/Gemfile.lock:93 requires rackup (>= 1.0.0) under railties.
+      // vendor/rails/v8.1.4.1/Gemfile.lock:431 resolves rackup (2.3.1), required by
+      // vendor/rails/v8.1.4.1/Gemfile.lock:94 requires rackup (>= 1.0.0) under railties.
       ref: "v2.2.1",
     },
     // `lib/rackup/` (the Rackup module root), the same shape as `rack`.
@@ -438,7 +438,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/bcrypt-ruby/bcrypt-ruby.git",
       // vendor/rails/v8.1.4.1/Gemfile:35 declares `gem "bcrypt", "~> 3.1.11"`;
-      // vendor/rails/v8.1.4.1/Gemfile.lock:149 resolves bcrypt (3.1.20).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:143 resolves bcrypt (3.1.22).
       ref: "v3.1.20",
     },
     packages: [
@@ -470,7 +470,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/brianmario/mysql2.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:379 resolves mysql2 (0.5.6).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:361 resolves mysql2 (0.5.6).
       ref: "0.5.6",
     },
     packages: [
@@ -505,7 +505,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/sparklemotion/sqlite3-ruby.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:625 resolves sqlite3 (2.7.3).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:600 resolves sqlite3 (2.9.4).
       ref: "v2.7.3",
     },
     packages: [
@@ -524,7 +524,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/marcel.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:350 resolves marcel (1.0.4), which
+      // vendor/rails/v8.1.4.1/Gemfile.lock:333 resolves marcel (1.1.1), which
       // Active Storage depends on.
       ref: "v1.0.4",
     },
@@ -544,7 +544,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/builder.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:159 resolves builder (3.3.0), which
+      // vendor/rails/v8.1.4.1/Gemfile.lock:152 resolves builder (3.3.0), which
       // ActionView's `Template::Handlers::Builder` requires.
       ref: "v3.3.0",
     },
@@ -564,7 +564,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/minimagick/minimagick.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:358 resolves mini_magick (5.3.1), which
+      // vendor/rails/v8.1.4.1/Gemfile.lock:341 resolves mini_magick (5.3.1), which
       // image_processing (Active Storage's variant processor) depends on.
       ref: "v5.3.1",
     },
@@ -727,7 +727,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/rails-dom-testing.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:457 resolves rails-dom-testing (2.3.0); a
+      // vendor/rails/v8.1.4.1/Gemfile.lock:433 resolves rails-dom-testing (2.3.0); a
       // read-anchor only, like minitest.
       ref: "v2.3.0",
     },
@@ -746,7 +746,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/sparklemotion/nokogiri.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:399 resolves nokogiri (1.19.7); a read-anchor
+      // vendor/rails/v8.1.4.1/Gemfile.lock:379 resolves nokogiri (1.19.7); a read-anchor
       // for packages/nokogiri, like rails-dom-testing.
       ref: "v1.19.7",
     },
@@ -764,7 +764,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/xml4r/libxml-ruby.git",
-      // vendor/rails/v8.1.4.1/Gemfile.lock:336 resolves libxml-ruby (5.0.5),
+      // vendor/rails/v8.1.4.1/Gemfile.lock:317 resolves libxml-ruby (6.0.0),
       // which ActiveSupport's XmlMini LibXML engines require.
       ref: "5.0.5",
     },
@@ -1275,7 +1275,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/ruby/net-protocol.git",
       // vendor/net-smtp/v0.5.1/net-smtp.gemspec:30 declares an unbounded
-      // `net-protocol`; vendor/rails/v8.1.4.1/Gemfile.lock:389 resolves
+      // `net-protocol`; vendor/rails/v8.1.4.1/Gemfile.lock:369 resolves
       // net-protocol (0.2.2).
       ref: "v0.2.2",
     },
