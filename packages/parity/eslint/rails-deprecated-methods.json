@@ -1,13 +1,7 @@
 {
   "files": {
-    "packages/activerecord/lib/connection-adapters/mysql/schema-definitions.ts": [
-      "_unsignedDecimal",
-      "_unsignedFloat",
-      "unsignedDecimal",
-      "unsignedFloat"
-    ],
     "packages/activerecord/lib/connection-handling.ts": ["_connection", "connection"],
-    "packages/activesupport/lib/core-ext/benchmark.ts": ["_ms", "ms"],
+    "packages/activerecord/lib/database-configurations/hash-config.ts": ["_pool", "pool"],
     "packages/mail/lib/check-delivery-params.ts": [
       "_check",
       "_checkAddr",

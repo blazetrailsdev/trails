@@ -16,7 +16,6 @@
 {"package":"actioncontroller","rubyFile":"metal/flash.rb","rubyName":"action_methods","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actioncontroller","rubyFile":"metal/flash.rb","rubyName":"add_flash_types","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actioncontroller","rubyFile":"metal/head.rb","rubyName":"head","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
-{"package":"actioncontroller","rubyFile":"metal/implicit_render.rb","rubyName":"send_action","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actioncontroller","rubyFile":"metal/live.rb","rubyName":"each_chunk","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actioncontroller","rubyFile":"metal/live.rb","rubyName":"perform_write","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actioncontroller","rubyFile":"metal/live.rb","rubyName":"process","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
