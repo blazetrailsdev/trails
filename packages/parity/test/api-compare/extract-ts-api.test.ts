@@ -95,6 +95,82 @@ describe("extractClass — a `declare` member typed `typeof fn`", () => {
   });
 });
 
+function extractWithBase(source: string, baseFile: string): ClassInfo {
+  const BASE = `/repo/packages/activerecord/${baseFile}`;
+  const files: Record<string, string> = {
+    [BASE]: "export declare class Base {}",
+    [VIRTUAL]: `import { Base } from "${BASE.replace(/\.d\.ts$|\.ts$/, "")}";\n${source}`,
+  };
+  const host: ts.CompilerHost = {
+    getSourceFile: (name) =>
+      files[name] === undefined
+        ? undefined
+        : ts.createSourceFile(name, files[name], ts.ScriptTarget.Latest, true),
+    getDefaultLibFileName: () => "lib.d.ts",
+    writeFile: () => undefined,
+    getCurrentDirectory: () => "/",
+    getCanonicalFileName: (n) => n,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => "\n",
+    fileExists: (name) => files[name] !== undefined,
+    readFile: (name) => files[name],
+  };
+  const program = ts.createProgram([VIRTUAL, BASE], { noLib: true }, host);
+  const checker = program.getTypeChecker();
+  let found: ClassInfo | null = null;
+  ts.forEachChild(program.getSourceFile(VIRTUAL)!, (node) => {
+    if (ts.isClassDeclaration(node) && node.name?.text === "Foo") {
+      found = extractClass(node, checker, VIRTUAL);
+    }
+  });
+  if (!found) throw new Error("class Foo not found");
+  return found;
+}
+
+describe("extractClass — a declared column attribute reader", () => {
+  const reader = (cls: ClassInfo, name: string) =>
+    cls.instanceMethods.find((m) => m.name === name)?.attributeReader;
+
+  it("marks a record's column declares through a published base.d.ts", () => {
+    const cls = extractWithBase(
+      `function helper_fn(): void {}
+      class Foo extends Base {
+        declare queue_name: string;
+        declare content_typePreviouslyChanged: () => boolean;
+        declare savedChangeToContent_type: () => boolean;
+        declare content_typeBeforeTypeCast: () => unknown;
+        declare do_thing: () => void;
+        declare helper_fn: typeof helper_fn;
+      }`,
+      "dist/base.d.ts",
+    );
+    expect(reader(cls, "queue_name")).toBe(true);
+    expect(reader(cls, "content_typePreviouslyChanged")).toBe(true);
+    expect(reader(cls, "savedChangeToContent_type")).toBe(true);
+    expect(reader(cls, "content_typeBeforeTypeCast")).toBe(true);
+    expect(reader(cls, "do_thing")).toBeUndefined();
+    expect(reader(cls, "helper_fn")).toBeUndefined();
+  });
+
+  it("marks a class module's data declares and not its function declares", () => {
+    const cls = extractFromSource(
+      `declare const classModule: unique symbol;
+      class Foo {
+        static readonly [classModule] = true;
+        declare batch_id: number;
+        declare do_thing: () => void;
+      }`,
+    );
+    expect(reader(cls, "batch_id")).toBe(true);
+    expect(reader(cls, "do_thing")).toBeUndefined();
+  });
+
+  it("leaves a plain class's declares unmarked", () => {
+    const cls = extractFromSource(`class Foo { declare batch_id: number; }`);
+    expect(reader(cls, "batch_id")).toBeUndefined();
+  });
+});
+
 describe("extractClass — a splat whose last element is a block", () => {
   it("credits a rest typed as a tuple ending in a function, and not a bare rest", () => {
     const cls = extractFromSource(
