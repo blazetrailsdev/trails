@@ -1,4 +1,5 @@
 import {
+  ArgumentError,
   IOError,
   OpenSSL,
   Process,
@@ -61,8 +62,8 @@ export class Connections {
   }
 
   async request(http: Http, request: unknown): Promise<unknown> {
-    if (!(http.ipaddr && !(await http.isProxy()) && http.useSsl && !http.isStarted())) {
-      throw new TypeError("Only new, direct TLS connections pinned to an address are pooled");
+    if (!(http.ipaddr && !(await http.isProxy()) && http.isUseSsl() && !http.isStarted())) {
+      throw new ArgumentError("Only new, direct TLS connections pinned to an address are pooled");
     }
     const address = JSON.stringify([http.address, http.port, http.ipaddr]);
 

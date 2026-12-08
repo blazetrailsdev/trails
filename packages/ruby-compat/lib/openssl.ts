@@ -302,11 +302,20 @@ const TLS1_DEFAULT_TIMEOUT = 7200;
  * the host's serialized session, with the time it was established and its
  * lifetime in seconds. The host reports neither, so `time` is the moment the
  * host handed the session over and `timeout` is `TLS1_DEFAULT_TIMEOUT`, OpenSSL's
- * `tls1_default_timeout` (`ssl/t1_lib.c`).
+ * `tls1_default_timeout` (`ssl/t1_lib.c`). OpenSSL keeps the peer's
+ * certificate in the session, so a resumed handshake, which sends none, still
+ * answers `peer_cert` (`SSL_get_peer_certificate` reads `s->session->peer`); the
+ * host does not, so the session carries it.
  *
  * @noRailsEquivalent PERMANENT
  */
 export class Session {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _peerCert: Certificate | null = null;
+
   constructor(
     /**
      * @internal
@@ -507,10 +516,12 @@ export class SSLSocket<IO extends SSLSocketIO = SSLSocketIO> {
         options: this.context.options,
         session: this._session?._der ?? null,
         sessionNewCb: (der) => {
-          if (this.context.sessionNewCb !== null) this.context.sessionNewCb(this, new Session(der));
+          const session = new Session(der);
+          session._peerCert = this._peerCert;
+          if (this.context.sessionNewCb !== null) this.context.sessionNewCb(this, session);
         },
         peerCertCb: (der) => {
-          this._peerCert = der === null ? null : new Certificate(der);
+          this._peerCert = der === null ? (this._session?._peerCert ?? null) : new Certificate(der);
         },
         ca,
         defaultPaths,

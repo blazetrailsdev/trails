@@ -1,6 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
-import { prepend } from "@blazetrails/ruby-compat";
+import { ArgumentError, prepend } from "@blazetrails/ruby-compat";
 import { Request } from "@blazetrails/web-push";
 import { Subscription } from "../../app/models/push/subscription.ts";
 import { Pool } from "../../lib/web-push/pool.ts";
@@ -37,7 +37,7 @@ export const PersistentRequest = {
   async perform(this: RequestHost): Promise<unknown> {
     const endpointIp = this._options.endpointIp;
     if (!endpointIp)
-      throw new TypeError("Push deliveries must be pinned to a resolved endpoint IP");
+      throw new ArgumentError("Push deliveries must be pinned to a resolved endpoint IP");
 
     const http = new HTTP(this.uri().host, this.uri().port, null);
     http.ipaddr = endpointIp;
