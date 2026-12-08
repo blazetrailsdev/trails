@@ -556,6 +556,7 @@ export default defineConfig(
       "packages/bcrypt/lib/**/*.ts",
       "packages/trailties/lib/**/*.ts",
       "packages/thor/{lib,test}/**/*.ts",
+      "packages/useragent/lib/**/*.ts",
     ],
     ignores: ["**/*.test.ts"],
     rules: {
@@ -586,6 +587,7 @@ export default defineConfig(
       // Absent from the rails-private manifest by construction, so the
       // receipt pairing is mandatory package-wide there (RFC 0129).
       "packages/ruby-compat/{lib,test}/**/*.ts",
+      "packages/useragent/lib/**/*.ts",
     ],
     // test-helpers/ mirrors Rails' test/ code, which the Ruby extractor never
     // reads, so the manifest cannot back an `@internal` there by construction
@@ -1516,6 +1518,19 @@ export default defineConfig(
           ],
         },
       ],
+    },
+  },
+  // CLAUDE.md, "Module mixins": an `interface X extends Included<typeof M> {}` merged
+  // with its class is the typed form of `include(X, M)`; conduit is the example app that ships it
+  // without per-line suppressions.
+  {
+    files: ["examples/conduit/app/{controllers,models}/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-object-type": [
+        "error",
+        { allowInterfaces: "with-single-extends" },
+      ],
+      "@typescript-eslint/no-unsafe-declaration-merging": "off",
     },
   },
 );

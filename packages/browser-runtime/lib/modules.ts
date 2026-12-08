@@ -75,7 +75,95 @@ function asyncCall(body: string): { js: string; ok: boolean } {
   return { js: outputText.trim().replace(/;$/, ""), ok: diagnostics.length === 0 };
 }
 
+function boundNames(name: ts.BindingName, into: string[]): void {
+  if (ts.isIdentifier(name)) into.push(name.text);
+  else
+    for (const element of name.elements)
+      if (!ts.isOmittedExpression(element)) boundNames(element.name, into);
+}
+
 export function consoleLine(code: string): string {
-  const expression = asyncCall(`(\n${code}\n)`);
-  return expression.ok ? expression.js : asyncCall(`{\n${code}\n}`).js;
+  const file = ts.createSourceFile("console.ts", code, ts.ScriptTarget.ES2022, true);
+  const statements = file.statements;
+  const declares = statements.some(
+    (s) => ts.isVariableStatement(s) || ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s),
+  );
+  const expression = declares ? null : asyncCall(`(\n${code}\n)`);
+  let body: string;
+  const names: string[] = [];
+  const lexical: string[] = [];
+  if (expression?.ok) {
+    body = `return (\n${code}\n);`;
+  } else {
+    const edits: Array<{ start: number; end: number; text: string }> = [];
+    const hoisted: string[] = [];
+    for (const statement of statements) {
+      const at = { start: statement.getStart(file), end: statement.end };
+      if (ts.isVariableStatement(statement)) {
+        const flags = statement.declarationList.flags;
+        const bound: string[] = [];
+        const assignments = statement.declarationList.declarations.map((declaration) => {
+          boundNames(declaration.name, bound);
+          const value = declaration.initializer?.getText(file) ?? "undefined";
+          return `(${declaration.name.getText(file)} = ${value})`;
+        });
+        names.push(...bound);
+        const bind =
+          flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)
+            ? `__bind(${JSON.stringify(bound)}, ${Boolean(flags & ts.NodeFlags.Const)});`
+            : "";
+        if (bind) lexical.push(...bound);
+        edits.push({ ...at, text: `;${assignments.join(", ")};${bind}` });
+      } else if (ts.isFunctionDeclaration(statement) && statement.name) {
+        names.push(statement.name.text);
+        hoisted.push(`;${statement.name.text} = (${statement.getText(file)});`);
+        edits.push({ ...at, text: ";" });
+      } else if (ts.isClassDeclaration(statement) && statement.name) {
+        names.push(statement.name.text);
+        edits.push({ ...at, text: `;${statement.name.text} = (${statement.getText(file)});` });
+      }
+    }
+    const last = statements.at(-1);
+    if (last && ts.isExpressionStatement(last)) {
+      edits.push({
+        start: last.getStart(file),
+        end: last.end,
+        text: `;return (${last.expression.getText(file)});`,
+      });
+    }
+    body = code;
+    for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+      body = `${body.slice(0, edit.start)}${edit.text}${body.slice(edit.end)}`;
+    }
+    body = `${hoisted.join("\n")}\n${body}`;
+  }
+  const declared = JSON.stringify([...new Set(names)]);
+  return asyncCall(`{
+const __lexical = (__scope[Symbol.for("trails:console-lexical")] ??= new Set());
+for (const name of ${JSON.stringify([...new Set(names)])})
+if (__lexical.has(name)) throw new SyntaxError(\`Identifier '\${name}' has already been declared\`);
+const __bind = (bound, constant) => {
+for (const name of bound) {
+__lexical.add(name);
+if (!constant) continue;
+const value = __scope[name];
+Object.defineProperty(__scope, name, {
+get: () => value,
+set() { throw new TypeError("Assignment to constant variable."); },
+enumerable: true,
+configurable: true,
+});
+}
+};
+const __declared = ${declared}.filter((name) => !(name in __scope));
+for (const name of __declared) __scope[name] = undefined;
+try {
+with (__scope) {
+${body}
+}
+} catch (error) {
+for (const name of __declared) if (__scope[name] === undefined) { delete __scope[name]; __lexical.delete(name); }
+throw error;
+}
+}`).js;
 }

@@ -35,6 +35,7 @@ export type CanonicalKind =
   | "instanceOf"
   | "notInstanceOf"
   | "kindOf"
+  | "notKindOf"
   | "respondTo"
   | "hasKey"
   | "notHasKey"
@@ -78,6 +79,8 @@ const NEGATION: Partial<Record<CanonicalKind, CanonicalKind>> = {
   notRespondTo: "respondTo",
   instanceOf: "notInstanceOf",
   notInstanceOf: "instanceOf",
+  kindOf: "notKindOf",
+  notKindOf: "kindOf",
   // `expect(() => …).not.toThrow()` is the port of `assert_nothing_raised`,
   // which minitest spells as its own assertion rather than as `refute_raises`.
   raises: "nothingRaised",
@@ -215,7 +218,10 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_not_to_be: "notEqual",
   expect_to_equal: "equal",
   expect_to_break_down_to: "equal",
+  expect_to_change_from_to: "equal",
   expect_not_to_equal: "notEqual",
+  should_equal: "equal",
+  should_not_equal: "notEqual",
   expect_to_be_nil: "nil",
   expect_not_to_be_nil: "notNil",
   expect_to_be_falsey: "falsy",
@@ -241,6 +247,10 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   "expect_not_to_be_>=": "falsy",
   "expect_not_to_be_<": "falsy",
   "expect_not_to_be_<=": "falsy",
+  expect_not_to_be_a: "notKindOf",
+  expect_not_to_be_an: "notKindOf",
+  expect_not_to_be_kind_of: "notKindOf",
+  expect_not_to_be_a_kind_of: "notKindOf",
   expect_to_be_a: "kindOf",
   expect_to_be_a_kind_of: "kindOf",
   expect_to_be_an: "kindOf",
@@ -296,6 +306,7 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toBeTypeOfAnd: "kindOf",
   toBeExactInstanceOf: "instanceOf",
   toEqualRuby: "equal",
+  toChangeFromTo: "equal",
   toBeRubyTruthy: "truthy",
   toBeRubyFalsy: "falsy",
   toBeWithinDelta: "inDelta",
@@ -454,6 +465,7 @@ export interface KindHistogram {
  */
 const HISTOGRAM_FOLD: Partial<Record<CanonicalKind, CanonicalKind>> = {
   kindOf: "instanceOf",
+  notKindOf: "notInstanceOf",
   same: "equal",
   notSame: "notEqual",
 };

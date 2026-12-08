@@ -148,7 +148,7 @@ export class Group {
           if (!rtest(this.options[name])) return;
 
           let value = this.options[name];
-          if (value === true) value = snakeCase(name);
+          if (value === true) value = snakeCase(name).replaceAll("_", "-");
           const self = this.constructor as GroupClass;
           const prepared = await self.prepareForInvocation(name, value);
           const [klass, command = null] = Array.isArray(prepared) ? prepared : [prepared];
@@ -410,7 +410,7 @@ export class Group {
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
 
     let toParse = args;
-    if (!klass["strictArgsPosition?"](config)) toParse = toParse.concat(opts.remaining());
+    if (!klass.isStrictArgsPosition(config)) toParse = toParse.concat(opts.remaining());
 
     const thorArgs = new Arguments(klass.arguments());
     for (const [k, v] of Object.entries(thorArgs.parse(toParse))) rbFSend(this, `${k}=`, v);

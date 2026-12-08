@@ -109,6 +109,7 @@ import {
 import { TAG as MISSING_RAILS_NAME_TAG, suppressedNamesIn } from "./missing-rails-name-tags.js";
 import { TAG as INVENTED_ARM_TAG, inventedArmsIn } from "./invented-arm-tags.js";
 import { TAG as INLINED_FROM_TAG, inlinedFromIn } from "./inlined-from-tags.js";
+import { KERNEL_CALLEES } from "./kernel-callees.js";
 
 const OPTION_READER_FUNCTIONS = new Set([
   "fetch",
@@ -129,20 +130,6 @@ const OPTION_READER_FUNCTIONS = new Set([
  */
 const SEND_CALLEES = new Set(Object.keys(RUBY_COMPAT_RECORDED_NAMES));
 const SEND_CALLEES_RUBY_NAME = RUBY_COMPAT_RECORDED_NAMES;
-/**
- * ruby-compat's `Kernel#load` (`rb_f_load`, vendor/ruby/v3.3.11/load.c:903),
- * which is a call to Ruby's `load`, and `rbProcCall`, Ruby's
- * `callable.call(*args)` (`rb_proc_call`, vendor/ruby/v3.3.11/proc.c:990),
- * which is a call to Ruby's `call`, `rbFSystem`, Ruby's `system`, and
- * `rbAryInitialize`, Ruby's `Array.new(size, val)` (`rb_ary_initialize`,
- * vendor/ruby/v3.3.11/array.c:1085).
- */
-const KERNEL_CALLEES = new Map([
-  ["rbFLoad", "load"],
-  ["rbProcCall", "call"],
-  ["rbFSystem", "system"],
-  ["rbAryInitialize", "constructor"],
-]);
 /**
  * ruby-compat's `Module#const_get` family. The module is Ruby's receiver, so it
  * is not an argument: `constGet(Object, name)` pairs with `Object.const_get(name)`.
@@ -879,12 +866,19 @@ export function extractFromProgram(
           }
           for (const nested of staticModuleInstances(node, classInfo.name)) {
             const literal = unwrapAssertions(nested.init);
-            const instanceMethods =
-              ts.isObjectLiteralExpression(literal) &&
-              /^[A-Z]/.test(nested.name) &&
-              /[a-z]/.test(nested.name)
-                ? harvestObjectLiteralMethods(literal, checker, relPath, undefined, conventions)
-                : harvestModuleInstanceMethods(nested.init, checker, relPath, conventions);
+            if (
+              !ts.isObjectLiteralExpression(literal) ||
+              !/^[A-Z]/.test(nested.name) ||
+              !/[a-z]/.test(nested.name)
+            )
+              continue;
+            const instanceMethods = harvestObjectLiteralMethods(
+              literal,
+              checker,
+              relPath,
+              undefined,
+              conventions,
+            );
             if (instanceMethods.length === 0) continue;
             info.modules[`${relPath}:${nested.seat}`] = {
               name: nested.name,
@@ -1226,7 +1220,7 @@ export function extractFromProgram(
                   .flatMap((o) =>
                     harvestObjectLiteralMethods(o, checker, relPath, undefined, conventions),
                   )
-              : harvestModuleInstanceMethods(decl.initializer, checker, relPath, conventions);
+              : [];
           // A Ruby module nested in a plain-object module
           // (`LibXML::Conversions::Document`, `ForkTracker::CoreExt`) is a
           // capitalised member holding its own object literal that the file
@@ -1485,20 +1479,6 @@ export function extractFromProgram(
       .filter(ts.isClassDeclaration)
       .flatMap((klass) => klass.members.filter(ts.isClassStaticBlockDeclaration))
       .flatMap((staticBlock) => [...staticBlock.body.statements]);
-    for (const statement of [...sourceFile.statements, ...staticBlockStatements]) {
-      const call = ts.isExpressionStatement(statement) ? statement.expression : undefined;
-      if (!call || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
-        continue;
-      }
-      const [alias, original] = call.arguments;
-      if (call.expression.name.text !== "aliasMethod" || !alias || !original) continue;
-      if (!ts.isStringLiteralLike(alias) || !ts.isStringLiteralLike(original)) continue;
-      const mod = info.modules[`${relPath}:${call.expression.expression.getText(sourceFile)}`];
-      const aliased = mod?.instanceMethods.find((m) => m.name === original.text);
-      if (!mod || !aliased || mod.instanceMethods.some((m) => m.name === alias.text)) continue;
-      mod.instanceMethods.push({ ...aliased, name: alias.text, aliasOf: original.text });
-    }
-
     // `ClassMethods.tasks = ClassMethods.commands;` — Ruby's
     // `alias_method :tasks, :commands` on a plain-object module whose literal
     // types the alias with a placeholder slot.
@@ -1831,22 +1811,6 @@ export function extractFromProgram(
     )) {
       if (fileFunctions.some((f) => f.name === credited.name)) continue;
       fileFunctions.push(credited);
-    }
-
-    for (const statement of sourceFile.statements) {
-      const call = ts.isExpressionStatement(statement) ? statement.expression : undefined;
-      if (!call || !ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
-        continue;
-      }
-      const [alias, original] = call.arguments;
-      if (call.expression.name.text !== "aliasMethod" || !alias || !original) continue;
-      if (!ts.isStringLiteralLike(alias) || !ts.isStringLiteralLike(original)) continue;
-      if (info.modules[`${relPath}:${call.expression.expression.getText(sourceFile)}`]) continue;
-      const receiver = call.expression.expression;
-      if (!ts.isIdentifier(receiver) || !importedModuleBinding(receiver, checker)) continue;
-      const aliased = fileFunctions.find((f) => f.name === original.text);
-      if (!aliased || fileFunctions.some((f) => f.name === alias.text)) continue;
-      fileFunctions.push({ ...aliased, name: alias.text, aliasOf: original.text });
     }
 
     // Always record file-level functions so compare.ts can match methods
@@ -4347,7 +4311,7 @@ function rbModAttrMacro(name: string): { reader: boolean; writer: boolean } | un
 /**
  * The `.call` receivers of `attr_internal_*` (`core_ext/module/attr_internal.rb:5-23`),
  * which define instance methods only: `attrInternal.call(m, "x")` is `x` and `x=`
- * on `m`, the `moduleEval` carrier of the module it is called inside.
+ * on `m`, the module it is called inside.
  */
 function attrInternalMacro(name: string): { reader: boolean; writer: boolean } | undefined {
   switch (name) {
@@ -4719,9 +4683,6 @@ function enclosingEntity(node: ts.Node): { name: string; seatsModule: boolean } 
   for (let cur: ts.Node | undefined = node.parent; cur; cur = cur.parent) {
     if (ts.isClassDeclaration(cur) && cur.name) return { name: cur.name.text, seatsModule: false };
     if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name)) {
-      if (isExportedModuleConst(cur.getSourceFile(), cur.name.text)) {
-        return { name: cur.name.text, seatsModule: true };
-      }
       const seatsModule =
         cur.initializer !== undefined &&
         ts.isObjectLiteralExpression(cur.initializer) &&
@@ -4744,7 +4705,7 @@ function enclosingEntity(node: ts.Node): { name: string; seatsModule: boolean } 
       if (name !== undefined) {
         return {
           name,
-          seatsModule: isExportedModuleConst(cur.parent, name) || isExportedConst(cur.parent, name),
+          seatsModule: isExportedConst(cur.parent, name),
         };
       }
     }
@@ -4885,24 +4846,6 @@ function isExportedConst(sourceFile: ts.SourceFile, name: string): boolean {
       stmt.declarationList.declarations.some(
         (decl) => ts.isIdentifier(decl.name) && decl.name.text === name,
       ),
-  );
-}
-
-function isExportedModuleConst(sourceFile: ts.SourceFile, name: string): boolean {
-  return sourceFile.statements.some(
-    (stmt) =>
-      ts.isVariableStatement(stmt) &&
-      isExported(stmt) &&
-      stmt.declarationList.declarations.some((decl) => {
-        if (!ts.isIdentifier(decl.name) || decl.name.text !== name || !decl.initializer)
-          return false;
-        const init = unwrapAssertions(decl.initializer);
-        return (
-          ts.isNewExpression(init) &&
-          ts.isIdentifier(init.expression) &&
-          init.expression.text === "Module"
-        );
-      }),
   );
 }
 
@@ -5076,46 +5019,6 @@ function unwrapAssertions(expr: ts.Expression): ts.Expression {
   return cur;
 }
 
-/**
- * The methods an exported `Module` instance is built with — Ruby's
- * `module X; def m; end; end` ported as a live module (ruby-compat/lib/include.ts):
- *
- * - `new Module().include({ m() {} })` — every object literal an `.include(...)`
- *   chained on the construction is handed.
- * - `new Module((mod) => { mod.defineMethod("m", fn) })` — every `defineMethod`
- *   the block calls on its own parameter with a literal name.
- * - `new Module((mod) => { delegate.call(mod, "m", { to: "target" }) })` — every
- *   literal name `delegate` is handed with the block's own parameter as `self`
- *   (Ruby's `delegate :m, to: :target` in a module body).
- */
-export function harvestModuleInstanceMethods(
-  init: ts.Expression,
-  checker: ts.TypeChecker,
-  file: string,
-  conventions: Conventions = TRAILS_CONVENTIONS,
-): MethodInfo[] {
-  const literals: ts.ObjectLiteralExpression[] = [];
-  let cur = unwrapAssertions(init);
-  while (
-    ts.isCallExpression(cur) &&
-    ts.isPropertyAccessExpression(cur.expression) &&
-    cur.expression.name.text === "include"
-  ) {
-    const arg = cur.arguments[0] && sameFileObjectLiteral(unwrapAssertions(cur.arguments[0]));
-    if (arg) literals.unshift(arg);
-    cur = unwrapAssertions(cur.expression.expression);
-  }
-  if (!ts.isNewExpression(cur) || !ts.isIdentifier(cur.expression)) return [];
-  if (cur.expression.text !== "Module") return [];
-  const out = literals.flatMap((literal) =>
-    harvestObjectLiteralMethods(literal, checker, file, undefined, conventions),
-  );
-
-  const block = cur.arguments?.[0];
-  if (!block) return out;
-  return [...out, ...harvestModuleBlockMethods(block, checker, file, conventions)];
-}
-
 function blockMethodInfo(
   node: ts.Node,
   name: string,
@@ -5152,11 +5055,10 @@ function blockMethodInfo(
 }
 
 /**
- * The methods a module block defines on its `mod` parameter: the block of
- * `new Module((mod) => …)` and of a Concern's `X.classMethods((mod) => …)`
- * (Ruby's `class_methods do … end`). Each of `mod.defineMethod("m", fn)`,
- * `mod.m = fn`, `mod.include({ … })` and `delegate.call(mod, "m", …)` is one
- * Ruby `def` (or `delegate`) inside the module body.
+ * The methods a Concern's `X.classMethods((mod) => …)` block (Ruby's
+ * `class_methods do … end`) defines on its `mod` parameter. Each `mod.m = fn`
+ * and `delegate.call(mod, "m", …)` is one Ruby `def` (or `delegate`) inside the
+ * module body.
  */
 export function harvestModuleBlockMethods(
   block: ts.Expression,
@@ -5210,34 +5112,9 @@ export function harvestModuleBlockMethods(
       }
       return;
     }
-    if (!ts.isIdentifier(receiver) || receiver.text !== mod.text) return;
-    if (node.expression.name.text === "include") {
-      const literal =
-        node.arguments[0] && sameFileObjectLiteral(unwrapAssertions(node.arguments[0]));
-      if (literal)
-        out.push(...harvestObjectLiteralMethods(literal, checker, file, undefined, conventions));
-      return;
-    }
-    if (node.expression.name.text !== "defineMethod") return;
-    const [name, body] = node.arguments;
-    if (!name || !ts.isStringLiteralLike(name) || !body) return;
-    const method = blockMethodInfo(node, name.text, body, checker, file, conventions);
-    if (method) out.push(method);
   };
   visit(block.body);
   return out;
-}
-
-function importedModuleBinding(receiver: ts.Identifier, checker: ts.TypeChecker): boolean {
-  const symbol = checker.getSymbolAtLocation(receiver);
-  if (!symbol?.declarations?.some((d) => ts.isImportSpecifier(d))) return false;
-  const target = checker.getAliasedSymbol(symbol);
-  return (target.declarations ?? []).some(
-    (d) =>
-      ts.isVariableDeclaration(d) &&
-      d.initializer !== undefined &&
-      /^\(?new Module\b/.test(unwrapAssertions(d.initializer).getText()),
-  );
 }
 
 /**
@@ -5333,25 +5210,6 @@ function harvestDefineMethodSeat(
     ...(callArgs !== undefined ? { callArgs } : {}),
     ...(skeleton !== undefined ? { skeleton } : {}),
   };
-}
-
-/**
- * An object literal, or a same-file `const` an identifier names whose
- * initializer is one: `new Module().include(ExtensionsMethods)`.
- */
-function sameFileObjectLiteral(expr: ts.Expression): ts.ObjectLiteralExpression | undefined {
-  if (ts.isObjectLiteralExpression(expr)) return expr;
-  if (!ts.isIdentifier(expr)) return undefined;
-  for (const statement of expr.getSourceFile().statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const decl of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(decl.name) || decl.name.text !== expr.text || !decl.initializer)
-        continue;
-      const init = unwrapAssertions(decl.initializer);
-      return ts.isObjectLiteralExpression(init) ? init : undefined;
-    }
-  }
-  return undefined;
 }
 
 export function harvestObjectLiteralMethods(
@@ -5783,8 +5641,8 @@ export function seatedClassExpression(
 }
 
 /**
- * A nested Ruby module ported as a live `Module` on a static property
- * (`class V7_0 { static TableDefinition = new Module().include({ ... }) }`,
+ * A nested Ruby module ported as a plain-object module on a static property
+ * (`class V7_0 { static TableDefinition = { ... } }`,
  * `migration/compatibility.rb:70-96`). Keyed by the dotted seat, as a nested
  * class expression is.
  */
@@ -5962,7 +5820,7 @@ function extendsRecordBase(
     if (
       decl !== undefined &&
       type.getSymbol()?.name === "Base" &&
-      decl.getSourceFile().fileName.endsWith("activerecord/lib/base.ts")
+      /activerecord\/(lib|dist)\/base\.(d\.)?ts$/.test(decl.getSourceFile().fileName)
     ) {
       return true;
     }
@@ -5970,6 +5828,17 @@ function extendsRecordBase(
   };
   const type = checker.getTypeAtLocation(node);
   return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
+}
+
+function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
+  return node.members.some(
+    (m) =>
+      ts.isPropertyDeclaration(m) &&
+      ts.isComputedPropertyName(m.name) &&
+      ts.isIdentifier(m.name.expression) &&
+      m.name.expression.text === "classModule" &&
+      m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) === true,
+  );
 }
 
 export function extractClass(
@@ -6228,6 +6097,10 @@ export function extractClass(
       const declared = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
       const declaredParams = declared && !refParams ? propertySignatureParams(member, checker) : [];
       const aliasParams = refParams ?? (declaredParams.length > 0 ? declaredParams : null);
+      const callableDeclare =
+        declared &&
+        member.type !== undefined &&
+        checker.getTypeAtLocation(member.type).getCallSignatures().length > 0;
       const method: MethodInfo = {
         name: memberName,
         visibility,
@@ -6239,7 +6112,15 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
-        ...(declared && !isStatic && !aliasParams && extendsRecordBase(node, checker)
+        ...(declared &&
+        !isStatic &&
+        !refParams &&
+        ((extendsRecordBase(node, checker) &&
+          (!callableDeclare ||
+            /^(savedChangeTo|willSaveChangeTo|restore)[A-Z][A-Za-z0-9]*_|_[a-z0-9_]*(Changed|PreviouslyChanged|PreviouslyWas|Was|Change|WillChange|BeforeLastSave|InDatabase|BeforeTypeCast|ForDatabase|CameFromUser|ChangeToBeSaved|PreviousChange)$/.test(
+              memberName,
+            ))) ||
+          (!callableDeclare && isClassModule(node)))
           ? { attributeReader: true }
           : {}),
       };
@@ -8312,9 +8193,9 @@ function recordCallSite(
     );
     const recv =
       wrapped !== undefined
-        ? describeArg(wrapped, [])
+        ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, [])
+          ? describeArg(callee.expression, []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)
@@ -8562,7 +8443,8 @@ function describeArg(node: ts.Expression, flags: string[]): string {
     }
     if (nativeValueForms(expr).includes("compact")) return "call:compact";
     const name = callSiteName(expr);
-    return name === undefined ? "?" : `call:${name}`;
+    if (name === undefined) return "?";
+    return nativeSpellingOnOtherReceiver(expr, name) ? `call:${name}~other` : `call:${name}`;
   }
   if (ts.isPropertyAccessExpression(expr)) {
     if (expr.name.text === "prototype") return describeArg(expr.expression, flags);
@@ -9844,6 +9726,73 @@ function extractParameters(params: ts.NodeArray<ts.ParameterDeclaration>): Param
     if (admitsFunction(p)) result.admitsFunction = true;
     return result;
   });
+}
+
+/**
+ * The receiver of a CLAUDE.md native spelling (`Object.assign`'s first
+ * argument, the `.slice()` / `.flat()` / `.filter()` receiver), where the
+ * checker does not prove it an Array or a plain object. naming-taxonomy.ts's
+ * `isEquivalentSpelling` credits the spelling only on those two: a ruby-compat
+ * `Hash`, a `Map` or any other class keeps the helper (§ "Hash calls on a
+ * plain object", § "Array, String and Enumerable calls on a native value").
+ */
+function nativeSpellingOnOtherReceiver(call: ts.CallExpression, name: string): boolean {
+  const checker = currentChecker;
+  if (checker === undefined || !ts.isPropertyAccessExpression(call.expression)) return false;
+  let receiver: ts.Expression | undefined;
+  if (name === "assign") {
+    if (call.expression.expression.getText() !== "Object") return false;
+    receiver = call.arguments[0];
+  } else if (name === "slice" || name === "flat" || name === "filter") {
+    if (name === "slice" && call.arguments.length !== 0) return false;
+    receiver = call.expression.expression;
+  }
+  if (receiver === undefined) return false;
+  return !isArrayOrPlainObjectType(checker, checker.getTypeAtLocation(receiver));
+}
+
+/**
+ * An allowlist: an Array or tuple, or an object type written in the program
+ * as an object literal, a type literal, a mapped type or an interface that
+ * extends only such types, none of whose properties is declared as a method. A lib type (`Uint8Array`, `Date`,
+ * `Map`), a class instance, anything callable, `any` and `unknown` are not. A
+ * type parameter answers for its constraint.
+ */
+function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return (
+      constraint !== undefined &&
+      constraint !== type &&
+      isArrayOrPlainObjectType(checker, constraint)
+    );
+  }
+  if (type.isUnion()) {
+    return type.types
+      .filter((t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+      .every((t) => isArrayOrPlainObjectType(checker, t));
+  }
+  if (type.isIntersection()) return type.types.every((t) => isArrayOrPlainObjectType(checker, t));
+  if (checker.isArrayType(type) || checker.isTupleType(type)) return true;
+  if (!(type.flags & ts.TypeFlags.Object)) return false;
+  if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return false;
+  const declaresMethod = checker
+    .getPropertiesOfType(type)
+    .some((prop) =>
+      (prop.declarations ?? []).some((d) => ts.isMethodSignature(d) || ts.isMethodDeclaration(d)),
+    );
+  if (declaresMethod) return false;
+  const symbol = type.getSymbol();
+  if (symbol === undefined) return true;
+  if (symbol.flags & (ts.SymbolFlags.ObjectLiteral | ts.SymbolFlags.TypeLiteral)) return true;
+  if (!(symbol.flags & ts.SymbolFlags.Interface) || symbol.flags & ts.SymbolFlags.Class)
+    return false;
+  const declarations = symbol.declarations ?? [];
+  if (declarations.some((d) => /[\\/]lib\.[^\\/]*\.d\.ts$/.test(d.getSourceFile().fileName))) {
+    return false;
+  }
+  const bases = checker.getBaseTypes(type as ts.InterfaceType) ?? [];
+  return bases.every((base) => isArrayOrPlainObjectType(checker, base));
 }
 
 /** Can a function be passed in this parameter's position? An untyped parameter

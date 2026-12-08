@@ -105,7 +105,10 @@ export class EncryptedConfiguration extends EncryptedFile {
     return h;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName config — PERMANENT
+   */
   private get options(): OrderedOptions | null {
     if (this._config === null) return null;
     return (this._options ??= this.deepTransform(this._config) as OrderedOptions);

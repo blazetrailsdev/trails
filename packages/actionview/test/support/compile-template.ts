@@ -1,12 +1,13 @@
 import {
   chainLineMappings,
   decodeLineMappings,
+  templateStack,
   transpileTse,
   tseHandlerScope,
   virtualizeHandler,
   virtualizeTseWithDeltas,
 } from "@blazetrails/trails-tsc";
-import { chomp, htmlSafe, TopLevel } from "@blazetrails/activesupport";
+import { chomp, htmlSafe, isPresent, presence, TopLevel } from "@blazetrails/activesupport";
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { Encoding } from "@blazetrails/ruby-compat";
 import { OutputBuffer } from "../../lib/buffers.js";
@@ -52,19 +53,7 @@ export async function compileTemplate(
         return await render.apply(this, args);
       } catch (error) {
         if (error instanceof Error && error.stack) {
-          error.stack = error.stack.replace(
-            new RegExp(`${url}:(\\d+)(:\\d+)?`, "gu"),
-            (whole, line: string, column: string | undefined) => {
-              const jsLine = Number(line) - FUNCTION_HEADER_LINES;
-              const jsColumn = Number(column?.slice(1) ?? 1) - 1;
-              const m = chained
-                .filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn)
-                .at(-1);
-              if (m === undefined) return whole;
-              const tseColumn = (m.srcCol ?? 0) + jsColumn - (m.genCol ?? 0);
-              return `${template.identifier}:${m.srcLine + 1}:${tseColumn + 1}`;
-            },
-          );
+          error.stack = templateStack(error.stack, url, chained, template.identifier);
         }
         throw error;
       }
@@ -78,14 +67,10 @@ function handlerCode(template: Template, source: string): string {
   return code;
 }
 
-const FUNCTION_HEADER_LINES = new Function("exports", "require", "/*body*/")
-  .toString()
-  .split("/*body*/")[0]
-  .split("\n").length;
 let compiled = 0;
 
 const MODULES: Record<string, unknown> = {
   "@blazetrails/actionview": { OutputBuffer, TopLevel },
-  "@blazetrails/activesupport": { htmlSafe },
+  "@blazetrails/activesupport": { htmlSafe, isPresent, presence },
   "@blazetrails/ruby-compat": RubyCompat,
 };

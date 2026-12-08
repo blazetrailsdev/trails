@@ -123,3 +123,18 @@ describe("OpenSSL::PKey::RSA", () => {
     expect(new OpenSSL.PKey.RSA(1024).e.toI()).toBe(65537n);
   });
 });
+
+describe("RSA component readers and setters", () => {
+  it("reads the private components, nil on a public key", () => {
+    const key = new OpenSSL.PKey.RSA(fixture("rsa-2048-private.pem"));
+    expect(key.d).not.toBeNull();
+    expect(key.iqmp).not.toBeNull();
+    expect(key.publicKey.d).toBeNull();
+  });
+
+  it("raises on set_key as Ruby built against OpenSSL 3.0 does", () => {
+    expect(() => new OpenSSL.PKey.RSA().setKey(null, null, null)).toThrow(
+      new OpenSSL.PKey.PKeyError("rsa#set_key= is incompatible with OpenSSL 3.0"),
+    );
+  });
+});

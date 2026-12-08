@@ -47,13 +47,19 @@ export default async function setup(): Promise<void> {
 
   const manifest = JSON.parse(await File.readAsync(File.join(appTemplatePath, "package.json"))) as {
     dependencies?: object;
+    devDependencies?: object;
   };
   await FileUtils.mkdirPAsync(File.join(appTemplatePath, "node_modules/@blazetrails"));
-  for (const name of Object.keys(manifest.dependencies ?? {})) {
-    if (!name.startsWith("@blazetrails/")) continue;
-    await FileUtils.lnSfAsync(
-      File.join(TRAILS_FRAMEWORK_ROOT, "packages", name.slice("@blazetrails/".length)),
-      File.join(appTemplatePath, "node_modules", name),
-    );
+  await FileUtils.lnSfAsync(
+    File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin"),
+    File.join(appTemplatePath, "node_modules/.bin"),
+  );
+  for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
+    const target = name.startsWith("@blazetrails/")
+      ? File.join(TRAILS_FRAMEWORK_ROOT, "packages", name.slice("@blazetrails/".length))
+      : File.join(TRAILS_FRAMEWORK_ROOT, "node_modules", name);
+    if (!File.isExist(target)) continue;
+    await FileUtils.mkdirPAsync(File.dirname(File.join(appTemplatePath, "node_modules", name)));
+    await FileUtils.lnSfAsync(target, File.join(appTemplatePath, "node_modules", name));
   }
 }

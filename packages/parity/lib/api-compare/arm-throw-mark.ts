@@ -76,7 +76,10 @@ export const GATED_PACKAGES = [
   "sqlite3",
   "thor",
   "trailties",
+  "useragent",
   "warden",
+  "responders",
+  "devise",
 ] as const;
 
 export interface PackageMark {

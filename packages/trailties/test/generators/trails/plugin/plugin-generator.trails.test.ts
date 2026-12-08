@@ -145,7 +145,7 @@ describe("PluginBuilder", () => {
     const g = generator("full");
     await g["build"]("lib");
     await g["build"]("test");
-    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version.js"');
+    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version.ts"');
     const test = await File.readAsync(`${root}/test/blog/admin.test.ts`);
     expect(test).toContain('"./../test_helper.js"');
     expect(test).toContain('"../../lib/blog/admin/version.js"');
@@ -192,7 +192,7 @@ describe("PluginBuilder", () => {
       '"8.0");\n\n    // For compatibility with applications that use this config\n    this.config.actionController.includeAllHelpers = false;',
     );
     expect(await File.readAsync(`${root}/test/dummy/config/boot.ts`)).toContain(
-      '"../../../lib/blog/admin.js"',
+      '"../../../lib/blog/admin.ts"',
     );
     expect(await File.readAsync(`${root}/test/dummy/config/routes.ts`)).toContain(
       "this.mount(Blog.Admin.Engine,",
@@ -210,7 +210,7 @@ describe("PluginBuilder", () => {
       /^import "\.\/boot\.ts";\n/,
     );
     expect(await File.readAsync(`${root}/test/dummy/config/boot.ts`)).toContain(
-      '"../../../lib/blog/admin.js"',
+      '"../../../lib/blog/admin.ts"',
     );
   });
 

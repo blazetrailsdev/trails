@@ -38,6 +38,7 @@ export type NamingClass =
   | "implicit-to-s"
   | "encoding-tag"
   | "awaited-load"
+  | "awaited-memo-peek"
   | "burndown";
 
 export interface NamingClassInfo {
@@ -73,11 +74,11 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
   },
   {
     name: "ivar-underscore",
-    permanent: true,
+    permanent: false,
     reason:
-      "Ruby reads an ivar bare (`@direction` at migration.rb:1422) where trails spells the same " +
-      "ivar `this._direction`; the leading underscore is the settled repo-wide spelling for a " +
-      "Ruby ivar, so the two sides already match.",
+      "Ruby calls a method or reads a local `foo` where trails reads `this._foo`. A Ruby ivar " +
+      "keeps its `@` and pairs with its `_` spelling before reaching here, so a non-ivar's `_` " +
+      'spelling is debt (CLAUDE.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
   },
   {
     name: "ivar-method-collision",
@@ -166,6 +167,16 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
       "(AWAITED_LOAD_SEATS).",
   },
   {
+    name: "awaited-memo-peek",
+    permanent: true,
+    reason:
+      "A sync Rails reader calls a memoizing method whose load is async in trails, so the reader " +
+      "peeks at the memo the awaited method fills: `@options ||= deep_transform(config)` " +
+      "(activesupport/encrypted_configuration.rb:112-114) reads `this._config`, since `options` " +
+      "is the sync target of `delegate_missing_to`. Ratified by the operator on 2026-12-07 " +
+      "(trails#11230). Scoped to the cited sites (AWAITED_MEMO_PEEKS).",
+  },
+  {
     name: "module-mixin-receiver",
     permanent: false,
     reason:
@@ -227,18 +238,27 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  *   - `count/length`    — `track_writes(entries.count)` on an Array, solid_cache/store/entries.rb:61
  *   - `toJson/toJSON`   — `last_build_path.write to_json`, vite_ruby/build.rb:69
  *   - `tr/replaceAll`   — `name.sub(/^HTTP_/, "").tr("_", "-")`, rack/proxy.rb:136
- *   - `read/readAsync`  — `JSON.parse(File.read(path))`, vite_ruby/config.rb, async fs
  *   - `day/days`        — `default: 1.day`, solid_cable.rb:22 (`alias :day :days`, numeric/time.rb:40)
  *   - `second/seconds`  — `interruptible_sleep(1.second)`, solid_queue/supervisor.rb
  *                         (`alias :second :seconds`, numeric/time.rb:16)
+ *   - `action/dasherize` — `filename_with_extensions(action)`, erb/{controller,mailer}
+ *                         generators: a view file is kebab-case (CLAUDE.md, "Casing is translated")
+ *   - `server/jsModName` — `server.to_s.demodulize`, commands/server/server_command.rb
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
   ["toJson/toJSON", new Set(["vite-assets build.ts"])],
   ["tr/replaceAll", new Set(["rack-proxy proxy.ts"])],
-  ["read/readAsync", new Set(["vite-assets config.ts"])],
   ["day/days", new Set(["solid-cable solid-cable.ts"])],
   ["second/seconds", new Set(["solid-queue supervisor.ts"])],
+  [
+    "action/dasherize",
+    new Set([
+      "trailties generators/tse/controller/controller-generator.ts",
+      "trailties generators/tse/mailer/mailer-generator.ts",
+    ]),
+  ],
+  ["server/jsModName", new Set(["trailties commands/server.ts"])],
 ]);
 
 /**
@@ -264,6 +284,16 @@ export const DURATION_TO_F_RUBY_REFS = new Set([
 export const AWAITED_LOAD_SEATS: Record<string, string> = { read: "_unicodeTables" };
 
 /**
+ * Sync readers ratified to peek at an async method's memo, keyed by
+ * `<ruby>/<ts>` and valued by the `<package> <tsFile>` sites.
+ *
+ *   - `config` — `EncryptedConfiguration#options`, activesupport/encrypted_configuration.rb:113
+ */
+export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["config/_config", new Set(["activesupport encrypted-configuration.ts"])],
+]);
+
+/**
  * Ruby constructs whose TS spelling is the JS builtin doing the same work,
  * keyed by the RUBY name and valued by every TS spelling that counts as it.
  */
@@ -282,6 +312,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   dup: ["slice"],
   /** `Enumerable#find_all` is `select`: `ancestors.find_all` (nokogiri/xml/node.rb:1182). */
   find_all: ["filter"],
+  drop: ["slice"],
   first: ["at"],
   flatten: ["flat"],
   gsub: ["replaceAll", "replace"],
@@ -299,7 +330,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   object_id: ["this"],
   /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
   PROGRAMNAME: ["jsProgname"],
-  read: ["readFile"],
+  read: ["readFile", "readAsync"],
   size: ["length"],
   strip: ["trim"],
   sub: ["replace"],
@@ -311,6 +342,45 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   tr: ["replace", "replaceAll"],
   unicode_normalize: ["normalize"],
   upcase: ["toUpperCase"],
+};
+
+/**
+ * The {@link NO_JS_EQUIVALENT} pairs CLAUDE.md's native tables ("Hash calls on
+ * a plain object", "Array, String and Enumerable calls on a native value")
+ * allow only on an Array or a plain object, keyed by the Ruby name and valued
+ * by the Ruby receiver kinds (extract-ruby-api.rb#receiver_kind) that rule the
+ * native form out: `self` or a constant (a `Hash` / `Map` subclass, a
+ * `Range`), or a proven value of another class. An unproven `local` / `ivar` /
+ * `expr` receiver is read as the port's plain value, as enumerable-idioms.ts's
+ * `uncreditedKinds` reads it: Ripper cannot tell a ruby-compat `Hash` held in
+ * one from a plain object. An unqualified `merge!(x)` records `self`; a bare
+ * `vcall` / `fcall` records no kind and is never credited.
+ */
+const NOT_AN_ARRAY: ReadonlySet<string> = new Set([
+  "self",
+  "const",
+  "class",
+  "hash",
+  "string",
+  "symbol",
+  "regexp",
+  "numeric",
+]);
+const NOT_A_HASH: ReadonlySet<string> = new Set([
+  "self",
+  "const",
+  "class",
+  "array",
+  "string",
+  "symbol",
+  "regexp",
+  "numeric",
+]);
+export const NATIVE_RECEIVER_KINDS: Record<string, ReadonlySet<string>> = {
+  flatten: NOT_AN_ARRAY,
+  dup: NOT_AN_ARRAY,
+  find_all: NOT_AN_ARRAY,
+  "merge!": NOT_A_HASH,
 };
 
 /**
@@ -430,9 +500,11 @@ export function differingRefPairs(
       }
       continue;
     }
-    const r = refName(rubyArg);
+    const ref = refName(rubyArg);
     const t = refName(tsArg);
-    if (r === undefined || t === undefined || r === t) continue;
+    if (ref === undefined || t === undefined) continue;
+    const r = ref.replace(/^@/, "");
+    if (r === t || (ref !== r && t === `_${r}`)) continue;
     if (RECEIVER_DROPPING_CONVERSIONS.has(r) && IDENTIFIER_STRING.test(t)) continue;
     pairs.push([r, t]);
   }
@@ -471,11 +543,10 @@ function isThisTypedFunction(
  *   unconvergeable for the stronger reason, so the reserved arm precedes it.
  * - {@link NO_JS_EQUIVALENT} is read with `Object.hasOwn`: a Ruby name like
  *   `constructor` would otherwise pick a value off `Object.prototype`.
- * - The ivar arm runs before the conventions arm and only on a bare Ruby name:
- *   the recorder strips the `@`, so `@direction` reaches here as `direction`,
- *   which the conventions table would camelCase without the underscore. A row
- *   that DID keep its `@` is the conventions table's own rename, so it falls
- *   through to that arm.
+ * - The ivar-underscore arm runs only on a bare Ruby name, a method call or a
+ *   local, whose `_` spelling is debt. A Ruby ivar keeps its `@` (call-args.ts
+ *   records `@direction`), and its `_direction` spelling is the conventions
+ *   table's own rename, so it falls through to that arm.
  * - `toS`/`toString` on the TS side alone is Ruby's implicit `to_s` made
  *   explicit, so that arm runs right after {@link NO_JS_EQUIVALENT} — which
  *   already answers `inspect` → `toString` for the stronger reason.
@@ -524,12 +595,16 @@ export function classifyPair(
     (rubyRef === "read" && tsRef === "decode") ||
     (rubyRef === "encode" && tsRef === "file") ||
     (rubyRef === "data" && tsRef === "valueOf") ||
-    (rubyRef === "unquote" && tsRef === "tagged")
+    (rubyRef === "unquote" && tsRef === "tagged") ||
+    (rubyRef === "binread" && tsRef === "strNew")
   ) {
     return "encoding-tag";
   }
   if (Object.hasOwn(AWAITED_LOAD_SEATS, rubyRef) && AWAITED_LOAD_SEATS[rubyRef] === tsRef) {
     return "awaited-load";
+  }
+  if (site !== undefined && AWAITED_MEMO_PEEKS.get(`${rubyRef}/${tsRef}`)?.has(site)) {
+    return "awaited-memo-peek";
   }
   if (
     tsRef === "toS" ||
@@ -573,23 +648,42 @@ export function classifyPair(
  * Is the TS identifier the same name as the Ruby one, spelled by a rule the
  * repo already sanctions: the JS builtin doing the same work
  * ({@link NO_JS_EQUIVALENT}), the ruby-compat export that ports it, the
- * conventions table's spelling, or the `_` ivar spelling? call-args.ts reads
+ * conventions table's spelling? call-args.ts reads
  * these as equal, so they never reach the gate as a `naming` row. The cited
  * one-off pairs, and the classes that keep a real difference (reserved words,
  * encoding tags, implicit `to_s`), stay rows.
  *
- * The check is receiver-blind: it cannot see whether a `flatten` / `dup` /
- * `merge!` receiver is the Array or plain object CLAUDE.md's native tables
- * require, and it reads a bare Ruby name as an ivar because the recorder strips
- * the `@`. Adopted on the operator's request (trails#11208).
+ * A {@link NATIVE_RECEIVER_KINDS} pair is not equal on a receiver kind that
+ * rules out CLAUDE.md's native form, read off the Ruby site
+ * (`call:merge!~const`, extract-ruby-api.rb#describe_arg): there the receiver
+ * may be a `Hash`, a `Map`, an Enumerable or a `Range`, and the helper stays.
+ * Nor is it equal where the TS extractor recorded `~other`: the checker did not
+ * prove the port's receiver an Array or a plain object
+ * (extract-ts-api.ts#nativeSpellingOnOtherReceiver). A `_` spelling is equal only for a Ruby ivar, passed with its `@`
+ * (`@options` / `_options`); a bare `options` is a method call or a local, and
+ * its `_options` spelling is debt. Adopted on the operator's request
+ * (trails#11208).
  */
 export function isEquivalentSpelling(
   rubyRef: string,
   tsRef: string,
   conventions: Conventions = TRAILS_CONVENTIONS,
+  receiverKind?: string,
+  tsReceiverKind?: string,
 ): boolean {
   const cls = classifyPair(rubyRef, tsRef, undefined, conventions);
-  return cls === "no-js-equivalent" || cls === "conventions-rename" || cls === "ivar-underscore";
+  const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
+    ([name]) => name === rubyRef || snakeToCamel(name, conventions) === rubyRef,
+  );
+  if (
+    cls === "no-js-equivalent" &&
+    restricted !== undefined &&
+    NO_JS_EQUIVALENT[restricted[0]].includes(tsRef) &&
+    (tsReceiverKind === "other" || receiverKind === undefined || restricted[1].has(receiverKind))
+  ) {
+    return false;
+  }
+  return cls === "no-js-equivalent" || cls === "conventions-rename";
 }
 
 /**

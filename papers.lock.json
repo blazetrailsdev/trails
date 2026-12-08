@@ -182,7 +182,7 @@
         "@blazetrails/ruby-compat",
         "@blazetrails/thor",
         "@blazetrails/tsc-core",
-        "typescript@7.1.0-dev.20260920.1"
+        "typescript@7.1.1-rc"
       ],
       "upstreams": []
     },
@@ -303,6 +303,21 @@
       ],
       "upstreams": [
         "date@v3.4.1"
+      ]
+    },
+    "@blazetrails/devise": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/bcrypt",
+        "@blazetrails/orm-adapter",
+        "@blazetrails/responders",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties",
+        "@blazetrails/warden"
+      ],
+      "upstreams": [
+        "devise@v5.0.4"
       ]
     },
     "@blazetrails/did-you-mean": {
@@ -538,6 +553,17 @@
         "nokogiri@v1.19.7"
       ]
     },
+    "@blazetrails/orm-adapter": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "orm_adapter@v0.5.0"
+      ]
+    },
     "@blazetrails/pg": {
       "license": "MIT AND (BSD-2-Clause OR Ruby)",
       "dependencies": [
@@ -639,6 +665,18 @@
       ],
       "upstreams": [
         "rake@v13.3.0"
+      ]
+    },
+    "@blazetrails/responders": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "responders@v3.2.1"
       ]
     },
     "@blazetrails/rqrcode": {
@@ -819,7 +857,7 @@
         "@blazetrails/tse-compiler",
         "@blazetrails/tzinfo",
         "@blazetrails/zeitwerk",
-        "typescript@7.1.0-dev.20260920.1",
+        "typescript@7.1.1-rc",
         "vite@7.3.1"
       ],
       "upstreams": [
@@ -1291,7 +1329,7 @@
       "license": "Apache-2.0",
       "dependencies": []
     },
-    "typescript@7.1.0-dev.20260920.1": {
+    "typescript@7.1.1-rc": {
       "license": "Apache-2.0",
       "dependencies": []
     },

@@ -28,8 +28,13 @@ import {
   NATIVE_FORM_PREFIX,
 } from "./enumerable-idioms.js";
 import { NO_JS_CALL_FORM } from "./compare.js";
+import { KERNEL_CALLEES } from "./kernel-callees.js";
 import { RECEIVER_AS_FIRST_ARG } from "./receiver-as-first-arg.js";
-import { isEquivalentSpelling } from "./naming-taxonomy.js";
+import {
+  isEquivalentSpelling,
+  NATIVE_RECEIVER_KINDS,
+  NO_JS_EQUIVALENT,
+} from "./naming-taxonomy.js";
 import {
   ENUMERABLE_FREE_FUNCTIONS,
   RECEIVER_KEYED_RUBY_COMPAT_EXPORTS,
@@ -161,7 +166,10 @@ const KERNEL_CONVERSION_METHODS = new Set([
  * already credit `new Foo()` (extract-ts-api.ts#callSiteName). Ruby `self` IS
  * TS `this`, and an ivar/cvar/gvar sigil is Ruby punctuation the port has no
  * spelling for (`@ast` is `this.ast`, which the TS extractor records as
- * `id:ast`).
+ * `id:ast`). An instance variable keeps one leading `@` so {@link refKeysEqual}
+ * can tell `@options` (ported as `this._options` or `this.options`) from a
+ * method call `options`, whose `_options` spelling is debt (CLAUDE.md, "A `?`
+ * or `_` in a name" 2(e)).
  *
  * A name carrying a `?` / `!` / `=` keeps its RAW Ruby spelling, uncamelized:
  * those are the marks conventions.ts#rubyMethodToTsIgnoringSkip keys its rename
@@ -176,10 +184,11 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
   if (rawName === "new") return "constructor";
   if (rawName === "Module.constructor") return rawName;
   if (rawName === "$$") return "pid";
+  const ivar = /^@\w/.test(rawName) ? "@" : "";
   const name = rawName.replace(/^[@$#]+/, "");
   if (name === "self") return "this";
   if (KERNEL_CONVERSION_METHODS.has(name)) return `${name[0].toLowerCase()}${name.slice(1)}`;
-  return /[?!=]$/.test(name) ? name : snakeToCamel(name, conventions);
+  return ivar + (/[?!=]$/.test(name) ? name : snakeToCamel(name, conventions));
 }
 
 /**
@@ -219,17 +228,34 @@ function normalizeRef(rawName: string, conventions: Conventions): string {
  * `ref:delete` with its receiver dropped, and the port's
  * `hashDelete(options, "public")` records `ref:hashDelete`. The receiver is
  * unproven on the Ruby side, so every export {@link rubyCompatAliases} names
- * for an `expr` receiver is the same call.
+ * for an `expr` receiver is the same call. A ruby-compat Kernel callee
+ * ({@link KERNEL_CALLEES}) is its Ruby call there too: `Set.new(@loader.call(h))`
+ * (`vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62`) ports as `new Set(rbProcCall(loader, h))`.
  */
 function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions): boolean {
+  const tilde = rubyKey.indexOf("~");
+  const receiverKind = tilde === -1 ? undefined : rubyKey.slice(tilde + 1);
+  if (tilde !== -1) rubyKey = rubyKey.slice(0, tilde);
+  const tsTilde = tsKey.indexOf("~");
+  const tsReceiverKind = tsTilde === -1 ? undefined : tsKey.slice(tsTilde + 1);
+  if (tsTilde !== -1) tsKey = tsKey.slice(0, tsTilde);
   if (rubyKey === tsKey) return true;
+  if (rubyKey.startsWith("ref:@")) {
+    const bare = rubyKey.slice("ref:@".length);
+    return tsKey === `ref:_${bare}` || refKeysEqual(`ref:${bare}`, tsKey, conventions);
+  }
   const rubyName = rubyKey.slice("ref:".length);
   const tsName = tsKey.slice("ref:".length);
   if (rubyName === "Module.constructor") return tsName === "constructor";
   if (RECEIVER_DROPPING_CONVERSIONS.has(rubyName)) return IDENTIFIER_STRING.test(tsName);
   if (JS_RESERVED_WORDS.has(rubyName) && tsName === `${rubyName}_`) return true;
   if (rubyCompatAliases(rubyName, ["expr"]).includes(tsName)) return true;
-  if (isEquivalentSpelling(rubyName, tsName, conventions)) return true;
+  for (const [tsCallee, rubyCallee] of KERNEL_CALLEES) {
+    if (rubyName === rubyCallee && tsName === normalizeRef(tsCallee, conventions)) return true;
+  }
+  if (isEquivalentSpelling(rubyName, tsName, conventions, receiverKind, tsReceiverKind)) {
+    return true;
+  }
   if (!/[?!=]$/.test(rubyName)) return false;
   return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);
 }
@@ -389,6 +415,10 @@ function normalizeArgOrFailure(descriptor: string, conventions: Conventions): st
   if (sep === -1) return OPAQUE;
   const kind = descriptor.slice(0, sep);
   const value = descriptor.slice(sep + 1);
+  if (kind === "call" && value.includes("~")) {
+    const tilde = value.lastIndexOf("~");
+    return `ref:${normalizeRef(value.slice(0, tilde), conventions)}~${value.slice(tilde + 1)}`;
+  }
   if (kind === "id" || kind === "call") return `ref:${normalizeRef(value, conventions)}`;
   if (kind === "const") return normalizeConstantSpelling(value) ?? `const:${value}`;
   if (kind === "rstr" || kind === "rsym") {
@@ -1498,6 +1528,31 @@ function quantityOf(site: CallSite, index: number, conventions: Conventions): Qu
   return quantity;
 }
 
+/** Two quantities are equal when their coefficients agree and each Ruby ref
+ *  pairs with one TS ref by {@link refKeysEqual}, so `@interval` pairs with
+ *  `_interval` and a bare `interval` does not. */
+function quantitiesEqual(
+  ruby: Quantity,
+  factor: number,
+  ts: Quantity,
+  conventions: Conventions,
+): boolean {
+  if (
+    quantityKey({ coefficient: ruby.coefficient, refs: [] }, factor) !==
+    quantityKey({ coefficient: ts.coefficient, refs: [] }, 1)
+  ) {
+    return false;
+  }
+  if (ruby.refs.length !== ts.refs.length) return false;
+  const unused = [...ts.refs];
+  return ruby.refs.every((ref) => {
+    const at = unused.findIndex((t) => refKeysEqual(`ref:${ref}`, `ref:${t}`, conventions));
+    if (at === -1) return false;
+    unused.splice(at, 1);
+    return true;
+  });
+}
+
 function quantityKey(quantity: Quantity, factor: number): string {
   const coefficient = Number((quantity.coefficient * factor).toPrecision(12));
   return ["qty:" + coefficient, ...quantity.refs].join("*");
@@ -1649,6 +1704,76 @@ export function compareCallArgs(
   calleeRubyParams?: ParamInfo[],
   conventions: Conventions = TRAILS_CONVENTIONS,
 ): CallArgResult {
+  const result = compareKindedCallArgs(
+    ruby,
+    ts,
+    enclosingRubyName,
+    calleeSigs,
+    calleeRubyParams,
+    conventions,
+  );
+  const rubyArgs = result.rubyArgs.map((arg, i) =>
+    withoutReceiverKind(arg, result.tsArgs[i], conventions),
+  );
+  return {
+    ...result,
+    rubyArgs,
+    tsArgs: result.tsArgs.map((arg, i) =>
+      rubyArgs[i]?.includes("~") ? arg : arg.replace(/~other(?=[,}]|$)/g, ""),
+    ),
+  };
+}
+
+/** A Ruby argument without its `~kind` (extract-ruby-api.rb#describe_arg),
+ *  positionally and per `kwargs{…}` value, except on a native spelling the kind
+ *  refuses: that pair keeps it, so naming-taxonomy.ts#classifyPair reads it as
+ *  convergeable and no `@missingRailsName` receipt credits it. */
+function withoutReceiverKind(
+  rubyArg: string,
+  tsArg: string | undefined,
+  conventions: Conventions,
+): string {
+  if (!rubyArg.startsWith("kwargs{")) return withoutRefKind(rubyArg, tsArg, conventions);
+  const ts = tsArg?.startsWith("kwargs{") ? kwargPairs(tsArg) : new Map<string, string>();
+  const pairs = splitPairs(rubyArg.slice("kwargs{".length, -1)).map((pair) => {
+    const eq = pair.indexOf("=");
+    if (eq === -1) return pair;
+    const key = pair.slice(0, eq);
+    return `${key}=${withoutReceiverKind(pair.slice(eq + 1), ts.get(key), conventions)}`;
+  });
+  return `kwargs{${pairs.join(",")}}`;
+}
+
+function withoutRefKind(
+  rubyArg: string,
+  tsArg: string | undefined,
+  conventions: Conventions,
+): string {
+  const tilde = rubyArg.indexOf("~");
+  if (!rubyArg.startsWith("ref:") || tilde === -1) return rubyArg;
+  const name = rubyArg.slice("ref:".length, tilde);
+  const kind = rubyArg.slice(tilde + 1);
+  const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
+    ([rubyName]) => rubyName === name || snakeToCamel(rubyName, conventions) === name,
+  );
+  const tsRef = tsArg?.startsWith("ref:") ? tsArg.slice("ref:".length) : undefined;
+  const tsName = tsRef?.split("~")[0];
+  const refused =
+    restricted !== undefined &&
+    tsName !== undefined &&
+    NO_JS_EQUIVALENT[restricted[0]].includes(tsName) &&
+    (restricted[1].has(kind) || tsRef !== tsName);
+  return refused ? rubyArg : rubyArg.slice(0, tilde);
+}
+
+function compareKindedCallArgs(
+  ruby: CallSite,
+  ts: CallSite,
+  enclosingRubyName: string | undefined,
+  calleeSigs: ParamInfo[][] | undefined,
+  calleeRubyParams: ParamInfo[] | undefined,
+  conventions: Conventions,
+): CallArgResult {
   const skipped = (reason: CallArgSkipReason): CallArgResult => ({
     verdict: "skip",
     reason,
@@ -1679,7 +1804,8 @@ export function compareCallArgs(
       ...ruby.args.slice(quantity.rubyIndex + 1),
     ];
     const tsArgs = [quantityKey(tsQuantity, 1), ...ts.args.slice(quantity.tsIndex + 1)];
-    return rubyArgs.join() === tsArgs.join()
+    return quantitiesEqual(rubyQuantity, quantity.factor, tsQuantity, conventions) &&
+      rubyArgs.slice(1).join() === tsArgs.slice(1).join()
       ? { verdict: "match", rubyArgs, tsArgs }
       : { verdict: "mismatch", class: "shape", rubyArgs, tsArgs };
   }

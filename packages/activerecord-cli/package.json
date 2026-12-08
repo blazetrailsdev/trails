@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activerecord-cli",
-  "version": "0.1.0-alpha0.8",
+  "version": "0.1.0-alpha0.9",
   "description": "Generators, migrator, and the `ar` CLI for standalone @blazetrails/activerecord projects",
   "license": "MIT",
   "repository": {
@@ -54,7 +54,7 @@
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/thor": "workspace:*",
     "@blazetrails/tsc-core": "workspace:*",
-    "typescript": "7.1.0-dev.20260920.1"
+    "typescript": "7.1.1-rc"
   },
   "peerDependencies": {
     "@blazetrails/trails-tsc": "workspace:*"

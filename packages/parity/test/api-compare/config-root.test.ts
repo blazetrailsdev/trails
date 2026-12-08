@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { OUTPUT_DIR } from "../../lib/api-compare/config.js";
 import { main as parityApi } from "../../lib/api-compare/orchestrate.js";
+import { packageParityConfigFiles } from "../../lib/config.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../fixtures/parity-config");
 
@@ -48,6 +49,7 @@ describe("parity api over a loaded config root", () => {
     expect(await mtimes()).toEqual(before);
 
     const rails = JSON.parse(await readFile(path.join(outputDir, "rails-api.json"), "utf-8")) as {
+      packageConfigs: string[];
       packages: Record<
         string,
         { modules: Record<string, { instanceMethods: { name: string; vendorFile?: string }[] }> }
@@ -57,6 +59,9 @@ describe("parity api over a loaded config root", () => {
       (m) => m.name === "wave",
     );
     expect(wave?.vendorFile).toBe("fixture-gem/lib/fixture_gem/farewell.rb");
+    expect(rails.packageConfigs).toEqual(
+      packageParityConfigFiles(root).map((f) => path.relative(root, f)),
+    );
 
     const { results } = JSON.parse(
       await readFile(path.join(outputDir, "api-comparison.json"), "utf-8"),

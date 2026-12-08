@@ -1,0 +1,74 @@
+diff --git a/dist/api/syncChannel.js b/dist/api/syncChannel.js
+index a6c04fb..881bbac 100644
+--- a/dist/api/syncChannel.js
++++ b/dist/api/syncChannel.js
+@@ -75,6 +75,7 @@ export class SyncRpcChannel {
+     readFd;
+     writeFd;
+     pipeFd;
++    bunWriteFd;
+     callbacks = new Map();
+     callbackFailure;
+     methodBufCache = new Map();
+@@ -140,6 +141,50 @@ export class SyncRpcChannel {
+             this.writeFd = fd;
+             this.pipeFd = fd;
+         }
++        else if (process.versions.bun !== undefined) {
++            const { spawnSync } = process.getBuiltinModule("node:child_process");
++            const { tmpdir } = process.getBuiltinModule("node:os");
++            const { join } = process.getBuiltinModule("node:path");
++            const fs = this.fs;
++            const fifoDir = fs.mkdtempSync(join(tmpdir(), "tsgo-sync-"));
++            const fds = [];
++            try {
++                const inPath = join(fifoDir, "in");
++                const outPath = join(fifoDir, "out");
++                const mk = spawnSync("mkfifo", [inPath, outPath]);
++                if (mk.status !== 0) {
++                    throw new Error(`SyncRpcChannel: mkfifo failed: ${mk.error ?? mk.stderr?.toString().trim()}`);
++                }
++                const inRw = fs.openSync(inPath, "r+");
++                fds.push(inRw);
++                const outRw = fs.openSync(outPath, "r+");
++                fds.push(outRw);
++                this.child = spawn(exe, args, {
++                    stdio: [inRw, outRw, "inherit"],
++                });
++                this.writeFd = fs.openSync(inPath, "w");
++                fds.push(this.writeFd);
++                this.readFd = fs.openSync(outPath, "r");
++                fds.push(this.readFd);
++                fs.closeSync(inRw);
++                fs.closeSync(outRw);
++                this.pipeFd = this.readFd;
++                this.bunWriteFd = this.writeFd;
++            }
++            catch (e) {
++                for (const fd of fds) {
++                    try {
++                        fs.closeSync(fd);
++                    }
++                    catch { }
++                }
++                this.child?.kill();
++                throw e;
++            }
++            finally {
++                fs.rmSync(fifoDir, { recursive: true, force: true });
++            }
++        }
+         else {
+             // POSIX: use stdio pipe file descriptors directly.
+             this.child = spawn(exe, args, {
+@@ -206,6 +251,10 @@ export class SyncRpcChannel {
+                 this.fs.closeSync(this.pipeFd);
+                 this.pipeFd = undefined;
+             }
++            if (this.bunWriteFd !== undefined) {
++                this.fs.closeSync(this.bunWriteFd);
++                this.bunWriteFd = undefined;
++            }
+             // Destroy the stdio streams so that their pipe handles are closed
+             // and no longer prevent the event loop from draining.
+             this.child.stdout?.destroy();

@@ -95,6 +95,86 @@ describe("extractClass — a `declare` member typed `typeof fn`", () => {
   });
 });
 
+function extractWithBase(source: string, baseFile: string): ClassInfo {
+  const BASE = `/repo/packages/activerecord/${baseFile}`;
+  const files: Record<string, string> = {
+    [BASE]: "export declare class Base {}",
+    [VIRTUAL]: `import { Base } from "${BASE.replace(/\.d\.ts$|\.ts$/, "")}";\n${source}`,
+  };
+  const host: ts.CompilerHost = {
+    getSourceFile: (name) =>
+      files[name] === undefined
+        ? undefined
+        : ts.createSourceFile(name, files[name], ts.ScriptTarget.Latest, true),
+    getDefaultLibFileName: () => "lib.d.ts",
+    writeFile: () => undefined,
+    getCurrentDirectory: () => "/",
+    getCanonicalFileName: (n) => n,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => "\n",
+    fileExists: (name) => files[name] !== undefined,
+    readFile: (name) => files[name],
+  };
+  const program = ts.createProgram([VIRTUAL, BASE], { noLib: true }, host);
+  const checker = program.getTypeChecker();
+  let found: ClassInfo | null = null;
+  ts.forEachChild(program.getSourceFile(VIRTUAL)!, (node) => {
+    if (ts.isClassDeclaration(node) && node.name?.text === "Foo") {
+      found = extractClass(node, checker, VIRTUAL);
+    }
+  });
+  if (!found) throw new Error("class Foo not found");
+  return found;
+}
+
+describe("extractClass — a declared column attribute reader", () => {
+  const reader = (cls: ClassInfo, name: string) =>
+    cls.instanceMethods.find((m) => m.name === name)?.attributeReader;
+
+  it("marks a record's column declares through a published base.d.ts", () => {
+    const cls = extractWithBase(
+      `function helper_fn(): void {}
+      class Foo extends Base {
+        declare queue_name: string;
+        declare content_typePreviouslyChanged: () => boolean;
+        declare savedChangeToContent_type: () => boolean;
+        declare restoreContent_type: () => void;
+        declare content_typePreviouslyWas: () => unknown;
+        declare content_typeBeforeTypeCast: () => unknown;
+        declare do_thing: () => void;
+        declare helper_fn: typeof helper_fn;
+      }`,
+      "dist/base.d.ts",
+    );
+    expect(reader(cls, "queue_name")).toBe(true);
+    expect(reader(cls, "content_typePreviouslyChanged")).toBe(true);
+    expect(reader(cls, "savedChangeToContent_type")).toBe(true);
+    expect(reader(cls, "restoreContent_type")).toBe(true);
+    expect(reader(cls, "content_typePreviouslyWas")).toBe(true);
+    expect(reader(cls, "content_typeBeforeTypeCast")).toBe(true);
+    expect(reader(cls, "do_thing")).toBeUndefined();
+    expect(reader(cls, "helper_fn")).toBeUndefined();
+  });
+
+  it("marks a class module's data declares and not its function declares", () => {
+    const cls = extractFromSource(
+      `declare const classModule: unique symbol;
+      class Foo {
+        static readonly [classModule] = true;
+        declare batch_id: number;
+        declare do_thing: () => void;
+      }`,
+    );
+    expect(reader(cls, "batch_id")).toBe(true);
+    expect(reader(cls, "do_thing")).toBeUndefined();
+  });
+
+  it("leaves a plain class's declares unmarked", () => {
+    const cls = extractFromSource(`class Foo { declare batch_id: number; }`);
+    expect(reader(cls, "batch_id")).toBeUndefined();
+  });
+});
+
 describe("extractClass — a splat whose last element is a block", () => {
   it("credits a rest typed as a tuple ending in a function, and not a bare rest", () => {
     const cls = extractFromSource(
@@ -3711,63 +3791,6 @@ describe("extractFromProgram — include() detection", () => {
     ]);
   });
 
-  it("records the methods an exported Module instance includes", () => {
-    const info = extractFromFiles("/p", {
-      "serialize-cast-value.ts": `
-        declare class Module { include(mod: object): this; }
-        export const DefaultImplementation = new Module().include({
-          serializeCastValue(value: unknown): unknown { return value; },
-        });
-      `,
-    });
-    const mod = info.modules["serialize-cast-value.ts:DefaultImplementation"];
-    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["serializeCastValue"]);
-    expect(mod.instanceMethods[0].params.map((p) => p.name)).toEqual(["value"]);
-    expect(mod.objectLiteral).toBeUndefined();
-  });
-
-  it("records the methods an exported Module instance defines in its block", () => {
-    const info = extractFromFiles("/p", {
-      "core-queries.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          defineMethod(name: string, body: (...args: never[]) => unknown): void;
-        }
-        function findBy(...args: unknown[]): unknown { return args; }
-        export const ClassMethods = new Module((mod) => {
-          mod.defineMethod("findBy", findBy);
-          mod.defineMethod("exists", function (conditions: unknown) { return conditions; });
-          [].forEach(() => mod.defineMethod("nested", findBy));
-        });
-        export const Other = new Set([1]);
-      `,
-    });
-    const methods = info.modules["core-queries.ts:ClassMethods"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([
-      ["findBy", true],
-      ["exists", false],
-    ]);
-    expect(info.modules["core-queries.ts:Other"]).toBeUndefined();
-  });
-
-  it("records the object literal a Module's block includes", () => {
-    const info = extractFromFiles("/p", {
-      "through-association.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-          include(mod: object): this;
-        }
-        export const ThroughAssociation = new Module((mod) =>
-          mod.include({
-            sourceReflection(): unknown { return null; },
-          }),
-        );
-      `,
-    });
-    const methods = info.modules["through-association.ts:ThroughAssociation"].instanceMethods;
-    expect(methods.map((m) => m.name)).toEqual(["sourceReflection"]);
-  });
-
   it("records a Concern's classMethods block as its nested ClassMethods module", () => {
     // activerecord/lib/active_record/encryption/extended_deterministic_queries.rb's
     // CoreQueries::ClassMethods; actiontext/lib/action_text/rendering.rb's class_methods.
@@ -3776,9 +3799,14 @@ describe("extractFromProgram — include() detection", () => {
         declare const Concern: { classMethods(block: (mod: Record<string, unknown>) => void): void };
         export const Rendering = {} as typeof Concern;
         export function findBy(...args: unknown[]): unknown { return args; }
+        declare function delegate(this: object, ...methods: unknown[]): string[];
+        const other = {};
         Rendering.classMethods((mod) => {
           mod.findBy = findBy;
           mod.withRenderer = function (renderer: unknown, block: () => unknown) { return block(); };
+          delegate.call(mod, "registerType", { to: "messagePackFactory" });
+          delegate.call(other, "elsewhere", { to: "messagePackFactory" });
+          [].forEach(() => { mod.nested = findBy; });
         });
       `,
     });
@@ -3787,27 +3815,9 @@ describe("extractFromProgram — include() detection", () => {
     expect(mod.instanceMethods.map((m) => [m.name, m.bodyless === true])).toEqual([
       ["findBy", true],
       ["withRenderer", false],
+      ["registerType", false],
     ]);
     expect(mod.instanceMethods[1].params.map((p) => p.name)).toEqual(["renderer", "block"]);
-  });
-
-  it("records the methods a Module's block generates with delegate", () => {
-    // activesupport/lib/active_support/message_pack/serializer.rb:40.
-    const info = extractFromFiles("/p", {
-      "serializer.ts": `
-        declare class Module {
-          constructor(block?: (mod: Module) => void);
-        }
-        declare function delegate(this: object, ...methods: unknown[]): string[];
-        const other = {};
-        export const Serializer = new Module((mod) => {
-          delegate.call(mod, "registerType", { to: "messagePackFactory" });
-          delegate.call(other, "elsewhere", { to: "messagePackFactory" });
-        });
-      `,
-    });
-    const methods = info.modules["serializer.ts:Serializer"].instanceMethods;
-    expect(methods.map((m) => [m.name, m.bodyless === true])).toEqual([["registerType", false]]);
   });
 
   it("credits a top-level delegate on a type-asserted plain-object module", () => {
@@ -8164,7 +8174,7 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
   it("credits a module's included hook to every class that includes the module", () => {
     const hooked = SRC.replace(
       /TableDefinition\.defineColumnMethods[^]*$/,
-      `export const ColumnMethods = new Module();
+      `export const ColumnMethods = {};
        ColumnMethods[included] = function (base) {
          base.defineColumnMethods("bit_varying", "binary");
          base.prototype.blob = base.prototype.binary;
@@ -8183,48 +8193,16 @@ describe("extractFromProgram — defineColumnMethods() generated column methods"
   });
 });
 
-describe("extractFromProgram — a Module on a static property", () => {
+describe("extractFromProgram — a module on a static property", () => {
   it("credits the included literal's methods under the dotted seat", () => {
     const info = extractFromFiles("/p", {
       "compatibility.ts": `export class V7_0 {
-        static TableDefinition = new Module().include({ column(name: string) {} });
-        static {
-          V7_0.TableDefinition.aliasMethod("change", "column");
-        }
+        static TableDefinition = { column(name: string) {} };
       }`,
     });
     const mod = info.modules["compatibility.ts:V7_0.TableDefinition"];
     expect(mod.name).toBe("TableDefinition");
-    expect(mod.instanceMethods.map((m) => [m.name, m.aliasOf])).toEqual([
-      ["column", undefined],
-      ["change", "column"],
-    ]);
-  });
-});
-
-describe("extractFromProgram — aliasMethod on another file's module", () => {
-  it("credits the alias of a file function the file seats on that module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = new Module();`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}
-        Live.defineMethod("newControllerThread", newControllerThread);`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => [f.name, f.aliasOf])).toEqual([
-      ["newControllerThread", undefined],
-      ["originalNewControllerThread", "newControllerThread"],
-    ]);
-  });
-
-  it("does not credit an aliasMethod whose receiver is not an imported Module", () => {
-    const info = extractFromFiles("/p", {
-      "live.ts": `export const Live = { aliasMethod(a: string, b: string) {} };`,
-      "test-case.ts": `import { Live } from "./live.js";
-        Live.aliasMethod("originalNewControllerThread", "newControllerThread");
-        export function newControllerThread(block: () => void): void {}`,
-    });
-    expect(info.fileFunctions!["test-case.ts"].map((f) => f.name)).toEqual(["newControllerThread"]);
+    expect(mod.instanceMethods.map((m) => m.name)).toEqual(["column"]);
   });
 });
 
@@ -8337,29 +8315,26 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
   it("credits a top-level Module#included block to the module const it is called on", () => {
     const info = extractFromFiles("/p", {
       "conversion.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
-        export const Conversion = new Module();
+        import { classAttribute, included } from "@blazetrails/activesupport";
+        export const Conversion = {} as Record<string, unknown>;
         Conversion.included(null, function (this: object) {
           classAttribute.call(this, "paramDelimiter", { instanceReader: false, default: "-" });
         });
-        Conversion.defineMethod("toKey", function () {});
       `,
       "deduplicable.ts": `
-        import { classAttribute, included, Module } from "@blazetrails/activesupport";
-        export const Deduplicable = new Module();
+        import { classAttribute, included } from "@blazetrails/activesupport";
+        export const Deduplicable = {} as Record<string, unknown>;
         Deduplicable[included] = function (this: object) {
           classAttribute.call(this, "registry");
         };
-        Deduplicable.defineMethod("deduplicate", function () {});
       `,
       "logging.ts": `
-        import { cattrAccessor, Concern, extend, Module } from "@blazetrails/activesupport";
-        export const Logging = new Module();
+        import { cattrAccessor, Concern, extend } from "@blazetrails/activesupport";
+        export const Logging = {} as Record<string, unknown>;
         extend(Logging, Concern);
         Concern.included.call(Logging as never, null, function (this: object) {
           cattrAccessor.call(this, "logger", { default: null });
         });
-        Logging.defineMethod("tagLogger", function () {});
       `,
     });
     expect(
@@ -8582,34 +8557,6 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     ).toBe(6);
   });
 
-  it("credits attrInternal on a moduleEval carrier as the module's instance reader and writer", () => {
-    const info = extractFromFiles("/p", {
-      "form-helper.ts": `
-        import { attrInternal, attrInternalReader } from "@blazetrails/activesupport";
-        import { Module } from "@blazetrails/ruby-compat";
-        export const FormHelper = new Module((mod) => {
-          mod.moduleEval((m) => {
-            attrInternal.call(m, "defaultFormBuilder");
-            attrInternalReader.call(m, "builder");
-          });
-          /** @internal */
-          mod.moduleEval((m) => attrInternal.call(m, "secret"));
-        });
-      `,
-    });
-    const mod = info.modules["form-helper.ts:FormHelper"];
-    const seats = (name: string) =>
-      [...mod.classMethods, ...mod.instanceMethods]
-        .filter((m) => m.name === name)
-        .map((m) => `${m.isStatic ? "static" : "instance"}${m.writer ? " writer" : ""}`);
-    expect(seats("defaultFormBuilder")).toEqual(["instance", "instance writer"]);
-    expect(seats("builder")).toEqual(["instance"]);
-    expect(mod.instanceMethods.filter((m) => m.name === "secret").map((m) => m.internal)).toEqual([
-      true,
-      true,
-    ]);
-  });
-
   it("credits top-level attrInternal and delegate on a class's prototype", () => {
     const info = extractFromFiles("/p", {
       "controller-helper.ts": `
@@ -8617,6 +8564,8 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
         const DELEGATES = ["params", "session"] as const;
         export class ControllerHelper {}
         attrInternal.call(ControllerHelper.prototype, "controller");
+        /** @internal */
+        attrInternal.call(ControllerHelper.prototype, "secret");
         delegate.call(ControllerHelper.prototype, ...DELEGATES, { to: "controller" });
         delegate.call(ControllerHelper.prototype, "flash", { to: "controller", prefix: true });
       `,
@@ -8630,6 +8579,12 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     expect(seats("params")).toEqual(["instance"]);
     expect(seats("session")).toEqual(["instance"]);
     expect(seats("flash")).toEqual([]);
+    expect(
+      klass.instanceMethods.filter((m) => m.name === "controller").map((m) => m.internal),
+    ).toEqual([undefined, undefined]);
+    expect(klass.instanceMethods.filter((m) => m.name === "secret").map((m) => m.internal)).toEqual(
+      [true, true],
+    );
   });
 
   it("credits a top-level delegate on a plain-object module", () => {
@@ -9426,5 +9381,81 @@ describe("extractClass — a static async new built by rbClassNewInstance", () =
     expect(ctor.callArgs?.map((c) => c.name)).toEqual(["setPath", "combineOptions"]);
     expect(ctor.skeleton).toEqual(["ref:setPath", "if", "ref:combineOptions"]);
     expect(ctor.inlinedFrom).toBeUndefined();
+  });
+});
+
+describe("native spelling receiver type", () => {
+  function sitesWithLib(source: string): Record<string, CallSite[]> {
+    const file = "/p/merge.ts";
+    const options = { target: ts.ScriptTarget.Latest, module: ts.ModuleKind.ESNext };
+    const base = ts.createCompilerHost(options);
+    const host: ts.CompilerHost = {
+      ...base,
+      getSourceFile: (name, version) =>
+        name === file
+          ? ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true)
+          : base.getSourceFile(name, version),
+      fileExists: (name) => name === file || base.fileExists(name),
+      readFile: (name) => (name === file ? source : base.readFile(name)),
+    };
+    const info = extractFromProgram(ts.createProgram([file], options, host), "/p");
+    return Object.fromEntries(
+      fileFunctionsOf(info, "merge.ts").map((fn) => [fn.name, fn.callArgs ?? []]),
+    );
+  }
+
+  function argsWithLib(source: string): Record<string, string[]> {
+    return Object.fromEntries(
+      Object.entries(sitesWithLib(source)).map(([name, sites]) => [
+        name,
+        sites.filter((site) => site.name === "use").map((site) => site.args[0]),
+      ]),
+    );
+  }
+
+  it("marks a native spelling ~other unless the receiver is an Array or a plain object", () => {
+    const args = argsWithLib(
+      [
+        "class Hash { [k: string]: unknown }",
+        "interface Plain { a?: number }",
+        "interface Extended extends Plain { b?: string }",
+        "interface Fetching { fetch(k: string): unknown }",
+        "interface H extends Map<string, number> {}",
+        "type F = { fetch(k: string): unknown };",
+        "declare function use(x: unknown): void;",
+        "export function a(h: Hash, m: Map<string, number>, x: H, f: Fetching, g: F, r: Readonly<Map<string, number>>, pd: Partial<Date>) {",
+        "  use(Object.assign(h, {})); use(Object.assign(m, {})); use(Object.assign(x, {})); use(Object.assign(f, {}));",
+        "  use(Object.assign(g, {})); use(Object.assign(r, {})); use(Object.assign(pd, {}));",
+        "}",
+        "export function b(o: Record<string, unknown>, p: Plain, x: Extended) {",
+        "  use(Object.assign({}, o)); use(Object.assign(p, {})); use(Object.assign(x, {}));",
+        "}",
+        "export function c(xs: number[][], t: [number], bytes: Uint8Array, d: Date) {",
+        "  use(xs.flat()); use(t.slice()); use(xs.filter((x) => x)); use(bytes.slice()); use(bytes.filter((x) => x)); use(d);",
+        "}",
+        "export function e<T extends number[]>(xs: T, u: unknown) { use(xs.slice()); use(u as number[]); }",
+      ].join("\n"),
+    );
+    expect(args.a).toEqual(Array(7).fill("call:assign~other"));
+    expect(args.b).toEqual(["call:assign", "call:assign", "call:assign"]);
+    expect(args.c).toEqual([
+      "call:flat",
+      "call:slice",
+      "call:filter",
+      "call:slice~other",
+      "call:filter~other",
+      "id:d",
+    ]);
+    expect(args.e).toEqual(["call:slice", "id:u"]);
+  });
+
+  it("keeps ~other off a call's receiver", () => {
+    const sites = sitesWithLib(
+      [
+        "declare function use(x: unknown): void;",
+        "export function f(bytes: Uint8Array) { bytes.filter((x) => x).forEach(use); }",
+      ].join("\n"),
+    );
+    expect(sites.f.find((site) => site.name === "forEach")?.recv).toBe("call:filter");
   });
 });

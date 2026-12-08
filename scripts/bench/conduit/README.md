@@ -46,6 +46,22 @@ node scripts/bench/conduit/heap-profile.mjs /tmp/alloc/prof "$(jq .http_reqs /tm
 Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` also writes one for the
 `trails server` launcher, which is almost all `node:internal`.
 
+`prof-hooks.mjs` also runs `v8.GCProfiler` in every process `NODE_OPTIONS` reaches, restarting it on
+`SIGUSR2` at the start of the measured run. `record.json` reports two fields from it:
+`heap_growth_per_scavenge_bytes`, the mean old-space promotion per scavenge, and
+`promoted_bytes_per_req`, the old-space growth summed over the run's scavenges divided by its
+requests. `--trace-gc` and `--trace-gc-nvp` cannot stand in for them: `trails.js` re-executes
+`bin/trails` through `AppLoader.execApp` (`trailties/lib/app-loader.ts`) without node's own flags,
+so they log only the launcher's boot. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
+scavenge and 12.3 KB per request at 4,000 users.
+
+The same `SIGUSR2` empties the GC log, so `gc_count`, `gc_busy_pct`, `major_gc_max_ms` and
+`major_gc_p50_ms` start at the measured run (in `PASS=alloc` they also take any GC from the
+`SIGWINCH` heap-profile write after it). Records in `perf/history.jsonl` and
+`perf/release-history.jsonl` whose `trails_sha` predates trails#11260 also count boot and the k6
+warm-up: their `gc_count` and `gc_busy_pct` are higher, and their major-GC figures include boot's
+collections. Do not read that break in either series as a GC change.
+
 ## Worker memory and the cluster master (2026-12-04)
 
 Measured locally with `ab` against a synthetic seed (300,000 posts, 40 MB database), the server pinned

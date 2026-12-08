@@ -57,26 +57,47 @@ const ACTIONS: Record<Event["type"], Action> = {
 };
 
 export class Listener {
-  /** @internal */
-  _dirs: string[];
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _dirs: string[];
   /** @internal */
   _options: ListenerOptions;
   /** @internal */
   _block: ListenerBlock | null;
   /** @internal */
   _state: State = "initializing";
-  /** @internal */
-  _subscriptions: AsyncSubscription[] = [];
-  /** @internal */
-  _changes: [Action, string, string][] = [];
-  /** @internal */
-  _onlyPatterns: RegExp[] | null = null;
-  /** @internal */
-  _ignorePatterns: RegExp[] = [];
-  /** @internal */
-  _prevSilencerOptions: ListenerOptions = {};
-  /** @internal */
-  _timer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _subscriptions: AsyncSubscription[] = [];
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _changes: [Action, string, string][] = [];
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _onlyPatterns: RegExp[] | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _ignorePatterns: RegExp[] = [];
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _prevSilencerOptions: ListenerOptions = {};
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _timer: ReturnType<typeof setTimeout> | null = null;
 
   /** @missingRailsCall new — PERMANENT */
   constructor(...dirs: (string | ListenerOptions | ListenerBlock)[]) {
@@ -184,15 +205,21 @@ export class Listener {
     }
   }
 
-  /** @internal */
-  async _stopBackend(): Promise<void> {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private async _stopBackend(): Promise<void> {
     const subscriptions = this._subscriptions;
     this._subscriptions = [];
     await Promise.all(subscriptions.map((s) => s.unsubscribe()));
   }
 
-  /** @internal */
-  _queueChanges(root: string, events: Event[]): void {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _queueChanges(root: string, events: Event[]): void {
     if (this._state === "stopped") return;
     for (const event of events) {
       const relativePath = event.path.slice(root.length + 1);
@@ -207,8 +234,11 @@ export class Listener {
     if (this._state === "processingEvents") this._scheduleProcessChanges();
   }
 
-  /** @internal */
-  _safeRelativeFromCwd(dir: string): string {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _safeRelativeFromCwd(dir: string): string {
     try {
       return new Pathname(dir).relativePathFrom(new Pathname(Dir.pwd())).toString();
     } catch (e) {
@@ -217,8 +247,11 @@ export class Listener {
     }
   }
 
-  /** @internal */
-  _scheduleProcessChanges(): void {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _scheduleProcessChanges(): void {
     if (this._timer != null || this._changes.length === 0) return;
     const latency = this._options.waitForDelay ?? WAIT_FOR_DELAY;
     this._timer = setTimeout(() => {
@@ -237,8 +270,11 @@ export class Listener {
     }, latency * 1000);
   }
 
-  /** @internal */
-  async _processChanges(): Promise<void> {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private async _processChanges(): Promise<void> {
     const changes = this._changes;
     this._changes = [];
 
@@ -251,8 +287,13 @@ export class Listener {
     await this._block(...result);
   }
 
-  /** @internal */
-  async _squashChanges(changes: [Action, string, string][]): Promise<Record<Action, string[]>> {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private async _squashChanges(
+    changes: [Action, string, string][],
+  ): Promise<Record<Action, string[]>> {
     const actions = new Map<string, Action[]>();
     for (const [change, path, relativePath] of changes) {
       const type = (await File.isDirectoryAsync(path)) ? "dir" : "file";
@@ -269,14 +310,20 @@ export class Listener {
     return squashed;
   }
 
-  /** @internal */
-  _logicalActionFor(path: string, actions: Action[]): Action | null {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _logicalActionFor(path: string, actions: Action[]): Action | null {
     const modified = actions.find((x) => x === "modified") ?? null;
     return this._calculateAddRemoveDifference(actions, path, modified);
   }
 
-  /** @internal */
-  _calculateAddRemoveDifference(
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _calculateAddRemoveDifference(
     actions: Action[],
     _path: string,
     defaultIfExists: Action | null,
@@ -298,20 +345,29 @@ export class Listener {
     }
   }
 
-  /** @internal */
-  _isSilenced(path: string, type: "dir" | "file"): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _isSilenced(path: string, type: "dir" | "file"): boolean {
     return (
       this._isIgnore(path) || (this._onlyPatterns != null && type === "file" && !this._isOnly(path))
     );
   }
 
-  /** @internal */
-  _isIgnore(path: string): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _isIgnore(path: string): boolean {
     return this._ignorePatterns.some((pattern) => path.search(pattern) !== -1);
   }
 
-  /** @internal */
-  _isOnly(path: string): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _isOnly(path: string): boolean {
     return (this._onlyPatterns ?? []).some((pattern) => path.search(pattern) !== -1);
   }
 

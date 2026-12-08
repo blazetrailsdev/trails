@@ -2,15 +2,15 @@ import { getCrypto, type EcdhAdapter } from "./crypto-adapter.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { ASN1, ASN1Data, ObjectId, type BitString, type OctetString } from "./openssl-asn1.js";
 import { BN } from "./openssl-bn.js";
-import { StandardError } from "./standard-error.js";
 import { DigestInstance } from "./digest.js";
+import { OpenSSLError } from "./openssl-error.js";
 
 /**
  * `OpenSSL::PKey::PKeyError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1739`).
  *
  * @noRailsEquivalent PERMANENT
  */
-export class PKeyError extends StandardError {}
+export class PKeyError extends OpenSSLError {}
 
 /**
  * `OpenSSL::PKey::ECError` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1581`).
@@ -24,7 +24,7 @@ export class ECError extends PKeyError {}
  *
  * @noRailsEquivalent PERMANENT
  */
-export class PointError extends StandardError {}
+export class PointError extends OpenSSLError {}
 
 interface Curve {
   name: string;
@@ -36,6 +36,7 @@ interface Curve {
   gy: bigint;
   bytes: number;
   bits: number;
+  binary?: true;
 }
 
 const CURVES: Record<string, Curve> = {
@@ -94,6 +95,18 @@ const CURVES: Record<string, Curve> = {
     bytes: 30,
     bits: 239,
   },
+  sect571r1: {
+    name: "sect571r1",
+    binary: true,
+    p: (1n << 571n) | (1n << 10n) | (1n << 5n) | (1n << 2n) | 1n,
+    a: 1n,
+    b: 0x2f40e7e2221f295de297117b7f3d62f5c6a97ffcb8ceff1cd6ba8ce4a9a18ad84ffabbd8efa59332be7ad6756a66e294afd185a78ff12aa520e4de739baca0c7ffeff7f2955727an,
+    n: 0x3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe661ce18ff55987308059b186823851ec7dd9ca1161de93d5174d66e8382e9bb2fe84e47n,
+    gx: 0x303001d34b856296c16c0d40d3cd7750a93d1d2955fa80aa5f40fc8db7b2abdbde53950f4c0d293cdd711a35b67fb1499ae60038614f1394abfa3b4c850d927e1e7769c8eec2d19n,
+    gy: 0x37bf27342da639b6dccfffeb73d69d78c6c27a6009cbbca1980f8533921e8a684423e43bab08a576291af8f461bb2a8b3531d2f0485c19b16e2f1516e23dd3c1a4827af1b8ac15bn,
+    bytes: 72,
+    bits: 571,
+  },
 };
 const ALIASES: Record<string, string> = { secp256r1: "prime256v1", "P-256": "prime256v1" };
 
@@ -131,6 +144,46 @@ function _inv(a: bigint, m: bigint): bigint {
   return _mod(oldS, m);
 }
 
+/**
+ * GF(2^m) product modulo the reduction polynomial `f`.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1456
+ */
+function _gfMul(a: bigint, b: bigint, f: bigint): bigint {
+  const m = BigInt(f.toString(2).length - 1);
+  let r = 0n;
+  while (b > 0n) {
+    if (b & 1n) r ^= a;
+    b >>= 1n;
+    a <<= 1n;
+    if ((a >> m) & 1n) a ^= f;
+  }
+  return r;
+}
+
+/**
+ * GF(2^m) inverse by the polynomial extended Euclidean algorithm.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1456
+ */
+function _gfInv(a: bigint, f: bigint): bigint {
+  let [u, v] = [a, f];
+  let [g1, g2] = [1n, 0n];
+  while (u !== 1n) {
+    let j = u.toString(2).length - v.toString(2).length;
+    if (j < 0) {
+      [u, v] = [v, u];
+      [g1, g2] = [g2, g1];
+      j = -j;
+    }
+    u ^= v << BigInt(j);
+    g1 ^= g2 << BigInt(j);
+  }
+  return g1;
+}
+
 type Affine = { x: bigint; y: bigint } | null;
 
 /**
@@ -140,6 +193,20 @@ type Affine = { x: bigint; y: bigint } | null;
 function _add(c: Curve, P: Affine, Q: Affine): Affine {
   if (P === null) return Q;
   if (Q === null) return P;
+  if (c.binary) {
+    const f = c.p;
+    if (P.x === Q.x && (P.y ^ Q.y) === P.x) return null;
+    let lambda: bigint;
+    let x: bigint;
+    if (P.x === Q.x && P.y === Q.y) {
+      lambda = P.x ^ _gfMul(P.y, _gfInv(P.x, f), f);
+      x = _gfMul(lambda, lambda, f) ^ lambda ^ c.a;
+    } else {
+      lambda = _gfMul(P.y ^ Q.y, _gfInv(P.x ^ Q.x, f), f);
+      x = _gfMul(lambda, lambda, f) ^ lambda ^ P.x ^ Q.x ^ c.a;
+    }
+    return { x, y: _gfMul(lambda, P.x ^ x, f) ^ x ^ P.y };
+  }
   if (P.x === Q.x && _mod(P.y + Q.y, c.p) === 0n) return null;
   const l =
     P.x === Q.x && P.y === Q.y
@@ -195,7 +262,13 @@ function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
     throw new PointError("EC_POINT_oct2point: invalid encoding");
   }
   const P = { x: _toInt(bytes.subarray(1, 1 + c.bytes)), y: _toInt(bytes.subarray(1 + c.bytes)) };
-  if (_mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) !== 0n) {
+  if (c.binary && (P.x >> BigInt(c.bits) !== 0n || P.y >> BigInt(c.bits) !== 0n)) {
+    throw new PointError("EC_POINT_oct2point: invalid encoding");
+  }
+  const onCurve = c.binary
+    ? (_gfMul(P.y, P.y ^ P.x, c.p) ^ _gfMul(_gfMul(P.x, P.x, c.p), P.x ^ c.a, c.p) ^ c.b) === 0n
+    : _mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) === 0n;
+  if (!onCurve) {
     throw new PointError("EC_POINT_oct2point: point is not on curve");
   }
   return P;
@@ -243,7 +316,7 @@ export function _pem(label: string, der: Uint8Array): string {
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
  */
 export function _unpem(text: string): { label: string; der: Uint8Array } | null {
-  const m = text.match(/-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/);
+  const m = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
   if (!m) return null;
   const bin = atob(m[2].replace(/\s+/g, ""));
   return { label: m[1], der: Uint8Array.from(bin, (ch) => ch.charCodeAt(0)) };

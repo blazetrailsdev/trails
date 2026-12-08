@@ -40,6 +40,7 @@ import {
   packageDirPath,
   packageSrcDir,
 } from "./config.js";
+import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../../../../vendor/sources.js";
 
@@ -67,6 +68,7 @@ const SEATED_PACKAGES = new Set([
   "vite-assets",
   "vite-trails",
   "warden",
+  "responders",
   "web-push",
   "zeitwerk",
 ]);
@@ -209,6 +211,7 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
     "autoloaders.ts",
     "autoloaders/inflector.ts",
     "engine.ts",
+    "generators.ts",
     "health-controller.ts",
     "trailtie.ts",
     "trailtie/configuration.ts",
@@ -223,7 +226,10 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
 function seatedFqn(source: string, tsName: string, fqns: string[]): string | undefined {
   const seats = [...source.matchAll(new RegExp(`^([\\w.]+)\\.${tsName} = ${tsName};$`, "gm"))];
   const owners = seats.map((m) => `${m[1].replaceAll(".", "::")}::${tsName}`);
-  const hits = fqns.filter((fqn) => owners.some((o) => fqn.endsWith(`::${o}`)));
+  const hits = fqns.filter((fqn) => {
+    const renamed = renameTokens(fqn);
+    return owners.some((o) => renamed === o || renamed.endsWith(`::${o}`));
+  });
   return hits.length === 1 ? hits[0] : undefined;
 }
 
@@ -1365,6 +1371,7 @@ async function requireRailsManifest(): Promise<void> {
       "vendor/sources.lock.json",
       "vendor/sources.ts",
       "parity.config.ts",
+      ...packageParityConfigFiles(ROOT_DIR).map((f) => path.relative(ROOT_DIR, f)),
       "packages/parity/lib/api-compare/extract-ruby-api.rb",
     ].map((p) => fs.readFile(path.join(ROOT_DIR, p))),
   );

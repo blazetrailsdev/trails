@@ -24,6 +24,7 @@ interface StreamsConnection {
 export interface StreamsChannel {
   connection: StreamsConnection;
   logger: { info(message: string): unknown };
+  /** @internal */
   _streams?: Record<string, Handler>;
   streams: Record<string, Handler>;
   pubsub: PubSub;

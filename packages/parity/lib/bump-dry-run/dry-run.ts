@@ -380,7 +380,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     await must("pnpm", ["build"], env);
     const extractTs = [...TSX, "packages/parity/lib/api-compare/extract-ts-api.ts"];
     await must("pnpm", extractTs, { ...childEnv, API_COMPARE_FORCE: "1" });
-    candidateSteps = await runSteps(childEnv, "candidate");
+    candidateSteps = await runSteps({ ...childEnv, API_COMPARE_BUMP_CANDIDATE: "1" }, "candidate");
     await snapshot(path.join(outDir, "candidate"));
     const seedPins = (await loadManifest()).filter((p) => packages.includes(p.package));
     const bodySeed = pairSeed(
@@ -490,6 +490,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     const gated = (rows: GateRow[]) =>
       f === "call-skeletons.json"
         ? rows.filter((r) => {
+            if (!Array.isArray(r.ruby) || !Array.isArray(r.ts)) return false;
             const arms = compareArms(r as unknown as Parameters<typeof compareArms>[0]);
             return arms !== undefined && "missing" in arms && arms.missing.includes("throw");
           })

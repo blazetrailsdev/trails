@@ -128,7 +128,7 @@ jobs:
           ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
           INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
-          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|lexxy|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|addressable|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
+          AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|lexxy|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|orm-adapter|addressable|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
           AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
@@ -377,7 +377,7 @@ jobs:
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
-          re='(^|/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^scripts/papers/'
+          re='(^|/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^packages/[^/]+/parity\.config\.ts$|^scripts/papers/'
           if ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null) || grep -qE "$re" <<<"$changed"; then
             echo "papers_affected=true" >> "$GITHUB_OUTPUT"
           else
@@ -749,15 +749,6 @@ jobs:
           pnpm parity:api:sends
           pnpm vitest run packages/parity/test/send-count.test.ts
 
-      - name: ruby-compat Module count
-        id: module-count
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile --prefer-offline
-          pnpm parity:modules
-          pnpm vitest run packages/parity/test/module-count.test.ts
-
       - name: Module-eval import cycles
         id: import-cycles
         if: ${{ !cancelled() }}
@@ -1115,6 +1106,7 @@ jobs:
           scripts/non-transactional-row-writes.test.ts
           scripts/package-files-field.test.ts
           scripts/package-publish-shape.test.ts
+          scripts/typescript-prerelease-pin.test.ts
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
@@ -1205,6 +1197,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/responders
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1316,7 +1309,8 @@ jobs:
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.actionpack_affected == 'true' ||
-      needs.changes.outputs.trailties_affected == 'true')
+      needs.changes.outputs.trailties_affected == 'true' ||
+      needs.changes.outputs.activerecord_affected == 'true')
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -1520,6 +1514,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/responders
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1633,7 +1628,7 @@ jobs:
       - if: ${{ matrix.shard == 1 && (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activerecord-cli')) }}
         run: pnpm --filter @blazetrails/example-twitter-clone test
       - if: needs.changes.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -1678,7 +1673,7 @@ jobs:
       # is excluded: it owns no `inMemoryDb()` guards, so it has nothing this
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/2
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/2
         env:
           VITEST_SHARD_DURATIONS: sqlite3
           ARCONN: sqlite3_mem
@@ -2029,7 +2024,7 @@ jobs:
         env:
           PG_TEST_URL: postgres://rails@localhost:5432/activerecord_unittest
       - if: needs.changes.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -2169,7 +2164,7 @@ jobs:
       - run: pnpm vitest run packages/actioncable/test/subscription-adapter/redis.test.ts
         env:
           REDIS_URL: redis://localhost:6379/1
-      - run: pnpm vitest run packages/activesupport/test/cache/stores/redis-cache-store.test.ts
+      - run: pnpm vitest run packages/activesupport/test/cache/stores/redis-cache-store.test.ts packages/activesupport/test/cache/stores/redis-cache-store.trails.test.ts
         env:
           REDIS_URL: redis://localhost:6379/0
 
@@ -2314,7 +2309,7 @@ jobs:
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -2432,7 +2427,7 @@ jobs:
         env:
           MYSQL_TEST_URL: mysql://rails@localhost:3306/activerecord_unittest
       - if: needs.changes.outputs.ar_scope == ''
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
@@ -2493,7 +2488,7 @@ jobs:
             FLUSH PRIVILEGES;
             SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/orm-adapter/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           ARCONN: mysql2
           MYSQL_HOST: localhost
@@ -2609,7 +2604,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}

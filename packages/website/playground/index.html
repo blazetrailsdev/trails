@@ -77,8 +77,13 @@
     </div>
     <p id="phone-note">
       This is a trails app running entirely in this tab, on SQLite. Open the page on a wider screen
-      to edit its code, switch apps and watch its log.
+      to edit its code and watch its log.
     </p>
+    <details id="phone-code">
+      <summary>Code</summary>
+      <select id="phone-file" aria-label="File"></select>
+      <pre id="phone-source"></pre>
+    </details>
     <main>
       <nav id="files" aria-label="Files">
         <div class="bar">
@@ -96,8 +101,8 @@
           <button id="rename-file">Rename</button>
           <button id="delete-file">Delete</button>
         </div>
-        <ul id="problems" hidden></ul>
         <div id="code"></div>
+        <ul id="problems" hidden></ul>
       </section>
       <div class="resizer" data-resize="right" role="separator" aria-orientation="vertical"></div>
       <section id="right">
@@ -117,6 +122,10 @@
               ↗
             </button>
           </form>
+          <p id="left-app" role="status" hidden>
+            The preview left the app.
+            <button type="button" id="back-to-app">Back to the app</button>
+          </p>
           <div id="preview-wrap">
             <iframe id="preview" title="The running app"></iframe>
             <div id="overlay" hidden>

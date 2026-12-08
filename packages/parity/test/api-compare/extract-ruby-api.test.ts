@@ -62,6 +62,38 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     return rubyField(fixtures, "calls");
   }
 
+  it("stops at a top-level defined? guard that returns, keeping the guarded definition", () => {
+    const r = rubyCalls({
+      "parser.rb": [
+        "if defined?(Prism)",
+        "  class Parser",
+        "    def definition_for; prism_parse; end",
+        "  end",
+        "  return",
+        "end",
+        "class Parser",
+        "  def definition_for; ripper_parse; end",
+        "end",
+      ].join("\n"),
+    });
+    expect(r["Parser#definition_for"]).toContain("prism_parse");
+    expect(r["Parser#definition_for"]).not.toContain("ripper_parse");
+  });
+
+  it("walks past a top-level defined? guard that does not return", () => {
+    const r = rubyCalls({
+      "parser.rb": [
+        "if defined?(Prism)",
+        '  require "prism"',
+        "end",
+        "class Parser",
+        "  def definition_for; ripper_parse; end",
+        "end",
+      ].join("\n"),
+    });
+    expect(r["Parser#definition_for"]).toContain("ripper_parse");
+  });
+
   it("records the opener of a string default that is not double-quoted", () => {
     const r = rubyField(
       {
@@ -516,6 +548,39 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(rubyField(fixtures, "callArgs")["Foo#probe"]).toEqual([
       expect.objectContaining({ name: "super", args: ["id:method", "bool:true"] }),
     ]);
+  });
+
+  it("records the receiver kind of a receiver-restricted nested call", () => {
+    const args = rubyField(
+      {
+        "foo.rb": `
+        class Foo
+          def m(x, **opts)
+            foo(opts.merge!(a), x.class.dup, [1].flatten, x.find_all, merge!(b))
+            x.dup.bar
+            baz(&x.dup)
+          end
+        end
+      `,
+      },
+      "callArgs",
+    ) as unknown as Record<
+      string,
+      { name: string; args: string[]; recv?: string; flags: string[] }[]
+    >;
+    expect(args["Foo#m"]?.[0].args).toEqual([
+      "call:merge!~hash",
+      "call:dup~class",
+      "call:flatten~array",
+      "call:find_all~local",
+      "call:merge!~self",
+    ]);
+    expect(args["Foo#m"]?.find((callSite) => callSite.name === "bar")).toMatchObject({
+      recv: "call:dup",
+    });
+    expect(args["Foo#m"]?.find((callSite) => callSite.name === "baz")?.flags).toContain(
+      "blockarg=call:dup",
+    );
   });
 
   it("marks a send to a dynamically named setter", () => {

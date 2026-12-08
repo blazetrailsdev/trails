@@ -11,6 +11,8 @@ import {
   toH,
   aryDelete,
   aryDeleteIf,
+  rejectBang,
+  selectBang,
   aryIncludes,
   aryJoin,
   deleteAt,
@@ -205,7 +207,7 @@ describe("Array#pack integer, float and position directives", () => {
     expect(pack([1], "E")).toEqual(bin("\x00\x00\x00\x00\x00\x00\xF0?"));
     expect(pack([-1.0], "E")).toEqual(bin("\x00\x00\x00\x00\x00\x00\xF0\xBF"));
     expect(() => pack(["x"], "E")).toThrow(new TypeError("can't convert String into Float"));
-    expect(() => pack([null as never], "E")).toThrow(new TypeError("can't convert nil into Float"));
+    expect(() => pack([null], "E")).toThrow(new TypeError("can't convert nil into Float"));
   });
 
   it("@ null-fills to, or truncates back to, an absolute position", () => {
@@ -953,5 +955,27 @@ describe("Array#size and Array#count through the method table", () => {
     expect(rbFSend(Stack.from([1, 2]), "first")).toBe("top");
     expect(rbFSend(Stack.from([1, 2]), "size")).toBe(2);
     expect(rbFSend([1, 2], "length")).toBe(2);
+  });
+});
+
+describe("selectBang / rejectBang", () => {
+  it("keeps the elements the block answers truthily for and answers the receiver", () => {
+    const ary = [1, 2, 3, 4];
+    expect(selectBang(ary, (x) => x % 2 === 0)).toBe(ary);
+    expect(ary).toEqual([2, 4]);
+  });
+
+  it("answers nil when select! removes nothing", () => {
+    expect(selectBang([1, 2], () => 0)).toBeNull();
+  });
+
+  it("removes the elements the block answers truthily for and answers the receiver", () => {
+    const ary = [1, 2, 3, 4];
+    expect(rejectBang(ary, (x) => x > 2)).toBe(ary);
+    expect(ary).toEqual([1, 2]);
+  });
+
+  it("answers nil when reject! removes nothing", () => {
+    expect(rejectBang([1, 2], () => false)).toBeNull();
   });
 });

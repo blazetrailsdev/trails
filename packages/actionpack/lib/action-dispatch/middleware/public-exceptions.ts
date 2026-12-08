@@ -1,3 +1,4 @@
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { I18n, camelize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -13,9 +14,9 @@ import { Response } from "../http/response.js";
 type ErrorBody = { status: number; error: string };
 
 export class PublicExceptions {
-  publicPath: string;
+  publicPath: string | Pathname;
 
-  constructor(publicPath: string) {
+  constructor(publicPath: string | Pathname) {
     this.publicPath = publicPath;
   }
 

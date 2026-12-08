@@ -20,5 +20,5 @@ pmOnFail: ignore
 engineStrict: true
 
 patchedDependencies:
-  typescript@7.1.0-dev.20260920.1: patches/typescript@7.1.0-dev.20260920.1.patch
+  typescript@7.1.1-rc: patches/typescript@7.1.1-rc.patch
   vite-node@3.2.4: patches/vite-node@3.2.4.patch

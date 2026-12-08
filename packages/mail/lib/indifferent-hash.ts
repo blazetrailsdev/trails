@@ -111,9 +111,7 @@ export class IndifferentHash<V = unknown> extends Hash<string, V> {
   }
 
   override toHash(): Hash<string, V> {
-    const hash = new Hash<string, V>(this.default());
-    for (const [key, value] of this) hash.set(key, value);
-    return hash;
+    return new Hash<string, V>(this.default()).mergeBang(this);
   }
 
   /** @internal */

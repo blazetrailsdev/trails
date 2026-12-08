@@ -358,7 +358,7 @@ describe("StreamingTemplateRenderer", () => {
       }
       expect(fatal).toHaveBeenCalledOnce();
       const message = fatal.mock.calls[0][0] as string;
-      expect(message).toMatch(/^\nTemplateBoom \(oops\):\n {2}at .*\n {2}at /);
+      expect(message).toMatch(/^\nTemplateBoom \(oops\):\n {2}.*:\d+:in .*\n {2}.*:\d+:in /);
       expect(message.endsWith("\n\n")).toBe(true);
     });
   });

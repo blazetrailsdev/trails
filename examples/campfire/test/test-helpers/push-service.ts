@@ -66,7 +66,7 @@ function authority(): { ca: Certificate; caKey: RSA } {
       extensions.createExtension("basicConstraints", "CA:TRUE", true),
       extensions.createExtension("keyUsage", "keyCertSign", true),
     ]);
-    SSLContext.DEFAULT_CERT_STORE.addCert(ca.toPem());
+    SSLContext.DEFAULT_CERT_STORE.addCert(ca);
   }
   return { ca, caKey };
 }

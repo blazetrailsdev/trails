@@ -426,6 +426,9 @@ describe("inlinedFromFindings", () => {
       "thor",
       "trailties",
       "warden",
+      "responders",
+      "devise",
+      "useragent",
     ]);
   });
 

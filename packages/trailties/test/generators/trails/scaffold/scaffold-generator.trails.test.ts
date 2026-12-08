@@ -79,6 +79,9 @@ describe("ScaffoldGenerator (routes)", () => {
       ScaffoldGenerator.start(["post", "title:string"], { destinationRoot: tmpDir }),
     );
     expect(output).toMatch(/^ +route +this\.resources\("posts"\);$/m);
+    expect(output.match(/^ +route +/gm)).toHaveLength(1);
+    expect(output).toMatch(/^ +invoke +resource-route$/m);
+    expect(output).not.toContain("resource_route");
     expect(read("config/routes.ts")).toBe(
       'Trails.application!.routes().draw(function () {\n  this.resources("posts");\n});\n',
     );

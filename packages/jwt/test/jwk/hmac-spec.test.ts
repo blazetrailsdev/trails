@@ -136,28 +136,28 @@ describe("JWT::JWK::HMAC", () => {
   describe("#<=>", () => {
     it("is equal to itself", () => {
       const subject = jwk();
-      expect(subject.compare(subject)).toBe(0);
+      expect(subject.compareTo(subject)).toBe(0);
     });
 
     it("is equal to a clone of itself", () => {
       const subject = jwk();
-      expect(subject.compare(rbObjClone(subject))).toBe(0);
+      expect(subject.compareTo(rbObjClone(subject))).toBe(0);
     });
 
     it("is not comparable to nil", () => {
-      expect(jwk().compare(null)).toEqual(null);
+      expect(jwk().compareTo(null)).toEqual(null);
     });
 
     it("is not comparable to boolean true", () => {
-      expect(jwk().compare(true)).toEqual(null);
+      expect(jwk().compareTo(true)).toEqual(null);
     });
 
     it("is not comparable to a non-key", () => {
-      expect(jwk().compare({})).toEqual(null);
+      expect(jwk().compareTo({})).toEqual(null);
     });
 
     it("is not equal to a different key", () => {
-      expect(jwk().compare(new HMAC("other-key"))).not.toBe(0);
+      expect(jwk().compareTo(new HMAC("other-key"))).not.toBe(0);
     });
   });
 });

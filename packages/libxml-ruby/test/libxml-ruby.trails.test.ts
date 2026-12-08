@@ -96,3 +96,30 @@ describe("LibXML::XML (trails)", () => {
     expect(result).toContain("error");
   });
 });
+
+describe("LibXML::XML::Attr (trails)", () => {
+  it("to_h and to_a walk the attribute and its following siblings", () => {
+    const doc = LibXML.XML.Parser.io(new StringIO('<a x="1" y="2"/>')).parse();
+    let first: InstanceType<typeof LibXML.XML.Attr> | null = null;
+    doc.root!.eachAttr((attr) => {
+      first ??= attr;
+    });
+    expect(first!.toH()).toEqual({ x: "1", y: "2" });
+    expect(first!.toA()).toEqual([
+      ["x", "1"],
+      ["y", "2"],
+    ]);
+  });
+});
+
+describe("LibXML::XML::Attr __proto__ (trails)", () => {
+  it("to_h keeps an attribute named __proto__", () => {
+    const doc = LibXML.XML.Parser.io(new StringIO('<a __proto__="1"/>')).parse();
+    let first: InstanceType<typeof LibXML.XML.Attr> | null = null;
+    doc.root!.eachAttr((attr) => {
+      first ??= attr;
+    });
+    expect(Object.hasOwn(first!.toH(), "__proto__")).toBe(true);
+    expect(first!.map((a) => a.name)).toEqual(["__proto__"]);
+  });
+});

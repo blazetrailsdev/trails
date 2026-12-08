@@ -9,7 +9,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import { Error } from "../../base.js";
+import { type Base, Error } from "../../base.js";
 import { NamedBase } from "../../named-base.js";
 import { ModelHelpers, type ModelHelpersOptions } from "../../model-helpers.js";
 
@@ -19,6 +19,11 @@ export interface ModelGenerator extends Included<typeof ModelHelpers> {}
 
 export class ModelGenerator extends NamedBase {
   declare options: ModelGeneratorOptions;
+  declare static ormGenerator: () => Promise<typeof Base | null>;
+
+  static override async desc(description: string | null = null): Promise<string | null> {
+    return (await this.ormGenerator())!.desc(description);
+  }
 
   /** @inlinedFrom Rails::Generators::ModelHelpers#initialize rails/v8.0.5.2/railties/lib/rails/generators/model_helpers.rb:26-45 */
   constructor(args: unknown[] = [], localOptions: unknown = {}, config: GeneratorConfig = {}) {

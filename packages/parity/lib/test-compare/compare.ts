@@ -182,6 +182,22 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
     package: "turbo-rails",
     tsFile: "system/assertions.system.test.ts",
   },
+  "lexxy:system/form_test.rb": {
+    package: "lexxy",
+    tsFile: "system/form.system.test.ts",
+  },
+  "lexxy:system/editor_to_string_test.rb": {
+    package: "lexxy",
+    tsFile: "system/editor-to-string.system.test.ts",
+  },
+  "lexxy:system/editor_empty_blank_test.rb": {
+    package: "lexxy",
+    tsFile: "system/editor-empty-blank.system.test.ts",
+  },
+  "lexxy:system/empty_status_test.rb": {
+    package: "lexxy",
+    tsFile: "system/empty-status.system.test.ts",
+  },
 };
 
 /**
@@ -204,7 +220,8 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "msgpack" ||
     pkg === "pg" ||
     pkg === "mysql2" ||
-    pkg === "useragent"
+    pkg === "useragent" ||
+    pkg === "chunky-png"
   ) {
     // Specs are reported relative to `spec`, so each repeats the gem's
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below
@@ -766,6 +783,7 @@ interface TsTestInfo {
   desc: string; // normalized description
   title: string; // describe path and name as written, " > "-joined (--extra)
   dynamic: boolean; // name recovered from a template literal — matches only on its collapsed form
+  shared: boolean; // emitted once by a shared helper — credits every Ruby `it_behaves_like` copy
   pending: boolean;
   permanent?: boolean;
   gate?: TestGate; // adapter/feature gate emitted by the TS extractor
@@ -1001,6 +1019,7 @@ export function main(
           desc: nd,
           title: [...tc.ancestors, tc.description].join(" > "),
           dynamic: !!tc.dynamic,
+          shared: !!tc.shared,
           pending: !!tc.pending,
           ...(tc.permanent ? { permanent: true } : {}),
           gate: tc.gate,
@@ -1339,13 +1358,14 @@ export function main(
         const tc = file.testCases[ri];
         if (tc.pattern === undefined) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
-        const expansions = tsTests
+        const allExpansions = tsTests
           .map((t, idx) => idx)
           .filter(
             (idx) =>
               !consumedTs.has(idx) && matchesInterpolatedPath(tc.pattern!, tsTests[idx].path),
           );
-        if (expansions.length === 0) continue;
+        if (allExpansions.length === 0) continue;
+        const expansions = tc.shared ? allExpansions.slice(0, 1) : allExpansions;
         for (const idx of expansions) consumedTs.add(idx);
         const first = tsTests[expansions.find((idx) => !tsTests[idx].pending) ?? expansions[0]];
         matchedRuby.add(ri);
@@ -1364,6 +1384,49 @@ export function main(
         recordAssertion(tc, first);
         recordKind(tc, first);
         recordValue(tc, first);
+      }
+
+      for (let ri = 0; ri < file.testCases.length; ri++) {
+        if (matchedRuby.has(ri)) continue;
+        const tc = file.testCases[ri];
+        if (!tc.shared) continue;
+        if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
+        const nd = normalizeErb(tc.description);
+        const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
+        if (candidates.length === 0) continue;
+        const idx =
+          candidates.find(
+            (i) =>
+              !assertionKindMismatch(
+                tc.assertionKinds,
+                tsTests[i].assertionKinds,
+                !!tsTests[i].pending,
+              ) &&
+              !assertionValueMismatch(
+                tc.assertionKinds,
+                tc.assertionValues,
+                tsTests[i].assertionKinds,
+                tsTests[i].assertionValues,
+                !!tsTests[i].pending,
+              ),
+          ) ?? candidates[0];
+        consumedTs.add(idx);
+        matchedRuby.add(ri);
+        matched++;
+        totalMatched++;
+        totalRuby++;
+        if (tsTests[idx].pending) {
+          matchedSkipped++;
+          totalMatchedSkipped++;
+          if (tsTests[idx].permanent) {
+            matchedPermanent++;
+            totalMatchedPermanent++;
+          }
+        }
+        recordGate(tc, tsTests[idx]);
+        recordAssertion(tc, tsTests[idx]);
+        recordKind(tc, tsTests[idx]);
+        recordValue(tc, tsTests[idx]);
       }
 
       // Pass 2: Description-only matches on remaining Ruby tests.

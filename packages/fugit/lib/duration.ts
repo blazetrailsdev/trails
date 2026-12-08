@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toA } from "@blazetrails/ruby-compat/array";
 import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { classModule, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
@@ -191,7 +192,7 @@ export class Duration {
     const s = new StringIO();
     const adn = [false, "no"].includes(opts.oxford as string) ? " and " : ", and ";
 
-    const a = Object.entries(this.h) as [DurationKey, number][];
+    const a = toA(this.h) as [DurationKey, number][];
     let kv: [DurationKey, number] | undefined;
     while ((kv = a.shift())) {
       const [k, v] = kv;

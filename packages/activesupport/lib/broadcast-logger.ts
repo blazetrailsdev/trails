@@ -194,7 +194,8 @@ export class BroadcastLogger {
     if (typeof block === "function") {
       let called = false,
         result: unknown = null;
-      args[args.length - 1] = (...blockArgs: unknown[]) => {
+      /** @perf 97% — PERMANENT */
+      const proc = (...blockArgs: unknown[]) => {
         if (called) {
           return result;
         } else {
@@ -202,6 +203,7 @@ export class BroadcastLogger {
           return (result = block(...blockArgs));
         }
       };
+      args[args.length - 1] = proc;
     }
 
     return this.broadcasts.map((logger) => method(logger, ...args))[0] ?? null;

@@ -687,18 +687,18 @@ export class Configuration extends EngineConfiguration {
   async loadDatabaseYaml(): Promise<Record<string, unknown>> {
     let path: string | undefined;
     if ((path = this.paths().get("config/database")!.existent()[0]) !== undefined) {
-      const originalRailsConfig = Trails.application!.config;
+      const originalTrailsConfig = Trails.application!.config;
 
       try {
         Trails.application!.config = new DummyConfig(
-          originalRailsConfig,
+          originalTrailsConfig,
         ) as unknown as Configuration;
         const mod = (await import(
           `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
         )) as { default?: unknown };
         return (mod.default ?? {}) as Record<string, unknown>;
       } finally {
-        Trails.application!.config = originalRailsConfig;
+        Trails.application!.config = originalTrailsConfig;
       }
     } else {
       return {};
@@ -734,11 +734,11 @@ export class Configuration extends EngineConfiguration {
 
     if (!File.isExist(keyFile)) {
       const randomKey = SecureRandom.hex(64);
-      FileUtils.mkdirP(keyFile.dirname().toString());
-      File.binwrite(keyFile.toString(), randomKey);
+      FileUtils.mkdirP(keyFile.dirname());
+      File.binwrite(keyFile, randomKey);
     }
 
-    return new TextDecoder().decode(File.binread(keyFile.toString()));
+    return new TextDecoder().decode(File.binread(keyFile));
   }
 }
 

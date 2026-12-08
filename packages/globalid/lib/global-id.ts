@@ -135,11 +135,15 @@ export class GlobalID {
     return this.toString();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toJSON(): string {
     return this.asJson();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   [Symbol.toPrimitive](_hint: string): string {
     return this.toString();
   }

@@ -199,6 +199,7 @@ describe("vendor/sources.ts", () => {
     expect(Object.keys(libEntryFilesManifest())).toEqual([
       "arel",
       "activerecord",
+      "activesupport",
       "actioncable",
       "activejob",
       "actionmailer",
@@ -247,7 +248,10 @@ describe("vendor/sources.ts", () => {
       "jwt",
       "web-push",
       "jbuilder",
+      "responders",
       "geared-pagination",
+      "orm-adapter",
+      "devise",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -440,6 +444,8 @@ describe("vendor/sources.ts", () => {
         "et-orbi",
         "fugit",
         "geared-pagination",
+        "orm-adapter",
+        "devise",
         "globalid",
         "i18n",
         "image-processing",
@@ -471,6 +477,7 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rails-html-sanitizer",
         "rake",
+        "responders",
         "chunky-png",
         "rqrcode",
         "rqrcode-core",
@@ -537,6 +544,8 @@ describe("vendor/sources.ts", () => {
         "et-orbi",
         "fugit",
         "geared-pagination",
+        "orm-adapter",
+        "devise",
         "globalid",
         "i18n",
         "jbuilder",
@@ -568,6 +577,7 @@ describe("vendor/sources.ts", () => {
         "rails-html-sanitizer",
         "rails-dom-testing",
         "rake",
+        "responders",
         "chunky-png",
         "rqrcode",
         "rqrcode-core",

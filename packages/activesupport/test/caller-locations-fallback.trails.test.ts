@@ -78,7 +78,7 @@ describe("callerLocations on a runtime with no V8 stack positions", () => {
     expect(locations).toHaveLength(2);
     expect(locations[0].path).toBe("https://x.test/models/post.js");
     expect(locations[0].lineno).toBe(7);
-    expect(locations[0].label).toBe("");
+    expect(locations[0].label).toBeNull();
     expect(locations[1].path).toBe("https://x.test/app.js");
     expect(locations[1].lineno).toBe(12);
     expect(locations[1].label).toBe("load");

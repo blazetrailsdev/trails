@@ -4,10 +4,11 @@ import { SigningAlgorithm } from "./signing-algorithm.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class None {
-  readonly alg: string;
+  /** @internal */
+  _alg: string;
 
   constructor() {
-    this.alg = "none";
+    this._alg = "none";
   }
 
   sign(..._args: unknown[]): string {

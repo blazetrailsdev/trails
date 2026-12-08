@@ -155,8 +155,12 @@ export class Node {
     this.app = app;
   }
 
-  /** @perf 7us — PERMANENT */
-  _process(work: () => Promise<void>): Promise<void> {
+  /**
+   * @perf 7us — PERMANENT
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private _process(work: () => Promise<void>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       this.threadPool.push(() => work().then(resolve, reject));
     });

@@ -9,7 +9,7 @@ import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
-import { rbDefineAllocFunc, rbObjClone } from "@blazetrails/ruby-compat/include";
+import { rbObjClone } from "@blazetrails/ruby-compat/include";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { RelationMethods as SignedIdRelationMethods } from "./signed-id.js";
@@ -514,16 +514,15 @@ export class Relation<T extends Base, G extends boolean = false> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
       if (!c.isAsyncEnabled()) {
         const token = this._loadToken;
-        void c.lock
-          .synchronize(() => {
+        void (async () =>
+          c.lock.synchronize(() => {
             if (this._loadResult) return;
             const loaded = this.load();
             this._loaded = true;
             return loaded;
-          })
-          .catch(() => {
-            if (token === this._loadToken) this._loaded = false;
-          });
+          }))().catch(() => {
+          if (token === this._loadToken) this._loaded = false;
+        });
         return;
       }
 
@@ -538,8 +537,8 @@ export class Relation<T extends Base, G extends boolean = false> {
           )
         ) {
           const token = this._loadToken;
-          const scheduling = c.lock
-            .synchronize(async () => {
+          const scheduling = (async () =>
+            c.lock.synchronize(async () => {
               await this._model.ensureSchemaLoaded();
               await this._materializeDeferredDistinctPkPredicates();
               if (token !== this._loadToken) return Result.empty();
@@ -550,11 +549,10 @@ export class Relation<T extends Base, G extends boolean = false> {
                 return Result.empty();
               }
               return result instanceof FutureResult ? result.result() : result.result;
-            })
-            .then(
-              (rows) => ({ rows }),
-              (error: unknown) => ({ error }),
-            );
+            }))().then(
+            (rows) => ({ rows }),
+            (error: unknown) => ({ error }),
+          );
           this._futureResult = scheduling;
           this._loaded = true;
           return;
@@ -2350,7 +2348,6 @@ async function computeCacheVersion(rel: Relation<Base>, timestampColumn: string)
   return rel.computeCacheVersion(timestampColumn);
 }
 
-rbDefineAllocFunc(Relation, (klass) => Object.create(klass.prototype));
 const _enumIterator = Relation.prototype[Symbol.iterator];
 Reflect.deleteProperty(Relation.prototype, Symbol.iterator);
 Object.setPrototypeOf(

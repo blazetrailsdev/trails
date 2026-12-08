@@ -10,6 +10,9 @@ import {
 import {
   findParityConfig,
   libPathsFromConfig,
+  loadPackageParityConfigs,
+  mergePackageConventions,
+  validatePackageParityConfig,
   loadParityConfig,
   packageRegisterDir,
   packageRubyNamespaces,
@@ -32,6 +35,12 @@ describe("findParityConfig", () => {
     );
   });
 
+  it("walks past a package's own parity.config.ts to the repository's", async () => {
+    expect(await findParityConfig(path.join(ROOT_DIR, "packages/actionpack"))).toBe(
+      path.join(ROOT_DIR, "parity.config.ts"),
+    );
+  });
+
   it("answers null above every config", async () => {
     expect(await findParityConfig(path.parse(ROOT_DIR).root)).toBeNull();
   });
@@ -44,6 +53,35 @@ describe("loadParityConfig", () => {
     expect(packageTestGlobs(config.packages[0])).toEqual([
       "packages/fixture-gem/test/**/*.test.ts",
       "packages/fixture-gem/test/**/behaviors/*-behavior.ts",
+    ]);
+  });
+});
+
+describe("loadPackageParityConfigs", () => {
+  it("rejects a package config whose shape is wrong", () => {
+    expect(() =>
+      validatePackageParityConfig(
+        { units: [{ name: "x", tsroot: "y" }], unportedFiles: [{ reason: "r" }] },
+        "packages/x/parity.config.ts",
+      ),
+    ).toThrow(
+      [
+        "packages/x/parity.config.ts:",
+        "  units[0].tsRoot: required",
+        "  units[0]: unknown key `tsroot`",
+        "  unportedFiles[0]: needs a `pattern` or a `testFile`",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps a package's units together in its own file", async () => {
+    const configs = await loadPackageParityConfigs(ROOT_DIR);
+    const actionpack = configs.find((c) => c.units.some((u) => u.name === "actiondispatch"))!;
+    expect(actionpack.units.map((u) => u.name)).toEqual([
+      "actiondispatch",
+      "actioncontroller",
+      "abstractcontroller",
+      "actionpackversion",
     ]);
   });
 });
@@ -90,5 +128,30 @@ describe("parity.config.ts", () => {
   it("names each package once", () => {
     const names = parityConfig.packages.map((pkg) => pkg.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("mergePackageConventions", () => {
+  const units = [{ name: "a", tsRoot: "packages/a/lib" }];
+  const root = parityConfig.conventions;
+
+  it("appends a package's rows after the root's and leaves repo-wide tables alone", () => {
+    const row = { fqn: "A::Shim", reason: "r" };
+    const merged = mergePackageConventions({ ...root, rubyOnlyClasses: [] }, [
+      { units, conventions: { rubyOnlyClasses: [row] } },
+    ]);
+    expect(merged.rubyOnlyClasses).toEqual([row]);
+    expect(merged.skipGroups).toBe(root.skipGroups);
+  });
+
+  it("carries the package-held rows into the root config", () => {
+    expect(root.rubyOnlyClasses.map((c) => c.fqn)).toContain("I18n::JSON");
+    expect(root.arityOverrideGroups.flatMap((g) => g.names)).toContain("prepare_delete_statement");
+  });
+
+  it("refuses a repo-wide table in a package config", () => {
+    expect(() =>
+      validatePackageParityConfig({ units, conventions: { skipGroups: [] } }, "x.ts"),
+    ).toThrow("conventions: unknown or repo-wide key `skipGroups`");
   });
 });

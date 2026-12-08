@@ -1,0 +1,57 @@
+{
+  "name": "@blazetrails/orm-adapter",
+  "version": "0.1.0-alpha0.9",
+  "description": "ORM adapters for Trails, mirroring the orm_adapter gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/orm-adapter"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/orm-adapter#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "orm_adapter",
+      "ref": "v0.5.0",
+      "sha": "93a6383012c81df718f424af50feca5478aa10c2"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

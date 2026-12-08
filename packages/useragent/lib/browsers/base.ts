@@ -27,6 +27,7 @@ export class Base extends Array<UserAgent> {
     return Array;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(array: readonly UserAgent[] = []) {
     super();
     this.push(...array);

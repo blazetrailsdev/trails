@@ -7,13 +7,14 @@ import { SigningAlgorithm } from "./signing-algorithm.js";
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Ps {
-  readonly alg: string;
+  /** @internal */
+  _alg: string;
 
   /** @internal */
   private readonly digestAlgorithm: string;
 
   constructor(alg: string) {
-    this.alg = alg;
+    this._alg = alg;
     this.digestAlgorithm = alg.replace("PS", "sha");
   }
 

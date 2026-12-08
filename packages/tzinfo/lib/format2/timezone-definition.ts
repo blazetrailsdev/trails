@@ -7,6 +7,7 @@ import { StringDeduper } from "../string-deduper.js";
 import { TimezoneDefiner } from "./timezone-definer.js";
 
 export interface TimezoneDefinitionHost {
+  /** @internal */
   _timezone?: TimezoneInfo;
   timezoneDefinerClass(): typeof TimezoneDefiner;
 }

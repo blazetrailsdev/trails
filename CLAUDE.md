@@ -332,10 +332,10 @@ as convergence classes.
   (it just wastes turns). The webhook reports failures only: if the run fails
   a notification lands here, so no notification means CI passed. Move on after
   linking — don't wait around watching for a result.
-- **The compiler is TypeScript 7.1** (an exact `7.1.0-dev` nightly, root
-  `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
+- **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
+  root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
   in ~10s, and the bare `typescript` import is only a version string: package
-  code reaches the compiler through `typescript/unstable/*`. The classic 5.x
+  code reaches the compiler through `typescript/*`. The classic 5.x
   API survives only as the `typescript-5` alias (5.9.3), for `scripts/`
   (import it by that name, never as bare `typescript`) and `trails-tsc`. The
   lint/typedoc toolchain runs on TypeScript 6.0, whose `esnext.temporal` lib
@@ -711,15 +711,9 @@ Two further rulings settle two more shapes (RFC 0266, operator, 2026-12-03):
   `IntegrationTest` loads; a `TestFixtures` include after the integration
   modules are seated is not seen by their `super`, a permanent limit.
 
-`pnpm parity:modules` (`packages/parity/lib/module-count.ts`) counts, per package,
-the `new Module` expressions, `superMethod(` calls, `extends Module` classes
-and `Module` imports from `@blazetrails/ruby-compat` or
-`@blazetrails/activesupport`, against each package's `parity/module-count-mark.json`.
-It is **only-shrink** with no reseed: `--tighten` writes each mark DOWN, every
-mark's destination is 0, and the files are deleted with the class
-(`delete-ruby-compat-module-class-final`). Finding a `Module` next to your work
-is a reason to converge it, not to match it (§ "A documented deviation is debt,
-not permission").
+The `pnpm parity:modules` gate, which counted `Module` carrier uses per
+package against a `module-count-mark.json`, is retired: the class it counted
+was deleted (trails#11215), and its gate, marks and CI step went with it.
 
 ## A module's `initialize` is inlined into the constructor (`@inlinedFrom`)
 
@@ -941,7 +935,12 @@ does. Elsewhere the rule is enforced by review.
    ([docs/ruby-ts-conventions.md:120-128](docs/ruby-ts-conventions.md)), and
    `_rest` for override arity only (§ "Override arity").
 4. **snake_case in a declaration name** is debt. Object keys are data and are
-   not measured.
+   not measured, and so is a name that is its column's: a `declare`d column
+   reader, or a generated attribute method (`content_typePreviouslyChanged`),
+   on an `ActiveRecord::Base` descendant, and a `declare`d non-callable field
+   on a class module, which types its host record's column. A static constant
+   keeps its Ruby spelling (racc's `Racc_arg`) and is not measured either.
+   Ruled by the operator on 2026-12-08.
 5. **JS protocol members** (static `call`, `valueOf`, `toJSON`, `Symbol.*`
    keys) carry a `@noRailsEquivalent PERMANENT` receipt citing the section
    that ratifies them. **`then` is ratified as a class**: a thenable needs no
@@ -1479,9 +1478,15 @@ ratified here so no port re-derives them.
 - **`initialize` on an allocated receiver.** See § "A revived object copies a
   constructed instance".
 
-- **A non-V8 stack.** `Location` and `Command.FILE_REGEXP` read V8 frames, so on
-  an engine with another stack format `excBacktraceLocations` answers no frames
-  and `Thor::Command#handle_argument_error?` hands every arity-like
+- **A non-V8 stack.** `Location` reads V8 `at …` frames and SpiderMonkey /
+  JavaScriptCore `name@url:line:col` frames, so `excBacktraceLocations` answers
+  frames on all three engines, and a template's `sourceURL` frame maps back to
+  its line on Firefox as on Chromium. WebKit does not yet: JavaScriptCore drops the
+  `sourceURL` of `new Function` and `eval` code, which is how the playground
+  loads a template, so loading templates by URL is open work
+  (`error-page-template-line-on-webkit`), not a runtime limit.
+  `Command.FILE_REGEXP` still reads V8 frames only, so off V8
+  `Thor::Command#handle_argument_error?` hands every arity-like
   `ArgumentError` to `handle_argument_error`: `sans_backtrace` is empty, which
   is the usage error, the answer for a CLI user. Ruby-compat's own send frames
   are dropped by the same reader, as `vm_call_opt_send` pushes none.

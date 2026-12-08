@@ -366,7 +366,7 @@ class TestExtractor
           @describe_stack.pop
           return
         end
-      when "shared_examples"
+      when "shared_examples", "shared_examples_for"
         name = extract_first_string(inner[2])
         return define_shared_example(name, node) if name
       when "it", "specify"
@@ -682,11 +682,13 @@ class TestExtractor
     return unless name
     line = extract_line(node)
     (@shared_examples[name] || []).each do |t|
+      ancestors = @describe_stack + t[:ancestors]
       @test_cases << t.merge(
-        path: (@describe_stack + [t[:description]]).join(" > "),
-        ancestors: @describe_stack.dup,
+        path: (ancestors + [t[:description]]).join(" > "),
+        ancestors: ancestors,
         file: @current_file,
         line: line,
+        shared: true,
       )
     end
   end
@@ -2484,7 +2486,9 @@ class TestExtractor
       return ["expect_#{to}_#{name}", recv, nil]
     end
     args = nil
+    from_to = false
     while matcher.is_a?(Array) && RSPEC_MATCHER_CHAIN.include?(matcher[0])
+      from_to = true if %i[call command_call].include?(matcher[0]) && %w[from to].include?(ident_name(matcher[3]))
       args = matcher[0] == :method_add_arg ? matcher[2] : nil
       matcher = matcher[1]
     end
@@ -2493,6 +2497,7 @@ class TestExtractor
     name = ident_name(matcher[1])
     name = "be_nil" if name == "be" && literal_token(positional_args(args)&.first) == "x:nil"
     name = "be_truthy" if name == "be" && matcher[0] == :vcall
+    name = "change_from_to" if name == "change" && from_to
     name ? ["expect_#{to}_#{name}", recv, args] : nil
   end
 

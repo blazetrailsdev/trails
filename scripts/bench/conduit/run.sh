@@ -148,7 +148,7 @@ k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$WARMUP" -e RAMP_UP="$RAMP_UP" load.js >"$OUT/k6-warmup.log" 2>&1
 before="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 start_ms="$(($(date +%s%N) / 1000000))"
-[ "$PASS" = alloc ] && signal_server SIGUSR2
+[ "$APP_NAME" = trails ] && signal_server SIGUSR2
 sample_rollup &
 sampler=$!
 k6_status=0

@@ -8,6 +8,8 @@
       body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
       main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.5rem; }
       code { font-size: 14px; }
+      .field_with_errors input, .field_with_errors textarea, .field_with_errors select { outline: 2px solid #d33; }
+      .field_with_errors label { color: #d33; }
     </style>
   </head>
   <body>

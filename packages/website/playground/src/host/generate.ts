@@ -20,6 +20,9 @@ function field(label: string, hint: string, input: HTMLInputElement): HTMLLabelE
   return el;
 }
 
+const BROWSERLESS = new Set(["benchmark"]);
+const LAST_KEY = "trails-browser:last-generator";
+
 function words(value: string): string[] {
   return value.trim() ? value.trim().split(/\s+/) : [];
 }
@@ -85,13 +88,20 @@ export function installGenerate(
     }
     const desc = document.createElement("p");
     desc.className = "desc";
-    desc.textContent = generator.description;
+    desc.textContent = generator.description
+      .split(/\n\s*\n/)
+      .filter((paragraph) => !paragraph.includes("bin/trails destroy"))
+      .join("\n\n");
     const inputs = generator.arguments.map((arg) => {
       const input = document.createElement("input");
       input.type = "text";
       input.dataset.arg = arg.name;
       input.required = arg.required;
       input.spellcheck = false;
+      if (arg.name === "attributes") {
+        input.placeholder = "title:string body:text published:boolean";
+        return field("attributes", arg.description, input);
+      }
       return field(arg.banner, arg.description, input);
     });
     const options = generator.options.map((option) => {
@@ -114,8 +124,16 @@ export function installGenerate(
 
   const shown = () => {
     const query = search.value.trim().toLowerCase();
-    return all.filter((g) => g.name.includes(query) || g.description.toLowerCase().includes(query));
+    return all
+      .filter(
+        (g) =>
+          !BROWSERLESS.has(g.name) &&
+          (g.name.includes(query) || g.description.toLowerCase().includes(query)),
+      )
+      .map((g) => (g.hidden ? { ...g, group: "hidden" } : g))
+      .sort((a, b) => Number(a.group === "hidden") - Number(b.group === "hidden"));
   };
+  const opened = new Set<string>();
 
   const render = () => {
     const focused = list.contains(document.activeElement)
@@ -124,7 +142,28 @@ export function installGenerate(
     const items = new Map(
       [...list.querySelectorAll("li")].map((item) => [item.textContent, item] as const),
     );
-    const next = shown().map((generator) => {
+    const searching = search.value.trim() !== "";
+    const next: HTMLElement[] = [];
+    let group = "trails";
+    for (const generator of shown()) {
+      if (generator.group !== group) {
+        group = generator.group;
+        const heading = document.createElement("li");
+        heading.className = "group";
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        const name = group;
+        toggle.setAttribute("aria-expanded", String(searching || opened.has(name)));
+        toggle.textContent = `${name}:`;
+        toggle.onclick = () => {
+          if (opened.has(name)) opened.delete(name);
+          else opened.add(name);
+          render();
+        };
+        heading.append(toggle);
+        next.push(heading);
+      }
+      if (group !== "trails" && !searching && !opened.has(group)) continue;
       const item = items.get(generator.name) ?? document.createElement("li");
       const pick = item.querySelector("button") ?? document.createElement("button");
       pick.type = "button";
@@ -133,8 +172,8 @@ export function installGenerate(
       pick.setAttribute("aria-pressed", String(generator.name === chosen?.name));
       pick.onclick = () => choose(generator);
       if (!pick.parentNode) item.append(pick);
-      return item;
-    });
+      next.push(item);
+    }
     if (next.some((item, i) => list.children[i] !== item) || list.children.length !== next.length)
       list.replaceChildren(...next);
     if (focused == null) return;
@@ -148,6 +187,19 @@ export function installGenerate(
     const matches = shown();
     const match = matches.find((g) => g.name === search.value.trim()) ?? matches[0];
     if (match) choose(match);
+  });
+  list.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const buttons = [...list.querySelectorAll("button")];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = buttons[at + (e.key === "ArrowDown" ? 1 : -1)];
+    (next ?? search).focus();
+  });
+  search.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown") return;
+    e.preventDefault();
+    list.querySelector<HTMLButtonElement>("li:not(.group) button")?.focus();
   });
   fields.addEventListener("keydown", (e) => {
     const target = e.target as HTMLInputElement;
@@ -200,8 +252,14 @@ export function installGenerate(
       () => {
         if (open !== opens || !dialog.open) return;
         search.disabled = false;
+        const last = all.find((g) => g.name === localStorage.getItem(LAST_KEY));
+        if (last && !chosen) {
+          if (last.hidden || last.group !== "trails")
+            opened.add(last.hidden ? "hidden" : last.group);
+          choose(last);
+        }
         render();
-        if (waiting) search.focus();
+        if (waiting || last) search.focus();
       },
       (error: unknown) => {
         if (!all.length) dialog.close();
@@ -212,6 +270,7 @@ export function installGenerate(
   form.addEventListener("submit", (e) => {
     if (e.submitter?.getAttribute("value") !== "run" || !chosen) return;
     const line = commandLine(chosen, fields);
+    localStorage.setItem(LAST_KEY, chosen.name);
     hooks.log("input", `$ bin/trails generate ${line.join(" ")}`);
     hooks
       .ask<{ files: Record<string, string | null> }>("host:generate", { args: line })

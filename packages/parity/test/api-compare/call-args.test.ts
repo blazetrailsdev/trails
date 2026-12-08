@@ -34,12 +34,29 @@ describe("normalizeArg", () => {
     expect(normalizeArg("id:self")).toBe("ref:this");
   });
 
-  it("strips a Ruby ivar sigil", () => {
-    expect(normalizeArg("id:@ast")).toBe(normalizeArg("id:ast"));
+  it("keeps a Ruby ivar's sigil so its _ spelling can be told from a method's", () => {
+    expect(normalizeArg("id:@ast")).toBe("ref:@ast");
+    expect(normalizeArg("id:@@counter")).toBe("ref:counter");
   });
 
-  it("reads a JS #-private field as the Ruby ivar", () => {
-    expect(normalizeArg("id:#autoloads")).toBe(normalizeArg("id:@autoloads"));
+  it("reads a JS #-private field as the bare name", () => {
+    expect(normalizeArg("id:#autoloads")).toBe("ref:autoloads");
+  });
+
+  it("pairs a Ruby ivar argument with its bare or _ spelling", () => {
+    const ruby = site("foo", ["id:@options"]);
+    expect(compareCallArgs(ruby, site("foo", ["id:options"])).verdict).toBe("match");
+    expect(compareCallArgs(ruby, site("foo", ["id:_options"])).verdict).toBe("match");
+    expect(compareCallArgs(ruby, site("foo", ["id:#options"])).verdict).toBe("match");
+  });
+
+  it("does not pair a Ruby method call with its _ spelling", () => {
+    expect(
+      compareCallArgs(site("foo", ["call:options"]), site("foo", ["id:_options"])).verdict,
+    ).toBe("mismatch");
+    expect(compareCallArgs(site("foo", ["id:options"]), site("foo", ["id:_options"])).verdict).toBe(
+      "mismatch",
+    );
   });
 
   it("keeps a name that merely starts with is", () => {
@@ -275,6 +292,13 @@ describe("compareCallArgs to_s and reserved-word locals", () => {
     expect(
       compareCallArgs(site("fetch", ["call:delete"]), site("fetch", ["call:remove"])).verdict,
     ).not.toBe("match");
+  });
+
+  // vendor/ruby-jwt/v3.3.1/lib/jwt/jwk/key_finder.rb:62 `Set.new(@jwks_loader.call(key_field => kid))`.
+  it("reads a nested Ruby call as its ruby-compat Kernel callee", () => {
+    expect(
+      compareCallArgs(site("new", ["call:call"]), site("new", ["call:rbProcCall"])).verdict,
+    ).toBe("match");
   });
 
   // connection_handling.rb:51 `config_or_env ||= DEFAULT_ENV.call.to_sym`.
@@ -1023,6 +1047,18 @@ describe("a native-form row's quantity argument (Kernel#sleep)", () => {
       rubyArgs: ["qty:100*counter"],
       tsArgs: ["qty:0.1*counter"],
     });
+  });
+
+  it("matches an ivar interval scaled by the row's unit factor", () => {
+    const ivar = site("sleep", ["id:@interval"]);
+    expect(compareCallArgs(ivar, timer("id:interval*num:1000")).verdict).toBe("match");
+  });
+
+  it("pairs an ivar interval with its underscore spelling", () => {
+    const ivar = site("sleep", ["id:@interval"]);
+    expect(compareCallArgs(ivar, timer("id:_interval*num:1000")).verdict).toBe("match");
+    const local = site("sleep", ["id:interval"]);
+    expect(compareCallArgs(local, timer("id:_interval*num:1000")).verdict).toBe("mismatch");
   });
 
   it("fails an interval over a different operand", () => {
@@ -1883,5 +1919,72 @@ describe("inherited-constructor padding", () => {
     const sigs = constructorSigsThroughSuperclass(rooted, "Plain", "adapter.ts");
     expect(sigs).toEqual([[]]);
     expect(compareCallArgs(ruby, tsCall, undefined, sigs).verdict).toBe("mismatch");
+  });
+});
+
+describe("a receiver-restricted native spelling (NATIVE_RECEIVER_KINDS)", () => {
+  it("reads merge! as Object.assign only on a plain-object receiver", () => {
+    const ts = site("foo", ["call:assign"]);
+    expect(compareCallArgs(site("foo", ["call:merge!~hash"]), ts).verdict).toBe("match");
+    expect(compareCallArgs(site("foo", ["call:merge!~const"]), ts).verdict).toBe("mismatch");
+    expect(compareCallArgs(site("foo", ["call:merge!~self"]), ts).verdict).toBe("mismatch");
+  });
+
+  it("reports a matched argument without its receiver kind", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:dup~local", "id:a"]),
+      site("foo", ["call:dup", "id:b"]),
+    );
+    expect(result.rubyArgs).toEqual(["ref:dup", "ref:a"]);
+    const denied = compareCallArgs(site("foo", ["call:dup~class"]), site("foo", ["call:slice"]));
+    expect(denied.rubyArgs).toEqual(["ref:dup~class"]);
+    const credited = compareCallArgs(
+      site("foo", ["call:merge!~hash", "id:a"]),
+      site("foo", ["call:assign", "id:b"]),
+    );
+    expect(credited.rubyArgs).toEqual(["ref:merge!", "ref:a"]);
+  });
+
+  it("keeps a refused receiver kind on a kwargs value", () => {
+    const result = compareCallArgs(
+      site("foo", ["kwargs{k=call:merge!~const}"]),
+      site("foo", ["kwargs{k=call:assign}"]),
+    );
+    expect(result.verdict).toBe("mismatch");
+    expect(result.rubyArgs[0]).toContain("merge!~const");
+    const matched = compareCallArgs(
+      site("foo", ["kwargs{k=call:merge!~hash}"]),
+      site("foo", ["kwargs{k=call:assign}"]),
+    );
+    expect(matched.rubyArgs[0]).not.toContain("~");
+  });
+
+  it("leaves a tilde inside a string literal alone", () => {
+    const result = compareCallArgs(site("foo", ["str:~root"]), site("foo", ["str:other"]));
+    expect(result.rubyArgs).toEqual(["str:~root"]);
+  });
+
+  it("reads flatten as flat only on an Array receiver", () => {
+    const ts = site("foo", ["call:flat"]);
+    expect(compareCallArgs(site("foo", ["call:flatten~array"]), ts).verdict).toBe("match");
+    expect(compareCallArgs(site("foo", ["call:flatten~hash"]), ts).verdict).toBe("mismatch");
+  });
+
+  it("refuses a native spelling whose TS receiver is not an Array or plain object", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:merge!~local", "id:a"]),
+      site("foo", ["call:assign~other", "id:a"]),
+    );
+    expect(result.verdict).toBe("mismatch");
+    expect(result.rubyArgs).toEqual(["ref:merge!~local", "ref:a"]);
+    expect(result.tsArgs).toEqual(["ref:assign~other", "ref:a"]);
+  });
+
+  it("drops a TS receiver kind from an argument the comparison did not refuse", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:filter~local", "id:a"]),
+      site("foo", ["call:filter~other", "id:b"]),
+    );
+    expect(result.tsArgs).toEqual(["ref:filter", "ref:b"]);
   });
 });

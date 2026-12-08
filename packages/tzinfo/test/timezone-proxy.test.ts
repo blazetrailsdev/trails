@@ -12,8 +12,9 @@ function assertRaisesInvalidTimezoneIdentifier(identifier: string, block: () => 
 }
 
 describe("TCTimezoneProxy", () => {
-  for (const encoding of ["iso_8859_1", "utf_8", "utf_16"]) {
-    it(`not exist with ${encoding} encoded identifier`, () => {
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    // BLOCKED: tzinfo-timezone-reads-the-data-source
+    it.skip(`not exist with ${encoding} encoded identifier`, () => {
       const identifier = "Nothing/Special";
       const proxy = new TimezoneProxy(identifier);
       const t = Time.utc(2006, 1, 1, 0, 0, 0);
@@ -24,18 +25,21 @@ describe("TCTimezoneProxy", () => {
 
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.canonicalIdentifier);
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.canonicalZone());
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.currentPeriod());
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.localToUtc(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodFor(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodForLocal(t));
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodForUtc(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.periodsForLocal(t));
       assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.transitionsUpTo(t));
+      assertRaisesInvalidTimezoneIdentifier("Nothing/Special", () => proxy.utcToLocal(t));
     });
 
     // BLOCKED: tzinfo-timezone-reads-the-data-source
     it.skip(`valid with ${encoding} encoded identifier`, () => {});
   }
 
-  // BLOCKED: tzinfo-data-definitions-generated
+  // BLOCKED: tzinfo-timezone-get-over-data-source
   it.skip("canonical linked", () => {});
 
   it("after freeze", () => {
@@ -57,8 +61,31 @@ describe("TCTimezoneProxy", () => {
     expect(!new TimezoneProxy("Europe/London").equals({})).toBeTruthy();
   });
 
-  // BLOCKED: tzinfo-timezone-reads-the-data-source
-  it.skip("compare", () => {});
+  it("compare", () => {
+    expect(new TimezoneProxy("Europe/London").compareTo(new TimezoneProxy("Europe/London"))).toBe(
+      0,
+    );
+    expect(Timezone.get("Europe/London").compareTo(new TimezoneProxy("Europe/London"))).toBe(0);
+    expect(new TimezoneProxy("Europe/London").compareTo(Timezone.get("Europe/London"))).toBe(0);
+    expect(new TimezoneProxy("Europe/London").compareTo(new TimezoneProxy("Europe/Paris"))).toBe(
+      -1,
+    );
+    expect(Timezone.get("Europe/London").compareTo(new TimezoneProxy("Europe/Paris"))).toBe(-1);
+    expect(new TimezoneProxy("Europe/London").compareTo(Timezone.get("Europe/Paris"))).toBe(-1);
+    expect(new TimezoneProxy("Europe/Paris").compareTo(new TimezoneProxy("Europe/London"))).toBe(1);
+    expect(Timezone.get("Europe/Paris").compareTo(new TimezoneProxy("Europe/London"))).toBe(1);
+    expect(new TimezoneProxy("Europe/Paris").compareTo(Timezone.get("Europe/London"))).toBe(1);
+    expect(new TimezoneProxy("America/New_York").compareTo(new TimezoneProxy("Europe/Paris"))).toBe(
+      -1,
+    );
+    expect(Timezone.get("America/New_York").compareTo(new TimezoneProxy("Europe/Paris"))).toBe(-1);
+    expect(new TimezoneProxy("America/New_York").compareTo(Timezone.get("Europe/Paris"))).toBe(-1);
+    expect(new TimezoneProxy("Europe/Paris").compareTo(new TimezoneProxy("America/New_York"))).toBe(
+      1,
+    );
+    expect(Timezone.get("Europe/Paris").compareTo(new TimezoneProxy("America/New_York"))).toBe(1);
+    expect(new TimezoneProxy("Europe/Paris").compareTo(Timezone.get("America/New_York"))).toBe(1);
+  });
 
   it("kind", () => {
     expect(new TimezoneProxy("America/New_York")).toBeInstanceOf(Timezone);

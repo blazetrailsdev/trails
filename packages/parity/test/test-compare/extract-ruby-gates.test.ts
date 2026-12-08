@@ -700,4 +700,45 @@ describe("Ruby extractor gate detection", () => {
       ["can be rescued", ["Errors", "BCrypt::Errors::InvalidCost"]],
     ]);
   });
+
+  it("keeps a shared example body's nested contexts under the call site", () => {
+    const cases = rubyCases({
+      "rsa_spec.rb": `
+        RSpec.describe JWT::JWK::RSA do
+          shared_examples "creating an RSA object" do
+            context "when public parameters are given" do
+              it "creates a valid RSA object" do; end
+            end
+          end
+
+          describe ".create_rsa_key_using_der" do
+            include_examples "creating an RSA object"
+          end
+        end
+      `,
+    });
+    expect(cases.map((c) => [c.description, c.ancestors])).toEqual([
+      [
+        "creates a valid RSA object",
+        [".create_rsa_key_using_der", "when public parameters are given"],
+      ],
+    ]);
+  });
+
+  it("materializes shared_examples_for like shared_examples", () => {
+    const cases = rubyCases({
+      "webkit_spec.rb": `
+        shared_examples_for "Safari browser" do
+          it "should return 'Safari' as its browser" do; end
+        end
+
+        describe "UserAgent: Safari" do
+          it_behaves_like "Safari browser"
+        end
+      `,
+    });
+    expect(cases.map((c) => [c.description, c.ancestors])).toEqual([
+      ["should return 'Safari' as its browser", ["UserAgent: Safari"]],
+    ]);
+  });
 });

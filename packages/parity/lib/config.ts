@@ -1,8 +1,10 @@
-import { access } from "fs/promises";
+import { existsSync, readdirSync } from "fs";
+import { access, open } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
 import { activeVersion, type UpstreamSource } from "../../../vendor/sources.js";
+import type { UnportedFile } from "./unported-files/types.js";
 
 /**
  * The config file names the engine resolves, as ESLint and Vitest resolve
@@ -113,7 +115,7 @@ export interface ScopedSkipGroup {
  * class is neither expected as a superclass host nor scored for its members.
  *
  * This is deliberately narrow. A class trails simply has not ported yet is a
- * gap and belongs in `unported-files.ts` (whole file) or stays reported.
+ * gap and belongs in its package config's `unportedFiles` (whole file) or stays reported.
  */
 export interface RubyOnlyClass {
   fqn: string;
@@ -195,27 +197,260 @@ export interface ParityConfig {
   eslintManifestDir: string;
 }
 
+/**
+ * The default export of a `packages/<dir>/parity.config.ts`: the parity units
+ * one npm package holds, and the Ruby files it does not port. The file
+ * exports a plain object `satisfies PackageParityConfig`;
+ * `validatePackageParityConfig` checks it when it is loaded.
+ */
+export interface PackageParityConfig {
+  units: readonly ParityPackage[];
+  unportedFiles?: readonly UnportedFile[];
+  /** The convention rows about this package, merged after the root's. */
+  conventions?: PackageConventions;
+}
+
+/**
+ * The {@link ParityConventions} tables whose rows are each about one package,
+ * so a package config may hold them. Repo-wide tables stay in the root.
+ */
+export type PackageConventions = Partial<
+  Pick<
+    ParityConventions,
+    "scopedSkipGroups" | "rubyFileTsOverrideGroups" | "arityOverrideGroups" | "rubyOnlyClasses"
+  >
+>;
+
+const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array"> = {
+  scopedSkipGroups: "array",
+  rubyFileTsOverrideGroups: "array",
+  arityOverrideGroups: "array",
+  rubyOnlyClasses: "array",
+};
+
+/**
+ * The root `conventions` with each package config's rows appended, in
+ * directory order: a table's root rows come first, then each package's.
+ */
+export function mergePackageConventions(
+  conventions: ParityConventions,
+  configs: readonly PackageParityConfig[],
+): ParityConventions {
+  return {
+    ...conventions,
+    scopedSkipGroups: [
+      ...conventions.scopedSkipGroups,
+      ...configs.flatMap((c) => c.conventions?.scopedSkipGroups ?? []),
+    ],
+    rubyFileTsOverrideGroups: [
+      ...conventions.rubyFileTsOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.rubyFileTsOverrideGroups ?? []),
+    ],
+    arityOverrideGroups: [
+      ...conventions.arityOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.arityOverrideGroups ?? []),
+    ],
+    rubyOnlyClasses: [
+      ...conventions.rubyOnlyClasses,
+      ...configs.flatMap((c) => c.conventions?.rubyOnlyClasses ?? []),
+    ],
+  };
+}
+
+const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
+  name: "string",
+  tsRoot: "string",
+  testRoot: "string",
+  testGlobs: "strings",
+  privates: "boolean",
+  rubyRoot: "string",
+  rubyNamespaces: "strings",
+  registerDir: "string",
+};
+
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+const UNPORTED_KEYS: Record<KeysOfUnion<UnportedFile>, "string" | "strings"> = {
+  reason: "string",
+  pattern: "string",
+  testFile: "string",
+  tests: "strings",
+  className: "string",
+  liveTsCounterpart: "string",
+  package: "string",
+};
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function checkKeys(
+  value: Record<string, unknown>,
+  keys: Readonly<Record<string, string>>,
+  where: string,
+  problems: string[],
+): void {
+  for (const [key, field] of Object.entries(value)) {
+    const kind = Object.hasOwn(keys, key) ? keys[key] : undefined;
+    if (kind === undefined) problems.push(`${where}: unknown key \`${key}\``);
+    else if (kind === "strings") {
+      if (!Array.isArray(field) || field.some((s) => typeof s !== "string"))
+        problems.push(`${where}.${key}: expected an array of strings`);
+    } else if (typeof field !== kind) problems.push(`${where}.${key}: expected a ${kind}`);
+  }
+}
+
+/**
+ * Answers `value` as a `PackageParityConfig`, or throws naming every way the
+ * default export of `file` departs from that shape.
+ */
+export function validatePackageParityConfig(value: unknown, file: string): PackageParityConfig {
+  const problems: string[] = [];
+  if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
+  for (const key of Object.keys(value))
+    if (key !== "units" && key !== "unportedFiles" && key !== "conventions")
+      problems.push(`unknown key \`${key}\``);
+  if (!Array.isArray(value.units) || value.units.length === 0)
+    problems.push("`units` must be a non-empty array");
+  else
+    value.units.forEach((unit: unknown, i) => {
+      const where = `units[${i}]`;
+      if (!isPlainObject(unit)) return problems.push(`${where}: expected an object`);
+      if (typeof unit.name !== "string") problems.push(`${where}.name: required`);
+      if (typeof unit.tsRoot !== "string") problems.push(`${where}.tsRoot: required`);
+      checkKeys(unit, UNIT_KEYS, where, problems);
+    });
+  if (value.unportedFiles !== undefined) {
+    if (!Array.isArray(value.unportedFiles)) problems.push("`unportedFiles` must be an array");
+    else
+      value.unportedFiles.forEach((entry: unknown, i) => {
+        const where = `unportedFiles[${i}]`;
+        if (!isPlainObject(entry)) return problems.push(`${where}: expected an object`);
+        if (typeof entry.reason !== "string") problems.push(`${where}.reason: required`);
+        if (entry.pattern === undefined && entry.testFile === undefined)
+          problems.push(`${where}: needs a \`pattern\` or a \`testFile\``);
+        checkKeys(entry, UNPORTED_KEYS, where, problems);
+      });
+  }
+  if (value.conventions !== undefined) {
+    if (!isPlainObject(value.conventions)) problems.push("`conventions` must be an object");
+    else
+      for (const [key, table] of Object.entries(value.conventions)) {
+        const kind = Object.hasOwn(PACKAGE_CONVENTION_KEYS, key)
+          ? PACKAGE_CONVENTION_KEYS[key as keyof PackageConventions]
+          : undefined;
+        if (kind === undefined) problems.push(`conventions: unknown or repo-wide key \`${key}\``);
+        else if (!Array.isArray(table)) problems.push(`conventions.${key}: expected an ${kind}`);
+      }
+  }
+  if (problems.length > 0) throw new Error(`${file}:\n  ${problems.join("\n  ")}`);
+  return value as unknown as PackageParityConfig;
+}
+
+/**
+ * The absolute paths of every `packages/<dir>/parity.config.ts` under `root`,
+ * sorted by `<dir>`. `extract-ruby-api.rb`'s `ruby_api_inputs` lists them in
+ * the same order.
+ */
+export function packageParityConfigFiles(root: string): string[] {
+  const subdirs = (dir: string): string[] =>
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => path.join(dir, d.name))
+          .sort()
+      : [];
+  const apps = subdirs(path.join(root, "examples"));
+  return [
+    ...subdirs(path.join(root, "packages")),
+    ...apps.flatMap((app) => [app, ...subdirs(path.join(app, "packages"))]),
+  ]
+    .map((dir) => path.join(dir, "parity.config.ts"))
+    .filter((file) => existsSync(file));
+}
+
+/**
+ * The `packageConfigs` header of the Rails manifest at `manifest`: the
+ * root-relative package configs it was built from, as `extract-ruby-api.rb`'s
+ * `recorded_package_configs` reads it. Only the header is read, never the
+ * package tables. `null` when the file is missing or records none.
+ */
+export async function recordedPackageConfigs(manifest: string): Promise<string[] | null> {
+  const handle = await open(manifest, "r").catch(() => null);
+  if (handle === null) return null;
+  try {
+    const chunk = Buffer.alloc(1 << 16);
+    let header = "";
+    for (;;) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      header += chunk.toString("utf8", 0, bytesRead);
+      const end = header.indexOf('\n  "packages":');
+      if (end !== -1) {
+        try {
+          const parsed = JSON.parse(`${header.slice(0, end).replace(/,\s*$/, "")}}`) as {
+            packageConfigs?: string[];
+          };
+          return parsed.packageConfigs ?? null;
+        } catch {
+          return null;
+        }
+      }
+      if (bytesRead === 0) return null;
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * True when the Rails manifest at `manifest` was built from exactly the
+ * package configs under `root` today. A deleted config leaves every remaining
+ * input's mtime untouched, so an mtime gate needs this too.
+ */
+export async function packageConfigSetUnchanged(root: string, manifest: string): Promise<boolean> {
+  const recorded = await recordedPackageConfigs(manifest);
+  const current = packageParityConfigFiles(root).map((f) => path.relative(root, f));
+  return recorded !== null && recorded.join("\n") === current.join("\n");
+}
+
+/** Every `packages/<dir>/parity.config.ts` under `root`, imported, in directory order. */
+export async function loadPackageParityConfigs(root: string): Promise<PackageParityConfig[]> {
+  const configs: PackageParityConfig[] = [];
+  for (const file of packageParityConfigFiles(root)) {
+    const mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
+    configs.push(validatePackageParityConfig(mod.default, file));
+  }
+  return configs;
+}
+
+async function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function isPackageConfig(file: string): Promise<boolean> {
+  const mod = (await import(pathToFileURL(file).href)) as { default?: unknown };
+  return isPlainObject(mod.default) && "units" in mod.default;
+}
+
 /** Identity: types a `parity.config.ts` default export. */
 export function defineParityConfig(config: ParityConfig): ParityConfig {
   return config;
 }
 
 /**
- * The nearest `parity.config.ts` (or `.mts`) at or above `cwd`, or `null`
- * when no directory up to the filesystem root holds one.
+ * The nearest root `parity.config.ts` at or above `cwd`, or `null` when no
+ * directory up to the filesystem root holds one. A package's own config is
+ * walked past.
  */
 export async function findParityConfig(cwd: string): Promise<string | null> {
   let dir = path.resolve(cwd);
   for (;;) {
     for (const name of PARITY_CONFIG_FILES) {
       const candidate = path.join(dir, name);
-      if (
-        await access(candidate).then(
-          () => true,
-          () => false,
-        )
-      )
-        return candidate;
+      if ((await exists(candidate)) && !(await isPackageConfig(candidate))) return candidate;
     }
     const parent = path.dirname(dir);
     if (parent === dir) return null;

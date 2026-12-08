@@ -52,19 +52,40 @@ export class Connection {
   prepared = new Map<string, string>();
   readyForQuery = "I";
   bad = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _pipelineStatus: number = PG.PQ_PIPELINE_OFF;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _cmdQueue: ("query" | "sync")[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _results: (Result | null)[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _resultWaiters: (() => void)[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _submittable: NodePg.PgconnSubmittable | null = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _sendError: unknown = null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _chunkSize = 0;
   typeMapForResults: TypeMap = _pgTypemapAllStrings;
   typeMapForQueries: TypeMap = _pgTypemapAllStrings;
@@ -73,33 +94,57 @@ export class Connection {
   parameterStatuses: Record<string, string> = {};
   sversion = 0;
   noticeReceiver: ((result: Result) => void) | null = null;
-  _nonblocking = false;
-  _encoderForPutCopyData: Coder | null = null;
-  _decoderForGetCopyData: Coder | null = null;
+  private _nonblocking = false;
+  private _encoderForPutCopyData: Coder | null = null;
+  private _decoderForGetCopyData: Coder | null = null;
   /** @internal */
   _flushData = false;
   /** @internal */
   _callsToPutCopyData = 0;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyIn = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyOut = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyOutData: Uint8Array[] = [];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _copyDone = false;
   /** @internal */
-  _errorMessage = "";
+  private _errorMessage = "";
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _pollStatus: number = PG.PGRES_POLLING_OK;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _connecting: Promise<void> | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _connectError: unknown = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _whichhost = 0;
   /** @internal */
-  _pollStatus: number = PG.PGRES_POLLING_OK;
-  /** @internal */
-  _connecting: Promise<void> | null = null;
-  /** @internal */
-  _connectError: unknown = null;
-  /** @internal */
-  _whichhost = 0;
-  /** @internal */
-  _ioptsForReset: Record<string, unknown> | null = null;
+  private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];
   declare asyncSetnonblocking: Connection["setnonblocking"];

@@ -1,93 +1,25 @@
 /**
  * The merged unported-file register. Entry schema lives in ./types.ts, the
- * entries themselves in the per-package modules.
+ * entries themselves in each package's `parity.config.ts`.
  *
  * Entry order carries no meaning — every predicate here is a `.some()`
  * existence check over the whole array — so the concatenation below is fixed
  * only to keep the merged array deterministic.
  */
 
+import * as path from "path";
+
+import { loadPackageParityConfigs } from "../config.js";
 import type { UnportedFile } from "./types.js";
-import { ACTIONCABLE_UNPORTED_FILES } from "../../../actioncable/parity/unported-files.js";
-import { ADDRESSABLE_UNPORTED_FILES } from "../../../addressable/parity/unported-files.js";
-import { ACTIONPACK_UNPORTED_FILES } from "../../../actionpack/parity/unported-files.js";
-import {
-  ACTIVERECORD_UNPORTED_FILES,
-  ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES,
-} from "../../../activerecord/parity/unported-files.js";
-import {
-  ACTIONVIEW_UNPORTED_FILES,
-  RAILS_DOM_TESTING_UNPORTED_FILES,
-} from "../../../actionview/parity/unported-files.js";
-import { ACTIVEJOB_UNPORTED_FILES } from "../../../activejob/parity/unported-files.js";
-import { ACTIONMAILBOX_UNPORTED_FILES } from "../../../actionmailbox/parity/unported-files.js";
-import { ACTIONTEXT_UNPORTED_FILES } from "../../../actiontext/parity/unported-files.js";
-import { ACTIVESTORAGE_UNPORTED_FILES } from "../../../activestorage/parity/unported-files.js";
-import { ACTIVESUPPORT_UNPORTED_FILES } from "../../../activesupport/parity/unported-files.js";
-import { DATE_UNPORTED_FILES } from "../../../date/parity/unported-files.js";
-import { DID_YOU_MEAN_UNPORTED_FILES } from "../../../did-you-mean/parity/unported-files.js";
-import { GLOBALID_UNPORTED_FILES } from "../../../globalid/parity/unported-files.js";
-import { I18N_UNPORTED_FILES } from "../../../i18n/parity/unported-files.js";
-import { NOKOGIRI_UNPORTED_FILES } from "../../../nokogiri/parity/unported-files.js";
-import { RACC_UNPORTED_FILES } from "../../../ruby-compat/parity/unported-files.js";
-import {
-  RAILS_HTML_SANITIZER_UNPORTED_FILES,
-  LOOFAH_UNPORTED_FILES,
-  CRASS_UNPORTED_FILES,
-} from "../../../html-sanitizer/parity/unported-files.js";
-import { LEXXY_UNPORTED_FILES } from "../../../lexxy/parity/unported-files.js";
-import { LISTEN_UNPORTED_FILES } from "../../../listen/parity/unported-files.js";
-import { PG_UNPORTED_FILES } from "../../../pg/parity/unported-files.js";
-import { LIBXML_RUBY_UNPORTED_FILES } from "../../../libxml-ruby/parity/unported-files.js";
-import { MYSQL2_UNPORTED_FILES } from "../../../mysql2/parity/unported-files.js";
-import { IMAGE_PROCESSING_UNPORTED_FILES } from "../../../image-processing/parity/unported-files.js";
-import { RACK_CACHE_UNPORTED_FILES } from "../../../rack-cache/parity/unported-files.js";
-import { RACKUP_UNPORTED_FILES } from "../../../rackup/parity/unported-files.js";
-import { SQLITE3_UNPORTED_FILES } from "../../../sqlite3/parity/unported-files.js";
-import { SOLID_QUEUE_UNPORTED_FILES } from "../../../solid-queue/parity/unported-files.js";
-import { THOR_UNPORTED_FILES } from "../../../thor/parity/unported-files.js";
-import { TRAILTIES_UNPORTED_FILES } from "../../../trailties/parity/unported-files.js";
 import { UNSCOPED_UNPORTED_FILES } from "../../../../parity/unscoped.js";
-import { ZEITWERK_UNPORTED_FILES } from "../../../zeitwerk/parity/unported-files.js";
 
 export type { UnportedFile } from "./types.js";
 
+const ROOT = path.resolve(import.meta.dirname, "../../../..");
+
 export const UNPORTED_FILES: UnportedFile[] = [
-  ...ACTIONCABLE_UNPORTED_FILES,
-  ...ADDRESSABLE_UNPORTED_FILES,
-  ...ACTIONPACK_UNPORTED_FILES,
-  ...ACTIONVIEW_UNPORTED_FILES,
-  ...ACTIVEJOB_UNPORTED_FILES,
-  ...ACTIONMAILBOX_UNPORTED_FILES,
-  ...ACTIONTEXT_UNPORTED_FILES,
-  ...ACTIVESTORAGE_UNPORTED_FILES,
-  ...ACTIVERECORD_UNPORTED_FILES,
-  ...ACTIVERECORD_TEST_SUPPORT_UNPORTED_FILES,
-  ...ACTIVESUPPORT_UNPORTED_FILES,
-  ...DATE_UNPORTED_FILES,
-  ...DID_YOU_MEAN_UNPORTED_FILES,
-  ...GLOBALID_UNPORTED_FILES,
-  ...I18N_UNPORTED_FILES,
-  ...NOKOGIRI_UNPORTED_FILES,
-  ...RACC_UNPORTED_FILES,
-  ...RAILS_HTML_SANITIZER_UNPORTED_FILES,
-  ...LOOFAH_UNPORTED_FILES,
-  ...CRASS_UNPORTED_FILES,
-  ...LEXXY_UNPORTED_FILES,
-  ...LISTEN_UNPORTED_FILES,
-  ...PG_UNPORTED_FILES,
-  ...LIBXML_RUBY_UNPORTED_FILES,
-  ...MYSQL2_UNPORTED_FILES,
-  ...IMAGE_PROCESSING_UNPORTED_FILES,
-  ...RACK_CACHE_UNPORTED_FILES,
-  ...RACKUP_UNPORTED_FILES,
-  ...RAILS_DOM_TESTING_UNPORTED_FILES,
-  ...SOLID_QUEUE_UNPORTED_FILES,
-  ...SQLITE3_UNPORTED_FILES,
-  ...THOR_UNPORTED_FILES,
-  ...TRAILTIES_UNPORTED_FILES,
+  ...(await loadPackageParityConfigs(ROOT)).flatMap((c) => c.unportedFiles ?? []),
   ...UNSCOPED_UNPORTED_FILES,
-  ...ZEITWERK_UNPORTED_FILES,
 ];
 
 export function isSourceUnported(file: string, pkg?: string): boolean {

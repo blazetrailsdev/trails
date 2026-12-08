@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { rbObjDup, rbObjClone, rbObjSingletonClass } from "../lib/index.js";
 
 describe("copy protocol fast paths", () => {
@@ -135,8 +135,13 @@ describe("copy protocol over a method_missing Proxy", () => {
       configurable: true,
     });
     assigned.length = 0;
+    const descriptors = vi.spyOn(Object, "getOwnPropertyDescriptors");
     const copy = rbObjDup(obj);
-    expect(assigned).toEqual(["a", "b"]);
+    const descriptorCalls = descriptors.mock.calls.length;
+    descriptors.mockRestore();
+    expect(descriptorCalls).toBe(0);
+    expect(assigned).toEqual([]);
+    expect(Object.getPrototypeOf(copy)).toBe(proto);
     expect([copy.a, copy.b]).toEqual([1, 2]);
   });
 });

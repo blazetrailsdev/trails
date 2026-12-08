@@ -9,6 +9,7 @@ import {
   rbIseqParameters,
   rbObjMethod,
   rbObjMethods,
+  rbProcArity,
 } from "../lib/method.js";
 import { extend, rbObjClone, rbObjIsKindOf } from "../lib/include.js";
 import { NameError } from "../lib/name-error.js";
@@ -192,8 +193,8 @@ describe("rbFCaller", () => {
     const caller = (function outer() {
       return inner();
     })();
-    expect(caller[0]).toMatch(/^at outer /);
-    expect(caller.some((frame) => /^at inner /.test(frame))).toBe(false);
+    expect(caller[0]).toMatch(/:in `outer'$/);
+    expect(caller.some((frame) => /:in `inner'$/.test(frame))).toBe(false);
   });
 });
 
@@ -323,5 +324,19 @@ describe("Method#parameters", () => {
     expect(rbIseqMinMaxArity((s: string, { foo = "" }: { foo?: string }) => [s, foo])).toEqual([
       2, 2,
     ]);
+  });
+});
+
+describe("rbProcArity", () => {
+  it("answers the required count for a required-only lambda", () => {
+    expect(rbProcArity((a: unknown, b: unknown) => [a, b])).toBe(2);
+  });
+
+  it("answers -min-1 for a lambda with an optional parameter", () => {
+    expect(rbProcArity((a: unknown, b: unknown = null) => [a, b])).toBe(-2);
+  });
+
+  it("answers -min-1 for a lambda with a rest parameter", () => {
+    expect(rbProcArity((a: unknown, ...rest: unknown[]) => [a, rest])).toBe(-2);
   });
 });

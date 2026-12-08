@@ -429,3 +429,14 @@ TypeScript text: `class ApplicationController < ActionController::Base` is
 comment is a `//` comment. Its expected-value token can never match the Rails
 one, so the assertion carries a receipt citing this section. Ruled by the
 operator on 2026-12-03.
+
+## A framework package is not stubbed per app (`add_gem_stub`)
+
+`add_gem_stub` (`vendor/rails/v8.0.5.2/railties/test/isolation/abstract_unit.rb`)
+puts a fake gem first on the app's load path, so the framework's own
+`require "mini_magick"` loads the fake. A trails framework package imports its
+dependencies from its own `node_modules`, not the app's, so an app cannot
+replace the copy activestorage loads. The two `engine_integration_test.rb`
+tests that stub mini_magick 5.0.1 (`:37`, `:47`) are parked as `it.skip` under
+a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
+2026-12-07.

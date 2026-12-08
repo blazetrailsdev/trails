@@ -25,6 +25,7 @@ import {
   _recordReopenableIncluder,
   _reopenableIncluders,
   _isReopenablePrepender,
+  _writeThroughIncluders,
   displacedSlotFor,
   methodCacheSerial,
   rbClearMethodCache,
@@ -1317,11 +1318,8 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   ) {
     nextEntry = superSlots.get(next as AnyFunction);
     if (nextEntry === undefined || (nextEntry.seats ?? 0) < 2) break;
-    let seat: object | null = receiver;
-    while (seat && !Object.hasOwn(seat, slot)) seat = Object.getPrototypeOf(seat) as object | null;
-    let own: object | null = receiver;
-    while (own && !Object.hasOwn(own, nextEntry.slot))
-      own = Object.getPrototypeOf(own) as object | null;
+    const seat = _slotHolder(receiver, slot);
+    const own = _slotHolder(receiver, nextEntry.slot);
     if (!seat || !own || own === seat || !Object.prototype.isPrototypeOf.call(seat, own)) break;
     slot = nextEntry.slot;
     entry = nextEntry;
@@ -1385,6 +1383,35 @@ function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symb
   }
   return _countTwoSeats(receiver, copied, displacedSlot);
 }
+
+/** @perf 1.5x — PERMANENT */
+function _slotHolder(receiver: object, slot: symbol): object | null {
+  const proto = Object.hasOwn(receiver, slot)
+    ? null
+    : (Object.getPrototypeOf(receiver) as object | null);
+  if (proto === null) {
+    let link: object | null = receiver;
+    while (link && !Object.hasOwn(link, slot)) link = Object.getPrototypeOf(link) as object | null;
+    return link;
+  }
+  let memo = _slotHolderMemo.get(proto);
+  if (memo === undefined || memo.serial !== methodCacheSerial) {
+    _slotHolderMemo.set(proto, (memo = { serial: methodCacheSerial, holders: new Map() }));
+  }
+  let holder = memo.holders.get(slot);
+  if (holder === undefined) {
+    let link: object | null = proto;
+    while (link && !Object.hasOwn(link, slot)) link = Object.getPrototypeOf(link) as object | null;
+    memo.holders.set(slot, (holder = link));
+  }
+  return holder;
+}
+
+/** @perf 1.5x — PERMANENT */
+const _slotHolderMemo = new WeakMap<
+  object,
+  { serial: number; holders: Map<symbol, object | null> }
+>();
 
 /** @noRailsEquivalent PERMANENT */
 function _countTwoSeats(
@@ -1686,18 +1713,30 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
-/** @perf 2.7x — PERMANENT */
+/** @perf 2.8x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
+  if (Object.keys(obj).length !== keys.length) return null;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) return null;
-    if (_lookupGetter.call(obj, key) !== undefined || _lookupSetter.call(obj, key) !== undefined) {
-      return null;
-    }
+    if (_lookupGetter.call(obj, key) !== undefined) return null;
   }
   const proto = Object.getPrototypeOf(obj) as object | null;
+  if (
+    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
+    !(obj instanceof Date || obj instanceof Map || obj instanceof Set || ArrayBuffer.isView(obj))
+  ) {
+    const copy = { ...obj };
+    const values = Object.values(copy);
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) return null;
+    }
+    return Object.setPrototypeOf(copy, proto) as object;
+  }
+  for (let i = 0; i < keys.length; i++) {
+    if (_lookupSetter.call(obj, keys[i]) !== undefined) return null;
+  }
   const alloc = rbObjAlloc(obj, proto) as Record<string, unknown>;
   const source = obj as Record<string, unknown>;
   for (let i = 0; i < keys.length; i++) {
@@ -1831,14 +1870,25 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
   _recordReopenableIncluder(mod, klass.prototype, true);
   const source = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   rbIvarDeclarationsCopy(klass.prototype, source);
+  const before = isClassReceiver(klass)
+    ? undefined
+    : Object.getOwnPropertyDescriptors((klass as AnyClass).prototype);
   const seated: PropertyDescriptorMap = {};
-  const replaced: [string, PropertyDescriptor | undefined, PropertyDescriptor][] = [];
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "constructor") continue;
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
     if (descriptor && (typeof mod === "function" || descriptor.enumerable)) {
-      replaced.push([key, Object.getOwnPropertyDescriptor(klass.prototype, key), descriptor]);
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
+      if (!("value" in descriptor)) {
+        let link: object | null = klass.prototype;
+        let below: PropertyDescriptor | undefined;
+        while (link !== null && below === undefined) {
+          below = Object.getOwnPropertyDescriptor(link, key);
+          link = Object.getPrototypeOf(link) as object | null;
+        }
+        descriptor.get ??= below?.get;
+        descriptor.set ??= below?.set;
+      }
       Object.defineProperty(klass.prototype, key, descriptor);
       if (typeof descriptor.value === "function") {
         let methods = _prependedMethods.get(klass.prototype);
@@ -1848,39 +1898,50 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     }
   }
   Object.defineProperties(klass.prototype, seated);
-  _prependIntoIncluders(klass, replaced);
+  if (before) _prependIntoIncluders(klass, before);
 }
 
 /**
- * The subclass walk of `rb_prepend_module` (vendor/ruby/v3.3.11/class.c:1429-1477):
- * a module just prepended to the reopenable `klass` reaches every includer
- * whose own member is still `klass`'s previous copy, and that copy is what its
- * `super` reaches.
+ * The subclass walk of `rb_prepend_module`
+ * (vendor/ruby/v3.3.11/class.c:1443-1470): each member the reopenable `mod`
+ * answers differently after a prepend is written through to `mod`'s
+ * includers by {@link _writeThroughIncluders}, and its `super` on each
+ * includer reaches the member it displaced in `mod`.
  *
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _prependIntoIncluders(
-  klass: AnyClass,
-  replaced: [string, PropertyDescriptor | undefined, PropertyDescriptor][],
-): void {
-  for (const proto of _reopenableIncluders(klass)) {
-    if (proto === klass.prototype) continue;
-    const seats: PropertyDescriptorMap = {};
-    const defined: PropertyDescriptorMap = {};
-    for (const [key, previous, descriptor] of replaced) {
-      const own = Object.getOwnPropertyDescriptor(proto, key);
-      if (own !== undefined) {
-        if (previous === undefined) continue;
-        if (own.value !== previous.value || own.get !== previous.get || own.set !== previous.set) {
-          continue;
-        }
-      }
-      rbSeatSuper(proto, key, descriptor.value, seats);
-      defined[key] = { ...descriptor, enumerable: false };
+function _prependIntoIncluders(mod: AnyClass, before: PropertyDescriptorMap): void {
+  const halves = ["value", "get", "set"] as const;
+  for (const [name, desc] of Object.entries(Object.getOwnPropertyDescriptors(mod.prototype))) {
+    const previous = before[name];
+    if (
+      name === "constructor" ||
+      !halves.some((half) => typeof desc[half] === "function" && desc[half] !== previous?.[half])
+    ) {
+      continue;
     }
-    Object.defineProperties(proto, seats);
-    Object.defineProperties(proto, defined);
+    _writeThroughIncluders(mod, name, desc, previous);
+    for (const proto of _reopenableIncluders(mod)) {
+      const written = Object.getOwnPropertyDescriptor(proto, name);
+      if (
+        written !== undefined &&
+        !_isReopenablePrepender(mod, proto) &&
+        halves.every((half) => written[half] === desc[half])
+      ) {
+        trackedKeys(proto).add(name);
+      }
+      const seats: PropertyDescriptorMap = {};
+      for (const half of halves) {
+        const fn = desc[half] as unknown;
+        const below = previous?.[half] as unknown;
+        if (typeof fn !== "function" || typeof below !== "function" || fn === below) continue;
+        const entry = superSlotFor(fn as (...args: never[]) => unknown, name);
+        if (!Object.hasOwn(proto, entry.slot)) entry.seats = (entry.seats ?? 0) + 1;
+        seats[entry.slot] = { value: below, configurable: true };
+      }
+      Object.defineProperties(proto, seats);
+    }
   }
 }
 

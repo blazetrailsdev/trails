@@ -53,7 +53,7 @@ describe("DestroyCommand", () => {
         destinationRoot: tmpDir,
       }),
     );
-    expect(generateOutput).toMatch(/invoke\s+resource_route/);
+    expect(generateOutput).toMatch(/invoke\s+resource-route/);
     const generated = listFiles(tmpDir);
     expect(generated).toContain("app/views/posts/index.html.tse");
     expect(generated.some((f) => /^db\/migrate\/\d+_create_posts\.ts$/.test(f))).toBe(true);
@@ -63,7 +63,7 @@ describe("DestroyCommand", () => {
       DestroyCommand.perform("destroy", ["scaffold", "Post", "title:string"], {}),
     );
     log.mockRestore();
-    expect(destroyOutput).toMatch(/invoke\s+resource_route/);
+    expect(destroyOutput).toMatch(/invoke\s+resource-route/);
 
     expect(listFiles(tmpDir)).toEqual(before);
     expect(fs.readFileSync(path.join(tmpDir, "config", "routes.ts"), "utf-8")).toBe(routes);

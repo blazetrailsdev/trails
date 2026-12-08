@@ -7,7 +7,7 @@ interface PrivatePgAdapter {
   _rawConnection: unknown;
   reconnect: () => void;
   resetBang: () => void;
-  lock: { synchronize: <T>(fn: () => Promise<T> | T) => Promise<T> };
+  lock: { synchronize: <T>(fn: () => Promise<T> | T) => T | Promise<T> };
   disconnectBang: () => Promise<void>;
   isConnected: () => boolean;
 }

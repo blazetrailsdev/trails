@@ -61,6 +61,29 @@ describe("classifyPair", () => {
     expect(classifyPair("constructor", "jsObjClassname")).toBe("burndown");
   });
 
+  it("names the trailties generator idioms: async read, Object.assign, slice, rbFBinding", () => {
+    expect(classifyPair("read", "readAsync")).toBe("no-js-equivalent");
+    expect(classifyPair("merge!", "assign")).toBe("no-js-equivalent");
+    expect(classifyPair("drop", "slice")).toBe("no-js-equivalent");
+    expect(classifyPair("binding", "jsFBinding")).toBe("no-js-equivalent");
+    expect(classifyPair("binread", "strNew")).toBe("encoding-tag");
+    expect(classifyPair("server", "jsModName")).toBe("burndown");
+    expect(classifyPair("klass", "dasherize")).toBe("burndown");
+    expect(
+      classifyPair(
+        "action",
+        "dasherize",
+        undefined,
+        undefined,
+        "trailties generators/tse/controller/controller-generator.ts",
+      ),
+    ).toBe("no-js-equivalent");
+    expect(
+      classifyPair("server", "jsModName", undefined, undefined, "trailties commands/server.ts"),
+    ).toBe("no-js-equivalent");
+    expect(classifyPair("action", "underscore")).toBe("burndown");
+  });
+
   it("names what the conventions table itself produces", () => {
     expect(classifyPair("primary_class?", "isPrimaryClass")).toBe("conventions-rename");
     expect(classifyPair("@callbacks", "_callbacks")).toBe("conventions-rename");
@@ -77,12 +100,30 @@ describe("classifyPair", () => {
   // `migrate(this._direction)`; attribute_methods.rb:47 `include
   // @generated_attribute_methods` vs attribute-methods.ts:285
   // `include(this, this._generatedAttributeMethods)`.
-  it("names a Ruby ivar the TS side spells with a leading underscore", () => {
+  it("reads a Ruby ivar's _ spelling as the conventions rename and a method's as debt", () => {
+    expect(classifyPair("@direction", "_direction")).toBe("conventions-rename");
     expect(classifyPair("direction", "_direction")).toBe("ivar-underscore");
     expect(classifyPair("generated_attribute_methods", "_generatedAttributeMethods")).toBe(
       "ivar-underscore",
     );
     expect(classifyPair("direction", "_dir")).toBe("burndown");
+  });
+
+  // encrypted_configuration.rb:113 `deep_transform(config)` vs
+  // encrypted-configuration.ts `deepTransform(this._config)`.
+  it("reads a ratified awaited-memo peek as permanent only at its cited site", () => {
+    expect(
+      classifyPair(
+        "config",
+        "_config",
+        undefined,
+        undefined,
+        "activesupport encrypted-configuration.ts",
+      ),
+    ).toBe("awaited-memo-peek");
+    expect(classifyPair("config", "_config", undefined, undefined, "activesupport other.ts")).toBe(
+      "ivar-underscore",
+    );
   });
 
   // attribute.rb:56 `type.changed_in_place?(@value_for_database, value)` vs
@@ -196,7 +237,6 @@ describe("the taxonomy itself", () => {
       "js-reserved-word",
       "no-js-equivalent",
       "conventions-rename",
-      "ivar-underscore",
       "ivar-method-collision",
       "module-mixin-call",
       "block-idiom",
@@ -204,6 +244,7 @@ describe("the taxonomy itself", () => {
       "implicit-to-s",
       "encoding-tag",
       "awaited-load",
+      "awaited-memo-peek",
     ]);
   });
 
@@ -227,10 +268,25 @@ describe("differingRefPairs receiver-dropping conversions", () => {
 });
 
 describe("isEquivalentSpelling", () => {
-  it("reads a JS builtin, a ruby-compat export and the ivar spelling as equal", () => {
+  it("credits merge! as assign on a plain-object receiver, not a Hash-kind one", () => {
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "hash")).toBe(true);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "local")).toBe(true);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "const")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "self")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "local", "other")).toBe(false);
+    expect(isEquivalentSpelling("findAll", "filter", undefined, "array")).toBe(true);
+    expect(isEquivalentSpelling("findAll", "filter", undefined, "hash")).toBe(false);
+  });
+
+  it("reads a JS builtin and a ruby-compat export as equal", () => {
     expect(isEquivalentSpelling("upcase", "toUpperCase")).toBe(true);
     expect(isEquivalentSpelling("array", "jsFArray")).toBe(true);
-    expect(isEquivalentSpelling("options", "_options")).toBe(true);
+    expect(isEquivalentSpelling("@options", "_options")).toBe(true);
+  });
+
+  it("does not read a non-ivar foo as equal to _foo", () => {
+    expect(isEquivalentSpelling("options", "_options")).toBe(false);
   });
 
   it("keeps cited one-off pairs and the classes with a real difference as rows", () => {

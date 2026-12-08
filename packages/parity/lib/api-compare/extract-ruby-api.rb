@@ -34,15 +34,56 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # LIB_PATHS_JSON/LOCKFILE_PATH env vars or kicking off a full manifest build.
 # The files a manifest is current against: the lockfile and `sources.ts` beside
 # it (LOCKFILE_PATH, set wherever the config vendors sources), the
-# `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH),
+# `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
+# with the `packages/*/parity.config.ts` it collects,
 # and this extractor.
 def ruby_api_inputs
   inputs = []
   if (lockfile = ENV["LOCKFILE_PATH"])
     inputs << lockfile << File.join(File.dirname(lockfile), "sources.ts")
   end
-  inputs << ENV["PARITY_CONFIG_PATH"] if ENV["PARITY_CONFIG_PATH"]
+  if (config = ENV["PARITY_CONFIG_PATH"])
+    inputs << config
+    inputs.concat(
+      Dir.glob(File.join(File.dirname(config), "packages/*/parity.config.ts"))
+        .sort_by { |f| File.basename(File.dirname(f)) },
+    )
+  end
   inputs << __FILE__
+end
+
+# The `packages/*/parity.config.ts` among `ruby_api_inputs`, relative to the
+# root config's directory: recorded in the manifest as `packageConfigs`, so a
+# freshness gate sees a config that was deleted, which no mtime can show.
+def ruby_api_package_configs
+  config = ENV["PARITY_CONFIG_PATH"]
+  return [] unless config
+
+  root = File.dirname(config)
+  ruby_api_inputs.select { |f| File.basename(f) == "parity.config.ts" && f != config }
+                 .map { |f| f.delete_prefix("#{root}/") }
+end
+
+# The `packageConfigs` a manifest at `output_path` was built from, read from
+# its header without parsing the package tables; nil when it records none.
+def recorded_package_configs(output_path)
+  header = +""
+  File.foreach(output_path) do |line|
+    break if line.start_with?('  "packages":')
+    header << line
+  end
+  JSON.parse(header.sub(/,\s*\z/, "") + "}")["packageConfigs"]
+rescue JSON::ParserError, SystemCallError
+  nil
+end
+
+# The mtime gate: the output is newer than every input, and was built from the
+# same set of package configs.
+def ruby_api_output_fresh?(output_path)
+  inputs = ruby_api_inputs
+  File.exist?(output_path) &&
+    inputs.all? { |f| File.exist?(f) && File.mtime(output_path) >= File.mtime(f) } &&
+    recorded_package_configs(output_path) == ruby_api_package_configs
 end
 
 if __FILE__ == $PROGRAM_NAME
@@ -109,9 +150,7 @@ if __FILE__ == $PROGRAM_NAME
   # A custom destination always regenerates — its mtime can't be reasoned about
   # against the canonical lockfile — so the gate is skipped when it's set.
   output_path = ENV.fetch("RUBY_API_OUTPUT_PATH", File.join(OUTPUT_DIR, "rails-api.json"))
-  gate_inputs = ruby_api_inputs
-  if !ENV.key?("RUBY_API_OUTPUT_PATH") && ENV["API_COMPARE_FORCE"] != "1" && File.exist?(output_path) &&
-     gate_inputs.all? { |f| File.exist?(f) && File.mtime(output_path) >= File.mtime(f) }
+  if !ENV.key?("RUBY_API_OUTPUT_PATH") && ENV["API_COMPARE_FORCE"] != "1" && ruby_api_output_fresh?(output_path)
     puts "Rails manifest #{output_path} is up to date (set API_COMPARE_FORCE=1 to regenerate)"
     exit 0
   end
@@ -761,7 +800,18 @@ class ApiExtractor
       else
         node.each { |child| walk(child) if child.is_a?(Array) }
       end
-    when :program, :bodystmt, :body_stmt, :stmts_add, :stmts_new,
+    when :program
+      # A top-level `if defined?(X) ... return end` ends the file for the Ruby
+      # that has X, so the fallback after it is dead on the Ruby the port
+      # mirrors (railties' test_unit/test_parser.rb:10-49 keeps a Ripper
+      # TestParser below a Prism one).
+      node[1].each do |stmt|
+        next unless stmt.is_a?(Array)
+        walk(stmt)
+        break if stmt[0] == :if && stmt[1].is_a?(Array) && stmt[1][0] == :defined &&
+                 stmt[2].is_a?(Array) && stmt[2].last == [:return0]
+      end
+    when :bodystmt, :body_stmt, :stmts_add, :stmts_new,
          :begin, :else, :elsif, :if, :if_mod, :unless, :unless_mod,
          :rescue, :ensure, :while, :until, :case, :when
       node.each { |child| walk(child) if child.is_a?(Array) }
@@ -2889,7 +2939,7 @@ class ApiExtractor
     entry[:callReceivers] = call_receivers unless call_receivers.empty?
     entry[:callReceiverNames] = call_receiver_names unless call_receiver_names.empty?
     entry[:stringEvalCalls] = string_eval_calls unless string_eval_calls.empty?
-    call_args = collect_call_args(compared)
+    call_args = collect_call_args(compared, params_node)
     entry[:callArgs] = call_args unless call_args.empty?
     skeleton = collect_method_skeleton(compared)
     entry[:skeleton] = skeleton unless skeleton.empty?
@@ -4217,9 +4267,11 @@ class ApiExtractor
   # descriptors (RFC 0025 §1). Kept beside collect_method_calls rather than
   # folded into it: `calls` is a de-duplicated NAME set, so it drops both the
   # repeats and the zero-argument sites the argument comparator has to see.
-  def collect_call_args(body_node)
+  def collect_call_args(body_node, params_node = nil)
     sites = []
-    with_capture_locals { walk_for_call_args(body_node, sites) }
+    with_capture_locals do
+      with_call_receivers(body_node, params_node) { walk_for_call_args(body_node, sites) }
+    end
     sites
   end
 
@@ -5350,7 +5402,7 @@ class ApiExtractor
       descriptors = describe_args(args, site_flags)
       site = { name: name, args: descriptors, flags: site_flags.uniq }
       if callee[0] == :call || callee[0] == :command_call
-        recv = describe_arg(callee[1], site_flags)
+        recv = describe_arg(callee[1], site_flags)&.sub(/~[a-z]+\z/, "")
         site[:recv] = recv if recv && recv != "?"
       end
       sites << site
@@ -5403,7 +5455,7 @@ class ApiExtractor
         # What was block-passed, so call-args.ts#tsBlockArgIndex can find it in
         # the TS list the port forwards it through. Described against a scratch
         # flag list: the block itself must not flag the call.
-        flags << "blockarg=#{describe_arg(node[2], [])}"
+        flags << "blockarg=#{describe_arg(node[2], []).sub(/~[a-z]+\z/, "")}"
       elsif node[2].nil?
         flags << "blockpass"
         flags << "blockarg=id:block"
@@ -5447,7 +5499,10 @@ class ApiExtractor
     when :vcall, :fcall then "id:#{ident_name(node[1]) || "?"}"
     when :call, :command, :command_call, :method_add_arg, :method_add_block
       name = nested_call_name(node)
-      name ? "call:#{name}" : "?"
+      return "?" unless name
+
+      recv = nested_call_receiver(node)
+      RECEIVER_RESTRICTED_ARG_CALLS.include?(name) ? "call:#{name}~#{receiver_kind(recv)}" : "call:#{name}"
     when :array then "array"
     when :hash then describe_hash(node[1], flags)
     when :bare_assoc_hash then describe_kwargs(node[1], flags) || "hash"
@@ -5507,6 +5562,15 @@ class ApiExtractor
         node[1][1].is_a?(Array) && node[1][1][0] == :@const && node[1][1][1] == "Module"
       bare_module ? "Module.constructor" : "constructor"
     when :fcall, :vcall then ident_name(node[1])
+    end
+  end
+
+  RECEIVER_RESTRICTED_ARG_CALLS = %w[flatten dup find_all merge!].freeze
+
+  def nested_call_receiver(node)
+    case node[0]
+    when :method_add_arg, :method_add_block then nested_call_receiver(node[1])
+    when :call, :command_call then node[1]
     end
   end
 
@@ -5918,6 +5982,7 @@ def run
     inputsHash: Digest::SHA256.hexdigest(
       ruby_api_inputs.map { |f| File.binread(f) }.join
     )[0, 16],
+    packageConfigs: ruby_api_package_configs,
     packages: {},
   }
 

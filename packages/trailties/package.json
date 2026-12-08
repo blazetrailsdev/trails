@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/trailties",
-  "version": "0.1.0-alpha0.8",
+  "version": "0.1.0-alpha0.9",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
@@ -163,7 +163,7 @@
     "@blazetrails/tzinfo": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",
     "vite": "^7.0.0",
-    "typescript": "7.1.0-dev.20260920.1"
+    "typescript": "7.1.1-rc"
   },
   "devDependencies": {
     "@blazetrails/actioncable": "workspace:*",

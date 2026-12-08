@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activerecord",
-  "version": "0.1.0-alpha0.8",
+  "version": "0.1.0-alpha0.9",
   "description": "ORM layer mirroring Ruby's ActiveRecord, built on @blazetrails/arel and @blazetrails/activemodel",
   "license": "MIT",
   "repository": {
@@ -429,7 +429,7 @@
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "pg": "^8.19.0",
-    "typescript": "7.1.0-dev.20260920.1"
+    "typescript": "7.1.1-rc"
   },
   "engines": {
     "node": ">=26"

@@ -67,6 +67,9 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "thor",
   "trailties",
   "warden",
+  "responders",
+  "devise",
+  "useragent",
 ];
 
 export interface InlinedFromFinding {

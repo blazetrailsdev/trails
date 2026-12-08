@@ -36,7 +36,7 @@ describe("SQLite3Adapter busy handler", () => {
         "INSERT INTO t VALUES (2); INSERT INTO t VALUES (3);",
         [],
         [],
-        { prepare: false, batch: true },
+        { prepare: false, notificationPayload: {}, batch: true },
       ),
     ).rejects.toThrow(/locked/);
     await writer.execute("COMMIT");
@@ -53,6 +53,7 @@ describe("SQLite3Adapter busy handler", () => {
 
     await unconfigured.performQuery(unconfigured._rawConnection!, "SELECT 1; SELECT 2;", [], [], {
       prepare: false,
+      notificationPayload: {},
       batch: true,
     });
 

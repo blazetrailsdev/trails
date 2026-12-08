@@ -97,6 +97,12 @@ export namespace Color {
     return a(value) === 0x00000000;
   }
 
+  export function toHex(color: number, includeAlpha = true): string {
+    return includeAlpha
+      ? `#${(color >>> 0).toString(16).padStart(8, "0")}`
+      : `#${(color >>> 8).toString(16).padStart(6, "0")}`;
+  }
+
   export function toTruecolorAlphaBytes(color: number): number[] {
     return [r(color), g(color), b(color), a(color)];
   }

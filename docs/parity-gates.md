@@ -260,7 +260,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    the manifest `pnpm parity:api` builds. Without a compare run it silently
    passes everything, then fails in the `Rails API/Test Comparison` CI job.
 7. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
-   Both leave out the files a package's `parity/unported-files.ts` names (the
+   Both leave out the files the `unportedFiles` of a package's `parity.config.ts` name (the
    root `parity/unscoped.ts` for an entry with no `package`),
    and `parity:test` drops the Rails assertions a package's
    `parity/assertion-receipts.ts` receipts.

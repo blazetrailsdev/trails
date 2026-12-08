@@ -120,6 +120,10 @@ const alias = {
     __dirname,
     "packages/activemodel/lib/lint.ts",
   ),
+  "@blazetrails/activemodel/validations": path.resolve(
+    __dirname,
+    "packages/activemodel/lib/validations.ts",
+  ),
   "@blazetrails/activemodel/locale/en": path.resolve(
     __dirname,
     "packages/activemodel/lib/locale/en.ts",
@@ -354,6 +358,8 @@ const alias = {
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
   "@blazetrails/warden": path.resolve(__dirname, "packages/warden/lib/index.ts"),
+  "@blazetrails/responders/": path.resolve(__dirname, "packages/responders/lib") + "/",
+  "@blazetrails/responders": path.resolve(__dirname, "packages/responders/lib/index.ts"),
   "@blazetrails/rackup/": path.resolve(__dirname, "packages/rackup/lib") + "/",
   "@blazetrails/rackup": path.resolve(__dirname, "packages/rackup/lib/index.ts"),
   "@blazetrails/rack": path.resolve(__dirname, "packages/rack/lib/index.ts"),
@@ -487,6 +493,8 @@ const alias = {
   "@blazetrails/web-push/": path.resolve(__dirname, "packages/web-push/lib") + "/",
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
+  "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
+  "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
@@ -620,6 +628,14 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/lexxy/lib/lexxy.ts"),
   },
   {
+    find: /^@blazetrails\/orm-adapter$/,
+    replacement: path.resolve(__dirname, "packages/orm-adapter/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise$/,
+    replacement: path.resolve(__dirname, "packages/devise/lib/index.ts"),
+  },
+  {
     find: /^@blazetrails\/addressable$/,
     replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
   },
@@ -704,6 +720,8 @@ const otherSetupFiles = [
 
 const AR_SPLIT = process.env.AR_SPLIT;
 const AR_ISOLATED_CASES = [
+  // Asserts module defaults that serialized-attribute.test.ts leaks: needs a fresh module graph.
+  "packages/activerecord/test/cases/ar-config.trails.test.ts",
   "packages/activerecord/test/cases/connection-adapters/registration.test.ts",
   // Asserts `active_support/message_pack` was never loaded: needs a fresh module graph.
   "packages/activerecord/test/cases/encryption/message-pack-message-serializer.trails.test.ts",
@@ -782,6 +800,7 @@ export default defineConfig({
                   "packages/solid-cache/test/**/*.test.ts",
                   "packages/geared-pagination/test/**/*.test.ts",
                   "packages/lexxy/test/**/*.test.ts",
+                  "packages/orm-adapter/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -904,6 +923,7 @@ export default defineConfig({
             "packages/solid-cache/**",
             "packages/geared-pagination/**",
             "packages/lexxy/**",
+            "packages/orm-adapter/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
@@ -929,6 +949,7 @@ export default defineConfig({
               : [
                   "packages/actioncable/test/subscription-adapter/redis.test.ts",
                   "packages/activesupport/test/cache/stores/redis-cache-store.test.ts",
+                  "packages/activesupport/test/cache/stores/redis-cache-store.trails.test.ts",
                 ]),
             ...(process.env.MEMCACHE_SERVERS
               ? []

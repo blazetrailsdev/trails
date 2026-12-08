@@ -549,10 +549,11 @@ body.resizing {
   margin: 0;
   padding: 0.3rem 0.75rem;
   list-style: none;
+  flex: none;
   max-height: 6rem;
   overflow: auto;
   background: var(--code-bg);
-  border-bottom: 1px solid var(--code-border);
+  border-top: 1px solid var(--code-border);
 }
 #problems button {
   border: 0;
@@ -739,9 +740,38 @@ body.resizing {
   color: var(--muted);
   font-style: italic;
 }
+#phone-code,
+#left-app[hidden] {
+  display: none;
+}
+#left-app {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  background: var(--overlay);
+  border-bottom: 1px solid var(--border);
+}
+#generator-list .group button {
+  color: var(--muted);
+}
+#generator-list .group button::before {
+  content: "▸ ";
+}
+#generator-list .group button[aria-expanded="true"]::before {
+  content: "▾ ";
+}
 @media (max-width: 860px) {
   #phone-note {
     display: block;
+  }
+  #phone-code {
+    display: block;
+    padding: 0.25rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  #phone-source {
+    max-height: 50vh;
+    overflow: auto;
+    font: 12px var(--mono);
   }
   main,
   #right {
@@ -756,7 +786,6 @@ body.resizing {
   header nav,
   header h1 > span,
   header .spacer,
-  #app-button .caret,
   #appbar label,
   #appbar .spacer,
   #run {
@@ -787,11 +816,6 @@ body.resizing {
     flex: 1 1 0;
     justify-content: flex-end;
     min-width: 4.5rem;
-  }
-  #app-button:disabled {
-    cursor: default;
-    opacity: 1;
-    padding-inline: 0.25rem;
   }
 }
 #console details {

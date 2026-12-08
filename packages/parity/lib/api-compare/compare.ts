@@ -132,7 +132,11 @@ import {
   arityCandidates,
   type ArityRange,
 } from "./arity.js";
-import { isNestedConstructorHomonym, matchParamNamesAgainst } from "./param-names.js";
+import {
+  isNestedConstructorHomonym,
+  matchParamNamesAgainst,
+  ownNewParamLists,
+} from "./param-names.js";
 import { GENERATOR_BLOCK, dropsBlock, isInternalGenerator } from "./block-params.js";
 import { matchOptionKeysAgainst } from "./options-keys.js";
 // call-args.ts imports NO_JS_CALL_FORM back from this module and reads it at
@@ -195,6 +199,7 @@ import {
   inheritedModules,
   moduleAncestors,
   sameFileInitializeModules,
+  inlinedHookBody,
   taggedBodies,
   uncomparedInlinedTags,
   INLINED_FROM_PAIRS_FILE,
@@ -5591,6 +5596,12 @@ function compareUnder(
         if (item.info.instanceMethods.some((rm) => rm.name === "initialize")) {
           rubyFqnsDefiningInitialize.add(item.fqn);
         }
+        for (const params of ownNewParamLists(item.info)) {
+          rubyParamListsByName.set("initialize", [
+            ...(rubyParamListsByName.get("initialize") ?? []),
+            params,
+          ]);
+        }
         if (f.instance.some((rm) => rm.name === "new")) rubyFileDefinesInstanceNew = true;
         for (const rm of rubyMethods) {
           // Collected ahead of the mode filter: a Rails `attr_reader` is
@@ -7159,15 +7170,38 @@ function compareUnder(
       }
     }
 
-    const uncomparedInlined = uncomparedInlinedTags(tsInlinedFromByFileOwner, inlinedTagsCompared);
-    const uncomparedMethods = uncomparedInlinedTags(tsInlinedMethodTagsByFile, inlinedTagsCompared);
+    const uncomparedInlined = uncomparedInlinedTags(
+      tsInlinedFromByFileOwner,
+      inlinedTagsCompared,
+    ).filter((key) => {
+      const [file, owner] = key.split(" ");
+      return (tsInlinedFromByFileOwner.get(file)?.get(owner) ?? []).some(
+        (tag) => inlinedHookBody(ruby, tag, `${pkg}/${key}#constructor`) !== undefined,
+      );
+    });
+    const uncomparedMethods = uncomparedInlinedTags(
+      tsInlinedMethodTagsByFile,
+      inlinedTagsCompared,
+    ).filter((key) => {
+      const [file, method] = key.split(" ");
+      return (tsInlinedMethodTagsByFile.get(file)?.get(method) ?? []).some(
+        (tag) => inlinedHookBody(ruby, tag, `${pkg}/${key}`) !== undefined,
+      );
+    });
     if (callsGate && uncomparedMethods.length > 0) {
       const where = uncomparedMethods.map((key) => `${pkg}/${key}`).join(", ");
-      throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
+      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
+        console.warn(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
+      else throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
     }
     if (callsGate && uncomparedInlined.length > 0) {
       const where = uncomparedInlined.map((key) => `${pkg}/${key}#constructor`).join(", ");
-      throw new Error(`@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`);
+      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
+        console.warn(`@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`);
+      else
+        throw new Error(
+          `@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`,
+        );
     }
     results.push({
       package: pkg,

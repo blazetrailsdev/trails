@@ -1,6 +1,7 @@
 import { extend, include } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbAryInitialize } from "@blazetrails/ruby-compat/array";
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
@@ -130,6 +131,20 @@ export class Canvas {
 
   toImage(): Image {
     return ChunkyPNG.Image.fromCanvas(this);
+  }
+
+  inspect(): string {
+    let inspected = `<${rbModName(rbObjClass(this))} ${this.width}x${this.height} [`;
+    for (let y = 0; y < this.height; y++) {
+      inspected +=
+        "\n\t[" +
+        this.row(y)
+          .map((p) => Color.toHex(p))
+          .join(" ") +
+        "]";
+    }
+    inspected += "\n]>";
+    return inspected;
   }
 
   /** @internal */

@@ -197,7 +197,7 @@ export async function performQuery(
     batch = false,
   }: {
     prepare: boolean;
-    notificationPayload?: Record<string, unknown>;
+    notificationPayload: Record<string, unknown>;
     batch?: boolean;
   },
 ): Promise<Result | null> {
@@ -213,7 +213,7 @@ export async function performQuery(
     await stmt.resetBang();
     await stmt.bindParams(typeCastedBinds);
 
-    if (stmt.columnCount() === 0) {
+    if ((await stmt.columnCount()) === 0) {
       await stmt.step();
       result = Result.empty();
     } else {
@@ -225,7 +225,7 @@ export async function performQuery(
       if (!(binds == null || binds.length === 0)) {
         await stmt.bindParams(typeCastedBinds);
       }
-      if (stmt.columnCount() === 0) {
+      if ((await stmt.columnCount()) === 0) {
         await stmt.step();
         result = Result.empty();
       } else {
@@ -238,7 +238,7 @@ export async function performQuery(
   this._lastAffectedRows = await rawConnection.changes();
   this.verifiedBang();
 
-  if (notificationPayload) notificationPayload.row_count = result?.length ?? 0;
+  notificationPayload.row_count = result?.length ?? 0;
   return result;
 }
 

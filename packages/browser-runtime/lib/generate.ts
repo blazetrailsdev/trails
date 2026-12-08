@@ -75,11 +75,14 @@ type GeneratorClass = {
 type Generators = {
   invoke(namespace: string, args: string[], config: { behavior: "invoke" }): Promise<void>;
   sortedGroups(): Promise<Array<[string, string[]]>>;
+  hiddenNamespaces(): string[];
   findByNamespace(name: string): Promise<GeneratorClass | null>;
 };
 
 export type GeneratorInfo = {
   name: string;
+  group: string;
+  hidden: boolean;
   description: string;
   arguments: { name: string; banner: string; description: string; required: boolean }[];
   options: {
@@ -106,13 +109,15 @@ export async function generators(
 ): Promise<GeneratorInfo[]> {
   await ready(vfs, trails);
   const registry = trails.Generators!;
-  const names = (await registry.sortedGroups()).flatMap(([, namespaces]) => namespaces);
+  const groups = await registry.sortedGroups();
   const list: GeneratorInfo[] = [];
-  for (const name of names) {
+  for (const [group, name] of groups.flatMap(([base, names]) => names.map((n) => [base, n]))) {
     const klass = await registry.findByNamespace(name);
     if (!klass) continue;
     list.push({
       name,
+      group,
+      hidden: registry.hiddenNamespaces().includes(name),
       description: (await klass.desc()) ?? "",
       arguments: klass.arguments().map((a) => ({
         name: a.name,

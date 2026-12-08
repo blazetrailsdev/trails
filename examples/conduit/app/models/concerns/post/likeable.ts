@@ -1,9 +1,4 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-
-type Concern = {
-  included(base: null, block: (this: never) => void): void;
-  classMethods(block: (mod: Record<string, unknown>) => void): void;
-};
 import type { Base } from "@blazetrails/activerecord";
 import { Like } from "../../like.ts";
 
@@ -16,8 +11,6 @@ export const Likeable = {
   },
 };
 
-extend(Likeable, Concern);
-
-(Likeable as unknown as Concern).included(null, function (this: typeof Base) {
+extend(Likeable, Concern).included(null, function (this: typeof Base) {
   this.hasMany("likes");
 });

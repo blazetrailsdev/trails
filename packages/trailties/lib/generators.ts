@@ -1,3 +1,4 @@
+import "./constants.generators.generated.js";
 import { dasherize, deepMergeBang, mattrAccessor, underscore } from "@blazetrails/activesupport";
 import "@blazetrails/activesupport/core-ext/string/inflections";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -295,8 +296,8 @@ export class Generators {
   }
 
   static async printGenerators(): Promise<void> {
-    for (const [base, namespaces] of await Generators.sortedGroups()) {
-      Generators.printList(base, namespaces);
+    for (const [b, n] of await Generators.sortedGroups()) {
+      Generators.printList(b, n);
     }
   }
 

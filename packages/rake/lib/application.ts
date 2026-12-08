@@ -85,7 +85,7 @@ export class Application {
   /** @internal */ _defaultLoader = new DefaultLoader();
   /** @internal */ _options: ApplicationOptions | undefined;
   /** @internal */ _systemDir: string | undefined;
-  /** @internal */ _displayExceptionDetailsSeen: Error[] | undefined;
+  /** @internal */ private _displayExceptionDetailsSeen: Error[] | undefined;
   /** @internal */ _dynamicWidth: number | undefined;
   /** @internal */ _threadPool: ThreadPool | undefined;
 

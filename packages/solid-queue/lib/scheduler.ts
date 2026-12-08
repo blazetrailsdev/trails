@@ -37,6 +37,7 @@ export class Scheduler extends Base {
   readonly recurringSchedule: RecurringSchedule;
   readonly pollingInterval: number;
   declare private _dynamicTasksEnabled: boolean;
+  /** @internal */
   declare _thread?: Thread;
 
   constructor({

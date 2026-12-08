@@ -2,10 +2,10 @@ import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFRequire, rbRequireLoaded } from "@blazetrails/ruby-compat/load";
 import type { Method } from "@blazetrails/ruby-compat/method";
 import { Range } from "@blazetrails/ruby-compat/range";
-import type * as Ast from "typescript/unstable/ast";
-import type * as Sync from "typescript/unstable/sync";
+import type * as Ast from "typescript/ast";
+import type * as Sync from "typescript/sync";
 
-const PARSER_FEATURES = ["typescript/unstable/ast", "typescript/unstable/sync"] as const;
+const PARSER_FEATURES = ["typescript/ast", "typescript/sync"] as const;
 
 let ts: typeof Ast;
 let api: Sync.API | undefined;
@@ -68,13 +68,12 @@ export class TestParser {
   static async requireParser(): Promise<void> {
     for (const feature of PARSER_FEATURES)
       await rbFRequire({ [feature]: () => import(feature) }, feature);
-    ts = rbRequireLoaded("typescript/unstable/ast") as unknown as typeof Ast;
+    ts = rbRequireLoaded("typescript/ast") as unknown as typeof Ast;
   }
 
   /** @internal */
   private static beginsToEnds: Record<string, Record<number, number>> = {};
 
-  /** @missingRailsCall parse — PERMANENT */
   static definitionFor(method: Pick<Method, "sourceLocation">): [string, Range<number>] | null {
     const [filepath, startLine] = method.sourceLocation()!;
     this.beginsToEnds[filepath] ??= this.ranges(filepath);
@@ -85,9 +84,10 @@ export class TestParser {
 
   /** @internal */
   static ranges(filepath: string): Record<number, number> {
-    const { API } = rbRequireLoaded("typescript/unstable/sync") as unknown as typeof Sync;
+    const { API } = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
     api ??= new API();
-    const sourceFile = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    using retained = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    const { sourceFile } = retained;
     const line = (position: number) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
     const queue: Ast.Node[] = [sourceFile];
     const beginsToEnds: Record<number, number> = {};
@@ -116,9 +116,10 @@ export class TestParser {
    * @noRailsEquivalent PERMANENT
    */
   static calls(filepath: string): [number, number, string, string][] {
-    const { API } = rbRequireLoaded("typescript/unstable/sync") as unknown as typeof Sync;
+    const { API } = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
     api ??= new API();
-    const sourceFile = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    using retained = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    const { sourceFile } = retained;
     const line = (position: number) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
     const calls: [number, number, string, string][] = [];
     const visit = (node: Ast.Node, names: (string | null)[], isCallee: boolean): void => {

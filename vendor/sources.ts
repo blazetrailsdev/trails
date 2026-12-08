@@ -139,6 +139,10 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "activesupport",
         libPath: "activesupport/lib/active_support",
+        // `ActiveSupport.test_order`, `cache_format_version` and
+        // `to_time_preserves_timezone` are defined here and ported in
+        // `packages/activesupport/lib/active-support.ts`.
+        libEntryFile: "activesupport/lib/active_support.rb",
         testPath: "activesupport/test",
       },
       {
@@ -992,22 +996,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
-    name: "lexxy",
-    origin: {
-      type: "git",
-      url: "https://github.com/basecamp/lexxy.git",
-      // vendor/campfire/v1.5.13/Gemfile.lock:217 resolves lexxy (0.9.24).
-      ref: "v0.9.24",
-    },
-    packages: [
-      {
-        name: "lexxy",
-        libPath: "lib",
-        testPath: "test",
-      },
-    ],
-  },
-  {
     name: "campfire",
     origin: {
       type: "git",
@@ -1572,6 +1560,25 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "responders",
+    origin: {
+      type: "git",
+      url: "https://github.com/heartcombo/responders.git",
+      // responders is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's
+      // authority is tasks RFC 0273-devise-gem-port (Design 1).
+      ref: "v3.2.1",
+    },
+    packages: [
+      {
+        name: "responders",
+        libPath: "lib/responders",
+        libEntryFile: "lib/responders.rb",
+        extraLibPaths: ["lib/./action_controller"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "geared_pagination",
     origin: {
       type: "git",
@@ -1584,6 +1591,57 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "geared-pagination",
         libPath: "lib/geared_pagination",
         libEntryFile: "lib/geared_pagination.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "orm_adapter",
+    origin: {
+      type: "git",
+      url: "https://github.com/ianwhite/orm_adapter.git",
+      // devise 5.0.4's gemspec depends on orm_adapter (~> 0.1); v0.5.0 is its last tag (RFC 0273).
+      ref: "v0.5.0",
+    },
+    packages: [
+      {
+        name: "orm-adapter",
+        libPath: "lib/orm_adapter",
+        libEntryFile: "lib/orm_adapter.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "devise",
+    origin: {
+      type: "git",
+      url: "https://github.com/heartcombo/devise.git",
+      // devise is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's authority is RFC 0273.
+      ref: "v5.0.4",
+    },
+    packages: [
+      {
+        name: "devise",
+        libPath: "lib/devise",
+        libEntryFile: "lib/devise.rb",
+        extraLibPaths: ["app/controllers", "app/helpers", "app/mailers", "lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "lexxy",
+    origin: {
+      type: "git",
+      url: "https://github.com/basecamp/lexxy.git",
+      // Campfire's Gemfile.lock resolves lexxy (0.9.24).
+      ref: "v0.9.24",
+    },
+    packages: [
+      {
+        name: "lexxy",
+        libPath: "lib",
         testPath: "test",
       },
     ],

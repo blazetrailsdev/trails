@@ -2,7 +2,15 @@ import type { XmlDocument } from "libxml2-wasm";
 import { Node } from "./node.js";
 
 export class Document {
-  constructor(readonly _xdoc: XmlDocument) {}
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
+   */
+  private readonly _xdoc: XmlDocument;
+
+  constructor(xdoc: XmlDocument) {
+    this._xdoc = xdoc;
+  }
 
   /** @noRailsEquivalent PERMANENT */
   dispose(): void {

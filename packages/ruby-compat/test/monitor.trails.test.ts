@@ -220,3 +220,31 @@ describe("Monitor#enter", () => {
     expect(events).toEqual(["a in", "a out", "b in", "b out"]);
   });
 });
+
+describe("Monitor#synchronize", () => {
+  it("answers a synchronous block's value without a promise", () => {
+    const monitor = new Monitor();
+    expect(monitor.synchronize(() => 42)).toBe(42);
+    expect(monitor.isMonOwned()).toBe(false);
+  });
+
+  it("holds the monitor until a thenable block result settles", async () => {
+    const monitor = new Monitor();
+    const events: string[] = [];
+    let settle!: () => void;
+    const thenable = {
+      then(onFulfilled: (value: string) => unknown) {
+        return new Promise<void>((resolve) => (settle = resolve)).then(() => onFulfilled("done"));
+      },
+    };
+    const first = monitor.synchronize(() => thenable as unknown as Promise<string>);
+    const second = monitor.synchronize(() => events.push("second"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(events).toEqual([]);
+    settle();
+    expect(await first).toBe("done");
+    await second;
+    expect(events).toEqual(["second"]);
+  });
+});

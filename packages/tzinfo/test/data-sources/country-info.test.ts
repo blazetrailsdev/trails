@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ArgumentError } from "@blazetrails/ruby-compat";
+import { ArgumentError, rational } from "@blazetrails/ruby-compat";
 import { CountryInfo, CountryTimezone } from "../../lib/index.js";
 import { assertRaises } from "../support/test-utils.js";
 
@@ -63,8 +63,26 @@ describe("TCCountryInfo", () => {
     expect(Object.isFrozen(value)).toBeTruthy();
   });
 
-  // BLOCKED: tzinfo-country-and-country-timezone
-  it.skip("zones", () => {});
+  it("zones", () => {
+    const zones = [
+      new CountryTimezone("ZZ/TimezoneB", rational(1, 2), rational(1, 2), "Timezone B"),
+      new CountryTimezone("ZZ/TimezoneA", rational(1, 4), rational(1, 4), "Timezone A"),
+      new CountryTimezone("ZZ/TimezoneC", rational(-10, 3), rational(-20, 7), "C"),
+      new CountryTimezone("ZZ/TimezoneD", rational(-10, 3), rational(-20, 7)),
+    ];
+
+    const ci = new CountryInfo("ZZ", "Zzz", zones);
+    const value = ci.zones;
+
+    expect(value).toEqual([
+      new CountryTimezone("ZZ/TimezoneB", rational(1, 2), rational(1, 2), "Timezone B"),
+      new CountryTimezone("ZZ/TimezoneA", rational(1, 4), rational(1, 4), "Timezone A"),
+      new CountryTimezone("ZZ/TimezoneC", rational(-10, 3), rational(-20, 7), "C"),
+      new CountryTimezone("ZZ/TimezoneD", rational(-10, 3), rational(-20, 7)),
+    ]);
+    expect(value).toBe(zones);
+    expect(Object.isFrozen(value)).toBeTruthy();
+  });
 
   it("inspect", () => {
     const ci = new CountryInfo("ZZ", "Zzz", []);

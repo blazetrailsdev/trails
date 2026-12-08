@@ -43,7 +43,7 @@ export class Statement {
   }
 
   /** @internal */
-  async _execute(argv: unknown[]): Promise<Mysql2Result | null> {
+  private async _execute(argv: unknown[]): Promise<Mysql2Result | null> {
     if (this.closed) throw new Mysql2Error("Invalid statement handle");
     const [args, kwargs] = rbScanArgs<QueryOptions>(argv);
     const currentQueryOptions = { ...this.client.queryOptions, ...kwargs };
@@ -87,7 +87,11 @@ export class Statement {
   close(): void {
     this.closed = true;
     const options = this.client.options(this.sql, this.client.queryOptions);
-    if (this.client.unprepare(options) !== this.stmt.statement) this.stmt.statement.close();
+    try {
+      if (this.client.unprepare(options) !== this.stmt.statement) this.stmt.statement.close();
+    } catch {
+      return;
+    }
   }
 }
 

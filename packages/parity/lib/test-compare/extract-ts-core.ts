@@ -426,6 +426,18 @@ function countAssertions(
   return count;
 }
 
+function isChangeFromTo(call: ts.CallExpression): boolean {
+  const options = call.arguments[1];
+  return (
+    options !== undefined &&
+    ts.isObjectLiteralExpression(options) &&
+    options.properties.some(
+      (p) =>
+        p.name !== undefined && ts.isIdentifier(p.name) && ["from", "to"].includes(p.name.text),
+    )
+  );
+}
+
 /**
  * The terminal matcher of an `expect(...).matcher(...)` chain, or `null` when
  * the call isn't such a chain. `expect(x).not.toBeNull()` yields `not:toBeNull`
@@ -561,7 +573,7 @@ function collectAssertionKinds(
       if (name === null) {
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
-          kinds.push(matcher);
+          kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
           values.push(literalToken(n.arguments[0], sourceFile));
         } else if (isReceiverExpect(n)) {
           kinds.push("expect");
@@ -658,6 +670,7 @@ export function extractTestsFromSource(
   // is recorded once — the Ruby extractor records one row per `test` call
   // site it cannot expand (extract-ruby-tests.rb `process_test_macro_loop`).
   const dynamicSites = new Set<ts.CallExpression>();
+  let replayingShared = false;
 
   function activeGate(): TestGate | undefined {
     let g: TestGate | undefined;
@@ -699,6 +712,7 @@ export function extractTestsFromSource(
       pending,
       ...(pending && underPermanentSkip(sourceFile, node) ? { permanent: true } : {}),
       ...(dynamic ? { dynamic: true } : {}),
+      ...(replayingShared && currentAncestors.length === 0 ? { shared: true } : {}),
       ...(finalGate ? { gate: finalGate } : {}),
     });
   }
@@ -971,8 +985,14 @@ export function extractTestsFromSource(
     }
     const gate = agreedGate(callSiteGates.get(name));
     if (gate) gateStack.push(gate);
-    visit(body);
-    if (gate) gateStack.pop();
+    const prev: boolean = replayingShared;
+    replayingShared = true;
+    try {
+      visit(body);
+    } finally {
+      replayingShared = prev;
+      if (gate) gateStack.pop();
+    }
   }
   fileInfo.testCount = fileInfo.testCases.length;
   return fileInfo;

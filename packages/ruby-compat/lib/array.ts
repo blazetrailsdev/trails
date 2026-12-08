@@ -1194,6 +1194,36 @@ export function aryDeleteIf<T>(ary: T[], block: (item: T) => unknown): T[] {
 }
 
 /**
+ * Ruby `Array#select!` (`vendor/ruby/v3.3.11/array.c:3885` `rb_ary_select_bang`):
+ * keeps, in place, every element the block answers truthily for
+ * (`select_bang_i`, `array.c:3823`), and answers the receiver when any element
+ * was removed, else nil.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function selectBang<T>(ary: T[], block: (item: T) => unknown): T[] | null {
+  const len = ary.length;
+  aryDeleteIf(ary, (v) => !rtest(block(v)));
+  return ary.length === len ? null : ary;
+}
+
+/**
+ * Ruby `Array#reject!` (`vendor/ruby/v3.3.11/array.c:4274` `rb_ary_reject_bang`):
+ * removes, in place, every element the block answers truthily for
+ * (`ary_reject_bang`, `array.c:4243`), and answers the receiver when any element
+ * was removed, else nil.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rejectBang<T>(ary: T[], block: (item: T) => unknown): T[] | null {
+  const len = ary.length;
+  aryDeleteIf(ary, block);
+  return ary.length === len ? null : ary;
+}
+
+/**
  * Ruby `Array#delete` (`vendor/ruby/v3.3.11/array.c:3973` `rb_ary_delete`): removes, in
  * place, every element `==` to `item` (`rb_equal`, so a record matches by
  * `ActiveRecord::Core#==`, not identity) and answers the last one removed.
@@ -1856,6 +1886,10 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   last: (self, ...argv: [number?]) => (argv.length === 0 ? last(self) : last(self, argv[0]!)),
   /** `rb_ary_reject` (`vendor/ruby/v3.3.11/array.c:4301`). */
   reject: (self, block?: Block) => (block ? self.filter((v) => !rtest(block(v))) : [...self]),
+  /** `rb_ary_reject_bang` (`vendor/ruby/v3.3.11/array.c:4274`). */
+  rejectBang: (self, block?: Block) => (block ? rejectBang(self, block) : [...self]),
+  /** `rb_ary_select_bang` (`vendor/ruby/v3.3.11/array.c:3885`). */
+  selectBang: (self, block?: Block) => (block ? selectBang(self, block) : [...self]),
   /** `rb_ary_rotate_m` (`vendor/ruby/v3.3.11/array.c:3240`). */
   rotate: (self, cnt: number = 1) => {
     const n = self.length === 0 ? 0 : ((cnt % self.length) + self.length) % self.length;
