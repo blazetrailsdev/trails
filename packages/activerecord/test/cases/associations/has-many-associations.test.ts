@@ -77,7 +77,7 @@ import {
 } from "../../models/comment-overlapping-counter-cache.js";
 import { Post as HmPost } from "../../models/post.js";
 import { Tag as HmTag } from "../../models/tag.js";
-import { Tyre } from "../../models/tyre.js";
+import { Tire } from "../../models/tire.js";
 import { Bulb as HmBulb, FailedBulb } from "../../models/bulb.js";
 import { Tagging as HmTagging } from "../../models/tagging.js";
 import {
@@ -3501,17 +3501,17 @@ describe("HasManyAssociationsTest", () => {
 
   it("associations autosaves when object is already persisted", async () => {
     const bulb = await HmBulb.createBang();
-    const tyre = await Tyre.createBang();
+    const tire = await Tire.createBang();
 
     const car = (await Car.createBang({ name: "honda" }, (c: any) => {
       c.bulbs.push(bulb);
-      c.tyres.push(tyre);
+      c.tires.push(tire);
     })) as any;
 
     expect(car.savedChangeToName).toEqual([null, "honda"]);
 
     expect(Number(await car.bulbs.count())).toBe(1);
-    expect(Number(await car.tyres.count())).toBe(1);
+    expect(Number(await car.tires.count())).toBe(1);
   });
 
   it("associations replace in memory when records have the same id", async () => {

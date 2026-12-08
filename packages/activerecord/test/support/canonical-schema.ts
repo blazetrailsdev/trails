@@ -443,7 +443,7 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("wheels_count", { null: false, default: 0 });
     t.datetime("wheels_owned_at");
     t.integer("bulbs_count");
-    t.integer("custom_tyres_count");
+    t.integer("custom_tires_count");
     t.integer("lock_version", { null: false, default: 0 });
     t.datetime("created_at", { null: false });
     t.datetime("updated_at", { null: false });
@@ -1505,7 +1505,7 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.float("pitch");
   });
 
-  await define("tyres", {}, (t) => {
+  await define("tires", {}, (t) => {
     t.integer("car_id");
   });
 
