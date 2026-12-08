@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import type { Nokogiri } from "@blazetrails/nokogiri";
+import { regexpEscape } from "@blazetrails/ruby-compat";
 
 type Simple = ReturnType<typeof Nokogiri.HTML5.fragment>;
 type Scope = Page | Locator | Simple;
@@ -14,7 +15,9 @@ export interface SelectorOptions {
 }
 
 function all(scope: Page | Locator, selector: string, { text }: SelectorOptions): Locator {
-  return scope.locator(selector, text == null ? {} : { hasText: text }).filter({ visible: true });
+  return scope
+    .locator(selector, text == null ? {} : { hasText: new RegExp(regexpEscape(text)) })
+    .filter({ visible: true });
 }
 
 function count(scope: Scope, selector: string, options: SelectorOptions): number | Promise<number> {
@@ -58,9 +61,11 @@ export async function assertText(scope: Scope, text: string): Promise<void> {
     expect(scope.text()).toContain(text);
     return;
   }
-  const node = "goto" in scope ? scope.locator("body") : scope;
+  const node = ("goto" in scope ? scope.locator("body") : scope).filter({ visible: true });
   await expect
-    .poll(() => node.innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
+    .poll(async () => ((await node.count()) > 0 ? node.first().innerText() : ""), {
+      timeout: DEFAULT_MAX_WAIT_TIME * 1000,
+    })
     .toContain(text);
 }
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { assertSelector } from "../test-helpers/capybara-helper.js";
 import { attachFile } from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
@@ -45,9 +46,11 @@ describe("GalleryTest", () => {
   }, 60_000);
 
   async function assertGalleryWithImages({ count }: { count: number }): Promise<void> {
-    await expect.element(page.locator(".attachment-gallery").first()).toBeVisible();
-    await expect
-      .poll(() => page.locator(".attachment-gallery").first().locator("figure.attachment").count())
-      .toBe(count);
+    await assertSelector(page, ".attachment-gallery");
+    await assertSelector(
+      page.locator(".attachment-gallery").filter({ visible: true }).first(),
+      "figure.attachment",
+      { count },
+    );
   }
 });

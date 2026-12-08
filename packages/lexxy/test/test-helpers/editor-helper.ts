@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
-import { assertNoSelector } from "./capybara-helper.js";
+import { assertNoCss, assertNoSelector, assertSelector } from "./capybara-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
@@ -106,13 +106,10 @@ export async function assertMentionAttachment(
 }
 
 export async function assertNoMentionAttachments(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page
-        .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
-        .count(),
-    )
-    .toBe(0);
+  await assertNoCss(
+    page,
+    "action-text-attachment[content-type='application/vnd.actiontext.mention']",
+  );
 }
 
 export async function clickOnPrompt(page: Page, name: string): Promise<void> {
@@ -129,8 +126,10 @@ export async function assertTableStructure(
   cols: number,
   rows: number,
 ): Promise<void> {
-  await expect.poll(() => page.locator("tr").count()).toBe(rows);
-  await expect.poll(() => page.locator("tr").first().locator("td, th").count()).toBe(cols);
+  await assertSelector(page, "tr", { count: rows });
+  await assertSelector(page.locator("tr").filter({ visible: true }).first(), "td, th", {
+    count: cols,
+  });
 }
 
 export async function assertCurrentPath(page: Page, path: string): Promise<void> {

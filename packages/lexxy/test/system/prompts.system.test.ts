@@ -10,7 +10,12 @@ import {
   clickOnPrompt,
   waitUntil,
 } from "../test-helpers/editor-helper.js";
-import { assertNoCss, assertNoSelector, assertSelector } from "../test-helpers/capybara-helper.js";
+import {
+  assertNoCss,
+  assertNoSelector,
+  assertSelector,
+  assertText,
+} from "../test-helpers/capybara-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("ActionTextLoadTest", () => {
@@ -73,7 +78,7 @@ describe("ActionTextLoadTest", () => {
 
     const peter = await fx.people("peter");
     await findEditor(page).withinContents(async (contents) => {
-      await expect.element(contents).toHaveTextContent(peter.name!);
+      await assertText(contents, peter.name!);
     });
   }, 60_000);
 
@@ -89,7 +94,7 @@ describe("ActionTextLoadTest", () => {
     await assertMentionAttachment(page, await fx.people("peter"));
 
     await findEditor(page).withinContents(async (contents) => {
-      await expect.element(contents).toHaveTextContent(",");
+      await assertText(contents, ",");
     });
   }, 60_000);
 
@@ -110,7 +115,7 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await expect.element(popover).toHaveTextContent("Peter Johnson");
+      await assertText(popover, "Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);
@@ -138,7 +143,7 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("hello group:");
 
     await withinPopover(async (popover) => {
-      await expect.element(popover).toHaveTextContent("Group 0");
+      await assertText(popover, "Group 0");
     });
   }, 60_000);
 
@@ -160,7 +165,7 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await expect.element(popover).toHaveTextContent("Peter Johnson");
+      await assertText(popover, "Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);

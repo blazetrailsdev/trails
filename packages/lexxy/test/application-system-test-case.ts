@@ -1,14 +1,13 @@
 import { File } from "@blazetrails/ruby-compat";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import type { Callbacks } from "@blazetrails/activesupport";
-import type { ConsoleMessage } from "playwright";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 import { vite } from "../../actionpack/lib/action-dispatch/system-testing/server.js";
 import "../../activerecord/test/support/test-setup-worker-db.js";
 import "../../activerecord/test/support/test-setup-dy.js";
 import "../../activerecord/test/cases/helper.js";
 import "./test-helper.js";
-import { ConsoleHelper } from "./test-helpers/console-helper.js";
+import { ConsoleHelper, type LogEntry } from "./test-helpers/console-helper.js";
 import "./dummy/app/controllers/posts-controller.js";
 import "./dummy/app/controllers/people-controller.js";
 import "./dummy/app/controllers/groups-controller.js";
@@ -33,7 +32,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   declare isAllowConsoleMessages: typeof ConsoleHelper.isAllowConsoleMessages;
   declare assertNoConsoleMessages: typeof ConsoleHelper.assertNoConsoleMessages;
   declare clearConsoleMessages: typeof ConsoleHelper.clearConsoleMessages;
-  declare _consoleMessages?: ConsoleMessage[];
+  declare _consoleMessages?: LogEntry[];
   declare _consoleMessagesAllowed?: boolean;
 
   postsUrl(): string {

@@ -1,19 +1,16 @@
 import { application } from "./application";
 
-import CodeHighlightController from "./code_highlight_controller";
-application.register("code-highlight", CodeHighlightController);
+const controllers = {
+  "code-highlight": () => import("./code_highlight_controller"),
+  "events-logger": () => import("./events_logger_controller"),
+  "file-acceptance": () => import("./file_acceptance_controller"),
+  history: () => import("./history_controller"),
+  "lexxy-output": () => import("./lexxy_output_controller"),
+  "unfurl-link": () => import("./unfurl_link_controller"),
+};
 
-import EventsLoggerController from "./events_logger_controller";
-application.register("events-logger", EventsLoggerController);
-
-import FileAcceptanceController from "./file_acceptance_controller";
-application.register("file-acceptance", FileAcceptanceController);
-
-import HistoryController from "./history_controller";
-application.register("history", HistoryController);
-
-import LexxyOutputController from "./lexxy_output_controller";
-application.register("lexxy-output", LexxyOutputController);
-
-import UnfurlLinkController from "./unfurl_link_controller";
-application.register("unfurl-link", UnfurlLinkController);
+for (const [name, load] of Object.entries(controllers)) {
+  load()
+    .then((module) => application.register(name, module.default))
+    .catch((error) => console.error(`Failed to register controller: ${name}`, error));
+}
