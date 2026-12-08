@@ -956,7 +956,7 @@ function with_<T extends typeof Base>(
     return objectWith(
       this,
       args[0] as Parameters<typeof objectWith>[1],
-      block as unknown as (obj: T) => unknown,
+      block as (obj: T) => unknown,
     ) as Relation<InstanceType<T>>;
   return this.all().with(...(args as Parameters<Relation<InstanceType<T>>["with"]>));
 }
