@@ -5,7 +5,9 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   rbBuiltinClassName,
+  rbModName,
   rbModUndefMethod,
+  rbObjClass,
   rbObjClassname,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
@@ -13,7 +15,6 @@ import { stringValue, stringValueCStr } from "@blazetrails/ruby-compat/string/su
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
-import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { HTML5, XML, Nokogiri } from "../namespaces.js";
 
 import type { DocumentFragment } from "./document-fragment.js";
