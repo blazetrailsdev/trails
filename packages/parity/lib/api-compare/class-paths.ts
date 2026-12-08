@@ -34,6 +34,7 @@ import { resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
 import { PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
+import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../../../../vendor/sources.js";
 
@@ -1360,6 +1361,7 @@ async function requireRailsManifest(): Promise<void> {
       "vendor/sources.lock.json",
       "vendor/sources.ts",
       "parity.config.ts",
+      ...packageParityConfigFiles(ROOT_DIR).map((f) => path.relative(ROOT_DIR, f)),
       "packages/parity/lib/api-compare/extract-ruby-api.rb",
     ].map((p) => fs.readFile(path.join(ROOT_DIR, p))),
   );

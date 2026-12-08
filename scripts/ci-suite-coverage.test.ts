@@ -434,7 +434,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *
  *  thor_only (scripts/ci/scoped-only.sh)
  *  True only on a pull_request whose EVERY changed path is in the thor-only
- *  set: packages/thor/ (its call-mismatch shards and unported-files.ts
+ *  set: packages/thor/ (its call-mismatch shards and parity.config.ts
  *  included) and the vendor/thor/ tree. Any other path
  *  — INFRA_RE included — leaves it false, and the push/schedule/
  *  workflow_dispatch arm never runs the script, so the flag is unset there.
@@ -495,7 +495,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *
  *  actioncable_only (scripts/ci/scoped-only.sh)
  *  The same script answers it, over its own set: packages/actioncable/, its
- *  parity/unported-files.ts included. vendor/ is not in it, being
+ *  parity.config.ts included. vendor/ is not in it, being
  *  shared with every Rails package. The two sets are disjoint, so a diff
  *  touching both is neither and runs the full matrix. When it is true:
  *  - actioncable_affected (ACTIONCABLE_PKGS_RE: actioncable and the packages
@@ -1335,7 +1335,7 @@ describe("CI runs every tooling test suite", () => {
         [
           "packages/thor/lib/actions.ts",
           "packages/thor/test/actions.test.ts",
-          "packages/thor/parity/unported-files.ts",
+          "packages/thor/parity.config.ts",
           "packages/thor/parity/call-mismatches-exclude/thor/actions.json",
           "packages/thor/parity/call-mismatches-unreviewed/thor/actions.json",
         ].join("\n"),
@@ -1406,15 +1406,15 @@ describe("CI runs every tooling test suite", () => {
         [
           cable,
           "packages/actioncable/test/server/base.test.ts",
-          "packages/actioncable/parity/unported-files.ts",
+          "packages/actioncable/parity.config.ts",
         ].join("\n"),
       );
       expect(cableOnly.actioncable_only).toBe("true");
       expect(cableOnly.thor_only).toBe("false");
       expect(cableOnly.actioncable_affected).toBe("true");
-      expect(
-        (await runGate("packages/actioncable/parity/unported-files.ts")).actioncable_affected,
-      ).toBe("true");
+      expect((await runGate("packages/actioncable/parity.config.ts")).actioncable_affected).toBe(
+        "true",
+      );
       expect(cableOnly.unit_tests_affected).toBe("true");
       expect(cableOnly.activerecord_affected).toBe("false");
       expect(cableOnly.actionpack_affected).toBe("false");
