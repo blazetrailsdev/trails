@@ -89,6 +89,7 @@ import type { ExplainOption } from "./connection-adapters/abstract/database-stat
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { PP } from "@blazetrails/ruby-compat/pp";
 import type { JoinDependency } from "./associations/join-dependency.js";
+import type { PreloadedBy } from "./associations/singular-association.js";
 import {
   DeferredIdsIn,
   DeferredIdsNotIn,
@@ -188,11 +189,11 @@ declare const relationNameBrand: unique symbol;
 export type RelationName = string | { readonly [relationNameBrand]: never };
 
 /** @internal */
-export class ExplainProxy<T extends Base> {
-  private readonly _relation: Relation<T, boolean>;
+export class ExplainProxy<T extends M, M extends Base = T> {
+  private readonly _relation: Relation<T, boolean, M>;
   private readonly _options: ExplainOption[];
 
-  constructor(relation: Relation<T, boolean>, options: ExplainOption[]) {
+  constructor(relation: Relation<T, boolean, M>, options: ExplainOption[]) {
     this._relation = relation;
     this._options = options;
   }
@@ -315,7 +316,7 @@ const CLASS_SPECIFIC_RELATION_HANDLER: ProxyHandler<object> = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export class Relation<T extends Base, G extends boolean = false> {
+export class Relation<T extends M, G extends boolean = false, M extends Base = T> {
   declare static WhereClause: typeof WhereClause;
   declare static QueryAttribute: typeof QueryAttribute;
   static create = _delegationCreate;
@@ -360,7 +361,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     ...Relation.CLAUSE_METHODS,
   ];
 
-  private _model: typeof Base & (new (attributes?: any, block?: any) => T);
+  private _model: typeof Base & (new (attributes?: any, block?: any) => M);
   /** @internal */
   _values: ValuesHash = {};
   /** @internal */
@@ -402,7 +403,7 @@ export class Relation<T extends Base, G extends boolean = false> {
   private _table: Table;
 
   constructor(
-    model: typeof Base & (new (attributes?: any, block?: any) => T),
+    model: typeof Base & (new (attributes?: any, block?: any) => M),
     {
       table = null,
       predicateBuilder = null,
@@ -514,7 +515,7 @@ export class Relation<T extends Base, G extends boolean = false> {
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
    */
-  loadAsync(): Relation<T, G> {
+  loadAsync(): Relation<T, G, M> {
     this._model.connectionPool().withConnectionSync((c: DatabaseAdapter) => {
       if (!c.isAsyncEnabled()) {
         const token = this._loadToken;
@@ -590,12 +591,12 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this;
   }
 
-  build(attributes: Record<string, unknown>[], block?: (r: T) => void): T[];
-  build(attributes?: Record<string, unknown> | PermittedAttributes, block?: (r: T) => void): T;
+  build(attributes: Record<string, unknown>[], block?: (r: M) => void): M[];
+  build(attributes?: Record<string, unknown> | PermittedAttributes, block?: (r: M) => void): M;
   build(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
-  ): T | T[] {
+    block?: (r: M) => void,
+  ): M | M[] {
     if (Array.isArray(attributes)) {
       return attributes.map((a) => this.build(a, block));
     }
@@ -612,18 +613,18 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async create(
     attributes: Record<string, unknown>[],
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T[]>;
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M[]>;
   async create(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T>;
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M>;
   async create(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | T[]> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M | M[]> {
     if (Array.isArray(attributes)) {
-      const records: T[] = [];
+      const records: M[] = [];
       for (const a of attributes) {
         records.push(await this.create(a, block));
       }
@@ -635,18 +636,18 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async createBang(
     attributes: Record<string, unknown>[],
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T[]>;
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M[]>;
   async createBang(
     attributes?: Record<string, unknown> | PermittedAttributes,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T>;
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M>;
   async createBang(
     attributes: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | T[]> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<M | M[]> {
     if (Array.isArray(attributes)) {
-      const records: T[] = [];
+      const records: M[] = [];
       for (const a of attributes) {
         records.push(await this.createBang(a, block));
       }
@@ -892,7 +893,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
   }
 
-  explain(...options: ExplainOption[]): ExplainProxy<T> {
+  explain(...options: ExplainOption[]): ExplainProxy<T, M> {
     return new ExplainProxy(this, options);
   }
 
@@ -978,25 +979,25 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async findOrCreateBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | undefined> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindBy(attributes, block);
   }
 
   async findOrCreateByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | undefined> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M | undefined> {
     return (await this.findBy(attributes)) || this.createOrFindByBang(attributes, block);
   }
 
   async createOrFindBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | undefined> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M | undefined> {
     return this.withConnection(async (connection) => {
       try {
-        let record: T | undefined = undefined;
+        let record: M | undefined = undefined;
         await this.transaction(
           async () => {
             record = await this.create(attributes, block);
@@ -1017,11 +1018,11 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async createOrFindByBang(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T | undefined> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M | undefined> {
     return this.withConnection(async (connection) => {
       try {
-        let record: T | undefined = undefined;
+        let record: M | undefined = undefined;
         await this.transaction(
           async () => {
             record = await this.createBang(attributes, block);
@@ -1042,8 +1043,8 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async findOrInitializeBy(
     attributes: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M> {
     return (
       (await this.findBy(attributes)) ||
       awaitingAssignment(attributes, block, (block) => this.new(attributes, block))
@@ -1052,22 +1053,22 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   async firstOrCreate(
     attributes?: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M> {
     return (await this.first()) || this.create(attributes, block);
   }
 
   async firstOrCreateBang(
     attributes?: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M> {
     return (await this.first()) || this.createBang(attributes, block);
   }
 
   async firstOrInitialize(
     attributes?: Record<string, unknown>,
-    block?: (r: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (r: M) => void | Promise<void>,
+  ): Promise<T | M> {
     return (
       (await this.first()) ||
       awaitingAssignment((attributes ??= {}), block, (block) => this.new(attributes, block))
@@ -1242,7 +1243,7 @@ export class Relation<T extends Base, G extends boolean = false> {
       return joinDependency.instantiate(rows, this.strictLoadingValue, block) as T[];
     }
 
-    return this._model._loadFromSql(rows, block);
+    return this._model._loadFromSql(rows, block as ((record: M) => void) | undefined) as T[];
   }
 
   /**
@@ -1252,14 +1253,14 @@ export class Relation<T extends Base, G extends boolean = false> {
   _applyEagerJoinDependency(options?: {
     eagerLoading?: boolean;
     limitedIds?: unknown[];
-  }): Relation<T, G>;
+  }): Relation<M, G, M>;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
    */
   _applyEagerJoinDependency<R>(
     options: { eagerLoading?: boolean; limitedIds?: unknown[] },
-    block: (relation: Relation<T, G>, joinDependency: JoinDependency) => R,
+    block: (relation: Relation<M, G, M>, joinDependency: JoinDependency) => R,
   ): R;
   /**
    * @internal
@@ -1270,8 +1271,8 @@ export class Relation<T extends Base, G extends boolean = false> {
       eagerLoading = this.groupValues.length === 0,
       limitedIds,
     }: { eagerLoading?: boolean; limitedIds?: unknown[] } = {},
-    block?: (relation: Relation<T, G>, joinDependency: JoinDependency) => R,
-  ): R | Relation<T, G> {
+    block?: (relation: Relation<M, G, M>, joinDependency: JoinDependency) => R,
+  ): R | Relation<M, G, M> {
     const jd = QueryMethods.constructJoinDependency.call(
       this,
       [...new Set([...this.eagerLoadValues, ...this.includesValues])],
@@ -1342,7 +1343,7 @@ export class Relation<T extends Base, G extends boolean = false> {
     jd: JoinDependency,
     basePk: string | string[],
     distinctSelectSql?: string,
-  ): Relation<T, G> {
+  ): Relation<M, G, M> {
     const relation = this.except("includes", "eagerLoad", "preload");
     QueryMethods.joinsBang.call(relation, jd);
     const values =
@@ -1428,20 +1429,20 @@ export class Relation<T extends Base, G extends boolean = false> {
     }
   }
 
-  new(attrs: Record<string, unknown>[], block?: (r: T) => void): T[];
-  new(attrs?: Record<string, unknown> | PermittedAttributes, block?: (r: T) => void): T;
+  new(attrs: Record<string, unknown>[], block?: (r: M) => void): M[];
+  new(attrs?: Record<string, unknown> | PermittedAttributes, block?: (r: M) => void): M;
   new(
     attrs: Record<string, unknown> | PermittedAttributes | Record<string, unknown>[] = {},
-    block?: (r: T) => void,
-  ): T | T[] {
+    block?: (r: M) => void,
+  ): M | M[] {
     if (Array.isArray(attrs)) return this.build(attrs, block);
     return this.build(attrs, block);
   }
 
   update(attributes: Record<string, unknown>): Promise<T[]>;
   update(id: ":all", attributes: Record<string, unknown>): Promise<T[]>;
-  update(id: unknown, attributes: Record<string, unknown>): Promise<T>;
-  async update(id?: unknown, attributes?: Record<string, unknown>): Promise<T | T[]> {
+  update(id: unknown, attributes: Record<string, unknown>): Promise<M>;
+  async update(id?: unknown, attributes?: Record<string, unknown>): Promise<M | T[]> {
     if (arguments.length === 0) {
       throw new ArgumentError("wrong number of arguments (given 0, expected 1..2)");
     }
@@ -1459,8 +1460,8 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   updateBang(attributes: Record<string, unknown>): Promise<T[]>;
   updateBang(id: ":all", attributes: Record<string, unknown>): Promise<T[]>;
-  updateBang(id: unknown, attributes: Record<string, unknown>): Promise<T>;
-  async updateBang(id?: unknown, attributes?: Record<string, unknown>): Promise<T | T[]> {
+  updateBang(id: unknown, attributes: Record<string, unknown>): Promise<M>;
+  async updateBang(id?: unknown, attributes?: Record<string, unknown>): Promise<M | T[]> {
     if (arguments.length === 0) {
       throw new ArgumentError("wrong number of arguments (given 0, expected 1..2)");
     }
@@ -1591,11 +1592,11 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this._table;
   }
 
-  get model(): typeof Base & (new (attributes?: any, block?: any) => T) {
+  get model(): typeof Base & (new (attributes?: any, block?: any) => M) {
     return this._model;
   }
 
-  get klass(): typeof Base & (new (attributes?: any, block?: any) => T) {
+  get klass(): typeof Base & (new (attributes?: any, block?: any) => M) {
     return this._model;
   }
 
@@ -1800,21 +1801,21 @@ export class Relation<T extends Base, G extends boolean = false> {
     return this.cacheKey();
   }
 
-  initializeCopy(other: Relation<T, G>): this {
+  initializeCopy(other: Relation<M, boolean, M>): this {
     this._values = { ...this._values };
     this.reset();
     this._fromLimitedIds = other._fromLimitedIds;
     return this;
   }
 
-  clone(): Relation<T, G> {
+  clone(): Relation<T, G, M> {
     return rbObjClone(this);
   }
 
   _execScope(...args: unknown[]): unknown {
     this._delegateToModel = true;
     const registry = this.model.scopeRegistry();
-    const body = args.pop() as (this: Relation<T, G>, ...rest: unknown[]) => unknown;
+    const body = args.pop() as (this: Relation<T, G, M>, ...rest: unknown[]) => unknown;
     try {
       return this._scoping(null, registry, false, () => body.call(this, ...args) || this);
     } finally {
@@ -1837,11 +1838,11 @@ export class Relation<T extends Base, G extends boolean = false> {
   }
 
   private currentScopeRestoringBlock<R extends void | Promise<void> = void>(
-    block?: (record: T) => R,
-  ): (record: T) => R | undefined {
+    block?: (record: M) => R,
+  ): (record: M) => R | undefined {
     const modelClass = this.model;
     const currentScope = modelClass.currentScope(true);
-    return (record: T): R | undefined => {
+    return (record: M): R | undefined => {
       modelClass.setCurrentScope(currentScope ?? null);
       if (block) return block(record);
     };
@@ -1849,22 +1850,22 @@ export class Relation<T extends Base, G extends boolean = false> {
 
   protected _new(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void,
-  ): T {
+    block?: (record: M) => void,
+  ): M {
     return new this.model(attributes, block);
   }
 
   protected _create(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (record: M) => void | Promise<void>,
+  ): Promise<M> {
     return this.model.create(attributes, block);
   }
 
   protected _createBang(
     attributes: Record<string, unknown> | PermittedAttributes,
-    block?: (record: T) => void | Promise<void>,
-  ): Promise<T> {
+    block?: (record: M) => void | Promise<void>,
+  ): Promise<M> {
     return this.model.createBang(attributes, block);
   }
 
@@ -1934,7 +1935,11 @@ Relation.QueryAttribute = QueryAttribute;
 export interface RelationScopes<T extends Base> {}
 /* eslint-enable @typescript-eslint/no-empty-object-type */
 
-export interface Relation<T extends Base, G extends boolean = false> extends RelationScopes<T> {
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+> extends RelationScopes<T> {
   isNullRelation(): boolean;
   then<TResult1 = T[], TResult2 = never>(
     onfulfilled?: ((value: T[]) => TResult1 | PromiseLike<TResult1>) | null,
@@ -1950,7 +1955,7 @@ export interface Relation<T extends Base, G extends boolean = false> extends Rel
   _take?: T | null;
 }
 
-export interface Relation<T extends Base, G extends boolean = false> {
+export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
   includesValues: AssociationSpec[];
   eagerLoadValues: AssociationSpec[];
   preloadValues: AssociationSpec[];
@@ -2000,6 +2005,9 @@ type QueryMethodsChainKeys = {
 >];
 
 type QueryMethodsDeclaredKeys =
+  | "includes"
+  | "preload"
+  | "eagerLoad"
   | "group"
   | "regroup"
   | "unscope"
@@ -2018,14 +2026,23 @@ type QueryMethodsChain<Self> = {
     : never;
 };
 
-export interface Relation<T extends Base, G extends boolean = false>
+export interface Relation<T extends M, G extends boolean = false, M extends Base = T>
   extends
     Omit<Included<typeof QueryMethods>, QueryMethodsChainKeys | QueryMethodsDeclaredKeys>,
-    QueryMethodsChain<Relation<T, G>>,
+    QueryMethodsChain<Relation<T, G, M>>,
     Included<typeof Explain>,
     Included<SignedIdRelationMethods<T>>,
     Included<TokenForRelationMethods<T>>,
     CalculationMethods<G> {
+  includes<const A extends readonly AssociationSpec[]>(
+    ...args: A
+  ): Relation<PreloadedBy<T, A>, G, M>;
+  preload<const A extends readonly AssociationSpec[]>(
+    ...args: A
+  ): Relation<PreloadedBy<T, A>, G, M>;
+  eagerLoad<const A extends readonly AssociationSpec[]>(
+    ...args: A
+  ): Relation<PreloadedBy<T, A>, G, M>;
   pluck<K extends PluckColumn<T>>(column: K): Promise<T[K][]>;
   pluck<K extends [PluckColumn<T>, PluckColumn<T>, ...PluckColumn<T>[]]>(
     ...columns: K
@@ -2075,48 +2092,53 @@ export interface Relation<T extends Base, G extends boolean = false>
   ): never;
   unscope<A extends UnscopeArg[]>(
     ...args: A
-  ): Relation<T, UnscopeArg extends A[number] ? boolean : ":group" extends A[number] ? false : G>;
-  lock(locks?: string | Nodes.SqlLiteral | boolean | null): Relation<T, G>;
+  ): Relation<
+    UnscopeArg extends A[number]
+      ? M
+      : [Extract<A[number], ":includes" | ":eagerLoad" | ":preload">] extends [never]
+        ? T
+        : M,
+    UnscopeArg extends A[number] ? boolean : ":group" extends A[number] ? false : G,
+    M
+  >;
+  lock(locks?: string | Nodes.SqlLiteral | boolean | null): Relation<T, G, M>;
   maximum<K extends keyof T & string>(
     columnName: K,
   ): Promise<G extends true ? Map<unknown, T[K]> : T[K] | null>;
   maximum(columnName: string | ArelNode): Promise<unknown>;
-  none(): Relation<T, G>;
-  readonly(value?: boolean): Relation<T, G>;
-  strictLoading(value?: boolean): Relation<T, G>;
-  createWith(value: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G>;
-  from(value: string | Relation<any, boolean> | ArelNode, subqueryName?: string): Relation<T, G>;
-  extending<M extends Record<string, (...args: never[]) => unknown>>(mod: M): Relation<T, G> & M;
-  extending<M extends Record<string, (...args: never[]) => unknown>>(
-    mod: M | undefined,
-  ): Relation<T, G> & Partial<M>;
-  extending(...modules: object[]): Relation<T, G>;
-  extending(block: (mod: Record<string, unknown>) => void): Relation<T, G>;
-  extending(): Relation<T, G>;
-  optimizerHints(...args: string[]): Relation<T, G>;
-  annotate(...args: string[]): Relation<T, G>;
-  includes(...args: AssociationSpec[]): Relation<T, G>;
-  all(): Relation<T, G>;
-  eagerLoad(...args: AssociationSpec[]): Relation<T, G>;
-  preload(...args: AssociationSpec[]): Relation<T, G>;
+  none(): Relation<T, G, M>;
+  readonly(value?: boolean): Relation<T, G, M>;
+  strictLoading(value?: boolean): Relation<T, G, M>;
+  createWith(value: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M>;
+  from(value: string | Relation<any, boolean> | ArelNode, subqueryName?: string): Relation<T, G, M>;
+  extending<E extends Record<string, (...args: never[]) => unknown>>(mod: E): Relation<T, G, M> & E;
+  extending<E extends Record<string, (...args: never[]) => unknown>>(
+    mod: E | undefined,
+  ): Relation<T, G, M> & Partial<E>;
+  extending(...modules: object[]): Relation<T, G, M>;
+  extending(block: (mod: Record<string, unknown>) => void): Relation<T, G, M>;
+  extending(): Relation<T, G, M>;
+  optimizerHints(...args: string[]): Relation<T, G, M>;
+  annotate(...args: string[]): Relation<T, G, M>;
+  all(): Relation<T, G, M>;
   extractAssociated(association: string): Promise<Base[]>;
-  references(...tableNames: Array<string | Nodes.SqlLiteral>): Relation<T, G>;
+  references(...tableNames: Array<string | Nodes.SqlLiteral>): Relation<T, G, M>;
   with(
     ...args: Array<
       Record<string, Relation<any, boolean> | string | Array<Relation<any, boolean> | string>>
     >
-  ): Relation<T, G>;
+  ): Relation<T, G, M>;
   withRecursive(
     ...args: Array<
       Record<string, Relation<any, boolean> | string | Array<Relation<any, boolean> | string>>
     >
-  ): Relation<T, G>;
-  joins(...nodes: Nodes.Join[]): Relation<T, G>;
-  joins(specArray: JoinSpec[]): Relation<T, G>;
-  joins(hashSpec: Record<string, AssociationSpec | AssociationSpec[]>): Relation<T, G>;
-  joins(...args: Array<JoinSpec>): Relation<T, G>;
-  leftOuterJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G>;
-  leftJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G>;
+  ): Relation<T, G, M>;
+  joins(...nodes: Nodes.Join[]): Relation<T, G, M>;
+  joins(specArray: JoinSpec[]): Relation<T, G, M>;
+  joins(hashSpec: Record<string, AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
+  joins(...args: Array<JoinSpec>): Relation<T, G, M>;
+  leftOuterJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
+  leftJoins(...args: Array<AssociationSpec | AssociationSpec[]>): Relation<T, G, M>;
   arel(aliases?: AliasTracker): SelectManager;
   /** @internal */
   assertModifiableBang(): void;
@@ -2132,64 +2154,72 @@ export interface Relation<T extends Base, G extends boolean = false>
   /** @internal */
   arelColumnsFromHash(fields: Record<PropertyKey, unknown>): unknown[];
   select(fn: (record: T) => boolean): Promise<T[]>;
-  select(...fields: _qm.SelectArg[]): Relation<T, G>;
+  select(...fields: _qm.SelectArg[]): Relation<T, G, M>;
   reselect(
     ...args: (string | ArelNode | Record<string, unknown> | readonly (string | ArelNode)[])[]
-  ): Relation<T, G>;
-  group(...args: (string | ArelNode)[]): Relation<T, true>;
-  regroup(...args: string[]): Relation<T, true>;
-  order(...args: OrderArg[]): Relation<T, G>;
-  inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G>;
-  reorder(...args: OrderArg[]): Relation<T, G>;
-  where(): WhereChain<Relation<T, G>>;
-  where(args: undefined): WhereChain<Relation<T, G>>;
-  where(args: Record<string, unknown> | null): Relation<T, G>;
-  where(args: Map<unknown, unknown>): Relation<T, G>;
-  where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G>;
-  where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G>;
-  where(args: unknown[]): Relation<T, G>;
-  rewhere(conditions: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G>;
-  invertWhere(): Relation<T, G>;
-  isStructurallyCompatible(other: Relation<T, boolean>): boolean;
-  and(other: Relation<T, boolean>): Relation<T, G>;
-  or(other: Relation<T, boolean>): Relation<T, G>;
-  excluding(...records: unknown[]): Relation<T, G>;
-  without(...records: unknown[]): Relation<T, G>;
-  having(condition: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G>;
-  having(condition: Record<string, unknown>): Relation<T, G>;
-  having(condition: Nodes.Node): Relation<T, G>;
+  ): Relation<T, G, M>;
+  group(...args: (string | ArelNode)[]): Relation<T, true, M>;
+  regroup(...args: string[]): Relation<T, true, M>;
+  order(...args: OrderArg[]): Relation<T, G, M>;
+  inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G, M>;
+  reorder(...args: OrderArg[]): Relation<T, G, M>;
+  where(): WhereChain<Relation<T, G, M>>;
+  where(args: undefined): WhereChain<Relation<T, G, M>>;
+  where(args: Record<string, unknown> | null): Relation<T, G, M>;
+  where(args: Map<unknown, unknown>): Relation<T, G, M>;
+  where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
+  where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;
+  where(args: unknown[]): Relation<T, G, M>;
+  rewhere(conditions: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M>;
+  invertWhere(): Relation<T, G, M>;
+  isStructurallyCompatible(other: Relation<M, boolean, M>): boolean;
+  and(other: Relation<M, boolean, M>): Relation<T, G, M>;
+  or(other: Relation<M, boolean, M>): Relation<T, G, M>;
+  excluding(...records: unknown[]): Relation<T, G, M>;
+  without(...records: unknown[]): Relation<T, G, M>;
+  having(condition: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
+  having(condition: Record<string, unknown>): Relation<T, G, M>;
+  having(condition: Nodes.Node): Relation<T, G, M>;
   having(
     condition: string | Record<string, unknown> | Nodes.Node | Nodes.SqlLiteral,
     ...binds: unknown[]
-  ): Relation<T, G>;
-  limit(value: number | string | null): Relation<T, G>;
-  offset(value: number | string | null): Relation<T, G>;
-  distinct(value?: boolean): Relation<T, G>;
-  reverseOrder(): Relation<T, G>;
-  spawn(): Relation<T, G>;
+  ): Relation<T, G, M>;
+  limit(value: number | string | null): Relation<T, G, M>;
+  offset(value: number | string | null): Relation<T, G, M>;
+  distinct(value?: boolean): Relation<T, G, M>;
+  reverseOrder(): Relation<T, G, M>;
+  spawn(): Relation<T, G, M>;
   merge<U extends Base, H extends boolean>(
     other: Relation<U, H>,
-  ): Relation<T, [G] extends [true] ? true : [H] extends [true] ? true : G | H>;
-  merge(other: Partial<Record<ValueMethod, unknown>>): Relation<T, G>;
-  mergeBang(other: any): Relation<T, G>;
+  ): Relation<T, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
+  merge(other: Partial<Record<ValueMethod, unknown>>): Relation<T, G, M>;
+  mergeBang(other: any): Relation<T, G, M>;
   except<A extends ExceptSkip[]>(
     ...skips: A
-  ): Relation<T, string extends A[number] ? boolean : "group" extends A[number] ? false : G>;
+  ): Relation<
+    string extends A[number]
+      ? M
+      : [Extract<A[number], "includes" | "eagerLoad" | "preload">] extends [never]
+        ? T
+        : M,
+    string extends A[number] ? boolean : "group" extends A[number] ? false : G,
+    M
+  >;
   only<A extends ExceptSkip[]>(
     ...onlies: A
-  ): Relation<T, string extends A[number] ? boolean : "group" extends A[number] ? G : false>;
+  ): Relation<M, string extends A[number] ? boolean : "group" extends A[number] ? G : false, M>;
   /** @internal */
-  relationWith(values: Record<string, unknown>): Relation<T, G>;
+  relationWith(values: Record<string, unknown>): Relation<T, G, M>;
   /** @internal */
-  constructRelationForExists(conditions: unknown): Relation<T, G>;
+  constructRelationForExists(conditions: unknown): Relation<T, G, M>;
   /** @internal */
   applyJoinDependency(options?: {
     eagerLoading?: boolean;
-  }): Omit<Relation<T, G>, "then"> | Promise<Omit<Relation<T, G>, "then">>;
+  }): Omit<Relation<T, G, M>, "then"> | Promise<Omit<Relation<T, G, M>, "then">>;
   /** @internal */
   applyJoinDependency<R>(
     options: { eagerLoading?: boolean },
-    block: (relation: Relation<T, G>, joinDependency: JoinDependency) => R | Promise<R>,
+    block: (relation: Relation<T, G, M>, joinDependency: JoinDependency) => R | Promise<R>,
   ): R | Promise<R>;
   /** @internal */
   usingLimitableReflections(reflections: Array<{ isCollection(): boolean }>): boolean;
@@ -2214,7 +2244,7 @@ export interface Relation<T extends Base, G extends boolean = false>
   /** @internal */
   findLast(limit?: number): Promise<T | T[] | null>;
   /** @internal */
-  orderedRelation(): Relation<T, G>;
+  orderedRelation(): Relation<T, G, M>;
   /** @internal */
   _orderColumns(): string[];
   findEach(opts: FindEachOptions, block: (record: T) => void | Promise<void>): Promise<null>;
@@ -2223,19 +2253,19 @@ export interface Relation<T extends Base, G extends boolean = false>
   findInBatches(opts?: FindEachOptions): AsyncGenerator<T[]> & { size(): Promise<number> };
   inBatches(
     opts: InBatchesOptions,
-    block: (relation: LoadedRelation<Relation<T, G>>) => void | Promise<void>,
+    block: (relation: LoadedRelation<Relation<T, G, M>>) => void | Promise<void>,
   ): Promise<null>;
-  inBatches(opts?: InBatchesOptions): BatchEnumerator<LoadedRelation<Relation<T, G>>>;
+  inBatches(opts?: InBatchesOptions): BatchEnumerator<LoadedRelation<Relation<T, G, M>>>;
 }
 
-export interface Relation<T extends Base, G extends boolean = false> {
+export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
   [Symbol.iterator](): IterableIterator<T>;
   map<R>(block: (record: T) => R): R[] | Promise<R[]>;
   findAll(block: (record: T) => unknown): T[] | Promise<T[]>;
   drop(n: number): T[] | Promise<T[]>;
 }
 
-export interface Relation<T extends Base, G extends boolean = false> {
+export interface Relation<T extends M, G extends boolean = false, M extends Base = T> {
   length(): Promise<number>;
   each(fn: (record: T, index: number) => unknown): Promise<T[]>;
   join(separator?: string): Promise<string>;
@@ -2248,12 +2278,12 @@ export interface Relation<T extends Base, G extends boolean = false> {
   isIntersect(other: T[]): Promise<boolean>;
   reverse(): Promise<T[]>;
   compact(): Promise<T[]>;
-  index(valueOrFn: T | ((record: T) => unknown)): Promise<number | null>;
-  rindex(valueOrFn: T | ((record: T) => unknown)): Promise<number | null>;
+  index(valueOrFn: M | ((record: T) => unknown)): Promise<number | null>;
+  rindex(valueOrFn: M | ((record: T) => unknown)): Promise<number | null>;
   sample(n?: number): Promise<T | T[] | null>;
   rotate(count?: number): Promise<T[]>;
   shuffle(): Promise<T[]>;
-  split(valueOrFn: T | ((record: T) => boolean)): Promise<T[][]>;
+  split(valueOrFn: M | ((record: T) => boolean)): Promise<T[][]>;
   inGroups(number: number, fillWith?: T | null | false): Promise<(T | null | false)[][]>;
   inGroupsOf(number: number, fillWith?: T | null | false): Promise<(T | null | false)[][]>;
   toSentence(options?: ToSentenceOptions): Promise<string>;
@@ -2274,7 +2304,7 @@ export interface Relation<T extends Base, G extends boolean = false> {
     options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
   ): Promise<R | undefined>;
   sanitizeSqlLike(value: string, escapeChar?: string): string;
-  unscoped(): Relation<T>;
+  unscoped(): Relation<M>;
 }
 
 const arrayMethod = (name: string) => {

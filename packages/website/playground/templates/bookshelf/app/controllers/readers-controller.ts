@@ -16,14 +16,14 @@ export class ReadersController extends ApplicationController {
 
   async show(): Promise<void> {
     this.reader = await Reader.find(this.params.expect("id"));
-    this.shelvings = (await this.reader.shelvings
+    this.shelvings = await this.reader.shelvings
       .includes("book")
       .order({ updated_at: "desc" })
-      .toArray()) as Preloaded<Shelving, "book">[];
-    this.reviews = (await this.reader.reviews
+      .toArray();
+    this.reviews = await this.reader.reviews
       .includes("book")
       .order({ created_at: "desc" })
-      .toArray()) as Preloaded<Review, "book">[];
+      .toArray();
   }
 
   async new(): Promise<void> {

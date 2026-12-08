@@ -14,9 +14,6 @@ export class GenresController extends ApplicationController {
 
   async show(): Promise<void> {
     this.genre = await Genre.find(this.params.expect("id"));
-    this.books = (await this.genre.books.includes("author").order("title").toArray()) as Preloaded<
-      Book,
-      "author"
-    >[];
+    this.books = await this.genre.books.includes("author").order("title").toArray();
   }
 }
