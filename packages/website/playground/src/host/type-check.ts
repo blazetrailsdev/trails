@@ -89,12 +89,31 @@ const IMPORT_META = "/lib/import-meta.d.ts";
 const IMPORT_META_TEXT =
   "interface ImportMeta { readonly dirname: string; readonly filename: string }";
 
+const ROUTES = "/lib/routes.d.ts";
+let routesText = routesAugmentation([]);
+
+/**
+ * trails-tsc's `emitRoutesAugmentation`: the booted app's
+ * `routes.named_routes.helper_names`, typed on every controller.
+ */
+function routesAugmentation(helperNames: readonly string[]): string {
+  const members = helperNames.map((name) => `${name}(...args: unknown[]): string;`).join(" ");
+  return `export {};
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    interface Base { ${members} }
+    interface API { ${members} }
+  }
+}`;
+}
+
 let service: ts.LanguageService | null = null;
 let declarations: Record<string, string> = {};
 let app: Record<string, string> = {};
 const versions = new Map<string, number>();
 
 function read(path: string): string | undefined {
+  if (path === ROUTES) return routesText;
   return path === IMPORT_META ? IMPORT_META_TEXT : (app[path] ?? declarations[path]);
 }
 
@@ -102,7 +121,7 @@ function languageService(): ts.LanguageService {
   service ??= ts.createLanguageService(
     {
       getCompilationSettings: () => config.options,
-      getScriptFileNames: () => [...config.fileNames, ...views.keys(), IMPORT_META],
+      getScriptFileNames: () => [...config.fileNames, ...views.keys(), IMPORT_META, ROUTES],
       getScriptVersion: (path) => String(versions.get(path) ?? 0),
       getScriptSnapshot: (path) => {
         const text = read(path);
@@ -235,8 +254,14 @@ function virtualize(files: Record<string, string>): Record<string, string> {
 export async function typeProblems(
   declarationFiles: Record<string, string>,
   files: Record<string, string>,
+  helperNames: readonly string[] = [],
 ): Promise<TypeProblem[]> {
   modelTypes ??= await virtualizer;
+  const routes = routesAugmentation(helperNames);
+  if (routes !== routesText) {
+    routesText = routes;
+    versions.set(ROUTES, (versions.get(ROUTES) ?? 0) + 1);
+  }
   declarations = declarationFiles;
   const next = virtualize(files);
   for (const [path, text] of Object.entries(next)) {

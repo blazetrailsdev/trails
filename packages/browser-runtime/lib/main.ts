@@ -601,7 +601,8 @@ try {
   }
   app = trailties.Trails.application;
   status("Running");
-  post({ type: "booted" });
+  await app.reloadRoutesUnlessLoaded();
+  post({ type: "booted", helperNames: app.routes().namedRoutes.helperNames() });
 } catch (e) {
   bootError = e;
   console.error("Boot failed:", e);
