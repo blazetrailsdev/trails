@@ -37,7 +37,14 @@ describe("PageRefreshesTest", () => {
     await page.goto(t.editPostUrl(await fx.posts("empty"), { refresh: true }));
 
     await findEditor(page).send("Hello");
+    const refreshed = page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          document.addEventListener("turbo:render", () => resolve(), { once: true }),
+        ),
+    );
     await page.getByRole("button", { name: "Update Post" }).click();
+    await refreshed;
 
     await waitForEditor(page);
 
