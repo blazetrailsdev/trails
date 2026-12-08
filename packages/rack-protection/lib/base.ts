@@ -96,8 +96,8 @@ export class Base {
   debug(env: RackEnv, message: string): unknown {
     if (this.options.logging == null || this.options.logging === false) return null;
 
-    const l = (this.options.logger ??
-      env["rack.logger"] ??
+    const l = (this.options.logger ||
+      env["rack.logger"] ||
       new Logger(env["rack.errors"] as never)) as Logger;
     return l.debug(message);
   }
@@ -105,8 +105,8 @@ export class Base {
   warn(env: RackEnv, message: string): unknown {
     if (this.options.logging == null || this.options.logging === false) return null;
 
-    const l = (this.options.logger ??
-      env["rack.logger"] ??
+    const l = (this.options.logger ||
+      env["rack.logger"] ||
       new Logger(env["rack.errors"] as never)) as Logger;
     return l.warn(message);
   }

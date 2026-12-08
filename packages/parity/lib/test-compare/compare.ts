@@ -277,8 +277,6 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
   }
 
   if (pkg === "rack-protection") {
-    // Specs sit under `spec/lib/rack/protection/`, repeating the gem's lib
-    // root; drop it so `lib/rack/protection/base_spec.rb` lands on `base.test.ts`.
     const rest = rubyFile.replace(/^lib\/rack\/protection\//, "");
     const dir = path.dirname(rest).replace(/_/g, "-");
     const tsFile =

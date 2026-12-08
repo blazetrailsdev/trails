@@ -126,7 +126,6 @@ describe("File", () => {
   });
 
   it("unlink is delete", () => {
-    // vendor/ruby/v3.3.11/file.c:7407.
     const path = join(fixture(), "u.txt");
     File.write(path, "x");
     expect(File.unlink(path)).toBe(1);

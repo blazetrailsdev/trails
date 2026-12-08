@@ -228,7 +228,6 @@ describe("compareCallArgs gem manifest", () => {
 });
 
 describe("compareCallArgs constant-shaped send", () => {
-  // rack-protection escaped_params.rb:101 `get_was = handle(request.GET)`.
   it("reads a send of an all-caps method as the property read the port writes", () => {
     expect(
       compareCallArgs(site("handle", ["call:GET"]), site("handle", ["const:GET"])).verdict,

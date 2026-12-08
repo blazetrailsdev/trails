@@ -1,7 +1,7 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbProcCall, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 
 import { Base } from "./base.js";
 
@@ -16,7 +16,9 @@ export class FrameOptions extends Base {
   frameOptions(): string {
     return (this._frameOptions ||= (() => {
       let frameOptions = this.options.frameOptions;
-      if (isSymbol(frameOptions)) frameOptions = symbolToS(this.options.frameOptions).toUpperCase();
+      if (typeof frameOptions !== "string" || isSymbol(frameOptions)) {
+        frameOptions = toS(this.options.frameOptions).toUpperCase();
+      }
       return frameOptions as string;
     })());
   }
