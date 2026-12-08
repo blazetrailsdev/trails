@@ -16,7 +16,9 @@
     "../../parity.config.ts",
     "../../parity/*.ts",
     "../*/parity/*.ts",
-    "../*/parity.config.ts"
+    "../*/parity.config.ts",
+    "../../examples/*/parity.config.ts",
+    "../../examples/*/packages/*/parity.config.ts"
   ],
   "references": [
     { "path": "../activesupport" },

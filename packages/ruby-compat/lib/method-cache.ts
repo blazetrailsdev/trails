@@ -399,6 +399,15 @@ export function _writeThroughIncluders(
     }
     if (mid.endsWith("=")) {
       const reader = mid.slice(0, -1);
+      if (
+        /^[a-zA-Z\d]/.test(reader) &&
+        typeof Object.getOwnPropertyDescriptor(
+          proto,
+          `set${reader[0].toUpperCase()}${reader.slice(1)}`,
+        )?.value === "function"
+      ) {
+        continue;
+      }
       const ownSet = Object.getOwnPropertyDescriptor(proto, reader)?.set;
       if (
         typeof ownSet === "function" &&

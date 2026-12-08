@@ -1,0 +1,11 @@
+<% const owner = await User.administrator().first(); %>
+<% if (owner != null) { %>
+  <div class="txt-align-center margin-block-double full-width">
+    <%= linkTo(`mailto:"${owner.name}" <${owner.email_address}>`, { class: "btn center", title: `Email ${owner.name}` }, null, () => { %>
+      <%= imageTag("lifebuoy.svg", { aria: { hidden: "true" } }) %>
+      <span><%= owner.email_address %></span>
+    <% }) %>
+
+    <div class="txt-align-center center margin-block txt-subtle">Campfire&trade; version <%= versionBadge() %></div>
+  </div>
+<% } %>

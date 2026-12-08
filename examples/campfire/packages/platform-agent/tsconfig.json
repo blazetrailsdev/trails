@@ -1,0 +1,14 @@
+{
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../../../../packages/ruby-compat" },
+    { "path": "../../../../packages/activesupport" },
+    { "path": "../../../../packages/useragent" }
+  ]
+}
