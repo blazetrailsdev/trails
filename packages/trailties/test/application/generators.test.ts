@@ -1,22 +1,34 @@
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  childProcessAdapterConfig,
-  registerChildProcessAdapter,
-} from "@blazetrails/ruby-compat/child-process-adapter";
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { stdout } from "@blazetrails/ruby-compat/process-adapter";
-import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { assertNoMatch, assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
-import { capture } from "@blazetrails/activesupport/testing/stream";
 import { Configuration } from "../../lib/application/configuration.js";
 import type { Generators } from "../../lib/configuration.js";
 import { Generators as TrailsGenerators } from "../../lib/generators.js";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
 import { Basic } from "@blazetrails/thor/shell/basic";
-import { Color } from "@blazetrails/thor/shell/color";
+import { DescendantsTracker } from "@blazetrails/activesupport";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { Isolation } from "@blazetrails/activesupport/testing/isolation";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { assertMatch } from "@blazetrails/activesupport/testing/assertions";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { ARGV } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+import { invoke as commandInvoke } from "../../lib/command.js";
+import { Base as GeneratorsBase } from "../../lib/generators/base.js";
+import { Trails } from "../../lib/trails.js";
+import type { Generation } from "../support/isolation/abstract-unit.js";
+import "../support/isolation/abstract-unit.js";
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+interface GeneratorsTestCase extends Generation {}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class GeneratorsTestCase extends TestCase {}
+include(GeneratorsTestCase, Isolation);
+registerSpecType(/^GeneratorsTest$/, GeneratorsTestCase);
 
 type ConfiguredGenerators = Generators & Record<string, unknown>;
 
@@ -28,7 +40,34 @@ function toHash(hash: Map<unknown, unknown>): Record<string, unknown> {
   return Object.fromEntries(hash);
 }
 
-describe("GeneratorsTest", () => {
+describe("GeneratorsTest", { timeout: 120_000 }, () => {
+  let t: GeneratorsTestCase;
+
+  beforeEach(async () => {
+    t = new GeneratorsTestCase("test");
+    await t.buildApp();
+  });
+
+  afterEach(() => t.teardownApp());
+
+  it("allow running plugin new generator inside Rails app directory", async () => {
+    await t.trails("plugin", "new", "vendor/plugins/bukkits");
+    expect(
+      File.isExist(
+        File.join(await t.appPath(), "vendor/plugins/bukkits/test/dummy/config/application.ts"),
+      ),
+    ).toBeTruthy();
+  });
+
+  it("allow generating plugin inside Rails app directory", async () => {
+    await t.trails("generate", "plugin", "vendor/plugins/bukkits");
+    expect(
+      File.isExist(
+        File.join(await t.appPath(), "vendor/plugins/bukkits/test/dummy/config/application.ts"),
+      ),
+    ).toBeTruthy();
+  });
+
   it("generators default values", () => {
     withBareConfig((c) => {
       expect(c.generators().colorizeLogging).toBe(true);
@@ -57,6 +96,34 @@ describe("GeneratorsTest", () => {
     });
   });
 
+  it("generators aliases, options, templates and fallbacks on initialization", async () => {
+    await t.addToConfig(`
+        const generators = this.config.generators() as unknown as Record<string, (...args: unknown[]) => void> & { fallbacks: Record<string, unknown>; templates: string[] };
+        generators.trails({ aliases: { testFramework: "-w" } });
+        generators.orm("data-mapper");
+        generators.testFramework("rspec");
+        generators.fallbacks.shoulda = "test-unit";
+        generators.templates.push("some/where");
+      `);
+
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
+
+    expect(TrailsGenerators.options().trails.testFramework).toBe("rspec");
+    expect(TrailsGenerators.aliases().trails.testFramework).toBe("-w");
+    expect(TrailsGenerators.fallbacks()).toEqual({ shoulda: "test-unit" });
+    expect(TrailsGenerators.templatesPath()).toEqual(["some/where"]);
+  });
+
+  it("generators no color on initialization", async () => {
+    await t.addToConfig("this.config.generators().colorizeLogging = false;");
+
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
+
+    expect(ThorBase.shell).toBe(Basic);
+  });
+
   it("generators with hashes for options and aliases", () => {
     withBareConfig((c) => {
       c.generators((g) => {
@@ -76,44 +143,6 @@ describe("GeneratorsTest", () => {
     });
   });
 
-  it("generators no color on initialization", () => {
-    const shell = ThorBase.shell;
-    ThorBase.shell = Color;
-    try {
-      withBareConfig((c) => {
-        c.generators().colorizeLogging = false;
-        TrailsGenerators.configureBang(c.generators());
-      });
-
-      expect(ThorBase.shell).toBe(Basic);
-    } finally {
-      ThorBase.shell = shell;
-    }
-  });
-
-  it("api only generators hide assets, helper, js and css namespaces and set api option", () => {
-    const hidden = [...TrailsGenerators.hiddenNamespaces()];
-    const options = { ...TrailsGenerators.options().trails };
-    try {
-      withBareConfig((c) => {
-        c.apiOnly = true;
-        TrailsGenerators.configureBang(c.generators());
-      });
-
-      expect(TrailsGenerators.hiddenNamespaces()).toContain("assets");
-      expect(TrailsGenerators.hiddenNamespaces()).toContain("helper");
-      expect(TrailsGenerators.hiddenNamespaces()).toContain("js");
-      expect(TrailsGenerators.hiddenNamespaces()).toContain("css");
-      expect(TrailsGenerators.options().trails.api).toBeTruthy();
-      expect(TrailsGenerators.options().trails.assets).toBe(false);
-      expect(TrailsGenerators.options().trails.helper).toBe(false);
-      expect(TrailsGenerators.options().trails.templateEngine).toBeNull();
-    } finally {
-      TrailsGenerators.hiddenNamespaces().splice(0, Infinity, ...hidden);
-      Object.assign(TrailsGenerators.options().trails, options);
-    }
-  });
-
   it("generators with string and hash for options should generate symbol keys", () => {
     withBareConfig((c) => {
       c.generators((g) => {
@@ -130,105 +159,156 @@ describe("GeneratorsTest", () => {
     });
   });
 
-  let appRoot: string;
-  let previousAdapter: string | null;
+  it("api only generators hide assets, helper, js and css namespaces and set api option", async () => {
+    await t.addToConfig("this.config.apiOnly = true;");
 
-  beforeEach(() => {
-    appRoot = File.join(Dir.tmpdir(), `trails-generators-${SecureRandom.hex(8)}`);
-    FileUtils.mkdirP(appRoot);
-    registerChildProcessAdapter("application-generators-test", {
-      spawnSync() {
-        return { status: 0, signal: null, stdout: "", stderr: "" };
-      },
-      async system(_cmd, _env, args) {
-        if (!args?.includes("--quiet")) stdout.write("3 files inspected, no offenses detected\n");
-        return { pid: 1, status: 0, signal: null };
-      },
-    });
-    previousAdapter = childProcessAdapterConfig.adapter;
-    childProcessAdapterConfig.adapter = "application-generators-test";
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
+
+    expect(TrailsGenerators.hiddenNamespaces()).toContain("assets");
+    expect(TrailsGenerators.hiddenNamespaces()).toContain("helper");
+    expect(TrailsGenerators.hiddenNamespaces()).toContain("js");
+    expect(TrailsGenerators.hiddenNamespaces()).toContain("css");
+    expect(TrailsGenerators.options().trails.api).toBeTruthy();
+    expect(TrailsGenerators.options().trails.assets).toBe(false);
+    expect(TrailsGenerators.options().trails.helper).toBe(false);
+    expect(TrailsGenerators.options().trails.templateEngine).toBeNull();
   });
 
-  afterEach(() => {
-    childProcessAdapterConfig.adapter = previousAdapter;
-    TrailsGenerators.afterGenerateCallbacks().length = 0;
-    FileUtils.rmRf(appRoot);
-  });
+  it("api only generators allow overriding generator options", async () => {
+    await t.addToConfig(`
+      (this.config.generators() as unknown as Record<string, unknown>).helper = true;
+      this.config.apiOnly = true;
+      (this.config.generators() as unknown as Record<string, unknown>).templateEngine = "my-template";
+    `);
 
-  function trails(...args: string[]): Promise<string> {
-    const [, namespace, ...rest] = args;
-    return capture(":stdout", () =>
-      TrailsGenerators.invoke(namespace, rest, {
-        destinationRoot: appRoot,
-        behavior: "invoke",
-      }),
-    );
-  }
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
 
-  it("api only generators allow overriding generator options", () => {
-    const hidden = [...TrailsGenerators.hiddenNamespaces()];
-    const options = { ...TrailsGenerators.options().trails };
-    try {
-      withBareConfig((c) => {
-        const g = c.generators() as ConfiguredGenerators;
-        g.helper = true;
-        c.apiOnly = true;
-        g.templateEngine = "my_template";
-        TrailsGenerators.configureBang(c.generators());
-      });
-
-      expect(TrailsGenerators.options().trails.api).toBeTruthy();
-      expect(TrailsGenerators.options().trails.helper).toBeTruthy();
-      expect(TrailsGenerators.options().trails.templateEngine).toBe("my_template");
-    } finally {
-      TrailsGenerators.hiddenNamespaces().splice(0, Infinity, ...hidden);
-      TrailsGenerators.options().trails = options;
-    }
+    expect(TrailsGenerators.options().trails.api).toBeTruthy();
+    expect(TrailsGenerators.options().trails.helper).toBeTruthy();
+    expect(TrailsGenerators.options().trails.templateEngine).toBe("my-template");
   });
 
   it("api only generator generate mailer views", async () => {
-    const hidden = [...TrailsGenerators.hiddenNamespaces()];
-    const options = { ...TrailsGenerators.options().trails };
-    const mailer = TrailsGenerators.options().mailer;
-    try {
-      withBareConfig((c) => {
-        c.apiOnly = true;
-        TrailsGenerators.configureBang(c.generators());
-      });
+    await t.addToConfig("this.config.apiOnly = true;");
 
-      await trails("generate", "mailer", "notifier", "foo");
-      expect(
-        File.isExist(File.join(appRoot, "app/views/notifier-mailer/foo.text.tse")),
-      ).toBeTruthy();
-      expect(
-        File.isExist(File.join(appRoot, "app/views/notifier-mailer/foo.html.tse")),
-      ).toBeTruthy();
-    } finally {
-      TrailsGenerators.hiddenNamespaces().splice(0, Infinity, ...hidden);
-      TrailsGenerators.options().trails = options;
-      if (mailer === undefined) delete TrailsGenerators.options().mailer;
-      else TrailsGenerators.options().mailer = mailer;
+    await t.trails("generate", "mailer", "notifier", "foo");
+    expect(
+      File.isExist(File.join(await t.appPath(), "app/views/notifier-mailer/foo.text.tse")),
+    ).toBeTruthy();
+    expect(
+      File.isExist(File.join(await t.appPath(), "app/views/notifier-mailer/foo.html.tse")),
+    ).toBeTruthy();
+  });
+
+  it("ARGV is populated", async () => {
+    await t.bootTrails();
+    await Trails.application!.loadGenerators();
+
+    class CheckArgvGenerator extends GeneratorsBase {
+      static {
+        this.methodAdded("checkExpected");
+      }
+
+      checkExpected(): void {
+        if (ARGV[0] !== "expected") throw new RuntimeError("ARGV.first is not expected");
+      }
     }
+    constSet(
+      constGet(Object, "Trails::Generators") as object,
+      "CheckArgvGenerator",
+      CheckArgvGenerator,
+    );
+    DescendantsTracker.registerSubclass(GeneratorsBase, CheckArgvGenerator);
+
+    await quietly(() => commandInvoke("generate", ["check-argv", "expected"]));
+  });
+
+  it("help does not show hidden namespaces and hidden commands", async () => {
+    let output = await t.trails("generate", "--help");
+    assertNoMatch("active-record:migration", output);
+    assertNoMatch("credentials", output);
+
+    output = await t.trails("destroy", "--help");
+    assertNoMatch("active-record:migration", output);
+  });
+
+  it("skip collision check", async () => {
+    await t.trails("generate", "model", "post", "title:string");
+
+    let output = await t.trails("generate", "model", "post", "title:string", "body:string");
+    assertMatch(/The name 'Post' is either already used in your application or reserved/, output);
+
+    output = await t.trails(
+      "generate",
+      "model",
+      "post",
+      "title:string",
+      "body:string",
+      "--skip-collision-check",
+    );
+    assertNoMatch(/The name 'Post' is either already used in your application or reserved/, output);
+  });
+
+  it("force", async () => {
+    await t.trails("generate", "model", "post", "title:string");
+
+    let output = await t.trails("generate", "model", "post", "title:string", "body:string");
+    assertMatch(/The name 'Post' is either already used in your application or reserved/, output);
+
+    output = await t.trails("generate", "model", "post", "title:string", "body:string", "--force");
+    assertNoMatch(/The name 'Post' is either already used in your application or reserved/, output);
+  });
+
+  // BLOCKED: test-unit-scaffold-generator-renders-through-template
+  it.skip("generators with after_generate callback", async () => {
+    const modelFile = File.join(await t.appPath(), "app/models/post.ts");
+    await t.addToConfig(`
+const { travelTo } = await import("@blazetrails/activesupport/testing/time-helpers");
+const { assertEqual } = await import("@blazetrails/activesupport/testing/assertions");
+const { File: GeneratedFile } = await import("@blazetrails/ruby-compat/file");
+Application.config.generators().afterGenerate((files) => {
+  const expected = [
+    "db/migrate/20000101000000_create_posts.ts",
+    "app/models/post.ts",
+    "test/models/post.test.ts",
+    "test/fixtures/posts.yml",
+    "app/controllers/posts-controller.ts",
+    "app/views/posts/index.html.tse",
+    "app/views/posts/edit.html.tse",
+    "app/views/posts/show.html.tse",
+    "app/views/posts/new.html.tse",
+    "app/views/posts/_form.html.tse",
+    "app/views/posts/_post.html.tse",
+    "test/controllers/posts-controller.test.ts",
+    "test/system/posts.test.ts",
+    "app/helpers/posts-helper.ts",
+  ];
+  assertEqual(expected, files);
+
+  GeneratedFile.open("${modelFile}", "a", (f) => f.write("// Add comment to model"));
+});
+travelTo.call({}, new Date(Date.UTC(2000, 0, 1)));
+`);
+
+    await t.trails("generate", "scaffold", "post", "title:string");
+
+    assertMatch(/\/\/ Add comment to model/, File.read(modelFile));
   });
 
   it("generators with apply_eslint_autocorrect_after_generate!", async () => {
-    withBareConfig((c) => {
-      c.generators().applyEslintAutocorrectAfterGenerateBang();
-      TrailsGenerators.configureBang(c.generators());
-    });
+    await t.addToConfig("this.config.generators().applyEslintAutocorrectAfterGenerateBang();");
 
-    const output = await trails("generate", "model", "post", "title:string", "body:string");
+    const output = await t.trails("generate", "model", "post", "title:string", "body:string");
     assertNoMatch(/3 files inspected, no offenses detected/, output);
   });
 
   it("generators with apply_eslint_autocorrect_after_generate! and pretend", async () => {
-    withBareConfig((c) => {
-      c.generators().applyEslintAutocorrectAfterGenerateBang();
-      TrailsGenerators.configureBang(c.generators());
-    });
+    await t.addToConfig("this.config.generators().applyEslintAutocorrectAfterGenerateBang();");
 
     await assertNothingRaised(() =>
-      trails("generate", "model", "post", "title:string", "body:string", "--pretend"),
+      t.trails("generate", "model", "post", "title:string", "body:string", "--pretend"),
     );
   });
 });
