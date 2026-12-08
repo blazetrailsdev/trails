@@ -696,6 +696,7 @@ const otherSetupFiles = [
   "./packages/actionview/test/support/setup-compile-template.ts",
   "./packages/ruby-compat/test-setup/class-paths.ts",
   "./packages/nokogiri/test/support/setup-extension.ts",
+  "./packages/tzinfo/test/support/setup-data.ts",
   "./packages/mail/test/support/setup-unicode-tables.ts",
 ];
 
@@ -831,6 +832,7 @@ export default defineConfig({
               : []),
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
             // Opt-in DDL timing profiler, gated on DDL_PROFILE=1 (dormant/no-op when off).
             ...(process.env.DDL_PROFILE === "1"
               ? ["./packages/activerecord/test/support/test-setup-ddl-profile.ts"]
@@ -862,6 +864,7 @@ export default defineConfig({
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/vitest-matchers/lib/setup.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
           ],
         },
       },
@@ -913,6 +916,7 @@ export default defineConfig({
             "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
             "packages/et-orbi/**",
+            "packages/tzinfo/**",
             "packages/raabro/**",
             "packages/zeitwerk/**",
             "packages/vite-assets/**",
@@ -1025,6 +1029,19 @@ export default defineConfig({
       {
         resolve: otherResolve,
         test: {
+          name: "tzinfo",
+          globals: true,
+          include: ["packages/tzinfo/test/**/*.test.ts"],
+          exclude: SHARED_EXCLUDE,
+          setupFiles: [
+            ...otherSetupFiles.filter((file) => !file.startsWith("./packages/tzinfo/")),
+            "./packages/tzinfo/test/support/setup-ruby-format2.ts",
+          ],
+        },
+      },
+      {
+        resolve: otherResolve,
+        test: {
           name: "et-orbi",
           globals: true,
           include: ["packages/et-orbi/test/**/*.test.ts"],
@@ -1034,6 +1051,7 @@ export default defineConfig({
             "./packages/vitest-matchers/lib/setup.ts",
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
           ],
         },
       },
@@ -1047,6 +1065,7 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
           ],
         },
       },
@@ -1060,6 +1079,7 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
             "./packages/vitest-matchers/lib/setup.ts",
           ],
         },
@@ -1074,6 +1094,7 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
             "./packages/vitest-matchers/lib/setup.ts",
           ],
         },
@@ -1088,6 +1109,7 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
             "./packages/vitest-matchers/lib/setup.ts",
           ],
         },
@@ -1102,6 +1124,7 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
           ],
         },
       },
@@ -1116,6 +1139,7 @@ export default defineConfig({
             "./packages/vitest-matchers/lib/setup.ts",
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+            "./packages/tzinfo/test/support/setup-data.ts",
           ],
         },
       },
