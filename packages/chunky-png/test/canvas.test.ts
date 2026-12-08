@@ -237,4 +237,10 @@ describe("ChunkyPNG::Canvas", () => {
       expect(subject.replaceCanvasBang(2, 2, [1, 2, 3, 4])).toBe(subject);
     });
   });
+
+  describe("#inspect", () => {
+    it("should give a string description of the canvas", () => {
+      expect(subject.inspect()).toEqual("<ChunkyPNG::Canvas 1x1 [\n\t[#ffffffff]\n]>");
+    });
+  });
 });
