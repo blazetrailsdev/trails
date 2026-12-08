@@ -12,11 +12,11 @@ export class Tire extends Base {
     this.belongsTo("car", { counterCache: "custom_tires_count" });
   }
 
-  static customFind(id: any) {
+  static customFind(id: number) {
     return this.find(id);
   }
 
-  static customFindBy(args: any) {
+  static customFindBy(args: Record<string, unknown>) {
     return this.findBy(args);
   }
 }

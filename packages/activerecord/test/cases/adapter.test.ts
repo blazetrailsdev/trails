@@ -782,7 +782,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     async () => {
       await remoteDisconnect(connection);
 
-      connection.cleanBang();
+      await connection.cleanBang();
 
       (connection as unknown as { _lastActivity: number })._lastActivity =
         Process.clockGettime(Process.CLOCK_MONOTONIC) - 5 * 60;
@@ -800,7 +800,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     async () => {
       await remoteDisconnect(connection);
 
-      connection.cleanBang();
+      await connection.cleanBang();
 
       expect(await activePredicate(connection)).toBeFalsy();
 
@@ -815,7 +815,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     async () => {
       await remoteDisconnect(connection);
 
-      connection.cleanBang();
+      await connection.cleanBang();
 
       (connection as unknown as { _lastActivity: number })._lastActivity =
         Process.clockGettime(Process.CLOCK_MONOTONIC) - 5 * 60;
