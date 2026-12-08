@@ -6,7 +6,7 @@ import { regexpEscape } from "@blazetrails/ruby-compat";
 type Simple = ReturnType<typeof Nokogiri.HTML5.fragment>;
 type Scope = Page | Locator | Simple;
 
-export const DEFAULT_MAX_WAIT_TIME = 10;
+export const DEFAULT_MAX_WAIT_TIME = 2;
 
 export interface SelectorOptions {
   text?: string;
@@ -35,7 +35,7 @@ export async function assertSelector(
   options: SelectorOptions = {},
 ): Promise<void> {
   const { wait = DEFAULT_MAX_WAIT_TIME } = options;
-  const timeout = "css" in scope ? 0 : Math.max(wait, DEFAULT_MAX_WAIT_TIME) * 1000;
+  const timeout = "css" in scope ? 0 : wait * 1000;
   if (options.count == null) {
     await expect.poll(() => count(scope, selector, options), { timeout }).toBeGreaterThan(0);
   } else {
@@ -49,7 +49,7 @@ export async function assertNoSelector(
   options: SelectorOptions = {},
 ): Promise<void> {
   const { wait = DEFAULT_MAX_WAIT_TIME } = options;
-  const timeout = "css" in scope ? 0 : Math.max(wait, DEFAULT_MAX_WAIT_TIME) * 1000;
+  const timeout = "css" in scope ? 0 : wait * 1000;
   await expect.poll(() => count(scope, selector, options), { timeout }).toBe(0);
 }
 

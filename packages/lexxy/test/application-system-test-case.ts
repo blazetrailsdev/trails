@@ -1,6 +1,6 @@
 import { File } from "@blazetrails/ruby-compat";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
-import type { Callbacks } from "@blazetrails/activesupport";
+import { getEnv, type Callbacks } from "@blazetrails/activesupport";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 import { vite } from "../../actionpack/lib/action-dispatch/system-testing/server.js";
 import "../../activerecord/test/support/test-setup-worker-db.js";
@@ -19,6 +19,11 @@ import "./dummy/app/controllers/authenticated-direct-uploads-controller.js";
 
 vite.config.root = File.expandPath("dummy", import.meta.dirname);
 vite.config.server.cors = false;
+vite.config.cacheDir = File.expandPath(
+  `../node_modules/.vite/system-${getEnv("VITEST_POOL_ID") ?? "1"}`,
+  import.meta.dirname,
+);
+vite.config.optimizeDeps = { entries: ["app/javascript/*.js"] };
 await SystemTestCase.startApplication(
   await import("vitest"),
   await import("vite"),
