@@ -239,6 +239,17 @@ export default defineConfig(
     languageOptions: { sourceType: "commonjs", globals: { module: "writable" } },
   },
   {
+    files: ["packages/lexxy/test/dummy/app/javascript/**/*.js"],
+    languageOptions: {
+      globals: {
+        document: "readonly",
+        window: "readonly",
+        URL: "readonly",
+        URLSearchParams: "readonly",
+      },
+    },
+  },
+  {
     files: ["examples/chatter/app/javascript/**/*.js"],
     languageOptions: {
       globals: { document: "readonly", window: "readonly", MutationObserver: "readonly" },
