@@ -1125,6 +1125,7 @@ jobs:
           packages/rqrcode
           packages/jbuilder
           packages/responders
+          packages/devise
           packages/useragent
           packages/image-processing
           packages/listen
@@ -1440,6 +1441,7 @@ jobs:
           packages/rqrcode
           packages/jbuilder
           packages/responders
+          packages/devise
           packages/useragent
           packages/image-processing
           packages/listen

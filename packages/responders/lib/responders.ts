@@ -2,12 +2,15 @@ import "@blazetrails/actionpack";
 import {
   Autoload,
   I18n,
+  onLoad,
   OrderedOptions,
   TopLevel,
   type Extended,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
+import { include } from "@blazetrails/ruby-compat/include";
+import { RespondWith } from "./action-controller/respond-with.js";
 import { en } from "./responders/locales/en.js";
 import { Responders } from "./namespaces.js";
 
@@ -41,8 +44,8 @@ export class Trailtie extends BaseTrailtie {
     this.config.set("responders", new OrderedOptions());
     this.config.responders.flashKeys = ["notice", "alert"];
     this.config.responders.namespaceLookup = false;
-    this.config.responders.errorStatus = "ok";
-    this.config.responders.redirectStatus = "found";
+    this.config.responders.errorStatus = ":ok";
+    this.config.responders.redirectStatus = ":found";
 
     const enPath = File.expandPath(
       "responders/locales/en.js",
@@ -54,6 +57,10 @@ export class Trailtie extends BaseTrailtie {
 }
 
 Responders.Trailtie = Trailtie;
+
+onLoad("action_controller", function (this: object) {
+  include(this, RespondWith);
+});
 
 export { Responders };
 

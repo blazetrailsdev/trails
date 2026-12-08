@@ -46,6 +46,7 @@ import {
   rbModAttrWriter,
   rbModDefineMethod,
   rbModMethodDefined,
+  rbModUndefMethod,
   toS as toSSend,
   toSym,
   isNil,
@@ -2148,5 +2149,19 @@ describe("rbFSend reaches what rbObjRespondTo answers", () => {
     expect(rbObjRespondTo(3, "isOdd")).toBe(true);
     expect(rbFSend(3, "isOdd")).toBe(true);
     expect(rbObjRespondTo(1.5, "isOdd")).toBe(false);
+  });
+});
+
+describe("to_yaml and undef_method", () => {
+  it("answers respond_to?(:to_yaml) until a class undefines it", () => {
+    class Plain {}
+    class Undefined {}
+    expect(rbModMethodDefined(Undefined, "toYaml")).toBe(true);
+    rbModUndefMethod(Undefined, "toYaml");
+    expect(rbModMethodDefined(Undefined, "toYaml")).toBe(false);
+    expect(rbObjRespondTo(new Undefined(), "toYaml")).toBe(false);
+    expect(rbObjRespondTo(new (class extends Undefined {})(), "toYaml")).toBe(false);
+    expect(rbObjRespondTo(new Plain(), "toYaml")).toBe(true);
+    expect(rbObjRespondTo("text", "toYaml")).toBe(true);
   });
 });
