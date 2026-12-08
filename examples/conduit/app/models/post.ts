@@ -3,10 +3,8 @@ import type { Base, Relation, ScopeMethod, ScopeOn } from "@blazetrails/activere
 import { ApplicationRecord } from "./application-record.ts";
 import { Likeable } from "./concerns/post/likeable.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface Post extends Included<typeof Likeable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Post extends ApplicationRecord {
   declare static withDetails: ScopeMethod<Post>;
   declare static newestFirst: ScopeMethod<Post>;
