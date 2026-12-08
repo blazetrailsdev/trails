@@ -1,6 +1,7 @@
 import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
+import { camelize, singularize } from "@blazetrails/activesupport";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
 import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/template-problems.ts";
 
@@ -202,10 +203,92 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
   for (const key of models.keys()) if (!(key in files)) models.delete(key);
 }
 
+const ROUTES = "/config/routes.ts";
+const CONTROLLERS = "/app/controllers/";
+
+function routeNames(text: string): string[] {
+  const names = new Set<string>();
+  const strings = (node: ts.Expression | undefined): string[] | null =>
+    node && ts.isArrayLiteralExpression(node)
+      ? node.elements.filter(ts.isStringLiteral).map((e) => e.text)
+      : null;
+  const visit = (node: ts.Node, prefix: string): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      const method = node.expression.name.text;
+      const [first, ...rest] = node.arguments;
+      if (method === "root") names.add(`${prefix}root`);
+      if ((method === "resources" || method === "resource") && first && ts.isStringLiteral(first)) {
+        const options = rest.find(ts.isObjectLiteralExpression);
+        const option = (key: string) =>
+          strings(
+            options?.properties
+              .filter(ts.isPropertyAssignment)
+              .find((p) => p.name.getText() === key)?.initializer,
+          );
+        const only = option("only");
+        const except = option("except") ?? [];
+        const has = (...actions: string[]) =>
+          actions.some((a) => (only ?? [a]).includes(a) && !except.includes(a));
+        const plural = method === "resources";
+        const member = `${prefix}${plural ? singularize(first.text) : first.text}`;
+        if (plural && has("index", "create")) names.add(`${prefix}${first.text}`);
+        if (has("show", "update", "destroy", ...(plural ? [] : ["create"]))) names.add(member);
+        if (has("new")) names.add(`new_${member}`);
+        if (has("edit")) names.add(`edit_${member}`);
+        const body = rest.find((a) => ts.isFunctionExpression(a) || ts.isArrowFunction(a));
+        if (body) ts.forEachChild(body, (child) => visit(child, `${member}_`));
+        return;
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, prefix));
+  };
+  visit(ts.createSourceFile(ROUTES, text, ts.ScriptTarget.Latest, true), "");
+  return [...names];
+}
+
+function controllerClasses(text: string): { file: ts.SourceFile; classes: ts.ClassDeclaration[] } {
+  const file = ts.createSourceFile("controller.ts", text, ts.ScriptTarget.Latest, true);
+  const classes = file.statements.filter(
+    (s): s is ts.ClassDeclaration =>
+      ts.isClassDeclaration(s) &&
+      s.name !== undefined &&
+      (s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false),
+  );
+  return { file, classes };
+}
+
+function withRouteHelpers(text: string, helpers: readonly string[]): string {
+  const merges = controllerClasses(text).classes.map(
+    (cls) =>
+      `export interface ${cls.name!.text} { ${helpers
+        .map((name) => `${name}(...args: unknown[]): string;`)
+        .join(" ")} }`,
+  );
+  return merges.length ? `${text}\n${merges.join("\n")}\n` : text;
+}
+
 function virtualize(files: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
+  const declared = new Set<string>();
   for (const [path, text] of Object.entries(files)) {
-    if (path.endsWith(".ts")) out[path] = text;
+    if (!path.startsWith(CONTROLLERS) || !path.endsWith(".ts")) continue;
+    const { file, classes } = controllerClasses(text);
+    for (const cls of classes)
+      for (const m of cls.members) if (m.name) declared.add(m.name.getText(file));
+  }
+  const helpers = routeNames(files[ROUTES] ?? "")
+    .flatMap((name) => {
+      const helper = camelize(name, false);
+      return [`${helper}Path`, `${helper}Url`];
+    })
+    .filter((name) => !declared.has(name));
+  for (const [path, text] of Object.entries(files)) {
+    if (path.endsWith(".ts"))
+      out[path] = path.startsWith(CONTROLLERS) ? withRouteHelpers(text, helpers) : text;
     if (!path.endsWith(".tse")) continue;
     let view = views.get(`${path}.ts`);
     const scope = viewScope(files, path);

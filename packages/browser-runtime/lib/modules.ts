@@ -91,6 +91,7 @@ export function consoleLine(code: string): string {
   const expression = declares ? null : asyncCall(`(\n${code}\n)`);
   let body: string;
   const names: string[] = [];
+  const lexical: string[] = [];
   if (expression?.ok) {
     body = `return (\n${code}\n);`;
   } else {
@@ -99,12 +100,20 @@ export function consoleLine(code: string): string {
     for (const statement of statements) {
       const at = { start: statement.getStart(file), end: statement.end };
       if (ts.isVariableStatement(statement)) {
+        const flags = statement.declarationList.flags;
+        const bound: string[] = [];
         const assignments = statement.declarationList.declarations.map((declaration) => {
-          boundNames(declaration.name, names);
+          boundNames(declaration.name, bound);
           const value = declaration.initializer?.getText(file) ?? "undefined";
           return `(${declaration.name.getText(file)} = ${value})`;
         });
-        edits.push({ ...at, text: `;${assignments.join(", ")};` });
+        names.push(...bound);
+        const bind =
+          flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)
+            ? `__bind(${JSON.stringify(bound)}, ${Boolean(flags & ts.NodeFlags.Const)});`
+            : "";
+        if (bind) lexical.push(...bound);
+        edits.push({ ...at, text: `;${assignments.join(", ")};${bind}` });
       } else if (ts.isFunctionDeclaration(statement) && statement.name) {
         names.push(statement.name.text);
         hoisted.push(`;${statement.name.text} = (${statement.getText(file)});`);
@@ -130,6 +139,22 @@ export function consoleLine(code: string): string {
   }
   const declared = JSON.stringify([...new Set(names)]);
   return asyncCall(`{
+const __lexical = (__scope[Symbol.for("trails:console-lexical")] ??= new Set());
+for (const name of ${JSON.stringify(lexical)})
+if (__lexical.has(name)) throw new SyntaxError(\`Identifier '\${name}' has already been declared\`);
+const __bind = (bound, constant) => {
+for (const name of bound) {
+__lexical.add(name);
+if (!constant) continue;
+const value = __scope[name];
+Object.defineProperty(__scope, name, {
+get: () => value,
+set() { throw new TypeError("Assignment to constant variable."); },
+enumerable: true,
+configurable: true,
+});
+}
+};
 const __declared = ${declared}.filter((name) => !(name in __scope));
 for (const name of __declared) __scope[name] = undefined;
 try {
