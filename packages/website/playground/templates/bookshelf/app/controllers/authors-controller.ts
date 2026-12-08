@@ -14,9 +14,6 @@ export class AuthorsController extends ApplicationController {
 
   async show(): Promise<void> {
     this.author = await Author.find(this.params.expect("id"));
-    this.books = (await this.author.books
-      .includes("author")
-      .order("published_year")
-      .toArray()) as Preloaded<Book, "author">[];
+    this.books = await this.author.books.includes("author").order("published_year").toArray();
   }
 }
