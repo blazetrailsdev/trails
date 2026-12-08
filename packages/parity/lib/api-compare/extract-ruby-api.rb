@@ -52,6 +52,40 @@ def ruby_api_inputs
   inputs << __FILE__
 end
 
+# The `packages/*/parity.config.ts` among `ruby_api_inputs`, relative to the
+# root config's directory: recorded in the manifest as `packageConfigs`, so a
+# freshness gate sees a config that was deleted, which no mtime can show.
+def ruby_api_package_configs
+  config = ENV["PARITY_CONFIG_PATH"]
+  return [] unless config
+
+  root = File.dirname(config)
+  ruby_api_inputs.select { |f| File.basename(f) == "parity.config.ts" && f != config }
+                 .map { |f| f.delete_prefix("#{root}/") }
+end
+
+# The `packageConfigs` a manifest at `output_path` was built from, read from
+# its header without parsing the package tables; nil when it records none.
+def recorded_package_configs(output_path)
+  header = +""
+  File.foreach(output_path) do |line|
+    break if line.start_with?('  "packages":')
+    header << line
+  end
+  JSON.parse(header.sub(/,\s*\z/, "") + "}")["packageConfigs"]
+rescue JSON::ParserError, SystemCallError
+  nil
+end
+
+# The mtime gate: the output is newer than every input, and was built from the
+# same set of package configs.
+def ruby_api_output_fresh?(output_path)
+  inputs = ruby_api_inputs
+  File.exist?(output_path) &&
+    inputs.all? { |f| File.exist?(f) && File.mtime(output_path) >= File.mtime(f) } &&
+    recorded_package_configs(output_path) == ruby_api_package_configs
+end
+
 if __FILE__ == $PROGRAM_NAME
   LIB_PATHS_JSON = ENV.fetch("LIB_PATHS_JSON") do
     abort "extract-ruby-api.rb: LIB_PATHS_JSON env var not set. Caller must export " \
@@ -116,9 +150,7 @@ if __FILE__ == $PROGRAM_NAME
   # A custom destination always regenerates — its mtime can't be reasoned about
   # against the canonical lockfile — so the gate is skipped when it's set.
   output_path = ENV.fetch("RUBY_API_OUTPUT_PATH", File.join(OUTPUT_DIR, "rails-api.json"))
-  gate_inputs = ruby_api_inputs
-  if !ENV.key?("RUBY_API_OUTPUT_PATH") && ENV["API_COMPARE_FORCE"] != "1" && File.exist?(output_path) &&
-     gate_inputs.all? { |f| File.exist?(f) && File.mtime(output_path) >= File.mtime(f) }
+  if !ENV.key?("RUBY_API_OUTPUT_PATH") && ENV["API_COMPARE_FORCE"] != "1" && ruby_api_output_fresh?(output_path)
     puts "Rails manifest #{output_path} is up to date (set API_COMPARE_FORCE=1 to regenerate)"
     exit 0
   end
@@ -5947,6 +5979,7 @@ def run
     inputsHash: Digest::SHA256.hexdigest(
       ruby_api_inputs.map { |f| File.binread(f) }.join
     )[0, 16],
+    packageConfigs: ruby_api_package_configs,
     packages: {},
   }
 

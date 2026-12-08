@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "fs";
-import { access } from "fs/promises";
+import { access, open } from "fs/promises";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
@@ -299,6 +299,50 @@ export function packageParityConfigFiles(root: string): string[] {
     .sort()
     .map((dir) => path.join(packagesDir, dir, "parity.config.ts"))
     .filter((file) => existsSync(file));
+}
+
+/**
+ * The `packageConfigs` header of the Rails manifest at `manifest`: the
+ * root-relative package configs it was built from, as `extract-ruby-api.rb`'s
+ * `recorded_package_configs` reads it. Only the header is read, never the
+ * package tables. `null` when the file is missing or records none.
+ */
+export async function recordedPackageConfigs(manifest: string): Promise<string[] | null> {
+  const handle = await open(manifest, "r").catch(() => null);
+  if (handle === null) return null;
+  try {
+    const chunk = Buffer.alloc(1 << 16);
+    let header = "";
+    for (;;) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      header += chunk.toString("utf8", 0, bytesRead);
+      const end = header.indexOf('\n  "packages":');
+      if (end !== -1) {
+        try {
+          const parsed = JSON.parse(`${header.slice(0, end).replace(/,\s*$/, "")}}`) as {
+            packageConfigs?: string[];
+          };
+          return parsed.packageConfigs ?? null;
+        } catch {
+          return null;
+        }
+      }
+      if (bytesRead === 0) return null;
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * True when the Rails manifest at `manifest` was built from exactly the
+ * package configs under `root` today. A deleted config leaves every remaining
+ * input's mtime untouched, so an mtime gate needs this too.
+ */
+export async function packageConfigSetUnchanged(root: string, manifest: string): Promise<boolean> {
+  const recorded = await recordedPackageConfigs(manifest);
+  const current = packageParityConfigFiles(root).map((f) => path.relative(root, f));
+  return recorded !== null && recorded.join("\n") === current.join("\n");
 }
 
 /** Every `packages/<dir>/parity.config.ts` under `root`, imported, in directory order. */
