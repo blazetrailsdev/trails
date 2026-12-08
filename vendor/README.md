@@ -68,9 +68,9 @@ Rack 3 moved `Rack::Session` out of Rack into its own gem, so `vendor/rack`
 (pinned at `v3.2.8`) has no `lib/rack/session/` and `packages/rack` correctly
 mirrors that absence. Rails still depends on the gem — `add_dependency
 "rack-session", ">= 1.0.1"`
-(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:40`), and
-`vendor/rails/v8.0.5.2/Gemfile.lock:450` resolves rack-session (2.1.1) — and
-`vendor/rails/v8.0.5.2/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb`
+(`vendor/rails/v8.1.4.1/actionpack/actionpack.gemspec:40`), and
+`vendor/rails/v8.1.4.1/Gemfile.lock:450` resolves rack-session (2.1.1) — and
+`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb`
 opens with `require "rack/session/abstract/id"`. This clone is what those
 citations resolve against: `SessionId` at `abstract/id.rb:21`, `SessionHash`
 `:50`, `Persisted` `:239`, `PersistedSecure` `:460`, `ID` `:499`, `Pool`
@@ -89,8 +89,8 @@ the package and flips both on.
 
 `rack-test` is a declared runtime dependency of actionpack — `add_dependency
 "rack-test", ">= 0.6.3"`
-(`vendor/rails/v8.0.5.2/actionpack/actionpack.gemspec:41`), and
-`vendor/rails/v8.0.5.2/Gemfile.lock:453` resolves rack-test (2.2.0) — and the `Rack::Test` citations in
+(`vendor/rails/v8.1.4.1/actionpack/actionpack.gemspec:41`), and
+`vendor/rails/v8.1.4.1/Gemfile.lock:453` resolves rack-test (2.2.0) — and the `Rack::Test` citations in
 `packages/actionpack/lib/action-dispatch/testing/integration.ts:1065-1070`,
 `.../action-controller/test-case.ts:670` and
 `.../action-dispatch/testing/test-process.ts:63,88` resolve against this clone:
@@ -122,7 +122,7 @@ workspace, which RFC 0137's `enroll-rack-test-in-compare-tooling` creates.
 
 `rack-cache` is not a gemspec dependency of actionpack or railties; the Rails
 repo's own `Gemfile:19` asks for `gem "rack-cache", "~> 1.2"`, and
-`vendor/rails/v8.0.5.2/Gemfile.lock:444` resolves rack-cache (1.17.0). Rails reaches it from
+`vendor/rails/v8.1.4.1/Gemfile.lock:444` resolves rack-cache (1.17.0). Rails reaches it from
 `actionpack/lib/action_dispatch/http/rack_cache.rb` and
 `railties/lib/rails/application/default_middleware_stack.rb:37-40`, and those
 citations resolve against this clone. It is cloned from git rather than
@@ -137,8 +137,8 @@ refuses a package with no `dist`. RFC 0168's
 ## `vendor/zeitwerk/` — the Zeitwerk anchor
 
 Railties asks for `zeitwerk ~> 2.6`
-(`vendor/rails/v8.0.5.2/railties/railties.gemspec:46`), and
-`vendor/rails/v8.0.5.2/Gemfile.lock:698` resolves zeitwerk (2.7.3). RFC 0213 ports it as
+(`vendor/rails/v8.1.4.1/railties/railties.gemspec:46`), and
+`vendor/rails/v8.1.4.1/Gemfile.lock:698` resolves zeitwerk (2.7.3). RFC 0213 ports it as
 `@blazetrails/zeitwerk`. `compareApi` and `compareTests` are off until
 `zeitwerk-package-skeleton-and-inflector` creates that package.
 
@@ -146,9 +146,9 @@ Railties asks for `zeitwerk ~> 2.6`
 
 `has_secure_password` reaches the `bcrypt` gem —
 `BCrypt::Engine::MIN_COST`, `BCrypt::Engine.cost` and `BCrypt::Password.create`
-at `vendor/rails/v8.0.5.2/activemodel/lib/active_model/secure_password.rb:192-193`.
-`vendor/rails/v8.0.5.2/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, and
-`vendor/rails/v8.0.5.2/Gemfile.lock:149` resolves bcrypt (3.1.20). The port is
+at `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:192-193`.
+`vendor/rails/v8.1.4.1/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, and
+`vendor/rails/v8.1.4.1/Gemfile.lock:149` resolves bcrypt (3.1.20). The port is
 `packages/bcrypt`, over the `bcryptjs` npm client where the gem calls its C
 extension (`__bc_crypt`, `__bc_salt`).
 
