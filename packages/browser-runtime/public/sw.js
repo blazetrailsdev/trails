@@ -2,6 +2,7 @@ const base = new URL("./", self.location.href).pathname;
 const previewRoot = `${base}preview/`;
 const moduleRoot = `${base}rt/`;
 const runtimePage = `${base}runtime.html`;
+const pingPath = `${base}sw-ping`;
 const ANSWER_TIMEOUT = 120_000;
 
 const PRECACHE = self.__PRECACHE__;
@@ -98,6 +99,10 @@ async function runtimeFor(tab) {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === pingPath) {
+    event.respondWith(new Response(null, { status: 204, headers: { "x-trails-sw": "1" } }));
+    return;
+  }
   const tab = tabUnder(previewRoot, url) ?? tabUnder(moduleRoot, url);
   if (tab) {
     event.respondWith(forward(event.request, url, tab));

@@ -810,10 +810,11 @@ export function templateStack(
   url: string,
   mappings: readonly LineMapping[],
   identifier: string,
+  headerLines = FUNCTION_HEADER_LINES,
 ): string {
   const frames = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:(\\d+)(:\\d+)?`, "gu");
   return stack.replace(frames, (whole, line: string, column: string | undefined) => {
-    const jsLine = Number(line) - FUNCTION_HEADER_LINES;
+    const jsLine = Number(line) - headerLines;
     const jsColumn = Number(column?.slice(1) ?? 1) - 1;
     const m = mappings.filter((c) => c.genLine === jsLine && (c.genCol ?? 0) <= jsColumn).at(-1);
     if (m === undefined) return whole;

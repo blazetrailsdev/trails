@@ -70,11 +70,13 @@ async function start(): Promise<void> {
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
     scope: import.meta.env.BASE_URL,
   });
-  await navigator.serviceWorker.ready;
+  const registration = await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
-    await new Promise((resolve) =>
+    const claimed = new Promise((resolve) =>
       navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
     );
+    registration.active?.postMessage({ type: "sw:claim" });
+    await claimed;
   }
   runtime = document.createElement("iframe");
   runtime.src = `${import.meta.env.BASE_URL}runtime.html?tab=${tab}&session=1`;

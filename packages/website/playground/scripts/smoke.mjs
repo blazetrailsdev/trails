@@ -24,6 +24,13 @@ const engine = process.env.BROWSER ?? "chromium";
 if (!["chromium", "firefox", "webkit"].includes(engine)) {
   throw new Error(`BROWSER must be chromium, firefox or webkit, not ${engine}`);
 }
+const isPlaywright160FirefoxWorkerConsoleRace = (error) =>
+  /reading 'attribution'/.test(error?.message) && /FFSession/.test(error?.stack);
+process.on("uncaughtException", (error) => {
+  if (isPlaywright160FirefoxWorkerConsoleRace(error)) return;
+  console.error(error);
+  process.exit(1);
+});
 const browser = await playwright[engine].launch();
 console.log("browser:", engine);
 const colorScheme = process.env.COLOR_SCHEME === "dark" ? "dark" : "light";
@@ -269,16 +276,10 @@ try {
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  if (engine !== "webkit") {
-    await see("body", "where line #1 raised");
-    await see("body", "Extracted source (around line #1)");
-    await see(".source .line.active", 'throw new Error("raised by the smoke test")');
-    console.log("the error page names the template line and shows its source");
-  } else {
-    console.log(
-      "webkit's stack drops a new Function's sourceURL, so the error page names no template line",
-    );
-  }
+  await see("body", "where line #1 raised");
+  await see("body", "Extracted source (around line #1)");
+  await see(".source .line.active", 'throw new Error("raised by the smoke test")');
+  console.log("the error page names the template line and shows its source");
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
   await type(index);
