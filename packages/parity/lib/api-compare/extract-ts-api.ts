@@ -8167,9 +8167,9 @@ function recordCallSite(
     );
     const recv =
       wrapped !== undefined
-        ? describeArg(wrapped, [])
+        ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, [])
+          ? describeArg(callee.expression, []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)
@@ -9727,27 +9727,48 @@ function nativeSpellingOnOtherReceiver(call: ts.CallExpression, name: string): b
     receiver = call.expression.expression;
   }
   if (receiver === undefined) return false;
-  const type = checker.getTypeAtLocation(receiver);
-  const members = (type.isUnion() ? type.types : [type]).filter(
-    (t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
-  );
-  return !members.every(
-    (t) => checker.isArrayType(t) || checker.isTupleType(t) || isPlainObjectType(t),
-  );
+  return !isArrayOrPlainObjectType(checker, checker.getTypeAtLocation(receiver));
 }
 
-function isPlainObjectType(t: ts.Type): boolean {
-  if (t.isIntersection()) return t.types.every(isPlainObjectType);
-  if (!(t.flags & ts.TypeFlags.Object) || t.getCallSignatures().length > 0) return false;
-  const symbol = t.getSymbol();
+/**
+ * An allowlist: an Array or tuple, or an object type written in the program
+ * as an object literal, a type literal, a mapped type or an interface that
+ * declares no method and extends only such types. A lib type (`Uint8Array`, `Date`,
+ * `Map`), a class instance, anything callable, `any` and `unknown` are not. A
+ * type parameter answers for its constraint.
+ */
+function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return (
+      constraint !== undefined &&
+      constraint !== type &&
+      isArrayOrPlainObjectType(checker, constraint)
+    );
+  }
+  if (type.isUnion()) {
+    return type.types
+      .filter((t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+      .every((t) => isArrayOrPlainObjectType(checker, t));
+  }
+  if (type.isIntersection()) return type.types.every((t) => isArrayOrPlainObjectType(checker, t));
+  if (checker.isArrayType(type) || checker.isTupleType(type)) return true;
+  if (!(type.flags & ts.TypeFlags.Object)) return false;
+  if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return false;
+  const symbol = type.getSymbol();
   if (symbol === undefined) return true;
-  if (symbol.flags & ts.SymbolFlags.Class) return false;
-  if (
-    ["Map", "ReadonlyMap", "Set", "ReadonlySet", "WeakMap", "WeakSet"].includes(symbol.getName())
-  ) {
+  if (symbol.flags & (ts.SymbolFlags.ObjectLiteral | ts.SymbolFlags.TypeLiteral)) return true;
+  if (!(symbol.flags & ts.SymbolFlags.Interface) || symbol.flags & ts.SymbolFlags.Class)
+    return false;
+  const declarations = symbol.declarations ?? [];
+  if (declarations.some((d) => /[\\/]lib\.[^\\/]*\.d\.ts$/.test(d.getSourceFile().fileName))) {
     return false;
   }
-  return !(symbol.declarations ?? []).some((d) => ts.isClassLike(d));
+  const bases = checker.getBaseTypes(type as ts.InterfaceType) ?? [];
+  if (!bases.every((base) => isArrayOrPlainObjectType(checker, base))) return false;
+  return !declarations.some(
+    (d) => ts.isInterfaceDeclaration(d) && d.members.some((m) => ts.isMethodSignature(m)),
+  );
 }
 
 function admitsFunction(p: ts.ParameterDeclaration): boolean {

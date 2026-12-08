@@ -1712,10 +1712,14 @@ export function compareCallArgs(
     calleeRubyParams,
     conventions,
   );
+  const rubyArgs = result.rubyArgs.map((arg, i) =>
+    withoutReceiverKind(arg, result.tsArgs[i], conventions),
+  );
   return {
     ...result,
-    rubyArgs: result.rubyArgs.map((arg, i) =>
-      withoutReceiverKind(arg, result.tsArgs[i], conventions),
+    rubyArgs,
+    tsArgs: result.tsArgs.map((arg, i) =>
+      rubyArgs[i]?.includes("~") ? arg : arg.replace(/~other(?=[,}]|$)/g, ""),
     ),
   };
 }

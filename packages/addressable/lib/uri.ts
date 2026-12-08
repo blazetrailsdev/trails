@@ -6,7 +6,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   rbInspect,
-  rbModName,
+  rbModToS,
   rbDeclareIvar,
   rbObjClassname,
   rbObjId,
@@ -900,7 +900,7 @@ export class URI {
   inspect(): string {
     return sprintf(
       "#<%s:%#0x URI:%s>",
-      rbModName(this.constructor),
+      rbModToS(this.constructor as typeof URI),
       rbObjId(this),
       this.toString(),
     );
@@ -922,6 +922,25 @@ export class URI {
     } finally {
       this._validationDeferred = validationWasDeferred;
     }
+  }
+
+  encodeWith(coder: Coder): null {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (value !== NONE) {
+        const key = ivar.slice(1);
+        coder[key] = value;
+      }
+    }
+    return null;
+  }
+
+  initWith(coder: Coder): null {
+    this.resetIvs();
+    for (const [key, value] of Object.entries(coder)) {
+      rbObjIvarSet(this, `@${key}`, value);
+    }
+    return null;
   }
 
   validate(): null | undefined {
@@ -1027,6 +1046,14 @@ export class URI {
   }
 
   /** @internal */
+  private initializeCopy(_other: URI): void {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (typeof value === "string") rbObjIvarSet(this, ivar, rbObjDup(value));
+    }
+  }
+
+  /** @internal */
   private isComponentsRestoredElsewhere(): boolean {
     return Object.isFrozen(this) || !!this._validationDeferred;
   }
@@ -1058,33 +1085,6 @@ export class URI {
       this._query,
       this._fragment,
     ] = saved;
-  }
-
-  encodeWith(coder: Coder): null {
-    for (const ivar of rbObjInstanceVariables(this)) {
-      const value = rbObjIvarGet(this, ivar);
-      if (value !== NONE) {
-        const key = ivar.slice(1);
-        coder[key] = value;
-      }
-    }
-    return null;
-  }
-
-  initWith(coder: Coder): null {
-    this.resetIvs();
-    for (const [key, value] of Object.entries(coder)) {
-      rbObjIvarSet(this, `@${key}`, value);
-    }
-    return null;
-  }
-
-  /** @internal */
-  private initializeCopy(_other: URI): void {
-    for (const ivar of rbObjInstanceVariables(this)) {
-      const value = rbObjIvarGet(this, ivar);
-      if (typeof value === "string") rbObjIvarSet(this, ivar, rbObjDup(value));
-    }
   }
 
   /** @internal */
@@ -1157,8 +1157,30 @@ for (const setter of RestoreOnFailure) {
   );
 }
 
-for (const field of Object.keys(new URI())) {
-  rbDeclareIvar(URI, `@${field.slice(1).replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`, field);
-}
+rbDeclareIvar(URI, "@site", "_site");
+rbDeclareIvar(URI, "@normalized_site", "_normalizedSite");
+rbDeclareIvar(URI, "@scheme", "_scheme");
+rbDeclareIvar(URI, "@user", "_user");
+rbDeclareIvar(URI, "@normalized_scheme", "_normalizedScheme");
+rbDeclareIvar(URI, "@normalized_user", "_normalizedUser");
+rbDeclareIvar(URI, "@uri_string", "_uriString");
+rbDeclareIvar(URI, "@hash", "_hash");
+rbDeclareIvar(URI, "@userinfo", "_userinfo");
+rbDeclareIvar(URI, "@normalized_userinfo", "_normalizedUserinfo");
+rbDeclareIvar(URI, "@authority", "_authority");
+rbDeclareIvar(URI, "@password", "_password");
+rbDeclareIvar(URI, "@normalized_authority", "_normalizedAuthority");
+rbDeclareIvar(URI, "@port", "_port");
+rbDeclareIvar(URI, "@normalized_password", "_normalizedPassword");
+rbDeclareIvar(URI, "@host", "_host");
+rbDeclareIvar(URI, "@normalized_host", "_normalizedHost");
+rbDeclareIvar(URI, "@normalized_port", "_normalizedPort");
+rbDeclareIvar(URI, "@path", "_path");
+rbDeclareIvar(URI, "@normalized_path", "_normalizedPath");
+rbDeclareIvar(URI, "@normalized_query", "_normalizedQuery");
+rbDeclareIvar(URI, "@fragment", "_fragment");
+rbDeclareIvar(URI, "@normalized_fragment", "_normalizedFragment");
+rbDeclareIvar(URI, "@query", "_query");
+rbDeclareIvar(URI, "@validation_deferred", "_validationDeferred");
 
 AddressableSeat.URI = URI;
