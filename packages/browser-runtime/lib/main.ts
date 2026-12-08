@@ -300,22 +300,21 @@ addEventListener("message", (event: MessageEvent) => {
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   const fail = (e: unknown) =>
     reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
-  const settled = <T>(fn: () => Promise<T>) =>
-    serially(async () => {
-      await writing;
-      return fn();
-    });
   if (request.type === "host:write") {
-    for (const [path, text] of Object.entries(request.files)) {
-      if (text !== null) vfs.write(path, text);
-      else if (vfs.get(path)) vfs.remove(path, true);
-    }
-    writing.then(() => reply({ files: appFiles() }), fail);
+    const apply = () => {
+      for (const [path, text] of Object.entries(request.files)) {
+        if (text !== null) vfs.write(path, text);
+        else if (vfs.get(path)) vfs.remove(path, true);
+      }
+      return writing;
+    };
+    const turnsBefore = app || bootError ? Promise.allSettled([serialize]) : Promise.resolve();
+    turnsBefore.then(apply).then(() => reply({ files: appFiles() }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
     if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
     const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
-    if (ask) settled(() => ask(list)).then((value) => reply({ value }), fail);
+    if (ask) writing.then(() => ask(list)).then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);
       reply({
