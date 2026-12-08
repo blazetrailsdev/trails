@@ -201,6 +201,7 @@ import {
   sameFileInitializeModules,
   inlinedHookBody,
   taggedBodies,
+  uncomparedInlinedFinding,
   uncomparedInlinedTags,
   INLINED_FROM_PAIRS_FILE,
   type InlinedFromPair,
@@ -7190,18 +7191,17 @@ function compareUnder(
     });
     if (callsGate && uncomparedMethods.length > 0) {
       const where = uncomparedMethods.map((key) => `${pkg}/${key}`).join(", ");
-      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
-        console.warn(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
-      else throw new Error(`@inlinedFrom was never compared, no Rails method paired: ${where}`);
+      uncomparedInlinedFinding(
+        `@inlinedFrom was never compared, no Rails method paired: ${where}`,
+        process.env.API_COMPARE_BUMP_CANDIDATE === "1",
+      );
     }
     if (callsGate && uncomparedInlined.length > 0) {
       const where = uncomparedInlined.map((key) => `${pkg}/${key}#constructor`).join(", ");
-      if (process.env.API_COMPARE_BUMP_CANDIDATE === "1")
-        console.warn(`@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`);
-      else
-        throw new Error(
-          `@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`,
-        );
+      uncomparedInlinedFinding(
+        `@inlinedFrom was never compared, no Rails \`initialize\` paired: ${where}`,
+        process.env.API_COMPARE_BUMP_CANDIDATE === "1",
+      );
     }
     results.push({
       package: pkg,

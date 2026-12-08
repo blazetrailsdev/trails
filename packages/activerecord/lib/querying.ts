@@ -1,9 +1,13 @@
 import { Nodes } from "@blazetrails/arel";
 import { loadSerializedAttributes } from "./type/serialized.js";
-import { hasKey } from "@blazetrails/ruby-compat/hash";
+import { hasKey, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import type { TouchAllArgs } from "./timestamp.js";
-import { Notifications, isPlainObject as _isPlainObject } from "@blazetrails/activesupport";
+import {
+  Notifications,
+  isPlainObject as _isPlainObject,
+  with as objectWith,
+} from "@blazetrails/activesupport";
 import type { AbstractModel, Base } from "./base.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { FutureResult, Complete } from "./future-result.js";
@@ -943,11 +947,18 @@ export function readonly<T extends typeof Base>(
   return this.all().readonly(value);
 }
 
-function withCte<T extends typeof Base>(
+function with_<T extends typeof Base>(
   this: T,
-  ...ctes: Parameters<Relation<InstanceType<T>>["with"]>
+  ...args: (Parameters<Relation<InstanceType<T>>["with"]>[number] | ((obj: T) => unknown))[]
 ): Relation<InstanceType<T>> {
-  return this.all().with(...ctes);
+  const block = rbBlockGivenP(args[args.length - 1]) ? args.pop() : undefined;
+  if (block !== undefined)
+    return objectWith(
+      this,
+      args[0] as Parameters<typeof objectWith>[1],
+      block as (obj: T) => unknown,
+    ) as Relation<InstanceType<T>>;
+  return this.all().with(...(args as Parameters<Relation<InstanceType<T>>["with"]>));
 }
 
 export function withRecursive<T extends typeof Base>(
@@ -1109,6 +1120,6 @@ export function asyncPick<T extends typeof Base>(
   return rel.asyncPick(...args) as ReturnType<ReturnType<T["all"]>["asyncPick"]>;
 }
 
-export { withCte as with };
+export { with_ as with };
 
 ActiveRecord.Querying = Querying;

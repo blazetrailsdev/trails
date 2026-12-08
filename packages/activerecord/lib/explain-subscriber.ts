@@ -9,6 +9,7 @@ export interface ExplainPayload {
   [key: string]: unknown;
 }
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export class ExplainSubscriber {
   static readonly IGNORED_PAYLOADS = ["SCHEMA", "EXPLAIN"];
   static readonly EXPLAINED_SQLS = /^\s*(\/\*.*\*\/)?\s*(with|select|update|delete|insert)\b/i;

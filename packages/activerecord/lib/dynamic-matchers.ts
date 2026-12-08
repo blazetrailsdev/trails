@@ -39,6 +39,7 @@ export function methodMissing(
 export const DynamicMatchers = { respondToMissing, methodMissing };
 
 export class Method {
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   static matchers: (typeof Method)[] = [];
 
   static match(model: DynamicMatchersHost, name: string): Method | null {
@@ -66,8 +67,11 @@ export class Method {
     return "";
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   readonly model: DynamicMatchersHost;
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   readonly name: string;
+  /** @internal */
   readonly attributeNames: string[];
 
   constructor(model: DynamicMatchersHost, methodName: string) {
