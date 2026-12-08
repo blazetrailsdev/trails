@@ -1564,7 +1564,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/heartcombo/devise.git",
-      // devise is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's authority is RFC 0273.
+      // devise is not in vendor/rails/v8.1.4.1/Gemfile.lock; the pin's authority is RFC 0273.
       ref: "v5.0.4",
     },
     packages: [

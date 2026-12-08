@@ -3,7 +3,7 @@
 
 This package is a TypeScript port of:
 
-  rails v8.0.5.2 (https://github.com/rails/rails), licensed under MIT
+  rails v8.1.4.1 (https://github.com/rails/rails), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 
