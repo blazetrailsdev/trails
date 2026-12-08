@@ -4,5 +4,5 @@
 <p class="meta"><%= pluralize(genre.books_count, "book") %> · <%= linkTo("All genres", genresPath()) %></p>
 
 <div class="grid">
-  <%= render({ partial: "books/book", collection: await genre.books.includes("author").order("title").toArray() }) %>
+  <%= render({ partial: "books/book", collection: books }) %>
 </div>

@@ -4,7 +4,7 @@ export class User extends Base {
   }
 }
 export interface User {
-  get profile(): Profile | null | Promise<Profile | null>;
+  get profile(): Profile | null | import("@blazetrails/activerecord").AssociationNotLoaded<Profile | null, ".includes('profile') in the controller, typed Preloaded<User, 'profile'>">;
   set profile(value: Profile | null);
   constructor: typeof User;
 }
