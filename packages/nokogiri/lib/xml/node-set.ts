@@ -1,5 +1,6 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 
 import { XML } from "../namespaces.js";
@@ -224,6 +225,10 @@ export class NodeSet implements Iterable<Node> {
       if (!skip) list.push(n2);
     }
     return new NodeSet(this.document, list);
+  }
+
+  inspect(): string {
+    return `[${this.map((node) => rbInspect(node)).join(", ")}]`;
   }
 
   deconstruct(): Node[] {

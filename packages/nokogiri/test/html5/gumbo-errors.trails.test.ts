@@ -3,7 +3,7 @@ import "../../lib/index.js";
 import { HTML5 } from "../../lib/namespaces.js";
 
 const errors = (html: string) =>
-  HTML5.parse(html, null, null, { maxErrors: 10 }).errors.map((e) => String(e));
+  HTML5.parse(html, null, null, { maxErrors: 20 }).errors.map((e) => String(e));
 
 describe("gumbo caret diagnostics", () => {
   it("matches nokogiri's messages, columns and carets", () => {
@@ -81,5 +81,188 @@ describe("gumbo tree-construction errors", () => {
     expect(errors(`<p>public "x</p><!DOCTYPE html PUBLIC 'a>`)[2]).toEqual(
       `1:17: ERROR: This is not a legal doctype\n<p>public "x</p><!DOCTYPE html PUBLIC 'a>\n                ^`,
     );
+  });
+
+  it("records start tags gumbo rejects in body", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first("<!DOCTYPE html><body><html a=b>")).toEqual([
+      "1:22: ERROR: Start tag 'html' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><body><body a=b>")).toEqual([
+      "1:22: ERROR: Start tag 'body' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><p><frameset>")).toEqual([
+      "1:19: ERROR: Start tag 'frameset' isn't allowed here. Currently open tags: html, body, p.",
+      "1:29: ERROR: Premature end of file. Currently open tags: html, frameset.",
+    ]);
+    expect(first("<!DOCTYPE html><h1><h2>")).toEqual([
+      "1:20: ERROR: Start tag 'h2' isn't allowed here. Currently open tags: html, body, h1.",
+      "1:24: ERROR: Premature end of file. Currently open tags: html, body, h2.",
+    ]);
+    expect(first("<!DOCTYPE html><form><form>")).toEqual([
+      "1:22: ERROR: Start tag 'form' isn't allowed here. Currently open tags: html, body, form.",
+      "1:28: ERROR: Premature end of file. Currently open tags: html, body, form.",
+    ]);
+    expect(first("<!DOCTYPE html><button><button>")).toEqual([
+      "1:24: ERROR: Start tag 'button' isn't allowed here. Currently open tags: html, body, button.",
+      "1:32: ERROR: Premature end of file. Currently open tags: html, body, button.",
+    ]);
+    expect(first("<!DOCTYPE html><image>")).toEqual([
+      "1:16: ERROR: Start tag 'image' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><td>")).toEqual([
+      "1:16: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><ruby><div><rt>")).toEqual([
+      "1:27: ERROR: Start tag 'rt' isn't allowed here. Currently open tags: html, body, ruby, div.",
+      "1:31: ERROR: Premature end of file. Currently open tags: html, body, ruby, div, rt.",
+    ]);
+  });
+
+  it("records end tags that close past open elements", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first("<!DOCTYPE html><div><b></div>")).toEqual([
+      "1:24: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body, div, b.",
+    ]);
+    expect(first("<!DOCTYPE html><p><b></p>")).toEqual([
+      "1:22: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body, p, b.",
+    ]);
+    expect(first("<!DOCTYPE html><ul><li><b></li></ul>")).toEqual([
+      "1:27: ERROR: End tag 'li' isn't allowed here. Currently open tags: html, body, ul, li, b.",
+    ]);
+    expect(first("<!DOCTYPE html><h1></h2>")).toEqual([
+      "1:20: ERROR: End tag 'h2' isn't allowed here. Currently open tags: html, body, h1.",
+    ]);
+    expect(first("<!DOCTYPE html><form><div></form>")).toEqual([
+      "1:27: ERROR: End tag 'form' isn't allowed here. Currently open tags: html, body, form, div.",
+      "1:34: ERROR: Premature end of file. Currently open tags: html, body, div.",
+    ]);
+    expect(first("<!DOCTYPE html><span><b></span>")).toEqual([
+      "1:25: ERROR: End tag 'span' isn't allowed here. Currently open tags: html, body, span, b.",
+    ]);
+    expect(first("<!DOCTYPE html><div></body>")).toEqual([
+      "1:21: ERROR: End tag 'body' isn't allowed here. Currently open tags: html, body, div.",
+    ]);
+    expect(first("<!DOCTYPE html><svg></p></svg>")).toEqual([
+      "1:21: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body, svg.",
+      "1:21: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body.",
+      "1:25: ERROR: End tag 'svg' isn't allowed here. Currently open tags: html, body.",
+    ]);
+  });
+
+  it("records each adoption agency error", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first("<!DOCTYPE html><a><a>")).toEqual([
+      "1:19: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a.",
+      "1:22: ERROR: Premature end of file. Currently open tags: html, body, a.",
+    ]);
+    expect(first("<!DOCTYPE html><a><div><a>")).toEqual([
+      "1:24: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a, div.",
+      "1:24: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a, div.",
+      "1:27: ERROR: Premature end of file. Currently open tags: html, body, div, a.",
+    ]);
+    expect(first("<!DOCTYPE html><b><p></b>")).toEqual([
+      "1:22: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, body, b, p.",
+    ]);
+    expect(first("<!DOCTYPE html><b><i></b></i>")).toEqual([
+      "1:22: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, body, b, i.",
+      "1:26: ERROR: End tag 'i' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><nobr><nobr>")).toEqual([
+      "1:22: ERROR: Start tag 'nobr' isn't allowed here. Currently open tags: html, body, nobr.",
+      "1:28: ERROR: Premature end of file. Currently open tags: html, body, nobr.",
+    ]);
+  });
+
+  it("records foster-parented tokens in a table", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first("<!DOCTYPE html><table> x </table>")).toEqual([
+      "1:23: ERROR: Character tokens aren't legal here",
+      "1:24: ERROR: Character tokens aren't legal here",
+      "1:25: ERROR: Character tokens aren't legal here",
+    ]);
+    expect(first("<!DOCTYPE html><table><b></table>")).toEqual([
+      "1:23: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><table></div></table>")).toEqual([
+      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body, table.",
+      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><table><table>")).toEqual([
+      "1:23: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html, body, table.",
+      "1:30: ERROR: Premature end of file. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><table><form><form></table>")).toEqual([
+      "1:23: ERROR: Start tag 'form' isn't allowed here. Currently open tags: html, body, table.",
+      "1:29: ERROR: Start tag 'form' isn't allowed here. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><table><tbody><td></table>")).toEqual([
+      "1:30: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, tbody.",
+    ]);
+    expect(first("<!DOCTYPE html><table><tr><td><b><td></table>")).toEqual([
+      "1:34: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, tbody, tr, td, b.",
+    ]);
+    expect(first("<!DOCTYPE html><table><select><td></table>")).toEqual([
+      "1:23: ERROR: Start tag 'select' isn't allowed here. Currently open tags: html, body, table.",
+      "1:31: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, select.",
+      "1:31: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, tbody.",
+    ]);
+  });
+
+  it("records tokens after body, in framesets, in select and in foreign content", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(first("<!DOCTYPE html></body>x")).toEqual([
+      "1:23: ERROR: Character tokens aren't legal here",
+    ]);
+    expect(first("<!DOCTYPE html></html></div>")).toEqual([
+      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body.",
+      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body.",
+    ]);
+    expect(first("<!DOCTYPE html><frameset>x</frameset>")).toEqual([
+      "1:26: ERROR: Character tokens aren't legal here",
+    ]);
+    expect(first("<!DOCTYPE html><frameset><frameset>")).toEqual([
+      "1:36: ERROR: Premature end of file. Currently open tags: html, frameset, frameset.",
+    ]);
+    expect(first("<!DOCTYPE html><frameset></frameset><div>")).toEqual([
+      "1:37: ERROR: Start tag 'div' isn't allowed here. Currently open tags: html.",
+    ]);
+    expect(first("<!DOCTYPE html><select><b></select>")).toEqual([
+      "1:24: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html, body, select.",
+    ]);
+    expect(first("<!DOCTYPE html><svg><div></svg>")).toEqual([
+      "1:21: ERROR: Start tag 'div' isn't allowed here. Currently open tags: html, body, svg.",
+      "1:26: ERROR: End tag 'svg' isn't allowed here. Currently open tags: html, body, div.",
+      "1:32: ERROR: Premature end of file. Currently open tags: html, body, div.",
+    ]);
+    expect(first("<!DOCTYPE html><svg><g></path></svg>")).toEqual([
+      "1:24: ERROR: End tag 'path' isn't allowed here. Currently open tags: html, body, svg, g.",
+      "1:24: ERROR: End tag 'path' isn't allowed here. Currently open tags: html, body, svg, g.",
+      "1:31: ERROR: End tag 'svg' isn't allowed here. Currently open tags: html, body, svg, g.",
+    ]);
+  });
+
+  it("records nothing for well-formed markup, and fragment errors against the context", () => {
+    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+    expect(
+      first(
+        "<!DOCTYPE html><html><head><title>t</title></head><body><p>a<p>b<ul><li>x<li>y</ul><table><tr><td>1<td>2<tr><td>3</table><select><option>a<option>b</select><b>x</b><a href=x>y</a></body></html>",
+      ),
+    ).toEqual([]);
+    const fragment = new HTML5.DocumentFragment(
+      new HTML5.Document(),
+      "<td>x</td><tr><b>y</tr></b>",
+      "table",
+      {
+        maxErrors: -1,
+      },
+    );
+    expect(fragment.errors.map((e) => String(e).split("\n")[0])).toEqual([
+      "1:1: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, tbody.",
+      "1:15: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html, tbody, tr.",
+      "1:18: ERROR: Character tokens aren't legal here",
+      "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
+      "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
+    ]);
   });
 });

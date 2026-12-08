@@ -94,6 +94,12 @@ export class Document extends Node {
     this.document = this;
   }
 
+  get version(): string | null {
+    nokoXmlDocumentUnwrap(this);
+
+    return Nokogiri.LibXml2!.XmlDocStruct.version(this.pointerId) || null;
+  }
+
   static parse(
     stringOrIo: string | Readable | Pathname | null,
     url:
@@ -582,7 +588,7 @@ function nokoXmlDocumentWrap(
 }
 
 /** @internal */
-function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
+export function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
   const cDocument = (rbDocument as unknown as { _doc?: LibXmlDocument | null })._doc;
   if (cDocument == null) {
     throw new RuntimeError(

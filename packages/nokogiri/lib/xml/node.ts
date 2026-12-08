@@ -8,7 +8,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 import { XML, Nokogiri } from "../namespaces.js";
@@ -23,6 +24,7 @@ import { NodeSet } from "./node-set.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
 import { ClassResolver } from "../class-resolver.js";
+import { Node as PPNode } from "./pp/node.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -39,6 +41,8 @@ export interface Node {
   xpath(...args: unknown[]): NodeSet;
   atXpath(...args: unknown[]): Node | null;
   relatedClass(className: string): unknown;
+  prettyPrint: Included<typeof PPNode>["prettyPrint"];
+  inspect: Included<typeof PPNode>["inspect"];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
@@ -61,14 +65,39 @@ export class Node {
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
-  constructor(
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _node: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute,
-    public document: unknown = null,
-  ) {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly _node!: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute;
+  document: unknown;
+
+  constructor(name: string | Node["_node"], document: unknown = null) {
+    if (typeof name === "string") {
+      const rbDocumentNode = document;
+      if (!(rbDocumentNode instanceof Node)) {
+        throw new ArgumentError("document must be a Nokogiri::XML::Node");
+      }
+      if (!(rbDocumentNode instanceof XML.Document)) {
+        warn(
+          "Passing a Node as the second parameter to Node.new is deprecated. Please pass a Document instead, or prefer an alternative constructor like Node#add_child. This will become an error in Nokogiri v1.17.0.",
+          { category: "deprecated" },
+        );
+      }
+      const libxml = Nokogiri.LibXml2!;
+      const cDocumentNode = rbDocumentNode.pointerId;
+
+      const cNode = libxml.xmlNewDocNode(libxml.XmlTreeCommonStruct.doc(cDocumentNode), 0, name);
+      nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+
+      return nokoXmlNodeWrap(
+        new.target === Node ? null : new.target,
+        cNode,
+        rbDocumentNode.document,
+      );
+    }
+    this._node = name;
+    this.document = document;
     if (document === null) return;
     let rbNodeCache = nodeCaches.get(document as object);
     if (rbNodeCache === undefined) nodeCaches.set(document as object, (rbNodeCache = new Map()));
@@ -396,6 +425,20 @@ export class Node {
 
     if (!prop) return null;
     return nokoXmlNodeWrap(null, prop, this.document) as Attr;
+  }
+
+  get externalSubset(): DTD | null {
+    const libxml = Nokogiri.LibXml2!;
+    const node = this.pointerId;
+
+    if (!libxml.XmlTreeCommonStruct.doc(node)) return null;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(node);
+    const dtd = libxml.XmlDocStruct.extSubset(doc);
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
   }
 
   get internalSubset(): DTD | null {
@@ -983,5 +1026,6 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 }
 
 include(Node, Searchable);
+include(Node, PPNode);
 include(Node, ClassResolver);
 XML.Node = Node;

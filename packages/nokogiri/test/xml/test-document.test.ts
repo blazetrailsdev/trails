@@ -35,12 +35,9 @@ import { HTML5 } from "../../lib/html5.js";
 interface PendingDocument extends Document {
   createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-  readonly externalSubset: DTD | null;
-  readonly version: string;
   dup(level?: number): PendingDocument;
   clone(level?: number): PendingDocument;
 }
-type PendingNodeClass = new (...args: unknown[]) => Node;
 const pending = (doc: unknown) => doc as PendingDocument;
 
 describe("TestDocument", () => {
@@ -1126,12 +1123,11 @@ describe("TestDocument", () => {
       doc.root!.addChild(node);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("subclass initialize modify", () => {
+    it("subclass initialize modify", () => {
       const doc = new (class extends Document {
         constructor() {
           super();
-          const bodyNode = new (Node as unknown as PendingNodeClass)("body", this);
+          const bodyNode = new Node("body", this);
           bodyNode.content = "stuff";
           this.root = bodyNode;
         }
@@ -1139,23 +1135,22 @@ describe("TestDocument", () => {
       expect(doc.root!.content).toBe("stuff");
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    // BLOCKED: nokogiri-xml-document-to-html-writes-nothing
     it.skip("manually adding reference entities", () => {
       const d = new Document();
-      const root = new (Element as unknown as PendingNodeClass)("bar", d);
-      const txt = new (Text as unknown as PendingNodeClass)("foo", d);
-      const ent = new (EntityReference as unknown as PendingNodeClass)(d, "#8217");
+      const root = new Element("bar", d);
+      const txt = new Text("foo", d);
+      const ent = new EntityReference(d, "#8217");
       root.addChild(txt);
       root.addChild(ent);
       d.addChild(root);
       expect(d.toHtml()).toMatch(/&#8217;/);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("pp", async () => {
+    it("pp", async () => {
       const out = new StringIO("");
       await PP.pp(xml(), out);
-      expect(out.string.length).toBeGreaterThan(0);
+      expect(out.string().length).toBeGreaterThan(0);
     });
 
     // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
@@ -1221,9 +1216,8 @@ describe("TestDocument", () => {
       expect(doc.externalSubset).toBe(dtd);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("version", () => {
-      expect(pending(xml()).version).toBe("1.0");
+    it("version", () => {
+      expect(xml().version).toBe("1.0");
     });
 
     for (const method of ["dup", "clone"] as const) {

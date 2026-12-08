@@ -71,6 +71,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlNewDocNode"
     | "xmlNewDocText"
     | "xmlNewNs"
+    | "xmlNewReference"
     | "XmlNodeStruct"
     | "xmlNodeSetContent"
     | "XmlNsStruct"
@@ -79,6 +80,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
   > & {
     xmlNewDoc(version: string): number;
     XmlAttributeStruct: { defaultValue(ptr: number): string | null };
+    XmlDocStruct: { version(ptr: number): string; extSubset(ptr: number): number };
     XmlDtdStruct: {
       ExternalID(ptr: number): string | null;
       SystemID(ptr: number): string | null;
