@@ -221,7 +221,7 @@ export type PackageConventions = Partial<
   >
 >;
 
-const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array" | "object"> = {
+const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array"> = {
   scopedSkipGroups: "array",
   rubyFileTsOverrideGroups: "array",
   arityOverrideGroups: "array",
@@ -340,8 +340,7 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
           ? PACKAGE_CONVENTION_KEYS[key as keyof PackageConventions]
           : undefined;
         if (kind === undefined) problems.push(`conventions: unknown or repo-wide key \`${key}\``);
-        else if (kind === "array" ? !Array.isArray(table) : !isPlainObject(table))
-          problems.push(`conventions.${key}: expected an ${kind}`);
+        else if (!Array.isArray(table)) problems.push(`conventions.${key}: expected an ${kind}`);
       }
   }
   if (problems.length > 0) throw new Error(`${file}:\n  ${problems.join("\n  ")}`);
