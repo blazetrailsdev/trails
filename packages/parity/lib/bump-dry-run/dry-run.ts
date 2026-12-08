@@ -670,13 +670,21 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     "",
     "## Gates",
     table(
-      ["Step", "Active", "Candidate", "Candidate, seed ledgered", "Candidate counts"],
+      [
+        "Step",
+        "Active",
+        "Candidate",
+        "Candidate, seed ledgered",
+        "Candidate counts",
+        "Ledgered counts",
+      ],
       gates.map((g) => [
         g.gate,
         g.active ?? "",
         g.candidate,
         g.ledgered ?? "n/a",
         g.summary.replaceAll("|", "\\|"),
+        (g.ledgeredSummary ?? "").replaceAll("|", "\\|"),
       ]),
     ),
     "",
