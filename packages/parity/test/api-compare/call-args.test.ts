@@ -1969,4 +1969,22 @@ describe("a receiver-restricted native spelling (NATIVE_RECEIVER_KINDS)", () => 
     expect(compareCallArgs(site("foo", ["call:flatten~array"]), ts).verdict).toBe("match");
     expect(compareCallArgs(site("foo", ["call:flatten~hash"]), ts).verdict).toBe("mismatch");
   });
+
+  it("refuses a native spelling whose TS receiver is not an Array or plain object", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:merge!~local", "id:a"]),
+      site("foo", ["call:assign~other", "id:a"]),
+    );
+    expect(result.verdict).toBe("mismatch");
+    expect(result.rubyArgs).toEqual(["ref:merge!~local", "ref:a"]);
+    expect(result.tsArgs).toEqual(["ref:assign~other", "ref:a"]);
+  });
+
+  it("drops a TS receiver kind from an argument the comparison did not refuse", () => {
+    const result = compareCallArgs(
+      site("foo", ["call:filter~local", "id:a"]),
+      site("foo", ["call:filter~other", "id:b"]),
+    );
+    expect(result.tsArgs).toEqual(["ref:filter", "ref:b"]);
+  });
 });

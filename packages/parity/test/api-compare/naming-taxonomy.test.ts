@@ -274,6 +274,7 @@ describe("isEquivalentSpelling", () => {
     expect(isEquivalentSpelling("merge!", "assign", undefined, "const")).toBe(false);
     expect(isEquivalentSpelling("merge!", "assign", undefined, "self")).toBe(false);
     expect(isEquivalentSpelling("merge!", "assign")).toBe(false);
+    expect(isEquivalentSpelling("merge!", "assign", undefined, "local", "other")).toBe(false);
     expect(isEquivalentSpelling("findAll", "filter", undefined, "array")).toBe(true);
     expect(isEquivalentSpelling("findAll", "filter", undefined, "hash")).toBe(false);
   });

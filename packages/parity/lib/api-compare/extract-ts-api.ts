@@ -8167,9 +8167,9 @@ function recordCallSite(
     );
     const recv =
       wrapped !== undefined
-        ? describeArg(wrapped, [])
+        ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, [])
+          ? describeArg(callee.expression, []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)
@@ -8417,7 +8417,8 @@ function describeArg(node: ts.Expression, flags: string[]): string {
     }
     if (nativeValueForms(expr).includes("compact")) return "call:compact";
     const name = callSiteName(expr);
-    return name === undefined ? "?" : `call:${name}`;
+    if (name === undefined) return "?";
+    return nativeSpellingOnOtherReceiver(expr, name) ? `call:${name}~other` : `call:${name}`;
   }
   if (ts.isPropertyAccessExpression(expr)) {
     if (expr.name.text === "prototype") return describeArg(expr.expression, flags);
@@ -9699,6 +9700,73 @@ function extractParameters(params: ts.NodeArray<ts.ParameterDeclaration>): Param
     if (admitsFunction(p)) result.admitsFunction = true;
     return result;
   });
+}
+
+/**
+ * The receiver of a CLAUDE.md native spelling (`Object.assign`'s first
+ * argument, the `.slice()` / `.flat()` / `.filter()` receiver), where the
+ * checker does not prove it an Array or a plain object. naming-taxonomy.ts's
+ * `isEquivalentSpelling` credits the spelling only on those two: a ruby-compat
+ * `Hash`, a `Map` or any other class keeps the helper (§ "Hash calls on a
+ * plain object", § "Array, String and Enumerable calls on a native value").
+ */
+function nativeSpellingOnOtherReceiver(call: ts.CallExpression, name: string): boolean {
+  const checker = currentChecker;
+  if (checker === undefined || !ts.isPropertyAccessExpression(call.expression)) return false;
+  let receiver: ts.Expression | undefined;
+  if (name === "assign") {
+    if (call.expression.expression.getText() !== "Object") return false;
+    receiver = call.arguments[0];
+  } else if (name === "slice" || name === "flat" || name === "filter") {
+    if (name === "slice" && call.arguments.length !== 0) return false;
+    receiver = call.expression.expression;
+  }
+  if (receiver === undefined) return false;
+  return !isArrayOrPlainObjectType(checker, checker.getTypeAtLocation(receiver));
+}
+
+/**
+ * An allowlist: an Array or tuple, or an object type written in the program
+ * as an object literal, a type literal, a mapped type or an interface that
+ * extends only such types, none of whose properties is declared as a method. A lib type (`Uint8Array`, `Date`,
+ * `Map`), a class instance, anything callable, `any` and `unknown` are not. A
+ * type parameter answers for its constraint.
+ */
+function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boolean {
+  if (type.flags & ts.TypeFlags.TypeParameter) {
+    const constraint = checker.getBaseConstraintOfType(type);
+    return (
+      constraint !== undefined &&
+      constraint !== type &&
+      isArrayOrPlainObjectType(checker, constraint)
+    );
+  }
+  if (type.isUnion()) {
+    return type.types
+      .filter((t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+      .every((t) => isArrayOrPlainObjectType(checker, t));
+  }
+  if (type.isIntersection()) return type.types.every((t) => isArrayOrPlainObjectType(checker, t));
+  if (checker.isArrayType(type) || checker.isTupleType(type)) return true;
+  if (!(type.flags & ts.TypeFlags.Object)) return false;
+  if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return false;
+  const declaresMethod = checker
+    .getPropertiesOfType(type)
+    .some((prop) =>
+      (prop.declarations ?? []).some((d) => ts.isMethodSignature(d) || ts.isMethodDeclaration(d)),
+    );
+  if (declaresMethod) return false;
+  const symbol = type.getSymbol();
+  if (symbol === undefined) return true;
+  if (symbol.flags & (ts.SymbolFlags.ObjectLiteral | ts.SymbolFlags.TypeLiteral)) return true;
+  if (!(symbol.flags & ts.SymbolFlags.Interface) || symbol.flags & ts.SymbolFlags.Class)
+    return false;
+  const declarations = symbol.declarations ?? [];
+  if (declarations.some((d) => /[\\/]lib\.[^\\/]*\.d\.ts$/.test(d.getSourceFile().fileName))) {
+    return false;
+  }
+  const bases = checker.getBaseTypes(type as ts.InterfaceType) ?? [];
+  return bases.every((base) => isArrayOrPlainObjectType(checker, base));
 }
 
 /** Can a function be passed in this parameter's position? An untyped parameter
