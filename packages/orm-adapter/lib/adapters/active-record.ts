@@ -1,5 +1,6 @@
 import { Base as ActiveRecordBase, VERSION } from "@blazetrails/activerecord";
 import { onLoad } from "@blazetrails/activesupport";
+import { eachPair, type Hash } from "@blazetrails/ruby-compat/hash";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Base } from "../base.js";
@@ -37,10 +38,10 @@ export class ActiveRecord extends Base {
     return this.klass.createBang(attributes) as Promise<ActiveRecordBase>;
   }
 
-  override async destroy(object: unknown): Promise<true | null> {
+  override async destroy(object: unknown): Promise<true | false | null> {
     if (this.isValidObject(object)) {
       const destroyed = await (object as ActiveRecordBase).destroy();
-      return destroyed != null && destroyed !== false ? true : null;
+      return destroyed != null && destroyed !== false ? true : destroyed;
     }
     return null;
   }
@@ -49,7 +50,9 @@ export class ActiveRecord extends Base {
   protected constructRelation(relation: Model | Relation, options: Options): Relation {
     const [conditions, order, limit, offset] = this.extractConditionsBang(options);
 
-    relation = (relation as Model).where(this.conditionsToFields(conditions as Options));
+    relation = (relation as Model).where(
+      this.conditionsToFields(conditions as Options | Hash<string, unknown>),
+    );
     if (order.length > 0) relation = relation.order(this.orderClause(order));
     if (limit != null && limit !== false) relation = relation.limit(limit as number);
     if (offset != null && offset !== false) {
@@ -60,9 +63,9 @@ export class ActiveRecord extends Base {
   }
 
   /** @internal */
-  protected conditionsToFields(conditions: Options): Options {
+  protected conditionsToFields(conditions: Options | Hash<string, unknown>): Options {
     const fields: Options = {};
-    for (const [key, value] of Object.entries(conditions)) {
+    eachPair(conditions, (key: string, value: unknown) => {
       let assoc;
       if (
         value instanceof ActiveRecordBase &&
@@ -89,7 +92,7 @@ export class ActiveRecord extends Base {
       } else {
         fields[key] = value;
       }
-    }
+    });
     return fields;
   }
 

@@ -1478,7 +1478,12 @@
       "win32.ts::Win32HomeError": "Rake::Win32::Win32HomeError"
     }
   },
-  "responders": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "responders": {
+    "rows": 2,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "action-controller/responder.ts::Responder": "ActionController::Responder" }
+  },
   "rqrcode": {
     "rows": 8,
     "excluded": [],

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import "@blazetrails/vitest-matchers";
 import { Base, Schema } from "@blazetrails/activerecord";
+import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { ambientConnection } from "../../../../activerecord/test/support/rocket-tables.js";
@@ -79,6 +80,15 @@ describe("[ActiveRecord orm adapter]", () => {
   );
 
   describe("#conditions_to_fields", () => {
+    it("reads a HashWithIndifferentAccess as its pairs, so a miss finds nothing", async () => {
+      const adapter = (User as unknown as Adapted).toAdapter();
+      const fred = await User.createBang({ name: "Fred" });
+      const miss = new HashWithIndifferentAccess({ name: "Betty" });
+      expect(await adapter.findFirst(miss as never)).toBeNull();
+      const hit = new HashWithIndifferentAccess({ name: "Fred" });
+      expect(await adapter.findFirst(hit as never)).toEqualRuby(fred);
+    });
+
     describe("with non-standard association keys", () => {
       const adapter = () => (PerverseNote as unknown as Adapted).toAdapter() as unknown as Exposed;
 
