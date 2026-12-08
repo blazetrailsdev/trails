@@ -599,9 +599,11 @@ try {
       console.error("Could not keep the in-memory database:", e);
     }
   }
-  app = trailties.Trails.application;
+  const application = trailties.Trails.application!;
+  application.reloadRoutesUnlessLoaded();
+  app = application;
   status("Running");
-  post({ type: "booted" });
+  post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
 } catch (e) {
   bootError = e;
   console.error("Boot failed:", e);
