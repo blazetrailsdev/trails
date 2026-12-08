@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Pull-request-only lane narrowing for the `changes` job. Every other event
+# runs each lane whole, so the job's outputs fall back to "everything" when
+# this script did not run.
+#
+#   pr-scope.sh <base> <head>     print the outputs for a PR diff
+#   pr-scope.sh --self-test
+#
+# Outputs:
+#   promise_shards    JSON matrix rows for the promise-counts job: the shards
+#                     holding a changed package, as promise-count.ts's
+#                     `--changed` scopes them. `[]` when none does.
+#   sat_lanes         the satellite lanes this diff reaches, space-separated.
+#                     A satellite runs when its own package, or a workspace
+#                     package its package.json depends on directly, changed.
+#   comparison_scope  the packages scripts/ci/scoped-comparison.sh compares in
+#                     place of the whole-surface Rails API/Test Comparison job,
+#                     space-separated; empty when the whole surface is compared.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+ALL_PROMISE_SHARDS='[{"shard":"activerecord","filter":"--only activerecord"},{"shard":"action-and-support","filter":"--only actionpack,actionview,activesupport,trailties"},{"shard":"rest","filter":"--except activerecord,actionpack,actionview,activesupport,trailties"}]'
+# packages/parity/lib/promise-count.ts `changesEveryPackage`.
+PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.json$|pnpm-lock\.yaml$|packages/parity/lib/promise-count)|(^|/)tsconfig[^/]*\.json$|(^|/)promise-count-mark\.json$'
+PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
+
+# name:package:package.json fields whose @blazetrails/* entries are its direct
+# dependencies. `compat` is the playground's second smoke pass.
+SATELLITES='activestorage:activestorage:dependencies
+actioncable:actioncable:dependencies
+standalone:activerecord-cli:dependencies
+genapp:trailties:dependencies
+compat:website:dependencies,devDependencies'
+ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | tr '\n' ' ' | sed 's/ $//')
+# Workspace topology and the workflow itself reach every satellite, as does a
+# satellite's own driver script.
+SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/(ci/pr-scope\.sh$|generated-app-smoke\.sh$|standalone-ar-install-smoke/))'
+
+# Packages the scoped driver cannot stand in for: other packages call into the
+# first three; actionpack, html-sanitizer, stimulus and turbo are compared
+# under other keys than their directory name; the rest own a gate only the
+# whole-surface job runs (receipt audit, dependency lint, fixtures and schema
+# comparison, method order, test names, the generator freshness checks).
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
+COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
+COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
+COMPARISON_MAX_PKGS=4
+
+changed_packages() {
+  sed -nE 's#^packages/([^/]+)/.*#\1#p' <<<"$1" | sort -u
+}
+
+direct_deps() {
+  local pkg="$1" fields="$2"
+  jq -r --arg fields "$fields" \
+    '. as $p | $fields | split(",")[] | ($p[.] // {}) | keys[] | select(startswith("@blazetrails/")) | sub("@blazetrails/"; "")' \
+    "$root/packages/$pkg/package.json"
+}
+
+promise_shards() {
+  local files="$1" rows=()
+  if grep -qE "$PROMISE_ALL_RE" <<<"$files"; then
+    echo "$ALL_PROMISE_SHARDS"
+    return
+  fi
+  if grep -qE '^packages/activerecord/' <<<"$files"; then rows+=(0); fi
+  if grep -qE "$PROMISE_MID_RE" <<<"$files"; then rows+=(1); fi
+  if grep -E '^(packages/[^/]+/|scripts/)' <<<"$files" | grep -vE '^packages/activerecord/' | grep -qvE "$PROMISE_MID_RE"; then
+    rows+=(2)
+  fi
+  jq -c --argjson rows "$(printf '%s\n' "${rows[@]}" | jq -sc .)" '[.[$rows[]]]' <<<"$ALL_PROMISE_SHARDS"
+}
+
+sat_lanes() {
+  local files="$1" pkgs out="" name pkg fields
+  if grep -qE "$SAT_ALL_RE" <<<"$files"; then
+    echo "$ALL_SAT_LANES"
+    return
+  fi
+  pkgs=$(changed_packages "$files")
+  while IFS=: read -r name pkg fields; do
+    if grep -qxFf <({ echo "$pkg"; direct_deps "$pkg" "$fields"; }) <<<"$pkgs"; then
+      out="$out $name"
+    fi
+  done <<<"$SATELLITES"
+  echo "${out# }"
+}
+
+comparison_scope() {
+  local files="$1" pkgs
+  if grep -vE "$COMPARISON_FREE_RE" <<<"$files" | grep -qE "$COMPARISON_FULL_RE"; then return; fi
+  pkgs=$(changed_packages "$files")
+  if [ -z "$pkgs" ] || grep -qvE '^[a-z0-9-]+$' <<<"$pkgs"; then return; fi
+  if grep -qxFf <(tr ' ' '\n' <<<"$COMPARISON_FULL_PKGS") <<<"$pkgs"; then return; fi
+  if [ "$(wc -l <<<"$pkgs")" -gt "$COMPARISON_MAX_PKGS" ]; then return; fi
+  tr '\n' ' ' <<<"$pkgs" | sed 's/ $//'
+}
+
+scope() {
+  local files="$1"
+  echo "promise_shards=$(promise_shards "$files")"
+  echo "sat_lanes=$(sat_lanes "$files")"
+  echo "comparison_scope=$(comparison_scope "$files")"
+}
+
+if [ "${1:-}" = --print-comparison-full-packages ]; then
+  echo "$COMPARISON_FULL_PKGS"
+  exit 0
+fi
+
+if [ "${1:-}" = --self-test ]; then
+  expect() {
+    local got
+    got=$(scope "$1" | grep "^$2=" | cut -d= -f2-)
+    if [ "$got" != "$3" ]; then
+      echo "pr-scope self-test: files=[$1] $2 got [$got] want [$3]" >&2
+      exit 1
+    fi
+  }
+  mid='{"shard":"action-and-support","filter":"--only actionpack,actionview,activesupport,trailties"}'
+  rest='{"shard":"rest","filter":"--except activerecord,actionpack,actionview,activesupport,trailties"}'
+  expect "packages/jwt/lib/jwt.ts" promise_shards "[$rest]"
+  expect "packages/activerecord/lib/base.ts" promise_shards '[{"shard":"activerecord","filter":"--only activerecord"}]'
+  expect $'packages/actionview/lib/a.ts\nscripts/papers/cli.ts' promise_shards "[$mid,$rest]"
+  expect "docs/x.md" promise_shards "[]"
+  expect "packages/jwt/tsconfig.json" promise_shards "$ALL_PROMISE_SHARDS"
+  expect "packages/jwt/parity/promise-count-mark.json" promise_shards "$ALL_PROMISE_SHARDS"
+  expect "eslint/no-node-builtins.mjs" promise_shards "$ALL_PROMISE_SHARDS"
+
+  expect "packages/jwt/lib/jwt.ts" sat_lanes ""
+  expect "packages/activestorage/lib/service.ts" sat_lanes "activestorage"
+  expect "packages/actioncable/lib/server.ts" sat_lanes "actioncable"
+  expect "packages/tsc-core/lib/a.ts" sat_lanes "standalone"
+  expect "packages/browser-runtime/lib/a.ts" sat_lanes "compat"
+  expect "packages/ruby-compat/lib/object.ts" sat_lanes "$ALL_SAT_LANES"
+  expect "pnpm-lock.yaml" sat_lanes "$ALL_SAT_LANES"
+  expect ".github/workflows/ci.yml" sat_lanes "$ALL_SAT_LANES"
+  expect "scripts/generated-app-smoke.sh" sat_lanes "$ALL_SAT_LANES"
+  expect "scripts/bench/conduit/run.sh" sat_lanes ""
+
+  expect "packages/jwt/lib/jwt.ts" comparison_scope "jwt"
+  expect $'packages/thor/lib/thor.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "jwt thor"
+  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "jwt"
+  expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
+  expect "packages/activerecord/lib/base.ts" comparison_scope ""
+  expect "packages/actionpack/lib/a.ts" comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\nvendor/sources.ts' comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\nscripts/ci/pr-scope.sh' comparison_scope ""
+  expect $'packages/a/x\npackages/b/x\npackages/c/x\npackages/d/x\npackages/e/x' comparison_scope ""
+  expect "docs/x.md" comparison_scope ""
+  expect 'packages/$(id)/x' comparison_scope ""
+  echo "pr-scope self-test: ok"
+  exit 0
+fi
+
+base="$1" head="$2"
+if ! files=$(git diff --name-only "$base"..."$head" 2>/dev/null); then
+  echo "promise_shards=$ALL_PROMISE_SHARDS"
+  echo "sat_lanes=$ALL_SAT_LANES"
+  echo "comparison_scope="
+  exit 0
+fi
+scope "$files"
