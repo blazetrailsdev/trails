@@ -30,7 +30,7 @@ describe("ChunkyPNG::Canvas::Resampling", () => {
     it("should not change the original image's dimensions", () => {
       const before = subject.dimension();
       subject.resampleNearestNeighbor(1, 1);
-      expect(subject.dimension().eql(before)).toBe(true);
+      expect(subject.dimension()).toEqual(before);
     });
   });
 
@@ -40,10 +40,8 @@ describe("ChunkyPNG::Canvas::Resampling", () => {
     });
 
     it("should change the original image's dimensions", () => {
-      const before = subject.dimension();
       subject.resampleNearestNeighborBang(1, 1);
-      expect(subject.dimension().eql(before)).toBe(false);
-      expect(subject.dimension().eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
+      expect(subject.dimension()).toEqual(ChunkyPNG.Dimension("1x1"));
     });
   });
 });

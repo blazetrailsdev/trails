@@ -48,7 +48,7 @@ describe("ChunkyPNG::Canvas", () => {
 
   describe("#dimension", () => {
     it("should return the dimensions as a Dimension instance", () => {
-      expect(subject.dimension().eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
+      expect(subject.dimension()).toEqual(ChunkyPNG.Dimension("1x1"));
     });
   });
 
@@ -253,8 +253,10 @@ describe("ChunkyPNG::Canvas", () => {
     it("should change the dimension of the canvas", () => {
       const from = subject.dimension();
       subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
-      expect(from.eql(ChunkyPNG.Dimension("1x1"))).toBe(true);
-      expect(subject.dimension().eql(ChunkyPNG.Dimension("2x2"))).toBe(true);
+      expect([from, subject.dimension()]).toEqual([
+        ChunkyPNG.Dimension("1x1"),
+        ChunkyPNG.Dimension("2x2"),
+      ]);
     });
 
     it("should change the pixel array", () => {
