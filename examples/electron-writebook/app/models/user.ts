@@ -23,8 +23,10 @@ export interface UserScopes {
 
 export type UserRelation = Relation<User> & UserScopes;
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface User extends Included<typeof Role>, Included<typeof Transferable> {}
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class User extends ApplicationRecord {
   declare name: string;
   declare email_address: string | null;
