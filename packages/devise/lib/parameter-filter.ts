@@ -1,7 +1,10 @@
+import { Hash, eachPair, hasKey, hashAref, hashAset, update } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Devise } from "./namespaces.js";
 
-type Conditions = Record<string, unknown>;
+type Conditions = Record<string, unknown> | Hash<string, unknown>;
 
 export class ParameterFilter {
   /** @internal */
@@ -15,19 +18,23 @@ export class ParameterFilter {
   }
 
   filter(conditions: Conditions): Conditions {
-    conditions = this.stringifyParams({ ...conditions });
+    conditions = this.stringifyParams(rbObjDup(conditions));
 
-    Object.assign(
-      conditions,
+    update(
+      conditions as Record<string, unknown>,
       this.filteredHashByMethodForGivenKeys(
-        { ...conditions },
+        rbObjDup(conditions),
         "downcase",
         this._caseInsensitiveKeys,
       ),
     );
-    Object.assign(
-      conditions,
-      this.filteredHashByMethodForGivenKeys({ ...conditions }, "strip", this._stripWhitespaceKeys),
+    update(
+      conditions as Record<string, unknown>,
+      this.filteredHashByMethodForGivenKeys(
+        rbObjDup(conditions),
+        "strip",
+        this._stripWhitespaceKeys,
+      ),
     );
 
     return conditions;
@@ -39,11 +46,11 @@ export class ParameterFilter {
     conditionKeys: string[],
   ): Conditions {
     for (const k of conditionKeys) {
-      if (!Object.hasOwn(conditions, k)) continue;
+      if (!hasKey(conditions, k)) continue;
 
-      const value = conditions[k];
+      const value = hashAref(conditions, k);
       if (typeof value === "string") {
-        conditions[k] = method === "downcase" ? value.toLowerCase() : value.trim();
+        hashAset(conditions, k, method === "downcase" ? value.toLowerCase() : strip(value));
       }
     }
 
@@ -51,14 +58,17 @@ export class ParameterFilter {
   }
 
   stringifyParams<T>(conditions: T): T {
-    if (typeof conditions !== "object" || conditions === null || Array.isArray(conditions)) {
+    if (
+      !(conditions instanceof Hash) &&
+      (typeof conditions !== "object" ||
+        conditions === null ||
+        Object.getPrototypeOf(conditions) !== Object.prototype)
+    ) {
       return conditions;
     }
-    for (const [k, v] of Object.entries(conditions)) {
-      if (this.isParamRequiresStringConversion(v)) {
-        (conditions as Conditions)[k] = rbObjAsString(v);
-      }
-    }
+    eachPair(conditions as Conditions, (k: string, v: unknown) => {
+      if (this.isParamRequiresStringConversion(v)) hashAset(conditions, k, rbObjAsString(v));
+    });
     return conditions;
   }
 

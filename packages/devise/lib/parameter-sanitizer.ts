@@ -1,10 +1,15 @@
 import { Parameters } from "@blazetrails/actionpack";
 import { isPresent, stripHeredoc } from "@blazetrails/activesupport";
+import { keys, type Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "./namespaces.js";
 
 type Block = (params: Parameters) => unknown;
+
+interface ResourceClass {
+  authenticationKeys: string[] | Record<string, unknown> | Hash<string, unknown>;
+}
 
 interface PermitOptions {
   keys?: string[] | null;
@@ -27,11 +32,7 @@ export class ParameterSanitizer {
   /** @internal */
   private _permitted: Record<string, string[] | Block>;
 
-  constructor(
-    resourceClass: { authenticationKeys: string[] | Record<string, unknown> },
-    resourceName: string,
-    params: Parameters,
-  ) {
+  constructor(resourceClass: ResourceClass, resourceName: string, params: Parameters) {
     this._authKeys = this.extractAuthKeys(resourceClass);
     this._params = params;
     this._resourceName = resourceName;
@@ -104,11 +105,9 @@ export class ParameterSanitizer {
   }
 
   /** @internal */
-  private extractAuthKeys(klass: {
-    authenticationKeys: string[] | Record<string, unknown>;
-  }): string[] {
+  private extractAuthKeys(klass: ResourceClass): string[] {
     const authKeys = klass.authenticationKeys;
-    return Array.isArray(authKeys) ? authKeys : Object.keys(authKeys);
+    return Array.isArray(authKeys) ? authKeys : keys(authKeys);
   }
 
   /** @internal */

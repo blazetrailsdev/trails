@@ -1,3 +1,4 @@
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { upcaseFirst } from "@blazetrails/activesupport";
 import {
   classModule,
@@ -12,12 +13,12 @@ type Model = Record<string, unknown>;
 type Predicate = () => unknown;
 
 export const DirtyTrackingActiveRecordMethods = {
-  deviseEmailBeforeLastSave(this: Model): unknown {
-    return this.emailBeforeLastSave;
+  get deviseEmailBeforeLastSave(): unknown {
+    return (this as Model).emailBeforeLastSave;
   },
 
-  deviseEmailInDatabase(this: Model): unknown {
-    return this.emailInDatabase;
+  get deviseEmailInDatabase(): unknown {
+    return (this as Model).emailInDatabase;
   },
 
   isDeviseSavedChangeToEmail(this: Model): unknown {
@@ -45,12 +46,14 @@ export const DirtyTrackingActiveRecordMethods = {
 };
 
 export const DirtyTrackingMongoidMethods = {
-  deviseEmailBeforeLastSave(this: Model): unknown {
-    return rbObjRespondTo(this, "emailPreviouslyWas") ? this.emailPreviouslyWas : this.emailWas;
+  get deviseEmailBeforeLastSave(): unknown {
+    return rbObjRespondTo(this, "emailPreviouslyWas")
+      ? (this as Model).emailPreviouslyWas
+      : (this as Model).emailWas;
   },
 
-  deviseEmailInDatabase(this: Model): unknown {
-    return this.emailWas;
+  get deviseEmailInDatabase(): unknown {
+    return (this as Model).emailWas;
   },
 
   isDeviseSavedChangeToEmail(this: Model): unknown {
@@ -71,7 +74,7 @@ export const DirtyTrackingMongoidMethods = {
 
   deviseUnconfirmedEmailWillChangeBang(this: Model): unknown {
     (this.unconfirmed_emailWillChange as Predicate)();
-    return ((this.changedAttributes as Record<string, unknown>)["unconfirmed_email"] = null);
+    return hashAset(this.changedAttributes as object, "unconfirmed_email", null);
   },
 
   isDeviseRespondToAndWillSaveChangeToAttribute(this: Model, attribute: string): unknown {

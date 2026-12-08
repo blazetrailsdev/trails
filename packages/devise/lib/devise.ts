@@ -1,4 +1,6 @@
+import "@blazetrails/orm-adapter";
 import "@blazetrails/responders";
+import "@blazetrails/warden";
 import {
   Dependencies,
   Deprecation,
@@ -12,6 +14,7 @@ import {
   mattrReader,
   minutes,
   onLoad,
+  underscore,
   weeks,
   type Duration,
 } from "@blazetrails/activesupport";
@@ -205,7 +208,7 @@ mattrAccessor.call(Devise, "httpAuthenticationRealm");
 Devise.httpAuthenticationRealm = "Application";
 
 mattrAccessor.call(Devise, "emailRegexp");
-Devise.emailRegexp = /^[^@\s]+@[^@\s]+$/;
+Devise.emailRegexp = /^[^@ \t\r\n\f\v]+@[^@ \t\r\n\f\v]+$/;
 
 mattrAccessor.call(Devise, "passwordLength");
 Devise.passwordLength = new Range(6, 128);
@@ -436,7 +439,7 @@ export function addModule(moduleName: string, options: AddModuleOptions = {}): v
       [key, value] = [moduleName, []];
     } else if (typeof route === "string") {
       [key, value] = [route, []];
-    } else if (typeof route === "object") {
+    } else if (typeof route === "object" && !Array.isArray(route)) {
       [key, value] = [Object.keys(route)[0], flatten(Object.values(route)) as (string | null)[]];
     } else {
       throw new ArgumentError(":route should be true, a Symbol or a Hash");
@@ -450,7 +453,7 @@ export function addModule(moduleName: string, options: AddModuleOptions = {}): v
   }
 
   if (options.model != null && options.model !== false) {
-    const path = options.model === true ? `devise/models/${moduleName}` : options.model;
+    const path = options.model === true ? `devise/models/${underscore(moduleName)}` : options.model;
     const camelized = camelize(moduleName);
     Devise.Models!.autoload(camelized, path);
   }

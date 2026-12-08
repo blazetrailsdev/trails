@@ -1,8 +1,13 @@
-import { classify, singularize, wrap } from "@blazetrails/activesupport";
+import { classify, dasherize, singularize, underscore, wrap } from "@blazetrails/activesupport";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbClassInheritedP } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
-import { rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbObjAsString,
+  rbObjRespondTo,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strSqueeze, trTrans } from "@blazetrails/ruby-compat/string/tr";
 import type { Getter } from "./devise.js";
@@ -77,7 +82,7 @@ export class Mapping {
       (options.singular as string | undefined) ??
       singularize(trTrans(this.scopedPath, "/", "_", false));
 
-    this.className = (options.className as string | undefined) ?? classify(name);
+    this.className = rbObjAsString(options.className ?? classify(name));
     this._klass = Devise.ref(this.className);
 
     this.path = String(options.path ?? name);
@@ -151,14 +156,22 @@ export class Mapping {
   /** @internal */
   private defaultControllers(options: Options): void {
     const mod = (options.module as string | undefined) ?? "devise";
-    this.controllers = new Hash<string, string>((h, k) => (h.set(k, `${mod}/${k}`), `${mod}/${k}`));
+    this.controllers = new Hash<string, string>((h, k) => {
+      const v = `${mod}/${dasherize(underscore(k))}`;
+      h.set(k, v);
+      return v;
+    });
     if (options.controllers != null) this.controllers.mergeBang(options.controllers);
     this.controllers.each((k, v) => this.controllers.set(k, String(v)));
   }
 
   /** @internal */
   private defaultPathNames(options: Options): void {
-    this.pathNames = new Hash<string, string>((h, k) => (h.set(k, String(k)), String(k)));
+    this.pathNames = new Hash<string, string>((h, k) => {
+      const v = dasherize(underscore(k));
+      h.set(k, v);
+      return v;
+    });
     this.pathNames.set("registration", "");
     if (options.pathNames != null) this.pathNames.mergeBang(options.pathNames);
   }

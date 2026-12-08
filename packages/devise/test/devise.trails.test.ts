@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { classAttribute } from "@blazetrails/activesupport";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import {
+  HashWithIndifferentAccess,
+  classAttribute,
+  type Autoload,
+} from "@blazetrails/activesupport";
+import { constSet, extend } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Parameters } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -10,6 +14,7 @@ import {
   Models,
   ParameterFilter,
   ParameterSanitizer,
+  TimeInflector,
   TokenGenerator,
 } from "../lib/index.js";
 
@@ -38,13 +43,20 @@ describe("Devise module registry", () => {
     expect(Devise.CONTROLLERS.omniauthable).toBe("omniauthCallbacks");
   });
 
-  it("inserts a module at the given position and rejects unknown options", () => {
+  it("inserts a module at the given position and rejects unknown options", async () => {
     Devise.addModule("papaya", { insertAt: 0 });
     expect(Devise.ALL[0]).toBe("papaya");
     Devise.ALL.splice(0, 1);
     expect(() => Devise.addModule("papaya", { nope: true } as never)).toThrow(/Unknown key: :nope/);
-    expect(() => Devise.addModule("papaya", { route: 1 as never })).toThrow(
-      ":route should be true, a Symbol or a Hash",
+    for (const route of [1, ["session"]]) {
+      expect(() => Devise.addModule("papaya", { route: route as never })).toThrow(
+        ":route should be true, a Symbol or a Hash",
+      );
+      Devise.ALL.splice(Devise.ALL.indexOf("papaya"), 1);
+    }
+    const autoloads = (Devise.Models as unknown as Autoload.Autoload)._autoloads!;
+    expect(await autoloads.DatabaseAuthenticatable()).toBe(
+      "devise/models/database_authenticatable",
     );
     Devise.ALL.splice(Devise.ALL.indexOf("papaya"), 1);
   });
@@ -78,7 +90,11 @@ describe("Devise::Mapping", () => {
     expect(mapping.signOutVia).toBe("delete");
     expect(mapping.controllers.get("sessions")).toBe("devise/sessions");
     expect(mapping.pathNames.get("registration")).toBe("");
-    expect(mapping.pathNames.get("signIn")).toBe("signIn");
+    expect(mapping.pathNames.get("signIn")).toBe("sign-in");
+    expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth-callbacks");
+    expect(new Mapping("accounts", { className: DeviseTrailsAccount }).className).toBe(
+      "DeviseTrailsAccount",
+    );
   });
 
   it("defines a predicate per registered module", () => {
@@ -96,7 +112,7 @@ describe("Devise::Models.config", () => {
     const ClassMethods = {};
     Models.config(ClassMethods, "stretches");
     class Parent {}
-    Object.defineProperties(Parent, Object.getOwnPropertyDescriptors(ClassMethods));
+    extend(Parent, ClassMethods);
     class Child extends Parent {}
     const [parent, child] = [Parent, Child] as unknown as { stretches: number }[];
     expect(child.stretches).toBe(Devise.stretches);
@@ -119,6 +135,20 @@ describe("Devise::ParameterFilter", () => {
       id: "1",
     });
     expect(filter.stringifyParams("raw")).toBe("raw");
+    expect(filter.filter({ login: "\u00a0A\u00a0" })).toEqual({ login: "\u00a0A\u00a0" });
+  });
+
+  it("filters a HashWithIndifferentAccess in a copy and leaves Parameters alone", () => {
+    const filter = new ParameterFilter(["email"], ["email"]);
+    const conditions = new HashWithIndifferentAccess({ email: " A@B.com ", id: 1 });
+    const filtered = filter.filter(conditions) as HashWithIndifferentAccess;
+    expect(filtered).toBeInstanceOf(HashWithIndifferentAccess);
+    expect(filtered.get("email")).toBe("a@b.com");
+    expect(filtered.get("id")).toBe("1");
+    expect(conditions.get("email")).toBe(" A@B.com ");
+    const params = new Parameters({ email: 1 });
+    expect(filter.stringifyParams(params)).toBe(params);
+    expect(params.get("email")).toBe(1);
   });
 });
 
@@ -165,6 +195,13 @@ describe("Devise::ParameterSanitizer", () => {
   });
 });
 
+describe("Devise::TimeInflector", () => {
+  it("delegates time_ago_in_words to its instance", () => {
+    expect(TimeInflector.instance).toBeInstanceOf(TimeInflector);
+    expect(TimeInflector.timeAgoInWords(new Date(Date.now() - 3 * 60 * 1000))).toBe("3 minutes");
+  });
+});
+
 describe("Devise::Encryptor", () => {
   const klass = { pepper: "blahblah", stretches: 4 };
 
@@ -176,6 +213,16 @@ describe("Devise::Encryptor", () => {
       false,
     );
     expect(Devise.Encryptor!.compare(klass, "", "super secret")).toBe(false);
+  });
+
+  it("accepts a trails digest that Ruby's bcrypt verified", () => {
+    const trailsDigest = "$2a$04$GP52pCOkoJKOi9zqU.RLVe7GimzKRgvLf1IlsuOLWKMtPbMSIpv9e";
+    expect(Devise.Encryptor!.compare(klass, trailsDigest, "super secret")).toBe(true);
+  });
+
+  it("peppers a nil password as the empty string", () => {
+    const digest = Devise.Encryptor!.digest(klass, null);
+    expect(Devise.Encryptor!.compare(klass, digest, "")).toBe(true);
   });
 
   it("round-trips its own digest at the class's cost", () => {
