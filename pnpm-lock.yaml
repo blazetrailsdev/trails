@@ -1957,9 +1957,6 @@ importers:
 
   packages/rack-test:
     dependencies:
-      '@blazetrails/activesupport':
-        specifier: workspace:*
-        version: link:../activesupport
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date
@@ -1969,6 +1966,10 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
 
   packages/rackup:
     dependencies:
