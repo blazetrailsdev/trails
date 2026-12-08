@@ -56,7 +56,7 @@ export class Logger extends RubyLogger {
     );
   }
 
-  /** @inlinedFrom ActiveSupport::LoggerThreadSafeLevel#initialize rails/v8.0.5.2/activesupport/lib/active_support/logger_thread_safe_level.rb:10-13 */
+  /** @inlinedFrom ActiveSupport::LoggerThreadSafeLevel#initialize rails/v8.1.4.1/activesupport/lib/active_support/logger_thread_safe_level.rb:10-13 */
   constructor(
     logdev: Logdev = defaultOutput,
     shiftAge?: number | string | LoggerKwargs,
