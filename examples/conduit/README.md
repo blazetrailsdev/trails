@@ -166,6 +166,7 @@ using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for 
 
 With all four holders released, about 11.7 KB per feed request is still promoted, at 40 users as at 600. It is not requests caught in flight by a scavenge, and no old-to-new slot host shows it. It is
 filed as `request-promotes-eleven-kb-with-no-slot-holder`.
+
 `ExecutionContext.clear` no longer carries the 40% tag. Its store is a plain object with no prototype,
 as a Ruby `{}` is, and `clear` is `hashClear`, which leaves no obsolete table. `QueryCache::Store`
 keeps its `Map` and its tag: a plain object there made `size` and `@map.shift` O(n). Promoted bytes per
