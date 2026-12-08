@@ -4,12 +4,13 @@ import { Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { Trails } from "@blazetrails/trailties";
 import { WebPush } from "@blazetrails/web-push";
+import { PointError } from "@blazetrails/ruby-compat/openssl-pkey-ec";
 import { fixture, stubWebPushDnsResolution, useTestCase } from "../../test-helper.ts";
 import type { Membership } from "../../../app/models/membership.ts";
 import { Subscription } from "../../../app/models/push/subscription.ts";
 import type { Room } from "../../../app/models/room.ts";
 import type { User } from "../../../app/models/user.ts";
-import type { Pool } from "../../../lib/web-push/pool.ts";
+import { Pool } from "../../../lib/web-push/pool.ts";
 
 const memberships = (label: string) => fixture<Membership>("memberships", label);
 const users = (...labels: string[]) => Promise.all(labels.map((l) => fixture<User>("users", l)));
@@ -99,5 +100,22 @@ describe("WebPush::PoolTest", () => {
     await waitForDeliveries(6);
 
     expect(queriesForTwo).toBe(queriesForFour);
+  });
+
+  it("a delivery failing on any OpenSSL error invalidates the subscription", async () => {
+    vi.spyOn(WebPush, "payloadSend").mockRejectedValue(new PointError("invalid point"));
+    const invalidated: unknown[] = [];
+    const failing = new Pool({
+      invalidSubscriptionHandler: (id: unknown) => void invalidated.push(id),
+    });
+    try {
+      const subscriptions = subscriptionsOf(await userIds("david"));
+      const ids = (await subscriptions.pluck("id")) as unknown[];
+      await failing.queue(payload as never, subscriptions);
+      await expect.poll(() => invalidated.length).toBe(ids.length);
+      expect(invalidated.toSorted()).toEqual(ids.toSorted());
+    } finally {
+      await failing.shutdown();
+    }
   });
 });

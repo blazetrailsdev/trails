@@ -15,6 +15,7 @@ import {
 
 const SSLError = (OpenSSL as unknown as { SSL: { SSLError: new (m?: string) => Error } }).SSL
   .SSLError;
+const OpenSSLError = OpenSSL.OpenSSLError;
 
 function stubPid(pid: number): void {
   vi.spyOn(Process, "pid", "get").mockReturnValue(pid);
@@ -108,7 +109,7 @@ describe("WebPush::ConnectionsTest", () => {
         .request(pinnedConnection(server), pushRequest("/push/1"))
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(Connections.ConnectionLost);
-      expect(error).not.toBeInstanceOf(SSLError);
+      expect(error).not.toBeInstanceOf(OpenSSLError);
       expect(server.requests).toEqual(["/push/0", "/push/1"]);
       expect(server.connections).toBe(1);
     });
@@ -120,7 +121,7 @@ describe("WebPush::ConnectionsTest", () => {
         .request(pinnedConnection(server), pushRequest())
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(Connections.ConnectionLost);
-      expect(error).not.toBeInstanceOf(SSLError);
+      expect(error).not.toBeInstanceOf(OpenSSLError);
       expect(server.requests.length).toBe(1);
     });
   });

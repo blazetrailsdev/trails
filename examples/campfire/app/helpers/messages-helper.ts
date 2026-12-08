@@ -94,7 +94,7 @@ export const MessagesHelper = {
     try {
       const messageTimestampMilliseconds = message.created_at.toFs("epoch");
 
-      return this.tag().div(
+      return await this.tag().div(
         {
           id: this.domId(message),
           class: `message ${isAllEmoji(await message.plainTextBody()) ? "message--emoji" : ""}`,

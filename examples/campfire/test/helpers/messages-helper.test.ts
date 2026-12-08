@@ -24,7 +24,10 @@ class MessagesHelperTest extends CampfireViewTestCase {
     (this as unknown as { tests(helper: unknown): void }).tests(MessagesHelper);
   }
 }
-type View = { messagePresentation(message: Message): Promise<unknown> };
+type View = {
+  messagePresentation(message: Message): Promise<unknown>;
+  messageTag(message: Message, block: () => unknown): Promise<unknown>;
+};
 type Element = { get(name: string): string | null; text(): string };
 type Fragment = {
   css(selector: string): { toA(): Element[] };
@@ -83,6 +86,18 @@ describe("MessagesHelperTest", () => {
 
     return await createMessage(body);
   }
+
+  it("message_tag renders the unrenderable message when its block raises", async () => {
+    const message = await createMessage("<div>Hello</div>");
+
+    const html = String(
+      await (t().view() as unknown as View).messageTag(message, async () => {
+        throw new Error("boom");
+      }),
+    );
+
+    expect(html).toContain("Failed to load message content");
+  });
 
   it("message_presentation neutralizes unsafe URI schemes in links", async () => {
     const message = await createMessage('<div><a href="javascript:alert(1)">x</a></div>');

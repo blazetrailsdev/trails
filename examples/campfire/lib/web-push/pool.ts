@@ -78,7 +78,7 @@ export class Pool {
     try {
       await notification.deliver({ connection: this.connection });
     } catch (ex) {
-      if (!(ex instanceof ExpiredSubscription || ex instanceof OpenSSL.SSL.SSLError)) throw ex;
+      if (!(ex instanceof ExpiredSubscription || ex instanceof OpenSSL.OpenSSLError)) throw ex;
       if (this.invalidSubscriptionHandler) this.invalidateSubscriptionLater(id);
     }
   }
