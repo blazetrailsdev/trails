@@ -308,11 +308,20 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   maxErrors = -1;
   private errCount = 0;
 
-  setLimits(maxAttributes: number, maxErrors: number): this {
+  setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
     this.maxErrors = maxErrors;
     const tokenizer = this.tokenizer as unknown as {
       currentToken: { attrs: unknown[] };
       _leaveAttrName(): void;
+      _consume(): number;
+    };
+    const openElements = this.openElements;
+    const consume = tokenizer._consume;
+    tokenizer._consume = function (this: typeof tokenizer) {
+      if (maxTreeDepth >= 0 && openElements.stackTop + 1 > maxTreeDepth) {
+        throw new ArgumentError("Document tree depth limit exceeded");
+      }
+      return consume.call(this);
     };
     const leaveAttrName = tokenizer._leaveAttrName;
     tokenizer._leaveAttrName = function (this: typeof tokenizer) {
@@ -393,27 +402,6 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-max-tree-depth-checks-open-elements
- */
-function performParse(root: DefaultTreeAdapterMap["parentNode"], maxTreeDepth: number): void {
-  const stack: [DefaultTreeAdapterMap["childNode"], number][] = [];
-  const pushChildren = (parent: DefaultTreeAdapterMap["parentNode"], depth: number) => {
-    const children = defaultTreeAdapter.getChildNodes(parent);
-    for (let i = children.length - 1; i >= 0; i--) stack.push([children[i], depth]);
-  };
-  pushChildren(root, 1);
-  while (stack.length > 0) {
-    const [node, depth] = stack.pop()!;
-    if (!defaultTreeAdapter.isElementNode(node)) continue;
-    if (maxTreeDepth >= 0 && depth > maxTreeDepth) {
-      throw new ArgumentError("Document tree depth limit exceeded");
-    }
-    pushChildren("content" in node ? node.content : node, depth + 1);
-  }
-}
-
 function addErrors(
   errors: GumboError[],
   rdoc: { errors: SyntaxError[] },
@@ -459,11 +447,10 @@ export function parse(
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
     onParseError: (err) => parser!.addError(err, null),
-  }).setLimits(options.maxAttributes, options.maxErrors);
+  }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.input = input;
   parser.tokenizer.write(input, true);
   const output = parser.document;
-  performParse(output, options.maxTreeDepth);
   const rdoc = nokoXmlDocumentWrap(klass, output);
   buildTree(rdoc, output);
 
@@ -580,6 +567,9 @@ export function fragment(
     }[defaultTreeAdapter.getDocumentMode(docNode)];
   }
 
+  let maxTreeDepth = options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH;
+  if (maxTreeDepth >= 0) maxTreeDepth++;
+
   let parser: GumboParser | null = null;
   parser = (
     GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
@@ -590,6 +580,7 @@ export function fragment(
   ).setLimits(
     options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,
     options.maxErrors ?? DEFAULT_MAX_ERRORS,
+    maxTreeDepth,
   );
   defaultTreeAdapter.setDocumentMode(
     parser.document,
@@ -607,7 +598,6 @@ export function fragment(
   parser.input = tags;
   parser.tokenizer.write(tags, true);
   (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
-  performParse(docFragment._node, options.maxTreeDepth ?? DEFAULT_MAX_TREE_DEPTH);
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;
