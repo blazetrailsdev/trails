@@ -342,7 +342,12 @@ async function entryGraph(dir: string, subpath?: string): Promise<Set<string>> {
 }
 
 function isExported(source: string, name: string): boolean {
+  const callable = new RegExp(`^export\\s*\\{\\s*(\\w+)\\s+as\\s+${name}\\s*\\}\\s*;`, "m").exec(
+    source,
+  );
   return (
+    (callable !== null &&
+      new RegExp(`^const\\s+${callable[1]}\\s*=\\s*new Proxy\\(${name},`, "m").test(source)) ||
     new RegExp(`^export\\s+(?:default\\s+)?(?:abstract\\s+)?class\\s+${name}\\b`, "m").test(
       source,
     ) ||

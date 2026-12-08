@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Canvas, ChunkyPNG, Color, OutOfBounds } from "../lib/chunky-png.js";
@@ -46,7 +47,30 @@ describe("ChunkyPNG::Canvas", () => {
     });
   });
 
+  describe("#dimension", () => {
+    it("should return the dimensions as a Dimension instance", () => {
+      expect(subject.dimension()).toEqual(ChunkyPNG.Dimension("1x1"));
+    });
+  });
+
+  describe("#area", () => {
+    it("should return the dimensions as two-item array", () => {
+      expect(subject.area()).toBe(ChunkyPNG.Dimension("1x1").area());
+    });
+  });
+
   describe("#include?", () => {
+    it("should accept strings, arrays, hashes and points as well", () => {
+      expect(subject).toInclude("0, 0");
+      expect(subject).not.toInclude("0, 1");
+      expect(subject).toInclude([0, 0]);
+      expect(subject).not.toInclude([0, 1]);
+      expect(subject).toInclude({ y: 0, x: 0 });
+      expect(subject).not.toInclude({ y: 1, x: 0 });
+      expect(subject).toInclude(new ChunkyPNG.Point(0, 0));
+      expect(subject).not.toInclude(new ChunkyPNG.Point(0, 1));
+    });
+
     it("should return true if the coordinates are within bounds, false otherwise", () => {
       expect(subject.isIncludeXy(0, 0)).toEqual(true);
       expect(subject.isIncludeXy(-1, 0)).toEqual(false);
@@ -227,6 +251,15 @@ describe("ChunkyPNG::Canvas", () => {
   });
 
   describe("#replace_canvas", () => {
+    it("should change the dimension of the canvas", () => {
+      const from = subject.dimension();
+      subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
+      expect([from, subject.dimension()]).toEqual([
+        ChunkyPNG.Dimension("1x1"),
+        ChunkyPNG.Dimension("2x2"),
+      ]);
+    });
+
     it("should change the pixel array", () => {
       const from = subject.pixels;
       subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
