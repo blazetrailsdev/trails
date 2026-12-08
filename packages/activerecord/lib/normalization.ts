@@ -84,7 +84,6 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
   readonly normalizer: (value: unknown) => unknown;
   readonly normalizeNil: boolean;
 
-  /** @inlinedFrom ActiveModel::Type::SerializeCastValue#initialize rails/v8.0.5.2/activemodel/lib/active_model/type/serialize_cast_value.rb:41-44 */
   constructor({
     castType,
     normalizer,
@@ -95,7 +94,6 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     normalizeNil: boolean;
   }) {
     super(castType);
-    (this.constructor as typeof NormalizedValueType).serializeCastValueCompatible();
     this.castType = castType;
     this.normalizer = normalizer;
     this.normalizeNil = normalizeNil;

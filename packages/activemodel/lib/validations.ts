@@ -159,8 +159,8 @@ export class Validations {
     return (await this.isValid(context)) || this.raiseValidationError();
   }
 
-  readAttributeForValidation(this: ReadAttributeForValidationHost, attribute: string): unknown {
-    return rbFSend(this, attribute);
+  readAttributeForValidation(this: ReadAttributeForValidationHost, key: string): unknown {
+    return rbFSend(this, key);
   }
 
   get validationContext(): string | string[] | null {

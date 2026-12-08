@@ -126,7 +126,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   _githubRepos: { repo: string; options: Record<string, unknown> }[];
 
   /**
-   * @inlinedFrom Rails::Generators::Actions#initialize rails/v8.0.5.2/railties/lib/rails/generators/actions.rb:10-13
+   * @inlinedFrom Rails::Generators::Actions#initialize rails/v8.1.4.1/railties/lib/rails/generators/actions.rb:10-13
    * @inlinedFrom Thor::Actions#initialize thor/v1.4.0/lib/thor/actions.rb:72-85
    */
   constructor(args: unknown[] = [], options: unknown = {}, config: GeneratorConfig = {}) {

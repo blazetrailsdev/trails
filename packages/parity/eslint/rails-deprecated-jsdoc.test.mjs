@@ -119,7 +119,7 @@ describe("rails-deprecated-jsdoc manifest fixture", () => {
       fs.readFileSync(path.join(__dirname, "rails-deprecated-methods.json"), "utf8"),
     );
     expect(Object.keys(committed.files)).toContain(
-      "packages/activerecord/lib/connection-adapters/mysql/schema-definitions.ts",
+      "packages/activerecord/lib/connection-handling.ts",
     );
   });
 });

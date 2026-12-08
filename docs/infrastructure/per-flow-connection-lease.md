@@ -15,11 +15,11 @@ building the lease. The reasoning is below so the ruling can be made on it.
 
 - A lease is per execution context:
   `@leases[ActiveSupport::IsolatedExecutionState.context]`
-  (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:710-712`).
+  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:710-712`).
 - A context is a thread or fiber, and it runs one statement at a time. So the
   adapter a context leases is never entered by two statements at once, and
   `lock_thread = nil` can install `NullLock`
-  (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:157,181-191`).
+  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:157,181-191`).
 - Only a pinned connection, which several threads share, gets a real monitor
   (`connection_pool.rb:335`).
 
