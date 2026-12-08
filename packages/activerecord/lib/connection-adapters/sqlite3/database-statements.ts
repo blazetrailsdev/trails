@@ -153,6 +153,20 @@ interface QuoteTableNameHost {
   quoteTableName(tableName: unknown): string;
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ */
+export function defaultInsertValue(column: {
+  defaultFunction?: string | null;
+  default?: unknown;
+}): unknown {
+  if (column.defaultFunction) {
+    return Arel.sql(column.defaultFunction);
+  }
+  return column.default;
+}
+
 /** @internal */
 export async function internalBeginTransaction(
   this: InternalBeginTransactionHost,
@@ -277,17 +291,6 @@ export function buildTruncateStatement(this: QuoteTableNameHost | void, tableNam
 /** @internal */
 export function returningColumnValues(result: Result): unknown[] | null {
   return result.rows[0] ?? null;
-}
-
-/** @internal */
-export function defaultInsertValue(column: {
-  defaultFunction?: string | null;
-  default?: unknown;
-}): unknown {
-  if (column.defaultFunction) {
-    return Arel.sql(column.defaultFunction);
-  }
-  return column.default;
 }
 
 ConnectionAdapters.SQLite3.DatabaseStatements = DatabaseStatements;

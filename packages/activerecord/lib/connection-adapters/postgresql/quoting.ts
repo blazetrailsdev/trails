@@ -188,26 +188,22 @@ export function typeCast(this: QuotingDispatchHost, value: unknown): unknown {
   return abstractTypeCast.call(this, value);
 }
 
-/** @inventedArm try — PERMANENT */
-export function lookupCastTypeFromColumn(
-  this: { typeMap: LookupableTypeMap; verifyBang(): Promise<void> },
-  column: CastableColumn,
-): ValueType {
-  if (this.typeMap == null) {
-    this.verifyBang().catch((reason: Error) => {
-      ActiveSupport.errorReporter.report(reason, { handled: true });
-    });
-  }
-  return this.typeMap.lookup(column.oid as number, column.fmod as number, column.sqlType as string);
-}
-
 /**
  * @internal
  * @missingRailsCall query_value — PERMANENT
  * @missingRailsCall quote — PERMANENT
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
  */
 export function lookupCastType(this: RegtypeOidHost, sqlType: string | null): ValueType {
   return abstractLookupCastType.call(this as never, regtypeOid.call(this, sqlType));
+}
+
+/** @internal */
+function encodeArray(this: QuotingDispatchHost, arrayData: ArrayData): string {
+  const values = typeCastArray.call(this, arrayData.values);
+  const result = arrayData.encoder.encode(values);
+  determineEncodingOfStringsInArray(values);
+  return result;
 }
 
 export interface LookupableTypeMap {
@@ -227,14 +223,6 @@ export interface CastableColumn {
   oid?: number | null;
   fmod?: number | null;
   sqlType?: string | null;
-}
-
-/** @internal */
-function encodeArray(this: QuotingDispatchHost, arrayData: ArrayData): string {
-  const values = typeCastArray.call(this, arrayData.values);
-  const result = arrayData.encoder.encode(values);
-  determineEncodingOfStringsInArray(values);
-  return result;
 }
 
 /** @internal */
@@ -295,6 +283,19 @@ export function quoteTableName(name: unknown): string {
   return (QUOTED_TABLE_NAMES[name as string] ||= Utils.extractSchemaQualifiedName(
     toS(name),
   ).quoted());
+}
+
+/** @inventedArm try — PERMANENT */
+export function lookupCastTypeFromColumn(
+  this: { typeMap: LookupableTypeMap; verifyBang(): Promise<void> },
+  column: CastableColumn,
+): ValueType {
+  if (this.typeMap == null) {
+    this.verifyBang().catch((reason: Error) => {
+      ActiveSupport.errorReporter.report(reason, { handled: true });
+    });
+  }
+  return this.typeMap.lookup(column.oid as number, column.fmod as number, column.sqlType as string);
 }
 
 function regtypeOid(this: RegtypeOidHost, sqlType: string | null): string | number | null {
