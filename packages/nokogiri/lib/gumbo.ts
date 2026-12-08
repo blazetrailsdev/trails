@@ -441,7 +441,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private anyOtherEndTag = false;
   private endTagErrCount = 0;
   private charOffsets = new WeakMap<Token.CharacterToken, number[]>();
-  private entityStart = 0;
+  private entity: [Token.CharacterToken | null, number] = [null, 0];
   private lexStart = 0;
   private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
@@ -621,9 +621,10 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     if (pending === null) this.addError(err, null);
     else {
       const offsets = this.charOffsets.get(pending)!;
+      const nextLexed = (err as unknown as { startOffset: number }).startOffset === this.lexStart;
       const index = /^(?!unknown-named).*character-reference/.test(err.code)
-        ? offsets.filter((offset) => offset < this.entityStart).length
-        : offsets.length - (err.code.endsWith("-in-input-stream") ? 1 : 0);
+        ? Number(pending === this.entity[0] && this.entity[1])
+        : offsets.length - Number(/-in-input-stream$/.test(err.code) && nextLexed);
       this.tokenizerErrors.push([err, pending, index]);
     }
   }
@@ -672,6 +673,12 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       _startCharacterReference(): void;
       _appendCharToCurrentCharacterToken(type: Token.TokenType, ch: string): void;
       _emitChars(ch: string): void;
+      _stateCdataSectionEnd(cp: number): void;
+    };
+    const cdataSectionEnd = tokenizer._stateCdataSectionEnd;
+    tokenizer._stateCdataSectionEnd = (cp) => {
+      cdataSectionEnd.call(tokenizer, cp);
+      if (cp === 0x3e) this.lexStart = tokenizer.preprocessor.offset + 1;
     };
     let reconsumed = false;
     const emitChars = tokenizer._emitChars;
@@ -682,7 +689,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     };
     const startCharacterReference = tokenizer._startCharacterReference;
     tokenizer._startCharacterReference = () => {
-      this.entityStart = tokenizer.preprocessor.offset;
+      const pending = tokenizer.currentCharacterToken;
+      this.entity = [pending, pending === null ? 0 : this.charOffsets.get(pending)!.length];
       startCharacterReference.call(tokenizer);
     };
     const append = tokenizer._appendCharToCurrentCharacterToken;

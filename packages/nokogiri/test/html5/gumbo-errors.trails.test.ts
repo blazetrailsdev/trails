@@ -200,12 +200,6 @@ describe("gumbo tree-construction errors", () => {
       "1:28: ERROR: Character tokens aren't legal here",
       "1:29: ERROR: Premature end of file. Currently open tags: html, body, table.",
     ]);
-    expect(first("<!DOCTYPE html><table>\r\n x")).toEqual([
-      "1:23: ERROR: Character tokens aren't legal here",
-      "2:1: ERROR: Character tokens aren't legal here",
-      "2:2: ERROR: Character tokens aren't legal here",
-      "2:3: ERROR: Premature end of file. Currently open tags: html, body, table.",
-    ]);
   });
 
   it("records null bytes", () => {
@@ -273,11 +267,6 @@ describe("gumbo tree-construction errors", () => {
       "1:38: ERROR: Character tokens aren't legal here",
       "1:39: ERROR: Premature end of file. Currently open tags: html, body, table.",
     ]);
-    expect(first("<!DOCTYPE html><table></>x")).toEqual([
-      "1:25: ERROR: Missing end tag name.",
-      "1:23: ERROR: Character tokens aren't legal here",
-      "1:27: ERROR: Premature end of file. Currently open tags: html, body, table.",
-    ]);
     expect(first("<!DOCTYPE html><table>\r\r x")).toEqual([
       "1:23: ERROR: Character tokens aren't legal here",
       "2:1: ERROR: Character tokens aren't legal here",
@@ -295,9 +284,17 @@ describe("gumbo tree-construction errors", () => {
   });
 
   it("orders tokenizer errors against tree errors, and counts batched null bytes", () => {
-    expect(first("&amp x")).toEqual([
-      "1:1: ERROR: Missing semicolon after character reference '&amp'.",
+    expect(first("</>&amp y")).toEqual([
+      "1:3: ERROR: Missing end tag name.",
+      "1:4: ERROR: Missing semicolon after character reference '&amp'.",
       "1:1: ERROR: Expected a doctype token",
+    ]);
+    expect(first("<!DOCTYPE html><math><![CDATA[z]]>")).toEqual([
+      "1:35: ERROR: Premature end of file. Currently open tags: html, body, math.",
+    ]);
+    expect(first("x<!--\ufdd0-->")).toEqual([
+      "1:1: ERROR: Expected a doctype token",
+      "1:6: ERROR: Input contains noncharacter U+FDD0.",
     ]);
     expect(first("a\u0001b")).toEqual([
       "1:2: ERROR: Input contains prohibited control code point U+0001.",

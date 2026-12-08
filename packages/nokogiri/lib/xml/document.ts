@@ -377,7 +377,7 @@ export class Document extends Node {
   }
 
   createTextNode(string: unknown, block?: (node: Node) => void): Node {
-    return new Text(String(string), this, block);
+    return new Text(String(string ?? ""), this, block);
   }
 
   createCdata(string: unknown, block?: (node: Node) => void): Node {
