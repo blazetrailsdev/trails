@@ -19,16 +19,6 @@ export class SQLite extends ToSql {
     return super.visitArelNodesSelectStatement(o, collector);
   }
 
-  protected override visitArelNodesTrue(_o: Nodes.True, collector: SQLString): SQLString {
-    collector.append("1");
-    return collector;
-  }
-
-  protected override visitArelNodesFalse(_o: Nodes.False, collector: SQLString): SQLString {
-    collector.append("0");
-    return collector;
-  }
-
   protected override visitArelNodesIsNotDistinctFrom(
     o: Nodes.IsNotDistinctFrom,
     collector: SQLString,
@@ -73,6 +63,16 @@ export class SQLite extends ToSql {
       this.groupingParentheses(right, collector, false);
     }
     if (!suppressParens) collector.append(" )");
+    return collector;
+  }
+
+  protected override visitArelNodesTrue(_o: Nodes.True, collector: SQLString): SQLString {
+    collector.append("1");
+    return collector;
+  }
+
+  protected override visitArelNodesFalse(_o: Nodes.False, collector: SQLString): SQLString {
+    collector.append("0");
     return collector;
   }
 

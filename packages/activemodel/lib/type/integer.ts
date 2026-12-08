@@ -48,32 +48,12 @@ export class IntegerType extends ValueType<number | bigint> {
   }
 
   /** @internal */
-  protected get range(): Range<number | bigint> {
-    return this._range;
-  }
-
-  /** @internal */
-  protected isInRange(value: number | bigint | null): boolean {
-    return value == null || this.range.isInclude(value);
-  }
-
-  /** @internal */
   protected castValue(value: unknown): number | bigint | null {
     try {
       return this.narrowBigInt(toI(value));
     } catch {
       return null;
     }
-  }
-
-  /** @internal */
-  protected ensureInRange(value: number | bigint | null): number | bigint | null {
-    if (!this.isInRange(value)) {
-      throw new RangeError(
-        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
-      );
-    }
-    return value;
   }
 
   /** @internal */
@@ -89,6 +69,26 @@ export class IntegerType extends ValueType<number | bigint> {
   /** @internal */
   protected _limit(): number {
     return this.limit ?? DEFAULT_LIMIT;
+  }
+
+  /** @internal */
+  protected get range(): Range<number | bigint> {
+    return this._range;
+  }
+
+  /** @internal */
+  protected isInRange(value: number | bigint | null): boolean {
+    return value == null || this.range.isInclude(value);
+  }
+
+  /** @internal */
+  protected ensureInRange(value: number | bigint | null): number | bigint | null {
+    if (!this.isInRange(value)) {
+      throw new RangeError(
+        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
+      );
+    }
+    return value;
   }
 
   /** @internal */
