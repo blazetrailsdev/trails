@@ -110,18 +110,3 @@ export class ThreadLoadInterlockAwareMonitor {
 }
 
 prepend(ThreadLoadInterlockAwareMonitor, LoadInterlockAwareMonitorMixin);
-
-import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => LoadInterlockAwareMonitor, null, "ActiveSupport::Concurrency::LoadInterlockAwareMonitor"],
-  [
-    () => LoadInterlockAwareMonitorMixin,
-    null,
-    "ActiveSupport::Concurrency::LoadInterlockAwareMonitorMixin",
-  ],
-  [
-    () => ThreadLoadInterlockAwareMonitor,
-    null,
-    "ActiveSupport::Concurrency::ThreadLoadInterlockAwareMonitor",
-  ],
-]);
