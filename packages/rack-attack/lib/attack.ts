@@ -37,6 +37,7 @@ export class Attack {
   static readonly MissingStoreError = MissingStoreError;
   static readonly IncompatibleStoreError = IncompatibleStoreError;
 
+  static readonly Request = Request;
   static readonly Check = Check;
   static readonly Throttle = Throttle;
   static readonly Safelist = Safelist;
@@ -225,8 +226,6 @@ export class Attack {
       return (await rbProcCall(this._app, env)) as RackResponse;
     }
   }
-
-  static readonly Request = Request;
 }
 
 Rack.Attack = Attack;

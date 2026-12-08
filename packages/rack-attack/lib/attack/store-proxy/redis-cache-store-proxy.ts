@@ -24,8 +24,11 @@ export class RedisCacheStoreProxy extends BaseProxy {
   ): Promise<unknown> {
     const ActiveSupport = (TopLevel as { ActiveSupport?: ActiveSupportNamespace }).ActiveSupport;
     if (ActiveSupport?.VERSION != null && ActiveSupport.VERSION.MAJOR < 6) {
-      const current = options.expiresIn != null ? await this.read(name) : true;
-      if (options.expiresIn != null && (current == null || current === false)) {
+      let current: unknown;
+      if (
+        options.expiresIn != null &&
+        ((current = await this.read(name)) == null || current === false)
+      ) {
         await this.write(name, amount, options);
 
         return amount;
