@@ -1411,6 +1411,12 @@
       "cors/resources/cors-misconfiguration-error.ts::CorsMisconfigurationError": "Rack::Cors::Resource::CorsMisconfigurationError"
     }
   },
+  "rack-protection": {
+    "rows": 19,
+    "excluded": [],
+    "unwalked": [],
+    "residue": { "protection.ts::Protection": "Rack::Protection" }
+  },
   "rack-proxy": {
     "rows": 6,
     "excluded": [],

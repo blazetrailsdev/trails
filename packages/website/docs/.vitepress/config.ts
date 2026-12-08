@@ -242,6 +242,7 @@ export default defineConfig({
             { text: "rack", link: "/api/@blazetrails/rack/README" },
             { text: "rack-cache", link: "/api/@blazetrails/rack-cache/README" },
             { text: "rack-cors", link: "/api/@blazetrails/rack-cors/README" },
+            { text: "rack-protection", link: "/api/@blazetrails/rack-protection/README" },
             { text: "rack-proxy", link: "/api/@blazetrails/rack-proxy/README" },
             { text: "rack-session", link: "/api/@blazetrails/rack-session/README" },
             { text: "rack-test", link: "/api/@blazetrails/rack-test/README" },

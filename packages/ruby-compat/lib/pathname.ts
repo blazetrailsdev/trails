@@ -237,6 +237,13 @@ export class Pathname {
     }
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/lib/pathname.rb:297` `descend` */
+  *descend(): Generator<Pathname> {
+    const vs: Pathname[] = [];
+    for (const v of this.ascend()) vs.push(v);
+    for (const v of vs.reverse()) yield v;
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/lib/pathname.rb:330` `ascend` */
   *ascend(): Generator<Pathname> {
     let path = this._path;

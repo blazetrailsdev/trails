@@ -350,6 +350,8 @@ const alias = {
   "@blazetrails/rack-cache": path.resolve(__dirname, "packages/rack-cache/lib/index.ts"),
   "@blazetrails/rack-cors/": path.resolve(__dirname, "packages/rack-cors/lib") + "/",
   "@blazetrails/rack-cors": path.resolve(__dirname, "packages/rack-cors/lib/index.ts"),
+  "@blazetrails/rack-protection/": path.resolve(__dirname, "packages/rack-protection/lib") + "/",
+  "@blazetrails/rack-protection": path.resolve(__dirname, "packages/rack-protection/lib/index.ts"),
   "@blazetrails/rack-proxy/": path.resolve(__dirname, "packages/rack-proxy/lib") + "/",
   "@blazetrails/rack-proxy": path.resolve(__dirname, "packages/rack-proxy/lib/index.ts"),
   "@blazetrails/rack-session/": path.resolve(__dirname, "packages/rack-session/lib") + "/",

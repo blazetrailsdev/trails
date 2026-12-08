@@ -764,6 +764,17 @@ export class File extends IO {
   }
 
   /**
+   * `File.unlink`, the same `rb_file_s_unlink` as {@link File.delete}
+   * (`vendor/ruby/v3.3.11/file.c:7407`).
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File.unlink`
+   * (`vendor/ruby/v3.3.11/file.c:3202`).
+   */
+  static unlink(...files: string[]): number {
+    return File.delete(...files);
+  }
+
+  /**
    * {@link File.write} over the backend's async `writeFile`, falling back to its
    * `writeFileSync`. `perm` is `IO.write`'s `perm:` option
    * (`vendor/ruby/v3.3.11/io.c:6953`), the mode a created file is opened with,

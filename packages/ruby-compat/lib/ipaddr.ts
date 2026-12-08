@@ -8,9 +8,10 @@ const AF_UNSPEC = 0;
 const AF_INET = 2;
 const AF_INET6 = 10;
 
-/** Ruby's `addr.to_i` send (`vendor/ruby/v3.3.11/lib/ipaddr.rb:598`): `Integer#to_i`, `Float#to_i` (`vendor/ruby/v3.3.11/numeric.c` `flo_to_i`, FloatDomainError off the finite range), else the operand's own `toI`. */
+/** Ruby's `addr.to_i` send (`vendor/ruby/v3.3.11/lib/ipaddr.rb:598`): `Integer#to_i`, `NilClass#to_i` (`vendor/ruby/v3.3.11/nilclass.rb:10`), `Float#to_i` (`vendor/ruby/v3.3.11/numeric.c` `flo_to_i`, FloatDomainError off the finite range), else the operand's own `toI`. */
 function toI(addr: unknown): bigint | number {
   if (typeof addr === "bigint") return addr;
+  if (addr == null) return 0;
   if (typeof addr === "number") {
     if (!Number.isFinite(addr)) throw new FloatDomainError(String(addr));
     return Math.trunc(addr);
