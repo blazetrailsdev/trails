@@ -2334,7 +2334,7 @@ export class Config {
             bio.next !== undefined
               ? bio
               : bio.inDir
-                ? biosk.findLast((b) => b.next !== undefined)
+                ? [...biosk].reverse().find((b) => b.next !== undefined)
                 : undefined;
           if (bio !== dir) biosk.pop();
           let opened = false;
