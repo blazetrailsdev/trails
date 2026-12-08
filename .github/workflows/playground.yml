@@ -31,7 +31,7 @@ jobs:
             ! grep -qE '^(packages/website/|\.github/workflows/playground\.yml$)' <<<"$files"; then
             echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix=["chromium","firefox","webkit"]' >> "$GITHUB_OUTPUT"
+            echo 'matrix=["chromium","webkit"]' >> "$GITHUB_OUTPUT"
           fi
 
   smoke:

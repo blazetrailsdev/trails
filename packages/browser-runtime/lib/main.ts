@@ -601,8 +601,14 @@ try {
   }
   app = trailties.Trails.application;
   status("Running");
-  await app.reloadRoutesUnlessLoaded();
-  post({ type: "booted", helperNames: app.routes().namedRoutes.helperNames() });
+  let helperNames: string[] = [];
+  try {
+    trailties.Trails.application.reloadRoutesUnlessLoaded();
+    helperNames = trailties.Trails.application.routes().namedRoutes.helperNames();
+  } catch (e) {
+    console.error("Could not draw the routes:", e);
+  }
+  post({ type: "booted", helperNames });
 } catch (e) {
   bootError = e;
   console.error("Boot failed:", e);

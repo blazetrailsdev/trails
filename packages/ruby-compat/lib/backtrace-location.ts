@@ -51,39 +51,24 @@ export class Location {
     }
 
     const gecko = NON_V8_FRAME.exec(frame);
-    if (gecko) {
-      const setter = gecko[1].startsWith("set ");
-      const name = gecko[1]
-        .replace(/^(?:[\w ]+\*|[gs]et )/, "")
-        .replace(/[/<*]+$/, "")
-        .replace(/^.*[/.]/, "");
-      this.label =
-        name === "" || /^(?:global|eval|module) code$/.test(gecko[1])
-          ? null
-          : `${name}${setter ? "=" : ""}`;
-      const at = /^(.*):(\d+):(\d+)$/.exec(gecko[2]);
-      const file = at ? at[1] : gecko[2];
-      const fileURLToPath = getPath().fileURLToPath;
-      this.path =
-        fileURLToPath && /^[a-z][a-z\d+.-]*:\/\//i.test(file) ? fileURLToPath(file) : file;
-      this.lineno = at ? Number(at[2]) : 0;
-      this.column = at ? Number(at[3]) : 0;
-      return;
-    }
-
     const label =
       /^at\s+(?:async\s+)?(new\s+)?(?:(get|set)\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(
         frame,
-      );
+      ) ??
+      (gecko && /^(?:[\w ]+\*|(get|set) )?(?:.*[/.])?([^/.<*\s]+)[/<*]*$/.exec(gecko[1]));
     this.label = label
-      ? label[1]
+      ? label[1] && !gecko
         ? "initialize"
-        : `${label[3].slice(label[3].lastIndexOf(".") + 1)}${label[2] === "set" ? "=" : ""}`
+        : `${label[3] ?? label[2]}`.replace(/^.*\./, "") +
+          ((gecko ? label[1] : label[2]) === "set" ? "=" : "")
       : null;
 
     const body = frame.replace(/^at\s+(?:async\s+)?/, "");
-    const location =
-      body.endsWith(")") && body.includes(" (") ? body.slice(body.indexOf(" (") + 2, -1) : body;
+    const location = gecko
+      ? gecko[2]
+      : body.endsWith(")") && body.includes(" (")
+        ? body.slice(body.indexOf(" (") + 2, -1)
+        : body;
     const path = /^(.+):\d+:\d+$/.exec(location);
     if (location.startsWith("eval at ")) {
       this.path = `(${location.slice(0, location.lastIndexOf(", "))})`;

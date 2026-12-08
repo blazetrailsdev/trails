@@ -830,6 +830,7 @@ $("reset-files").onclick = () =>
     () => resetFiles().catch((e: unknown) => log("error", String(e))),
   );
 async function resetFiles(): Promise<void> {
+  clearTimeout(restartTimer);
   const app = example;
   const original = await templateFiles();
   if (example !== app) return;
@@ -1030,6 +1031,7 @@ addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
   const data = event.data as {
     type: string;
+    helperNames?: string[];
     id?: number;
     level?: string;
     text?: string;
@@ -1150,7 +1152,7 @@ addEventListener("message", (event: MessageEvent) => {
       overlay.hidden = true;
       bootedSession = session;
       {
-        const names = (data.helperNames as string[] | undefined) ?? [];
+        const names = data.helperNames ?? [];
         const changed = names.join() !== helperNames.join();
         helperNames = names;
         if (changed || !typeChecking) checkTypes();
