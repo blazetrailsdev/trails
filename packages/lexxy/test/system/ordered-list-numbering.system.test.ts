@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { findEditor, assertEditorHtml, waitForEditor } from "../test-helpers/editor-helper.js";
+import { assertSelector } from "../test-helpers/vitest-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -32,9 +33,9 @@ describe("OrderedListNumberingTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await expect
-      .element(page.locator("article.post").locator("ol[start='2'] li", { hasText: "Second item" }))
-      .toBeVisible();
+    await assertSelector(page.locator("article.post"), "ol[start='2'] li", {
+      text: "Second item",
+    });
 
     await page.getByText("Edit this post").click();
     await waitForEditor(page);

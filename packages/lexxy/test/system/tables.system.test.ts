@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { findEditor, assertTableStructure, waitForEditor } from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertNoSelector } from "../test-helpers/capybara-helper.js";
+import { assertNoSelector } from "../test-helpers/vitest-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("TableTest", () => {

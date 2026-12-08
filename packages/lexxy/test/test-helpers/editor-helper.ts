@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
-import { assertNoCss, assertNoSelector, assertSelector } from "./capybara-helper.js";
+import { assertNoCss, assertNoSelector, assertSelector } from "./vitest-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
@@ -78,10 +78,8 @@ export async function assertImageFigureAttachment(
   { contentType = "image/png", caption }: { contentType?: string; caption: string },
 ): Promise<void> {
   await assertFigureAttachment(page, { contentType }, async (figure) => {
-    await expect.element(figure.locator("img[src*='/trails/active_storage']")).toBeVisible();
-    await expect
-      .element(figure.locator(`figcaption textarea[placeholder='${caption}']`))
-      .toBeVisible();
+    await assertSelector(figure, "img[src*='/trails/active_storage']");
+    await assertSelector(figure, `figcaption textarea[placeholder='${caption}']`);
   });
 }
 

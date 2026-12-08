@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
-import { assertSelector } from "../test-helpers/capybara-helper.js";
+import { assertSelector } from "../test-helpers/vitest-helper.js";
 import { attachFile } from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";

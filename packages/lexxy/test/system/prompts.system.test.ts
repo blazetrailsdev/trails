@@ -15,7 +15,7 @@ import {
   assertNoSelector,
   assertSelector,
   assertText,
-} from "../test-helpers/capybara-helper.js";
+} from "../test-helpers/vitest-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("ActionTextLoadTest", () => {

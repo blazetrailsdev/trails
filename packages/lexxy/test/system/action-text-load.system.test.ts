@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertSelector } from "../test-helpers/capybara-helper.js";
+import { assertSelector } from "../test-helpers/vitest-helper.js";
 import {
   findEditor,
   assertEditorHtml,

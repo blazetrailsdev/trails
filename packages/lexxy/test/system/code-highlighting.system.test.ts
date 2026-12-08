@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertSelector } from "../test-helpers/capybara-helper.js";
+import { assertSelector } from "../test-helpers/vitest-helper.js";
 import { findEditor } from "../test-helpers/editor-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
 import { fixturesAll } from "../test-helper.js";

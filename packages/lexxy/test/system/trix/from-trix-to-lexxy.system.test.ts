@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../../application-system-test-case.js";
-import { assertSelector, assertText } from "../../test-helpers/capybara-helper.js";
+import { assertSelector, assertText } from "../../test-helpers/vitest-helper.js";
 import { findEditor, assertEditorHtml } from "../../test-helpers/editor-helper.js";
 import { fillTrixEditor, uploadTrixFile } from "../../test-helpers/trix-helper.js";
 import { Post } from "../../dummy/app/models/post.js";

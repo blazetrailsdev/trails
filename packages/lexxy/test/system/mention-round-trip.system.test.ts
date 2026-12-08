@@ -4,7 +4,7 @@ import { isPresent } from "@blazetrails/activesupport";
 import { CGI } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { findEditor, waitForEditor } from "../test-helpers/editor-helper.js";
-import { assertSelector } from "../test-helpers/capybara-helper.js";
+import { assertSelector } from "../test-helpers/vitest-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
@@ -40,16 +40,11 @@ describe("MentionRoundTripTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await expect
-      .element(
-        page
-          .locator("article.post")
-          .locator(
-            `action-text-attachment[sgid][content-type="application/vnd.actiontext.mention"] bc-mention[gid="${person.toGid()}"]`,
-            { hasText: person.name! },
-          ),
-      )
-      .toBeVisible();
+    await assertSelector(
+      page.locator("article.post"),
+      `action-text-attachment[sgid][content-type="application/vnd.actiontext.mention"] bc-mention[gid="${person.toGid()}"]`,
+      { text: person.name! },
+    );
 
     await page.getByText("Edit this post").click();
     await waitForEditor(page);
