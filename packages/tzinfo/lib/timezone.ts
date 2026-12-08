@@ -582,6 +582,44 @@ export class Timezone {
     return `#<${rbModName(this.constructor)}: ${this.identifier}>`;
   }
 
+  abbreviation(time: Time | DateTime | Timestamp = Time.now()): string {
+    return this.periodFor(time).abbreviation;
+  }
+
+  abbr(time: Time | DateTime | Timestamp = Time.now()): string {
+    return this.abbreviation(time);
+  }
+
+  isDst(time: Time | DateTime | Timestamp = Time.now()): boolean {
+    return this.periodFor(time).isDst();
+  }
+
+  baseUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
+    return this.periodFor(time).baseUtcOffset;
+  }
+
+  observedUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
+    return this.periodFor(time).observedUtcOffset;
+  }
+
+  compareTo(tz: unknown): number | null {
+    if (!(tz instanceof Timezone)) return null;
+    return cmp(this.identifier, tz.identifier);
+  }
+
+  eql(tz: unknown): boolean {
+    return this.equals(tz);
+  }
+
+  hash(): number {
+    return rbHash(this.identifier);
+  }
+
+  matchOperator(regexp: RegExp): number | null {
+    const index = this.identifier.search(regexp);
+    return index === -1 ? null : index;
+  }
+
   offsetsUpTo(
     to: Time | DateTime | Timestamp,
     from: Time | DateTime | Timestamp | null = null,
@@ -615,44 +653,6 @@ export class Timezone {
 
       return [...result];
     }
-  }
-
-  abbreviation(time: Time | DateTime | Timestamp = Time.now()): string {
-    return this.periodFor(time).abbreviation;
-  }
-
-  abbr(time: Time | DateTime | Timestamp = Time.now()): string {
-    return this.abbreviation(time);
-  }
-
-  baseUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
-    return this.periodFor(time).baseUtcOffset;
-  }
-
-  observedUtcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
-    return this.periodFor(time).observedUtcOffset;
-  }
-
-  compareTo(tz: unknown): number | null {
-    if (!(tz instanceof Timezone)) return null;
-    return cmp(this.identifier, tz.identifier);
-  }
-
-  eql(tz: unknown): boolean {
-    return this.equals(tz);
-  }
-
-  hash(): number {
-    return rbHash(this.identifier);
-  }
-
-  matchOperator(regexp: RegExp): number | null {
-    const index = this.identifier.search(regexp);
-    return index === -1 ? null : index;
-  }
-
-  isDst(time: Time | DateTime | Timestamp = Time.now()): boolean {
-    return this.periodFor(time).isDst();
   }
 
   get canonicalIdentifier(): string {

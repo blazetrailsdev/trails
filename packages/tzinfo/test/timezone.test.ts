@@ -1139,11 +1139,44 @@ describe("TCTimezone", () => {
     });
   });
 
+  it("period for local unsupported", () => {
+    const tz = Timezone.get("Europe/London");
+    const t = Time.utc(2004, 10, 31, 1, 30, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.periodForLocal(t as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  it("period for utc unsupported", () => {
+    const tz = Timezone.get("Europe/London");
+    const t = Time.utc(2004, 10, 31, 1, 30, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.periodForUtc(t as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
+  });
+
   it("period for utc nil", () => {
     const tz = Timezone.get("Europe/London");
 
     const error = assertRaises(ArgumentError, () => tz.periodForUtc(null as unknown as Time));
     expect(error.message).toMatch(/\butc_time\b/);
+  });
+
+  it("offsets up to unsupported to", () => {
+    const tz = Timezone.get("Europe/London");
+    const to = Time.utc(2012, 8, 1, 0, 0, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.offsetsUpTo(to as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  it("offsets up to unsupported from", () => {
+    const tz = Timezone.get("Europe/London");
+    const to = Time.utc(2012, 8, 1, 0, 0, 0);
+    const from = Time.utc(2012, 1, 1, 0, 0, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.offsetsUpTo(to, from as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
   });
 
   it("offsets up to utc and zero offset", () => {
@@ -1537,7 +1570,7 @@ describe("TCTimezone", () => {
     ["abbreviation", (tz: Timezone, t: unknown) => tz.abbreviation(t as Time)],
     ["abbr", (tz: Timezone, t: unknown) => tz.abbr(t as Time)],
     ["dst?", (tz: Timezone, t: unknown) => tz.isDst(t as Time)],
-    ["base_utc_offset", (tz: Timezone, t: unknown) => tz.baseUtcOffset(t as Time)],
+    ["base utc offset", (tz: Timezone, t: unknown) => tz.baseUtcOffset(t as Time)],
   ] as const) {
     it(`${method} time with unspecified offset`, () => {
       const tz = Timezone.get("Europe/London");

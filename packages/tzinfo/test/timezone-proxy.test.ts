@@ -39,7 +39,7 @@ describe("TCTimezoneProxy", () => {
     it.skip(`valid with ${encoding} encoded identifier`, () => {});
   }
 
-  // BLOCKED: tzinfo-timezone-reads-the-data-source
+  // BLOCKED: tzinfo-timezone-get-over-data-source
   it.skip("canonical linked", () => {});
 
   it("after freeze", () => {
