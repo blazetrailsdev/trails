@@ -596,8 +596,6 @@ try {
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
   };
   let before = await session();
-  const checks = () => page.locator("#problems").getAttribute("data-checks");
-  const checksBefore = await checks();
   await dialog.locator("button[value=run]").click();
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
@@ -608,11 +606,11 @@ try {
   await page.locator("#editor-path", { hasText: "notes-controller.ts" }).waitFor();
   await page
     .waitForFunction(
-      (b) => {
+      (s) => {
         const problems = document.querySelector("#problems");
-        return problems.dataset.checks !== b && problems.hidden;
+        return problems.dataset.checkedSession === s && problems.hidden;
       },
-      checksBefore,
+      await session(),
       { timeout: 60_000 },
     )
     .catch(async () => {

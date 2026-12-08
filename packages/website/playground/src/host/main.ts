@@ -123,6 +123,7 @@ let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
 let helperNames: string[] = [];
+let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
@@ -135,6 +136,10 @@ function checkTypes(): void {
   checkTimer = setTimeout(() => {
     checker?.terminate();
     checker = startChecker();
+    const run = bootedSession;
+    checker.addEventListener("message", () => {
+      $("problems").dataset.checkedSession = String(run);
+    });
     checker.postMessage({ checker: typeCheckUrl, files, helperNames });
   }, 300);
 }
@@ -150,7 +155,6 @@ function startChecker(): Worker {
   worker.onmessage = (event: MessageEvent<Problem[]>) => {
     typeWarnings = event.data;
     renderProblems();
-    $("problems").dataset.checks = String(Number($("problems").dataset.checks ?? 0) + 1);
     stop();
   };
   worker.onerror = (e) => {
@@ -1144,8 +1148,13 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "booted":
       overlay.hidden = true;
-      helperNames = (data.helperNames as string[] | undefined) ?? [];
-      checkTypes();
+      bootedSession = session;
+      {
+        const names = (data.helperNames as string[] | undefined) ?? [];
+        const changed = names.join() !== helperNames.join();
+        helperNames = names;
+        if (changed || !typeChecking) checkTypes();
+      }
       navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));
       openRoute = null;
       break;

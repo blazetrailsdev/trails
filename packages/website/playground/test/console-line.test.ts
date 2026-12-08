@@ -61,6 +61,11 @@ describe("consoleLine", () => {
       new SyntaxError("Identifier 'y' has already been declared"),
     );
     expect(await run("[x, y]")).toEqual([1, 2]);
+    for (const line of ["var x = 3", "function x() {}", "class x {}"]) {
+      await expect(run(line)).rejects.toThrow(
+        new SyntaxError("Identifier 'x' has already been declared"),
+      );
+    }
   });
 
   it("forgets a lexical binding the failed input dropped", async () => {
