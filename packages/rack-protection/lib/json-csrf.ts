@@ -51,7 +51,7 @@ export class JsonCsrf extends Base {
   async reactAndClose(env: RackEnv, body: RackBody): Promise<RackResponse | null> {
     const reaction = await this.react(env);
 
-    if (reaction != null) this.closeBody(body);
+    if (reaction != null) await this.closeBody(body);
 
     return reaction;
   }

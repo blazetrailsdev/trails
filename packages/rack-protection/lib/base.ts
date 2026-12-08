@@ -69,7 +69,10 @@ export class Base {
   static defaultReaction(reaction: string): void {
     const table = this.prototype as unknown as Record<string, unknown>;
     if (typeof table[reaction] !== "function") {
-      throw new NameError(`undefined method \`${reaction}' for class \`${rbModName(this)}'`);
+      throw new NameError(
+        `undefined method \`${reaction}' for class \`${rbModName(this)}'`,
+        reaction,
+      );
     }
     table.defaultReaction = table[reaction];
   }
@@ -95,7 +98,7 @@ export class Base {
     let result: Reaction = null;
     const accepts = await this.isAccepts(env);
     if (accepts == null || accepts === false) {
-      this.instrument(env);
+      await this.instrument(env);
       result = await this.react(env);
     }
     return result ?? ((await rbProcCall(this.app, env)) as RackResponse);

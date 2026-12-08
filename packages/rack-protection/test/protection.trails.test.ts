@@ -52,6 +52,23 @@ describe("Rack::Protection (trails)", () => {
     expect((await app.call(post({ HTTP_ORIGIN: "http://malicious.com" })))[0]).toBe(418);
   });
 
+  it("awaits an async instrumenter and an async body close", async () => {
+    const instrumenter = { instrument: async () => Promise.reject(new Error("instrument")) };
+    const origin = new HttpOrigin(ok, { instrumenter, logging: false });
+    await expect(origin.call(post({ HTTP_ORIGIN: "http://malicious.com" }))).rejects.toThrow(
+      "instrument",
+    );
+
+    const body = Object.assign([] as string[], {
+      close: async () => Promise.reject(new Error("close")),
+    });
+    const csrf = new JsonCsrf(() => [200, { "content-type": "application/json" }, body], {
+      logging: false,
+    });
+    const env = post({ REQUEST_METHOD: "GET", HTTP_REFERER: "http://evil.com" });
+    await expect(csrf.call(env)).rejects.toThrow("close");
+  });
+
   it("drops trailing empty fields of X-Forwarded-For", async () => {
     const app = new IPSpoofing(ok, { logging: false });
     const env = post({ HTTP_X_FORWARDED_FOR: "1.2.3.4,", HTTP_CLIENT_IP: "" });
@@ -62,6 +79,13 @@ describe("Rack::Protection (trails)", () => {
     class Misspelled extends Base {}
     expect(() => Misspelled.defaultReaction("denny")).toThrow(NameError);
     expect(() => Misspelled.defaultReaction("denny")).toThrow(/undefined method `denny' for class/);
+    let error: unknown;
+    try {
+      Misspelled.defaultReaction("denny");
+    } catch (e) {
+      error = e;
+    }
+    expect((error as NameError).constantName).toBe("denny");
   });
 
   it("renders directive names as the gem does", () => {
