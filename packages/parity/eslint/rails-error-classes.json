@@ -1392,6 +1392,26 @@
         }
       }
     },
+    "rack-attack": {
+      "attack/base-proxy.ts": {
+        "*": {
+          "isHandle": ["NotImplementedError"],
+          "handle": ["NotImplementedError"]
+        },
+        "BaseProxy": {
+          "isHandle": ["NotImplementedError"],
+          "handle": ["NotImplementedError"]
+        }
+      },
+      "attack/cache.ts": {
+        "*": {
+          "enforceStorePresenceBang": ["MissingStoreError"]
+        },
+        "Cache": {
+          "enforceStorePresenceBang": ["MissingStoreError"]
+        }
+      }
+    },
     "rack-protection": {},
     "rack-proxy": {},
     "rack-session": {},
@@ -1433,6 +1453,7 @@
     "i18n": [],
     "msgpack": [],
     "rack-cors": [],
+    "rack-attack": [],
     "rack-protection": [],
     "rack-proxy": [],
     "rack-session": [],

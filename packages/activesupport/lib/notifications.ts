@@ -3,6 +3,7 @@ import { Event, Instrumenter } from "./notifications/instrumenter.js";
 import type { EventPayload, NotificationHandle } from "./notifications/instrumenter.js";
 import { Fanout } from "./notifications/fanout.js";
 import { IsolatedExecutionState } from "./isolated-execution-state.js";
+import { ActiveSupport } from "./namespaces.js";
 import type { CallableListener, EventedListener } from "./notifications/fanout.js";
 
 type FanoutSubscriber = ReturnType<Fanout["subscribe"]>;
@@ -174,6 +175,8 @@ export class Notifications {
     return instrumenter;
   }
 }
+
+ActiveSupport.Notifications = Notifications;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Notifications, null, "ActiveSupport::Notifications"]]);

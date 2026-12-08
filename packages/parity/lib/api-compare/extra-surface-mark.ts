@@ -181,6 +181,7 @@ export const ROWLESS_PACKAGES = [
   "marcel",
   "mini-magick",
   "rack",
+  "rack-attack",
   "rack-cache",
   "rack-session",
   "rack-test",
