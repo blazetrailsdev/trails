@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/marcel",
-  "version": "0.1.0-alpha0.9",
+  "version": "0.1.0-alpha0.10",
   "description": "MIME type detection for Trails, mirroring the marcel gem",
   "license": "MIT AND Apache-2.0",
   "repository": {

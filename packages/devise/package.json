@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise",
-  "version": "0.1.0-alpha0.9",
+  "version": "0.1.0-alpha0.10",
   "description": "Authentication for Trails, mirroring the devise gem",
   "license": "MIT",
   "repository": {
