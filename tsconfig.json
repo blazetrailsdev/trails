@@ -129,6 +129,7 @@
     { "path": "packages/orm-adapter" },
     { "path": "packages/orm-adapter/tsconfig.test.json" },
     { "path": "packages/devise" },
+    { "path": "packages/devise/tsconfig.test.json" },
     { "path": "packages/addressable/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },
