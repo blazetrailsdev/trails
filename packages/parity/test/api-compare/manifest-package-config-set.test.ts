@@ -17,7 +17,10 @@ describe("manifest freshness sees a removed package config", { timeout: 30_000 }
       require_relative ${JSON.stringify(RUBY_SCRIPT)}
       print ruby_api_output_fresh?(${JSON.stringify(manifest)})
     `;
-    const env = { ...process.env, PARITY_CONFIG_PATH: path.join(root, "parity.config.ts") };
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PARITY_CONFIG_PATH: path.join(root, "parity.config.ts"),
+    };
     delete env.LOCKFILE_PATH;
     return execFileSync("ruby", ["-e", driver], { encoding: "utf-8", env }) === "true";
   }

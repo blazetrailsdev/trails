@@ -241,15 +241,30 @@ export function mergePackageConventions(
   conventions: ParityConventions,
   configs: readonly PackageParityConfig[],
 ): ParityConventions {
-  const merged = { ...conventions };
-  for (const { conventions: own } of configs) {
-    if (own === undefined) continue;
-    for (const key of Object.keys(own) as (keyof PackageConventions)[]) {
-      if (key === "tsClassRenames") merged[key] = { ...merged[key], ...own[key] };
-      else merged[key] = [...merged[key], ...(own[key] as never[])];
-    }
-  }
-  return merged;
+  return {
+    ...conventions,
+    scopedSkipGroups: [
+      ...conventions.scopedSkipGroups,
+      ...configs.flatMap((c) => c.conventions?.scopedSkipGroups ?? []),
+    ],
+    rubyFileTsOverrideGroups: [
+      ...conventions.rubyFileTsOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.rubyFileTsOverrideGroups ?? []),
+    ],
+    arityOverrideGroups: [
+      ...conventions.arityOverrideGroups,
+      ...configs.flatMap((c) => c.conventions?.arityOverrideGroups ?? []),
+    ],
+    rubyOnlyClasses: [
+      ...conventions.rubyOnlyClasses,
+      ...configs.flatMap((c) => c.conventions?.rubyOnlyClasses ?? []),
+    ],
+    tsClassRenames: Object.assign(
+      {},
+      conventions.tsClassRenames,
+      ...configs.map((c) => c.conventions?.tsClassRenames),
+    ),
+  };
 }
 
 const UNIT_KEYS: Record<keyof ParityPackage, "string" | "boolean" | "strings"> = {
