@@ -4,7 +4,20 @@ import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbModName,
+  rbDeclareIvar,
+  rbObjClassname,
+  rbObjId,
+  rbObjInstanceVariables,
+  rbObjIvarGet,
+  rbObjIvarSet,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
 import "./constants.generated.js";
 
@@ -871,6 +884,28 @@ export class URI {
     return this.toString();
   }
 
+  toHash(): Record<string, unknown> {
+    return {
+      scheme: this.scheme,
+      user: this.user,
+      password: this.password,
+      host: this.host,
+      port: this.port,
+      path: this.path,
+      query: this.query,
+      fragment: this.fragment,
+    };
+  }
+
+  inspect(): string {
+    return sprintf(
+      "#<%s:%#0x URI:%s>",
+      rbModName(this.constructor),
+      rbObjId(this),
+      this.toString(),
+    );
+  }
+
   deferValidation(block?: () => void): void {
     const validationWasDeferred = !!this._validationDeferred;
     let saved: Components | undefined;
@@ -1025,6 +1060,33 @@ export class URI {
     ] = saved;
   }
 
+  encodeWith(coder: Coder): null {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (value !== NONE) {
+        const key = ivar.slice(1);
+        coder[key] = value;
+      }
+    }
+    return null;
+  }
+
+  initWith(coder: Coder): null {
+    this.resetIvs();
+    for (const [key, value] of Object.entries(coder)) {
+      rbObjIvarSet(this, `@${key}`, value);
+    }
+    return null;
+  }
+
+  /** @internal */
+  private initializeCopy(_other: URI): void {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (typeof value === "string") rbObjIvarSet(this, ivar, rbObjDup(value));
+    }
+  }
+
   /** @internal */
   private resetIvs(): void {
     this._site = null;
@@ -1093,6 +1155,10 @@ for (const setter of RestoreOnFailure) {
     setter,
     descriptor.set ? { ...descriptor, set: restoring } : { ...descriptor, value: restoring },
   );
+}
+
+for (const field of Object.keys(new URI())) {
+  rbDeclareIvar(URI, `@${field.slice(1).replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`, field);
 }
 
 AddressableSeat.URI = URI;

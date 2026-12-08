@@ -236,6 +236,9 @@ function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   const tilde = rubyKey.indexOf("~");
   const receiverKind = tilde === -1 ? undefined : rubyKey.slice(tilde + 1);
   if (tilde !== -1) rubyKey = rubyKey.slice(0, tilde);
+  const tsTilde = tsKey.indexOf("~");
+  const tsReceiverKind = tsTilde === -1 ? undefined : tsKey.slice(tsTilde + 1);
+  if (tsTilde !== -1) tsKey = tsKey.slice(0, tsTilde);
   if (rubyKey === tsKey) return true;
   if (rubyKey.startsWith("ref:@")) {
     const bare = rubyKey.slice("ref:@".length);
@@ -250,7 +253,9 @@ function refKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   for (const [tsCallee, rubyCallee] of KERNEL_CALLEES) {
     if (rubyName === rubyCallee && tsName === normalizeRef(tsCallee, conventions)) return true;
   }
-  if (isEquivalentSpelling(rubyName, tsName, conventions, receiverKind)) return true;
+  if (isEquivalentSpelling(rubyName, tsName, conventions, receiverKind, tsReceiverKind)) {
+    return true;
+  }
   if (!/[?!=]$/.test(rubyName)) return false;
   return (rubyMethodToTsIgnoringSkip(rubyName, undefined, conventions) ?? []).includes(tsName);
 }
@@ -1747,12 +1752,13 @@ function withoutRefKind(
   const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
     ([rubyName]) => rubyName === name || snakeToCamel(rubyName, conventions) === name,
   );
-  const tsName = tsArg?.startsWith("ref:") ? tsArg.slice("ref:".length) : undefined;
+  const tsRef = tsArg?.startsWith("ref:") ? tsArg.slice("ref:".length) : undefined;
+  const tsName = tsRef?.split("~")[0];
   const refused =
     restricted !== undefined &&
     tsName !== undefined &&
     NO_JS_EQUIVALENT[restricted[0]].includes(tsName) &&
-    restricted[1].has(kind);
+    (restricted[1].has(kind) || tsRef !== tsName);
   return refused ? rubyArg : rubyArg.slice(0, tilde);
 }
 

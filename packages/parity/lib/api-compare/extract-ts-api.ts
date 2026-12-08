@@ -8417,7 +8417,8 @@ function describeArg(node: ts.Expression, flags: string[]): string {
     }
     if (nativeValueForms(expr).includes("compact")) return "call:compact";
     const name = callSiteName(expr);
-    return name === undefined ? "?" : `call:${name}`;
+    if (name === undefined) return "?";
+    return nativeSpellingOnOtherReceiver(expr, name) ? `call:${name}~other` : `call:${name}`;
   }
   if (ts.isPropertyAccessExpression(expr)) {
     if (expr.name.text === "prototype") return describeArg(expr.expression, flags);
@@ -9706,6 +9707,49 @@ function extractParameters(params: ts.NodeArray<ts.ParameterDeclaration>): Param
  *  port that took Ruby's block would type it. A rest typed as a tuple whose
  *  element is a function (`...args: unknown[] | [...unknown[], Fn]`) is Ruby's
  *  `*args, &block`, the block riding last in the splat. */
+/**
+ * The receiver of a CLAUDE.md native spelling (`Object.assign`'s first
+ * argument, the `.slice()` / `.flat()` / `.filter()` receiver), where the
+ * checker does not prove it an Array or a plain object. naming-taxonomy.ts's
+ * `isEquivalentSpelling` credits the spelling only on those two: a ruby-compat
+ * `Hash`, a `Map` or any other class keeps the helper (§ "Hash calls on a
+ * plain object", § "Array, String and Enumerable calls on a native value").
+ */
+function nativeSpellingOnOtherReceiver(call: ts.CallExpression, name: string): boolean {
+  const checker = currentChecker;
+  if (checker === undefined || !ts.isPropertyAccessExpression(call.expression)) return false;
+  let receiver: ts.Expression | undefined;
+  if (name === "assign") {
+    if (call.expression.expression.getText() !== "Object") return false;
+    receiver = call.arguments[0];
+  } else if (name === "slice" || name === "flat" || name === "filter") {
+    if (name === "slice" && call.arguments.length !== 0) return false;
+    receiver = call.expression.expression;
+  }
+  if (receiver === undefined) return false;
+  const type = checker.getTypeAtLocation(receiver);
+  const members = (type.isUnion() ? type.types : [type]).filter(
+    (t) => !(t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)),
+  );
+  return !members.every(
+    (t) => checker.isArrayType(t) || checker.isTupleType(t) || isPlainObjectType(t),
+  );
+}
+
+function isPlainObjectType(t: ts.Type): boolean {
+  if (t.isIntersection()) return t.types.every(isPlainObjectType);
+  if (!(t.flags & ts.TypeFlags.Object) || t.getCallSignatures().length > 0) return false;
+  const symbol = t.getSymbol();
+  if (symbol === undefined) return true;
+  if (symbol.flags & ts.SymbolFlags.Class) return false;
+  if (
+    ["Map", "ReadonlyMap", "Set", "ReadonlySet", "WeakMap", "WeakSet"].includes(symbol.getName())
+  ) {
+    return false;
+  }
+  return !(symbol.declarations ?? []).some((d) => ts.isClassLike(d));
+}
+
 function admitsFunction(p: ts.ParameterDeclaration): boolean {
   if (!p.type) return false;
   if (!currentChecker) return ts.isFunctionTypeNode(p.type);
