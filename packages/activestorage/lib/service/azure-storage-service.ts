@@ -1,4 +1,3 @@
-import "../constants.azure-storage-service.generated.js";
 import {
   BlobSASPermissions,
   BlobServiceClient,
