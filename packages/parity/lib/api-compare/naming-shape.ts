@@ -113,7 +113,11 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   if (leading) return "invented";
   if (decl.attributeReader === true) return "plain";
   const core = name.replace(/^_+|_+$/g, "");
-  if (/[A-Za-z0-9]_[A-Za-z0-9]/.test(core) && !(decl.isStatic === true && /^[A-Z]/.test(core))) {
+  if (
+    /[A-Za-z0-9]_[A-Za-z0-9]/.test(core) &&
+    !/^[A-Z0-9_]+$/.test(core) &&
+    !(decl.isStatic === true && /^[A-Z]/.test(core))
+  ) {
     return "snake";
   }
   return "plain";
