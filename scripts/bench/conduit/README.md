@@ -52,12 +52,14 @@ Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` al
 `promoted_bytes_per_req`, the old-space growth summed over the run's scavenges divided by its
 requests. `--trace-gc` and `--trace-gc-nvp` cannot stand in for them: `trails.js` re-executes
 `bin/trails` through `AppLoader.execApp` (`trailties/lib/app-loader.ts`) without node's own flags,
-so they log only the launcher's boot.
-
-The same `SIGUSR2` empties the GC log, so `gc_count` and `gc_busy_pct` span only the measured
-run. Records in `perf/history.jsonl` before 2026-12-08 count boot and the k6 warm-up too, and
-overstate both: do not read that break in the series as a GC change. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
+so they log only the launcher's boot. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
 scavenge and 12.3 KB per request at 4,000 users.
+
+The same `SIGUSR2` empties the GC log, so `gc_count`, `gc_busy_pct`, `major_gc_max_ms` and
+`major_gc_p50_ms` span only the measured run. Records in `perf/history.jsonl` and
+`perf/release-history.jsonl` whose `trails_sha` predates trails#11260 also count boot and the k6
+warm-up: their `gc_count` and `gc_busy_pct` are higher, and their major-GC figures include boot's
+collections. Do not read that break in either series as a GC change.
 
 ## Worker memory and the cluster master (2026-12-04)
 
