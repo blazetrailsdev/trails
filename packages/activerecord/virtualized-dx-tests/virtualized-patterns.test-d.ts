@@ -1,5 +1,12 @@
 import { describe, it, expectTypeOf } from "vitest";
-import { Base, CollectionProxy, AssociationProxy, Relation } from "@blazetrails/activerecord";
+import {
+  Base,
+  CollectionProxy,
+  AssociationProxy,
+  Relation,
+  type AssociationNotLoaded,
+  type Preloaded,
+} from "@blazetrails/activerecord";
 class User extends Base {
   static {
     this.attribute("name", "string");
@@ -113,7 +120,14 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("belongsTo reader resolves to Target | null | Promise<Target | null>, writer takes Target | null", async () => {
     const profile = new Profile({ bio: "hi", author_id: 1 });
-    expectTypeOf(profile.author).toEqualTypeOf<Author | null | Promise<Author | null>>();
+    expectTypeOf(profile.author).toEqualTypeOf<
+      | Author
+      | null
+      | AssociationNotLoaded<
+          Author | null,
+          ".includes('author') in the controller, typed Preloaded<Profile, 'author'>"
+        >
+    >();
     expectTypeOf(await profile.author).toEqualTypeOf<Author | null>();
     // @ts-expect-error an unloaded read may be a Promise, so it must be awaited
     void profile.author!.id;
@@ -124,13 +138,33 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("hasOne reader resolves to Target | null | Promise<Target | null>, writer takes Target | null", async () => {
     const author = new Author({ name: "dean" });
-    expectTypeOf(author.profile).toEqualTypeOf<Profile | null | Promise<Profile | null>>();
+    expectTypeOf(author.profile).toEqualTypeOf<
+      | Profile
+      | null
+      | AssociationNotLoaded<
+          Profile | null,
+          ".includes('profile') in the controller, typed Preloaded<Author, 'profile'>"
+        >
+    >();
     expectTypeOf(await author.profile).toEqualTypeOf<Profile | null>();
     // @ts-expect-error an unloaded read may be a Promise, so it must be awaited
     void author.profile!.id;
     author.profile = null;
     // @ts-expect-error the writer takes a record, not a Promise
     author.profile = Promise.resolve(null);
+  });
+
+  it("Preloaded reads a loaded singular association without awaiting it", () => {
+    const profile = new Profile({ bio: "hi", author_id: 1 }) as Preloaded<Profile, "author">;
+    expectTypeOf(profile.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(profile).toMatchTypeOf<Profile>();
+    profile.author = null;
+  });
+
+  it("Preloaded keeps a collection association's proxy", () => {
+    const author = new Author({ name: "dean" }) as Preloaded<Author, "comments" | "profile">;
+    expectTypeOf(author.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+    expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
   });
 
   it("named scope becomes a typed class method", () => {

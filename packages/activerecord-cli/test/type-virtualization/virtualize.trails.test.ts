@@ -117,10 +117,16 @@ describe("virtualize — deltas", () => {
         },
       },
     });
-    expect(text).toMatch(/get author\(\): Author \| Promise<Author>;/);
+    expect(text).toMatch(
+      /get author\(\): Author \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Author, [^;]*>;/,
+    );
     expect(text).toMatch(/set author\(value: Author \| null\);/);
-    expect(text).toMatch(/get genre\(\): Genre \| null \| Promise<Genre \| null>;/);
-    expect(text).toMatch(/get editor\(\): Editor \| Promise<Editor>;/);
+    expect(text).toMatch(
+      /get genre\(\): Genre \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Genre \| null, [^;]*>;/,
+    );
+    expect(text).toMatch(
+      /get editor\(\): Editor \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Editor, [^;]*>;/,
+    );
   });
 
   test("belongsTo keeps a nullable reader where the foreign key cannot be read as NOT NULL", () => {
@@ -146,10 +152,18 @@ describe("virtualize — deltas", () => {
         },
       },
     });
-    expect(text).toMatch(/get owner\(\): [^;]*Base \| null \| Promise<[^;]*Base \| null>;/);
-    expect(text).toMatch(/get cover\(\): Cover \| null \| Promise<Cover \| null>;/);
-    expect(text).toMatch(/get series\(\): Series \| null \| Promise<Series \| null>;/);
-    expect(text).toMatch(/get publisher\(\): Publisher \| null \| Promise<Publisher \| null>;/);
+    expect(text).toMatch(
+      /get owner\(\): [^;]*Base \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<[^;]*Base \| null, [^;]*>;/,
+    );
+    expect(text).toMatch(
+      /get cover\(\): Cover \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Cover \| null, [^;]*>;/,
+    );
+    expect(text).toMatch(
+      /get series\(\): Series \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Series \| null, [^;]*>;/,
+    );
+    expect(text).toMatch(
+      /get publisher\(\): Publisher \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Publisher \| null, [^;]*>;/,
+    );
   });
 
   test("timeZoneAwareAttributes types a datetime column as the one type it holds", () => {
@@ -315,12 +329,14 @@ describe("virtualize — deltas", () => {
       isKnownTarget: (name) => name === "Base" || name === "Owner",
     });
     expect(text).toMatch(
-      /get otherThing\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| Promise<import\("@blazetrails\/activerecord"\)\.Base \| null>;/,
+      /get otherThing\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<import\("@blazetrails\/activerecord"\)\.Base \| null, [^;]*>;/,
     );
     expect(text).toMatch(
       /declare gadgets: .*AssociationProxy<import\("@blazetrails\/activerecord"\)\.Base>;/,
     );
-    expect(text).toMatch(/get owner\(\): Owner \| null \| Promise<Owner \| null>;/);
+    expect(text).toMatch(
+      /get owner\(\): Owner \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Owner \| null, [^;]*>;/,
+    );
     expect(text).not.toMatch(/OtherThing/);
     expect(text).not.toMatch(/Gadget/);
   });
@@ -341,10 +357,10 @@ describe("virtualize — deltas", () => {
       isKnownTarget: (name, host) => name === "Base" || (name === "Widget" && host.name === "A"),
     });
     expect(text).toMatch(
-      /interface A \{\s*get widget\(\): Widget \| null \| Promise<Widget \| null>;/,
+      /interface A \{\s*get widget\(\): Widget \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<Widget \| null, [^;]*>;/,
     );
     expect(text).toMatch(
-      /interface B \{\s*get widget\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| Promise<import\("@blazetrails\/activerecord"\)\.Base \| null>;/,
+      /interface B \{\s*get widget\(\): import\("@blazetrails\/activerecord"\)\.Base \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<import\("@blazetrails\/activerecord"\)\.Base \| null, [^;]*>;/,
     );
   });
 
@@ -371,7 +387,9 @@ describe("virtualize — deltas", () => {
       "  }\n" +
       "}\n";
     const { text } = virtualize(src, "thing.ts");
-    expect(text).toMatch(/get otherThing\(\): OtherThing \| null \| Promise<OtherThing \| null>;/);
+    expect(text).toMatch(
+      /get otherThing\(\): OtherThing \| null \| import\("@blazetrails\/activerecord"\)\.AssociationNotLoaded<OtherThing \| null, [^;]*>;/,
+    );
   });
 
   test("schemaColumnsByTable doesn't collide with hasMany / belongsTo names", () => {
@@ -798,7 +816,9 @@ describe("virtualize — materializing-generator gaps", () => {
       "}\n";
     const aliases = new Map([["EsOctopus", "Octopus"]]);
     const { text } = virtualize(src, "file.ts", { classNameAliases: aliases });
-    expect(text).toContain("get octopus(): Octopus | null | Promise<Octopus | null>;");
+    expect(text).toContain(
+      `get octopus(): Octopus | null | import("@blazetrails/activerecord").AssociationNotLoaded<Octopus | null, ".includes('octopus') in the controller, typed Preloaded<Virus, 'octopus'>">;`,
+    );
     expect(text).not.toMatch(/declare octopus: EsOctopus/);
   });
 
@@ -829,7 +849,7 @@ describe("virtualize — materializing-generator gaps", () => {
       globalSuperNameOf,
     });
     expect(text.slice(text.indexOf("class SpecialComment"))).toContain(
-      "get post(): SpecialPost | null | Promise<SpecialPost | null>;",
+      `get post(): SpecialPost | null | import("@blazetrails/activerecord").AssociationNotLoaded<SpecialPost | null, ".includes('post') in the controller, typed Preloaded<SpecialComment, 'post'>">;`,
     );
   });
 
@@ -851,7 +871,7 @@ describe("virtualize — materializing-generator gaps", () => {
     const midBody = text.slice(text.indexOf("class Mid"), text.indexOf("class Leaf"));
     expect(midBody).not.toMatch(/declare post:/);
     expect(text.slice(text.indexOf("class Leaf"))).toContain(
-      "get post(): SpecialPost | null | Promise<SpecialPost | null>;",
+      `get post(): SpecialPost | null | import("@blazetrails/activerecord").AssociationNotLoaded<SpecialPost | null, ".includes('post') in the controller, typed Preloaded<Leaf, 'post'>">;`,
     );
   });
 });
@@ -1543,9 +1563,11 @@ describe("virtualize — a polymorphic belongs_to beside an app model named Base
       baseNames: ["ApplicationRecord"],
     });
     expect(text).toContain(
-      'get commentable(): import("@blazetrails/activerecord").Base | null | Promise<import("@blazetrails/activerecord").Base | null>;',
+      `get commentable(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('commentable') in the controller, typed Preloaded<Comment, 'commentable'>">;`,
     );
-    expect(text).toContain("get base(): Base | null | Promise<Base | null>;");
+    expect(text).toContain(
+      `get base(): Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<Base | null, ".includes('base') in the controller, typed Preloaded<Comment, 'base'>">;`,
+    );
   });
 });
 

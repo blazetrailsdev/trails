@@ -484,13 +484,18 @@ function renderSingularAssoc(
   const memberName = renderDeclaredMemberName(call.name);
   const read =
     !polymorphic && isRequiredForeignKey(info, call, schema) ? target : `${target} | null`;
-  const readerType = `${read} | Promise<${read}>`;
+  const readerType = notLoaded(read, `.includes('${call.name}')`, info.name, call.name);
   return [
     {
       ...line(`declare ${memberName}: ${readerType};`, call.name, false),
       attribute: { memberName, readerType, writerType: `${target} | null` },
     },
   ];
+}
+
+function notLoaded(read: string, load: string, model: string, member: string): string {
+  const hint = `${load} in the controller, typed Preloaded<${model}, '${member}'>`;
+  return `${read} | ${AR_IMPORT}.AssociationNotLoaded<${read}, "${hint}">`;
 }
 
 function isRequiredForeignKey(
@@ -515,7 +520,7 @@ function renderRichText(info: ClassInfo, call: RichTextCall): RenderedLine[] {
     line(`declare is${suffix}: () => Promise<boolean>;`, `is${suffix}`, false),
     line(`declare set${suffix}: (body: unknown) => Promise<void>;`, `set${suffix}`, false),
     line(
-      `declare ${associationName}: ${RICH_TEXT} | null | Promise<${RICH_TEXT} | null>;`,
+      `declare ${associationName}: ${notLoaded(`${RICH_TEXT} | null`, `.with${camelize(associationName)}()`, info.name, associationName)};`,
       associationName,
       false,
     ),
@@ -530,7 +535,12 @@ function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
   const suffix = camelize(call.name);
   const assoc = (record: string): string =>
     one
-      ? `${AS_IMPORT}.${record} | null | Promise<${AS_IMPORT}.${record} | null>`
+      ? notLoaded(
+          `${AS_IMPORT}.${record} | null`,
+          `.withAttached${suffix}()`,
+          info.name,
+          `${call.name}${record}`,
+        )
       : `${AR_IMPORT}.AssociationProxy<${AS_IMPORT}.${record}>`;
   const plural = one ? "" : "s";
   const lines: RenderedLine[] = [];

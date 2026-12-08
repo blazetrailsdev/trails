@@ -589,6 +589,7 @@ function bindCheckedTypes(
   const before = views.map(scopeSignature);
   const partials = new Map<string, ViewShim[]>();
   const renders = new Map<ViewShim, { calls: number; keys: Map<string, number> }>();
+  const sited = new Set<string>();
   const unresolved = new Set<ViewShim>();
   let unknownTarget = false;
   let unknownTemplate = false;
@@ -764,7 +765,13 @@ function bindCheckedTypes(
             });
           }
           for (const [name, { type, optional }] of passed) {
-            target.locals.set(name, (target.locals.get(name) ?? new Set<string>()).add(type));
+            const key = `${target.rel}\0${name}`;
+            const types =
+              sited.has(key) || !target.base.locals.has(name)
+                ? (target.locals.get(name) ?? new Set<string>())
+                : new Set<string>();
+            sited.add(key);
+            target.locals.set(name, types.add(type));
             if (!optional) seen.keys.set(name, (seen.keys.get(name) ?? 0) + 1);
           }
         }
