@@ -4,6 +4,7 @@ import { isPresent } from "@blazetrails/activesupport";
 import { CGI } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { findEditor, waitForEditor } from "../test-helpers/editor-helper.js";
+import { assertSelector } from "../test-helpers/capybara-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
@@ -60,11 +61,8 @@ describe("MentionRoundTripTest", () => {
 
     const mentionMarkup = CGI.unescapeHTML(attachment.get("content")!);
     const mentionFragment = Nokogiri.HTML5.fragment(mentionMarkup);
-    expect(
-      mentionFragment
-        .css(`bc-mention[gid="${person.toGid()}"]`)
-        .toA()
-        .some((node) => node.text().includes(person.name!)),
-    ).toBe(true);
+    await assertSelector(mentionFragment, `bc-mention[gid="${person.toGid()}"]`, {
+      text: person.name!,
+    });
   }
 });

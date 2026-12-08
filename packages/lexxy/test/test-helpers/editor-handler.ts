@@ -75,6 +75,16 @@ export class EditorHandler {
 
   async send(...keys: string[]): Promise<void> {
     await this.simulateFirstInteractionIfNeeded();
+    await this.contentElement().evaluate((el) => {
+      if (document.activeElement === el) return;
+      (el as HTMLElement).focus();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
     for (const key of keys) {
       if (Object.hasOwn(KEYS, key)) await this.contentElement().press(KEYS[key]);
       else await this.contentElement().pressSequentially(key);

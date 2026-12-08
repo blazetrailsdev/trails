@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
+import { assertNoSelector } from "./capybara-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
@@ -82,6 +83,13 @@ export async function assertImageFigureAttachment(
       .element(figure.locator(`figcaption textarea[placeholder='${caption}']`))
       .toBeVisible();
   });
+}
+
+export async function assertNoAttachment(
+  page: Page,
+  { contentType }: { contentType: string },
+): Promise<void> {
+  await assertNoSelector(page, `figure.attachment[data-content-type='${contentType}']`);
 }
 
 export async function assertMentionAttachment(

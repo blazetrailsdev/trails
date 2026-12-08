@@ -244,14 +244,13 @@ describe("ActionTextLoadTest", () => {
   }
 
   async function assertBoldMentionSurroundedByBoldText(): Promise<void> {
-    await assertEditorHtml(page, (html) => {
-      const strong = html.css("p > strong").toA();
-      expect(strong.some((el) => el.text().includes("Hello "))).toBe(true);
-      expect(
-        html.css('p > action-text-attachment[content-type="application/vnd.actiontext.mention"]')
-          .length,
-      ).toBeGreaterThan(0);
-      expect(strong.some((el) => el.text().includes(" there"))).toBe(true);
+    await assertEditorHtml(page, async (html) => {
+      await assertSelector(html, "p > strong", { text: "Hello " });
+      await assertSelector(
+        html,
+        'p > action-text-attachment[content-type="application/vnd.actiontext.mention"]',
+      );
+      await assertSelector(html, "p > strong", { text: " there" });
     });
   }
 
