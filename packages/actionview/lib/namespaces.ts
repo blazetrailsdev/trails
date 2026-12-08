@@ -64,6 +64,7 @@ export const ActionView = { name: "ActionView", loadPath } as AutoloadModule & {
   StrictLocalsError: typeof StrictLocalsError;
   MissingTemplate: typeof MissingTemplate;
   SyntaxErrorInTemplate: typeof SyntaxErrorInTemplate;
+  Helpers: typeof import("./helpers.js").Helpers;
 };
 constSet(TopLevel, "ActionView", ActionView);
 extend(ActionView, Autoload);

@@ -24,6 +24,11 @@ describe("GeneratorTest", () => {
     return klass;
   }
 
+  it("construction", async () => {
+    const klass = makeBuilderClass();
+    expect(await klass.start(["new", "blah"])).toBeTruthy();
+  });
+
   it("recommended rails versions", async () => {
     const klass = makeBuilderClass();
     const generator = (await klass.start(["new", "blah"])) as {
