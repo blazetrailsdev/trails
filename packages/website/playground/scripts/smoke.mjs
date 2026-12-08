@@ -269,16 +269,10 @@ try {
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  if (engine !== "webkit") {
-    await see("body", "where line #1 raised");
-    await see("body", "Extracted source (around line #1)");
-    await see(".source .line.active", 'throw new Error("raised by the smoke test")');
-    console.log("the error page names the template line and shows its source");
-  } else {
-    console.log(
-      "webkit's stack drops a new Function's sourceURL, so the error page names no template line",
-    );
-  }
+  await see("body", "where line #1 raised");
+  await see("body", "Extracted source (around line #1)");
+  await see(".source .line.active", 'throw new Error("raised by the smoke test")');
+  console.log("the error page names the template line and shows its source");
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
   await type(index);

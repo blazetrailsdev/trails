@@ -96,18 +96,16 @@ addEventListener("unhandledrejection", (e) =>
 
 const status = (text: string) => post({ type: "status", text });
 
-if (!navigator.serviceWorker.controller) {
-  const controlled = new Promise((resolve) => {
-    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
-    setTimeout(resolve, 2000);
-  });
-  await Promise.race([
-    controlled,
-    navigator.serviceWorker.ready.then((registration) => {
-      registration.active?.postMessage({ type: "sw:claim" });
-      return controlled;
-    }),
-  ]);
+async function intercepted(): Promise<boolean> {
+  const response = await fetch(`${import.meta.env.BASE_URL}sw-ping`, { cache: "no-store" }).catch(
+    () => null,
+  );
+  return response?.headers.get("x-trails-sw") === "1";
+}
+
+for (let attempt = 0; attempt < 40 && !(await intercepted()); attempt++) {
+  (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 const files = await new Promise<HostMessage>((resolve) => {
