@@ -20,10 +20,10 @@ export class ReviewsController extends ApplicationController {
     if (await this.review.save()) {
       await this.redirectTo(this.book, { notice: "Thanks for your review.", status: ":see_other" });
     } else {
-      this.reviews = (await this.book.reviews
+      this.reviews = await this.book.reviews
         .includes("reader")
         .order({ created_at: "desc" })
-        .toArray()) as Preloaded<Review, "reader">[];
+        .toArray();
       await this.render("books/show", { status: ":unprocessable_content" });
     }
   }
@@ -35,8 +35,6 @@ export class ReviewsController extends ApplicationController {
   }
 
   private async _setBook(): Promise<void> {
-    this.book = (await Book.includes("author", "genre").find(
-      this.params.expect("book_id"),
-    )) as Preloaded<Book, "author" | "genre">;
+    this.book = await Book.includes("author", "genre").find(this.params.expect("book_id"));
   }
 }

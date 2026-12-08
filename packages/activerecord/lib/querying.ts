@@ -5,6 +5,7 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import type { TouchAllArgs } from "./timestamp.js";
 import { Notifications, isPlainObject as _isPlainObject } from "@blazetrails/activesupport";
 import type { AbstractModel, Base } from "./base.js";
+import type { PreloadedBy } from "./associations/singular-association.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { FutureResult, Complete } from "./future-result.js";
 import type { FindEachOptions, Relation } from "./relation.js";
@@ -819,24 +820,24 @@ export function inBatches<T extends typeof Base>(
   return (this.all() as any).inBatches(opts, block);
 }
 
-export function includes<T extends typeof Base>(
+export function includes<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
-  ...associations: AssociationSpec[]
-): Relation<InstanceType<T>> {
+  ...associations: A
+): Relation<PreloadedBy<InstanceType<T>, A>> {
   return this.all().includes(...associations);
 }
 
-export function preload<T extends typeof Base>(
+export function preload<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
-  ...associations: AssociationSpec[]
-): Relation<InstanceType<T>> {
+  ...associations: A
+): Relation<PreloadedBy<InstanceType<T>, A>> {
   return this.all().preload(...associations);
 }
 
-export function eagerLoad<T extends typeof Base>(
+export function eagerLoad<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
-  ...associations: AssociationSpec[]
-): Relation<InstanceType<T>> {
+  ...associations: A
+): Relation<PreloadedBy<InstanceType<T>, A>> {
   return this.all().eagerLoad(...associations);
 }
 

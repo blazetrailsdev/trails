@@ -16,6 +16,26 @@ export type Preloaded<T, K extends keyof T> = T & {
   [P in K]: Exclude<T[P], AssociationNotLoaded<unknown, string>>;
 };
 
+type PreloadedNames<A> = A extends string
+  ? A
+  : A extends readonly unknown[]
+    ? Extract<A[number], string>
+    : A extends object
+      ? keyof A
+      : never;
+
+type NotLoadedKeys<T, K> = K extends keyof T
+  ? [Extract<T[K], AssociationNotLoaded<unknown, string>>] extends [never]
+    ? never
+    : K
+  : never;
+
+export type PreloadedBy<T, A extends readonly unknown[]> = [
+  NotLoadedKeys<T, PreloadedNames<A[number]>>,
+] extends [never]
+  ? T
+  : Preloaded<T, NotLoadedKeys<T, PreloadedNames<A[number]>>>;
+
 export class SingularAssociation extends Association<Base> {
   override reset(): void {
     super.reset();

@@ -167,6 +167,28 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
   });
 
+  it("includes / preload / eagerLoad infer Preloaded for the singular readers they load", async () => {
+    const [byIncludes] = await Profile.includes("author");
+    expectTypeOf(byIncludes).toEqualTypeOf<Preloaded<Profile, "author">>();
+    expectTypeOf(byIncludes.author!.name).toEqualTypeOf<string>();
+    const byPreload = await Profile.where({ bio: "hi" })
+      .preload({ author: "comments" })
+      .firstBang();
+    expectTypeOf(byPreload.author!.name).toEqualTypeOf<string>();
+    const byEagerLoad = await Author.eagerLoad(["profile", "comments"]).order("name").takeBang();
+    expectTypeOf(byEagerLoad).toEqualTypeOf<Preloaded<Author, "profile">>();
+    expectTypeOf(byEagerLoad.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+  });
+
+  it("a name the checker cannot see, or a collection, leaves the record type alone", async () => {
+    const name: string = "author";
+    expectTypeOf(Profile.includes(name)).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(Author.includes("comments")).toEqualTypeOf<Relation<Author>>();
+    const profile = await Profile.all().firstBang();
+    // @ts-expect-error not preloaded, so the read may be a Promise
+    void profile.author!.name;
+  });
+
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
     expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();

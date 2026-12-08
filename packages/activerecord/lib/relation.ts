@@ -89,6 +89,7 @@ import type { ExplainOption } from "./connection-adapters/abstract/database-stat
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { PP } from "@blazetrails/ruby-compat/pp";
 import type { JoinDependency } from "./associations/join-dependency.js";
+import type { PreloadedBy } from "./associations/singular-association.js";
 import {
   DeferredIdsIn,
   DeferredIdsNotIn,
@@ -1996,6 +1997,9 @@ type QueryMethodsChainKeys = {
 >];
 
 type QueryMethodsDeclaredKeys =
+  | "includes"
+  | "preload"
+  | "eagerLoad"
   | "group"
   | "regroup"
   | "unscope"
@@ -2022,6 +2026,9 @@ export interface Relation<T extends Base, G extends boolean = false>
     Included<SignedIdRelationMethods<T>>,
     Included<TokenForRelationMethods<T>>,
     CalculationMethods<G> {
+  includes<const A extends readonly AssociationSpec[]>(...args: A): Relation<PreloadedBy<T, A>, G>;
+  preload<const A extends readonly AssociationSpec[]>(...args: A): Relation<PreloadedBy<T, A>, G>;
+  eagerLoad<const A extends readonly AssociationSpec[]>(...args: A): Relation<PreloadedBy<T, A>, G>;
   pluck<K extends PluckColumn<T>>(column: K): Promise<T[K][]>;
   pluck<K extends [PluckColumn<T>, PluckColumn<T>, ...PluckColumn<T>[]]>(
     ...columns: K

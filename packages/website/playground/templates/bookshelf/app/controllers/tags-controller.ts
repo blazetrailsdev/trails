@@ -9,9 +9,6 @@ export class TagsController extends ApplicationController {
 
   async show(): Promise<void> {
     this.tag = await Tag.find(this.params.expect("id"));
-    this.books = (await this.tag.books.includes("author").order("title").toArray()) as Preloaded<
-      Book,
-      "author"
-    >[];
+    this.books = await this.tag.books.includes("author").order("title").toArray();
   }
 }
