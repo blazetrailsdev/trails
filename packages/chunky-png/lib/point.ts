@@ -45,7 +45,9 @@ class Point {
   /** @inventedArm if — PERMANENT */
   eql(other: Point): boolean {
     if (isPlainObject(other)) {
-      throw new NoMethodError("undefined method `x' for an instance of Hash");
+      throw new NoMethodError("undefined method `x' for an instance of Hash", "x", [], false, {
+        receiver: other,
+      });
     }
     return other.x === this.x && other.y === this.y;
   }
