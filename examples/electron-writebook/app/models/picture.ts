@@ -3,10 +3,8 @@ import type { One } from "@blazetrails/activestorage";
 import { ApplicationRecord } from "./application-record.ts";
 import { Leafable } from "./leafable.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Picture extends Included<typeof Leafable>, Leafable {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Picture extends ApplicationRecord {
   declare caption: string | null;
   declare image: One;

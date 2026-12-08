@@ -1,9 +1,4 @@
 import { Concern, extend } from "@blazetrails/activesupport";
-
-type Concern = {
-  included(base: null, block: (this: never) => void): void;
-  classMethods(block: (mod: Record<string, unknown>) => void): void;
-};
 import type { ActionController } from "@blazetrails/actionpack";
 import { toI } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
@@ -63,13 +58,13 @@ export const Authentication: {
   },
 };
 
-extend(Authentication, Concern);
+const concern = extend(Authentication, Concern);
 
-(Authentication as unknown as Concern).included(null, function (this: typeof ActionController.API) {
+concern.included(null, function (this: typeof ActionController.API) {
   this.beforeAction(":requireAuthentication");
 });
 
-(Authentication as unknown as Concern).classMethods((mod) => {
+concern.classMethods((mod) => {
   mod.allowUnauthenticatedAccess = function (this: typeof ActionController.API, options = {}) {
     this.skipBeforeAction(":requireAuthentication", options);
   };

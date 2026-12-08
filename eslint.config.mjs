@@ -1513,4 +1513,16 @@ export default defineConfig(
       ],
     },
   },
+  // CLAUDE.md, "Module mixins": an `interface X extends Included<typeof M> {}` merged
+  // with its class is the typed form of `include(X, M)`.
+  {
+    files: ["examples/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-object-type": [
+        "error",
+        { allowInterfaces: "with-single-extends" },
+      ],
+      "@typescript-eslint/no-unsafe-declaration-merging": "off",
+    },
+  },
 );

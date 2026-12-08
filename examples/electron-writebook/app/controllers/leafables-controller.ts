@@ -9,10 +9,8 @@ import { Current } from "../models/current.ts";
 import type { Leaf } from "../models/leaf.ts";
 import type { Leafable } from "../models/leafable.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface LeafablesController extends Included<typeof SetBookLeaf> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LeafablesController extends ApplicationController {
   declare book: Book;
   declare leaf: Leaf;

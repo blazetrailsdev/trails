@@ -11,7 +11,6 @@ import { InlineScriptHashes } from "./concerns/inline-script-hashes.ts";
 import { EmbedProvider } from "../models/embed-provider.ts";
 import { TagHelper } from "../../lib/trails-ext/action-text-tag-helper.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ApplicationController
   extends
     Included<typeof Authentication>,
@@ -20,7 +19,6 @@ export interface ApplicationController
     Included<typeof VersionHeaders>,
     Included<typeof InlineScriptHashes> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationController extends ActionController.Base {
   declare static allowUnauthenticatedAccess: Extended<
     typeof AuthenticationClassMethods

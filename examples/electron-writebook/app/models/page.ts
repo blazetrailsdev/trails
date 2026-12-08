@@ -6,10 +6,8 @@ import { Leafable } from "./leafable.ts";
 import { Redcarpet } from "../../lib/redcarpet.ts";
 import { Markdown } from "../../lib/trails-ext/action-text-markdown.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Page extends Included<typeof Leafable>, Leafable {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Page extends ApplicationRecord {
   static previewRenderer = new Redcarpet.Markdown(
     new Redcarpet.Render.HTML(Markdown.DEFAULT_RENDERER_OPTIONS),

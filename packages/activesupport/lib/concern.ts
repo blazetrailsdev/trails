@@ -122,10 +122,11 @@ export const Concern = {
   },
 
   classMethods(
-    this: ConcernHost,
+    this: object,
     classMethodsModuleDefinition: (mod: Record<string, unknown>) => void,
   ): void {
-    const mod = Object.hasOwn(this, "ClassMethods") ? this.ClassMethods! : (this.ClassMethods = {});
+    const self = this as ConcernHost;
+    const mod = Object.hasOwn(this, "ClassMethods") ? self.ClassMethods! : (self.ClassMethods = {});
     classMethodsModuleDefinition(mod);
   },
 };

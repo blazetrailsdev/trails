@@ -4,10 +4,8 @@ import { include, type Included } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { Authentication } from "./concerns/authentication.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface ApplicationController extends Included<typeof Authentication> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationController extends ActionController.API {
   declare static allowUnauthenticatedAccess: (options?: { only?: string | string[] }) => void;
 
