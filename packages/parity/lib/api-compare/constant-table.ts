@@ -18,7 +18,7 @@ import {
   TS_CLASS_RENAMES,
   rubyFileToTs,
 } from "../conventions.js";
-import { DIR_TO_PACKAGES, ROOT_DIR } from "./config.js";
+import { DIR_TO_PACKAGES, packageDirPath } from "./config.js";
 
 /** The `TS_CLASS_RENAMES` a Ruby path keeps: `Rails::Railtie` is `Rails::Trailtie`. */
 export const BRAND_RENAMES = ["Railtie", "Railties", "GemfileEntry"];
@@ -91,7 +91,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
 };
 
 function srcRoot(dir: string): string {
-  return File.join(ROOT_DIR, "packages", dir, "lib");
+  return File.join(packageDirPath(dir), "lib");
 }
 
 function fileInflections(dir: string): Record<string, string> {
@@ -141,7 +141,7 @@ class GeneratorsInflector extends Inflector {
 
 async function buildLoader(dir: string): Promise<Loader> {
   const { root, collapse = [] } = PACKAGE_LAYOUTS[dir] ?? {};
-  const packageFile = File.join(ROOT_DIR, "packages", dir, "package.json");
+  const packageFile = File.join(packageDirPath(dir), "package.json");
   const loader = await Registry.loaderForPackage(packageFile, {
     namespace: rootNamespace(root),
   });
