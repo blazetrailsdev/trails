@@ -930,6 +930,29 @@ describe("runCli", { timeout: 30_000 }, () => {
     );
   });
 
+  it("binds a shorthand render of an intersection-typed collection to the model's partial", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/models/post.ts", "export class Post { title = ''; }");
+    write(
+      cwd,
+      "app/controllers/posts-controller.ts",
+      [
+        'import { Post } from "../models/post.js";',
+        "export class PostsController {",
+        "  posts: (Post & { loaded: true })[] = [];",
+        "  render(..._args: unknown[]): void {}",
+        "  index(): void { this.render(this.posts); }",
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/posts/_post.html.tse", "<%= post.title %>");
+    await buildViews({ cwd });
+    const shim = fs.readFileSync(path.join(cwd, ".trails/views/posts/_post.html.tse.ts"), "utf8");
+    expect(shim).toMatch(
+      /type ObjectLocals = \{ post: import\("[^"]*\/post\.js"\)\.Post & \{ loaded: true; \} \};/,
+    );
+  });
+
   it("resolves a controller render with no template name to the action's template", async () => {
     const cwd = mkScratch();
     write(

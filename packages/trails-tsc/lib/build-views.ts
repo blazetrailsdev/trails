@@ -601,6 +601,10 @@ function bindCheckedTypes(
     if (key !== null && !view.strictLocals) partials.set(key, [...(partials.get(key) ?? []), view]);
   }
   const modelPartial = (type: ts.Type): ViewShim[] => {
+    if (type.isIntersection()) {
+      const found = type.types.map(modelPartial).find((views) => views.length > 0);
+      return found ?? [];
+    }
     const symbol = type.getSymbol();
     const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
     if (symbol === undefined || file === undefined) return [];

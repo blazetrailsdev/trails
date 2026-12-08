@@ -537,7 +537,7 @@ function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
     one
       ? notLoaded(
           `${AS_IMPORT}.${record} | null`,
-          `.withAttached${suffix}()`,
+          record === "Blob" ? `.includes('${call.name}Blob')` : `.withAttached${suffix}()`,
           info.name,
           `${call.name}${record}`,
         )
