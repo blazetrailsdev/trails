@@ -96,6 +96,42 @@ describe("Push::SubscriptionTest", () => {
     });
   }
 
+  it("rejects endpoint that resolves to private IP", async () => {
+    stubDnsResolution("192.168.1.1");
+    const subscription = await buildSubscription({
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
+    });
+
+    expect(await subscription.isValid()).toBe(false);
+    expect(subscription.errors.get("endpoint")).toContain(
+      "resolves to a private or invalid IP address",
+    );
+  });
+
+  it("rejects endpoint that resolves to loopback IP", async () => {
+    stubDnsResolution("127.0.0.1");
+    const subscription = await buildSubscription({
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
+    });
+
+    expect(await subscription.isValid()).toBe(false);
+    expect(subscription.errors.get("endpoint")).toContain(
+      "resolves to a private or invalid IP address",
+    );
+  });
+
+  it("rejects endpoint that resolves to link-local IP (AWS IMDS)", async () => {
+    stubDnsResolution("169.254.169.254");
+    const subscription = await buildSubscription({
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
+    });
+
+    expect(await subscription.isValid()).toBe(false);
+    expect(subscription.errors.get("endpoint")).toContain(
+      "resolves to a private or invalid IP address",
+    );
+  });
+
   it("rejects endpoint whose host resolves to nothing without raising", async () => {
     stubDnsFailure();
     const subscription = await buildSubscription({

@@ -61,7 +61,7 @@ describe("ComposerTest", () => {
       message = await Message.uncached(
         async () => await (await rooms("designers")).messages.ordered().last(),
       );
-      if (Number(message.created_at) > since) break;
+      if (Number(message!.created_at) > since) break;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     return message!;
