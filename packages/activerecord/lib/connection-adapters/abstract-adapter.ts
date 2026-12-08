@@ -754,6 +754,7 @@ export interface AbstractAdapter
 
   explain(arel: unknown, binds?: unknown[], options?: ExplainOption[]): Promise<string>;
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   dumpSchemaInformation?(): Promise<string | null>;
 
   /** @internal */
@@ -975,12 +976,6 @@ export class AbstractAdapter implements Quoting {
           : NullLock;
   }
 
-  checkIfWriteQuery(sql: string | null): void {
-    if (this.isPreventingWrites() && this.isWriteQuery(sql)) {
-      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
-    }
-  }
-
   isReplica(): boolean {
     return (this._config.replica as boolean | undefined) ?? false;
   }
@@ -1085,8 +1080,10 @@ export class AbstractAdapter implements Quoting {
         );
       }
 
-      this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
-      this._owner = null;
+      this.runCallbacks("checkin", () => {
+        this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        this._owner = null;
+      });
     } else {
       throw new ActiveRecordError("Cannot expire connection, it is not currently leased.");
     }
@@ -1496,9 +1493,12 @@ export class AbstractAdapter implements Quoting {
     return this;
   }
 
-  cleanBang(): void {
-    this._rawConnectionDirty = false;
-    this._verified = false;
+  cleanBang(): this {
+    this.runCallbacks("checkout", () => {
+      this._rawConnectionDirty = false;
+      this._verified = false;
+    });
+    return this;
   }
 
   async rawConnection<Self extends AbstractAdapter>(this: Self): Promise<RawConnectionOf<Self>> {
@@ -1955,6 +1955,12 @@ export class AbstractAdapter implements Quoting {
     );
   }
 
+  checkIfWriteQuery(sql: string | null): void {
+    if (this.isPreventingWrites() && this.isWriteQuery(sql)) {
+      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
+    }
+  }
+
   quote(value: unknown): string {
     return abstractQuote.call(this, value);
   }
@@ -2083,7 +2089,10 @@ export class AbstractAdapter implements Quoting {
     return this._rawConnection;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   */
   lookupCastType(sqlType: string | null): ValueType {
     return abstractLookupCastType.call(this as unknown as { typeMap: TypeMap }, sqlType);
   }
