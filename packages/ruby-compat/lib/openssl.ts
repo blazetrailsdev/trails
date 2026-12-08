@@ -2252,7 +2252,7 @@ function _strCopy(
       const p = _confGetString(config, cp, name);
       if (p === null)
         throw new ConfigError(`error in line ${n}: variable has no value (line ${n})`);
-      if (buf.length + p.length > 65536)
+      if (buf.length + p.length + 1 > 65536)
         throw new ConfigError(`error in line ${n}: variable expansion too long (line ${n})`);
       buf += p;
       i = e;
@@ -2270,37 +2270,28 @@ function _strCopy(
 async function _processInclude(
   include: string,
   inDir: boolean,
-): Promise<{ path: string; text: string; inDir: boolean }[]> {
+): Promise<{ text: string } | { next: string[] } | null> {
   const fs = getFs();
-  const read = async (path: string, dir: boolean) => {
-    try {
-      const st = await fs.stat!(path);
-      if (st.isDirectory()) return [];
-      return [{ path, text: await fs.readFile(path, "utf-8"), inDir: dir }];
-    } catch {
-      return [];
-    }
-  };
   let st;
   try {
     st = await fs.stat!(include);
   } catch {
-    return [];
+    return null;
   }
-  if (!st.isDirectory()) return read(include, false);
-  if (inDir) return [];
-  const files: { path: string; text: string; inDir: boolean }[] = [];
-  let names: string[];
+  if (!st.isDirectory()) {
+    try {
+      return { text: await fs.readFile(include, "utf-8") };
+    } catch {
+      return null;
+    }
+  }
+  if (inDir) return null;
   try {
-    names = await fs.readdir!(include);
+    const names = await fs.readdir!(include);
+    return { next: names.filter((n) => /\.(cnf|conf)$/i.test(n)).map((n) => `${include}/${n}`) };
   } catch {
-    return [];
+    return null;
   }
-  for (const name of names) {
-    if (!/\.(cnf|conf)$/i.test(name)) continue;
-    files.push(...(await read(`${include}/${name}`, true)));
-  }
-  return files;
 }
 
 /**
@@ -2327,7 +2318,7 @@ export class Config {
       if (lines.at(-1) === "") lines.pop();
       return lines;
     };
-    const biosk: { lines: string[]; path: string | null; inDir: boolean }[] = [
+    const biosk: { lines: string[]; path: string | null; inDir: boolean; next?: string[] }[] = [
       { lines: split(str), path: null, inDir: false },
     ];
     let eline = 0;
@@ -2339,7 +2330,14 @@ export class Config {
       let line: string;
       if (bio.lines.length === 0) {
         if (!again) {
-          biosk.pop();
+          const path = bio.next?.shift();
+          if (path === undefined) {
+            biosk.pop();
+            continue;
+          }
+          const file = await _processInclude(path, true);
+          if (file !== null && "text" in file)
+            biosk.push({ lines: split(file.text), path, inDir: true });
           continue;
         }
         line = "";
@@ -2412,9 +2410,10 @@ export class Config {
         if (conf.flagAbspath && !includePath.startsWith("/"))
           throw new ConfigError(`error in line ${eline}: relative path (line ${eline})`);
         if (biosk.some((b) => b.path === includePath)) continue;
-        const files = await _processInclude(includePath, bio.inDir);
-        for (const file of files.reverse())
-          biosk.push({ lines: split(file.text), path: file.path, inDir: file.inDir });
+        const file = await _processInclude(includePath, bio.inDir);
+        if (file !== null && "text" in file)
+          biosk.push({ lines: split(file.text), path: includePath, inDir: bio.inDir });
+        else if (file !== null) biosk.push({ lines: [], path: null, inDir: true, next: file.next });
         continue;
       }
       if (raw[p] !== "=")

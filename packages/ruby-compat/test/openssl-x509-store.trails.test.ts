@@ -192,6 +192,12 @@ describe("OpenSSL::X509::Store", () => {
       "v",
     );
     expect((await OpenSSL.Config.parse(".foo = 1\n")).getValue("", ".foo")).toBe("1");
+    expect((await OpenSSL.Config.parse(".pragma abspath : on\nk = v\n")).getValue("", "k")).toBe(
+      "v",
+    );
+    await expect(OpenSSL.Config.parse("x=$nope\\")).rejects.toThrow(
+      "error in line 2: variable has no value (line 2)",
+    );
     expect((await OpenSSL.Config.parse("# c \\\nk = v\nj = w\n")).sections).toEqual(["default"]);
     expect((await OpenSSL.Config.parse("# c \\\nk = v\nj = w\n")).get("default")).toEqual({
       j: "w",
