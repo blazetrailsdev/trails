@@ -1,9 +1,18 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 import { ChunkyPNG, Dimension, Point } from "../lib/chunky-png.js";
 
 describe("ChunkyPNG::Point", () => {
   const subject = new Point(1, 2);
+
+  it("should respond to #x", () => {
+    expect(subject).toRespondTo("x");
+  });
+
+  it("should respond to #y", () => {
+    expect(subject).toRespondTo("y");
+  });
 
   describe("#within_bounds?", () => {
     it("should be within bounds 2 and 3", () => {

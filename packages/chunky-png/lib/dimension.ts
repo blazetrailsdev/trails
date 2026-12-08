@@ -4,14 +4,14 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
-import { Point as PointFactory } from "./point.js";
+import { Point } from "./point.js";
 
 /** @internal */
 function buildDimensionFromObject(source: unknown): Dimension {
   let m: RegExpExecArray | null;
   if (source instanceof Dimension) {
     return source;
-  } else if (source instanceof PointFactory) {
+  } else if (source instanceof Point) {
     return new Dimension(source.x, source.y);
   } else if (Array.isArray(source)) {
     return new Dimension(source[0], source[1]);
@@ -47,12 +47,17 @@ class Dimension {
   }
 
   isInclude(...pointLike: unknown[]): boolean {
-    const point = PointFactory(...pointLike);
+    const point = Point(...pointLike);
     return point.x >= 0 && point.x < this.width && point.y >= 0 && point.y < this.height;
   }
 
   eql(other: unknown): boolean {
-    if (!(rbObjRespondTo(other, "width") && rbObjRespondTo(other, "height"))) return false;
+    if (
+      isPlainObject(other) ||
+      !(rbObjRespondTo(other, "width") && rbObjRespondTo(other, "height"))
+    ) {
+      return false;
+    }
     const { width, height } = other as { width: unknown; height: unknown };
     return width === this.width && height === this.height;
   }

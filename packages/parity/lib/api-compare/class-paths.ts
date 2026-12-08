@@ -28,6 +28,8 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import * as prettier from "prettier";
+import ts from "typescript-5";
+import { isExportedAsCallableClass } from "./callable-class.js";
 import { TOKEN_RENAMES, TS_CLASS_RENAMES, isRubyOnlyClass, rubyFileToTs } from "../conventions.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { resolveRevisions } from "./bump-ledger.js";
@@ -342,12 +344,14 @@ async function entryGraph(dir: string, subpath?: string): Promise<Set<string>> {
 }
 
 function isExported(source: string, name: string): boolean {
-  const callable = new RegExp(`^export\\s*\\{\\s*(\\w+)\\s+as\\s+${name}\\s*\\}\\s*;`, "m").exec(
-    source,
+  const parsed = source.includes("new Proxy(")
+    ? ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest)
+    : undefined;
+  const callable = parsed?.statements.find(
+    (stmt): stmt is ts.ClassDeclaration => ts.isClassDeclaration(stmt) && stmt.name?.text === name,
   );
   return (
-    (callable !== null &&
-      new RegExp(`^const\\s+${callable[1]}\\s*=\\s*new Proxy\\(${name},`, "m").test(source)) ||
+    (callable !== undefined && isExportedAsCallableClass(callable, parsed!)) ||
     new RegExp(`^export\\s+(?:default\\s+)?(?:abstract\\s+)?class\\s+${name}\\b`, "m").test(
       source,
     ) ||

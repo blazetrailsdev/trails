@@ -1,9 +1,18 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 import { ChunkyPNG, Dimension } from "../lib/chunky-png.js";
 
 describe("ChunkyPNG::Dimension", () => {
   const subject = new Dimension(2, 3);
+
+  it("should respond to #width", () => {
+    expect(subject).toRespondTo("width");
+  });
+
+  it("should respond to #height", () => {
+    expect(subject).toRespondTo("height");
+  });
 
   describe("#area", () => {
     it("should calculate the area correctly", () => {

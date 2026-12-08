@@ -3,14 +3,14 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { Dimension as DimensionFactory } from "./dimension.js";
+import { Dimension } from "./dimension.js";
 
 /** @internal */
 function buildPointFromObject(source: unknown): Point {
   let m: RegExpExecArray | null;
   if (source instanceof Point) {
     return source;
-  } else if (source instanceof DimensionFactory) {
+  } else if (source instanceof Dimension) {
     return new Point(source.width, source.height);
   } else if (Array.isArray(source)) {
     return new Point(source[0], source[1]);
@@ -58,7 +58,7 @@ class Point {
   }
 
   isWithinBounds(...dimensionLike: unknown[]): boolean {
-    return DimensionFactory(...dimensionLike).isInclude(this);
+    return Dimension(...dimensionLike).isInclude(this);
   }
 }
 

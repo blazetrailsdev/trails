@@ -251,13 +251,11 @@ describe("ChunkyPNG::Canvas", () => {
   });
 
   describe("#replace_canvas", () => {
-    it("should change the dimension of the canvas", () => {
-      const from = subject.dimension();
-      subject.replaceCanvasBang(2, 2, [1, 2, 3, 4]);
-      expect([from, subject.dimension()]).toEqual([
-        ChunkyPNG.Dimension("1x1"),
-        ChunkyPNG.Dimension("2x2"),
-      ]);
+    it("should change the dimension of the canvas", async () => {
+      await expect(() => subject.replaceCanvasBang(2, 2, [1, 2, 3, 4])).toChange(
+        () => subject.dimension(),
+        { from: ChunkyPNG.Dimension("1x1"), to: ChunkyPNG.Dimension("2x2") },
+      );
     });
 
     it("should change the pixel array", () => {
