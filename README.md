@@ -129,7 +129,7 @@ bin/trails generate scaffold Post title:string body:text
       invoke    test_unit
       create      test/models/post.test.ts
       create      test/fixtures/posts.yml
-      invoke  resource_route
+      invoke  resource-route
        route    this.resources("posts");
       invoke  scaffold-controller
       create    app/controllers/posts-controller.ts
@@ -141,7 +141,7 @@ bin/trails generate scaffold Post title:string body:text
       create      app/views/posts/new.html.tse
       create      app/views/posts/_form.html.tse
       create      app/views/posts/_post.html.tse
-      invoke    resource_route
+      invoke    resource-route
       invoke    test_unit
       create      test/controllers/posts-controller.test.ts
       create      test/system/posts.test.ts
