@@ -12,6 +12,8 @@ import { ConsoleHelper } from "./test-helpers/console-helper.js";
 import "./dummy/app/controllers/posts-controller.js";
 import "./dummy/app/controllers/people-controller.js";
 import "./dummy/app/controllers/groups-controller.js";
+import "./dummy/app/controllers/sandbox-controller.js";
+import "./dummy/app/controllers/demo-contents-controller.js";
 import "./dummy/app/controllers/trix-posts-controller.js";
 import "./dummy/app/helpers/application-helper.js";
 import "./dummy/app/controllers/authenticated-direct-uploads-controller.js";

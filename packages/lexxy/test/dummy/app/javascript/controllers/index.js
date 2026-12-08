@@ -12,5 +12,8 @@ application.register("file-acceptance", FileAcceptanceController);
 import HistoryController from "./history_controller";
 application.register("history", HistoryController);
 
+import LexxyOutputController from "./lexxy_output_controller";
+application.register("lexxy-output", LexxyOutputController);
+
 import UnfurlLinkController from "./unfurl_link_controller";
 application.register("unfurl-link", UnfurlLinkController);
