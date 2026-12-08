@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "responders", tsRoot: "packages/responders/lib", testRoot: "packages/responders/test/" },
-  ],
-});
+export default {
+  units: [{ name: "responders", tsRoot: "packages/responders/lib", testRoot: "packages/responders/test/" }],
+} satisfies PackageParityConfig;

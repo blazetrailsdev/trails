@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "useragent", tsRoot: "packages/useragent/lib", testRoot: "packages/useragent/test/", privates: true },
-  ],
-});
+export default {
+  units: [{ name: "useragent", tsRoot: "packages/useragent/lib", testRoot: "packages/useragent/test/", privates: true }],
+} satisfies PackageParityConfig;

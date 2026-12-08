@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "net-smtp", tsRoot: "packages/net-smtp/lib", testRoot: "packages/net-smtp/test/", privates: true },
-  ],
-});
+export default {
+  units: [{ name: "net-smtp", tsRoot: "packages/net-smtp/lib", testRoot: "packages/net-smtp/test/", privates: true }],
+} satisfies PackageParityConfig;

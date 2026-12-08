@@ -1,10 +1,12 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
-import { MYSQL2_UNPORTED_FILES } from "./parity/unported-files.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "mysql2", tsRoot: "packages/mysql2/lib", testRoot: "packages/mysql2/test/", privates: true },
+const NOT_CALLED = "not called by activerecord";
+
+export default {
+  units: [{ name: "mysql2", tsRoot: "packages/mysql2/lib", testRoot: "packages/mysql2/test/", privates: true }],
+  unportedFiles: [
+    { pattern: "/em.rb", package: "mysql2", reason: NOT_CALLED },
+    { pattern: "/field.rb", package: "mysql2", reason: NOT_CALLED },
+    { pattern: "/mysql2.rb", package: "mysql2", reason: NOT_CALLED },
   ],
-  unportedFiles: [...MYSQL2_UNPORTED_FILES],
-});
+} satisfies PackageParityConfig;

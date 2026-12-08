@@ -1,10 +1,40 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
-import { I18N_UNPORTED_FILES } from "./parity/unported-files.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "i18n", tsRoot: "packages/i18n/lib", testRoot: "packages/i18n/test/", privates: true },
+export default {
+  units: [{ name: "i18n", tsRoot: "packages/i18n/lib", testRoot: "packages/i18n/test/", privates: true }],
+  unportedFiles: [
+    {
+      pattern: "backend/cache.rb",
+      testFile: "backend/cache_test.rb",
+      package: "i18n",
+      reason: "PERMANENT: its `_fetch` reads a cache store inside the lookup, and every " + 'ActiveSupport::Cache store read is async — CLAUDE.md \u00a7 "A translation lookup ' + 'is synchronous; the load is an awaited step". Opt-in mixin; no default ' + "configuration includes it.",
+    },
+    {
+      pattern: "backend/interpolation_compiler.rb",
+      testFile: "backend/interpolation_compiler_test.rb",
+      package: "i18n",
+      reason: "Pre-1.0: optional backend mixin — compiles interpolations into Ruby " + "procs via `eval`/`instance_eval`, which has no trails counterpart.",
+    },
+    {
+      pattern: "backend/metadata.rb",
+      testFile: "backend/metadata_test.rb",
+      package: "i18n",
+      reason: 'PERMANENT: attaches lookup metadata onto the translated String\'s singleton class — CLAUDE.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)" and \u00a7 "Core extensions are not installed on native prototypes".',
+    },
+    {
+      testFile: "api/all_features_test.rb",
+      package: "i18n",
+      reason: 'PERMANENT: includes I18n::Backend::Cache and Metadata — packages/i18n/CLAUDE.md \u00a7 "A translation lookup is synchronous; the load is an awaited step" and CLAUDE.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)".',
+    },
+    {
+      pattern: "tests/",
+      package: "i18n",
+      reason: "`lib/i18n/tests/*` are minitest mixins the gem ships so third-party " + "backends can run its conformance suite. Test-support scaffolding, not " + "library surface — trails' backend tests are vitest files instead.",
+    },
+    {
+      pattern: "tests.rb",
+      package: "i18n",
+      reason: "Pre-1.0: the `I18n::Tests` namespace's autoload shim for the `tests/` " + "conformance mixins excluded above — a file that sits beside the " + "directory the pattern above reaches.",
+    },
   ],
-  unportedFiles: [...I18N_UNPORTED_FILES],
-});
+} satisfies PackageParityConfig;

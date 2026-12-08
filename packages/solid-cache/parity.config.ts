@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "solid-cache", tsRoot: "packages/solid-cache/lib", testRoot: "packages/solid-cache/test/" },
-  ],
-});
+export default {
+  units: [{ name: "solid-cache", tsRoot: "packages/solid-cache/lib", testRoot: "packages/solid-cache/test/" }],
+} satisfies PackageParityConfig;

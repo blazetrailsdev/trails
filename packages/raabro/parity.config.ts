@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "raabro", tsRoot: "packages/raabro/lib", testRoot: "packages/raabro/test/" },
-  ],
-});
+export default {
+  units: [{ name: "raabro", tsRoot: "packages/raabro/lib", testRoot: "packages/raabro/test/" }],
+} satisfies PackageParityConfig;

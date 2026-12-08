@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "rqrcode", tsRoot: "packages/rqrcode/lib", testRoot: "packages/rqrcode/test/" },
-  ],
-});
+export default {
+  units: [{ name: "rqrcode", tsRoot: "packages/rqrcode/lib", testRoot: "packages/rqrcode/test/" }],
+} satisfies PackageParityConfig;

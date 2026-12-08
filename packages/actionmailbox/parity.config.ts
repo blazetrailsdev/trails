@@ -1,10 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
-import { ACTIONMAILBOX_UNPORTED_FILES } from "./parity/unported-files.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "actionmailbox", tsRoot: "packages/actionmailbox/lib", testRoot: "packages/actionmailbox/test/", privates: true },
-  ],
-  unportedFiles: [...ACTIONMAILBOX_UNPORTED_FILES],
-});
+export default {
+  units: [{ name: "actionmailbox", tsRoot: "packages/actionmailbox/lib", testRoot: "packages/actionmailbox/test/", privates: true }],
+} satisfies PackageParityConfig;

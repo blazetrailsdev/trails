@@ -1,5 +1,4 @@
 import * as path from "path";
-import { globSync } from "tinyglobby";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,6 +11,7 @@ import {
   findParityConfig,
   libPathsFromConfig,
   loadPackageParityConfigs,
+  validatePackageParityConfig,
   loadParityConfig,
   packageRegisterDir,
   packageRubyNamespaces,
@@ -20,7 +20,6 @@ import {
 } from "../lib/config.js";
 import { libPathsManifest } from "../../../vendor/sources.js";
 import parityConfig from "../../../parity.config.js";
-import type { UnportedFile } from "../lib/unported-files/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");
 
@@ -58,18 +57,20 @@ describe("loadParityConfig", () => {
 });
 
 describe("loadPackageParityConfigs", () => {
-  it("lists every package's unported-files export in its config", async () => {
-    const configs = await loadPackageParityConfigs(ROOT_DIR);
-    const listed = new Set(configs.flatMap((c) => c.unportedFiles ?? []));
-    const files = globSync("packages/*/parity/unported-files.ts", { cwd: ROOT_DIR });
-    expect(files.length).toBeGreaterThan(0);
-    const unlisted: string[] = [];
-    for (const file of files) {
-      const mod = (await import(path.join(ROOT_DIR, file))) as Record<string, UnportedFile[]>;
-      for (const [name, entries] of Object.entries(mod))
-        if (entries.some((entry) => !listed.has(entry))) unlisted.push(`${file}: ${name}`);
-    }
-    expect(unlisted).toEqual([]);
+  it("rejects a package config whose shape is wrong", () => {
+    expect(() =>
+      validatePackageParityConfig(
+        { units: [{ name: "x", tsroot: "y" }], unportedFiles: [{ reason: "r" }] },
+        "packages/x/parity.config.ts",
+      ),
+    ).toThrow(
+      [
+        "packages/x/parity.config.ts:",
+        "  units[0].tsRoot: required",
+        "  units[0]: unknown key `tsroot`",
+        "  unportedFiles[0]: needs a `pattern` or a `testFile`",
+      ].join("\n"),
+    );
   });
 
   it("keeps a package's units together in its own file", async () => {

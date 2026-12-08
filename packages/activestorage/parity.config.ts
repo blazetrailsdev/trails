@@ -1,10 +1,8 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
-import { ACTIVESTORAGE_UNPORTED_FILES } from "./parity/unported-files.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "activestorage", tsRoot: "packages/activestorage/lib", testRoot: "packages/activestorage/test/", privates: true },
-  ],
-  unportedFiles: [...ACTIVESTORAGE_UNPORTED_FILES],
-});
+const JAVASCRIPT_PACKAGE = "PERMANENT: tests the browser JavaScript, a non-goal of RFC 0209-activestorage-port (published upstream as @rails/activestorage).";
+
+export default {
+  units: [{ name: "activestorage", tsRoot: "packages/activestorage/lib", testRoot: "packages/activestorage/test/", privates: true }],
+  unportedFiles: [{ testFile: "javascript_package_test.rb", package: "activestorage", reason: JAVASCRIPT_PACKAGE }],
+} satisfies PackageParityConfig;

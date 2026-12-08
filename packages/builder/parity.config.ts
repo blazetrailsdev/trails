@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "builder", tsRoot: "packages/builder/lib", testRoot: "packages/builder/test/" },
-  ],
-});
+export default {
+  units: [{ name: "builder", tsRoot: "packages/builder/lib", testRoot: "packages/builder/test/" }],
+} satisfies PackageParityConfig;

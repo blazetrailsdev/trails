@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "jwt", tsRoot: "packages/jwt/lib", testRoot: "packages/jwt/test/" },
-  ],
-});
+export default {
+  units: [{ name: "jwt", tsRoot: "packages/jwt/lib", testRoot: "packages/jwt/test/" }],
+} satisfies PackageParityConfig;

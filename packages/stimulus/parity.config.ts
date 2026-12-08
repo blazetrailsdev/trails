@@ -1,8 +1,5 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "stimulus-rails", tsRoot: "packages/stimulus/lib", testRoot: "packages/stimulus/test/", testGlobs: ["packages/stimulus/test/**/*.test.ts"] },
-  ],
-});
+export default {
+  units: [{ name: "stimulus-rails", tsRoot: "packages/stimulus/lib", testRoot: "packages/stimulus/test/", testGlobs: ["packages/stimulus/test/**/*.test.ts"] }],
+} satisfies PackageParityConfig;

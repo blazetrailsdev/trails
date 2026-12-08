@@ -28,13 +28,14 @@ Ruby→TS name and path translation table, and the source `docs/ruby-ts-conventi
 is generated from), `unported-files/`, and the manifest writer.
 
 `unported-files/` assembles the exclusion register. Its entries live in the
-package they describe, `packages/<pkg>/parity/unported-files.ts` (one exported
-array per `package` value, so `packages/html-sanitizer` holds crass's, loofah's
-and rails-html-sanitizer's), plus the root `parity/unscoped.ts`
+package they describe, under `unportedFiles` in `packages/<pkg>/parity.config.ts`
+(so `packages/html-sanitizer`'s holds crass's, loofah's and
+rails-html-sanitizer's), plus the root `parity/unscoped.ts`
 for the entries that carry no `package` (those match across every package —
 that is what "unscoped" means, and it is why they cannot be filed under a
-package name). Each package's `parity.config.ts` lists its modules' arrays under
-`unportedFiles`, and a module not listed there is ignored. `index.ts`
+package name). A package config is a plain default export
+`satisfies PackageParityConfig`, checked by `validatePackageParityConfig` when
+`loadPackageParityConfigs` reads it. `index.ts`
 concatenates every package config's `unportedFiles` with `parity/unscoped.ts`
 into `UNPORTED_FILES`
 and owns the three `is*Unported` predicates every consumer imports through the

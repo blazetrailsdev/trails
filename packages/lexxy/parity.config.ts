@@ -1,10 +1,12 @@
-import { definePackageParityConfig } from "../parity/lib/config.js";
-import { LEXXY_UNPORTED_FILES } from "./parity/unported-files.js";
+import type { PackageParityConfig } from "../parity/lib/config.js";
 
-export default definePackageParityConfig({
-  // prettier-ignore
-  units: [
-    { name: "lexxy", tsRoot: "packages/lexxy/lib", testRoot: "packages/lexxy/test/" },
+export default {
+  units: [{ name: "lexxy", tsRoot: "packages/lexxy/lib", testRoot: "packages/lexxy/test/" }],
+  unportedFiles: [
+    {
+      pattern: "action_text/editor/lexxy_editor.rb",
+      package: "lexxy",
+      reason: "Lexxy.supports_editor_adapter? arm: ActionText::Editor (rails/rails#56926) is not in vendored Rails 8.0.5.2, so lexxy.rb takes the helper-prepend fallback",
+    },
   ],
-  unportedFiles: [...LEXXY_UNPORTED_FILES],
-});
+} satisfies PackageParityConfig;
