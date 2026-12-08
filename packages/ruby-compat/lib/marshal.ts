@@ -1602,14 +1602,14 @@ export const Marshal = {
    * `Marshal.dump(obj, limit = -1)` (`marshal_dump`,
    * `vendor/ruby/v3.3.11/marshal.c:1207`, over `w_object`, `marshal.c:846`), for the types a
    * schema-cache dump holds
-   * (`vendor/rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/schema_cache.rb:416-418`):
+   * (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/schema_cache.rb:416-418`):
    * `nil`, `true`, `false`, Integer, Float, String, Symbol, Array, Hash and a
    * plain ivar object, plus Class and Module, and an object answering
    * `marshal_dump` (`TYPE_USRMARSHAL`, `marshal.c:910`). Any other value takes
    * the `T_DATA` arm's `TypeError`, and an object whose singleton class holds
    * a method or an ivar takes `w_extended`'s (`marshal.c:556`), which is what
    * `DebugHelper#debug` probes for
-   * (`vendor/rails/v8.0.5.2/actionview/lib/action_view/helpers/debug_helper.rb:29`).
+   * (`vendor/rails/v8.1.4.1/actionview/lib/action_view/helpers/debug_helper.rb:29`).
    *
    * @boundary: a JS string carries no encoding tag, so `encoding_name`
    *  (`marshal.c:661`) answers UTF-8 for every String and `has_ivars`
