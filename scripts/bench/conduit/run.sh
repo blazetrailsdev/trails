@@ -55,12 +55,12 @@ start_server() {
     sudo systemd-run --unit "$UNIT" --uid "$(id -u)" -p AllowedCPUs="$SERVER_CPU" -p MemoryMax=2G \
       -p LimitNOFILE=65536 -E HOME="$HOME" \
       -E JWT_SECRET=twelve-dollar-challenge -E HOST=127.0.0.1 -E PORT="$PORT" \
-      -E SQLITE_PATH="$OUT/run/feed.db" -E PROF_DIR="$OUT/prof" -E "NODE_OPTIONS=$no" -E "NODE_ARGS=${NODE_ARGS:-}" \
+      -E SQLITE_PATH="$OUT/run/feed.db" -E PROF_DIR="$OUT/prof" -E "NODE_OPTIONS=$no" \
       -E PATH="$PATH" ${MALLOC_ARENA_MAX:+-E MALLOC_ARENA_MAX="$MALLOC_ARENA_MAX"} bash -c "$START"
   else
     (ulimit -n 65536 2>/dev/null || true
       JWT_SECRET=twelve-dollar-challenge HOST=127.0.0.1 PORT="$PORT" \
-        SQLITE_PATH="$OUT/run/feed.db" PROF_DIR="$OUT/prof" NODE_OPTIONS="$no" NODE_ARGS="${NODE_ARGS:-}" \
+        SQLITE_PATH="$OUT/run/feed.db" PROF_DIR="$OUT/prof" NODE_OPTIONS="$no" \
         exec taskset -c "$SERVER_CPU" bash "$START") >"$OUT/server.log" 2>&1 &
     SERVER_PID=$!
   fi
@@ -148,7 +148,7 @@ k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" \
   -e DURATION="$WARMUP" -e RAMP_UP="$RAMP_UP" load.js >"$OUT/k6-warmup.log" 2>&1
 before="$(cgroup_stat cpu.stat | awk '$1=="usage_usec"{print $2}')"
 start_ms="$(($(date +%s%N) / 1000000))"
-[ "$PASS" = alloc ] && signal_server SIGUSR2
+[ "$APP_NAME" = trails ] && signal_server SIGUSR2
 sample_rollup &
 sampler=$!
 k6_status=0
