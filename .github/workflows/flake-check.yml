@@ -1,5 +1,3 @@
-# TEMPORARY: repeats the flaky solid-queue tests on hosted runners to
-# measure their flake rate (RFC 0061 stories). Removed before merge.
 name: Flake check
 on:
   pull_request:
