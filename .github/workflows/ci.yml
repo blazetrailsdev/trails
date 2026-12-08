@@ -1267,6 +1267,7 @@ jobs:
       - name: Install chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
+      - uses: ./.github/actions/activestorage-media-binaries
       - run: pnpm vitest run --project system
       - name: Boot the browser playground (packages/website/playground)
         run: |
