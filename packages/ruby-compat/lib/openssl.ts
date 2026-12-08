@@ -2252,6 +2252,8 @@ function _strCopy(
       const p = _confGetString(config, cp, name);
       if (p === null)
         throw new ConfigError(`error in line ${n}: variable has no value (line ${n})`);
+      if (buf.length + p.length > 65536)
+        throw new ConfigError(`error in line ${n}: variable expansion too long (line ${n})`);
       buf += p;
       i = e;
     } else {
@@ -2265,21 +2267,40 @@ function _strCopy(
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-async function _processInclude(include: string): Promise<string[]> {
+async function _processInclude(
+  include: string,
+  inDir: boolean,
+): Promise<{ path: string; text: string; inDir: boolean }[]> {
   const fs = getFs();
+  const read = async (path: string, dir: boolean) => {
+    try {
+      const st = await fs.stat!(path);
+      if (st.isDirectory()) return [];
+      return [{ path, text: await fs.readFile(path, "utf-8"), inDir: dir }];
+    } catch {
+      return [];
+    }
+  };
   let st;
   try {
     st = await fs.stat!(include);
   } catch {
     return [];
   }
-  if (!st.isDirectory()) return [await fs.readFile(include, "utf-8")];
-  const texts: string[] = [];
-  for (const name of await fs.readdir!(include)) {
-    if (!/\.(cnf|conf)$/i.test(name)) continue;
-    texts.push(await fs.readFile(`${include}/${name}`, "utf-8"));
+  if (!st.isDirectory()) return read(include, false);
+  if (inDir) return [];
+  const files: { path: string; text: string; inDir: boolean }[] = [];
+  let names: string[];
+  try {
+    names = await fs.readdir!(include);
+  } catch {
+    return [];
   }
-  return texts;
+  for (const name of names) {
+    if (!/\.(cnf|conf)$/i.test(name)) continue;
+    files.push(...(await read(`${include}/${name}`, true)));
+  }
+  return files;
 }
 
 /**
@@ -2301,20 +2322,39 @@ export class Config {
     const conf: _ConfState = { flagDollarid: false, flagAbspath: false, includedir: null };
     let section = "default";
     config._sections.set(section, Object.create(null) as Record<string, string>);
-    const lines = str.split("\n");
-    if (lines.at(-1) === "") lines.pop();
+    const split = (text: string): string[] => {
+      const lines = text.split("\n");
+      if (lines.at(-1) === "") lines.pop();
+      return lines;
+    };
+    const biosk: { lines: string[]; path: string | null; inDir: boolean }[] = [
+      { lines: split(str), path: null, inDir: false },
+    ];
     let eline = 0;
     let buf = "";
-    while (lines.length > 0) {
-      const line = lines.shift()!.replace(/[\r\n]+$/, "");
+    let again = false;
+    for (;;) {
+      const bio = biosk.at(-1);
+      if (bio === undefined) break;
+      let line: string;
+      if (bio.lines.length === 0) {
+        if (!again) {
+          biosk.pop();
+          continue;
+        }
+        line = "";
+      } else {
+        line = bio.lines.shift()!.replace(/[\r\n]+$/, "");
+      }
       eline++;
       const n = line.length;
       if (n > 0 && line[n - 1] === "\\" && (n <= 1 || line[n - 2] !== "\\")) {
         buf += line.slice(0, -1);
-        if (lines.length > 0) continue;
-      } else {
-        buf += line;
+        again = true;
+        continue;
       }
+      again = false;
+      buf += line;
       const raw = _clearComments(buf);
       buf = "";
       const s = _eatWs(raw, 0);
@@ -2357,7 +2397,7 @@ export class Config {
         if (pval <= 0 || pval === pragma.length - 1)
           throw new ConfigError(`error in line ${eline}: invalid pragma (line ${eline})`);
         const key = _trimWs(pragma.slice(0, pval));
-        const value = pragma.slice(pval + 1);
+        const value = pragma.slice(_eatWs(pragma, pval + 1));
         if (key === "dollarid") conf.flagDollarid = _parsebool(value, eline);
         else if (key === "abspath") conf.flagAbspath = _parsebool(value, eline);
         else if (key === "includedir") conf.includedir = value;
@@ -2366,18 +2406,15 @@ export class Config {
       if (raw.startsWith(".include", pstart) && (p !== pstart + 8 || raw[p] === "=")) {
         if (raw[p] === "=") p = _eatWs(raw, p + 1);
         const include = _strCopy(config, conf, psection, _trimWs(raw.slice(p)), eline);
+        const includeDir = env.OPENSSL_CONF_INCLUDE ?? conf.includedir;
         const includePath =
-          conf.includedir !== null && !include.startsWith("/")
-            ? `${conf.includedir}/${include}`
-            : include;
+          includeDir != null && !include.startsWith("/") ? `${includeDir}/${include}` : include;
         if (conf.flagAbspath && !includePath.startsWith("/"))
           throw new ConfigError(`error in line ${eline}: relative path (line ${eline})`);
-        const texts = await _processInclude(includePath);
-        for (const text of texts.reverse()) {
-          const included = text.split("\n");
-          if (included.at(-1) === "") included.pop();
-          lines.unshift(...included);
-        }
+        if (biosk.some((b) => b.path === includePath)) continue;
+        const files = await _processInclude(includePath, bio.inDir);
+        for (const file of files.reverse())
+          biosk.push({ lines: split(file.text), path: file.path, inDir: file.inDir });
         continue;
       }
       if (raw[p] !== "=")

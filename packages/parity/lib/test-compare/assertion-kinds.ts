@@ -250,6 +250,7 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_not_to_be_a: "notKindOf",
   expect_not_to_be_an: "notKindOf",
   expect_not_to_be_kind_of: "notKindOf",
+  expect_not_to_be_a_kind_of: "notKindOf",
   expect_to_be_a: "kindOf",
   expect_to_be_a_kind_of: "kindOf",
   expect_to_be_an: "kindOf",

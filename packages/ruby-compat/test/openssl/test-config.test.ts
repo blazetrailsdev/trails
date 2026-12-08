@@ -155,7 +155,7 @@ quxx = $qux.$qux
 
   it("get value ENV", () => {
     const key = Object.keys(env)[0];
-    expect(key).not.toBeNull();
+    expect(key).toBeDefined();
     expect(it_.getValue("ENV", key)).toBe(env[key]);
   });
 });

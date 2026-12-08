@@ -262,6 +262,9 @@ function _decodePoint(c: Curve, bytes: Uint8Array): Affine {
     throw new PointError("EC_POINT_oct2point: invalid encoding");
   }
   const P = { x: _toInt(bytes.subarray(1, 1 + c.bytes)), y: _toInt(bytes.subarray(1 + c.bytes)) };
+  if (c.binary && (P.x >> BigInt(c.bits) !== 0n || P.y >> BigInt(c.bits) !== 0n)) {
+    throw new PointError("EC_POINT_oct2point: invalid encoding");
+  }
   const onCurve = c.binary
     ? (_gfMul(P.y, P.y ^ P.x, c.p) ^ _gfMul(_gfMul(P.x, P.x, c.p), P.x ^ c.a, c.p) ^ c.b) === 0n
     : _mod(P.y * P.y - (P.x * P.x * P.x + c.a * P.x + c.b), c.p) === 0n;
