@@ -15,7 +15,8 @@
     "../../vendor/*.ts",
     "../../parity.config.ts",
     "../../parity/*.ts",
-    "../*/parity/*.ts"
+    "../*/parity/*.ts",
+    "../*/parity.config.ts"
   ],
   "references": [
     { "path": "../activesupport" },
