@@ -61,6 +61,8 @@
     { "path": "packages/rack" },
     { "path": "packages/rack/tsconfig.test.json" },
     { "path": "packages/rack-cors" },
+    { "path": "packages/rack-attack" },
+    { "path": "packages/rack-attack/tsconfig.test.json" },
     { "path": "packages/rack-cors/tsconfig.test.json" },
     { "path": "packages/rack-proxy" },
     { "path": "packages/rack-proxy/tsconfig.test.json" },

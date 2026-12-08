@@ -16,7 +16,7 @@ rest_b=(
   packages/actioncable packages/actionmailbox packages/actionmailer
   packages/actionview packages/bcrypt packages/date packages/did-you-mean
   packages/fugit packages/i18n packages/image-processing packages/libxml-ruby
-  packages/mini-magick packages/raabro packages/rack-cache packages/rack-cors
+  packages/mini-magick packages/raabro packages/rack-attack packages/rack-cache packages/rack-cors
   packages/solid-queue packages/turbo packages/tzinfo packages/vite-trails
 )
 

@@ -24,6 +24,8 @@ export interface RoutableApp {
 }
 
 export class Router {
+  static readonly Utils = Utils;
+
   routes: Routes;
 
   constructor(routes: Routes) {

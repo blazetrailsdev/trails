@@ -80,6 +80,7 @@ export const GATED_PACKAGES = [
   "warden",
   "responders",
   "devise",
+  "rack-attack",
 ] as const;
 
 export interface PackageMark {
