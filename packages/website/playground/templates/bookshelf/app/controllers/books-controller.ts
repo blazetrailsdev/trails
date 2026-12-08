@@ -8,6 +8,7 @@ export class BooksController extends ApplicationController {
   declare books: Preloaded<Book, "author" | "genre">[];
   declare topRated: Preloaded<Book, "author">[];
   declare book: Preloaded<Book, "author" | "genre">;
+  declare reviews: Preloaded<Review, "reader">[];
   declare review: Review;
 
   async index(): Promise<void> {
@@ -30,6 +31,10 @@ export class BooksController extends ApplicationController {
     this.book = (await Book.includes("author", "genre").find(
       this.params.expect("id"),
     )) as Preloaded<Book, "author" | "genre">;
+    this.reviews = (await this.book.reviews
+      .includes("reader")
+      .order({ created_at: "desc" })
+      .toArray()) as Preloaded<Review, "reader">[];
     this.review = new Review({ rating: 5 });
   }
 }

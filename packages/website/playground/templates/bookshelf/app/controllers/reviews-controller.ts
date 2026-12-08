@@ -10,6 +10,7 @@ export class ReviewsController extends ApplicationController {
   }
 
   declare book: Preloaded<Book, "author" | "genre">;
+  declare reviews: Preloaded<Review, "reader">[];
   declare review: Preloaded<Review, "reader">;
 
   async create(): Promise<void> {
@@ -19,6 +20,10 @@ export class ReviewsController extends ApplicationController {
     if (await this.review.save()) {
       await this.redirectTo(this.book, { notice: "Thanks for your review.", status: ":see_other" });
     } else {
+      this.reviews = (await this.book.reviews
+        .includes("reader")
+        .order({ created_at: "desc" })
+        .toArray()) as Preloaded<Review, "reader">[];
       await this.render("books/show", { status: ":unprocessable_content" });
     }
   }

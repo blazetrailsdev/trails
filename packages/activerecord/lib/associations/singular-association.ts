@@ -14,11 +14,9 @@ export interface AssociationNotLoaded<T, Hint extends string> extends Promise<T>
 }
 
 /** @noRailsEquivalent CONVERGEABLE views-assert-singular-associations-loaded */
-export type Preloaded<T, K extends keyof T> = [K] extends [never]
-  ? T
-  : T & {
-      [P in K]: Exclude<T[P], PromiseLike<unknown>>;
-    };
+export type Preloaded<T, K extends keyof T> = T & {
+  [P in K]: Exclude<T[P], AssociationNotLoaded<unknown, string>>;
+};
 
 export class SingularAssociation extends Association<Base> {
   override reset(): void {

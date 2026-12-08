@@ -25,7 +25,7 @@
 <%= render("shelvings/buttons", { book, shelving }) %>
 
 <h2><%= pluralize(book.reviews_count, "review") %></h2>
-<%= render({ partial: "reviews/review", collection: await book.reviews.includes("reader").order({ created_at: "desc" }).toArray() }) %>
+<%= render({ partial: "reviews/review", collection: reviews }) %>
 
 <h2>Write a review</h2>
 <% if (currentReader == null) { %>

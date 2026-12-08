@@ -158,6 +158,13 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const profile = new Profile({ bio: "hi", author_id: 1 }) as Preloaded<Profile, "author">;
     expectTypeOf(profile.author!.name).toEqualTypeOf<string>();
     expectTypeOf(profile).toMatchTypeOf<Profile>();
+    profile.author = null;
+  });
+
+  it("Preloaded keeps a collection association's proxy", () => {
+    const author = new Author({ name: "dean" }) as Preloaded<Author, "comments" | "profile">;
+    expectTypeOf(author.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+    expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
   });
 
   it("named scope becomes a typed class method", () => {
