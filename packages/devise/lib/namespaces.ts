@@ -1,0 +1,58 @@
+import { Autoload, TopLevel, extend, type Extended } from "@blazetrails/activesupport";
+import { constSet } from "@blazetrails/ruby-compat/include";
+
+type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
+
+/** @noRailsEquivalent PERMANENT */
+export interface DeviseNamespace extends AutoloadModule {
+  Delegator?: typeof import("./delegator.js").Delegator;
+  Getter?: typeof import("./devise.js").Getter;
+  Orm?: typeof import("./orm.js").Orm;
+  TimeInflector?: typeof import("./time-inflector.js").TimeInflector;
+  Encryptor?: typeof import("./encryptor.js").Encryptor;
+  ParameterFilter?: typeof import("./parameter-filter.js").ParameterFilter;
+  ParameterSanitizer?: typeof import("./parameter-sanitizer.js").ParameterSanitizer;
+  TokenGenerator?: typeof import("./token-generator.js").TokenGenerator;
+  FailureApp?: unknown;
+  OmniAuth?: { Config: new (provider: unknown, args: unknown[]) => { strategyName: string } };
+  Mapping?: typeof import("./mapping.js").Mapping;
+  Models?: typeof import("./models.js").Models &
+    Extended<typeof Autoload> & { Authenticatable?: object };
+  Controllers: AutoloadModule & {
+    Helpers?: { defineHelpers(mapping: import("./mapping.js").Mapping): void };
+    UrlHelpers?: { removeHelpersBang(): void; generateHelpersBang(): void };
+    Responder?: unknown;
+  };
+  Hooks: AutoloadModule;
+  Mailers: AutoloadModule;
+  Strategies: AutoloadModule;
+  Test: AutoloadModule;
+}
+
+export const Devise = { name: "Devise", loadPath: {} } as DeviseNamespace;
+extend(Devise, Autoload);
+constSet(TopLevel, "Devise", Devise);
+
+Devise.Controllers = constSet(
+  Devise,
+  "Controllers",
+  extend({ name: "Devise::Controllers", loadPath: {} }, Autoload),
+);
+Devise.Hooks = constSet(Devise, "Hooks", extend({ name: "Devise::Hooks", loadPath: {} }, Autoload));
+Devise.Mailers = constSet(
+  Devise,
+  "Mailers",
+  extend({ name: "Devise::Mailers", loadPath: {} }, Autoload),
+);
+Devise.Strategies = constSet(
+  Devise,
+  "Strategies",
+  extend({ name: "Devise::Strategies", loadPath: {} }, Autoload),
+);
+Devise.Test = constSet(Devise, "Test", extend({ name: "Devise::Test", loadPath: {} }, Autoload));
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Devise?: typeof Devise;
+  }
+}

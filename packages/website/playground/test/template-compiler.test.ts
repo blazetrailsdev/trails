@@ -14,7 +14,7 @@ describe("installTemplateCompiler", () => {
 
   it("reports the template line a rendering error was raised on", async () => {
     previous = setTemplateCompiler(async () => ({ default: () => "" }));
-    installTemplateCompiler();
+    installTemplateCompiler((js) => `data:text/javascript,${encodeURIComponent(js)}`);
     const source =
       "<h1>Trail</h1>\n<p>\n  <%= 1 + 1 %>\n  <%= (null as unknown as { name: string }).name %>\n</p>\n";
     const template = new Template(source, "/app/views/trails/show.html.tse", new TSE(), {

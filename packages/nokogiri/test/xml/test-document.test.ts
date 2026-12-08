@@ -35,12 +35,9 @@ import { HTML5 } from "../../lib/html5.js";
 interface PendingDocument extends Document {
   createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-  readonly externalSubset: DTD | null;
-  readonly version: string;
   dup(level?: number): PendingDocument;
   clone(level?: number): PendingDocument;
 }
-type PendingNodeClass = new (...args: unknown[]) => Node;
 const pending = (doc: unknown) => doc as PendingDocument;
 
 describe("TestDocument", () => {
@@ -289,6 +286,37 @@ describe("Nokogiri::XML::Document < Node (trails)", () => {
     } finally {
       await path.delete();
     }
+  });
+
+  it("Node.new, Text.new and EntityReference.new yield the node to a block", () => {
+    const doc = new Document();
+    const yielded: Node[] = [];
+    const nodes = [
+      new Node("a", doc, (node) => yielded.push(node)),
+      new Text("x", doc, (node) => yielded.push(node)),
+      new EntityReference(doc, "amp", (node) => yielded.push(node)),
+      doc.createTextNode("y", (node) => yielded.push(node)),
+      doc.createElement(
+        "b",
+        block((node: Node) => yielded.push(node)),
+      ),
+    ];
+    expect(yielded).toEqual(nodes);
+    expect(nodes[0]).toBeInstanceOf(Element);
+  });
+
+  it("Text.new checks its string and takes a Node's document", () => {
+    const doc = Document.parse("<root/>");
+    expect(() => new Text(null as never, doc)).toThrow("wrong argument type nil (expected String)");
+    expect(() => new Text("x", null)).toThrow(
+      "expected second parameter to be a Nokogiri::XML::Document, received NilClass",
+    );
+    expect(() => new Node(null as never, doc)).toThrow("no implicit conversion of nil into String");
+    expect(new Text("x", doc.root).document).toBe(doc);
+    expect(() => new Text("a\0b", doc)).toThrow("string contains null byte");
+    expect(() => new EntityReference(doc, null as never)).toThrow(
+      "no implicit conversion of nil into String",
+    );
   });
 
   it("inherits type and xml? from XML::Node", () => {
@@ -1126,12 +1154,11 @@ describe("TestDocument", () => {
       doc.root!.addChild(node);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("subclass initialize modify", () => {
+    it("subclass initialize modify", () => {
       const doc = new (class extends Document {
         constructor() {
           super();
-          const bodyNode = new (Node as unknown as PendingNodeClass)("body", this);
+          const bodyNode = new Node("body", this);
           bodyNode.content = "stuff";
           this.root = bodyNode;
         }
@@ -1139,12 +1166,12 @@ describe("TestDocument", () => {
       expect(doc.root!.content).toBe("stuff");
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+    // BLOCKED: nokogiri-xml-document-to-html-writes-nothing
     it.skip("manually adding reference entities", () => {
       const d = new Document();
-      const root = new (Element as unknown as PendingNodeClass)("bar", d);
-      const txt = new (Text as unknown as PendingNodeClass)("foo", d);
-      const ent = new (EntityReference as unknown as PendingNodeClass)(d, "#8217");
+      const root = new Element("bar", d);
+      const txt = new Text("foo", d);
+      const ent = new EntityReference(d, "#8217");
       root.addChild(txt);
       root.addChild(ent);
       d.addChild(root);
@@ -1155,7 +1182,7 @@ describe("TestDocument", () => {
     it.skip("pp", async () => {
       const out = new StringIO("");
       await PP.pp(xml(), out);
-      expect(out.string.length).toBeGreaterThan(0);
+      expect(out.string().length).toBeGreaterThan(0);
     });
 
     // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
@@ -1221,9 +1248,8 @@ describe("TestDocument", () => {
       expect(doc.externalSubset).toBe(dtd);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("version", () => {
-      expect(pending(xml()).version).toBe("1.0");
+    it("version", () => {
+      expect(xml().version).toBe("1.0");
     });
 
     for (const method of ["dup", "clone"] as const) {

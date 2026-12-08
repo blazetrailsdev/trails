@@ -3,5 +3,5 @@
 <h1>#<%= tag.name %></h1>
 
 <div class="grid">
-  <%= render({ partial: "books/book", collection: await tag.books.includes("author").order("title").toArray() }) %>
+  <%= render({ partial: "books/book", collection: books }) %>
 </div>

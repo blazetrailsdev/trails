@@ -3,7 +3,6 @@
 <h1><%= reader.name %></h1>
 <%= simpleFormat(reader.bio ?? "") %>
 
-<% const shelvings = await reader.shelvings.includes("book").order({ updated_at: "desc" }).toArray(); %>
 <% for (const [shelf, name] of Object.entries(shelves)) { %>
   <% const books = shelvings.filter((s) => s.shelf === shelf).map((s) => s.book); %>
   <h2><%= name %> (<%= books.length %>)</h2>
@@ -19,7 +18,7 @@
 <% } %>
 
 <h2>Reviews</h2>
-<% for (const review of await reader.reviews.includes("book").order({ created_at: "desc" }).toArray()) { %>
+<% for (const review of reviews) { %>
   <article class="card">
     <h3><span class="stars"><%= review.stars() %></span> <%= linkTo(review.book.title, review.book) %></h3>
     <%= simpleFormat(review.body ?? "") %>

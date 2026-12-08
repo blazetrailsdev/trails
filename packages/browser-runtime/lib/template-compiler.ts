@@ -25,12 +25,16 @@ const MODULES: Record<string, unknown> = {
   "@blazetrails/ruby-compat": RubyCompat,
 };
 
-let compiled = 0;
+const MODULE_HEADER = "export default function (exports, require) {\n";
 
-export function installTemplateCompiler(): void {
+function blobUrl(js: string): string {
+  return URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+}
+
+export function installTemplateCompiler(moduleUrl: (js: string) => string = blobUrl): void {
   setTemplateCompiler(async (template: Template, _methodName, source) => {
     try {
-      return compile(template, source);
+      return await compile(template, source, moduleUrl);
     } catch (e) {
       const [problem] =
         template.handler instanceof TSE
@@ -59,7 +63,11 @@ function tseScope(template: Template): TseScope {
 
 type StandIn = (...args: unknown[]) => unknown;
 
-function compile(template: Template, source: string): { default: never } {
+async function compile(
+  template: Template,
+  source: string,
+  moduleUrl: (js: string) => string,
+): Promise<{ default: never }> {
   const { ts, mappings } =
     template.handler instanceof TSE
       ? virtualizeTseWithDeltas(tseSource(template.handler, source), tseScope(template))
@@ -69,13 +77,18 @@ function compile(template: Template, source: string): { default: never } {
     decodeLineMappings((JSON.parse(sourceMapText) as { mappings: string }).mappings),
     mappings,
   );
-  const url = `${template.identifier}?${++compiled}`;
+  const url = moduleUrl(
+    `${MODULE_HEADER}${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n}`,
+  );
   const exports: { default?: StandIn } = {};
-  new Function(
-    "exports",
-    "require",
-    `${outputText.replace(/^\/\/# sourceMappingURL=.*$/mu, "")}\n//# sourceURL=${url}`,
-  )(exports, (id: string) => MODULES[id]);
+  try {
+    const loaded = (await import(url)) as {
+      default: (exports: object, require: (id: string) => unknown) => void;
+    };
+    loaded.default(exports, (id: string) => MODULES[id]);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
   const render = exports.default!;
   return {
     default: async function (this: unknown, ...args: unknown[]) {
@@ -83,7 +96,13 @@ function compile(template: Template, source: string): { default: never } {
         return await render.apply(this, args);
       } catch (error) {
         if (error instanceof Error && error.stack) {
-          error.stack = templateStack(error.stack, url, chained, template.identifier);
+          error.stack = templateStack(
+            error.stack,
+            url,
+            chained,
+            template.identifier,
+            MODULE_HEADER.split("\n").length,
+          );
         }
         throw error;
       }

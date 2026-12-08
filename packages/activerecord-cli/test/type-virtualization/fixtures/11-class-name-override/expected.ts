@@ -7,7 +7,7 @@ export class Post extends Base {
   }
 }
 export interface Post {
-  get writer(): Author | null | Promise<Author | null>;
+  get writer(): Author | null | import("@blazetrails/activerecord").AssociationNotLoaded<Author | null, ".includes('writer') in the controller, typed Preloaded<Post, 'writer'>">;
   set writer(value: Author | null);
   constructor: typeof Post;
 }

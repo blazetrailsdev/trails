@@ -6,6 +6,16 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { RecordInvalid } from "../validations.js";
 import { assertAssignedSynchronously, awaitingAssignment } from "@blazetrails/activemodel";
 
+declare const preload: unique symbol;
+
+export interface AssociationNotLoaded<T, Hint extends string> extends Promise<T> {
+  readonly [preload]?: Hint;
+}
+
+export type Preloaded<T, K extends keyof T> = T & {
+  [P in K]: Exclude<T[P], AssociationNotLoaded<unknown, string>>;
+};
+
 export class SingularAssociation extends Association<Base> {
   override reset(): void {
     super.reset();

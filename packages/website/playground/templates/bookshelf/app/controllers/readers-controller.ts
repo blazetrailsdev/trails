@@ -1,9 +1,14 @@
+import type { Preloaded } from "@blazetrails/activerecord";
 import { Reader } from "../models/reader.ts";
+import type { Review } from "../models/review.ts";
+import type { Shelving } from "../models/shelving.ts";
 import { ApplicationController } from "./application-controller.ts";
 
 export class ReadersController extends ApplicationController {
   declare readers: Reader[];
   declare reader: Reader;
+  declare shelvings: Preloaded<Shelving, "book">[];
+  declare reviews: Preloaded<Review, "book">[];
 
   async index(): Promise<void> {
     this.readers = await Reader.order("name").toArray();
@@ -11,6 +16,14 @@ export class ReadersController extends ApplicationController {
 
   async show(): Promise<void> {
     this.reader = await Reader.find(this.params.expect("id"));
+    this.shelvings = (await this.reader.shelvings
+      .includes("book")
+      .order({ updated_at: "desc" })
+      .toArray()) as Preloaded<Shelving, "book">[];
+    this.reviews = (await this.reader.reviews
+      .includes("book")
+      .order({ created_at: "desc" })
+      .toArray()) as Preloaded<Review, "book">[];
   }
 
   async new(): Promise<void> {

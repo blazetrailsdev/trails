@@ -4,6 +4,9 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 export const Responders = { name: "Responders", loadPath: {} } as Autoload.Autoload &
   Extended<typeof Autoload> & {
     Trailtie?: typeof import("./responders.js").Trailtie;
+    CollectionResponder?: typeof import("./collection-responder.js").CollectionResponder;
+    HttpCacheResponder?: typeof import("./http-cache-responder.js").HttpCacheResponder;
+    ControllerMethod?: typeof import("./controller-method.js").ControllerMethod;
   };
 extend(Responders, Autoload);
 

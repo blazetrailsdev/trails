@@ -29,6 +29,7 @@ export class ApplicationController extends ActionController.Base {
   static {
     include(this, Routes.urlHelpers());
     this.viewPaths(File.join(import.meta.dirname, "views"));
+    this.respondTo("html", "xml");
   }
 }
 

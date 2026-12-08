@@ -8,8 +8,10 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -61,14 +63,51 @@ export class Node {
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readonly _node!: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute;
+  document: unknown;
+
   constructor(
-    /**
-     * @internal
-     * @noRailsEquivalent PERMANENT
-     */
-    readonly _node: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute,
-    public document: unknown = null,
+    name: string | Node["_node"],
+    document: unknown = null,
+    block?: (node: Node) => void,
   ) {
+    if (name === null || typeof name !== "object") {
+      const rbDocumentNode = document;
+      if (!(rbDocumentNode instanceof Node)) {
+        throw new ArgumentError("document must be a Nokogiri::XML::Node");
+      }
+      if (!(rbDocumentNode instanceof XML.Document)) {
+        warn(
+          "Passing a Node as the second parameter to Node.new is deprecated. Please pass a Document instead, or prefer an alternative constructor like Node#add_child. This will become an error in Nokogiri v1.17.0.",
+          { category: ":deprecated" },
+        );
+      }
+      const libxml = Nokogiri.LibXml2!;
+      const cDocumentNode = rbDocumentNode.pointerId;
+
+      const cNode = libxml.xmlNewDocNode(
+        libxml.XmlTreeCommonStruct.doc(cDocumentNode),
+        0,
+        stringValueCStr(name),
+      );
+      nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+
+      const rbNode = nokoXmlNodeWrap(
+        new.target === Node ? null : new.target,
+        cNode,
+        rbDocumentNode.document,
+      );
+
+      if (block) block(rbNode);
+
+      return rbNode;
+    }
+    this._node = name;
+    this.document = document;
     if (document === null) return;
     let rbNodeCache = nodeCaches.get(document as object);
     if (rbNodeCache === undefined) nodeCaches.set(document as object, (rbNodeCache = new Map()));
@@ -396,6 +435,20 @@ export class Node {
 
     if (!prop) return null;
     return nokoXmlNodeWrap(null, prop, this.document) as Attr;
+  }
+
+  get externalSubset(): DTD | null {
+    const libxml = Nokogiri.LibXml2!;
+    const node = this.pointerId;
+
+    if (!libxml.XmlTreeCommonStruct.doc(node)) return null;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(node);
+    const dtd = libxml.XmlDocStruct.extSubset(doc);
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
   }
 
   get internalSubset(): DTD | null {
@@ -891,6 +944,17 @@ export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void 
   let tuple = unlinkedNodes.get(rbDocument as object);
   if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
   tuple.add(node);
+}
+
+/** @internal */
+export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
+  const cDocument = (rbDocument as unknown as { _doc?: object | null })._doc;
+  if (cDocument == null) {
+    throw new RuntimeError(
+      `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
+    );
+  }
+  return cDocument;
 }
 
 /** @internal */

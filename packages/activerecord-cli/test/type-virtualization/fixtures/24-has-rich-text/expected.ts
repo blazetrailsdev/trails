@@ -2,7 +2,7 @@ export class Message extends Base {
   declare content: import("@blazetrails/actiontext/rich-text.js").RichText;
   declare isContent: () => Promise<boolean>;
   declare setContent: (body: unknown) => Promise<void>;
-  declare richTextContent: import("@blazetrails/actiontext/rich-text.js").RichText | null | Promise<import("@blazetrails/actiontext/rich-text.js").RichText | null>;
+  declare richTextContent: import("@blazetrails/actiontext/rich-text.js").RichText | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/actiontext/rich-text.js").RichText | null, ".withRichTextContent() in the controller, typed Preloaded<Message, 'richTextContent'>">;
   declare static withRichTextContent: () => import("@blazetrails/activerecord").Relation<Message>;
   declare static withRichTextContentAndEmbeds: () => import("@blazetrails/activerecord").Relation<Message>;
 

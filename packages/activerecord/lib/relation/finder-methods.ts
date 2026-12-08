@@ -133,7 +133,7 @@ interface FinderRelation {
   /** @internal */
   _take?: Base | null;
   /** @internal */
-  _offsets?: Record<number, Base | null>;
+  _offsets?: Record<number, Base | null> | null;
 }
 
 export function find(this: FinderRelation, block: (record: Base) => unknown): Promise<Base | null>;
