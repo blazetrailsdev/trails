@@ -148,6 +148,26 @@ export function applyAssertionReceipts<T extends ReceiptableTestCase>(
   return { ...tc, assertionCount: count, assertionKinds: kinds, assertionValues: values };
 }
 
+/**
+ * The receipt rows on a bump-ledgered test: its receipts name assertions of
+ * the Rails body the bump replaced, so they are re-read with the test and are
+ * not stale before it. A `moved` test's receipts are filed under the path it
+ * left, so both paths are held.
+ */
+export function ledgeredReceipts(
+  rows: readonly { package: string; rubyFile: string; path: string; toPath?: string }[],
+  receipts: Record<string, AssertionReceipt[]> = ASSERTION_RECEIPTS,
+): string[] {
+  return rows.flatMap((r) =>
+    [r.path, r.toPath]
+      .filter((p) => p !== undefined)
+      .flatMap((p) => {
+        const key = [`${r.package}:${r.rubyFile}`, ...p.split(" > ")].join(" › ");
+        return (receipts[key] ?? []).map((_row, i) => `${key}#${i}`);
+      }),
+  );
+}
+
 /** Receipt rows (`<key>#<index>`) that consumed no Rails assertion. */
 export function unconsumedAssertionReceipts(
   consumed: Set<string>,

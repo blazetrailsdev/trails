@@ -273,6 +273,7 @@ function check(context, node, name, ivarOnly = false) {
   const sourceCode = context.sourceCode ?? context.getSourceCode();
   const { tag, comment } = jsdocHasInternal(target, sourceCode);
   if (tag) return;
+  if (!ivar && manifest.ledgered?.[rel]?.includes(name)) return;
 
   context.report({
     node: target,

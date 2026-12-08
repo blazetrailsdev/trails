@@ -369,15 +369,20 @@ else:
 | Missing-throw arm, extra-surface, parameter, block ratchet   | rows on a ledgered pair not counted                                  |
 | Test comparison (gate-mismatch), assertion ratchet           | a ledgered test (`<source>.tests.json`) not counted                  |
 | Vendor citations, inlined-from spans                         | made green mechanically in the flip (`vendor:recite`, `inlined:fix`) |
-| Rails-private JSDoc, method-order lint                       | made green mechanically in the flip (regenerated manifests, autofix) |
+| Class-path table gate                                        | a class a `constant` row names keeps its committed path              |
+| Rails-private JSDoc, unbacked-`@internal`, deprecation lint  | a name on a ledgered pair not reported (the manifest's `ledgered`)   |
+| Rails-private JSDoc off the ledger, method-order lint        | made green mechanically in the flip (regenerated manifests, autofix) |
 | `parity:api` / `parity:test`                                 | move both ways: upstream adds, removes and renames methods and tests |
 
 The ledger rules:
 
 1. **Seeded once, mechanically, by the PR that moves the `ref`**, from the dry
    run's output for the two refs. Row kinds are `drift`, `removed`,
-   `signature` and `constant` for pairs, `changed` and `moved` for tests.
-   Nobody authors a row.
+   `signature`, `constant` and `member` for pairs, `changed` and `moved` for
+   tests. `constant` (a file constant, class or module) and `member` (a
+   bodiless member: an attr reader, a `delegate`, an alias) are the removed
+   names no body pin covers; a TS file whose whole Ruby file is gone is
+   skipped with its rows. Nobody authors a row.
 2. **Only-shrink.** A row may be added only by a commit that also moves that
    source's `ref`.
 3. **A row leaves when its unit is re-verified**: `--pin` (or `--prune` for a
