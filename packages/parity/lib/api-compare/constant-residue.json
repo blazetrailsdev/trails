@@ -907,6 +907,16 @@
     "unwalked": [],
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
+  "devise": {
+    "rows": 13,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
+      "orm.ts::DirtyTrackingActiveRecordMethods": "Devise::Orm::DirtyTrackingActiveRecordMethods",
+      "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods"
+    }
+  },
   "did-you-mean": {
     "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],
