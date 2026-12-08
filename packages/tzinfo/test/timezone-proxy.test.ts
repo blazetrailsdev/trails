@@ -1,7 +1,15 @@
 import { Time } from "@blazetrails/date";
 import { Marshal } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
-import { InvalidTimezoneIdentifier, Timezone, TimezoneProxy } from "../lib/index.js";
+import {
+  DataSource,
+  DataTimezone,
+  InvalidTimezoneIdentifier,
+  LinkedTimezone,
+  TZInfo,
+  Timezone,
+  TimezoneProxy,
+} from "../lib/index.js";
 import { assertRaises } from "./support/test-utils.js";
 
 function assertRaisesInvalidTimezoneIdentifier(identifier: string, block: () => unknown) {
@@ -13,8 +21,7 @@ function assertRaisesInvalidTimezoneIdentifier(identifier: string, block: () => 
 
 describe("TCTimezoneProxy", () => {
   for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
-    // BLOCKED: tzinfo-timezone-reads-the-data-source
-    it.skip(`not exist with ${encoding} encoded identifier`, () => {
+    it(`not exist with ${encoding} encoded identifier`, () => {
       const identifier = "Nothing/Special";
       const proxy = new TimezoneProxy(identifier);
       const t = Time.utc(2006, 1, 1, 0, 0, 0);
@@ -39,8 +46,26 @@ describe("TCTimezoneProxy", () => {
     it.skip(`valid with ${encoding} encoded identifier`, () => {});
   }
 
-  // BLOCKED: tzinfo-timezone-get-over-data-source
-  it.skip("canonical linked", () => {});
+  it("canonical linked", () => {
+    const real = Timezone.get("UTC");
+    const proxy = new TimezoneProxy("UTC");
+
+    expect(proxy.canonicalZone()).toBeInstanceOf(DataTimezone);
+
+    /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- mirrors tc_timezone_proxy.rb:93-106 */
+    if (real instanceof LinkedTimezone) {
+      expect(proxy.canonicalIdentifier).toBe("Etc/UTC");
+      expect(proxy.canonicalZone().identifier).toBe("Etc/UTC");
+    } else {
+      if (DataSource.get() instanceof TZInfo.DataSources.RubyDataSource) {
+        throw new Error("Non-LinkedTimezone instance returned for UTC using RubyDataSource");
+      }
+
+      expect(proxy.canonicalIdentifier).toBe("UTC");
+      expect(proxy.canonicalZone().identifier).toBe("UTC");
+    }
+    /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
+  });
 
   it("after freeze", () => {
     const proxy = new TimezoneProxy("Europe/London");

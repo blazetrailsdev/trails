@@ -2026,7 +2026,7 @@ Trilogy's are. Ruled by the operator on 2026-11-19.
 
 Ratified in [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#an-adapter-file-is-loaded-by-an-awaited-step-connectionadaptersresolves-require).
 The one-line rule: ESM has no synchronous `require`, so
-`ConnectionAdapters.load` awaits the adapter's `import()` before `resolve`. Three
+`ConnectionAdapters.load` awaits the adapter's `import()` before `resolve`. Four
 other reads are ported that way, all awaited at boot:
 `active_support/message_pack`
 ([packages/activesupport/CLAUDE.md](packages/activesupport/CLAUDE.md#active_supportmessage_pack-is-loaded-by-an-awaited-step-at-boot-serializerwithfallbacks-require)),
@@ -2048,6 +2048,17 @@ used outside a booted application awaits that load before its first
 `Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
 Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
 Ruled by the operator on 2026-11-24 (trails#10721).
+
+The fourth is `require 'tzinfo/data'`, which `DataSource.get`'s default and
+`RubyDataSource#initialize` read
+(`vendor/tzinfo/v2.0.6/lib/tzinfo/data_source.rb`'s
+`create_default_data_source`): `active_support.require_tzinfo_data` seats
+`@blazetrails/tzinfo/data`'s load path on `TZInfo.loadPath` and awaits
+`RubyDataSource.load()` before `active_support.initialize_time_zone`, so
+`Timezone.get` reads the data source synchronously. Code outside a booted
+application awaits that load itself before its first `Timezone.get`, as
+`packages/tzinfo/test/support/setup-data.ts` does; unawaited, `DataSource.get`
+finds no default data source (`ZoneinfoDataSource` is unported).
 
 ## A variant's method names are camelCase (`ImageProcessingTransformer`)
 

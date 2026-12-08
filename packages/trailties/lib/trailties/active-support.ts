@@ -28,6 +28,8 @@ import { Metadata } from "@blazetrails/activesupport/messages/metadata";
 import { Codec } from "@blazetrails/activesupport/messages/codec";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
 import { STDERR } from "@blazetrails/ruby-compat/io";
+import { TZInfo } from "@blazetrails/tzinfo";
+import { loadPath as tzinfoDataLoadPath } from "@blazetrails/tzinfo/data";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
@@ -144,6 +146,15 @@ export class Trailtie extends BaseTrailtie {
         }
       }
     });
+
+    this.initializer(
+      "active_support.require_tzinfo_data",
+      { before: "active_support.initialize_time_zone" },
+      async () => {
+        Object.assign(TZInfo.loadPath, tzinfoDataLoadPath);
+        await TZInfo.DataSources.RubyDataSource.load();
+      },
+    );
 
     /**
      * @missingRailsCall get — CONVERGEABLE initialize-time-zone-checks-tzinfo-data-source

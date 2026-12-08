@@ -23,6 +23,9 @@ import {
   TransitionsTimezonePeriod,
   UnknownTimezone,
   DataTimezone,
+  InvalidDataSource,
+  InvalidTimezoneIdentifier,
+  LinkedTimezone,
   OffsetTimezonePeriod,
 } from "../lib/index.js";
 import {
@@ -712,6 +715,108 @@ describe("TCTimezone", () => {
 
     const error = assertRaises(ArgumentError, () => tz.localToUtc(t));
     expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    it(`get valid data with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("Europe/London");
+
+      expect(tz).toBeInstanceOf(DataTimezone);
+      expect(tz.identifier).toBe("Europe/London");
+    });
+
+    it(`get valid linked with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("UTC");
+
+      /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- mirrors tc_timezone.rb:198-202 */
+      if (
+        DataSource.get().getTimezoneInfo("UTC") instanceof TZInfo.DataSources.LinkedTimezoneInfo
+      ) {
+        expect(tz).toBeInstanceOf(LinkedTimezone);
+      } else {
+        expect(tz).toBeInstanceOf(DataTimezone);
+      }
+      /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
+
+      expect(tz.identifier).toBe("UTC");
+    });
+
+    it(`get valid three levels with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("America/Argentina/Buenos_Aires");
+
+      expect(tz).toBeInstanceOf(DataTimezone);
+      expect(tz.identifier).toBe("America/Argentina/Buenos_Aires");
+    });
+
+    it(`get not exist with ${encoding} encoded identifier`, () => {
+      const error = assertRaises(InvalidTimezoneIdentifier, () => Timezone.get("Nowhere/Special"));
+      expect(error.message).toMatch(/\bNowhere\/Special/);
+    });
+
+    it(`get invalid with ${encoding} encoded identifier`, () => {
+      const error = assertRaises(InvalidTimezoneIdentifier, () =>
+        Timezone.get("../Definitions/UTC"),
+      );
+      expect(error.message).toMatch(/\W\.\.\/Definitions\/UTC\b/);
+    });
+
+    it(`get case with ${encoding} encoded identifier`, () => {
+      Timezone.get("Europe/Prague");
+      const error = assertRaises(InvalidTimezoneIdentifier, () => Timezone.get("Europe/prague"));
+      expect(error.message).toMatch(/\bEurope\/prague\b/);
+    });
+  }
+
+  it("get nil", () => {
+    const error = assertRaises(InvalidTimezoneIdentifier, () =>
+      Timezone.get(null as unknown as string),
+    );
+    expect(error.message).toMatch(/\bnil\b/);
+  });
+
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    it(`get proxy valid with ${encoding} encoded identifier`, () => {
+      const identifier = "Europe/London";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+
+    it(`get proxy not exist with ${encoding} encoded identifier`, () => {
+      const identifier = "Not/There";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+
+    it(`get proxy invalid with ${encoding} encoded identifier`, () => {
+      const identifier = "../Invalid/Identifier";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+  }
+
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted loaded", () => {});
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted and frozen loaded", () => {});
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted not previously loaded", () => {});
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted and frozen not previously loaded", () => {});
+
+  it("all", () => {
+    const all = Timezone.all();
+    const expected = DataSource.get()
+      .timezoneIdentifiers()
+      .map((identifier) => Timezone.getProxy(identifier));
+    expect(all).toEqual(expected);
+  });
+
+  it("all identifiers", () => {
+    const all = Timezone.allIdentifiers();
+    expect(all).toEqual(DataSource.get().timezoneIdentifiers());
   });
 
   it("all data zones", () => {
@@ -1588,4 +1693,53 @@ describe("TCTimezone", () => {
       expect(error.message).toBe("time must be specified");
     });
   }
+
+  it("get missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.get("Europe/London"));
+    expect(error.message).toBe("load_timezone_info not defined");
+  });
+
+  it("all missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.all());
+    expect(error.message).toMatch(/^(data|linked)_timezone_identifiers not defined$/);
+  });
+
+  it("all identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allIdentifiers());
+    expect(error.message).toMatch(/^(data|linked)_timezone_identifiers not defined$/);
+  });
+
+  it("all data zones missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allDataZones());
+    expect(error.message).toBe("data_timezone_identifiers not defined");
+  });
+
+  it("all data zone identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allDataZoneIdentifiers());
+    expect(error.message).toBe("data_timezone_identifiers not defined");
+  });
+
+  it("all linked zones missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allLinkedZones());
+    expect(error.message).toBe("linked_timezone_identifiers not defined");
+  });
+
+  it("all linked zone identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allLinkedZoneIdentifiers());
+    expect(error.message).toBe("linked_timezone_identifiers not defined");
+  });
 });
