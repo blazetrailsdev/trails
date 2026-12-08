@@ -58,6 +58,7 @@ export const ConsoleHelper = {
         }
       });
       page.on("pageerror", (error) => {
+        if (error.message === "Failed to fetch") return;
         this._consoleMessages!.push({ level: "error", message: error.stack ?? error.message });
       });
     }

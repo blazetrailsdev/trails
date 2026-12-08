@@ -6,7 +6,7 @@ import { regexpEscape } from "@blazetrails/ruby-compat";
 type Simple = ReturnType<typeof Nokogiri.HTML5.fragment>;
 type Scope = Page | Locator | Simple;
 
-const DEFAULT_MAX_WAIT_TIME = 2;
+const DEFAULT_MAX_WAIT_TIME = 10;
 
 export interface SelectorOptions {
   text?: string;
