@@ -161,7 +161,7 @@ export class DbconsoleCommand extends Base {
     klass.methodAdded("perform");
   }
 
-  /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:16-26 */
+  /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */
   constructor(...args: ConstructorParameters<typeof Base>) {
     super(...args);
 

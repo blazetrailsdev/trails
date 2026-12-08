@@ -93,7 +93,7 @@ export class Base {
    * @inventedArm if — PERMANENT
    * @inventedArm getPrototypeOf — PERMANENT
    * @inventedArm throw — PERMANENT
-   * @inlinedFrom ActiveJob::Core#initialize rails/v8.1.4.1/activejob/lib/active_job/core.rb:93-102
+   * @inlinedFrom ActiveJob::Core#initialize rails/v8.1.4.1/activejob/lib/active_job/core.rb:103-112
    * @inlinedFrom ActiveJob::BatchId#initialize solid_queue/v1.7.2/lib/active_job/batch_id.rb:19-22
    */
   constructor(...arguments_: unknown[]) {
