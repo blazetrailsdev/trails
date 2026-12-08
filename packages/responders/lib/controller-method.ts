@@ -1,7 +1,7 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { camelize, onLoad } from "@blazetrails/activesupport";
 import { extend, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbCModule } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbCModule } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Responders } from "./namespaces.js";
@@ -16,7 +16,7 @@ export const ControllerMethod = {
   responders(this: ControllerMethodHost, ...responders: (string | object)[]): void {
     this.responder = responders.reduce<Responder>(
       (klass, responder) => {
-        if (!rbObjIsKindOf(responder, rbCModule)) {
+        if (!isPlainHash(responder) && !rbObjIsKindOf(responder, rbCModule)) {
           if (typeof responder === "string") {
             responder = constGet(Responders, `${camelize(responder)}Responder`) as object;
           } else {

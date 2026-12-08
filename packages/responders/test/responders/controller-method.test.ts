@@ -26,8 +26,6 @@ const BarResponder = {
   },
 };
 
-constSet(TopLevel, "BarResponder", BarResponder);
-
 const PeopleResponder = {
   toHtml(this: Host): unknown {
     this.resource.push("baz");
