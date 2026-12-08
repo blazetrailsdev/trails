@@ -77,7 +77,7 @@ describe("DeviseTest", () => {
     Devise.addModule("coconut");
     expect(Devise.ALL.filter((v) => v === "coconut").length).toEqual(1);
     expect(Object.hasOwn(Devise.STRATEGIES, "coconut")).toBeFalsy();
-    expect((Devise.Models as unknown as Record<string, unknown>).Coconut).toBeUndefined();
+    expect("Coconut" in Devise.Models!).toBeFalsy();
     Devise.ALL.splice(Devise.ALL.indexOf("coconut"), 1);
 
     Devise.addModule("banana", { strategy: "fruits" });

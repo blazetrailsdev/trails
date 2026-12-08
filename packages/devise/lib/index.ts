@@ -1,3 +1,5 @@
+import "./constants.generated.js";
+
 export { Devise, Getter } from "./devise.js";
 export { Delegator } from "./delegator.js";
 export { Mapping } from "./mapping.js";

@@ -80,6 +80,7 @@ export const DirtyTrackingMongoidMethods = {
 };
 
 export class Orm {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   static DirtyTrackingActiveRecordMethods = DirtyTrackingActiveRecordMethods;

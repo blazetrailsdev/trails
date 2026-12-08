@@ -28,10 +28,12 @@ export class MissingAttribute extends StandardError {
 }
 
 export class Models {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   static MissingAttribute = MissingAttribute;
 
+  /** @noRailsEquivalent PERMANENT */
   static loadPath: Autoload.Autoload["loadPath"] = {};
 
   static config(mod: ModuleObject, ...accessors: string[]): void {
@@ -62,6 +64,7 @@ export class Models {
     }
   }
 
+  /** @missingRailsArgs new — CONVERGEABLE call-args-walker-folds-fail-new-like-raise-new */
   static checkFieldsBang(klass: (new () => object) & DeviseModel): void {
     const failedAttributes: string[] = [];
     const instance = new klass();
@@ -77,7 +80,7 @@ export class Models {
     }
 
     if (failedAttributes.length > 0) {
-      throw new Devise.Models!.MissingAttribute(failedAttributes);
+      throw new MissingAttribute(failedAttributes);
     }
   }
 
