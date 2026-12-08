@@ -104,7 +104,7 @@ describe("JWT::JWK::Set", () => {
 
       it("keeps the original intact when keys are added to the duplicate", () => {
         const { jwk, other, original } = setup();
-        rbObjDup(original).add(other);
+        rbObjDup(original).append(other);
         expect(original.keys).toEqualRuby([jwk]);
       });
 
@@ -200,8 +200,8 @@ describe("JWT::JWK::Set", () => {
   describe(".select!", () => {
     it("filters the keyset", () => {
       const jwks = new Set([]);
-      jwks.add(JWK.new(testPkey("rsa-2048-private.pem")));
-      jwks.add(JWK.new(testPkey("ec384-private.pem")));
+      jwks.append(JWK.new(testPkey("rsa-2048-private.pem")));
+      jwks.append(JWK.new(testPkey("ec384-private.pem")));
       jwks.selectBang((k) => k.get("kty") === "RSA");
       expect(jwks.size()).toBe(1);
       expect(jwks.keys[0].get("kty")).toBe("RSA");
@@ -211,8 +211,8 @@ describe("JWT::JWK::Set", () => {
   describe(".reject!", () => {
     it("filters the keyset", () => {
       const jwks = new Set([]);
-      jwks.add(JWK.new(testPkey("rsa-2048-private.pem")));
-      jwks.add(JWK.new(testPkey("ec384-private.pem")));
+      jwks.append(JWK.new(testPkey("rsa-2048-private.pem")));
+      jwks.append(JWK.new(testPkey("ec384-private.pem")));
       jwks.rejectBang((k) => k.get("kty") === "RSA");
       expect(jwks.size()).toBe(1);
       expect(jwks.keys[0].get("kty")).toBe("EC");

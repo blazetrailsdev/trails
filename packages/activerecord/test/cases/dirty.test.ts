@@ -167,7 +167,7 @@ describe("DirtyTest", () => {
       const oldCreatedOn = pirate.created_on;
       pirate.created_on = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       expect(pirate.attributeChanged("created_on")).toBeTruthy();
-      expect(pirate.attributeWas("created_on")).not.toBeInstanceOf(TimeWithZone);
+      expect(pirate.attributeWas("created_on")).toBeExactInstanceOf(RubyTime);
       expect(pirate.attributeWas("created_on")).toEqual(oldCreatedOn);
     });
   });
@@ -193,7 +193,7 @@ describe("DirtyTest", () => {
       const oldCreatedOn = pirate.created_on;
       pirate.created_on = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       expect(pirate.attributeChanged("created_on")).toBeTruthy();
-      expect(pirate.attributeWas("created_on")).not.toBeInstanceOf(TimeWithZone);
+      expect(pirate.attributeWas("created_on")).toBeExactInstanceOf(RubyTime);
       expect(pirate.attributeWas("created_on")).toEqual(oldCreatedOn);
     });
   });

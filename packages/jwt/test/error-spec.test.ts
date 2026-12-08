@@ -60,7 +60,7 @@ describe("JWT error hierarchy", () => {
     }
 
     it("JWT::DecodeError does not catch JWT::EncodeError", () => {
-      expect(EncodeError).not.toSatisfy((klass: Klass) => le(klass, DecodeError));
+      expect(EncodeError.prototype).not.toBeInstanceOf(DecodeError);
     });
 
     it("JWT::DecodeError inherits from JWT::Error", () => {
@@ -133,18 +133,18 @@ describe("JWT error hierarchy", () => {
 
   describe("error groups do not overlap", () => {
     it("claim validation errors are not signature errors", () => {
-      expect(ClaimValidationError).not.toSatisfy((klass: Klass) => le(klass, SignatureError));
-      expect(SignatureError).not.toSatisfy((klass: Klass) => le(klass, ClaimValidationError));
+      expect(ClaimValidationError.prototype).not.toBeInstanceOf(SignatureError);
+      expect(SignatureError.prototype).not.toBeInstanceOf(ClaimValidationError);
     });
 
     it("claim validation errors are not malformed token errors", () => {
-      expect(ClaimValidationError).not.toSatisfy((klass: Klass) => le(klass, MalformedTokenError));
-      expect(MalformedTokenError).not.toSatisfy((klass: Klass) => le(klass, ClaimValidationError));
+      expect(ClaimValidationError.prototype).not.toBeInstanceOf(MalformedTokenError);
+      expect(MalformedTokenError.prototype).not.toBeInstanceOf(ClaimValidationError);
     });
 
     it("signature errors are not malformed token errors", () => {
-      expect(SignatureError).not.toSatisfy((klass: Klass) => le(klass, MalformedTokenError));
-      expect(MalformedTokenError).not.toSatisfy((klass: Klass) => le(klass, SignatureError));
+      expect(SignatureError.prototype).not.toBeInstanceOf(MalformedTokenError);
+      expect(MalformedTokenError.prototype).not.toBeInstanceOf(SignatureError);
     });
   });
 });

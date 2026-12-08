@@ -117,6 +117,14 @@ export class Set {
     return this.size();
   }
 
+  plus(enum_: Iterable<unknown> | Set): Set {
+    return this.union(enum_);
+  }
+
+  append(key: unknown): this {
+    return this.add(key);
+  }
+
   /** @internal */
   private buildSupportedKeys(keys: unknown, options: object): KeyBase[] {
     const arr: KeyBase[] = [];
