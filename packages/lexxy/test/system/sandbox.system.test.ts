@@ -4,9 +4,11 @@ import { vite } from "../../../actionpack/lib/action-dispatch/system-testing/ser
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { waitForEditor } from "../test-helpers/editor-helper.js";
 import { SandboxController } from "../dummy/app/controllers/sandbox-controller.js";
-import "../test-helper.js";
+import { fixturesAll } from "../test-helper.js";
 
 describe("SandboxTest", () => {
+  fixturesAll();
+
   const SANDBOX_BUTTON_LABELS: Record<string, string> = {
     default: "Default",
     tables: "Tables",

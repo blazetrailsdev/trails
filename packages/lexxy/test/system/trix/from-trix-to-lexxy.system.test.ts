@@ -6,9 +6,11 @@ import { assertSelector, assertText } from "../../test-helpers/vitest-helper.js"
 import { findEditor, assertEditorHtml } from "../../test-helpers/editor-helper.js";
 import { fillTrixEditor, uploadTrixFile } from "../../test-helpers/trix-helper.js";
 import { Post } from "../../dummy/app/models/post.js";
-import "../../test-helper.js";
+import { fixturesAll } from "../../test-helper.js";
 
 describe("Trix::FromTrixToLexxyTest", () => {
+  fixturesAll();
+
   let t: ApplicationSystemTestCase;
   let page: Page;
 

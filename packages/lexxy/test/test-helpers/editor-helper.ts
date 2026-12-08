@@ -7,6 +7,7 @@ import {
   assertNoCss,
   assertNoSelector,
   assertSelector,
+  assertText,
 } from "./vitest-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
@@ -97,13 +98,10 @@ export async function assertMentionAttachment(
   page: Page,
   user: { name: string | null },
 ): Promise<void> {
-  await expect
-    .element(
-      page.locator("action-text-attachment[content-type='application/vnd.actiontext.mention']", {
-        hasText: user.name!,
-      }),
-    )
-    .toBeVisible();
+  await assertText(
+    page.locator("action-text-attachment[content-type='application/vnd.actiontext.mention']"),
+    user.name!,
+  );
 }
 
 export async function assertNoMentionAttachments(page: Page): Promise<void> {

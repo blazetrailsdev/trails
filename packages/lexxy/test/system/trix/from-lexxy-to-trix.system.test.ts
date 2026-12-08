@@ -10,9 +10,11 @@ import {
 } from "../../test-helpers/editor-helper.js";
 import { fillTrixEditor } from "../../test-helpers/trix-helper.js";
 import { Post } from "../../dummy/app/models/post.js";
-import "../../test-helper.js";
+import { fixturesAll } from "../../test-helper.js";
 
 describe("Trix::FromLexxyToTrixTest", () => {
+  fixturesAll();
+
   let t: ApplicationSystemTestCase;
   let page: Page;
 
