@@ -75,6 +75,8 @@ const PointFactory = new Proxy(Point, {
   },
 }) as typeof Point & ((...args: unknown[]) => Point);
 
+Point.prototype.constructor = PointFactory;
+
 type PointFactory = Point;
 
 export { PointFactory as Point };

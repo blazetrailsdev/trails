@@ -10,6 +10,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import type { PP as PrettyPrinter } from "@blazetrails/ruby-compat/pp";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -63,7 +64,7 @@ export class Node {
   static readonly SaveOptions = SaveOptions;
 
   declare inspect: Included<typeof PPNode>["inspect"];
-  declare prettyPrint: Included<typeof PPNode>["prettyPrint"];
+  declare prettyPrint: (pp: PrettyPrinter) => void | Promise<void>;
 
   constructor(
     /**

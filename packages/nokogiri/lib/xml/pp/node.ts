@@ -45,10 +45,10 @@ export const Node = {
     return `#<${rbModName(rbObjClass(this))}:0x${rbObjId(this).toString(16)} ${attributes}>`;
   },
 
-  prettyPrint(this: object, pp: PrettyPrinter): void {
+  async prettyPrint(this: object, pp: PrettyPrinter): Promise<void> {
     const host = this as NodeHost;
     const niceName = rbModName(rbObjClass(this))!.split("::").at(-1);
-    pp.group(2, `#(${niceName}:0x${rbObjId(this).toString(16)} {`, "})", () => {
+    await pp.group(2, `#(${niceName}:0x${rbObjId(this).toString(16)} {`, "})", async () => {
       pp.breakable();
 
       const attrs = host
@@ -68,19 +68,17 @@ export const Node = {
         });
 
       if (host.inspectAttributes().length === 1) {
-        pp.pp(attrs[0][1]);
+        await pp.pp(attrs[0][1]);
       } else {
-        pp.seplist(attrs, null, (v) => {
+        await pp.seplist(attrs, null, async (v) => {
           if (Node.COLLECTIONS.includes(v[0])) {
-            pp.group(2, `${v[0]} = [`, "]", () => {
+            await pp.group(2, `${v[0]} = [`, "]", async () => {
               pp.breakable();
-              pp.seplist(v[1] as Iterable<unknown>, null, (item) => {
-                pp.pp(item);
-              });
+              await pp.seplist(v[1] as Iterable<unknown>, null, (item) => pp.pp(item));
             });
           } else {
             pp.text(`${v[0]} = `);
-            pp.pp(v[1]);
+            await pp.pp(v[1]);
           }
         });
       }
