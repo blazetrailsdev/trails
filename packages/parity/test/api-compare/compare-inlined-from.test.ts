@@ -55,7 +55,7 @@ const tag = (overrides: Partial<InlinedFrom> = {}): InlinedFrom => ({
   module: "ActiveModel::API",
   hook: "initialize",
   source: "rails",
-  version: "v8.0.5.2",
+  version: "v8.1.4.1",
   file: "activemodel/lib/active_model/api.rb",
   firstLine: 80,
   lastLine: 84,
