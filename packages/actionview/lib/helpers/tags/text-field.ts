@@ -2,6 +2,7 @@ import { Tags } from "../../namespaces.js";
 import { humanize, stringifyKeys } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 import { Placeholderable } from "./placeholderable.js";
@@ -58,7 +59,7 @@ export class TextField extends Base {
 
   static fieldType(): string {
     if (!Object.hasOwn(this, "_fieldType")) {
-      this._fieldType = this.name.split("::").at(-1)!.replace("Field", "").toLowerCase();
+      this._fieldType = rbModName(this)!.split("::").at(-1)!.replace("Field", "").toLowerCase();
     }
     return this._fieldType!;
   }

@@ -122,6 +122,8 @@ let problems: Problem[] = [];
 let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
+let helperNames: string[] = [];
+let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
@@ -134,7 +136,11 @@ function checkTypes(): void {
   checkTimer = setTimeout(() => {
     checker?.terminate();
     checker = startChecker();
-    checker.postMessage({ checker: typeCheckUrl, files });
+    const run = bootedSession;
+    checker.addEventListener("message", () => {
+      $("problems").dataset.checkedSession = String(run);
+    });
+    checker.postMessage({ checker: typeCheckUrl, files, helperNames });
   }, 300);
 }
 
@@ -824,6 +830,7 @@ $("reset-files").onclick = () =>
     () => resetFiles().catch((e: unknown) => log("error", String(e))),
   );
 async function resetFiles(): Promise<void> {
+  clearTimeout(restartTimer);
   const app = example;
   const original = await templateFiles();
   if (example !== app) return;
@@ -1024,6 +1031,7 @@ addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
   const data = event.data as {
     type: string;
+    helperNames?: string[];
     id?: number;
     level?: string;
     text?: string;
@@ -1132,6 +1140,8 @@ addEventListener("message", (event: MessageEvent) => {
       answers.delete(data.id!);
       break;
     case "boot-failed":
+      settleBoot();
+      if (bootQueued) break;
       if (waitingForRuntime.length && !listening) {
         waitingForRuntime.length = 0;
         log("warn", "The app did not start, so Fork or Export was not run. Fix it and try again.");
@@ -1141,20 +1151,43 @@ addEventListener("message", (event: MessageEvent) => {
       overlay.hidden = false;
       break;
     case "booted":
+      settleBoot();
+      if (bootQueued) break;
       overlay.hidden = true;
-      if (!typeChecking) checkTypes();
+      bootedSession = session;
+      {
+        const names = data.helperNames ?? [];
+        const changed = names.join() !== helperNames.join();
+        helperNames = names;
+        if (changed || !typeChecking) checkTypes();
+      }
       navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));
       openRoute = null;
       break;
   }
 });
 
+let bootQueued = false;
+let settleBoot = (): void => {};
+let booting = Promise.resolve();
 function restart(): void {
-  listening = false;
-  writes.then(boot, boot);
+  clearTimeout(restartTimer);
+  if (bootQueued) return;
+  bootQueued = true;
+  const start = (): void => {
+    bootQueued = false;
+    listening = false;
+    boot();
+  };
+  const timeout = new Promise((r) => setTimeout(r, 60_000));
+  const settled = Promise.race([booting, timeout]);
+  if (session > 0 && statusEl.dataset.state === "busy")
+    log("system", "— waiting for the current start to finish before restarting —");
+  settled.then(() => writes).then(start, start);
 }
 
 function boot(): void {
+  booting = new Promise((resolve) => (settleBoot = resolve));
   session += 1;
   log("system", `— starting trails (run ${session}) —`);
   setStatus("Starting…");
