@@ -13,7 +13,6 @@ export class SessionHijacking extends Base {
   override isAccepts(env: RackEnv): unknown {
     const session = this.session(env);
     const key = this.options.trackingKey;
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- the session may be a Rack::Session::Abstract::SessionHash
     if (hasKey(session, key)) {
       return Object.entries(hashAref(session, key) as Record<string, unknown>).every(
         ([k, v]) => v === this.encode(env[k]),

@@ -19,13 +19,13 @@ export class HttpOrigin extends Base {
     return `${request.scheme}://${request.host}${port ?? ""}`;
   }
 
-  override isAccepts(env: RackEnv): boolean {
+  override async isAccepts(env: RackEnv): Promise<boolean> {
     if (this.isSafe(env)) return true;
     const origin = env["HTTP_ORIGIN"];
     if (origin == null || origin === false) return true;
     if (this.baseUrl(env) === origin) return true;
     if (this.options.allowIf != null) {
-      const allowed = rbProcCall(this.options.allowIf, env);
+      const allowed = await rbProcCall(this.options.allowIf, env);
       if (allowed != null && allowed !== false) return true;
     }
 

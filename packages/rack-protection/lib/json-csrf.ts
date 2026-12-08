@@ -21,25 +21,25 @@ export class JsonCsrf extends Base {
     this.defaultOptions({ allowIf: null });
   }
 
-  declare react: Base["deny"];
+  declare react: (env: RackEnv) => Promise<RackResponse | null>;
 
   override async call(env: RackEnv): Promise<RackResponse> {
     const request = new Request(env);
     const [status, headers, body] = (await rbProcCall(this.app, env)) as RackResponse;
 
-    if (this.hasVector(request, headers)) {
+    if (await this.hasVector(request, headers)) {
       this.warn(env, `attack prevented by ${rbModName(this.constructor)}`);
 
-      return this.reactAndClose(env, body) ?? [status, headers, body];
+      return (await this.reactAndClose(env, body)) ?? [status, headers, body];
     } else {
       return [status, headers, body];
     }
   }
 
-  hasVector(request: Request, headers: RackHeaders): boolean {
+  async hasVector(request: Request, headers: RackHeaders): Promise<boolean> {
     if (request.isXhr()) return false;
     if (this.options.allowIf != null) {
-      const allowed = rbProcCall(this.options.allowIf, request.env);
+      const allowed = await rbProcCall(this.options.allowIf, request.env);
       if (allowed != null && allowed !== false) return false;
     }
     const contentType = stringSplit(rbObjAsString(hashAref(headers, "content-type")), ";", 2)[0];
@@ -48,8 +48,8 @@ export class JsonCsrf extends Base {
     return this.origin(request.env) == null && this.referrer(request.env) !== request.host;
   }
 
-  reactAndClose(env: RackEnv, body: RackBody): RackResponse | null {
-    const reaction = this.react(env);
+  async reactAndClose(env: RackEnv, body: RackBody): Promise<RackResponse | null> {
+    const reaction = await this.react(env);
 
     if (reaction != null) this.closeBody(body);
 
@@ -62,4 +62,4 @@ export class JsonCsrf extends Base {
   }
 }
 
-JsonCsrf.prototype.react = JsonCsrf.prototype.deny;
+JsonCsrf.prototype.react = JsonCsrf.prototype.deny as never;

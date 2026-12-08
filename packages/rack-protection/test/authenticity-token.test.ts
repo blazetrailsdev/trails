@@ -3,7 +3,7 @@ import { Config } from "@blazetrails/rack";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { block as blockArg } from "@blazetrails/ruby-compat/hash";
 import type {} from "@blazetrails/vitest-matchers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthenticityToken } from "../lib/index.js";
 import { DummyApp } from "./support/dummy-app.js";
@@ -22,6 +22,10 @@ describe("Rack::Protection::AuthenticityToken", () => {
   beforeEach(() => {
     h = new SpecHelpers(describedClass);
     memo = {};
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   anyRackApplication(() => h);

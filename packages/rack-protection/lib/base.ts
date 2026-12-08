@@ -13,6 +13,7 @@ import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSend, rbModName, rbProcCall, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
@@ -25,6 +26,16 @@ type OptionValue = any;
 
 /** @noRailsEquivalent PERMANENT */
 export type Options = Record<string, OptionValue>;
+
+/** @noRailsEquivalent PERMANENT */
+export type Session =
+  | Record<string, unknown>
+  | {
+      get(key: unknown): unknown;
+      set(key: unknown, value: unknown): unknown;
+      isKey(key: unknown): boolean;
+      clear(): unknown;
+    };
 
 type Reaction = RackResponse | null;
 
@@ -57,6 +68,9 @@ export class Base {
 
   static defaultReaction(reaction: string): void {
     const table = this.prototype as unknown as Record<string, unknown>;
+    if (typeof table[reaction] !== "function") {
+      throw new NameError(`undefined method \`${reaction}' for class \`${rbModName(this)}'`);
+    }
     table.defaultReaction = table[reaction];
   }
 
@@ -73,22 +87,22 @@ export class Base {
     return ["GET", "HEAD", "OPTIONS", "TRACE"].includes(env["REQUEST_METHOD"] as string);
   }
 
-  isAccepts(_env: RackEnv): unknown {
+  isAccepts(_env: RackEnv): unknown | Promise<unknown> {
     throw new NotImplementedError(`${rbModName(this.constructor)} implementation pending`);
   }
 
   async call(env: RackEnv): Promise<RackResponse> {
     let result: Reaction = null;
-    const accepts = this.isAccepts(env);
+    const accepts = await this.isAccepts(env);
     if (accepts == null || accepts === false) {
       this.instrument(env);
-      result = this.react(env);
+      result = await this.react(env);
     }
     return result ?? ((await rbProcCall(this.app, env)) as RackResponse);
   }
 
-  react(env: RackEnv): Reaction {
-    const result = rbFSend(this, this.options.reaction, env);
+  async react(env: RackEnv): Promise<Reaction> {
+    const result = await rbFSend(this, this.options.reaction, env);
     if (Array.isArray(result) && result.length === 3) return result as RackResponse;
     return null;
   }
@@ -133,8 +147,8 @@ export class Base {
     return Object.hasOwn(env, this.options.sessionKey);
   }
 
-  session(env: RackEnv): Record<string, unknown> {
-    if (this.isSession(env)) return env[this.options.sessionKey] as Record<string, unknown>;
+  session(env: RackEnv): Session {
+    if (this.isSession(env)) return env[this.options.sessionKey] as Session;
 
     throw new RuntimeError(
       `you need to set up a session middleware *before* ${rbModName(this.constructor)}`,

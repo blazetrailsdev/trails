@@ -50,9 +50,9 @@ export class HostAuthorization extends Base {
     }
   }
 
-  override isAccepts(env: RackEnv): boolean {
+  override async isAccepts(env: RackEnv): Promise<boolean> {
     if (this.options.allowIf != null) {
-      const allowed = rbProcCall(this.options.allowIf, env);
+      const allowed = await rbProcCall(this.options.allowIf, env);
       if (allowed != null && allowed !== false) return true;
     }
     if (this._allPermittedHosts.length === 0) return true;

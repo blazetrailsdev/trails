@@ -9,9 +9,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 
-import { Base } from "./base.js";
-
-type Session = Record<string, unknown>;
+import { Base, type Session } from "./base.js";
 
 export class AuthenticityToken extends Base {
   static readonly TOKEN_LENGTH = 32;
@@ -33,7 +31,7 @@ export class AuthenticityToken extends Base {
     } as unknown as boolean);
   }
 
-  override isAccepts(env: RackEnv): unknown {
+  override async isAccepts(env: RackEnv): Promise<unknown> {
     try {
       const session = this.session(env);
       this.setToken(session);
@@ -42,7 +40,7 @@ export class AuthenticityToken extends Base {
         this.isSafe(env) ||
         this.isValidToken(env, env["HTTP_X_CSRF_TOKEN"] as string | undefined) ||
         this.isValidToken(env, new Request(env).params[this.options.authenticityParam]) ||
-        (this.options.allowIf == null ? null : rbProcCall(this.options.allowIf, env))
+        (this.options.allowIf == null ? null : await rbProcCall(this.options.allowIf, env))
       );
     } catch (e) {
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;

@@ -1,6 +1,6 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { camelized, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 
@@ -10,51 +10,53 @@ export class ContentSecurityPolicy extends Base {
   }
 
   static readonly DIRECTIVES: readonly string[] = Object.freeze([
-    "base_uri",
-    "child_src",
-    "connect_src",
-    "default_src",
-    "font_src",
-    "form_action",
-    "frame_ancestors",
-    "frame_src",
-    "img_src",
-    "manifest_src",
-    "media_src",
-    "object_src",
-    "plugin_types",
+    "baseUri",
+    "childSrc",
+    "connectSrc",
+    "defaultSrc",
+    "fontSrc",
+    "formAction",
+    "frameAncestors",
+    "frameSrc",
+    "imgSrc",
+    "manifestSrc",
+    "mediaSrc",
+    "objectSrc",
+    "pluginTypes",
     "referrer",
-    "reflected_xss",
-    "report_to",
-    "report_uri",
-    "require_sri_for",
+    "reflectedXss",
+    "reportTo",
+    "reportUri",
+    "requireSriFor",
     "sandbox",
-    "script_src",
-    "style_src",
-    "worker_src",
-    "webrtc_src",
-    "navigate_to",
-    "prefetch_src",
+    "scriptSrc",
+    "styleSrc",
+    "workerSrc",
+    "webrtcSrc",
+    "navigateTo",
+    "prefetchSrc",
   ]);
 
   static readonly NO_ARG_DIRECTIVES: readonly string[] = Object.freeze([
-    "block_all_mixed_content",
-    "disown_opener",
-    "upgrade_insecure_requests",
+    "blockAllMixedContent",
+    "disownOpener",
+    "upgradeInsecureRequests",
   ]);
 
   cspPolicy(): string {
     const directives: string[] = [];
 
     for (const d of ContentSecurityPolicy.DIRECTIVES) {
-      if (Object.hasOwn(this.options, camelized(d))) {
-        directives.push(`${d.replace(/_/, "-")} ${this.options[camelized(d)]}`);
+      if (Object.hasOwn(this.options, d)) {
+        directives.push(
+          `${d.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`).replace(/_/, "-")} ${this.options[d]}`,
+        );
       }
     }
 
     for (const d of ContentSecurityPolicy.NO_ARG_DIRECTIVES) {
-      if (Object.hasOwn(this.options, camelized(d)) && this.options[camelized(d)] === true) {
-        directives.push(d.replaceAll("_", "-"));
+      if (Object.hasOwn(this.options, d) && this.options[d] === true) {
+        directives.push(d.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
       }
     }
 

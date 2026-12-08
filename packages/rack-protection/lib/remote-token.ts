@@ -7,8 +7,8 @@ export class RemoteToken extends AuthenticityToken {
     this.defaultReaction("deny");
   }
 
-  override isAccepts(env: RackEnv): unknown {
-    const accepts = super.isAccepts(env);
+  override async isAccepts(env: RackEnv): Promise<unknown> {
+    const accepts = await super.isAccepts(env);
     if (accepts != null && accepts !== false) return accepts;
     return this.referrer(env) === new Request(env).host;
   }
