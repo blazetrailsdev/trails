@@ -23,7 +23,7 @@ export const Node = {
       return `#<${rbModName(rbObjClass(this))}:0x${rbObjId(this).toString(16)} (no data)>`;
     }
 
-    const rejected = host.inspectAttributes().filter((x) => {
+    let attributes: string[] | string = host.inspectAttributes().filter((x) => {
       try {
         const attribute = rbFSend(this, x);
         return !(
@@ -36,10 +36,10 @@ export const Node = {
         throw e;
       }
     });
-    const attributes =
+    attributes =
       host.inspectAttributes().length === 1
-        ? rbInspect(rbFSend(this, rejected[0]))
-        : rejected
+        ? rbInspect(rbFSend(this, attributes[0]))
+        : attributes
             .map((attribute) => `${attribute}=${rbInspect(rbFSend(this, attribute))}`)
             .join(" ");
     return `#<${rbModName(rbObjClass(this))}:0x${rbObjId(this).toString(16)} ${attributes}>`;
