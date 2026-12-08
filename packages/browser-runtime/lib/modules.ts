@@ -162,7 +162,7 @@ with (__scope) {
 ${body}
 }
 } catch (error) {
-for (const name of __declared) if (__scope[name] === undefined) delete __scope[name];
+for (const name of __declared) if (__scope[name] === undefined) { delete __scope[name]; __lexical.delete(name); }
 throw error;
 }
 }`).js;

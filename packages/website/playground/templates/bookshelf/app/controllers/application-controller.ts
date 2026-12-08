@@ -9,7 +9,6 @@ export class ApplicationController extends ActionController.Base {
 
   declare currentReader: Reader | null;
   declare allReaders: Reader[];
-  declare rootPath: () => string;
   declare shelves: typeof Shelving.SHELF_NAMES;
 
   private async _requireReader(): Promise<void> {
