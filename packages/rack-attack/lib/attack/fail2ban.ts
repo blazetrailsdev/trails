@@ -16,11 +16,17 @@ export class Fail2Ban {
     block: () => unknown,
   ): Promise<boolean | null> {
     const bantime = options.bantime;
-    if (bantime == null) throw new ArgumentError("Must pass bantime option");
+    if (bantime == null || (bantime as unknown) === false) {
+      throw new ArgumentError("Must pass bantime option");
+    }
     const findtime = options.findtime;
-    if (findtime == null) throw new ArgumentError("Must pass findtime option");
+    if (findtime == null || (findtime as unknown) === false) {
+      throw new ArgumentError("Must pass findtime option");
+    }
     const maxretry = options.maxretry;
-    if (maxretry == null) throw new ArgumentError("Must pass maxretry option");
+    if (maxretry == null || (maxretry as unknown) === false) {
+      throw new ArgumentError("Must pass maxretry option");
+    }
 
     if (await this.isBanned(discriminator)) {
       return true;
@@ -35,7 +41,9 @@ export class Fail2Ban {
 
   static async reset(discriminator: unknown, options: Fail2BanOptions): Promise<unknown> {
     const findtime = options.findtime;
-    if (findtime == null) throw new ArgumentError("Must pass findtime option");
+    if (findtime == null || (findtime as unknown) === false) {
+      throw new ArgumentError("Must pass findtime option");
+    }
     const cache = await this.cache();
     await cache.resetCount(`${this.keyPrefix()}:count:${String(discriminator)}`, findtime);
     return await cache.delete(`${this.keyPrefix()}:ban:${String(discriminator)}`);

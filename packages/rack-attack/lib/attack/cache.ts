@@ -1,7 +1,7 @@
 import { Rack } from "@blazetrails/rack";
 import { Time } from "@blazetrails/date";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
-import { rbModName, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClass, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { BaseProxy } from "./base-proxy.js";
 
@@ -84,7 +84,7 @@ export class Cache {
       return await this.store!.deleteMatched!(new RegExp(`${this.prefix}*`));
     } else {
       throw new Rack.Attack!.IncompatibleStoreError(
-        `Configured store ${rbModName(this.store!.constructor)} doesn't respond to #delete_matched method`,
+        `Configured store ${rbModName(rbObjClass(this.store))} doesn't respond to #delete_matched method`,
       );
     }
   }
@@ -125,7 +125,7 @@ export class Cache {
   private enforceStoreMethodPresenceBang(methodName: string): void {
     if (!rbObjRespondTo(this.store, methodName)) {
       throw new Rack.Attack!.MisconfiguredStoreError(
-        `Configured store ${rbModName(this.store!.constructor)} doesn't respond to #${methodName} method`,
+        `Configured store ${rbModName(rbObjClass(this.store))} doesn't respond to #${methodName} method`,
       );
     }
   }

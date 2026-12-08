@@ -39,7 +39,7 @@ export class Throttle {
     this.name = name;
     this.block = block!;
     for (const opt of Throttle.MANDATORY_OPTIONS) {
-      if (options[opt] == null) {
+      if (options[opt] == null || (options[opt] as unknown) === false) {
         throw new ArgumentError(`Must pass :${opt} option`);
       }
     }

@@ -1,7 +1,8 @@
 import { Rack, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbProcCall, TopLevel, toS } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 
 import { Allow2Ban } from "./attack/allow2ban.js";
 import { BaseProxy } from "./attack/base-proxy.js";
@@ -20,6 +21,7 @@ import { RedisStoreProxy } from "./attack/store-proxy/redis-store-proxy.js";
 import { RedisCacheStoreProxy } from "./attack/store-proxy/redis-cache-store-proxy.js";
 import { Throttle, type ThrottleOptions } from "./attack/throttle.js";
 import { Track } from "./attack/track.js";
+import { VERSION } from "./attack/version.js";
 
 type Notifier = { instrument(name: string, payload: Record<string, unknown>): unknown };
 
@@ -37,6 +39,8 @@ export class Attack {
   static readonly MissingStoreError = MissingStoreError;
   static readonly IncompatibleStoreError = IncompatibleStoreError;
 
+  /** @noRailsEquivalent PERMANENT */
+  static readonly VERSION = VERSION;
   static readonly Request = Request;
   static readonly Check = Check;
   static readonly Throttle = Throttle;
@@ -69,11 +73,11 @@ export class Attack {
 
   static {
     this.throttleDiscriminatorNormalizer = (discriminator) =>
-      String(discriminator).trim().toLowerCase();
+      strip(toS(discriminator)).toLowerCase();
   }
 
   /** @internal */
-  private static _cache?: Cache | null;
+  private static _cache?: Promise<Cache> | null;
 
   static instrument(request: Request): void {
     if (this.notifier != null) {
@@ -84,8 +88,8 @@ export class Attack {
     }
   }
 
-  static async cache(): Promise<Cache> {
-    return (this._cache ??= await Cache.new());
+  static cache(): Promise<Cache> {
+    return (this._cache ??= Cache.new());
   }
 
   static clearBang(): void {

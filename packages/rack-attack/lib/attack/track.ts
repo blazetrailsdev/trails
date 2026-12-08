@@ -9,7 +9,10 @@ export class Track {
     options.type = "track";
 
     this.filter =
-      options.limit != null && options.period != null
+      options.limit != null &&
+      (options.limit as unknown) !== false &&
+      options.period != null &&
+      (options.period as unknown) !== false
         ? new Throttle(name, options as ThrottleOptions, block)
         : new Check(name, options, block);
   }

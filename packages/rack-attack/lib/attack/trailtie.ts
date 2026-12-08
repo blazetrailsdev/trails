@@ -1,7 +1,6 @@
-import { Attack } from "../attack.js";
-import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
+import { Trailtie as BaseTrailtie, type Application } from "@blazetrails/trailties";
 
-import type { Application } from "@blazetrails/trailties";
+import { Attack } from "../attack.js";
 
 export class Trailtie extends BaseTrailtie {
   static {

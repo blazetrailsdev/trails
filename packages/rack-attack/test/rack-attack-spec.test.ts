@@ -81,13 +81,13 @@ describe("Rack::Attack", () => {
 
     describe("#blocklisted_responder", () => {
       it("should exist", () => {
-        expect(Attack).toRespondTo("blocklistedResponder");
+        expect(Attack.blocklistedResponder).toRespondTo("call");
       });
     });
 
     describe("#throttled_responder", () => {
       it("should exist", () => {
-        expect(Attack).toRespondTo("throttledResponder");
+        expect(Attack.throttledResponder).toRespondTo("call");
       });
     });
   });

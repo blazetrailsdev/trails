@@ -48,9 +48,11 @@ export class RedisProxy extends BaseProxy {
       const redis = this.pipeline();
       redis.incrby(key, amount);
       if (options.expiresIn != null) redis.expire(key, options.expiresIn);
-      const [error, count] = (await redis.exec())![0];
-      if (error != null) throw error;
-      return count as number;
+      const results = (await redis.exec())!;
+      for (const [error] of results) {
+        if (error != null) throw error;
+      }
+      return results[0][1] as number;
     });
   }
 
