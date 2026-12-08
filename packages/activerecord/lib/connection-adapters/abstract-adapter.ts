@@ -1080,7 +1080,7 @@ export class AbstractAdapter implements Quoting {
         );
       }
 
-      this.runCallbacks("checkin", () => {
+      this._runCheckinCallbacks(() => {
         this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
         this._owner = null;
       });
@@ -1493,11 +1493,12 @@ export class AbstractAdapter implements Quoting {
     return this;
   }
 
-  cleanBang(): this {
-    this.runCallbacks("checkout", () => {
+  cleanBang(): this | Promise<this> {
+    const ran = this._runCheckoutCallbacks(() => {
       this._rawConnectionDirty = false;
       this._verified = false;
     });
+    if (ran instanceof Promise) return ran.then(() => this);
     return this;
   }
 
