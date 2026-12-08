@@ -29,6 +29,6 @@ export class ReviewsController extends ApplicationController {
   }
 
   private async _setBook(): Promise<void> {
-    this.book = await Book.find(this.params.expect("book_id"));
+    this.book = await Book.includes("author", "genre").find(this.params.expect("book_id"));
   }
 }
