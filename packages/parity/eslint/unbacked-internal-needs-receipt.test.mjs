@@ -33,7 +33,6 @@ const FIXTURE = {
       LoaderRecords: ["loadRecords", "loaderQuery"],
     },
   },
-  // A bump removed Rails' private `lookup_cast_type`; its pair is ledgered.
   ledgered: { "packages/activerecord/lib/base.ts": ["lookupCastType"] },
 };
 setManifestForTests(FIXTURE);
@@ -55,7 +54,6 @@ const tester = new RuleTester({
 
 tester.run("unbacked-internal-needs-receipt", rule, {
   valid: [
-    // A ledgered pair's tag is re-read by the burn-down, not reported before it.
     {
       filename: baseFile,
       code: `/** @internal */\nexport function lookupCastType() {}\n`,

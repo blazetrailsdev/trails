@@ -1131,8 +1131,6 @@ export function main(
       file.testCases = file.testCases.map((tc) =>
         applyAssertionReceipts(pkg, file.file, tc, ASSERTION_RECEIPTS, consumedReceipts),
       );
-      // A ledgered test's receipts name assertions of the Rails body the bump
-      // replaced; they are re-read with the test, not reported stale before it.
       for (const tc of file.testCases) {
         if (!ledgerKeys.has(testLedgerKey(pkg, file.file, tc.path))) continue;
         const key = assertionReceiptKey(pkg, file.file, tc);

@@ -74,7 +74,6 @@ const tester = new RuleTester({
 
 tester.run("rails-private-jsdoc", rule, {
   valid: [
-    // `tagString` turned private at a bump whose pair is still ledgered.
     {
       filename: path.join(REPO_ROOT, "packages/activerecord/lib/inheritance.ts"),
       code: `export function tagString() {}\n`,
