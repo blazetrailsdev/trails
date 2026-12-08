@@ -50,6 +50,7 @@ import {
   table,
   testDelta,
   testSeed,
+  skeletonThrowRows,
   type GateRow,
   type ApiConstants,
   type HashRecord,
@@ -488,13 +489,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     ]);
     if (cand === null) continue;
     const gated = (rows: GateRow[]) =>
-      f === "call-skeletons.json"
-        ? rows.filter((r) => {
-            if (!Array.isArray(r.ruby) || !Array.isArray(r.ts)) return false;
-            const arms = compareArms(r as unknown as Parameters<typeof compareArms>[0]);
-            return arms !== undefined && "missing" in arms && arms.missing.includes("throw");
-          })
-        : rows;
+      f === "call-skeletons.json" ? skeletonThrowRows(rows, compareArms) : rows;
     const fresh = newRows(gated(gateRows(base)), gated(gateRows(cand))).filter((r) =>
       packages.includes(r.package),
     );
