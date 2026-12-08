@@ -1,14 +1,12 @@
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { XmlAttribute } from "libxml2-wasm";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
-export interface Attr {
+export interface Attr extends Included<typeof Enumerable> {
   eachAttr(blk: (attr: Attr) => void): null;
   each(blk: (attr: Attr) => void): null;
-  map<R>(block: (attr: Attr) => R): R[];
-  [Symbol.iterator](): IterableIterator<Attr>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
@@ -37,9 +35,7 @@ export class Attr {
 
   get next(): Attr | null {
     const xattrs = this._xattr.parent?.attrs ?? [];
-    const index = xattrs.findIndex(
-      (xattr) => xattr.name === this._xattr.name && xattr.namespaceUri === this._xattr.namespaceUri,
-    );
+    const index = xattrs.findIndex((xattr) => xattr.isSameNode(this._xattr));
     const xnext = index === -1 ? undefined : xattrs[index + 1];
     return xnext === undefined ? null : new Attr(xnext);
   }
