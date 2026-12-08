@@ -128,8 +128,7 @@ describe("JWT::JWA::Ecdsa", () => {
     });
 
     describe("when the signing key uses an unsupported curve", () => {
-      // BLOCKED: ruby-compat-ec-binary-curve-sect571r1
-      it.skip("raises a JWT::EncodeError", () => {
+      it("raises a JWT::EncodeError", () => {
         const invalidKey = OpenSSL.PKey.EC.generate("sect571r1");
         expect(() => instance.sign({ data, signingKey: invalidKey })).toThrow(
           new EncodeError("The ECDSA curve 'sect571r1' is not supported"),

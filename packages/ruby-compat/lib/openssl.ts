@@ -1,5 +1,6 @@
 import { getCrypto, type CipherAdapter, type DecipherAdapter } from "./crypto-adapter.js";
 import { getFs, type Bytes } from "./fs-adapter.js";
+import { env } from "./process-adapter.js";
 import { DigestClass, DigestInstance } from "./digest.js";
 import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
@@ -2061,9 +2062,241 @@ function _stringValueCStr(value: unknown): void {
 }
 
 /**
- * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`): the
- * `[section]` / `name = value` lines NCONF reads. Quoting, escapes, `$var`
- * expansion and `section::name` keys raise `NotImplementedError`.
+ * NCONF's parse state (OpenSSL `crypto/conf/conf_def.c`, `def_load_bio`), the
+ * loader `parse_config` hands the String to
+ * (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+interface _ConfState {
+  flagDollarid: boolean;
+  flagAbspath: boolean;
+  includedir: string | null;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isWs = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\r";
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isAlnum = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9_]/.test(c);
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isAlnumPunct = (c: string | undefined): boolean =>
+  c !== undefined && /[A-Za-z0-9_.;!%\-,/@+*?&^~|]/.test(c);
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _isQuote = (c: string | undefined): boolean => c === '"' || c === "'" || c === "`";
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _scanEsc(s: string, p: number): number {
+  return p + 1 >= s.length ? p + 1 : p + 2;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _scanQuote(s: string, p: number): number {
+  const q = s[p];
+  p++;
+  while (p < s.length && s[p] !== q) {
+    if (s[p] === "\\") {
+      p++;
+      if (p >= s.length) return p;
+    }
+    p++;
+  }
+  if (s[p] === q) p++;
+  return p;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _clearComments(s: string): string {
+  let p = 0;
+  while (_isWs(s[p])) p++;
+  while (p < s.length) {
+    if (s[p] === "#") return s.slice(0, p);
+    if (_isQuote(s[p])) p = _scanQuote(s, p);
+    else if (s[p] === "\\") p = _scanEsc(s, p);
+    else p++;
+  }
+  return s;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _eatWs(s: string, p: number): number {
+  while (_isWs(s[p])) p++;
+  return p;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _eatAlphaNumeric(conf: _ConfState, s: string, p: number): number {
+  for (;;) {
+    if (s[p] === "\\") {
+      p = _scanEsc(s, p);
+      continue;
+    }
+    if (!(_isAlnumPunct(s[p]) || (conf.flagDollarid && s[p] === "$"))) return p;
+    p++;
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _trimWs(s: string): string {
+  let p = s.length - 1;
+  while (p >= 0 && _isWs(s[p])) p--;
+  return s.slice(0, p + 1);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _parsebool(pval: string, n: number): boolean {
+  if (pval === "on" || pval === "true") return true;
+  if (pval === "off" || pval === "false") return false;
+  throw new ConfigError(`error in line ${n}: invalid pragma (line ${n})`);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _confGetString(config: Config, section: string | null, name: string): string | null {
+  if (section !== null) {
+    const values = config._sections.get(section);
+    if (values && Object.hasOwn(values, name)) return values[name];
+    if (section === "ENV") {
+      const p = env[name];
+      if (p !== undefined) return p;
+    }
+  }
+  const defaults = config._sections.get("default");
+  return defaults && Object.hasOwn(defaults, name) ? defaults[name] : null;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _strCopy(
+  config: Config,
+  conf: _ConfState,
+  section: string | null,
+  from: string,
+  n: number,
+): string {
+  let buf = "";
+  let i = 0;
+  while (i < from.length) {
+    const c = from[i];
+    if (_isQuote(c)) {
+      i++;
+      while (i < from.length && from[i] !== c) {
+        if (from[i] === "\\") {
+          i++;
+          if (i >= from.length) break;
+        }
+        buf += from[i++];
+      }
+      if (from[i] === c) i++;
+    } else if (c === "\\") {
+      i++;
+      if (i >= from.length) break;
+      const v = from[i++];
+      buf += v === "r" ? "\r" : v === "n" ? "\n" : v === "b" ? "\b" : v === "t" ? "\t" : v;
+    } else if (c === "$" && (!conf.flagDollarid || from[i + 1] === "{" || from[i + 1] === "(")) {
+      let s = i + 1;
+      const q = from[s] === "{" ? "}" : from[s] === "(" ? ")" : null;
+      if (q !== null) s++;
+      let cp = section;
+      let np = s;
+      let e = s;
+      while (_isAlnum(from[e]) || (conf.flagDollarid && from[e] === "$")) e++;
+      if (from[e] === ":" && from[e + 1] === ":") {
+        cp = from.slice(np, e);
+        e += 2;
+        np = e;
+        while (_isAlnum(from[e]) || (conf.flagDollarid && from[e] === "$")) e++;
+      }
+      const name = from.slice(np, e);
+      if (q !== null) {
+        if (from[e] !== q) throw new ConfigError(`error in line ${n}: no close brace (line ${n})`);
+        e++;
+      }
+      const p = _confGetString(config, cp, name);
+      if (p === null)
+        throw new ConfigError(`error in line ${n}: variable has no value (line ${n})`);
+      if (buf.length + p.length + 1 > 65536)
+        throw new ConfigError(`error in line ${n}: variable expansion too long (line ${n})`);
+      buf += p;
+      i = e;
+    } else {
+      buf += from[i++];
+    }
+  }
+  return buf;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function _processInclude(
+  include: string,
+  inDir: boolean,
+): Promise<{ text: string } | { next: string[] } | null> {
+  const fs = getFs();
+  let st;
+  try {
+    st = await fs.stat!(include);
+  } catch {
+    return null;
+  }
+  if (!st.isDirectory()) {
+    try {
+      return { text: await fs.readFile(include, "utf-8") };
+    } catch {
+      return null;
+    }
+  }
+  if (inDir) return null;
+  try {
+    const names = await fs.readdir!(include);
+    return { next: names.filter((n) => /\.(cnf|conf)$/i.test(n)).map((n) => `${include}/${n}`) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `OpenSSL::Config` (`vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:430`), read
+ * by NCONF's `def_load_bio`.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -2075,34 +2308,138 @@ export class Config {
   readonly _sections = new Map<string, Record<string, string>>();
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:82-91` */
-  static parse(str: string): Config {
+  static async parse(str: string): Promise<Config> {
     const config = new Config();
+    const conf: _ConfState = { flagDollarid: false, flagAbspath: false, includedir: null };
     let section = "default";
     config._sections.set(section, Object.create(null) as Record<string, string>);
-    str.split("\n").forEach((raw, i) => {
-      const n = i + 1;
-      if (raw.trimEnd().endsWith("\\"))
-        throw new NotImplementedError(`unsupported config syntax: ${raw}`);
-      const line = raw.replace(/#.*/, "").trim();
-      if (line === "") return;
-      if (/["'`\\$]/.test(line) || /^\.(include|pragma)\b/.test(line))
-        throw new NotImplementedError(`unsupported config syntax: ${raw}`);
-      if (line.startsWith("[")) {
-        const close = line.indexOf("]");
-        if (close < 0)
-          throw new ConfigError(`error in line ${n}: missing close square bracket (line ${n})`);
-        section = line.slice(1, close).trim();
+    const split = (text: string): string[] => {
+      const lines = text.split("\n");
+      if (lines.at(-1) === "") lines.pop();
+      return lines;
+    };
+    const biosk: { lines: string[]; path: string | null; inDir: boolean; next?: string[] }[] = [
+      { lines: split(str), path: null, inDir: false },
+    ];
+    let eline = 0;
+    let buf = "";
+    let again = false;
+    for (;;) {
+      const bio = biosk.at(-1);
+      if (bio === undefined) break;
+      let line: string;
+      if (bio.lines.length === 0) {
+        if (!again) {
+          const dir =
+            bio.next !== undefined
+              ? bio
+              : bio.inDir
+                ? [...biosk].reverse().find((b) => b.next !== undefined)
+                : undefined;
+          if (bio !== dir) biosk.pop();
+          let opened = false;
+          while (!opened && dir?.next !== undefined && dir.next.length > 0) {
+            const path = dir.next.shift()!;
+            const file = await _processInclude(path, true);
+            opened = file !== null && "text" in file;
+            if (opened)
+              biosk.push({ lines: split((file as { text: string }).text), path, inDir: true });
+          }
+          if (!opened && dir !== undefined) {
+            dir.next = undefined;
+            if (bio === dir) biosk.pop();
+          }
+          continue;
+        }
+        line = "";
+      } else {
+        line = bio.lines.shift()!.replace(/[\r\n]+$/, "");
+      }
+      eline++;
+      const n = line.length;
+      if (n > 0 && line[n - 1] === "\\" && (n <= 1 || line[n - 2] !== "\\")) {
+        buf += line.slice(0, -1);
+        again = true;
+        continue;
+      }
+      again = false;
+      buf += line;
+      const raw = _clearComments(buf);
+      buf = "";
+      const s = _eatWs(raw, 0);
+      if (s >= raw.length) continue;
+      if (raw[s] === "[") {
+        const start = _eatWs(raw, s + 1);
+        let ss = start;
+        let end: number;
+        for (;;) {
+          end = _eatAlphaNumeric(conf, raw, ss);
+          const p = _eatWs(raw, end);
+          if (raw[p] === "]") break;
+          if (p < raw.length && ss !== p) {
+            ss = p;
+            continue;
+          }
+          throw new ConfigError(
+            `error in line ${eline}: missing close square bracket (line ${eline})`,
+          );
+        }
+        section = _strCopy(config, conf, null, raw.slice(start, end), eline);
         if (!config._sections.has(section))
           config._sections.set(section, Object.create(null) as Record<string, string>);
-        return;
+        continue;
       }
-      const name = /^[A-Za-z0-9_.;!%\-,/@+*?&^~|]+/.exec(line)?.[0] ?? "";
-      const rest = line.slice(name.length).trimStart();
-      if (rest.startsWith("::")) throw new NotImplementedError(`unsupported config syntax: ${raw}`);
-      if (!rest.startsWith("="))
-        throw new ConfigError(`error in line ${n}: missing equal sign (HERE-->${rest}line ${n})`);
-      config._sections.get(section)![name] = rest.slice(1).trim();
-    });
+      let pstart = s;
+      let end = _eatAlphaNumeric(conf, raw, s);
+      let psection = section;
+      if (raw[end] === ":" && raw[end + 1] === ":") {
+        psection = raw.slice(s, end);
+        pstart = end + 2;
+        end = _eatAlphaNumeric(conf, raw, pstart);
+      }
+      const pname = raw.slice(pstart, end);
+      let p = _eatWs(raw, end);
+      if (raw.startsWith(".pragma", pstart) && (p !== pstart + 7 || raw[p] === "=")) {
+        if (raw[p] === "=") p++;
+        const pragma = _trimWs(raw.slice(_eatWs(raw, p)));
+        const pval = pragma.indexOf(":");
+        if (pval <= 0 || pval === pragma.length - 1)
+          throw new ConfigError(`error in line ${eline}: invalid pragma (line ${eline})`);
+        const key = _trimWs(pragma.slice(0, pval));
+        const value = pragma.slice(_eatWs(pragma, pval + 1));
+        if (key === "dollarid") conf.flagDollarid = _parsebool(value, eline);
+        else if (key === "abspath") conf.flagAbspath = _parsebool(value, eline);
+        else if (key === "includedir") conf.includedir = value;
+        continue;
+      }
+      if (raw.startsWith(".include", pstart) && (p !== pstart + 8 || raw[p] === "=")) {
+        if (raw[p] === "=") p = _eatWs(raw, p + 1);
+        const include = _strCopy(config, conf, psection, _trimWs(raw.slice(p)), eline);
+        const includeDir = env.OPENSSL_CONF_INCLUDE ?? conf.includedir;
+        const includePath =
+          includeDir != null && !include.startsWith("/") ? `${includeDir}/${include}` : include;
+        if (conf.flagAbspath && !includePath.startsWith("/"))
+          throw new ConfigError(`error in line ${eline}: relative path (line ${eline})`);
+        if (biosk.some((b) => b.path === includePath)) continue;
+        const file = await _processInclude(
+          includePath,
+          biosk.some((b) => b.next !== undefined),
+        );
+        if (file !== null && "text" in file)
+          biosk.push({ lines: split(file.text), path: includePath, inDir: bio.inDir });
+        else if (file !== null) biosk.push({ lines: [], path: null, inDir: true, next: file.next });
+        continue;
+      }
+      if (raw[p] !== "=")
+        throw new ConfigError(
+          `error in line ${eline}: missing equal sign (HERE-->${raw.slice(p)}line ${eline})`,
+        );
+      const start = _eatWs(raw, p + 1);
+      const value = _strCopy(config, conf, psection, _trimWs(raw.slice(start)), eline);
+      if (!config._sections.has(psection))
+        config._sections.set(psection, Object.create(null) as Record<string, string>);
+      config._sections.get(psection)![pname] = value;
+    }
     return config;
   }
 
@@ -2110,11 +2447,7 @@ export class Config {
   getValue(section: string, key: string): string | null {
     _stringValueCStr(section);
     _stringValueCStr(key);
-    if (section === "ENV") throw new NotImplementedError("Config#getValue for the ENV section");
-    const values = this._sections.get(section === "" ? "default" : section);
-    if (values && Object.hasOwn(values, key)) return values[key];
-    const defaults = this._sections.get("default");
-    return defaults && Object.hasOwn(defaults, key) ? defaults[key] : null;
+    return _confGetString(this, section === "" ? "default" : section, key);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_config.c:224-244` */

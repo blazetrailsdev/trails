@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { JWT, MalformedTokenError, VerificationError, X5cKeyFinder } from "../lib/jwt.js";
 
 type RSA = InstanceType<typeof OpenSSL.PKey.RSA>;
@@ -90,6 +90,10 @@ describe("JWT::X5cKeyFinder", () => {
   const leafDn = OpenSSL.X509.Name.parse("/DC=org/DC=fake/CN=Fake");
   const leafSerial = 2;
   const leafCdp = "    [crlDistPts]\n    URI.1 = http://www.example.com/crl\n";
+  let leafConfig: InstanceType<typeof OpenSSL.Config>;
+  beforeAll(async () => {
+    leafConfig = await OpenSSL.Config.parse(leafCdp);
+  });
 
   const leafCertificate = ({
     leafNotAfter = new Date(Date.now() + HOUR),
@@ -100,7 +104,7 @@ describe("JWT::X5cKeyFinder", () => {
       notAfter: leafNotAfter,
     });
     const ef = new OpenSSL.X509.ExtensionFactory();
-    ef.config = OpenSSL.Config.parse(leafCdp);
+    ef.config = leafConfig;
     ef.subjectCertificate = cert;
     cert.addExtension(ef.createExtension("crlDistributionPoints", "@crlDistPts"));
     cert.sign(leafSigningKey, "sha256");
