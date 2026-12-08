@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { Time } from "@blazetrails/date";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { include } from "@blazetrails/ruby-compat/include";
 import { HttpCacheResponder as HttpCacheResponderModule, Responder } from "../../lib/index.js";
 import { Address, ApplicationController, Routes } from "../test-helper.js";
 
-const utc = (year: number, month = 1) => new Date(Date.UTC(year, month - 1, 1));
+const utc = (year: number, month = 1) => Time.utc(year, month);
 
 class HttpCacheResponder extends Responder {
   static {
@@ -71,22 +72,22 @@ describe("HttpCacheResponderTest", () => {
 
   it("last modified at is set with single resource on get", async () => {
     await tc.get("single");
-    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).toUTCString());
+    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).httpdate());
     expect(tc.response.body).toBe("<xml />");
     expect(tc.response.status).toBe(200);
   });
 
   it("returns not modified if return is cache is still valid", async () => {
-    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).toUTCString();
+    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).httpdate();
     await tc.get("single");
     expect(tc.response.status).toBe(304);
     expect(" ").toContain(tc.response.body);
   });
 
   it("refreshes last modified if cache is expired", async () => {
-    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2008, 6).toUTCString();
+    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2008, 6).httpdate();
     await tc.get("single");
-    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).toUTCString());
+    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).httpdate());
     expect(tc.response.body).toBe("<xml />");
     expect(tc.response.status).toBe(200);
   });
@@ -98,7 +99,7 @@ describe("HttpCacheResponderTest", () => {
   });
 
   it("does not use cache unless get requests", async () => {
-    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).toUTCString();
+    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).httpdate();
     await tc.post("single");
     expect(tc.response.status).toBe(201);
   });
@@ -110,7 +111,7 @@ describe("HttpCacheResponderTest", () => {
   });
 
   it("does not use cache if http cache is false", async () => {
-    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).toUTCString();
+    tc.request.env["HTTP_IF_MODIFIED_SINCE"] = utc(2009, 6).httpdate();
     await tc.get("single", { params: { http_cache: false } });
     expect(tc.response.status).toBe(200);
   });
@@ -123,7 +124,7 @@ describe("HttpCacheResponderTest", () => {
 
   it("works for nested resources", async () => {
     await tc.get("nested");
-    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).toUTCString());
+    expect(tc.response.headers.get("Last-Modified")).toBe(utc(2009).httpdate());
     expect(tc.response.body).toMatch(/xml/);
     expect(tc.response.status).toBe(200);
   });

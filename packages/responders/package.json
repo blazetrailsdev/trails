@@ -41,7 +41,8 @@
     "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/activemodel": "workspace:*"
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/date": "workspace:*"
   },
   "engines": {
     "node": ">=26"

@@ -10,7 +10,6 @@ import { ApplicationController, Routes } from "../test-helper.js";
 extend(ActionController.Base, ControllerMethod);
 
 type Host = { resource: string[] };
-type Responders = { responders(...responders: (string | object)[]): void };
 
 const FooResponder = {
   toHtml(this: Host): unknown {
@@ -27,6 +26,8 @@ const BarResponder = {
   },
 };
 
+constSet(TopLevel, "BarResponder", BarResponder);
+
 const PeopleResponder = {
   toHtml(this: Host): unknown {
     this.resource.push("baz");
@@ -37,7 +38,7 @@ constSet(TopLevel, "PeopleResponder", PeopleResponder);
 
 class PeopleController extends ApplicationController {
   static {
-    (this as unknown as Responders).responders("foo", BarResponder);
+    this.responders("foo", BarResponder);
   }
 
   array: string[] | undefined;
@@ -55,7 +56,7 @@ class PeopleController extends ApplicationController {
 
 class SpecialPeopleController extends PeopleController {
   static {
-    (this as unknown as Responders).responders("people");
+    this.responders("people");
   }
 }
 

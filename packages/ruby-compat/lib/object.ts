@@ -758,7 +758,9 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
     if (typeof obj === "object" || typeof obj === "function") {
       for (let o = obj; o; o = Object.getPrototypeOf(o) as object | null) {
         if (!Object.hasOwn(o, mid)) continue;
-        return !UNDEF_METHOD_NAMES.get(o)?.has(mid);
+        return !(
+          (o as Record<string, unknown>)[mid] === undefined && UNDEF_METHOD_NAMES.get(o)?.has(mid)
+        );
       }
     }
     return true;

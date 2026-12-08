@@ -2171,5 +2171,10 @@ describe("to_yaml and undef_method", () => {
     expect(rbObjRespondTo(new Redefined(), "toYaml")).toBe(true);
     expect(rbModMethodDefined(Plain, "toYaml", false)).toBe(false);
     expect(rbModMethodDefined(Redefined, "toYaml", false)).toBe(true);
+    Object.defineProperty(Undefined.prototype, "toYaml", {
+      value: () => "restored",
+      configurable: true,
+    });
+    expect(rbObjRespondTo(new Undefined(), "toYaml")).toBe(true);
   });
 });

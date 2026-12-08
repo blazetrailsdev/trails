@@ -166,8 +166,9 @@ Renderers.add("js", function (js, options) {
 
 Renderers.add("xml", function (xml, options) {
   if (this.mediaType == null) this.contentType = Mime.get("xml")!.toString();
-  if (Array.isArray(xml)) return ARRAY_METHOD_TABLE.toXml(xml, options as never);
-  return rbObjRespondTo(xml, "toXml")
-    ? (xml as { toXml(options: Record<string, unknown>): unknown }).toXml(options)
-    : xml;
+  if (!rbObjRespondTo(xml, "toXml")) return xml;
+  const toXml = (xml as { toXml?: unknown }).toXml;
+  return typeof toXml === "function"
+    ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
+    : ARRAY_METHOD_TABLE.toXml(xml as unknown[], options as never);
 });

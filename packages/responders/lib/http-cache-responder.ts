@@ -1,9 +1,9 @@
 import { ActionController } from "@blazetrails/actionpack";
+import { tryCall } from "@blazetrails/activesupport";
+import { max } from "@blazetrails/ruby-compat/comparable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Responders } from "./namespaces.js";
-
-type Timestamp = { utc?(): Timestamp; valueOf(): number };
 
 interface HttpCacheResponderHost {
   _httpCache: unknown;
@@ -27,23 +27,15 @@ export const HttpCacheResponder = {
 
   /** @internal */
   async doHttpCacheBang(this: HttpCacheResponderHost): Promise<unknown> {
-    const timestamp = this.resources
-      .map((resource) => {
-        if (rbObjRespondTo(resource, "updatedAt")) {
-          const updatedAt = (resource as { updatedAt: Timestamp | null }).updatedAt;
-          return updatedAt == null
-            ? null
-            : rbObjRespondTo(updatedAt, "utc")
-              ? updatedAt.utc!()
-              : updatedAt;
-        }
-        return null;
-      })
-      .filter((x) => x != null)
-      .reduce<Timestamp | null>(
-        (max, t) => (max == null || t.valueOf() > max.valueOf() ? t : max),
-        null,
-      );
+    const timestamp = max(
+      this.resources
+        .map((resource) =>
+          rbObjRespondTo(resource, "updatedAt")
+            ? (tryCall((resource as { updatedAt: object | null }).updatedAt, "utc") ?? null)
+            : null,
+        )
+        .filter((x) => x != null),
+    );
 
     if (timestamp != null) this.controller.response.lastModified ||= timestamp;
 
@@ -54,17 +46,11 @@ export const HttpCacheResponder = {
 
   /** @internal */
   isDoHttpCache(this: HttpCacheResponderHost): boolean {
-    const persisted = this.isPersisted();
+    if (!this.isGet() || this._httpCache === false) return false;
     const performCaching = (ActionController.Base as { performCaching?: unknown }).performCaching;
-    return (
-      this.isGet() &&
-      this._httpCache !== false &&
-      performCaching != null &&
-      performCaching !== false &&
-      persisted != null &&
-      persisted !== false &&
-      rbObjRespondTo(this.resource, "updatedAt")
-    );
+    if (performCaching == null || performCaching === false) return false;
+    const persisted = this.isPersisted();
+    return persisted != null && persisted !== false && rbObjRespondTo(this.resource, "updatedAt");
   },
 
   /** @internal */

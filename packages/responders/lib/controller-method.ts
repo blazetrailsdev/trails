@@ -1,6 +1,7 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { camelize, onLoad } from "@blazetrails/activesupport";
-import { extend, include } from "@blazetrails/ruby-compat/include";
+import { extend, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbCModule } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Responders } from "./namespaces.js";
@@ -15,10 +16,7 @@ export const ControllerMethod = {
   responders(this: ControllerMethodHost, ...responders: (string | object)[]): void {
     this.responder = responders.reduce<Responder>(
       (klass, responder) => {
-        if (
-          (typeof responder !== "object" || responder === null) &&
-          typeof responder !== "function"
-        ) {
+        if (!rbObjIsKindOf(responder, rbCModule)) {
           if (typeof responder === "string") {
             responder = constGet(Responders, `${camelize(responder)}Responder`) as object;
           } else {
@@ -26,7 +24,7 @@ export const ControllerMethod = {
           }
         }
 
-        include(klass, responder);
+        include(klass, responder as object);
 
         return klass;
       },
@@ -36,6 +34,14 @@ export const ControllerMethod = {
 };
 
 Responders.ControllerMethod = ControllerMethod;
+
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    namespace Base {
+      function responders(...responders: (string | object)[]): void;
+    }
+  }
+}
 
 onLoad("action_controller_base", function () {
   extend(ActionController.Base, ControllerMethod);

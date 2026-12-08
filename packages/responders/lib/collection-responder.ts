@@ -1,4 +1,4 @@
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Responders } from "./namespaces.js";
 
 interface CollectionResponderHost {
@@ -12,7 +12,7 @@ export const CollectionResponder = {
     const location = this.options.location;
     if (location != null && location !== false) return location;
 
-    const klass = (this.resources.at(-1) as object).constructor;
+    const klass = rbObjClass(this.resources.at(-1) ?? null);
     if (rbObjRespondTo(klass, "modelName")) {
       return [
         ...this.resources.slice(0, -1),
