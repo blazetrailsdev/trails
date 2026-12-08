@@ -48,7 +48,7 @@ describe("MigrationGeneratorTest", () => {
     await t.runGenerator([migration]);
     await t.assertMigration(
       `db/migrate/${migration}.ts`,
-      /class ChangeTitleBodyFromPosts extends Migration\.get\(8\.0\)/,
+      /class ChangeTitleBodyFromPosts extends Migration\.get\(8\.1\)/,
     );
   });
 
@@ -67,7 +67,7 @@ describe("MigrationGeneratorTest", () => {
     await t.runGenerator([migration]);
     await t.assertMigration(
       "db/migrate/change_title_body_from_posts.ts",
-      new RegExp(`class ${migration} extends Migration\\.get\\(8\\.0\\)`),
+      new RegExp(`class ${migration} extends Migration\\.get\\(8\\.1\\)`),
     );
   });
 
