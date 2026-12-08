@@ -23,8 +23,6 @@ export default defineConfig({
   base: `${siteBase}/docs/`,
   outDir: "../build/docs",
   cleanUrls: true,
-  // Without this every page inlines the whole page-hash map (381 KB at 5,300
-  // pages), which put the site at 2.2 GB against GitHub Pages' 1 GB limit.
   metaChunk: true,
   head: [
     ["link", { rel: "icon", href: `${siteBase}/favicon.png`, type: "image/png" }],
