@@ -484,7 +484,8 @@ function renderSingularAssoc(
   const memberName = renderDeclaredMemberName(call.name);
   const read =
     !polymorphic && isRequiredForeignKey(info, call, schema) ? target : `${target} | null`;
-  const readerType = `${read} | Promise<${read}>`;
+  const hint = `.includes('${call.name}') in the controller, typed Preloaded<${info.name}, '${call.name}'>`;
+  const readerType = `${read} | ${AR_IMPORT}.AssociationNotLoaded<${read}, "${hint}">`;
   return [
     {
       ...line(`declare ${memberName}: ${readerType};`, call.name, false),
