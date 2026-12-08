@@ -147,8 +147,9 @@ export interface MethodInfo {
   shape?: NameShape;
   /**
    * TS side only (RFC 0208): a `declare`d instance field of an `ActiveRecord::Base`
-   * descendant, typing a generated attribute reader. Its name is its column's,
-   * data rather than a declaration name, so it never labels `snake`.
+   * descendant, typing a generated attribute reader or attribute method
+   * (`content_typePreviouslyChanged`). Its name is its column's, data rather
+   * than a declaration name, so it never labels `snake`.
    */
   attributeReader?: boolean;
   /** TS side only (RFC 0218): the declaration carries `@perf`. Exempts nothing;

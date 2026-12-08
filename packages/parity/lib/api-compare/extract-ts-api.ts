@@ -5817,7 +5817,7 @@ function extendsRecordBase(
     if (
       decl !== undefined &&
       type.getSymbol()?.name === "Base" &&
-      decl.getSourceFile().fileName.endsWith("activerecord/lib/base.ts")
+      /activerecord\/(lib|dist)\/base\.(d\.)?ts$/.test(decl.getSourceFile().fileName)
     ) {
       return true;
     }
@@ -5825,6 +5825,22 @@ function extendsRecordBase(
   };
   const type = checker.getTypeAtLocation(node);
   return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
+}
+
+/**
+ * A class module (`static readonly [classModule] = true`): its `declare`d
+ * instance fields type the members its includer answers, a record concern's
+ * column readers among them.
+ */
+function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
+  return node.members.some(
+    (m) =>
+      ts.isPropertyDeclaration(m) &&
+      ts.isComputedPropertyName(m.name) &&
+      ts.isIdentifier(m.name.expression) &&
+      m.name.expression.text === "classModule" &&
+      m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) === true,
+  );
 }
 
 export function extractClass(
@@ -6094,7 +6110,7 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
-        ...(declared && !isStatic && !aliasParams && extendsRecordBase(node, checker)
+        ...(declared && !isStatic && (extendsRecordBase(node, checker) || isClassModule(node))
           ? { attributeReader: true }
           : {}),
       };

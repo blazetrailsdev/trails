@@ -49,7 +49,10 @@ export class Result {
   readonly #error: DatabaseErrorFields | null;
   /** @internal */
   private _cleared = false;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _connection: object | null = null;
   /** @internal */
   private readonly _status: number | null;
