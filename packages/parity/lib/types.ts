@@ -146,9 +146,11 @@ export interface MethodInfo {
   /** TS side only (RFC 0208): stamped by naming-shape.ts#labelNamingShapes. */
   shape?: NameShape;
   /**
-   * TS side only (RFC 0208): a `declare`d instance field of an `ActiveRecord::Base`
-   * descendant, typing a generated attribute reader. Its name is its column's,
-   * data rather than a declaration name, so it never labels `snake`.
+   * TS side only (RFC 0208): a `declare`d instance field typing a generated
+   * attribute reader or attribute method (`content_typePreviouslyChanged`) of
+   * an `ActiveRecord::Base` descendant, or a non-callable `declare` on a class
+   * module typing its host record's column. Its name is its column's, data
+   * rather than a declaration name, so it never labels `snake`.
    */
   attributeReader?: boolean;
   /** TS side only (RFC 0218): the declaration carries `@perf`. Exempts nothing;
