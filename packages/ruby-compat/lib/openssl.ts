@@ -2332,6 +2332,7 @@ export class Config {
         if (!again) {
           const dir = bio.inDir ? biosk.findLast((b) => b.next !== undefined) : undefined;
           const path = (bio.next ?? dir?.next)?.shift();
+          if (path === undefined && dir !== undefined) dir.next = undefined;
           if (bio.next === undefined && path !== undefined) biosk.pop();
           if (path === undefined) {
             biosk.pop();
@@ -2412,7 +2413,10 @@ export class Config {
         if (conf.flagAbspath && !includePath.startsWith("/"))
           throw new ConfigError(`error in line ${eline}: relative path (line ${eline})`);
         if (biosk.some((b) => b.path === includePath)) continue;
-        const file = await _processInclude(includePath, bio.inDir);
+        const file = await _processInclude(
+          includePath,
+          biosk.some((b) => b.next !== undefined),
+        );
         if (file !== null && "text" in file)
           biosk.push({ lines: split(file.text), path: includePath, inDir: bio.inDir });
         else if (file !== null) biosk.push({ lines: [], path: null, inDir: true, next: file.next });

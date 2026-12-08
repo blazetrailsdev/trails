@@ -80,4 +80,18 @@ describe("OpenSSL::Config.parse .include", () => {
       });
     });
   });
+
+  it("allows a directory include once the directory has no files left", async () => {
+    await inTmpdir(async () => {
+      Dir.mkdir("d");
+      Dir.mkdir("d2");
+      await File.writeAsync("d/z.conf", ".include f.cnf\n.include d2\n");
+      await File.writeAsync("f.cnf", "j = 1\n");
+      await File.writeAsync("d2/m.conf", "m = 2\n");
+      expect((await OpenSSL.Config.parse(".include d\n")).get("default")).toEqual({
+        j: "1",
+        m: "2",
+      });
+    });
+  });
 });
