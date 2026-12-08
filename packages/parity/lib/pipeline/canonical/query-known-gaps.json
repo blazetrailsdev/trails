@@ -1,1 +1,74 @@
-{}
+{
+  "ar-108": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-113": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-121": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-133": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-139": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-158": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-38": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-67": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-80": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-81": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-82": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-98": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "ar-99": {
+    "reason": "Rails 8.1 SQLite quotes booleans TRUE / FALSE and Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "arel-02": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "arel-42": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "arel-43": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "arel-44": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  },
+  "arel-45": {
+    "reason": "Rails 8.1 Arel writes a table alias with AS; CONVERGEABLE converge-rails-8-1-flip-skips",
+    "side": "diff"
+  }
+}
