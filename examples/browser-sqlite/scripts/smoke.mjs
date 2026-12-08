@@ -8,6 +8,11 @@ if (!url) {
   await server.listen();
   url = "http://localhost:4189/";
 }
+process.on("uncaughtException", (error) => {
+  if (/reading 'attribution'/.test(error?.message) && /FFSession/.test(error?.stack)) return;
+  console.error(error);
+  process.exit(1);
+});
 const browser = await playwright[process.env.BROWSER ?? "chromium"].launch();
 const page = await browser.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
