@@ -6114,7 +6114,7 @@ export function extractClass(
         !refParams &&
         ((extendsRecordBase(node, checker) &&
           (!callableDeclare ||
-            /^(savedChangeTo|willSaveChangeTo)[A-Z][A-Za-z0-9]*_|_[a-z0-9_]*(Changed|PreviouslyChanged|Was|Change|WillChange|BeforeLastSave|InDatabase|BeforeTypeCast|ForDatabase|CameFromUser|ChangeToBeSaved|PreviousChange)$/.test(
+            /^(savedChangeTo|willSaveChangeTo|restore)[A-Z][A-Za-z0-9]*_|_[a-z0-9_]*(Changed|PreviouslyChanged|Was|Change|WillChange|BeforeLastSave|InDatabase|BeforeTypeCast|ForDatabase|CameFromUser|ChangeToBeSaved|PreviousChange)$/.test(
               memberName,
             ))) ||
           (!callableDeclare && isClassModule(node)))
