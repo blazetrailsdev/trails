@@ -947,19 +947,19 @@ export function readonly<T extends typeof Base>(
   return this.all().readonly(value);
 }
 
-function with_<T extends typeof Base, R>(
+function with_<
+  T extends typeof Base,
+  A extends
+    | Parameters<Relation<InstanceType<T>>["with"]>
+    | [attributes: Record<string, unknown>, block: Block<unknown>],
+>(
   this: T,
-  attributes: Record<string, unknown>,
-  block: ((klass: T) => R) | Block<R>,
-): R;
-function with_<T extends typeof Base>(
-  this: T,
-  ...ctes: Parameters<Relation<InstanceType<T>>["with"]>
-): Relation<InstanceType<T>>;
-function with_<T extends typeof Base>(this: T, ...args: unknown[]): unknown {
-  const block = args.at(-1) as ((klass: T) => unknown) | undefined;
-  if (rbBlockGivenP(block)) return objectWith(this, args[0] as Record<string, unknown>, block);
-  return this.all().with(...(args as Parameters<Relation<InstanceType<T>>["with"]>));
+  ...args: A
+): A extends [Record<string, unknown>, Block<infer R>] ? R : Relation<InstanceType<T>> {
+  type Result = A extends [Record<string, unknown>, Block<infer R>] ? R : Relation<InstanceType<T>>;
+  const [attributes, block] = args as unknown as [Record<string, unknown>, (klass: T) => Result];
+  if (rbBlockGivenP(block)) return objectWith<T, Result>(this, attributes, block);
+  return this.all().with(...(args as Parameters<Relation<InstanceType<T>>["with"]>)) as Result;
 }
 
 export function withRecursive<T extends typeof Base>(
