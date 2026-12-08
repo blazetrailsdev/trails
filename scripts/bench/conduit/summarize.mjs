@@ -65,8 +65,7 @@ console.log(
     rss_anon_bytes: kb("Anonymous"),
     rss_file_bytes:
       kb("Rss") !== null && kb("Anonymous") !== null ? kb("Rss") - kb("Anonymous") : null,
-    heap_growth_per_scavenge_bytes:
-      growth.length > 0 ? Math.round(growth.reduce((a, b) => a + b, 0) / growth.length) : null,
+    heap_growth_per_scavenge_bytes: growth.length > 0 ? Math.round(promoted / growth.length) : null,
     promoted_bytes_per_req: growth.length > 0 && reqs > 0 ? Math.round(promoted / reqs) : null,
     alloc_bytes_per_req: allocBytes !== null && reqs > 0 ? Math.round(allocBytes / reqs) : null,
     wall_ms: Number(wallMs),

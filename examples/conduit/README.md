@@ -134,8 +134,9 @@ figures and the `paired.sh` result below include that change. A pass of the ship
 - Scavenges keep the same pace (1,137–1,152 per run, median interval ~250 ms) since allocation is
   unchanged (238.5 KB/req), but each one copies less: mean scavenge 6.7 → 3.8 ms, and mark-compacts
   fall from 59 to 33–34 per run. That is the released request graph (`request-graph-outlives-a-scavenge-interval`)
-  showing at 4,000 users; the `--trace-gc` pass meant to give per-scavenge growth in bytes did not
-  start, because Node refuses that flag in `NODE_OPTIONS`.
+  showing at 4,000 users; the `--trace-gc` pass meant to give per-scavenge growth in bytes logged only the launcher,
+  which re-executes `bin/trails` without node's flags; `record.json`'s `heap_growth_per_scavenge_bytes`
+  now measures it in the serving process.
 - p99 is still about 1.8× Rails'.
 
 Busy-CPU shares, main 2026-12-06 → branch 2026-12-07 (`PASS=cpu`):
@@ -160,7 +161,6 @@ using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for 
 | 40%  | `ExecutionContext.clear`, `QueryCache::Store#clear` and `#check_version` (delete by key) | promoted bytes per feed request, the clears together    |
 | 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)                | promoted bytes per feed request                         |
 | 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                             | promises per feed request, 200 → 192.5                  |
-| 5%   | SQLite3 `perform_query`'s settled engine calls (`sqlite3/database-statements.ts`)        | promises per feed request, 192.5 → 182                  |
 | 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                              | time per cached-miss lookup, microbenchmark             |
 | 1.5x | `_slotHolder` and its memo (`ruby-compat/lib/include.ts`)                                | `rbCallSuper` busy share on the feed mix, 1.01% → 0.69% |
 
