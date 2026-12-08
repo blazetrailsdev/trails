@@ -119,6 +119,12 @@ describe("nameShape", () => {
     expect(nameShape({ name: "findBy" }, pairing())).toBe("plain");
   });
 
+  it("labels a Ruby constant kept in its Ruby spelling plain", () => {
+    expect(nameShape({ name: "Racc_arg", isStatic: true }, pairing())).toBe("plain");
+    expect(nameShape({ name: "MAX_LENGTH", isStatic: true }, pairing())).toBe("plain");
+    expect(nameShape({ name: "Is_valid" }, pairing())).toBe("snake");
+  });
+
   it("labels a declared column attribute reader plain, and a snake_case method still snake", () => {
     expect(nameShape({ name: "first_name", attributeReader: true }, pairing())).toBe("plain");
     expect(nameShape({ name: "first_name" }, pairing())).toBe("snake");
