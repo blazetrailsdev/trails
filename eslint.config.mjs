@@ -1513,6 +1513,8 @@ export default defineConfig(
       ],
     },
   },
+  // CLAUDE.md, "Module mixins": an `interface X extends Included<typeof M> {}` merged
+  // with its class is the typed form of `include(X, M)`.
   {
     files: ["examples/**/*.ts"],
     rules: {
