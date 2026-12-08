@@ -469,7 +469,7 @@ describe("trails-tsc scopes and enums", () => {
       }
       node.forEachChild(visit);
     });
-    expect(probed["chained"]).toBe("Relation<Post, false>");
+    expect(probed["chained"]).toBe("Relation<Post, false, Post>");
     expect(probed["status"]).toBe('"archived" | "draft"');
   });
 });

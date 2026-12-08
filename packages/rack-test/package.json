@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rack-test",
-  "version": "0.1.0-alpha0.9",
+  "version": "0.1.0-alpha0.10",
   "description": "Simple testing API built on Rack, mirroring Ruby's rack-test",
   "license": "MIT",
   "repository": {
@@ -20,10 +20,12 @@
     "!dist/**/*.d.ts.map"
   ],
   "dependencies": {
-    "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/activesupport": "workspace:*"
   },
   "engines": {
     "node": ">=26"

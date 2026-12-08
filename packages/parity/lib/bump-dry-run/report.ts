@@ -49,7 +49,7 @@ export interface BumpReportGate {
 
 export interface BumpReportSeed {
   package: string;
-  kind: "drift" | "removed" | "signature" | "constant" | "changed" | "moved";
+  kind: "drift" | "removed" | "signature" | "constant" | "member" | "changed" | "moved";
   rows: number;
 }
 

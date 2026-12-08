@@ -30,7 +30,7 @@ import { promisify } from "node:util";
 import * as prettier from "prettier";
 import { TOKEN_RENAMES, TS_CLASS_RENAMES, isRubyOnlyClass, rubyFileToTs } from "../conventions.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
-import { resolveRevisions } from "./bump-ledger.js";
+import { loadLedgers, resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
 import {
@@ -1318,6 +1318,46 @@ const entryKey = (e: ClassPathEntry) =>
   JSON.stringify([e.file, e.tsName, e.fqn, !!e.excluded, e.table ?? null, !!e.namespace]);
 
 /**
+ * Adds the committed rows of the classes a bump-ledger `constant` row names.
+ * The bump removed the Ruby class, so the manifest pairs its port with
+ * nothing; the row holds the path the walk and the record on disk give it
+ * (RFC 0191 § 3, rule 3) until the burn-down drops or receipts the class.
+ */
+async function holdLedgeredClasses(tables: Map<string, ClassPathEntry[]>): Promise<void> {
+  const rows = [...(await loadLedgers()).values()].flat().filter((r) => r.kind === "constant");
+  if (rows.length === 0) return;
+  const record = await readRecord();
+  for (const [dir, entries] of tables) {
+    const held = new Set(
+      rows
+        .filter((r) => (PACKAGE_DIR_OVERRIDES[r.package] ?? r.package) === dir)
+        .map((r) => {
+          const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+          const subDir = path.relative(srcRoot, packageSrcDir(r.package));
+          return `${path.join(subDir, rubyFileToTs(r.rubyFile, r.package))}::${r.rubyName}`;
+        }),
+    );
+    if (held.size === 0 || record[dir] === undefined) continue;
+    entries.push(...ledgeredClassEntries(held, entries, await walkedClassPaths(dir, record[dir])));
+  }
+}
+
+/**
+ * The walked entries a `constant` ledger row holds: `held` names each as
+ * `<ts file>::<class>`, and one the manifest already pairs is left alone.
+ */
+export function ledgeredClassEntries(
+  held: ReadonlySet<string>,
+  paired: readonly ClassPathEntry[],
+  walked: readonly ClassPathEntry[],
+): ClassPathEntry[] {
+  const seen = new Set(paired.map(entryKey));
+  return walked.filter(
+    (e) => held.has(`${e.from ?? e.file}::${e.tsName.split(".").at(-1)}`) && !seen.has(entryKey(e)),
+  );
+}
+
+/**
  * The cross-check: the `rails-api.json` pairing's record against the one on
  * disk (rewritten under `--record`), and its rows against the walk's.
  */
@@ -1390,6 +1430,7 @@ export async function main(argv: string[]): Promise<void> {
   const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
   const tables = check ? await collectClassPaths(only) : await walkedTables(only);
+  if (check) await holdLedgeredClasses(tables);
   if (check) await checkConstantResidue(tables, argv.includes("--record"), stale, only);
   const targets = (
     await Promise.all(

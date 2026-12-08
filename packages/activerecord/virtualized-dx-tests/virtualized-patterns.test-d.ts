@@ -1,5 +1,12 @@
 import { describe, it, expectTypeOf } from "vitest";
-import { Base, CollectionProxy, AssociationProxy, Relation } from "@blazetrails/activerecord";
+import {
+  Base,
+  CollectionProxy,
+  AssociationProxy,
+  Relation,
+  type AssociationNotLoaded,
+  type Preloaded,
+} from "@blazetrails/activerecord";
 class User extends Base {
   static {
     this.attribute("name", "string");
@@ -113,7 +120,14 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("belongsTo reader resolves to Target | null | Promise<Target | null>, writer takes Target | null", async () => {
     const profile = new Profile({ bio: "hi", author_id: 1 });
-    expectTypeOf(profile.author).toEqualTypeOf<Author | null | Promise<Author | null>>();
+    expectTypeOf(profile.author).toEqualTypeOf<
+      | Author
+      | null
+      | AssociationNotLoaded<
+          Author | null,
+          ".includes('author') in the controller, typed Preloaded<Profile, 'author'>"
+        >
+    >();
     expectTypeOf(await profile.author).toEqualTypeOf<Author | null>();
     // @ts-expect-error an unloaded read may be a Promise, so it must be awaited
     void profile.author!.id;
@@ -124,13 +138,105 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("hasOne reader resolves to Target | null | Promise<Target | null>, writer takes Target | null", async () => {
     const author = new Author({ name: "dean" });
-    expectTypeOf(author.profile).toEqualTypeOf<Profile | null | Promise<Profile | null>>();
+    expectTypeOf(author.profile).toEqualTypeOf<
+      | Profile
+      | null
+      | AssociationNotLoaded<
+          Profile | null,
+          ".includes('profile') in the controller, typed Preloaded<Author, 'profile'>"
+        >
+    >();
     expectTypeOf(await author.profile).toEqualTypeOf<Profile | null>();
     // @ts-expect-error an unloaded read may be a Promise, so it must be awaited
     void author.profile!.id;
     author.profile = null;
     // @ts-expect-error the writer takes a record, not a Promise
     author.profile = Promise.resolve(null);
+  });
+
+  it("Preloaded reads a loaded singular association without awaiting it", () => {
+    const profile = new Profile({ bio: "hi", author_id: 1 }) as Preloaded<Profile, "author">;
+    expectTypeOf(profile.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(profile).toMatchTypeOf<Profile>();
+    profile.author = null;
+  });
+
+  it("Preloaded keeps a collection association's proxy", () => {
+    const author = new Author({ name: "dean" }) as Preloaded<Author, "comments" | "profile">;
+    expectTypeOf(author.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+    expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
+  });
+
+  it("includes / preload / eagerLoad infer Preloaded for the singular readers they load", async () => {
+    const [byIncludes] = await Profile.includes("author");
+    expectTypeOf(byIncludes).toEqualTypeOf<Preloaded<Profile, "author">>();
+    expectTypeOf(byIncludes.author!.name).toEqualTypeOf<string>();
+    const byPreload = await Profile.where({ bio: "hi" })
+      .preload({ author: "comments" })
+      .firstBang();
+    expectTypeOf(byPreload.author!.name).toEqualTypeOf<string>();
+    const byEagerLoad = await Author.eagerLoad(["profile", "comments"]).order("name").takeBang();
+    expectTypeOf(byEagerLoad).toEqualTypeOf<Preloaded<Author, "profile">>();
+    expectTypeOf(byEagerLoad.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+  });
+
+  it("a name the checker cannot see, or a collection, leaves the record type alone", async () => {
+    const name: string = "author";
+    expectTypeOf(Profile.includes(name)).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(Author.includes("comments")).toEqualTypeOf<Relation<Author>>();
+    const profile = await Profile.all().firstBang();
+    // @ts-expect-error not preloaded, so the read may be a Promise
+    void profile.author!.name;
+  });
+
+  it("a union-typed name or a spread array of names preloads nothing the checker can name", () => {
+    const flag = Math.random() > 0.5;
+    expectTypeOf(Author.includes(flag ? "profile" : "comments")).toEqualTypeOf<Relation<Author>>();
+    const names: "profile"[] = [];
+    expectTypeOf(Author.includes(...names)).toEqualTypeOf<Relation<Author>>();
+    expectTypeOf(Author.all().preload(...names)).toEqualTypeOf<Relation<Author>>();
+  });
+
+  it("a hash inside an array preloads its keys", async () => {
+    const author = await Author.includes(["comments", { profile: "author" }]).firstBang();
+    expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
+  });
+
+  it("a record a preloading relation builds is not Preloaded", async () => {
+    const relation = Profile.includes("author").where({ author_id: 1 });
+    expectTypeOf(relation.new()).toEqualTypeOf<Profile>();
+    expectTypeOf(relation.build()).toEqualTypeOf<Profile>();
+    expectTypeOf(await relation.create()).toEqualTypeOf<Profile>();
+    // @ts-expect-error a built record's reader may be a Promise
+    void relation.new().author!.name;
+    expectTypeOf(await relation.firstBang()).toEqualTypeOf<Preloaded<Profile, "author">>();
+  });
+
+  it("unscope / except of the preload drops Preloaded, and of anything else keeps it", () => {
+    const relation = Profile.includes("author");
+    expectTypeOf(relation.unscope(":includes")).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.except("includes")).toEqualTypeOf<Relation<Profile, false>>();
+    expectTypeOf(relation.unscope(":order")).toEqualTypeOf<typeof relation>();
+    expectTypeOf(relation.except("order")).toEqualTypeOf<typeof relation>();
+  });
+
+  it("a preloading relation is still a relation of its model", () => {
+    const relation: Relation<Profile> = Profile.includes("author");
+    const generic = <T extends Base>(r: Relation<T>): Relation<T> => r;
+    expectTypeOf(generic(Profile.includes("author"))).toMatchTypeOf<Relation<Profile>>();
+    let reassigned = Profile.all();
+    reassigned = reassigned.includes("author");
+    expectTypeOf(Profile.all().or(Profile.includes("author"))).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(Profile.includes("author").or(Profile.where({ bio: "hi" }))).toEqualTypeOf<
+      Relation<Preloaded<Profile, "author">, false, Profile>
+    >();
+    expectTypeOf(Profile.includes("author").and(Profile.where({ bio: "hi" }))).toEqualTypeOf<
+      Relation<Preloaded<Profile, "author">, false, Profile>
+    >();
+    const declared: Relation<Preloaded<Profile, "author">, false, Profile> = Profile.includes(
+      "author",
+    );
+    void [relation, reassigned, declared];
   });
 
   it("named scope becomes a typed class method", () => {

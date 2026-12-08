@@ -754,7 +754,17 @@ function temporalMethod(obj: unknown, mid: string): ((...args: unknown[]) => unk
  * (`vendor/ruby/v3.3.11/vm_method.c:2864`).
  */
 export function basicObjRespondTo(obj: unknown, mid: string): boolean {
-  if (mid === "toYaml") return true;
+  if (mid === "toYaml") {
+    if (typeof obj === "object" || typeof obj === "function") {
+      for (let o = obj; o; o = Object.getPrototypeOf(o) as object | null) {
+        if (!Object.hasOwn(o, mid)) continue;
+        return !(
+          (o as Record<string, unknown>)[mid] === undefined && UNDEF_METHOD_NAMES.get(o)?.has(mid)
+        );
+      }
+    }
+    return true;
+  }
   const bound = _methodBound(obj, mid);
   if (bound !== null) return bound;
   const respondToMissing = _chainEntry(obj, "respondToMissing");
@@ -1197,7 +1207,7 @@ function checkDefinition(mod: { prototype: object }, mid: string, inherit = true
       return true;
     }
   }
-  return false;
+  return inherit && mid === "toYaml";
 }
 
 const moduleIncludesKey = Symbol.for("@blazetrails/ruby-compat:moduleIncludes");

@@ -1,10 +1,12 @@
-import { defineModule, include, isPlainObject } from "@blazetrails/activesupport";
 import { escape, escapePath, unescape } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toA } from "@blazetrails/ruby-compat/array";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Hash, eachPair, eachValue } from "@blazetrails/ruby-compat/hash";
+import { defineModule, include } from "@blazetrails/ruby-compat/include";
+import { isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { UploadedFile } from "./uploaded-file.js";
 import { END_BOUNDARY, START_BOUNDARY, Session } from "./test.js";
 
@@ -16,8 +18,8 @@ function buildNestedQuery(value: unknown, prefix: string | null = null): string 
       if (!unescape(prefix!).endsWith("[]")) prefix = `${prefix}[]`;
       return value.map((v) => buildNestedQuery(v, String(prefix))).join("&");
     }
-  } else if (isPlainObject(value)) {
-    return Object.entries(value)
+  } else if (isPlainHash(value) || value instanceof Hash) {
+    return (toA(value) as [string, unknown][])
       .map(([k, v]) => buildNestedQuery(v, prefix != null ? `${prefix}[${escape(k)}]` : escape(k)))
       .join("&");
   } else if (value == null) {
@@ -32,19 +34,20 @@ function buildMultipart(
   _first: boolean = true,
   multipart: boolean = false,
 ): Uint8Array | null {
-  if (!isPlainObject(params)) throw new ArgumentError("value must be a Hash");
+  if (!(isPlainHash(params) || params instanceof Hash))
+    throw new ArgumentError("value must be a Hash");
 
   if (!multipart) {
     const query = (value: unknown): void => {
       if (Array.isArray(value)) {
         value.forEach(query);
-      } else if (isPlainObject(value)) {
-        Object.values(value).forEach(query);
+      } else if (isPlainHash(value) || value instanceof Hash) {
+        eachValue(value, query);
       } else if (value instanceof UploadedFile) {
         multipart = true;
       }
     };
-    Object.values(params).forEach(query);
+    eachValue(params, query);
     if (!multipart) return null;
   }
 
@@ -56,17 +59,17 @@ function buildMultipart(
 }
 
 function normalizeMultipartParams(
-  params: Record<string, unknown>,
+  params: Record<string, unknown> | Hash<string, unknown>,
   first: boolean = false,
 ): Record<string, unknown> {
   const flattenedParams: Record<string, unknown> = {};
 
-  for (const [key, value] of Object.entries(params)) {
+  eachPair<unknown>(params, (key, value) => {
     const k = first ? String(key) : `[${key}]`;
 
     if (Array.isArray(value)) {
       value.map((v) => {
-        if (isPlainObject(v)) {
+        if (isPlainHash(v) || v instanceof Hash) {
           const nestedParams: Record<string, unknown> = {};
           for (const [subkey, subvalue] of Object.entries(normalizeMultipartParams(v))) {
             nestedParams[subkey] = subvalue;
@@ -76,14 +79,14 @@ function normalizeMultipartParams(
           flattenedParams[`${k}[]`] = value;
         }
       });
-    } else if (isPlainObject(value)) {
+    } else if (isPlainHash(value) || value instanceof Hash) {
       for (const [subkey, subvalue] of Object.entries(normalizeMultipartParams(value))) {
         flattenedParams[k + subkey] = subvalue;
       }
     } else {
       flattenedParams[k] = value;
     }
-  }
+  });
 
   return flattenedParams;
 }
@@ -95,10 +98,16 @@ function buildParts(buffer: StringIO<Uint8Array>, parameters: Record<string, unk
 
 function _buildParts(buffer: StringIO<Uint8Array>, parameters: Record<string, unknown>): void {
   Object.entries(parameters).map(([name, value]) => {
-    if (/\[\]\n?$/.test(name) && Array.isArray(value) && value.every((v) => isPlainObject(v))) {
+    if (
+      /\[\]\n?$/.test(name) &&
+      Array.isArray(value) &&
+      value.every((v) => isPlainHash(v) || v instanceof Hash)
+    ) {
       value.forEach((hash) => {
         const newValue: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(hash)) newValue[name + k] = v;
+        eachPair(hash, (k, v) => {
+          newValue[name + k] = v;
+        });
         _buildParts(buffer, newValue);
       });
     } else {

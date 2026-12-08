@@ -5,7 +5,7 @@ import {
   mergeManifest,
   newRows,
   pairSeed,
-  constantSeed,
+  unpinnedSeed,
   signatureSeed,
   suspendedTests,
   testDelta,
@@ -89,6 +89,27 @@ describe("testDelta and testSeed", () => {
       changed: ["a_test.rb A > one"],
       moved: [{ from: "a_test.rb A > three", to: "a_test.rb A > B > three" }],
     });
+  });
+
+  it("moves each same-named test to the new path that keeps its own describe", () => {
+    const before = manifest([
+      ["V > Equality > should handle nil", "should handle nil", ["assert"]],
+      ["V > NotEqual > should handle nil", "should handle nil", ["assert"]],
+    ]);
+    const after = manifest([
+      ["T > V > NotEqual > should handle nil", "should handle nil", ["assert"]],
+      ["T > V > Equality > should handle nil", "should handle nil", ["assert"]],
+    ]);
+    expect(testDelta(before, after, "arel").moved).toEqual([
+      {
+        from: "a_test.rb V > Equality > should handle nil",
+        to: "a_test.rb T > V > Equality > should handle nil",
+      },
+      {
+        from: "a_test.rb V > NotEqual > should handle nil",
+        to: "a_test.rb T > V > NotEqual > should handle nil",
+      },
+    ]);
   });
 
   it("seeds only the changed or moved tests test-compare matched", () => {
@@ -181,43 +202,92 @@ describe("suspendedTests", () => {
       new Map(entries.map(([d, a]) => [`activerecord base_test.rb ${d}`, new Set(a)]));
     const kept = suspendedTests(
       [row("T > new"), row("T > agrees"), row("T > already")],
-      (r) => r.path.slice(4),
-      axes([["already", ["assertionMismatches"]]]),
+      (p) => p.toLowerCase(),
+      axes([["t > already", ["assertionMismatches"]]]),
       axes([
-        ["new", ["valueMismatches"]],
-        ["already", ["assertionMismatches"]],
+        ["t > new", ["valueMismatches"]],
+        ["t > already", ["assertionMismatches"]],
       ]),
     );
     expect(kept.map((r) => r.path)).toEqual(["T > new"]);
   });
+  it("reads a moved test at its new path, and not a same-named sibling's axis", () => {
+    const moved = (p: string): TestSeedRow => ({ ...row(p), kind: "moved", toPath: `S > ${p}` });
+    const kept = suspendedTests(
+      [moved("A > nil"), moved("B > nil")],
+      (p) => p.toLowerCase(),
+      new Map(),
+      new Map([["activerecord base_test.rb s > a > nil", new Set(["valueMismatches"])]]),
+    );
+    expect(kept.map((r) => r.path)).toEqual(["A > nil"]);
+  });
 });
 
-describe("constantSeed", () => {
+describe("unpinnedSeed", () => {
+  const seed = (
+    active: Parameters<typeof unpinnedSeed>[0]["packages"][string],
+    candidate: Parameters<typeof unpinnedSeed>[0]["packages"][string],
+    fresh: string[],
+    internal: string[] = [],
+  ) =>
+    unpinnedSeed(
+      { packages: { activerecord: active } },
+      { packages: { activerecord: candidate } },
+      fresh.map((tsName) => ({ package: "activerecord", tsFile: "a.ts", tsName })),
+      internal.map((tsName) => ({ package: "activerecord", tsFile: "a.ts", tsName })),
+      ["activerecord"],
+      () => "a.ts",
+      (name) => [name.replace(/_(.)/g, (_m, c: string) => c.toUpperCase())],
+      "v8.0.5.2",
+      "v8.1.4.1",
+    ).map((r) => [r.rubyName, r.kind]);
+  const consts = (names: string[]) => ({
+    fileConstants: { "a.rb": Object.fromEntries(names.map((n) => [n, {}])) },
+  });
+
   it("seeds a removed file constant that is a new extra in its TS file only", () => {
-    const api = (names: string[]) => ({
-      packages: {
-        actioncable: {
-          fileConstants: {
-            "subscription_adapter/redis.rb": Object.fromEntries(names.map((n) => [n, {}])),
-          },
+    expect(
+      seed(consts(["ConnectionError", "Unported", "Kept"]), consts(["Kept", "CONNECTION_ERRORS"]), [
+        "ConnectionError",
+      ]),
+    ).toEqual([["ConnectionError", "constant"]]);
+  });
+
+  it("seeds a removed class or module by its last segment", () => {
+    const active = {
+      classes: { "ActiveRecord::ExplainSubscriber": { file: "a.rb" } },
+      modules: {
+        "ActiveRecord::Kept": { file: "a.rb" },
+        "ActiveRecord::Unported": { file: "a.rb" },
+      },
+    };
+    const candidate = { modules: { "ActiveRecord::Kept": { file: "a.rb" } } };
+    expect(seed(active, candidate, ["ExplainSubscriber", "Kept"])).toEqual([
+      ["ExplainSubscriber", "constant"],
+    ]);
+  });
+
+  it("seeds a removed bodiless member the TS file declares, extra or internal", () => {
+    const methods = (names: [string, string?][]) => ({
+      classes: {
+        "ActiveRecord::TableMetadata": {
+          file: "a.rb",
+          instanceMethods: names.map(([name, bodyDigest]) => ({ name, bodyDigest })),
         },
       },
     });
-    const rows = constantSeed(
-      api(["ConnectionError", "Unported", "Kept"]),
-      api(["Kept", "CONNECTION_ERRORS"]),
+    const active = methods([
+      ["join_primary_key"],
+      ["reflection"],
+      ["unported"],
+      ["kept"],
+      ["pinned", "d1"],
+    ]);
+    expect(seed(active, methods([["kept"]]), ["joinPrimaryKey", "pinned"], ["reflection"])).toEqual(
       [
-        {
-          package: "actioncable",
-          tsFile: "subscription-adapter/redis.ts",
-          tsName: "ConnectionError",
-        },
+        ["join_primary_key", "member"],
+        ["reflection", "member"],
       ],
-      ["actioncable"],
-      () => "subscription-adapter/redis.ts",
-      "v8.0.2",
-      "v8.0.5.2",
     );
-    expect(rows.map((r) => [r.rubyName, r.kind])).toEqual([["ConnectionError", "constant"]]);
   });
 });

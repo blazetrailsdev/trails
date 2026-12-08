@@ -1,12 +1,14 @@
+import type { Preloaded } from "@blazetrails/activerecord";
 import { Book } from "../models/book.ts";
 import { Review } from "../models/review.ts";
 import { ApplicationController } from "./application-controller.ts";
 
 export class BooksController extends ApplicationController {
   declare query: string;
-  declare books: Book[];
-  declare topRated: Book[];
-  declare book: Book;
+  declare books: Preloaded<Book, "author" | "genre">[];
+  declare topRated: Preloaded<Book, "author">[];
+  declare book: Preloaded<Book, "author" | "genre">;
+  declare reviews: Preloaded<Review, "reader">[];
   declare review: Review;
 
   async index(): Promise<void> {
@@ -18,7 +20,11 @@ export class BooksController extends ApplicationController {
   }
 
   async show(): Promise<void> {
-    this.book = await Book.find(this.params.expect("id"));
+    this.book = await Book.includes("author", "genre").find(this.params.expect("id"));
+    this.reviews = await this.book.reviews
+      .includes("reader")
+      .order({ created_at: "desc" })
+      .toArray();
     this.review = new Review({ rating: 5 });
   }
 }

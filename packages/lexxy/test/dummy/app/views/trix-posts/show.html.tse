@@ -1,0 +1,17 @@
+<div class="container">
+  <% if (isPresent(await notice)) { %>
+    <p class="notice"><%= await notice %></p>
+  <% } %>
+
+  <header>
+    <h1><%= presence(this.post.title) ?? "Untitled" %></h1>
+    <div class="actions">
+      <%= linkTo("Edit with Trix", editTrixPostPath(this.post), { class: "btn" }) %>
+      <%= linkTo("Edit with Lexxy", editPostPath(this.post), { class: "btn" }) %>
+    </div>
+  </header>
+
+  <article class="post" id="<%= domId(this.post) %>">
+    <%= await this.post.body?.toString() %>
+  </article>
+</div>

@@ -44,7 +44,7 @@ import {
   newRows,
   pairKey,
   pairSeed,
-  constantSeed,
+  unpinnedSeed,
   signatureSeed,
   suspendedTests,
   table,
@@ -100,7 +100,8 @@ const { extractTargetApi } = await import("../api-compare/drift.js");
 const { compareArms } = await import("../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../api-compare/extra-surface.js");
 const { comparePinKeys, loadManifest } = await import("../api-compare/body-pins.js");
-const { rubyFileToTs } = await import("../conventions.js");
+const { rubyFileToTs, rubyMethodToTs } = await import("../conventions.js");
+const { normTestPath } = await import("../test-compare/compare.js");
 const { unresolvedLockCitations } = await import("../vendor-lock-citations.js");
 
 type Env = Record<string, string | undefined>;
@@ -170,15 +171,20 @@ function summarize(out: string): string {
   return (counted.length > 0 ? counted.slice(0, 4) : lines.slice(-2)).join(" / ").slice(0, 400);
 }
 
+/** Runs each step and keeps its whole output under `<outDir>/steps/<label>/`. */
 async function runSteps(
   env: Env,
   label: string,
+  outDir: string,
   steps = STEPS,
   missingReport = true,
 ): Promise<StepResult[]> {
   const results: StepResult[] = [];
+  const logDir = path.join(outDir, "steps", label);
+  await fs.mkdir(logDir, { recursive: true });
   for (const step of steps) {
     const { code, out } = await sh("pnpm", step.args, env);
+    await fs.writeFile(path.join(logDir, `${step.name.replace(/\W+/g, "-")}.log`), out);
     const result: StepResult = {
       name: step.name,
       status: code === 0 ? "green" : "red",
@@ -191,8 +197,8 @@ async function runSteps(
   return results;
 }
 
-/** Every extra-surface name `lint-extra-surface-ratchet.ts` measures, as a gate row. */
-async function extraRows(dir: string): Promise<GateRow[]> {
+/** A manifest directory's extra-surface names and its `internal` names. */
+async function surfaceRows(dir: string): Promise<{ extras: GateRow[]; internal: GateRow[] }> {
   const ruby = await readJson<Parameters<typeof buildReport>[0]>(path.join(dir, "rails-api.json"));
   const ts = await readJson<Parameters<typeof buildReport>[1]>(path.join(dir, "ts-api.json"));
   const report = buildReport(ruby, ts, {
@@ -202,9 +208,15 @@ async function extraRows(dir: string): Promise<GateRow[]> {
     topN: Infinity,
     concernHooks: await loadConcernHooks(ruby, null),
   });
-  return report.topN.flatMap((f) =>
+  const extras = report.topN.flatMap((f) =>
     f.extras.map((e) => ({ package: f.package, tsFile: f.tsFile, tsName: e.name, kind: e.kind })),
   );
+  const internal = report.packages.flatMap((p) =>
+    p.internalFiles.flatMap((f) =>
+      f.names.map((tsName) => ({ package: p.package, tsFile: f.tsFile, tsName })),
+    ),
+  );
+  return { extras, internal };
 }
 
 async function readJson<T>(file: string): Promise<T> {
@@ -320,7 +332,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     { ...env, TEST_PATHS_JSON: JSON.stringify(testPaths) },
     path.join(ROOT, "packages/parity/lib/test-compare"),
   );
-  const activeSteps = await runSteps(childEnv, "active");
+  const activeSteps = await runSteps(childEnv, "active", outDir);
   await snapshot(path.join(outDir, "active"));
 
   let candidateSteps: StepResult[];
@@ -380,7 +392,11 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     await must("pnpm", ["build"], env);
     const extractTs = [...TSX, "packages/parity/lib/api-compare/extract-ts-api.ts"];
     await must("pnpm", extractTs, { ...childEnv, API_COMPARE_FORCE: "1" });
-    candidateSteps = await runSteps({ ...childEnv, API_COMPARE_BUMP_CANDIDATE: "1" }, "candidate");
+    candidateSteps = await runSteps(
+      { ...childEnv, API_COMPARE_BUMP_CANDIDATE: "1" },
+      "candidate",
+      outDir,
+    );
     await snapshot(path.join(outDir, "candidate"));
     const seedPins = (await loadManifest()).filter((p) => packages.includes(p.package));
     const bodySeed = pairSeed(
@@ -389,6 +405,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       fromRef,
       ref,
     );
+    const candidateSurface = await surfaceRows(path.join(outDir, "candidate/api"));
     pairRows.push(
       ...bodySeed,
       ...signatureSeed(
@@ -399,15 +416,17 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         fromRef,
         ref,
       ),
-      ...constantSeed(
+      ...unpinnedSeed(
         await readJson<ApiConstants>(path.join(outDir, "active/api/rails-api.json")),
         await readJson<ApiConstants>(path.join(outDir, "candidate/api/rails-api.json")),
         newRows(
-          await extraRows(path.join(outDir, "active/api")),
-          await extraRows(path.join(outDir, "candidate/api")),
+          (await surfaceRows(path.join(outDir, "active/api"))).extras,
+          candidateSurface.extras,
         ),
+        candidateSurface.internal,
         packages,
         rubyFileToTs,
+        (rubyName, pkg) => rubyMethodToTs(rubyName, undefined, pkg) ?? [],
         fromRef,
         ref,
       ),
@@ -421,17 +440,12 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     );
     const activeAxes = await axesOf(path.join(outDir, "active/test/convention-comparison.json"));
     const candidateAxes = await axesOf(candidateComparison);
-    const descriptionOf = new Map<string, string>();
-    for (const [pkg, { files }] of Object.entries(activeTests.packages))
-      for (const f of files)
-        for (const tc of f.testCases)
-          descriptionOf.set(`${pkg} ${f.file} ${tc.path}`, tc.description);
     for (const pkg of Object.keys(mergedTests.packages).filter((p) => packages.includes(p))) {
       const d = testDelta(activeTests, mergedTests, pkg);
       testRows.push(
         ...suspendedTests(
           testSeed(pkg, d, activeTests, missing, fromRef, ref),
-          (r) => descriptionOf.get(`${r.package} ${r.rubyFile} ${r.path}`) ?? "",
+          normTestPath,
           activeAxes,
           candidateAxes,
         ),
@@ -450,6 +464,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     ledgeredSteps = await runSteps(
       childEnv,
       "ledgered",
+      outDir,
       STEPS.filter((s) => LEDGERED_STEPS.has(s.name)),
       false,
     );
@@ -502,8 +517,8 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
   }
   attribution["extra surface"] = attribute(
     newRows(
-      await extraRows(path.join(outDir, "active/api")),
-      await extraRows(path.join(outDir, "candidate/api")),
+      (await surfaceRows(path.join(outDir, "active/api"))).extras,
+      (await surfaceRows(path.join(outDir, "candidate/api"))).extras,
     ).filter((r) => packages.includes(r.package)),
     seed,
     activeHashes,
@@ -655,13 +670,21 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     "",
     "## Gates",
     table(
-      ["Step", "Active", "Candidate", "Candidate, seed ledgered", "Candidate counts"],
+      [
+        "Step",
+        "Active",
+        "Candidate",
+        "Candidate, seed ledgered",
+        "Candidate counts",
+        "Ledgered counts",
+      ],
       gates.map((g) => [
         g.gate,
         g.active ?? "",
         g.candidate,
         g.ledgered ?? "n/a",
         g.summary.replaceAll("|", "\\|"),
+        (g.ledgeredSummary ?? "").replaceAll("|", "\\|"),
       ]),
     ),
     "",

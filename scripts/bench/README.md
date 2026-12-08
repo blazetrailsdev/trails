@@ -7,6 +7,7 @@ Each imports the built packages, so run `pnpm build` first.
 pnpm tsx scripts/bench/ruby-compat-dispatch.mts      # ns per call, one row per case
 pnpm tsx scripts/bench/activerecord-load-records.mts
 pnpm tsx scripts/bench/activerecord-relation-delegation.mts
+pnpm tsx scripts/bench/activerecord-relation-clone.mts
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -27,6 +28,12 @@ calls in it, counted by that model's `generateRelationMethod`, which
 Only the class-method rows separate the two paths: the miss path is about
 1.7 µs slower there. A scope call builds a relation, which costs about 55 µs,
 so the scope and `/feed` rows differ by less than their run-to-run noise.
+
+`activerecord-relation-clone.mts` times `rbObjClone` on the `/feed` relation
+(`Relation#clone`, Rails' `spawn`), beside the cost of making an object on its
+prototype with the `method_missing` Proxy in the chain and without it. The
+Proxy costs nothing at `Object.create` or `Object.setPrototypeOf`; it costs at
+`instanceof`, which walks the chain through it.
 
 ## conduit
 
