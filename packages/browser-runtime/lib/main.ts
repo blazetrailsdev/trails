@@ -103,10 +103,16 @@ async function intercepted(): Promise<boolean> {
   return response?.headers.get("x-trails-sw") === "1";
 }
 
-for (let attempt = 0; attempt < 40 && !(await intercepted()); attempt++) {
-  (await navigator.serviceWorker.ready).active?.postMessage({ type: "sw:claim" });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-}
+let claiming = true;
+const claimed = (async () => {
+  while (claiming && !(await intercepted())) {
+    const registration = await navigator.serviceWorker.ready;
+    registration.active?.postMessage({ type: "sw:claim" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+})();
+await Promise.race([claimed, new Promise((resolve) => setTimeout(resolve, 2000))]);
+claiming = false;
 
 const files = await new Promise<HostMessage>((resolve) => {
   addEventListener("message", function listen(event: MessageEvent) {
