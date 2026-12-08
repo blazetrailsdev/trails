@@ -1572,7 +1572,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "devise",
         libPath: "lib/devise",
         libEntryFile: "lib/devise.rb",
-        extraLibPaths: ["app/controllers", "app/helpers", "app/mailers"],
+        extraLibPaths: ["app/controllers", "app/helpers", "app/mailers", "lib/./generators"],
         testPath: "test",
       },
     ],
