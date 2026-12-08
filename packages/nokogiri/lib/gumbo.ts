@@ -4,6 +4,7 @@ import {
   Token,
   TokenizerMode,
   defaultTreeAdapter,
+  foreignContent,
   html,
   type DefaultTreeAdapterMap,
   type ErrorCodes,
@@ -100,6 +101,8 @@ export function buildTree(doc: Document, xmlOutputNode: DefaultTreeAdapterMap["p
   walk(xmlOutputNode, null);
 }
 
+const $ = html.TAG_ID;
+
 const InsertionMode = {
   INITIAL: 0,
   BEFORE_HEAD: 2,
@@ -107,6 +110,7 @@ const InsertionMode = {
   IN_HEAD_NO_SCRIPT: 4,
   AFTER_HEAD: 5,
   IN_BODY: 6,
+  TEXT: 7,
   IN_TABLE_TEXT: 9,
   IN_TABLE: 8,
   IN_CAPTION: 10,
@@ -117,6 +121,11 @@ const InsertionMode = {
   IN_SELECT: 15,
   IN_SELECT_IN_TABLE: 16,
   IN_TEMPLATE: 17,
+  AFTER_BODY: 18,
+  IN_FRAMESET: 19,
+  AFTER_FRAMESET: 20,
+  AFTER_AFTER_BODY: 21,
+  AFTER_AFTER_FRAMESET: 22,
 } as const;
 
 const TokenizerState = {
@@ -357,6 +366,66 @@ const BODY_EOF_INSERTION_MODES: number[] = [
   InsertionMode.IN_SELECT_IN_TABLE,
 ];
 
+const UNREPORTED_POPS: number[] = [$.TABLE, $.SELECT, $.TEMPLATE];
+
+const TABLE_SECTION_TAGS: number[] = [
+  $.CAPTION,
+  $.COL,
+  $.COLGROUP,
+  $.TBODY,
+  $.TD,
+  $.TFOOT,
+  $.TH,
+  $.THEAD,
+  $.TR,
+];
+
+const CELL_OWN_TAGS: number[] = [...TABLE_SECTION_TAGS, $.TABLE, $.BODY, $.HTML];
+
+const HTML_IN_BODY_INSERTION_MODES: number[] = [
+  InsertionMode.BEFORE_HEAD,
+  InsertionMode.IN_HEAD,
+  InsertionMode.IN_HEAD_NO_SCRIPT,
+  InsertionMode.AFTER_HEAD,
+  InsertionMode.IN_COLUMN_GROUP,
+  InsertionMode.IN_SELECT,
+  InsertionMode.IN_SELECT_IN_TABLE,
+  InsertionMode.IN_FRAMESET,
+  InsertionMode.AFTER_FRAMESET,
+  InsertionMode.AFTER_AFTER_FRAMESET,
+];
+
+const IN_BODY_INSERTION_MODES: number[] = [
+  InsertionMode.IN_CELL,
+  InsertionMode.IN_CAPTION,
+  InsertionMode.IN_TEMPLATE,
+];
+
+const SELECT_INSERTION_MODES: number[] = [
+  InsertionMode.IN_SELECT,
+  InsertionMode.IN_SELECT_IN_TABLE,
+];
+
+const SELECT_OWN_TAGS: number[] = [$.OPTION, $.OPTGROUP, $.HR, $.SCRIPT, $.TEMPLATE];
+
+const TABLE_TEXT_NODE_TAGS: number[] = [$.TABLE, $.TBODY, $.TEMPLATE, $.TFOOT, $.THEAD, $.TR];
+const TABLE_INSERTION_MODES: number[] = [
+  InsertionMode.IN_TABLE,
+  InsertionMode.IN_TABLE_BODY,
+  InsertionMode.IN_ROW,
+];
+
+const AFTER_BODY_INSERTION_MODES: number[] = [
+  InsertionMode.AFTER_BODY,
+  InsertionMode.AFTER_AFTER_BODY,
+];
+
+const FRAMESET_INSERTION_MODES: number[] = [
+  InsertionMode.IN_FRAMESET,
+  InsertionMode.AFTER_FRAMESET,
+  InsertionMode.AFTER_AFTER_FRAMESET,
+];
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -366,6 +435,15 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   input = "";
   maxErrors = -1;
   private errCount = 0;
+  private token: Token.Token | null = null;
+  private adoptionAgencyCalls = 0;
+  private pendingCharacterToken = 0;
+  private anyOtherEndTag = false;
+  private endTagErrCount = 0;
+  private charOffsets = new WeakMap<Token.CharacterToken, number[]>();
+  private entity: [Token.CharacterToken | null, number] = [null, 0];
+  private lexStart = 0;
+  private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
   setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
     this.maxErrors = maxErrors;
@@ -389,7 +467,242 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       }
       leaveAttrName.call(this);
     };
+    this.watchOpenElements();
+    this.watchCharacterTokens();
     return this;
+  }
+
+  private watchOpenElements(): void {
+    const stack = this.openElements;
+    const tagToken = () => this.token as Token.TagToken;
+    const isStartTag = (...ids: number[]) =>
+      this.token!.type === Token.TokenType.START_TAG && ids.includes(tagToken().tagID);
+
+    const popUntilTagNamePopped = stack.popUntilTagNamePopped;
+    stack.popUntilTagNamePopped = (tagName) => {
+      this.anyOtherEndTag = false;
+      if (
+        stack.currentTagId !== tagName &&
+        !UNREPORTED_POPS.includes(tagName) &&
+        !isStartTag($.BUTTON)
+      ) {
+        this.parserAddParseError();
+      }
+      popUntilTagNamePopped.call(stack, tagName);
+    };
+    const popUntilNumberedHeaderPopped = stack.popUntilNumberedHeaderPopped;
+    stack.popUntilNumberedHeaderPopped = () => {
+      if (stack.currentTagId !== tagToken().tagID) this.parserAddParseError();
+      popUntilNumberedHeaderPopped.call(stack);
+    };
+    const popUntilTableCellPopped = stack.popUntilTableCellPopped;
+    stack.popUntilTableCellPopped = () => {
+      if (stack.currentTagId !== (stack.hasInTableScope($.TD) ? $.TD : $.TH)) {
+        this.parserAddParseError();
+      }
+      popUntilTableCellPopped.call(stack);
+    };
+    const pop = stack.pop;
+    stack.pop = () => {
+      if (
+        isStartTag($.H1, $.H2, $.H3, $.H4, $.H5, $.H6) &&
+        html.NUMBERED_HEADERS.has(stack.currentTagId!)
+      ) {
+        this.parserAddParseError();
+      }
+      pop.call(stack);
+    };
+    const remove = stack.remove;
+    stack.remove = (element) => {
+      if (
+        this.token!.type === Token.TokenType.END_TAG &&
+        tagToken().tagID === $.FORM &&
+        stack.current !== element
+      ) {
+        this.parserAddParseError();
+      }
+      remove.call(stack, element);
+    };
+    const generateImpliedEndTags = stack.generateImpliedEndTags;
+    stack.generateImpliedEndTags = () => {
+      generateImpliedEndTags.call(stack);
+      if (isStartTag($.RB, $.RTC) && stack.currentTagId !== $.RUBY) this.parserAddParseError();
+    };
+    const generateImpliedEndTagsWithExclusion = stack.generateImpliedEndTagsWithExclusion;
+    stack.generateImpliedEndTagsWithExclusion = (exclusionId) => {
+      generateImpliedEndTagsWithExclusion.call(stack, exclusionId);
+      if (exclusionId === $.RTC && isStartTag($.RP, $.RT)) {
+        if (stack.currentTagId !== $.RUBY && stack.currentTagId !== $.RTC) {
+          this.parserAddParseError();
+        }
+      } else {
+        this.anyOtherEndTag = "tagID" in this.token! && this.token.tagID === exclusionId;
+      }
+    };
+    const shortenToLength = stack.shortenToLength;
+    stack.shortenToLength = (idx) => {
+      if (this.anyOtherEndTag && stack.stackTop !== idx) this.parserAddParseError();
+      this.anyOtherEndTag = false;
+      shortenToLength.call(stack, idx);
+    };
+
+    const formatting = this.activeFormattingElements;
+    const getElementEntryInScopeWithTagName = formatting.getElementEntryInScopeWithTagName;
+    formatting.getElementEntryInScopeWithTagName = (tagName) => {
+      const entry = getElementEntryInScopeWithTagName.call(formatting, tagName);
+      if (this.token!.type === Token.TokenType.START_TAG && this.adoptionAgencyCalls++ === 0) {
+        if (tagToken().tagID === $.A) {
+          if (entry) this.parserAddParseError();
+          return entry;
+        }
+        this.parserAddParseError();
+      }
+      if (entry) {
+        if (!stack.contains(entry.element)) this.parserAddParseError();
+        else if (!stack.hasInScope(tagToken().tagID)) this.parserAddParseError();
+        else if (entry.element !== stack.current) this.parserAddParseError();
+      }
+      return entry;
+    };
+
+    let fosterParentInsertions = false;
+    Object.defineProperty(this, "fosterParentingEnabled", {
+      get: () => fosterParentInsertions,
+      set: (value: boolean) => {
+        if (value && !fosterParentInsertions) this.handleInTable();
+        fosterParentInsertions = value;
+      },
+    });
+  }
+
+  private handleInTable(): void {
+    if (this.insertionMode === InsertionMode.IN_TABLE_TEXT) {
+      this.addCharacterErrors(this.pendingCharacterTokens[this.pendingCharacterToken++]);
+    } else if (this.token!.type === Token.TokenType.NULL_CHARACTER) {
+      return;
+    } else if ("chars" in this.token!) {
+      this.addCharacterErrors(this.token);
+    } else {
+      this.parserAddParseError();
+      this.handleInBody(this.token!);
+      this.endTagErrCount = this.errCount;
+    }
+  }
+
+  private handleInBody(token: Token.Token): void {
+    const stack = this.openElements;
+    if (token.type === Token.TokenType.START_TAG) {
+      if (
+        token.tagID === $.HTML ||
+        token.tagID === $.BODY ||
+        token.tagID === $.FRAMESET ||
+        (token.tagID === $.FORM && this.formElement != null && stack.tmplCount === 0) ||
+        (token.tagID === $.BUTTON && stack.hasInScope($.BUTTON)) ||
+        token.tagID === $.IMAGE ||
+        token.tagID === $.FRAME ||
+        token.tagID === $.HEAD ||
+        TABLE_SECTION_TAGS.includes(token.tagID)
+      ) {
+        this.parserAddParseError(token);
+      }
+    } else if (token.type === Token.TokenType.END_TAG) {
+      if (token.tagID === $.BODY || token.tagID === $.HTML) {
+        if (stack.hasInScope($.BODY) && this.stackContainsNonclosableElement()) {
+          this.parserAddParseError(token);
+        }
+      }
+    }
+  }
+
+  addTokenizerError(err: ParserError): void {
+    const pending = this.tokenizer["currentCharacterToken"];
+    if (pending === null) this.addError(err, null);
+    else {
+      const offsets = this.charOffsets.get(pending)!;
+      const astral = Number(this.input.codePointAt(this.lexStart)! > 0xffff);
+      const nextLexed = err.startOffset === this.lexStart + astral;
+      const index = /^(?!unknown-named).*character-reference/.test(err.code)
+        ? Number(pending === this.entity[0] && this.entity[1])
+        : offsets.length - Number(/-in-input-stream$/.test(err.code) && nextLexed);
+      this.tokenizerErrors.push([err, pending, index]);
+    }
+  }
+
+  private flushTokenizerErrors(token: Token.Token, index: number): void {
+    const queue = this.tokenizerErrors;
+    while (queue.length > 0 && (queue[0][1] !== token || queue[0][2] <= index)) {
+      this.addError(queue.shift()![0], null);
+    }
+  }
+
+  private handleToken<T extends Token.Token>(token: T): T {
+    this.flushTokenizerErrors(token, 0);
+    const lexed = !("chars" in token) && token.type !== Token.TokenType.EOF;
+    if (lexed) this.lexStart = this.tokenizer.preprocessor.offset + 1;
+    this.token = token;
+    this.adoptionAgencyCalls = 0;
+    this.pendingCharacterToken = 0;
+    this.anyOtherEndTag = false;
+    return token;
+  }
+
+  parserAddParseError(token: Token.Token = this.token!): void {
+    this._err(token, "generic-parser" as ErrorCodes);
+  }
+
+  private addCharacterErrors(token: Token.CharacterToken, times = [1]): void {
+    const chars = [...token.chars];
+    const offsets = this.charOffsets.get(token)!.slice(-chars.length);
+    for (const [index, startOffset] of offsets.entries()) {
+      this.flushTokenizerErrors(token, index);
+      const startLine = this.input.slice(0, startOffset).split(/\r\n?|\n/).length;
+      const err = { code: "generic-parser", startLine, startCol: 0, startOffset };
+      for (let i = 0; i < (times[index] ?? times.at(-1)!); i++) {
+        this.addError(err as unknown as ParserError, token);
+      }
+    }
+  }
+
+  private watchCharacterTokens(): void {
+    const tokenizer = this.tokenizer as unknown as {
+      _startCharacterReference(): void;
+      _appendCharToCurrentCharacterToken(type: Token.TokenType, ch: string): void;
+      _emitChars(ch: string): void;
+      _stateMarkupDeclarationOpen(cp: number): void;
+      _stateCdataSectionEnd(cp: number): void;
+    };
+    for (const name of ["_stateMarkupDeclarationOpen", "_stateCdataSectionEnd"] as const) {
+      const state = tokenizer[name];
+      tokenizer[name] = (cp) => {
+        state.call(tokenizer, cp);
+        const offset = this.tokenizer.preprocessor.offset;
+        if (cp === 0x3e || this.input.startsWith("[CDATA[", offset - 6)) this.lexStart = offset + 1;
+      };
+    }
+    let reconsumed = false;
+    const emitChars = tokenizer._emitChars;
+    tokenizer._emitChars = (ch) => {
+      reconsumed = ch.startsWith("<");
+      emitChars.call(tokenizer, ch);
+      reconsumed = false;
+    };
+    const startCharacterReference = tokenizer._startCharacterReference;
+    tokenizer._startCharacterReference = () => {
+      const pending = this.tokenizer["currentCharacterToken"];
+      this.entity = [pending, pending === null ? 0 : this.charOffsets.get(pending)!.length];
+      startCharacterReference.call(tokenizer);
+    };
+    const append = tokenizer._appendCharToCurrentCharacterToken;
+    tokenizer._appendCharToCurrentCharacterToken = (type, ch) => {
+      append.call(tokenizer, type, ch);
+      const token = this.tokenizer["currentCharacterToken"]!;
+      let offsets = this.charOffsets.get(token);
+      if (offsets === undefined) this.charOffsets.set(token, (offsets = []));
+      for (const _ of ch) offsets.push(this.lexStart++);
+      const offset = this.tokenizer.preprocessor.offset;
+      if (reconsumed) this.lexStart = offset;
+      else this.lexStart = offset + (this.input.startsWith("\r\n", offset) ? 2 : 1);
+    };
   }
 
   addError(err: ParserError, token: Token.Token | null): void {
@@ -406,7 +719,11 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       originalText = input.slice(offset, err.startOffset);
     }
     let column = 1;
-    for (const ch of input.slice(input.lastIndexOf("\n", offset - 1) + 1, offset)) {
+    const lineStart = Math.max(
+      input.lastIndexOf("\n", offset - 1),
+      input.lastIndexOf("\r", offset - 1),
+    );
+    for (const ch of input.slice(lineStart + 1, offset)) {
       if (ch === "\t") column = (Math.trunc(column / 8) + 1) * 8;
       else column++;
     }
@@ -424,14 +741,20 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
             inputName: tag!.tagName ?? null,
             tagStack: this.openElements.items
               .slice(0, this.openElements.stackTop + 1)
-              .map((el) => defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"])),
+              .map((el) =>
+                defaultTreeAdapter.getTagName(el as DefaultTreeAdapterMap["element"]).toLowerCase(),
+              ),
             initial: this.insertionMode === InsertionMode.INITIAL,
           },
     });
   }
 
   override _err(token: Token.Token, code: ErrorCodes): void {
-    const loc = token.location ?? { startLine: 1, startCol: 1, startOffset: 0 };
+    let loc = token.location ?? { startLine: 1, startCol: 1, startOffset: 0 };
+    if (token.type === Token.TokenType.EOF) {
+      const startLine = this.input.slice(0, this.lexStart).split(/\r\n?|\n/).length;
+      loc = { ...loc, startLine, startOffset: this.lexStart };
+    }
     this.addError(
       {
         code,
@@ -444,6 +767,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onDoctype(token: Token.DoctypeToken): void {
+    this.handleToken(token);
     if (!DOCTYPE_REPORTED_INSERTION_MODES.includes(this.insertionMode)) {
       this._err(token, "misplaced-doctype" as ErrorCodes);
     }
@@ -451,7 +775,10 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onEof(token: Token.EOFToken): void {
-    if (
+    this.handleToken(token);
+    if (this.insertionMode === InsertionMode.IN_FRAMESET) {
+      if (this.openElements.currentTagId !== $.HTML) this.parserAddParseError(token);
+    } else if (
       this.insertionMode === InsertionMode.IN_TEMPLATE ||
       (BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
         this.tmplInsertionModeStack.length > 0)
@@ -478,14 +805,161 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     return false;
   }
 
-  override onEndTag(token: Token.TagToken): void {
+  override onComment(token: Token.CommentToken): void {
+    super.onComment(this.handleToken(token));
+  }
+
+  override onWhitespaceCharacter(token: Token.CharacterToken): void {
+    super.onWhitespaceCharacter(this.handleToken(token));
+  }
+
+  override onNullCharacter(token: Token.CharacterToken): void {
+    const reprocessed = this.token === token;
+    this.handleToken(token);
+    if (!reprocessed && this.insertionMode === InsertionMode.INITIAL) this.token = null;
+    else if (!reprocessed) {
+      const stack = this.openElements;
+      const inColumnGroup =
+        this.insertionMode === InsertionMode.IN_COLUMN_GROUP && stack.currentTagId === $.COLGROUP;
+      const anythingElseInTable =
+        (inColumnGroup || TABLE_INSERTION_MODES.includes(this.insertionMode)) &&
+        !TABLE_TEXT_NODE_TAGS.includes(stack.tagIDs[stack.stackTop - (inColumnGroup ? 1 : 0)]);
+      if (this.currentNotInHTML) this.addCharacterErrors(token);
+      else if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
+        this.addCharacterErrors(token, [2, 1]);
+      } else this.addCharacterErrors(token, [anythingElseInTable ? 2 : 1]);
+    }
+    super.onNullCharacter(token);
+  }
+
+  override onCharacter(token: Token.CharacterToken): void {
+    this.handleToken(token);
+    if (!this.currentNotInHTML) {
+      if (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode)) {
+        this.parserAddParseError(token);
+      } else if (
+        FRAMESET_INSERTION_MODES.includes(this.insertionMode) ||
+        (this.insertionMode === InsertionMode.IN_COLUMN_GROUP &&
+          this.openElements.currentTagId !== $.COLGROUP)
+      ) {
+        this.addCharacterErrors(token);
+      }
+    }
+    super.onCharacter(token);
+  }
+
+  override onStartTag(token: Token.TagToken): void {
+    this.handleToken(token);
+    if (
+      this.shouldProcessStartTagTokenInForeignContent(token) &&
+      foreignContent.causesExit(token)
+    ) {
+      this.parserAddParseError(token);
+    }
+    super.onStartTag(token);
+  }
+
+  override _insertFakeElement(tagName: string, tagID: number): void {
+    if (tagID === $.P || tagID === $.TR) this.parserAddParseError();
+    super._insertFakeElement(tagName, tagID);
+    if (tagID === $.BODY) this.handleInBody(this.token!);
+  }
+
+  override _startTagOutsideForeignContent(token: Token.TagToken): void {
     const insertionMode = this.insertionMode;
+    const tableTag = TABLE_SECTION_TAGS.includes(token.tagID);
+    if (AFTER_BODY_INSERTION_MODES.includes(insertionMode)) {
+      if (token.tagID !== $.HTML) this.parserAddParseError(token);
+      this.handleInBody(token);
+    } else if (
+      insertionMode === InsertionMode.IN_BODY ||
+      (IN_BODY_INSERTION_MODES.includes(insertionMode) && !tableTag)
+    ) {
+      this.handleInBody(token);
+    } else if (token.tagID === $.HTML) {
+      if (HTML_IN_BODY_INSERTION_MODES.includes(insertionMode)) this.parserAddParseError(token);
+    } else if (FRAMESET_INSERTION_MODES.includes(insertionMode)) {
+      if (
+        token.tagID !== $.NOFRAMES &&
+        (insertionMode !== InsertionMode.IN_FRAMESET ||
+          (token.tagID !== $.FRAMESET && token.tagID !== $.FRAME))
+      ) {
+        this.parserAddParseError(token);
+      }
+    } else if (insertionMode === InsertionMode.IN_COLUMN_GROUP) {
+      if (
+        token.tagID !== $.COL &&
+        token.tagID !== $.TEMPLATE &&
+        this.openElements.currentTagId !== $.COLGROUP
+      ) {
+        this.parserAddParseError(token);
+      }
+    } else if (SELECT_INSERTION_MODES.includes(insertionMode)) {
+      if (
+        insertionMode === InsertionMode.IN_SELECT_IN_TABLE &&
+        (token.tagID === $.TABLE ||
+          (tableTag && token.tagID !== $.COL && token.tagID !== $.COLGROUP))
+          ? true
+          : !SELECT_OWN_TAGS.includes(token.tagID)
+      ) {
+        this.parserAddParseError(token);
+      }
+    } else if (
+      TABLE_INSERTION_MODES.includes(insertionMode) &&
+      (token.tagID === $.TABLE ||
+        token.tagID === $.FORM ||
+        (token.tagID === $.INPUT &&
+          token.attrs.some(
+            (attr) => attr.name === "type" && attr.value.toLowerCase() === "hidden",
+          )))
+    ) {
+      this.parserAddParseError(token);
+    }
+    super._startTagOutsideForeignContent(token);
+  }
+
+  override onEndTag(token: Token.TagToken): void {
+    this.handleToken(token);
+    if (this.currentNotInHTML) {
+      const node = this.openElements.current as DefaultTreeAdapterMap["element"];
+      if (
+        token.tagID === $.P ||
+        token.tagID === $.BR ||
+        defaultTreeAdapter.getTagName(node).toLowerCase() !== token.tagName
+      ) {
+        this.parserAddParseError(token);
+      }
+    }
+    super.onEndTag(token);
+  }
+
+  override _endTagOutsideForeignContent(token: Token.TagToken): void {
+    let insertionMode = this.insertionMode;
+    if (
+      AFTER_BODY_INSERTION_MODES.includes(insertionMode) &&
+      (token.tagID !== $.HTML || insertionMode === InsertionMode.AFTER_AFTER_BODY)
+    ) {
+      this.parserAddParseError(token);
+      this.handleInBody(token);
+      insertionMode = InsertionMode.IN_BODY;
+    } else if (
+      insertionMode === InsertionMode.IN_BODY ||
+      (IN_BODY_INSERTION_MODES.includes(insertionMode) && !CELL_OWN_TAGS.includes(token.tagID))
+    ) {
+      this.handleInBody(token);
+    } else if (
+      insertionMode === InsertionMode.IN_SELECT_IN_TABLE &&
+      CELL_OWN_TAGS.includes(token.tagID) &&
+      this.openElements.hasInTableScope(token.tagID)
+    ) {
+      this.parserAddParseError(token);
+    }
     const stackTop = this.openElements.stackTop;
     const current = this.openElements.current;
-    const errCount = this.errCount;
-    super.onEndTag(token);
+    this.endTagErrCount = this.errCount;
+    super._endTagOutsideForeignContent(token);
     if (
-      this.errCount === errCount &&
+      this.errCount === this.endTagErrCount &&
       (token.tagName === "br" ||
         (this.insertionMode === insertionMode &&
           this.openElements.stackTop === stackTop &&
@@ -540,7 +1014,7 @@ export function parse(
   parser = new GumboParser({
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-    onParseError: (err) => parser!.addError(err, null),
+    onParseError: (err) => parser!.addTokenizerError(err),
   }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.input = input;
   parser.tokenizer.write(input, true);
@@ -669,7 +1143,7 @@ export function fragment(
     GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
       scriptingEnabled:
         options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-      onParseError: (err) => parser!.addError(err, null),
+      onParseError: (err) => parser!.addTokenizerError(err),
     }) as GumboParser
   ).setLimits(
     options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,

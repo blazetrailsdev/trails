@@ -25,6 +25,8 @@ import {
   xmlNewDocNode,
   xmlNewDocText,
   xmlNewNs,
+  xmlNewReference,
+  XmlDocStruct as _XmlDocStruct,
   XmlNodeStruct,
   xmlNodeSetContent,
   XmlNsStruct,
@@ -76,8 +78,15 @@ const XmlDtdStruct = {
     XmlNsStruct.next(ptr + 56) ? XmlNsStruct.href(ptr + 48) : null,
 };
 
+/** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+const XmlDocStruct = {
+  version: _XmlDocStruct.version,
+  extSubset: (ptr: number): number => XmlNsStruct.next(ptr + 48),
+};
+
 Nokogiri.LibXml2 = {
   XmlAttributeStruct,
+  XmlDocStruct,
   XmlDtdStruct,
   ...libxml2,
   addFunction,
@@ -106,6 +115,7 @@ Nokogiri.LibXml2 = {
   xmlNewDocNode,
   xmlNewDocText,
   xmlNewNs,
+  xmlNewReference,
   XmlNodeStruct,
   xmlNodeSetContent,
   XmlNsStruct,
