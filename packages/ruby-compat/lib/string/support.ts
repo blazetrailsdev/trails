@@ -79,6 +79,20 @@ export function stringValue(val: unknown): string {
 }
 
 /**
+ * `StringValueCStr` (`vendor/ruby/v3.3.11/string.c:2667` `rb_string_value_cstr`): `StringValue`,
+ * then a String holding a NUL raises. A JS string is never in a wide encoding, so only the
+ * "null byte" arm is reachable.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function stringValueCStr(val: unknown): string {
+  const str = stringValue(val);
+  if (str.includes("\0")) throw new ArgumentError("string contains null byte");
+  return str;
+}
+
+/**
  * `rb_check_string_type` (`vendor/ruby/v3.3.11/string.c:2690`): a String, its `to_str`, or nil.
  *
  * @nativeForm none
