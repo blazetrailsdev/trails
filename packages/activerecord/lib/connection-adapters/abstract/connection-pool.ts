@@ -46,6 +46,7 @@ import { SchemaMigration } from "../../schema-migration.js";
 import { InternalMetadata } from "../../internal-metadata.js";
 import { MigrationContext, Migrator } from "../../migration.js";
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export interface AbstractPool {
   get schemaCache(): unknown;
 }
@@ -60,6 +61,7 @@ export class NullConfig {
 
 const NULL_CONFIG = new NullConfig();
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const AbstractPool = {};
 
 export class NullPool implements AbstractPool {

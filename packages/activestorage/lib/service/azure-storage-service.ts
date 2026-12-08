@@ -165,6 +165,7 @@ async function _signedQuery(
   ).toString();
 }
 
+/** @noRailsEquivalent CONVERGEABLE activestorage-azure-rails-8-1-extension-marker */
 export class AzureStorageService extends Service {
   readonly client: BlobServiceClient;
   readonly container: string;
