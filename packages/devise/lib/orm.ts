@@ -87,7 +87,11 @@ export class Orm {
   static DirtyTrackingMongoidMethods = DirtyTrackingMongoidMethods;
 
   static isActiveRecord(model: unknown): boolean | null {
-    return TopLevel.ActiveRecord != null && rbClassInheritedP(model, TopLevel.ActiveRecord.Base);
+    return (
+      TopLevel.ActiveRecord != null &&
+      model !== TopLevel.ActiveRecord.Base &&
+      rbClassInheritedP(model, TopLevel.ActiveRecord.Base)
+    );
   }
 
   static [included](model: object): void {

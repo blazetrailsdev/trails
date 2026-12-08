@@ -490,19 +490,18 @@ interface SessionSerializable {
 
 export function configureWardenBang(): boolean {
   return (Devise._wardenConfigured ||= (() => {
-    const wardenConfig = Devise.wardenConfig!;
-    wardenConfig.failureApp = new Delegator();
-    wardenConfig.defaultScope = Devise.defaultScope;
-    wardenConfig.intercept401 = false;
+    Devise.wardenConfig!.failureApp = new Delegator();
+    Devise.wardenConfig!.defaultScope = Devise.defaultScope;
+    Devise.wardenConfig!.intercept401 = false;
 
     for (const mapping of Object.values(Devise.mappings)) {
-      wardenConfig.scopeDefaults(mapping.name, { strategies: mapping.strategies });
+      Devise.wardenConfig!.scopeDefaults(mapping.name, { strategies: mapping.strategies });
 
-      wardenConfig.serializeIntoSession(mapping.name, (record: unknown) =>
+      Devise.wardenConfig!.serializeIntoSession(mapping.name, (record: unknown) =>
         (mapping.to as unknown as SessionSerializable).serializeIntoSession(record),
       );
 
-      wardenConfig.serializeFromSession(mapping.name, (args: unknown[]) =>
+      Devise.wardenConfig!.serializeFromSession(mapping.name, (args: unknown[]) =>
         (mapping.to as unknown as SessionSerializable).serializeFromSession(...args),
       );
     }

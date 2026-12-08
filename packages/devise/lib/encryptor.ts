@@ -1,5 +1,6 @@
 import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { Engine, Password } from "@blazetrails/bcrypt";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "./namespaces.js";
 
 interface EncryptorHost {
@@ -7,15 +8,18 @@ interface EncryptorHost {
   stretches: number;
 }
 
-export const Encryptor = {
-  digest(klass: EncryptorHost, password: string): string {
+export class Encryptor {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+
+  static digest(klass: EncryptorHost, password: string): string {
     if (isPresent(klass.pepper)) {
       password = `${password}${klass.pepper}`;
     }
     return Password.create(password, { cost: klass.stretches }).toString();
-  },
+  }
 
-  compare(klass: EncryptorHost, hashedPassword: string | null, password: string): boolean {
+  static compare(klass: EncryptorHost, hashedPassword: string | null, password: string): boolean {
     if (isBlank(hashedPassword)) return false;
     const bcrypt = new Password(hashedPassword);
     if (isPresent(klass.pepper)) {
@@ -23,7 +27,7 @@ export const Encryptor = {
     }
     password = Engine.hashSecret(password, bcrypt.salt)!;
     return Devise.secureCompare(password, hashedPassword);
-  },
-};
+  }
+}
 
 Devise.Encryptor = Encryptor;

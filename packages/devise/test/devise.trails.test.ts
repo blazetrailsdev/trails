@@ -2,7 +2,16 @@ import { afterAll, describe, expect, it } from "vitest";
 import { classAttribute } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { Devise, Mapping, Models, ParameterFilter, TokenGenerator } from "../lib/index.js";
+import { Parameters } from "@blazetrails/actionpack";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import {
+  Devise,
+  Mapping,
+  Models,
+  ParameterFilter,
+  ParameterSanitizer,
+  TokenGenerator,
+} from "../lib/index.js";
 
 describe("Devise module registry", () => {
   it("registers the gem's modules in Devise::ALL order", () => {
@@ -110,6 +119,49 @@ describe("Devise::ParameterFilter", () => {
       id: "1",
     });
     expect(filter.stringifyParams("raw")).toBe("raw");
+  });
+});
+
+describe("Devise::ParameterSanitizer", () => {
+  const resource = { authenticationKeys: ["email"] };
+  const sanitizer = (params: Record<string, unknown>) =>
+    new ParameterSanitizer(resource, "user", new Parameters(params));
+  const toObject = (sanitized: unknown) => ({ ...(sanitized as { toHash(): object }).toHash() });
+
+  it("permits the authentication keys and the action's defaults", () => {
+    const sanitized = sanitizer({ user: { email: "jose", role: "invalid", password: "x" } });
+    expect(toObject(sanitized.sanitize("signUp"))).toEqual({ email: "jose", password: "x" });
+  });
+
+  it("answers empty params when the resource params are not a hash", () => {
+    expect(toObject(sanitizer({ user: "string" }).sanitize("signIn"))).toEqual({});
+    expect(toObject(sanitizer({ user: null }).sanitize("signIn"))).toEqual({});
+  });
+
+  it("adds and removes keys, and takes a block", () => {
+    const withKeys = sanitizer({ user: { email: "jose@omglol", username: "jose" } });
+    withKeys.permit("signIn", { keys: ["username"], except: ["email"] });
+    expect(toObject(withKeys.sanitize("signIn"))).toEqual({ username: "jose" });
+
+    const withBlock = sanitizer({ user: { username: "jose" } });
+    withBlock.permit("signIn", (user) => user.permit("username"));
+    expect(toObject(withBlock.sanitize("signIn"))).toEqual({ username: "jose" });
+
+    const authKeysHash = new ParameterSanitizer(
+      { authenticationKeys: { login: true } },
+      "user",
+      new Parameters({ user: { login: "jose", email: "x" } }),
+    );
+    expect(toObject(authKeysHash.sanitize("signIn"))).toEqual({ login: "jose" });
+  });
+
+  it("raises NotImplementedError for an action with no permitted parameters", () => {
+    expect(() => sanitizer({ user: { email: "jose" } }).sanitize("unknown")).toThrow(
+      NotImplementedError,
+    );
+    expect(() => sanitizer({ user: { email: "jose" } }).sanitize("unknown")).toThrow(
+      /devise_parameter_sanitizer\.permit\(:unknown, keys: \[:param1, :param2, :param3\]\)/,
+    );
   });
 });
 
