@@ -5827,6 +5827,9 @@ function extendsRecordBase(
   return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
 }
 
+const ATTRIBUTE_METHOD_NAME =
+  /_[a-z0-9_]*(Changed|PreviouslyChanged|Was|Change|WillChange|BeforeLastSave|InDatabase)$/;
+
 function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
   return node.members.some(
     (m) =>
@@ -6094,6 +6097,10 @@ export function extractClass(
       const declared = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
       const declaredParams = declared && !refParams ? propertySignatureParams(member, checker) : [];
       const aliasParams = refParams ?? (declaredParams.length > 0 ? declaredParams : null);
+      const callableDeclare =
+        declared &&
+        member.type !== undefined &&
+        checker.getTypeAtLocation(member.type).getCallSignatures().length > 0;
       const method: MethodInfo = {
         name: memberName,
         visibility,
@@ -6105,7 +6112,12 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
-        ...(declared && !isStatic && (extendsRecordBase(node, checker) || isClassModule(node))
+        ...(declared &&
+        !isStatic &&
+        !refParams &&
+        ((extendsRecordBase(node, checker) &&
+          (!callableDeclare || ATTRIBUTE_METHOD_NAME.test(memberName))) ||
+          (!callableDeclare && isClassModule(node)))
           ? { attributeReader: true }
           : {}),
       };

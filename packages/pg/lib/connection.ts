@@ -143,10 +143,7 @@ export class Connection {
    * @noRailsEquivalent PERMANENT
    */
   private _whichhost = 0;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   private _ioptsForReset: Record<string, unknown> | null = null;
   declare asyncIsnonblocking: Connection["isnonblocking"];
   declare isNonblocking: Connection["isnonblocking"];

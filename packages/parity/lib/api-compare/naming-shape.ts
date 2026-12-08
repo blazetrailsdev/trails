@@ -113,7 +113,9 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   if (leading) return "invented";
   if (decl.attributeReader === true) return "plain";
   const core = name.replace(/^_+|_+$/g, "");
-  if (/[A-Za-z0-9]_[A-Za-z0-9]/.test(core) && !/^[A-Z]/.test(core)) return "snake";
+  if (/[A-Za-z0-9]_[A-Za-z0-9]/.test(core) && !(decl.isStatic === true && /^[A-Z]/.test(core))) {
+    return "snake";
+  }
   return "plain";
 }
 
@@ -155,6 +157,15 @@ export const VENDORED_RUBY_PAIRINGS: Readonly<Record<string, VendoredRubyEntity>
   "repl-adapter.ts": { ivars: ["description"], site: "lib/irb/helper_method/base.rb:10" },
   "secure-random.ts": { methods: { choose: true }, site: "lib/random/formatter.rb:314" },
   "set.ts": { ivars: ["hash"], site: "lib/set.rb:243" },
+};
+
+/**
+ * A gem C extension's hidden ivars, keyed `<package>/<src-relative TS file>`:
+ * the IDs its `rb_iv_set` calls name, which `rails-api.json` (assigned Ruby
+ * ivars only) does not record. `site` is relative to `vendor/`.
+ */
+export const EXTENSION_IVARS: Readonly<Record<string, VendoredRubyEntity>> = {
+  "pg/connection.ts": { ivars: ["iopts_for_reset"], site: "pg/v1.6.2/ext/pg_connection.c:268" },
 };
 
 function vendoredPairing(entity: VendoredRubyEntity): RubyPairing {
@@ -346,7 +357,10 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       ];
       return {
         methods,
-        ivars: new Set(withHosts.flatMap((info) => info.ivars ?? [])),
+        ivars: new Set([
+          ...withHosts.flatMap((info) => info.ivars ?? []),
+          ...(file !== undefined ? (EXTENSION_IVARS[`${pkg}/${file}`]?.ivars ?? []) : []),
+        ]),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
         predicates,
         optionKeys: new Set(paired.flatMap(underscoreSymbols)),
