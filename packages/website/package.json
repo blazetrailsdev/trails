@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "pretest": "svelte-kit sync",
     "test": "vitest run",
-    "docs:typedoc": "pnpm -w exec tsc --build tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs",
+    "docs:typedoc": "pnpm -w exec tsc --build tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs && node scripts/api-index.mjs",
     "docs:dev": "pnpm run docs:typedoc && vitepress dev docs",
     "docs:build": "pnpm run docs:typedoc && NODE_OPTIONS=--max-old-space-size=8192 vitepress build docs",
     "docs:preview": "vitepress preview docs",

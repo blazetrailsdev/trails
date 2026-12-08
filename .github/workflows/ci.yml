@@ -1050,6 +1050,11 @@ jobs:
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
+      - name: API reference lists every published package
+        if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+        run: |
+          pnpm --filter @blazetrails/website exec svelte-kit sync
+          pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
         run: >
           pnpm vitest run
