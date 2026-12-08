@@ -1,7 +1,6 @@
 {
   "files": {
     "packages/activerecord/lib/connection-handling.ts": ["_connection", "connection"],
-    "packages/activerecord/lib/database-configurations/hash-config.ts": ["_pool", "pool"],
     "packages/mail/lib/check-delivery-params.ts": [
       "_check",
       "_checkAddr",
