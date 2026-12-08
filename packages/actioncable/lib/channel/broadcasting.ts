@@ -14,9 +14,13 @@ interface BroadcastingServer {
 }
 
 export class ClassMethods {
-  static broadcastTo(this: BroadcastingClass, model: unknown, message: unknown): Promise<unknown> {
+  static broadcastTo(
+    this: BroadcastingClass,
+    broadcastables: unknown,
+    message: unknown,
+  ): Promise<unknown> {
     return (ActionCable.server() as BroadcastingServer).broadcast(
-      this.broadcastingFor(model),
+      this.broadcastingFor(broadcastables),
       message,
     );
   }
