@@ -281,10 +281,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "should have an origin of 'http://192.0.2.16:8000'",
   ],
   "when parsed from 'http://example.com'": [
-    "when inspected, should have the correct URI",
-    "when inspected, should have the correct class name",
-    "when inspected, should have the correct object id",
-    "when inspected, should have the sub-classes name",
     "should use port 80",
     "should have a request URI of '/'",
     "should be considered absolute",
@@ -317,7 +313,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "when joined with a bogus object a TypeError should be raised",
     "should have the correct username after assignment",
     "should have the correct password after assignment",
-    "should correctly convert to a hash",
     "should be identical to its duplicate",
     "should have an origin of 'http://example.com'",
   ],
@@ -577,7 +572,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "should be equal to http://example.com:/",
     "should be equal to http://example.com:80/",
     "should be equal to http://EXAMPLE.COM/",
-    "should correctly convert to a hash",
     "should be identical to its duplicate",
     "should have an origin of 'http://example.com'",
     "should not change if encoded with the normalizing algorithm",
@@ -592,7 +586,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "should have a route of 'http://example.com:8080/' from 'http://example.com:80/path/to/'",
     "should have a route of '../../' from 'http://example.com:8080/path/to/'",
     "should have a route of 'http://example.com:8080/' from 'http://user:pass@example.com/path/to/'",
-    "should correctly convert to a hash",
     "should be identical to its duplicate",
     "should have an origin of 'http://example.com:8080'",
     "should not change if encoded with the normalizing algorithm",
@@ -667,7 +660,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "should have a route of 'http://example.com/path/to/' from 'http://user:pass@example.com/path/to/'",
     "should have a route of '../../path/to/resource/' from 'http://example.com/to/resource/'",
     "should have a route of './' from 'http://example.com/path/to/resource/?query=x'",
-    "should correctly convert to a hash",
     "should be identical to its duplicate",
   ],
   "when parsed from 'relative/path/to/resource'": [
@@ -1196,10 +1188,7 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "gives mutable strings to a dup of a frozen original",
     "keeps the methods defined on the original",
   ],
-  "support serialization roundtrip": [
-    "is in a working state after being serialized with Marshal",
-    "is in a working state after being serialized with YAML",
-  ],
+  "support serialization roundtrip": ["is in a working state after being serialized with Marshal"],
   "when initialized in a non-main `Ractor`": [
     "should have the same value as if used in the main `Ractor`",
   ],
@@ -1208,7 +1197,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
     "always resets deferral afterward",
     "returns nil",
   ],
-  "YAML safe loading": ["doesn't serialize anonymous objects"],
   "when a host has a pct-encoded percent sign": [
     "keeps the percent sign pct-encoded in the normalized host",
     "normalizes to a URI that normalizes to itself",

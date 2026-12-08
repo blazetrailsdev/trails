@@ -4,7 +4,20 @@ import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbModToS,
+  rbDeclareIvar,
+  rbObjClassname,
+  rbObjId,
+  rbObjInstanceVariables,
+  rbObjIvarGet,
+  rbObjIvarSet,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
 import "./constants.generated.js";
 
@@ -871,6 +884,28 @@ export class URI {
     return this.toString();
   }
 
+  toHash(): Record<string, unknown> {
+    return {
+      scheme: this.scheme,
+      user: this.user,
+      password: this.password,
+      host: this.host,
+      port: this.port,
+      path: this.path,
+      query: this.query,
+      fragment: this.fragment,
+    };
+  }
+
+  inspect(): string {
+    return sprintf(
+      "#<%s:%#0x URI:%s>",
+      rbModToS(this.constructor as typeof URI),
+      rbObjId(this),
+      this.toString(),
+    );
+  }
+
   deferValidation(block?: () => void): void {
     const validationWasDeferred = !!this._validationDeferred;
     let saved: Components | undefined;
@@ -887,6 +922,25 @@ export class URI {
     } finally {
       this._validationDeferred = validationWasDeferred;
     }
+  }
+
+  encodeWith(coder: Coder): null {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (value !== NONE) {
+        const key = ivar.slice(1);
+        coder[key] = value;
+      }
+    }
+    return null;
+  }
+
+  initWith(coder: Coder): null {
+    this.resetIvs();
+    for (const [key, value] of Object.entries(coder)) {
+      rbObjIvarSet(this, `@${key}`, value);
+    }
+    return null;
   }
 
   validate(): null | undefined {
@@ -992,6 +1046,14 @@ export class URI {
   }
 
   /** @internal */
+  private initializeCopy(_other: URI): void {
+    for (const ivar of rbObjInstanceVariables(this)) {
+      const value = rbObjIvarGet(this, ivar);
+      if (typeof value === "string") rbObjIvarSet(this, ivar, rbObjDup(value));
+    }
+  }
+
+  /** @internal */
   private isComponentsRestoredElsewhere(): boolean {
     return Object.isFrozen(this) || !!this._validationDeferred;
   }
@@ -1094,5 +1156,31 @@ for (const setter of RestoreOnFailure) {
     descriptor.set ? { ...descriptor, set: restoring } : { ...descriptor, value: restoring },
   );
 }
+
+rbDeclareIvar(URI, "@site", "_site");
+rbDeclareIvar(URI, "@normalized_site", "_normalizedSite");
+rbDeclareIvar(URI, "@scheme", "_scheme");
+rbDeclareIvar(URI, "@user", "_user");
+rbDeclareIvar(URI, "@normalized_scheme", "_normalizedScheme");
+rbDeclareIvar(URI, "@normalized_user", "_normalizedUser");
+rbDeclareIvar(URI, "@uri_string", "_uriString");
+rbDeclareIvar(URI, "@hash", "_hash");
+rbDeclareIvar(URI, "@userinfo", "_userinfo");
+rbDeclareIvar(URI, "@normalized_userinfo", "_normalizedUserinfo");
+rbDeclareIvar(URI, "@authority", "_authority");
+rbDeclareIvar(URI, "@password", "_password");
+rbDeclareIvar(URI, "@normalized_authority", "_normalizedAuthority");
+rbDeclareIvar(URI, "@port", "_port");
+rbDeclareIvar(URI, "@normalized_password", "_normalizedPassword");
+rbDeclareIvar(URI, "@host", "_host");
+rbDeclareIvar(URI, "@normalized_host", "_normalizedHost");
+rbDeclareIvar(URI, "@normalized_port", "_normalizedPort");
+rbDeclareIvar(URI, "@path", "_path");
+rbDeclareIvar(URI, "@normalized_path", "_normalizedPath");
+rbDeclareIvar(URI, "@normalized_query", "_normalizedQuery");
+rbDeclareIvar(URI, "@fragment", "_fragment");
+rbDeclareIvar(URI, "@normalized_fragment", "_normalizedFragment");
+rbDeclareIvar(URI, "@query", "_query");
+rbDeclareIvar(URI, "@validation_deferred", "_validationDeferred");
 
 AddressableSeat.URI = URI;
