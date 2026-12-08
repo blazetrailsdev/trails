@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ledgeredClassEntries,
   constantResidue,
   isReceipted,
   renderSeatBlock,
@@ -287,5 +288,21 @@ describe("seat blocks", () => {
     } finally {
       await fs.rm(dir, { recursive: true });
     }
+  });
+});
+
+describe("ledgeredClassEntries", () => {
+  const azure = { file: "service/azure.ts", tsName: "AzureStorageService", fqn: "" };
+  const seated = { file: "service.ts", tsName: "Service.Disk", fqn: "", from: "service/disk.ts" };
+  const other = { file: "service/s3.ts", tsName: "S3Service", fqn: "" };
+
+  it("holds a walked class a constant row names, by the module it lives in", () => {
+    const held = new Set(["service/azure.ts::AzureStorageService", "service/disk.ts::Disk"]);
+    expect(ledgeredClassEntries(held, [], [azure, seated, other])).toEqual([azure, seated]);
+  });
+
+  it("leaves a class the manifest already pairs", () => {
+    const held = new Set(["service/azure.ts::AzureStorageService"]);
+    expect(ledgeredClassEntries(held, [{ ...azure }], [azure])).toEqual([]);
   });
 });

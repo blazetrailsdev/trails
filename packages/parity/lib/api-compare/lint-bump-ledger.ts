@@ -152,7 +152,7 @@ export async function main(argv: string[]): Promise<number> {
     const current = new Map(hashes.map((h) => [keyOf(h), h.digest]));
     const seed = liveRows(pairSeed(basePins, hashes, from, to), pins, current);
     const bodyRows = (ledgers.get(s.name) ?? []).filter(
-      (r) => r.kind !== "signature" && r.kind !== "constant",
+      (r) => r.kind !== "signature" && r.kind !== "constant" && r.kind !== "member",
     );
     problems.push(...seedDiff(bodyRows, carrySeed(seed, base)));
   }

@@ -73,6 +73,13 @@
  * is unreachable from outside, so `rails-private-jsdoc` puts `@internal` on a
  * public member with one of these names.
  *
+ * `ledgered` is the bump ledger's hold (RFC 0191 § 3, rule 3): for each TS
+ * file, the names a ledgered pair may be declared under. A bump that removes a
+ * Rails-private method, or moves a drifted one's visibility, leaves the port's
+ * tag unverified until the burn-down re-reads it, so `rails-private-jsdoc` and
+ * `unbacked-internal-needs-receipt` report nothing on these names. The
+ * deprecation manifest leaves a ledgered pair's name out the same way.
+ *
  * Run after `pnpm parity:api` (or `ruby packages/parity/lib/api-compare/extract-ruby-api.rb`):
  *   pnpm rails-privates:manifest
  */
@@ -92,6 +99,16 @@ import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
 import { projectPrivateNames } from "./privates-projection.js";
 import { diffDeprecatedManifest } from "./deprecated-manifest-diff.js";
+import {
+  type LedgerRow,
+  definedMethods,
+  heldPairs,
+  ledgerPath,
+  ledgeredTsNames,
+  mixinHosts,
+} from "./bump-ledger.js";
+import { keyOf } from "./body-pins.js";
+import { SOURCES } from "../../../../vendor/sources.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../../..");
@@ -134,6 +151,14 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
   if (formatted === current) return;
   fs.mkdirSync(path.dirname(RUNTIME_MODULE_PATH), { recursive: true });
   fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
+}
+
+/** Every committed bump-ledger row under `root`; none where no ledger file exists. */
+function ledgerRows(root: string): LedgerRow[] {
+  return SOURCES.flatMap((s) => {
+    const file = ledgerPath(s.name, path.join(root, "vendor"));
+    return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as LedgerRow[]) : [];
+  });
 }
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
@@ -179,6 +204,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
       instanceFiles: {},
       entityInstanceFiles: {},
       ivarFiles: {},
+      ledgered: {},
     });
     flushManifestBatch();
     return 0;
@@ -282,6 +308,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     instanceFiles: Record<string, string[]>;
     entityInstanceFiles: Record<string, Record<string, string[]>>;
     ivarFiles: Record<string, string[]>;
+    ledgered: Record<string, string[]>;
   }
   const manifest: Manifest = {
     files: {},
@@ -289,7 +316,16 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     instanceFiles: {},
     entityInstanceFiles: {},
     ivarFiles: {},
+    ledgered: {},
   };
+
+  const ledger = ledgerRows(loaded.root);
+  for (const k of ledgeredTsNames(ledger, mixinHosts(railsApi), definedMethods(railsApi))) {
+    const pkgDir = loaded.packageDirs[k.package];
+    if (!pkgDir) continue;
+    const tsRel = path.posix.join(pkgDir, k.tsFile.split(path.sep).join("/"));
+    manifest.ledgered[tsRel] = [...new Set([...(manifest.ledgered[tsRel] ?? []), k.tsName])].sort();
+  }
 
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
     const pkgDir = loaded.packageDirs[pkg];
@@ -479,6 +515,9 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     instanceFiles: sortedInstanceFiles,
     entityInstanceFiles: sortedEntityInstanceFiles,
     ivarFiles: sortedIvarFiles,
+    ledgered: Object.fromEntries(
+      Object.entries(manifest.ledgered).sort(([a], [b]) => (a < b ? -1 : 1)),
+    ),
   };
 
   writeJsonManifest(OUT, final);
@@ -603,6 +642,7 @@ function walkRubyFiles(dir: string, out: string[]): void {
 function buildDeprecatedManifest(loaded: ManifestRoot): { files: Record<string, string[]> } | null {
   const libPaths = loaded.libPaths;
   const files: Record<string, string[]> = {};
+  const ledgered = heldPairs(ledgerRows(loaded.root));
   for (const [pkg, pkgDir] of Object.entries(loaded.packageDirs)) {
     const libDir = libPaths[pkg];
     if (!libDir || !fs.existsSync(libDir)) return null;
@@ -614,7 +654,10 @@ function buildDeprecatedManifest(loaded: ManifestRoot): { files: Record<string, 
       const rubyRel = path.relative(libDir, rubyAbs).split(path.sep).join("/");
       const tsRel = path.posix.join(pkgDir, rubyFileToTs(rubyRel, pkg).split(path.sep).join("/"));
       const tsNames = new Set<string>(files[tsRel] ?? []);
-      for (const ruby of rubyNames) for (const c of rubyMethodToTs(ruby) ?? []) tsNames.add(c);
+      for (const ruby of rubyNames) {
+        if (ledgered.has(keyOf({ package: pkg, rubyFile: rubyRel, rubyName: ruby }))) continue;
+        for (const c of rubyMethodToTs(ruby) ?? []) tsNames.add(c);
+      }
       if (tsNames.size > 0) files[tsRel] = [...tsNames].sort();
     }
   }
