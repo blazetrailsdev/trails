@@ -899,7 +899,7 @@ export class AbstractAdapter implements Quoting {
   }
 
   /**
-   * @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:194-197
+   * @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:210-213
    * @inlinedFrom ActiveRecord::ConnectionAdapters::DatabaseStatements#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:6-9
    */
   constructor(
