@@ -31,6 +31,7 @@ export default {
     "../chronic",
     "../chunky-png",
     "../date",
+    "../devise",
     "../did-you-mean",
     "../et-orbi",
     "../fugit",

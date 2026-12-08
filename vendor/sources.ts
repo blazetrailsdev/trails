@@ -1560,6 +1560,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise",
+    origin: {
+      type: "git",
+      url: "https://github.com/heartcombo/devise.git",
+      // devise is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's authority is RFC 0273.
+      ref: "v5.0.4",
+    },
+    packages: [
+      {
+        name: "devise",
+        libPath: "lib/devise",
+        libEntryFile: "lib/devise.rb",
+        extraLibPaths: ["app/controllers", "app/helpers", "app/mailers", "lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",

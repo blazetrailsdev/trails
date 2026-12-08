@@ -1393,6 +1393,34 @@ importers:
         specifier: ^0.5.1
         version: 0.5.1
 
+  packages/devise:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/bcrypt':
+        specifier: workspace:*
+        version: link:../bcrypt
+      '@blazetrails/orm-adapter':
+        specifier: workspace:*
+        version: link:../orm-adapter
+      '@blazetrails/responders':
+        specifier: workspace:*
+        version: link:../responders
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/did-you-mean:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2819,6 +2847,9 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../../packages/devise
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../../packages/did-you-mean

@@ -73,6 +73,7 @@
     "@blazetrails/geared-pagination": "workspace:*",
     "@blazetrails/addressable": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/web-push": "workspace:*",
     "@blazetrails/chunky-png": "workspace:*",
