@@ -63,6 +63,12 @@ describe("consoleLine", () => {
     expect(await run("[x, y]")).toEqual([1, 2]);
   });
 
+  it("forgets a lexical binding the failed input dropped", async () => {
+    const run = console();
+    await expect(run("let z; nope()")).rejects.toThrow(ReferenceError);
+    expect(await run("let z = 1; z")).toBe(1);
+  });
+
   it("does not keep a declaration whose initializer threw", async () => {
     const run = console();
     await expect(run("const boom = (() => { throw new Error('x') })()")).rejects.toThrow("x");

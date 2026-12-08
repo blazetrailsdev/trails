@@ -1476,9 +1476,10 @@ ratified here so no port re-derives them.
 - **A non-V8 stack.** `Location` reads V8 `at …` frames and SpiderMonkey /
   JavaScriptCore `name@url:line:col` frames, so `excBacktraceLocations` answers
   frames on all three engines, and a template's `sourceURL` frame maps back to
-  its line on Firefox as on Chromium. JavaScriptCore drops the `sourceURL` of
-  `new Function` and `eval` code from its frames, so on WebKit a template
-  frame has no path and the error page names no template line.
+  its line on Firefox as on Chromium. WebKit does not yet: JavaScriptCore drops the
+  `sourceURL` of `new Function` and `eval` code, which is how the playground
+  loads a template, so loading templates by URL is open work
+  (`error-page-template-line-on-webkit`), not a runtime limit.
   `Command.FILE_REGEXP` still reads V8 frames only, so off V8
   `Thor::Command#handle_argument_error?` hands every arity-like
   `ArgumentError` to `handle_argument_error`: `sans_backtrace` is empty, which

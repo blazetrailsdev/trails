@@ -107,7 +107,8 @@ export class Location {
 
 const MRI_FRAME = /^(.+?)(?::(\d+))?:in (?:`([^']*)'|unknown method)$/;
 
-const NON_V8_FRAME = /^(?:async\*)?([^\s@:]*|global code|eval code|module code)@(.+)$/;
+const NON_V8_FRAME =
+  /^(?:async\*)?([^\s@:]*|global code|eval code|module code)@(.*(?::\d+:\d+|\[native code\]))$/;
 
 const SEND_FRAME = /^\s+at\s+(?:async\s+)?(?:sendInternal|rbFSend)\s.*\bobject\.[jt]s:/;
 

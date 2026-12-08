@@ -41,6 +41,12 @@ describe("Thread::Backtrace::Location", () => {
     expect(excBacktrace(error)).toEqual(["/a.js:4:in `inner'", "/b.js:5:in unknown method"]);
   });
 
+  it("does not read an @ in a V8 message as a frame", () => {
+    const error = new Error("x");
+    error.stack = "Error: mail\nuser@example.com\ngit@github.com:o/r.git\n    at f (/a.js:1:2)";
+    expect(excBacktrace(error)).toEqual(["/a.js:1:in `f'"]);
+  });
+
   it("answers a nil label and a 0 lineno for a frame with neither", () => {
     const loc = new Location("    at <anonymous>");
     expect(loc.label).toBeNull();
