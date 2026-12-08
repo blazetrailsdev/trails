@@ -10,7 +10,13 @@ import {
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbFSend,
+  rbModMethodDefined,
+  rbModUndefMethod,
+  rbObjRespondTo,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
 
 type Options = Record<string, unknown>;
 
@@ -66,12 +72,12 @@ export class Responder {
 
   static {
     classAttribute.call(this, "errorStatus", {
-      default: "ok",
+      default: ":ok",
       instanceWriter: false,
       instancePredicate: false,
     });
     classAttribute.call(this, "redirectStatus", {
-      default: "found",
+      default: ":found",
       instanceWriter: false,
       instancePredicate: false,
     });
@@ -79,12 +85,16 @@ export class Responder {
     delegate.call(this.prototype, "isGet", "isPost", "isPatch", "isPut", "isDelete", {
       to: "request",
     });
+
+    if (rbModMethodDefined(this, "toJson")) rbModUndefMethod(this, "toJson");
+    if (rbModMethodDefined(this, "toYaml")) rbModUndefMethod(this, "toYaml");
   }
 
   constructor(controller: Controller, resources: unknown[], options: Options = {}) {
     this.controller = controller;
     this.request = this.controller.request;
-    this.format = this.controller.formats[0];
+    const format = this.controller.formats[0];
+    this.format = format.startsWith(":") ? format.slice(1) : format;
     this.resource = resources.at(-1);
     this.resources = resources;
     this.options = options;
@@ -136,7 +146,7 @@ export class Responder {
   protected navigationBehavior(error: unknown): unknown {
     if (this.isGet()) {
       throw error;
-    } else if (this.hasErrors() && this.defaultAction() != null) {
+    } else if (this.hasErrors() && this.defaultAction() != null && this.defaultAction() !== false) {
       return this.render(this.errorRenderingOptions());
     } else {
       return this.redirectTo(this.navigationLocation(), this.redirectOptions());
@@ -150,9 +160,9 @@ export class Responder {
     if (this.isGet()) {
       return this.display(this.resource);
     } else if (this.isPost()) {
-      return this.display(this.resource, { status: "created", location: this.apiLocation() });
+      return this.display(this.resource, { status: ":created", location: this.apiLocation() });
     } else {
-      return this.head("no_content");
+      return this.head(":no_content");
     }
   }
 
@@ -194,7 +204,7 @@ export class Responder {
   protected displayErrors(): unknown {
     return this.controller.render({
       [this.format]: this.resourceErrors(),
-      status: "unprocessable_entity",
+      status: ":unprocessable_entity",
     });
   }
 
@@ -221,8 +231,10 @@ export class Responder {
 
   /** @internal */
   protected defaultAction(): unknown {
-    return (this._action ??=
-      Responder.DEFAULT_ACTIONS_FOR_VERBS[this.request.requestMethodSymbol!] ?? null);
+    if (this._action == null || this._action === false) {
+      this._action = Responder.DEFAULT_ACTIONS_FOR_VERBS[this.request.requestMethodSymbol!] ?? null;
+    }
+    return this._action;
   }
 
   /** @internal */

@@ -1479,10 +1479,14 @@
     }
   },
   "responders": {
-    "rows": 2,
+    "rows": 4,
     "excluded": [],
     "unwalked": [],
-    "residue": { "action-controller/responder.ts::Responder": "ActionController::Responder" }
+    "residue": {
+      "action-controller/respond-with.ts::ClassMethods": "ActionController::RespondWith::ClassMethods",
+      "action-controller/respond-with.ts::RespondWith": "ActionController::RespondWith",
+      "action-controller/responder.ts::Responder": "ActionController::Responder"
+    }
   },
   "rqrcode": {
     "rows": 8,

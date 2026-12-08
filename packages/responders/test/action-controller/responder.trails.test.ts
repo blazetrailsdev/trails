@@ -43,8 +43,8 @@ describe("ActionController::Responder", () => {
     expect((TopLevel.ActionController as unknown as { Responder: unknown }).Responder).toBe(
       Responder,
     );
-    expect(Responder.errorStatus).toBe("ok");
-    expect(Responder.redirectStatus).toBe("found");
+    expect(Responder.errorStatus).toBe(":ok");
+    expect(Responder.redirectStatus).toBe(":found");
     expect(Responder.DEFAULT_ACTIONS_FOR_VERBS).toEqual({
       post: "new",
       patch: "edit",
@@ -66,16 +66,20 @@ describe("ActionController::Responder", () => {
     const created = controller("post", "html", true);
     await Responder.call(created, [valid], { allowOtherHost: true });
     expect(created.calls).toEqual([
-      ["redirectTo", [valid], { status: "found", allowOtherHost: true }],
+      ["redirectTo", [valid], { status: ":found", allowOtherHost: true }],
     ]);
 
     const located = controller("post", "html", true);
     await Responder.call(located, [valid], { location: () => "/there" });
-    expect(located.calls).toEqual([["redirectTo", "/there", { status: "found" }]]);
+    expect(located.calls).toEqual([["redirectTo", "/there", { status: ":found" }]]);
 
     const failed = controller("post", "html", true);
     await Responder.call(failed, [invalid], { location: () => "/never" });
-    expect(failed.calls).toEqual([["render", { action: "new", status: "ok" }]]);
+    expect(failed.calls).toEqual([["render", { action: "new", status: ":ok" }]]);
+
+    const falseAction = controller("post", "html", true);
+    await Responder.call(falseAction, [invalid], { action: false });
+    expect(falseAction.calls).toEqual([["render", { action: "new", status: ":ok" }]]);
   });
 
   it("answers an API format through the renderer", async () => {
@@ -86,18 +90,31 @@ describe("ActionController::Responder", () => {
     const created = controller("post", "json");
     await Responder.call(created, ["scope", valid]);
     expect(created.calls).toEqual([
-      ["render", { status: "created", location: ["scope", valid], json: valid }],
+      ["render", { status: ":created", location: ["scope", valid], json: valid }],
     ]);
 
     const updated = controller("put", "json");
     await Responder.call(updated, [valid]);
-    expect(updated.calls).toEqual([["head", "no_content"]]);
+    expect(updated.calls).toEqual([["head", ":no_content"]]);
 
     const failed = controller("post", "json");
     await Responder.call(failed, [invalid]);
     expect(failed.calls).toEqual([
-      ["render", { json: { errors: invalid.errors }, status: "unprocessable_entity" }],
+      ["render", { json: { errors: invalid.errors }, status: ":unprocessable_entity" }],
     ]);
+  });
+
+  it("sends a yaml or json request to to_format, as the gem undefines to_yaml and to_json", async () => {
+    for (const format of ["yaml", "json"]) {
+      const shown = controller("get", format);
+      ActionController.Renderers.RENDERERS.add(format);
+      try {
+        await Responder.call(shown, [valid]);
+      } finally {
+        if (format === "yaml") ActionController.Renderers.RENDERERS.delete(format);
+      }
+      expect(shown.calls).toEqual([["render", { [format]: valid }]]);
+    }
   });
 
   it("raises MissingRenderer for a format with no renderer, and uses a default response block", async () => {
