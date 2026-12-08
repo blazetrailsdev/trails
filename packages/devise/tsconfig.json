@@ -9,6 +9,8 @@
   "references": [
     { "path": "../ruby-compat" },
     { "path": "../activesupport" },
+    { "path": "../actionview" },
+    { "path": "../actionpack" },
     { "path": "../bcrypt" },
     { "path": "../warden" },
     { "path": "../responders" },
