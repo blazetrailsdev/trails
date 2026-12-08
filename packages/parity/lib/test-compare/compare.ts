@@ -79,6 +79,7 @@ import { isTestCaseUnported, isTestFileUnported } from "@blazetrails/parity/unpo
 import {
   ASSERTION_RECEIPTS,
   applyAssertionReceipts,
+  ledgeredReceipts,
   unconsumedAssertionReceipts,
 } from "./assertion-receipts.js";
 import { PATH_SEGMENT_ALIASES } from "@blazetrails/parity/conventions";
@@ -567,6 +568,11 @@ export function patternMatchOrder(testCases: readonly { pattern?: readonly strin
 
 function normPath(ancestors: string[], description: string): string {
   return [...ancestors, description].map(normalizeErb).join(" > ");
+}
+
+/** A `rails-tests.json` test path, spelled as the `rubyPath` of a mismatch record. */
+export function normTestPath(testPath: string): string {
+  return testPath.split(" > ").map(normalizeErb).join(" > ");
 }
 
 /** Increment a counter in a Map. */
@@ -1080,7 +1086,7 @@ export function main(
 
   const results: ConventionPackageResult[] = [];
 
-  const consumedReceipts = new Set<string>();
+  const consumedReceipts = new Set<string>(ledgeredReceipts(testLedger));
 
   for (const [pkg, pkgInfo] of Object.entries(ruby.packages)) {
     if (filterPkg && pkg !== filterPkg) continue;

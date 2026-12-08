@@ -26,7 +26,7 @@ export interface Pin extends PairKey {
 }
 
 export interface PairSeedRow extends PairKey {
-  kind: "drift" | "removed" | "signature" | "constant";
+  kind: "drift" | "removed" | "signature" | "constant" | "member";
   from: string;
   to: string;
 }
@@ -130,6 +130,9 @@ export interface TestDelta {
  * Per-package test delta between two `rails-tests.json` manifests. A test is
  * `moved` when a removed path's description and file reappear under a new
  * describe path, and `changed` when its path survives with a new signature.
+ * Same-named tests under sibling describes (`should handle nil` under each
+ * `Nodes::*`) each move to the new path sharing the longest tail with their
+ * own, and no new path is taken twice.
  */
 export function testDelta(
   active: RubyTestManifest,
@@ -146,16 +149,25 @@ export function testDelta(
     else if (testSignature(tc) !== testSignature(next)) changed.push(key);
   }
   const addedKeys = [...c.keys()].filter((k) => !a.has(k));
-  const addedByName = new Map<string, string>();
+  const addedByName = new Map<string, string[]>();
   for (const k of addedKeys) {
     const tc = c.get(k)!;
-    addedByName.set(`${tc.file} ${tc.description}`, k);
+    const name = `${tc.file} ${tc.description}`;
+    addedByName.set(name, [...(addedByName.get(name) ?? []), k]);
   }
+  const tail = (x: string, y: string) => {
+    let n = 0;
+    while (n < x.length && n < y.length && x.at(-1 - n) === y.at(-1 - n)) n++;
+    return n;
+  };
   const moved: { from: string; to: string }[] = [];
   for (const k of removedKeys) {
     const tc = a.get(k)!;
-    const next = addedByName.get(`${tc.file} ${tc.description}`);
-    if (next !== undefined) moved.push({ from: k, to: next });
+    const open = addedByName.get(`${tc.file} ${tc.description}`) ?? [];
+    if (open.length === 0) continue;
+    const best = open.reduce((b, next) => (tail(next, k) > tail(b, k) ? next : b));
+    open.splice(open.indexOf(best), 1);
+    moved.push({ from: k, to: best });
   }
   return {
     before: a.size,
@@ -231,6 +243,7 @@ export type Attribution =
   | "removed"
   | "signature"
   | "constant"
+  | "member"
   | "unpinnedChanged"
   | "fileSeed";
 
@@ -306,10 +319,10 @@ export interface ComparedFile {
   rubyFile: string;
   tsFileExists: boolean;
   missingTests?: string[];
-  gateMismatches?: { description: string }[];
-  assertionMismatches?: { description: string }[];
-  kindMismatches?: { description: string }[];
-  valueMismatches?: { description: string }[];
+  gateMismatches?: { rubyPath: string }[];
+  assertionMismatches?: { rubyPath: string }[];
+  kindMismatches?: { rubyPath: string }[];
+  valueMismatches?: { rubyPath: string }[];
 }
 
 const AXES = [
@@ -319,7 +332,7 @@ const AXES = [
   "valueMismatches",
 ] as const;
 
-/** `<package> <rubyFile> <description>` → the mismatch axes test-compare reports for it. */
+/** `<package> <rubyFile> <rubyPath>` → the mismatch axes test-compare reports for the test at that normalized path. */
 export function mismatchAxes(
   results: readonly { package: string; files?: ComparedFile[] }[],
 ): Map<string, Set<string>> {
@@ -328,7 +341,7 @@ export function mismatchAxes(
     for (const f of r.files ?? []) {
       for (const axis of AXES) {
         for (const m of f[axis] ?? []) {
-          const k = `${r.package} ${f.rubyFile} ${m.description}`;
+          const k = `${r.package} ${f.rubyFile} ${m.rubyPath}`;
           out.set(k, (out.get(k) ?? new Set()).add(axis));
         }
       }
@@ -341,18 +354,20 @@ export function mismatchAxes(
  * The seed rows the flip actually suspends: a test the candidate comparison
  * reports on an axis the active comparison did not. A changed test trails
  * still agrees with would be a stale row from birth, and one that already
- * mismatched at the active ref is debt the base already counts.
+ * mismatched at the active ref is debt the base already counts. A moved test
+ * is read at its old path in `active` and its new one in `candidate`;
+ * `normalize` spells a manifest path as test-compare's `rubyPath`.
  */
 export function suspendedTests(
   rows: readonly TestSeedRow[],
-  descriptionOf: (row: TestSeedRow) => string,
+  normalize: (path: string) => string,
   active: ReadonlyMap<string, ReadonlySet<string>>,
   candidate: ReadonlyMap<string, ReadonlySet<string>>,
 ): TestSeedRow[] {
   return rows.filter((row) => {
-    const k = `${row.package} ${row.rubyFile} ${descriptionOf(row)}`;
-    const before = active.get(k) ?? new Set<string>();
-    return [...(candidate.get(k) ?? [])].some((axis) => !before.has(axis));
+    const k = (p: string) => `${row.package} ${row.rubyFile} ${normalize(p)}`;
+    const before = active.get(k(row.path)) ?? new Set<string>();
+    return [...(candidate.get(k(row.toPath ?? row.path)) ?? [])].some((axis) => !before.has(axis));
   });
 }
 
@@ -394,36 +409,87 @@ export function signatureSeed(
   return [...out.values()].sort((a, b) => cmp(pairKey(a), pairKey(b)));
 }
 
-/** `rails-api.json`'s per-file constants, as far as {@link constantSeed} reads them. */
+interface ApiEntity {
+  file?: string;
+  instanceMethods?: { name: string; file?: string; bodyDigest?: string }[];
+  classMethods?: { name: string; file?: string; bodyDigest?: string }[];
+}
+
+/** `rails-api.json`, as far as {@link unpinnedSeed} reads it. */
 export interface ApiConstants {
-  packages: Record<string, { fileConstants?: Record<string, Record<string, unknown>> }>;
+  packages: Record<
+    string,
+    {
+      fileConstants?: Record<string, Record<string, unknown>>;
+      classes?: Record<string, ApiEntity>;
+      modules?: Record<string, ApiEntity>;
+    }
+  >;
 }
 
 /**
- * The `constant` half of the pair seed: a file constant the candidate drops
- * whose name is a new extra-surface name in the TS file the Ruby file maps to.
- * Body pins cover methods only, so a removed constant (`redis.rb`'s
- * `ConnectionError`) has no pin to seed a `removed` row from.
+ * A package's names no body pin covers, as `<rubyFile> <name>`: its constants
+ * (file constants, and classes and modules by their last segment) and its
+ * bodiless members (an attr reader, a `delegate`, an alias, a generated
+ * method). `defined` holds every name a file defines, pinned or not.
  */
-export function constantSeed(
+function unpinnedUnits(pkg: ApiConstants["packages"][string] | undefined) {
+  const constants = new Set<string>();
+  const members = new Set<string>();
+  const pinned = new Set<string>();
+  for (const [file, names] of Object.entries(pkg?.fileConstants ?? {}))
+    for (const name of Object.keys(names)) constants.add(`${file} ${name}`);
+  for (const [fqn, entity] of Object.entries({ ...pkg?.modules, ...pkg?.classes })) {
+    if (entity.file) constants.add(`${entity.file} ${fqn.split("::").at(-1)}`);
+    for (const m of [...(entity.instanceMethods ?? []), ...(entity.classMethods ?? [])])
+      (m.bodyDigest === undefined ? members : pinned).add(`${m.file ?? entity.file} ${m.name}`);
+  }
+  const defined = new Set([...constants, ...members, ...pinned]);
+  for (const k of pinned) members.delete(k);
+  return { constants, members, defined };
+}
+
+/**
+ * The unpinned half of the pair seed. Body pins cover method bodies only, so
+ * a name the candidate drops that has none seeds no `removed` row: a constant
+ * (`redis.rb`'s `ConnectionError`, a class or a module) seeds a `constant` row
+ * where its name is a new extra-surface name in the TS file the Ruby file maps
+ * to, and a bodiless member (`TableMetadata`'s delegated `join_primary_key`)
+ * a `member` row where a TS spelling of it is a new extra there or one of the
+ * file's `internal` names.
+ */
+export function unpinnedSeed(
   active: ApiConstants,
   candidate: ApiConstants,
   freshExtras: readonly { package: string; tsFile: string; tsName?: string }[],
+  internal: readonly { package: string; tsFile: string; tsName?: string }[],
   packages: readonly string[],
   tsFileOf: (rubyFile: string, pkg: string) => string,
+  tsNamesOf: (rubyName: string, pkg: string) => readonly string[],
   from: string,
   to: string,
 ): PairSeedRow[] {
-  const fresh = new Set(freshExtras.map((e) => `${e.package} ${e.tsFile} ${e.tsName}`));
+  const key = (e: { package: string; tsFile: string; tsName?: string }) =>
+    `${e.package} ${e.tsFile} ${e.tsName}`;
+  const fresh = new Set(freshExtras.map(key));
+  const declared = new Set([...fresh, ...internal.map(key)]);
   const rows: PairSeedRow[] = [];
   for (const pkg of packages) {
-    const before = active.packages[pkg]?.fileConstants ?? {};
-    const after = candidate.packages[pkg]?.fileConstants ?? {};
-    for (const [rubyFile, names] of Object.entries(before)) {
-      const kept = new Set(Object.keys(after[rubyFile] ?? {}));
-      for (const name of Object.keys(names)) {
-        if (kept.has(name) || !fresh.has(`${pkg} ${tsFileOf(rubyFile, pkg)} ${name}`)) continue;
-        rows.push({ package: pkg, rubyFile, rubyName: name, kind: "constant", from, to });
+    const before = unpinnedUnits(active.packages[pkg]);
+    const after = unpinnedUnits(candidate.packages[pkg]).defined;
+    for (const kind of ["constant", "member"] as const) {
+      for (const unit of before[`${kind}s`]) {
+        if (after.has(unit)) continue;
+        const at = unit.indexOf(" ");
+        const [rubyFile, rubyName] = [unit.slice(0, at), unit.slice(at + 1)];
+        const tsFile = tsFileOf(rubyFile, pkg);
+        const held =
+          kind === "constant"
+            ? fresh.has(`${pkg} ${tsFile} ${rubyName}`)
+            : [rubyName, ...tsNamesOf(rubyName, pkg)].some((n) =>
+                declared.has(`${pkg} ${tsFile} ${n}`),
+              );
+        if (held) rows.push({ package: pkg, rubyFile, rubyName, kind, from, to });
       }
     }
   }

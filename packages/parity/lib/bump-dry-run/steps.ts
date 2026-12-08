@@ -63,7 +63,20 @@ export const STEPS: Step[] = [
     "packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen",
   ],
   ["AR-closure test manifest guard", "packages/parity/lib/test-compare/closure-cli.ts --check"],
-].map(([name, cmd]) => ({ name, args: [...TSX, ...cmd.split(" ")] }));
+  ["Rails-private manifest", "packages/parity/lib/api-compare/build-rails-privates-manifest.ts"],
+]
+  .map(([name, cmd]) => ({ name, args: [...TSX, ...cmd.split(" ")] }))
+  .concat({
+    name: "Rails-private JSDoc lint",
+    args: [
+      "exec",
+      "eslint",
+      "--no-inline-config",
+      "--config",
+      "packages/parity/eslint/rails-private-jsdoc.config.mjs",
+      "packages",
+    ],
+  });
 
 /**
  * The steps the dry run does not run, and why. `predictor` names the upstream
@@ -88,12 +101,9 @@ export const NOT_EXERCISED: {
     reason: "checks the ledger the dry run seeds, against the PR's git history",
   },
   {
-    name: "Rails-private JSDoc lint and runtime artifact",
-    covers: [
-      "packages/parity/lib/api-compare/build-rails-privates-manifest.ts",
-      "packages/parity/eslint/rails-private-jsdoc.config.mjs",
-    ],
-    reason: "reads the active version directory's lib files",
+    name: "Rails-private runtime artifact",
+    covers: [],
+    reason: "a committed file the flip regenerates from the manifest the dry run builds",
     predictor: "lib",
   },
   {
@@ -245,6 +255,9 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Extra-surface ratchet",
   "Parameter-name ratchet",
   "Block-parameter ratchet",
+  "Class-path table gate",
   "Test comparison",
   "Assertion-mismatch ratchet",
+  "Rails-private manifest",
+  "Rails-private JSDoc lint",
 ]);

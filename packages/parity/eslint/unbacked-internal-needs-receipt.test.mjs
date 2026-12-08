@@ -33,6 +33,7 @@ const FIXTURE = {
       LoaderRecords: ["loadRecords", "loaderQuery"],
     },
   },
+  ledgered: { "packages/activerecord/lib/base.ts": ["lookupCastType"] },
 };
 setManifestForTests(FIXTURE);
 const inheritanceFile = path.join(REPO_ROOT, "packages/activerecord/lib/inheritance.ts");
@@ -53,6 +54,10 @@ const tester = new RuleTester({
 
 tester.run("unbacked-internal-needs-receipt", rule, {
   valid: [
+    {
+      filename: baseFile,
+      code: `/** @internal */\nexport function lookupCastType() {}\n`,
+    },
     // The Rails counterpart IS private: `@internal` alone is the right tag.
     {
       filename: inheritanceFile,

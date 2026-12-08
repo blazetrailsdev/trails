@@ -22,6 +22,10 @@ import {
   ledgerPath,
   liveRows,
   loadLedgered,
+  definedMethods,
+  heldPairs,
+  ledgeredTsNames,
+  mixinHosts,
   saveLedgerFile,
   ledgerScope,
   skipLedgered,
@@ -407,7 +411,7 @@ describe("ledgerScope", () => {
         { tsFile: "core.ts", rubyFile: "core.rb", extras: [{ name: "inspect", kind: "moved" }] },
       ],
     };
-    const { packages, skipped } = withoutRemoved([pkg], scope.removedTsName);
+    const { packages, skipped } = withoutRemoved([pkg], scope);
     expect(skipped).toBe(1);
     expect([packages[0].totalExtras, packages[0].totalNovel]).toEqual([2, 1]);
   });
@@ -422,8 +426,57 @@ describe("ledgerScope", () => {
       internalFiles: [{ tsFile: "gone.ts", names: ["gone", "kept"] }],
       extraFiles: [],
     };
-    const { packages, skipped } = withoutRemoved([pkg], scope.removedTsName);
+    const { packages, skipped } = withoutRemoved([pkg], scope);
     expect([skipped, packages[0].totalInternal]).toEqual([1, 1]);
+  });
+
+  it("lint-extra-surface-ratchet: subtracts an @internal name on a drifted pair", () => {
+    const pkg = {
+      package: "activerecord",
+      totalExtras: 0,
+      totalNovel: 0,
+      noCounterpartFiles: 0,
+      totalInternal: 2,
+      internalFiles: [{ tsFile: "core.ts", names: ["inspect", "hash"] }],
+      extraFiles: [],
+    };
+    expect(withoutRemoved([pkg], scope).packages[0].totalInternal).toBe(1);
+  });
+
+  it("lint-extra-surface-ratchet: subtracts every extra of a file whose Ruby file is gone", () => {
+    const pkg = {
+      package: "activerecord",
+      totalExtras: 4,
+      totalNovel: 1,
+      noCounterpartFiles: 2,
+      extraFiles: [
+        {
+          tsFile: "gone.ts",
+          rubyFile: null,
+          extras: [
+            { name: "gone", kind: "moved" },
+            { name: "inheritedName", kind: "moved" },
+            { name: "Gone", kind: "novel" },
+          ],
+        },
+        { tsFile: "new.ts", rubyFile: null, extras: [{ name: "invented", kind: "moved" }] },
+      ],
+    };
+    const { packages, skipped } = withoutRemoved([pkg], scope);
+    expect(skipped).toBe(3);
+    expect(packages[0]).toMatchObject({ totalExtras: 1, totalNovel: 0, noCounterpartFiles: 1 });
+  });
+
+  it("rails-private lints: names every TS spelling a ledgered pair may be declared at", () => {
+    const names = ledgeredTsNames(rows, new Map(), new Set()).map((k) => `${k.tsFile} ${k.tsName}`);
+    expect(names).toEqual(expect.arrayContaining(["core.ts inspect", "gone.ts gone"]));
+    expect(names).not.toContain("core.ts hash");
+  });
+
+  it("rails-private lints: a signature row holds no name and no deprecation", () => {
+    const sig: LedgerRow = { ...rows[0], rubyName: "hash", kind: "signature" };
+    expect(ledgeredTsNames([sig], new Map(), new Set())).toEqual([]);
+    expect([...heldPairs([sig, rows[0]])]).toEqual(["activerecord core.rb inspect"]);
   });
 });
 
@@ -503,10 +556,7 @@ describe("constant rows", () => {
 
   it("lint-extra-surface-ratchet: subtracts the removed constant, counts another name", () => {
     const scope = ledgerScope([constRow], []);
-    const { packages, skipped } = withoutRemoved(
-      [pkg(["ConnectionError", "Invented"])],
-      scope.removedTsName,
-    );
+    const { packages, skipped } = withoutRemoved([pkg(["ConnectionError", "Invented"])], scope);
     expect([skipped, packages[0].totalExtras]).toEqual([1, 1]);
     expect(scope.pair(constRow)).toBe(false);
   });
@@ -518,6 +568,125 @@ describe("constant rows", () => {
   it("staleConstantRows reds a row once the TS name is no longer extra", () => {
     expect(staleConstantRows([constRow], [pkg(["ConnectionError"])])).toEqual([]);
     expect(staleConstantRows([constRow], [pkg([])])).toEqual([constRow]);
+  });
+});
+
+describe("member rows and mixin hosts", () => {
+  const memberRow: LedgerRow = {
+    package: "activerecord",
+    rubyFile: "connection_adapters/abstract/quoting.rb",
+    rubyName: "lookup_cast_type",
+    kind: "member",
+    from: "v8.0.5.2",
+    to: "v8.1.4.1",
+  };
+  const ruby = {
+    packages: {
+      activerecord: {
+        modules: {
+          "ActiveRecord::ConnectionAdapters::Quoting": {
+            file: "connection_adapters/abstract/quoting.rb",
+          },
+          "ActiveRecord::ConnectionAdapters::PostgreSQL::Quoting": {
+            file: "connection_adapters/postgresql/quoting.rb",
+          },
+        },
+        classes: {
+          "ActiveRecord::ConnectionAdapters::AbstractAdapter": {
+            file: "connection_adapters/abstract_adapter.rb",
+            includes: ["Quoting"],
+          },
+          "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter": {
+            file: "connection_adapters/postgresql_adapter.rb",
+            includes: ["PostgreSQL::Quoting"],
+          },
+        },
+      },
+    },
+  };
+  const at = (tsFile: string) => ({ package: "activerecord", tsFile, tsName: "lookupCastType" });
+
+  it("mixinHosts resolves an include from the includer's namespace outward", () => {
+    expect([...mixinHosts(ruby)]).toEqual([
+      [
+        "activerecord connection_adapters/abstract/quoting.rb",
+        new Set(["connection_adapters/abstract_adapter.rb"]),
+      ],
+      [
+        "activerecord connection_adapters/postgresql/quoting.rb",
+        new Set(["connection_adapters/postgresql_adapter.rb"]),
+      ],
+    ]);
+  });
+
+  it("skips a removed member by its TS spelling, on its file and on a file that mixes it in", () => {
+    const scope = ledgerScope([memberRow], [], mixinHosts(ruby));
+    expect(scope.removedTsName(at("connection-adapters/abstract/quoting.ts"))).toBe(true);
+    expect(scope.removedTsName(at("connection-adapters/abstract-adapter.ts"))).toBe(true);
+    expect(scope.removedTsName(at("connection-adapters/postgresql-adapter.ts"))).toBe(false);
+    expect(
+      ledgerScope([memberRow], []).removedTsName(at("connection-adapters/abstract-adapter.ts")),
+    ).toBe(false);
+    expect(scope.pair(memberRow)).toBe(false);
+  });
+
+  it("ledgeredTsNames holds a host file unless it defines an un-ledgered method of that name", () => {
+    const files = (defined: string[], rows = [memberRow]) =>
+      ledgeredTsNames(rows, mixinHosts(ruby), new Set(defined))
+        .filter((k) => k.tsName === "lookupCastType")
+        .map((k) => k.tsFile);
+    const own = "connection-adapters/abstract/quoting.ts";
+    const host = "connection-adapters/abstract-adapter.ts";
+    const live = "activerecord connection_adapters/abstract_adapter.rb lookup_cast_type";
+    expect(files([])).toEqual([own, host]);
+    expect(files([live])).toEqual([own]);
+    const hostRow = { ...memberRow, rubyFile: "connection_adapters/abstract_adapter.rb" };
+    expect(files([live], [memberRow, hostRow])).toEqual([own, host]);
+  });
+
+  it("definedMethods keys each method by the file that defines it", () => {
+    const api = {
+      packages: {
+        activerecord: {
+          modules: {
+            "ActiveRecord::Core": {
+              file: "core.rb",
+              instanceMethods: [{ name: "inspect" }, { name: "reopened", file: "base.rb" }],
+              classMethods: [{ name: "find" }],
+            },
+          },
+        },
+      },
+    };
+    expect([...definedMethods(api)]).toEqual([
+      "activerecord core.rb inspect",
+      "activerecord base.rb reopened",
+      "activerecord core.rb find",
+    ]);
+  });
+
+  it("checkRows leaves a member row to the extra-surface gate", () => {
+    expect(checkRows([memberRow], [], [])).toEqual([]);
+  });
+
+  it("staleConstantRows reds a member row once no extra or internal name spells it", () => {
+    const pkg = (extras: string[], internal: string[]) => ({
+      package: "activerecord",
+      totalExtras: extras.length,
+      totalNovel: 0,
+      noCounterpartFiles: 0,
+      internalFiles: [{ tsFile: "connection-adapters/abstract/quoting.ts", names: internal }],
+      extraFiles: [
+        {
+          tsFile: "connection-adapters/abstract/quoting.ts",
+          rubyFile: "connection_adapters/abstract/quoting.rb",
+          extras: extras.map((name) => ({ name, kind: "moved" })),
+        },
+      ],
+    });
+    expect(staleConstantRows([memberRow], [pkg(["lookupCastType"], [])])).toEqual([]);
+    expect(staleConstantRows([memberRow], [pkg([], ["lookupCastType"])])).toEqual([]);
+    expect(staleConstantRows([memberRow], [pkg([], [])])).toEqual([memberRow]);
   });
 });
 
