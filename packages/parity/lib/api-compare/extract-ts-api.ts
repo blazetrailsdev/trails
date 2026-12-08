@@ -9702,11 +9702,6 @@ function extractParameters(params: ts.NodeArray<ts.ParameterDeclaration>): Param
   });
 }
 
-/** Can a function be passed in this parameter's position? An untyped parameter
- *  is judged by nothing, so it does not count. `any`/`unknown` do not either: a
- *  port that took Ruby's block would type it. A rest typed as a tuple whose
- *  element is a function (`...args: unknown[] | [...unknown[], Fn]`) is Ruby's
- *  `*args, &block`, the block riding last in the splat. */
 /**
  * The receiver of a CLAUDE.md native spelling (`Object.assign`'s first
  * argument, the `.slice()` / `.flat()` / `.filter()` receiver), where the
@@ -9774,6 +9769,11 @@ function isArrayOrPlainObjectType(checker: ts.TypeChecker, type: ts.Type): boole
   return bases.every((base) => isArrayOrPlainObjectType(checker, base));
 }
 
+/** Can a function be passed in this parameter's position? An untyped parameter
+ *  is judged by nothing, so it does not count. `any`/`unknown` do not either: a
+ *  port that took Ruby's block would type it. A rest typed as a tuple whose
+ *  element is a function (`...args: unknown[] | [...unknown[], Fn]`) is Ruby's
+ *  `*args, &block`, the block riding last in the splat. */
 function admitsFunction(p: ts.ParameterDeclaration): boolean {
   if (!p.type) return false;
   if (!currentChecker) return ts.isFunctionTypeNode(p.type);
