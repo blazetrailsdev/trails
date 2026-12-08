@@ -24,6 +24,7 @@ export default defineConfig({
   base: `${siteBase}/docs/`,
   outDir: "../build/docs",
   cleanUrls: true,
+  metaChunk: true,
   head: [
     ["link", { rel: "icon", href: `${siteBase}/favicon.png`, type: "image/png" }],
     ["link", { rel: "apple-touch-icon", href: `${siteBase}/apple-touch-icon.png` }],
