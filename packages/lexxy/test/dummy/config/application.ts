@@ -1,5 +1,6 @@
 import { Application } from "@blazetrails/trailties";
 import "@blazetrails/trailties/all";
+import "@blazetrails/turbo/engine";
 import "../../../lib/lexxy/engine.js";
 
 export class Dummy extends Application {

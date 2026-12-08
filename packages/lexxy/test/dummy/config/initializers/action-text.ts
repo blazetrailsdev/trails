@@ -1,10 +1,11 @@
 import { Trails } from "@blazetrails/trailties";
-import { Attachment } from "@blazetrails/actiontext/attachment.js";
-import { ContentHelper } from "@blazetrails/actiontext/app/helpers/action-text/content-helper.js";
+import { ActionText } from "@blazetrails/actiontext";
 
 type SanitizerClass = { allowedTags: Set<string>; allowedAttributes: Set<string> };
 
 Trails.application!.config.toPrepare(() => {
+  const ContentHelper = ActionText.ContentHelper!;
+  const Attachment = ActionText.Attachment!;
   const sanitizerClass = ContentHelper.sanitizer.constructor as unknown as SanitizerClass;
   ContentHelper.allowedTags = [
     ...(ContentHelper.allowedTags ?? sanitizerClass.allowedTags),

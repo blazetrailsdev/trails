@@ -10,6 +10,7 @@ import {
   clickOnPrompt,
   waitUntil,
 } from "../test-helpers/editor-helper.js";
+import { assertNoCss, assertNoSelector, assertSelector } from "../test-helpers/capybara-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("ActionTextLoadTest", () => {
@@ -116,15 +117,11 @@ describe("ActionTextLoadTest", () => {
     await clickOnPrompt(page, "Group 0");
 
     await findEditor(page).withinContents(async (contents) => {
-      await expect
-        .poll(() =>
-          contents
-            .locator(
-              'action-text-attachment[content-type="application/vnd.actiontext.group_mention"]',
-            )
-            .count(),
-        )
-        .toBe(5);
+      await assertSelector(
+        contents,
+        'action-text-attachment[content-type="application/vnd.actiontext.group_mention"]',
+        { count: 5 },
+      );
     });
 
     await page
@@ -143,14 +140,14 @@ describe("ActionTextLoadTest", () => {
   it("multichar prompt not triggered without space", async () => {
     await findEditor(page).send("hellogroup:");
 
-    await expect.poll(() => page.locator(".lexxy-prompt-menu--visible").count()).toBe(0);
+    await assertNoCss(page, ".lexxy-prompt-menu--visible");
   }, 60_000);
 
   it("prompt does not trigger inside code block", async () => {
     await findEditor(page).toggleCommand("insertCodeBlock");
     await findEditor(page).send("1");
 
-    await expect.poll(() => page.locator(".lexxy-prompt-menu--visible").count()).toBe(0);
+    await assertNoCss(page, ".lexxy-prompt-menu--visible");
   }, 60_000);
 
   it("space support in multichar triggers", async () => {
@@ -229,16 +226,14 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("1");
     await clickOnPrompt(page, "Peter Johnson");
 
-    await expect
-      .element(page.locator('action-text-attachment[content-type="application/vnd.myapp.mention"]'))
-      .toBeVisible();
-    await expect
-      .poll(() =>
-        page
-          .locator('action-text-attachment[content-type="application/vnd.actiontext.mention"]')
-          .count(),
-      )
-      .toBe(0);
+    await assertSelector(
+      page,
+      'action-text-attachment[content-type="application/vnd.myapp.mention"]',
+    );
+    await assertNoSelector(
+      page,
+      'action-text-attachment[content-type="application/vnd.actiontext.mention"]',
+    );
   }, 60_000);
 
   async function startBoldPromptInsertion(): Promise<void> {

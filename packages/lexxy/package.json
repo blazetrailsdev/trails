@@ -51,7 +51,11 @@
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/turbo": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
+    "@hotwired/stimulus": "3.2.2",
+    "@hotwired/turbo-rails": "8.0.23",
+    "@rails/actiontext": "8.0.200",
     "@rails/activestorage": "8.0.200",
     "playwright": "^1.60.0",
     "vite": "^7.3.1"
