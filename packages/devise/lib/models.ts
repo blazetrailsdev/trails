@@ -87,11 +87,9 @@ export class Models {
   devise(this: AnyClass & DeviseModel, ...modules: (string | Record<string, unknown>)[]): void {
     const options = { ...extractOptionsBang(modules) } as Record<string, unknown>;
 
-    const order = (s: string) => {
-      const index = Devise.ALL.indexOf(s);
-      return index === -1 ? -1 : index;
-    };
-    const selectedModules = [...new Set(modules as string[])].sort((a, b) => order(a) - order(b));
+    const selectedModules = [...new Set(modules as string[])].sort(
+      (a, b) => Devise.ALL.indexOf(a) - Devise.ALL.indexOf(b),
+    );
 
     this.deviseModulesHookBang(() => {
       include(this, Devise.Orm!);
