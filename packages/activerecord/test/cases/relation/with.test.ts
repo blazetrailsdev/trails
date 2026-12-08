@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { sql as arelSql } from "@blazetrails/arel";
 import "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -186,6 +187,23 @@ describeIfSupports("common_table_expressions", "WithTest", () => {
     expect(() => (Post as any).with({ attributes_for_inspect: "id" }, () => {})).toThrow(
       /does not accept a block/,
     );
+  });
+
+  it("class with calls object with when given a block", () => {
+    const original = Post.attributesForInspect;
+
+    let captured = null;
+    const result = Post.with(
+      { attributesForInspect: ["id"] },
+      block(() => {
+        captured = Post.attributesForInspect;
+        return "block_value";
+      }),
+    );
+
+    expect(captured).toEqual(["id"]);
+    expect(result).toBe("block_value");
+    expect(Post.attributesForInspect).toEqual(original);
   });
 
   it("unscoping", async () => {

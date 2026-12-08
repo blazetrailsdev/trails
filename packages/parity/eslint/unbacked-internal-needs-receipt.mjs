@@ -110,6 +110,7 @@ function check(context, node, name) {
   const manifest = loadManifest();
   const rel = relFromRepoRoot(filename);
   if (manifest.files?.[rel]?.includes(name)) return;
+  if (manifest.ledgered?.[rel]?.includes(name)) return;
   if (isInstanceMember(node)) {
     if (manifest.instanceFiles?.[rel]?.includes(name)) return;
     if (entityPrivate(manifest, rel, enclosingEntityName(node), name)) return;
