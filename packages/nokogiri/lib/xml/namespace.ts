@@ -1,11 +1,6 @@
-import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { XML } from "../namespaces.js";
-import { Node as PPNode } from "./pp/node.js";
 
 export class Namespace {
-  declare prettyPrint: Included<typeof PPNode>["prettyPrint"];
-  declare inspect: Included<typeof PPNode>["inspect"];
-
   constructor(
     /**
      * @internal
@@ -37,7 +32,5 @@ export class Namespace {
     return ["prefix", "href"];
   }
 }
-
-include(Namespace, PPNode);
 
 XML.Namespace = Namespace;

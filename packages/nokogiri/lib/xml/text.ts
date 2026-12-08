@@ -1,6 +1,5 @@
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbBuiltinClassName, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
@@ -13,33 +12,39 @@ export class Text extends CharacterData {
     document: unknown = null,
     block?: (node: Text) => void,
   ) {
-    if (typeof string !== "string") {
+    if (string !== null && typeof string === "object") {
       super(string, document);
       return;
     }
-    let rbDocument = document;
+    const rbDocument = document;
+    if (typeof string !== "string") {
+      throw new TypeError(`wrong argument type ${rbBuiltinClassName(string)} (expected String)`);
+    }
     if (!(rbDocument instanceof Node)) {
       throw new TypeError(
         `expected second parameter to be a Nokogiri::XML::Document, received ${rbObjClassname(rbDocument)}`,
       );
     }
 
+    const libxml = Nokogiri.LibXml2!;
+    let cDocument: number;
     if (!(rbDocument instanceof XML.Document)) {
       warn(
         "Passing a Node as the second parameter to Text.new is deprecated. Please pass a Document instead. This will become an error in Nokogiri v1.17.0.",
-        { category: "deprecated" },
+        { category: ":deprecated" },
       );
-      rbDocument = rbDocument.document;
+      cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
+    } else {
+      nokoXmlDocumentUnwrap(rbDocument);
+      cDocument = rbDocument.pointerId;
     }
 
-    const libxml = Nokogiri.LibXml2!;
-    nokoXmlDocumentUnwrap(rbDocument as Document);
-    const cNode = libxml.xmlNewDocText((rbDocument as Document).pointerId, string);
-    nokoXmlDocumentPinNode(cNode, rbDocument);
-    super(libxml.createNode(cNode), rbDocument);
-    (rbDocument as Document).decorate(this);
+    const cNode = libxml.xmlNewDocText(cDocument, string);
+    nokoXmlDocumentPinNode(cNode, rbDocument.document);
+    super(libxml.createNode(cNode), rbDocument.document);
+    (rbDocument.document as Document).decorate(this);
 
-    if (rbBlockGivenP(block)) block(this);
+    if (block) block(this);
   }
 
   override get content(): string {

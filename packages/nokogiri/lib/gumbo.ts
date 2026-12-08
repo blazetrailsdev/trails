@@ -110,6 +110,7 @@ const InsertionMode = {
   IN_HEAD_NO_SCRIPT: 4,
   AFTER_HEAD: 5,
   IN_BODY: 6,
+  TEXT: 7,
   IN_TABLE_TEXT: 9,
   IN_TABLE: 8,
   IN_CAPTION: 10,
@@ -407,6 +408,7 @@ const SELECT_INSERTION_MODES: number[] = [
 
 const SELECT_OWN_TAGS: number[] = [$.OPTION, $.OPTGROUP, $.HR, $.SCRIPT, $.TEMPLATE];
 
+const TABLE_TEXT_NODE_TAGS: number[] = [$.TABLE, $.TBODY, $.TEMPLATE, $.TFOOT, $.THEAD, $.TR];
 const TABLE_INSERTION_MODES: number[] = [
   InsertionMode.IN_TABLE,
   InsertionMode.IN_TABLE_BODY,
@@ -438,6 +440,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private pendingCharacterToken = 0;
   private anyOtherEndTag = false;
   private endTagErrCount = 0;
+  private charOffsets = new WeakMap<Token.CharacterToken, number[]>();
+  private entityStart = 0;
+  private tokenizerErrors: [ParserError, Token.CharacterToken, number][] = [];
 
   setLimits(maxAttributes: number, maxErrors: number, maxTreeDepth: number): this {
     this.maxErrors = maxErrors;
@@ -462,6 +467,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       leaveAttrName.call(this);
     };
     this.watchOpenElements();
+    this.watchCharacterTokens();
     return this;
   }
 
@@ -571,6 +577,8 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private handleInTable(): void {
     if (this.insertionMode === InsertionMode.IN_TABLE_TEXT) {
       this.addCharacterErrors(this.pendingCharacterTokens[this.pendingCharacterToken++]);
+    } else if (this.token!.type === Token.TokenType.NULL_CHARACTER) {
+      return;
     } else if ("chars" in this.token!) {
       this.addCharacterErrors(this.token);
     } else {
@@ -605,7 +613,29 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     }
   }
 
+  addTokenizerError(err: ParserError): void {
+    const pending = (
+      this.tokenizer as unknown as { currentCharacterToken: Token.CharacterToken | null }
+    ).currentCharacterToken;
+    if (pending === null) this.addError(err, null);
+    else {
+      const offsets = this.charOffsets.get(pending)!;
+      const index = /^(?!unknown-named).*character-reference/.test(err.code)
+        ? offsets.filter((offset) => offset < this.entityStart).length
+        : offsets.length;
+      this.tokenizerErrors.push([err, pending, index]);
+    }
+  }
+
+  private flushTokenizerErrors(token: Token.Token, index: number): void {
+    const queue = this.tokenizerErrors;
+    while (queue.length > 0 && (queue[0][1] !== token || queue[0][2] <= index)) {
+      this.addError(queue.shift()![0], null);
+    }
+  }
+
   private handleToken<T extends Token.Token>(token: T): T {
+    this.flushTokenizerErrors(token, -1);
     this.token = token;
     this.adoptionAgencyCalls = 0;
     this.pendingCharacterToken = 0;
@@ -617,16 +647,47 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     this._err(token, "generic-parser" as ErrorCodes);
   }
 
-  private addCharacterErrors(token: Token.CharacterToken): void {
-    let { startLine, startOffset } = token.location!;
-    for (const c of token.chars) {
-      this.addError(
-        { code: "generic-parser", startLine, startCol: 0, startOffset } as unknown as ParserError,
-        token,
-      );
-      if (c === "\n") startLine++;
-      startOffset += c.length;
+  private addCharacterErrors(token: Token.CharacterToken, times = 1): void {
+    const chars = [...token.chars];
+    const offsets = this.charOffsets.get(token)!.slice(-chars.length);
+    for (const [index, startOffset] of offsets.entries()) {
+      this.flushTokenizerErrors(token, index);
+      const startLine = this.input.slice(0, startOffset).split("\n").length;
+      const err = { code: "generic-parser", startLine, startCol: 0, startOffset };
+      for (let i = 0; i < times; i++) this.addError(err as unknown as ParserError, token);
     }
+  }
+
+  private watchCharacterTokens(): void {
+    const tokenizer = this.tokenizer as unknown as {
+      preprocessor: { offset: number };
+      currentCharacterToken: Token.CharacterToken | null;
+      _startCharacterReference(): void;
+      _flushCodePointConsumedAsCharacterReference(cp: number): void;
+      _appendCharToCurrentCharacterToken(type: Token.TokenType, ch: string): void;
+    };
+    let offset: number | null = null;
+    let flushed = 0;
+    const startCharacterReference = tokenizer._startCharacterReference;
+    tokenizer._startCharacterReference = () => {
+      this.entityStart = tokenizer.preprocessor.offset;
+      flushed = 0;
+      startCharacterReference.call(tokenizer);
+    };
+    const flush = tokenizer._flushCodePointConsumedAsCharacterReference;
+    tokenizer._flushCodePointConsumedAsCharacterReference = (cp) => {
+      offset = this.entityStart + flushed++;
+      flush.call(tokenizer, cp);
+      offset = null;
+    };
+    const append = tokenizer._appendCharToCurrentCharacterToken;
+    tokenizer._appendCharToCurrentCharacterToken = (type, ch) => {
+      append.call(tokenizer, type, ch);
+      const token = tokenizer.currentCharacterToken!;
+      let offsets = this.charOffsets.get(token);
+      if (offsets === undefined) this.charOffsets.set(token, (offsets = []));
+      for (const _ of ch) offsets.push(offset ?? tokenizer.preprocessor.offset - ch.length + 1);
+    };
   }
 
   addError(err: ParserError, token: Token.Token | null): void {
@@ -730,7 +791,23 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   }
 
   override onNullCharacter(token: Token.CharacterToken): void {
-    super.onNullCharacter(this.handleToken(token));
+    const reprocessed = this.token === token;
+    this.handleToken(token);
+    if (!reprocessed && this.insertionMode === InsertionMode.INITIAL) this.token = null;
+    else if (!reprocessed) {
+      const stack = this.openElements;
+      const inColumnGroup =
+        this.insertionMode === InsertionMode.IN_COLUMN_GROUP && stack.currentTagId === $.COLGROUP;
+      const reprocessedInBody =
+        !this.currentNotInHTML &&
+        (AFTER_BODY_INSERTION_MODES.includes(this.insertionMode) ||
+          ((inColumnGroup || TABLE_INSERTION_MODES.includes(this.insertionMode)) &&
+            !TABLE_TEXT_NODE_TAGS.includes(
+              stack.tagIDs[stack.stackTop - (inColumnGroup ? 1 : 0)],
+            )));
+      this.addCharacterErrors(token, reprocessedInBody ? 2 : 1);
+    }
+    super.onNullCharacter(token);
   }
 
   override onCharacter(token: Token.CharacterToken): void {
@@ -915,7 +992,7 @@ export function parse(
   parser = new GumboParser({
     scriptingEnabled:
       options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-    onParseError: (err) => parser!.addError(err, null),
+    onParseError: (err) => parser!.addTokenizerError(err),
   }).setLimits(options.maxAttributes, options.maxErrors, options.maxTreeDepth);
   parser.input = input;
   parser.tokenizer.write(input, true);
@@ -1044,7 +1121,7 @@ export function fragment(
     GumboParser.getFragmentParser<DefaultTreeAdapterMap>(ctxElement, {
       scriptingEnabled:
         options.parseNoscriptContentAsText != null && options.parseNoscriptContentAsText !== false,
-      onParseError: (err) => parser!.addError(err, null),
+      onParseError: (err) => parser!.addTokenizerError(err),
     }) as GumboParser
   ).setLimits(
     options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES,

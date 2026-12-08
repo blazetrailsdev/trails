@@ -32,14 +32,13 @@ import * as m29 from "./xml/node.js";
 import * as m30 from "./xml/node/save-options.js";
 import * as m31 from "./xml/parse-options.js";
 import * as m32 from "./xml/pp/character-data.js";
-import * as m33 from "./xml/pp/node.js";
-import * as m34 from "./xml/processing-instruction.js";
-import * as m35 from "./xml/sax/document.js";
-import * as m36 from "./xml/sax/parser.js";
-import * as m37 from "./xml/syntax-error.js";
-import * as m38 from "./xml/text.js";
-import * as m39 from "./xml/xpath-context.js";
-import * as m40 from "./xml/xpath/syntax-error.js";
+import * as m33 from "./xml/processing-instruction.js";
+import * as m34 from "./xml/sax/document.js";
+import * as m35 from "./xml/sax/parser.js";
+import * as m36 from "./xml/syntax-error.js";
+import * as m37 from "./xml/text.js";
+import * as m38 from "./xml/xpath-context.js";
+import * as m39 from "./xml/xpath/syntax-error.js";
 
 defineConstants([
   [() => m0, "ClassResolver", "Nokogiri::ClassResolver"],
@@ -80,12 +79,11 @@ defineConstants([
   [() => m28, "NodeSet", "Nokogiri::XML::NodeSet"],
   [() => m31, "ParseOptions", "Nokogiri::XML::ParseOptions"],
   [() => m32, "CharacterData", "Nokogiri::XML::PP::CharacterData"],
-  [() => m33, "Node", "Nokogiri::XML::PP::Node"],
-  [() => m34, "ProcessingInstruction", "Nokogiri::XML::ProcessingInstruction"],
-  [() => m35, "Document", "Nokogiri::XML::SAX::Document"],
-  [() => m36, "Parser", "Nokogiri::XML::SAX::Parser"],
-  [() => m37, "SyntaxError", "Nokogiri::XML::SyntaxError"],
-  [() => m38, "Text", "Nokogiri::XML::Text"],
-  [() => m40, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
-  [() => m39, "XPathContext", "Nokogiri::XML::XPathContext"],
+  [() => m33, "ProcessingInstruction", "Nokogiri::XML::ProcessingInstruction"],
+  [() => m34, "Document", "Nokogiri::XML::SAX::Document"],
+  [() => m35, "Parser", "Nokogiri::XML::SAX::Parser"],
+  [() => m36, "SyntaxError", "Nokogiri::XML::SyntaxError"],
+  [() => m37, "Text", "Nokogiri::XML::Text"],
+  [() => m39, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
+  [() => m38, "XPathContext", "Nokogiri::XML::XPathContext"],
 ]);

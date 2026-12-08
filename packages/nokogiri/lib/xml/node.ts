@@ -5,11 +5,11 @@ import type {
 } from "libxml2-wasm";
 import type { DefaultTreeAdapterMap, Token } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
+import { include } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
@@ -25,7 +25,6 @@ import { NodeSet } from "./node-set.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
 import { ClassResolver } from "../class-resolver.js";
-import { Node as PPNode } from "./pp/node.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -42,8 +41,6 @@ export interface Node {
   xpath(...args: unknown[]): NodeSet;
   atXpath(...args: unknown[]): Node | null;
   relatedClass(className: string): unknown;
-  prettyPrint: Included<typeof PPNode>["prettyPrint"];
-  inspect: Included<typeof PPNode>["inspect"];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
@@ -78,7 +75,7 @@ export class Node {
     document: unknown = null,
     block?: (node: Node) => void,
   ) {
-    if (typeof name === "string") {
+    if (name === null || typeof name !== "object") {
       const rbDocumentNode = document;
       if (!(rbDocumentNode instanceof Node)) {
         throw new ArgumentError("document must be a Nokogiri::XML::Node");
@@ -86,13 +83,17 @@ export class Node {
       if (!(rbDocumentNode instanceof XML.Document)) {
         warn(
           "Passing a Node as the second parameter to Node.new is deprecated. Please pass a Document instead, or prefer an alternative constructor like Node#add_child. This will become an error in Nokogiri v1.17.0.",
-          { category: "deprecated" },
+          { category: ":deprecated" },
         );
       }
       const libxml = Nokogiri.LibXml2!;
       const cDocumentNode = rbDocumentNode.pointerId;
 
-      const cNode = libxml.xmlNewDocNode(libxml.XmlTreeCommonStruct.doc(cDocumentNode), 0, name);
+      const cNode = libxml.xmlNewDocNode(
+        libxml.XmlTreeCommonStruct.doc(cDocumentNode),
+        0,
+        stringValueCStr(name),
+      );
       nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
 
       const rbNode = nokoXmlNodeWrap(
@@ -101,7 +102,7 @@ export class Node {
         rbDocumentNode.document,
       );
 
-      if (rbBlockGivenP(block)) block(rbNode);
+      if (block) block(rbNode);
 
       return rbNode;
     }
@@ -1046,6 +1047,5 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
 }
 
 include(Node, Searchable);
-include(Node, PPNode);
 include(Node, ClassResolver);
 XML.Node = Node;

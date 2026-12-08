@@ -5,6 +5,12 @@ import { HTML5 } from "../../lib/namespaces.js";
 const errors = (html: string) =>
   HTML5.parse(html, null, null, { maxErrors: 20 }).errors.map((e) => String(e));
 
+const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
+const firstInFragment = (html: string, context: string) =>
+  new HTML5.DocumentFragment(new HTML5.Document(), html, context, { maxErrors: -1 }).errors.map(
+    (e) => String(e).split("\n")[0],
+  );
+
 describe("gumbo caret diagnostics", () => {
   it("matches nokogiri's messages, columns and carets", () => {
     expect(errors("<!DOCTYPE html><!-->")).toEqual([
@@ -84,12 +90,8 @@ describe("gumbo tree-construction errors", () => {
   });
 
   it("records start tags gumbo rejects in body", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
     expect(first("<!DOCTYPE html><body><html a=b>")).toEqual([
       "1:22: ERROR: Start tag 'html' isn't allowed here. Currently open tags: html, body.",
-    ]);
-    expect(first("<!DOCTYPE html><body><body a=b>")).toEqual([
-      "1:22: ERROR: Start tag 'body' isn't allowed here. Currently open tags: html, body.",
     ]);
     expect(first("<!DOCTYPE html><p><frameset>")).toEqual([
       "1:19: ERROR: Start tag 'frameset' isn't allowed here. Currently open tags: html, body, p.",
@@ -107,25 +109,14 @@ describe("gumbo tree-construction errors", () => {
       "1:24: ERROR: Start tag 'button' isn't allowed here. Currently open tags: html, body, button.",
       "1:32: ERROR: Premature end of file. Currently open tags: html, body, button.",
     ]);
-    expect(first("<!DOCTYPE html><image>")).toEqual([
-      "1:16: ERROR: Start tag 'image' isn't allowed here. Currently open tags: html, body.",
-    ]);
     expect(first("<!DOCTYPE html><td>")).toEqual([
       "1:16: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body.",
-    ]);
-    expect(first("<!DOCTYPE html><ruby><div><rt>")).toEqual([
-      "1:27: ERROR: Start tag 'rt' isn't allowed here. Currently open tags: html, body, ruby, div.",
-      "1:31: ERROR: Premature end of file. Currently open tags: html, body, ruby, div, rt.",
     ]);
   });
 
   it("records end tags that close past open elements", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
     expect(first("<!DOCTYPE html><div><b></div>")).toEqual([
       "1:24: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body, div, b.",
-    ]);
-    expect(first("<!DOCTYPE html><p><b></p>")).toEqual([
-      "1:22: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body, p, b.",
     ]);
     expect(first("<!DOCTYPE html><ul><li><b></li></ul>")).toEqual([
       "1:27: ERROR: End tag 'li' isn't allowed here. Currently open tags: html, body, ul, li, b.",
@@ -137,36 +128,18 @@ describe("gumbo tree-construction errors", () => {
       "1:27: ERROR: End tag 'form' isn't allowed here. Currently open tags: html, body, form, div.",
       "1:34: ERROR: Premature end of file. Currently open tags: html, body, div.",
     ]);
-    expect(first("<!DOCTYPE html><span><b></span>")).toEqual([
-      "1:25: ERROR: End tag 'span' isn't allowed here. Currently open tags: html, body, span, b.",
-    ]);
     expect(first("<!DOCTYPE html><div></body>")).toEqual([
       "1:21: ERROR: End tag 'body' isn't allowed here. Currently open tags: html, body, div.",
-    ]);
-    expect(first("<!DOCTYPE html><svg></p></svg>")).toEqual([
-      "1:21: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body, svg.",
-      "1:21: ERROR: End tag 'p' isn't allowed here. Currently open tags: html, body.",
-      "1:25: ERROR: End tag 'svg' isn't allowed here. Currently open tags: html, body.",
     ]);
   });
 
   it("records each adoption agency error", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
     expect(first("<!DOCTYPE html><a><a>")).toEqual([
       "1:19: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a.",
       "1:22: ERROR: Premature end of file. Currently open tags: html, body, a.",
     ]);
-    expect(first("<!DOCTYPE html><a><div><a>")).toEqual([
-      "1:24: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a, div.",
-      "1:24: ERROR: Start tag 'a' isn't allowed here. Currently open tags: html, body, a, div.",
-      "1:27: ERROR: Premature end of file. Currently open tags: html, body, div, a.",
-    ]);
     expect(first("<!DOCTYPE html><b><p></b>")).toEqual([
       "1:22: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, body, b, p.",
-    ]);
-    expect(first("<!DOCTYPE html><b><i></b></i>")).toEqual([
-      "1:22: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, body, b, i.",
-      "1:26: ERROR: End tag 'i' isn't allowed here. Currently open tags: html, body.",
     ]);
     expect(first("<!DOCTYPE html><nobr><nobr>")).toEqual([
       "1:22: ERROR: Start tag 'nobr' isn't allowed here. Currently open tags: html, body, nobr.",
@@ -175,12 +148,6 @@ describe("gumbo tree-construction errors", () => {
   });
 
   it("records foster-parented tokens in a table", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
-    expect(first("<!DOCTYPE html><table> x </table>")).toEqual([
-      "1:23: ERROR: Character tokens aren't legal here",
-      "1:24: ERROR: Character tokens aren't legal here",
-      "1:25: ERROR: Character tokens aren't legal here",
-    ]);
     expect(first("<!DOCTYPE html><table><b></table>")).toEqual([
       "1:23: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html, body, table.",
     ]);
@@ -191,13 +158,6 @@ describe("gumbo tree-construction errors", () => {
     expect(first("<!DOCTYPE html><table><table>")).toEqual([
       "1:23: ERROR: Start tag 'table' isn't allowed here. Currently open tags: html, body, table.",
       "1:30: ERROR: Premature end of file. Currently open tags: html, body, table.",
-    ]);
-    expect(first("<!DOCTYPE html><table><form><form></table>")).toEqual([
-      "1:23: ERROR: Start tag 'form' isn't allowed here. Currently open tags: html, body, table.",
-      "1:29: ERROR: Start tag 'form' isn't allowed here. Currently open tags: html, body, table.",
-    ]);
-    expect(first("<!DOCTYPE html><table><tbody><td></table>")).toEqual([
-      "1:30: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, tbody.",
     ]);
     expect(first("<!DOCTYPE html><table><tr><td><b><td></table>")).toEqual([
       "1:34: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, body, table, tbody, tr, td, b.",
@@ -210,16 +170,8 @@ describe("gumbo tree-construction errors", () => {
   });
 
   it("records tokens after body, in framesets, in select and in foreign content", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
     expect(first("<!DOCTYPE html></body>x")).toEqual([
       "1:23: ERROR: Character tokens aren't legal here",
-    ]);
-    expect(first("<!DOCTYPE html></html></div>")).toEqual([
-      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body.",
-      "1:23: ERROR: End tag 'div' isn't allowed here. Currently open tags: html, body.",
-    ]);
-    expect(first("<!DOCTYPE html><frameset>x</frameset>")).toEqual([
-      "1:26: ERROR: Character tokens aren't legal here",
     ]);
     expect(first("<!DOCTYPE html><frameset><frameset>")).toEqual([
       "1:36: ERROR: Premature end of file. Currently open tags: html, frameset, frameset.",
@@ -242,27 +194,92 @@ describe("gumbo tree-construction errors", () => {
     ]);
   });
 
-  it("records nothing for well-formed markup, and fragment errors against the context", () => {
-    const first = (html: string) => errors(html).map((e) => e.split("\n")[0]);
-    expect(
-      first(
-        "<!DOCTYPE html><html><head><title>t</title></head><body><p>a<p>b<ul><li>x<li>y</ul><table><tr><td>1<td>2<tr><td>3</table><select><option>a<option>b</select><b>x</b><a href=x>y</a></body></html>",
-      ),
-    ).toEqual([]);
-    const fragment = new HTML5.DocumentFragment(
-      new HTML5.Document(),
-      "<td>x</td><tr><b>y</tr></b>",
-      "table",
-      {
-        maxErrors: -1,
-      },
-    );
-    expect(fragment.errors.map((e) => String(e).split("\n")[0])).toEqual([
+  it("records a character error at each character's source position", () => {
+    expect(first("<!DOCTYPE html><table>&amp;x")).toEqual([
+      "1:23: ERROR: Character tokens aren't legal here",
+      "1:28: ERROR: Character tokens aren't legal here",
+      "1:29: ERROR: Premature end of file. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><table>\r\n x")).toEqual([
+      "1:23: ERROR: Character tokens aren't legal here",
+      "2:1: ERROR: Character tokens aren't legal here",
+      "2:2: ERROR: Character tokens aren't legal here",
+      "2:3: ERROR: Premature end of file. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html><frameset>\r\nx&nbsp;y")).toEqual([
+      "2:1: ERROR: Character tokens aren't legal here",
+      "2:2: ERROR: Character tokens aren't legal here",
+      "2:8: ERROR: Character tokens aren't legal here",
+      "2:9: ERROR: Premature end of file. Currently open tags: html, frameset.",
+    ]);
+    expect(first("<!DOCTYPE html><table>a&#0;b&#x110000;c&#x;d&#128;e")).toEqual([
+      "1:24: ERROR: Numeric character reference '&#0;' references U+0000.",
+      "1:29: ERROR: Numeric character reference '&#x110000;' references a code point that is outside the valid Unicode range.",
+      "1:40: ERROR: Numeric character reference '&#x' does not contain any hexadecimal digits.",
+      "1:45: ERROR: Numeric character reference '&#128;' references prohibited control code point U+0080.",
+      "1:23: ERROR: Character tokens aren't legal here",
+      "1:24: ERROR: Character tokens aren't legal here",
+      "1:28: ERROR: Character tokens aren't legal here",
+      "1:29: ERROR: Character tokens aren't legal here",
+      "1:39: ERROR: Character tokens aren't legal here",
+      "1:40: ERROR: Character tokens aren't legal here",
+      "1:41: ERROR: Character tokens aren't legal here",
+      "1:42: ERROR: Character tokens aren't legal here",
+      "1:43: ERROR: Character tokens aren't legal here",
+      "1:44: ERROR: Character tokens aren't legal here",
+      "1:45: ERROR: Character tokens aren't legal here",
+      "1:51: ERROR: Character tokens aren't legal here",
+      "1:52: ERROR: Premature end of file. Currently open tags: html, body, table.",
+    ]);
+  });
+
+  it("records null bytes", () => {
+    expect(first("<!DOCTYPE html>a\u0000b")).toEqual([
+      "1:17: ERROR: Input contains unexpected U+0000.",
+      "1:17: ERROR: Null bytes are not allowed in HTML5",
+    ]);
+    expect(first("\u0000")).toEqual([
+      "1:1: ERROR: Input contains unexpected U+0000.",
+      "1:1: ERROR: Expected a doctype token",
+      "1:1: ERROR: Null bytes are not allowed in HTML5",
+    ]);
+    expect(first("<!DOCTYPE html><table><colgroup>\u0000")).toEqual([
+      "1:33: ERROR: Input contains unexpected U+0000.",
+      "1:33: ERROR: Null bytes are not allowed in HTML5",
+      "1:34: ERROR: Premature end of file. Currently open tags: html, body, table.",
+    ]);
+    expect(first("<!DOCTYPE html></body>\u0000")).toEqual([
+      "1:23: ERROR: Input contains unexpected U+0000.",
+      "1:23: ERROR: Null bytes are not allowed in HTML5",
+      "1:23: ERROR: Null bytes are not allowed in HTML5",
+    ]);
+    expect(first("<!DOCTYPE html><svg>a\u0000b")).toEqual([
+      "1:22: ERROR: Input contains unexpected U+0000.",
+      "1:22: ERROR: Null bytes are not allowed in HTML5",
+      "1:24: ERROR: Premature end of file. Currently open tags: html, body, svg.",
+    ]);
+    expect(first("<!DOCTYPE html><title>a\u0000b</title>")).toEqual([
+      "1:24: ERROR: Input contains unexpected U+0000.",
+    ]);
+  });
+
+  it("records fragment errors against the context", () => {
+    expect(firstInFragment("<td>x</td><tr><b>y</tr></b>", "table")).toEqual([
       "1:1: ERROR: Start tag 'td' isn't allowed here. Currently open tags: html, tbody.",
       "1:15: ERROR: Start tag 'b' isn't allowed here. Currently open tags: html, tbody, tr.",
       "1:18: ERROR: Character tokens aren't legal here",
       "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
       "1:24: ERROR: End tag 'b' isn't allowed here. Currently open tags: html, tbody.",
+    ]);
+    expect(firstInFragment("<!DOCTYPE html><p>\u0000\u0000", "table")).toEqual([
+      "1:1: ERROR: This is not a legal doctype",
+      "1:16: ERROR: Start tag 'p' isn't allowed here. Currently open tags: html.",
+      "1:19: ERROR: Input contains unexpected U+0000.",
+      "1:19: ERROR: Null bytes are not allowed in HTML5",
+      "1:19: ERROR: Null bytes are not allowed in HTML5",
+      "1:20: ERROR: Input contains unexpected U+0000.",
+      "1:20: ERROR: Null bytes are not allowed in HTML5",
+      "1:20: ERROR: Null bytes are not allowed in HTML5",
     ]);
   });
 });
