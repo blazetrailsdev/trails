@@ -8,8 +8,10 @@ if (!url) {
   await server.listen();
   url = "http://localhost:4189/";
 }
+const isPlaywright160FirefoxWorkerConsoleRace = (error) =>
+  /reading 'attribution'/.test(error?.message) && /FFSession/.test(error?.stack);
 process.on("uncaughtException", (error) => {
-  if (/reading 'attribution'/.test(error?.message) && /FFSession/.test(error?.stack)) return;
+  if (isPlaywright160FirefoxWorkerConsoleRace(error)) return;
   console.error(error);
   process.exit(1);
 });
