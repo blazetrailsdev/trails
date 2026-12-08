@@ -300,6 +300,7 @@ addEventListener("message", (event: MessageEvent) => {
   const reply = (body: Record<string, unknown>) => post({ type: "reply", id: request.id, ...body });
   const fail = (e: unknown) =>
     reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+  const turnsBefore = app || bootError ? Promise.allSettled([serialize]) : Promise.resolve();
   if (request.type === "host:write") {
     const apply = () => {
       for (const [path, text] of Object.entries(request.files)) {
@@ -308,13 +309,15 @@ addEventListener("message", (event: MessageEvent) => {
       }
       return writing;
     };
-    const turnsBefore = app || bootError ? Promise.allSettled([serialize]) : Promise.resolve();
     turnsBefore.then(apply).then(() => reply({ files: appFiles() }), fail);
   } else if (request.type === "host:apps") {
     const list = request.request ?? { op: "apps" };
     if (!("apps" in sqlite) && storage !== "memory") appsOnly ??= appsClient(files.starters);
     const ask = "apps" in sqlite ? sqlite.apps : appsOnly;
-    if (ask) writing.then(() => ask(list)).then((value) => reply({ value }), fail);
+    if (ask)
+      (list.op === "apps" ? writing : turnsBefore.then(() => writing))
+        .then(() => ask(list))
+        .then((value) => reply({ value }), fail);
     else if (list.op === "apps") {
       const ids = new Set([...Object.keys(files.starters), files.app]);
       reply({
