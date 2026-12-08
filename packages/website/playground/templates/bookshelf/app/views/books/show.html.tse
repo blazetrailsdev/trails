@@ -1,11 +1,9 @@
 <% contentFor("title", book.title) %>
-<% const author = await book.author; %>
-<% const genre = await book.genre; %>
 <% const shelving = currentReader == null ? null : await currentReader.shelvings.findBy({ book_id: book.id }); %>
 
 <h1><%= book.title %></h1>
 <p class="meta">
-  by <%= linkTo(author.name, author) %> · <%= book.published_year %> · <%= linkTo(genre.name, genre) %>
+  by <%= linkTo(book.author.name, book.author) %> · <%= book.published_year %> · <%= linkTo(book.genre.name, book.genre) %>
   <% if (book.reviews_count > 0) { %>
     · <span class="stars"><%= (book.average_rating ?? 0).toFixed(1) %> ★</span> from <%= pluralize(book.reviews_count, "review") %>
   <% } %>
@@ -27,7 +25,7 @@
 <%= render("shelvings/buttons", { book, shelving }) %>
 
 <h2><%= pluralize(book.reviews_count, "review") %></h2>
-<%= render({ partial: "reviews/review", collection: await book.reviews.includes("reader").order({ created_at: "desc" }).toArray() }) %>
+<%= render({ partial: "reviews/review", collection: reviews }) %>
 
 <h2>Write a review</h2>
 <% if (currentReader == null) { %>
