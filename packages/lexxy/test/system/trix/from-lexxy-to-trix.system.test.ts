@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Page } from "playwright";
+import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { ApplicationSystemTestCase } from "../../application-system-test-case.js";
+import { assertSelector, assertText } from "../../test-helpers/vitest-helper.js";
+import {
+  findEditor,
+  assertImageFigureAttachment,
+  attachFile,
+} from "../../test-helpers/editor-helper.js";
+import { fillTrixEditor } from "../../test-helpers/trix-helper.js";
+import { Post } from "../../dummy/app/models/post.js";
+import "../../test-helper.js";
+
+describe("Trix::FromLexxyToTrixTest", () => {
+  let t: ApplicationSystemTestCase;
+  let page: Page;
+
+  beforeEach(async () => {
+    t = new ApplicationSystemTestCase(expect.getState().currentTestName!);
+    await t.beforeSetup();
+    page = await t.page();
+    t.allowConsoleMessages();
+  });
+
+  afterEach(async () => {
+    try {
+      await t.runCallbacks("teardown");
+    } finally {
+      await t._context?.close();
+    }
+  });
+
+  it("rich text", async () => {
+    await page.goto(t.newPostUrl());
+
+    await page.getByLabel("Post title").fill("Rich text test");
+    await findEditor(page).send("Hello from Lexxy");
+    await page.getByRole("button", { name: "Create Post" }).click();
+
+    await assertText(page, "Post was successfully created.");
+
+    await page.goto(t.editTrixPostUrl((await Post.last())!));
+
+    await fillTrixEditor(page, { with: " and Trix" });
+    await page.getByRole("button", { name: "Update Post" }).click();
+
+    await assertText(page, "Post was successfully updated.");
+    await assertText(page, "Hello from Lexxy and Trix");
+  }, 60_000);
+
+  it("attachment", async () => {
+    await page.goto(t.newPostUrl());
+
+    await page.getByLabel("Post title").fill("Attachment test");
+    await attachFile(page, new FixtureSet().fileFixture("example.png").toString(), () =>
+      page.getByRole("button", { name: "Upload file" }).click(),
+    );
+    await assertImageFigureAttachment(page, { contentType: "image/png", caption: "example.png" });
+
+    await findEditor(page).placeCursorAtEnd();
+    await findEditor(page).send("With image");
+    await page.getByRole("button", { name: "Create Post" }).click();
+
+    await assertText(page, "Post was successfully created.");
+    await assertText(page, "With image");
+    await assertSelector(page, "action-text-attachment[content-type='image/png']");
+
+    await page.goto(t.editTrixPostUrl((await Post.last())!));
+
+    await fillTrixEditor(page, { with: " edited" });
+    await page.getByRole("button", { name: "Update Post" }).click();
+
+    await assertText(page, "Post was successfully updated.");
+    await assertText(page, "With image edited");
+    await assertSelector(page, "action-text-attachment[content-type='image/png']");
+  }, 60_000);
+
+  it("gallery", async () => {
+    await page.goto(t.newPostUrl());
+
+    await page.getByLabel("Post title").fill("Gallery test");
+    await attachFile(
+      page,
+      [
+        new FixtureSet().fileFixture("example.png").toString(),
+        new FixtureSet().fileFixture("example2.png").toString(),
+      ],
+      () => page.getByRole("button", { name: "Upload file" }).click(),
+    );
+    await assertSelector(page, ".attachment-gallery");
+    await findEditor(page).send("With gallery");
+
+    await page.getByRole("button", { name: "Create Post" }).click();
+
+    await assertText(page, "Post was successfully created.");
+    await assertText(page, "With gallery");
+    await assertSelector(page, "action-text-attachment[content-type='image/png']", { count: 2 });
+
+    await page.goto(t.editTrixPostUrl((await Post.last())!));
+
+    await fillTrixEditor(page, { with: " edited" });
+    await page.getByRole("button", { name: "Update Post" }).click();
+
+    await assertText(page, "Post was successfully updated.");
+    await assertText(page, "With gallery edited");
+    await assertSelector(page, "action-text-attachment[content-type='image/png']", { count: 2 });
+  }, 60_000);
+});

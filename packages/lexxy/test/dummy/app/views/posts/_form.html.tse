@@ -1,3 +1,34 @@
+<% const tagName = controller.params.get("attachment_tag_name") %>
+<% if (tagName != null) { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { attachmentTagName: "<%= tagName %>" }})
+  </script>
+<% } %>
+
+<% if (controller.params.get("configure_authenticated_uploads") === "true") { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { authenticatedUploads: true }})
+  </script>
+<% } %>
+
+<% const contentTypeNamespace = controller.params.get("attachment_content_type_namespace") %>
+<% if (contentTypeNamespace != null) { %>
+  <script type="module">
+    import * as Lexxy from "/app/javascript/lexxy.js"
+    Lexxy.configure({ global: { attachmentContentTypeNamespace: "<%= contentTypeNamespace %>" }})
+  </script>
+<% } %>
+
+<% if (controller.params.isKey("add-block-spacing")) { %>
+  <script type="module">
+    document.addEventListener("lexxy:insert-markdown", (event) => {
+      event.detail.addBlockSpacing()
+    })
+  </script>
+<% } %>
+
 <%= await formWith({ model: post, data: { controller: "events-logger file-acceptance unfurl-link",
   file_acceptance_type_value: controller.params.get("attachment_type"),
   action: "lexxy:focus->events-logger#log lexxy:blur->events-logger#log lexxy:change->events-logger#log lexxy:insert-link->events-logger#log lexxy:insert-link->unfurl-link#unfurl lexxy:insert-markdown->events-logger#log lexxy:file-accept->file-acceptance#acceptFile lexxy:upload-start->events-logger#log lexxy:upload-progress->events-logger#log lexxy:upload-end->events-logger#log" } }, async (form) => { %>
@@ -23,6 +54,7 @@
           "single-line": controller.params.get("multi_line_disabled") != null ? "true" : null,
           "rich-text": controller.params.get("rich_text_disabled") != null ? "false" : null,
           toolbar: controller.params.get("toolbar_disabled") != null ? "false" : (controller.params.get("toolbar_external") != null ? "external_toolbar" : null),
+          data: controller.params.get("authenticated_storage") === "true" ? { direct_upload_url: authenticatedDirectUploadsUrl() } : {},
           required: true }, async () => { %>
       <lexxy-prompt trigger="1" empty-results="No results"  name="mention">
         <%= await render({ partial: "people/prompt_item", collection: await TopLevel.Person.all(), as: "person" }) %>
@@ -32,6 +64,9 @@
       </lexxy-prompt>
 
       <lexxy-prompt trigger="3" src="<%= peoplePath() %>" name="mention" remote-filtering insert-editable-text supports-space-in-searches>
+      </lexxy-prompt>
+
+      <lexxy-prompt trigger="group:" src="<%= groupsPath() %>" name="mention">
       </lexxy-prompt>
 
       <lexxy-prompt trigger="person:" src="<%= peoplePath() %>" name="mention" supports-space-in-searches>
