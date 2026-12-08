@@ -110,13 +110,26 @@ function collectSide(
     const value = values?.[i];
     if (value != null) {
       if (LOOSE_RAILS_KINDS.has(kinds[i])) entry.loose.add(entry.captured.length);
-      const token = foldIvarToken(foldSymbolToken(value));
+      const token = foldCasingToken(foldIvarToken(foldSymbolToken(value)));
       entry.captured.push(
         foldRenamedExtensionToken(side === "trails" ? foldDumpStatementToken(token) : token),
       );
     }
   }
   return map;
+}
+
+/**
+ * Fold a kebab-case or snake_case identifier token to camelCase: CLAUDE.md
+ * "Casing is translated, never mirrored" makes `:my_template` `"my-template"`
+ * in trails, while the Ruby extractor renders a Symbol camelCased
+ * (`s:myTemplate`). A difference of casing alone is not a deviation, so both
+ * spellings fold onto one token.
+ */
+function foldCasingToken(token: string): string {
+  const match = /^s:([a-z][a-z0-9]*(?:[-_][a-z0-9]+)+)$/.exec(token);
+  if (!match) return token;
+  return `s:${match[1].replace(/[-_]([a-z0-9])/g, (_, c: string) => c.toUpperCase())}`;
 }
 
 /**

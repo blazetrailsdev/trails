@@ -90,6 +90,29 @@ describe("assertionValueMismatch", () => {
     ]);
   });
 
+  it("folds a kebab-case Symbol value onto the camelCased Ruby Symbol token", () => {
+    // Ruby `assert_equal :my_template, …` extracts as `s:myTemplate`; trails
+    // spells the value kebab-case, `"my-template"`.
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:myTemplate"],
+        ["toBe"],
+        ["s:my-template"],
+        false,
+      ),
+    ).toBeNull();
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:myTemplate"],
+        ["toBe"],
+        ["s:other-template"],
+        false,
+      ),
+    ).toEqual([{ kind: "equal", rails: ["s:myTemplate"], trails: ["s:otherTemplate"] }]);
+  });
+
   it("folds a snake_case attribute-name literal onto its camelCase spelling", () => {
     expect(
       assertionValueMismatch(
