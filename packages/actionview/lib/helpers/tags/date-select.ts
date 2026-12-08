@@ -3,7 +3,7 @@ import { htmlSafe } from "@blazetrails/activesupport";
 import { Date as RubyDate, Time } from "@blazetrails/date";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModName, rtest } from "@blazetrails/ruby-compat/object";
 
 import { DateTimeSelector } from "../date-helper.js";
 import { Base } from "./base.js";
@@ -37,7 +37,7 @@ export class DateSelect extends Base {
 
   static selectType(): string {
     if (!Object.hasOwn(this, "_selectType")) {
-      this._selectType = this.name.split("::").at(-1)!.replace("Select", "").toLowerCase();
+      this._selectType = rbModName(this)!.split("::").at(-1)!.replace("Select", "").toLowerCase();
     }
     return this._selectType!;
   }

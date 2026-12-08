@@ -122,6 +122,7 @@ let problems: Problem[] = [];
 let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
+let helperNames: string[] = [];
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
@@ -134,7 +135,7 @@ function checkTypes(): void {
   checkTimer = setTimeout(() => {
     checker?.terminate();
     checker = startChecker();
-    checker.postMessage({ checker: typeCheckUrl, files });
+    checker.postMessage({ checker: typeCheckUrl, files, helperNames });
   }, 300);
 }
 
@@ -149,6 +150,7 @@ function startChecker(): Worker {
   worker.onmessage = (event: MessageEvent<Problem[]>) => {
     typeWarnings = event.data;
     renderProblems();
+    $("problems").dataset.checks = String(Number($("problems").dataset.checks ?? 0) + 1);
     stop();
   };
   worker.onerror = (e) => {
@@ -1142,16 +1144,25 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "booted":
       overlay.hidden = true;
-      if (!typeChecking) checkTypes();
+      helperNames = (data.helperNames as string[] | undefined) ?? [];
+      checkTypes();
       navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));
       openRoute = null;
       break;
   }
 });
 
+let bootQueued = false;
 function restart(): void {
+  clearTimeout(restartTimer);
   listening = false;
-  writes.then(boot, boot);
+  if (bootQueued) return;
+  bootQueued = true;
+  const start = (): void => {
+    bootQueued = false;
+    boot();
+  };
+  writes.then(start, start);
 }
 
 function boot(): void {

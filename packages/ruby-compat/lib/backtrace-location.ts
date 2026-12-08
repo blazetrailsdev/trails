@@ -50,6 +50,22 @@ export class Location {
       return;
     }
 
+    const gecko = NON_V8_FRAME.exec(frame);
+    if (gecko) {
+      const name = gecko[1].replace(/[/<*]+$/, "");
+      this.label = /^(?:|global code|eval code|module code)$/.test(name)
+        ? null
+        : name.slice(name.lastIndexOf(".") + 1);
+      const at = /^(.*):(\d+):(\d+)$/.exec(gecko[2]);
+      const file = at ? at[1] : gecko[2];
+      const fileURLToPath = getPath().fileURLToPath;
+      this.path =
+        fileURLToPath && /^[a-z][a-z\d+.-]*:\/\//i.test(file) ? fileURLToPath(file) : file;
+      this.lineno = at ? Number(at[2]) : 0;
+      this.column = at ? Number(at[3]) : 0;
+      return;
+    }
+
     const label =
       /^at\s+(?:async\s+)?(new\s+)?(?:(get|set)\s+)?([^\s(]+)(?:\s+\[as\s+[^\]]+\])?\s*\(/.exec(
         frame,
@@ -91,6 +107,9 @@ export class Location {
 
 const MRI_FRAME = /^(.+?)(?::(\d+))?:in (?:`([^']*)'|unknown method)$/;
 
+const NON_V8_FRAME =
+  /^(?:async\*)?([^\s@:]*|global code|eval code|module code)@(.*(?::\d+:\d+|\[native code\]))$/;
+
 const SEND_FRAME = /^\s+at\s+(?:async\s+)?(?:sendInternal|rbFSend)\s.*\bobject\.[jt]s:/;
 
 const setBacktraces = new WeakMap<Error, string[] | null>();
@@ -113,8 +132,11 @@ export function excBacktraceLocations(exc: Error): Location[] | null {
     .split("\n")
     .filter(
       (line) =>
-        (/^\s+at\s/.test(line) || (/^ {4}\S/.test(line) && MRI_FRAME.test(line.trim()))) &&
-        !SEND_FRAME.test(line),
+        (/^\s+at\s/.test(line) ||
+          (/^ {4}\S/.test(line) && MRI_FRAME.test(line.trim())) ||
+          NON_V8_FRAME.test(line)) &&
+        !SEND_FRAME.test(line) &&
+        !/^(?:sendInternal|rbFSend)@.*\bobject\.[jt]s:/.test(line),
     )
     .map((line) => new Location(line));
 }

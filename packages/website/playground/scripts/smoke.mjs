@@ -269,13 +269,15 @@ try {
   await type(`<% throw new Error("raised by the smoke test"); %>\n${index}`);
   await see("h1", "Error in Posts#index");
   await see("body", "raised by the smoke test");
-  if (engine === "chromium") {
+  if (engine !== "webkit") {
     await see("body", "where line #1 raised");
     await see("body", "Extracted source (around line #1)");
     await see(".source .line.active", 'throw new Error("raised by the smoke test")');
     console.log("the error page names the template line and shows its source");
   } else {
-    console.log(`${engine} has no V8 stack, so the error page names no template line`);
+    console.log(
+      "webkit's stack drops a new Function's sourceURL, so the error page names no template line",
+    );
   }
   await consoleHas(/GET \/posts → 500/);
   await shot("exception");
@@ -581,7 +583,7 @@ try {
   await dialog.locator("[name=search]").fill("scaffold");
   await dialog.locator("#generator-list button", { hasText: /^scaffold$/ }).click();
   await dialog.locator("[data-arg=name]").fill("Note");
-  await dialog.locator("[data-arg=attributes]").fill("body:string");
+  await dialog.locator("[data-arg=attributes]").fill("body:string stars:integer pinned:boolean");
   const rebooted = async (before, timeout = 120_000) => {
     await page.waitForFunction(
       (b) =>
@@ -594,12 +596,37 @@ try {
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout });
   };
   let before = await session();
+  const checks = () => page.locator("#problems").getAttribute("data-checks");
+  const checksBefore = await checks();
   await dialog.locator("button[value=run]").click();
   const file = (path) => page.locator(`#tree .file[title="${path}"]`);
   await file("/app/views/notes/index.html.tse").waitFor({ timeout: 60_000 });
   await rebooted(before);
   await see("h1", "Notes");
   console.log("after generate scaffold the preview opens the route it added");
+  await file("/app/controllers/notes-controller.ts").click();
+  await page.locator("#editor-path", { hasText: "notes-controller.ts" }).waitFor();
+  await page
+    .waitForFunction(
+      (b) => {
+        const problems = document.querySelector("#problems");
+        return problems.dataset.checks !== b && problems.hidden;
+      },
+      checksBefore,
+      { timeout: 60_000 },
+    )
+    .catch(async () => {
+      throw new Error(
+        `the scaffold controller has type problems: ${await page.locator("#problems").innerText()}`,
+      );
+    });
+  console.log("the scaffold controller type-checks, its route helpers typed from config/routes.ts");
+  await page.locator("#url").fill("/notes/new");
+  await page.locator("#url").press("Enter");
+  await see("h1", "New note");
+  await frame.locator('input[type="number"][name="note[stars]"]').waitFor();
+  await frame.locator('input[type="checkbox"][name="note[pinned]"]').waitFor();
+  console.log("the scaffold form renders number and checkbox fields on its first render");
   await frame.locator("body").evaluate((body) => {
     const home = body.ownerDocument.createElement("a");
     home.id = "smoke-home";
