@@ -12,6 +12,7 @@ import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import type { PP as PrettyPrinter } from "@blazetrails/ruby-compat/pp";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -72,7 +73,7 @@ export class Node {
   document: unknown;
 
   declare inspect: Included<typeof PPNode>["inspect"];
-  declare prettyPrint: Included<typeof PPNode>["prettyPrint"];
+  declare prettyPrint: (pp: PrettyPrinter) => void | Promise<void>;
 
   constructor(
     name: string | Node["_node"],

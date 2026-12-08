@@ -166,11 +166,11 @@ describe("Nokogiri::XML::PP::Node", () => {
     }
   });
 
-  it("pretty prints a node as a group of its inspect attributes", () => {
+  it("pretty prints a node as a group of its inspect attributes", async () => {
     const doc = Document.parse(source);
     try {
       const out = new StringIO("");
-      PP.pp(doc.root!.children.first(), out, 79);
+      await PP.pp(doc.root!.children.first(), out, 79);
       expect(out.string()).toMatch(
         new RegExp(
           [

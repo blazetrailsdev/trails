@@ -87,6 +87,8 @@ const DimensionFactory = new Proxy(Dimension, {
   },
 }) as typeof Dimension & ((...args: unknown[]) => Dimension);
 
+Dimension.prototype.constructor = DimensionFactory;
+
 type DimensionFactory = Dimension;
 
 export { DimensionFactory as Dimension };

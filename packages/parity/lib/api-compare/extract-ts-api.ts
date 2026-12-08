@@ -63,6 +63,7 @@ import {
   ATTRIBUTE_MACRO_CLASSES,
 } from "./config.js";
 import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
+import { isExportedAsCallableClass } from "./callable-class.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -5725,42 +5726,6 @@ function instantiatedClassExpression(init: ts.Expression): ts.ClassExpression | 
   let cls: ts.Expression = init.expression;
   while (ts.isParenthesizedExpression(cls)) cls = cls.expression;
   return ts.isClassExpression(cls) ? cls : undefined;
-}
-
-/**
- * A Ruby class whose module also defines a method of the same name
- * (`ChunkyPNG::Dimension` and `ChunkyPNG.Dimension(...)`,
- * `chunky_png/dimension.rb:31,68`). One JS binding has to be both, so the
- * class is declared unexported and exported under its own name through a
- * `Proxy` whose `apply` trap is the method:
- * `const F = new Proxy(Name, { apply }); export { F as Name }`.
- */
-export function isExportedAsCallableClass(
-  node: ts.ClassDeclaration,
-  sourceFile: ts.SourceFile,
-): boolean {
-  const name = node.name?.text;
-  if (name === undefined) return false;
-  const proxies = new Set<string>();
-  for (const stmt of sourceFile.statements) {
-    if (!ts.isVariableStatement(stmt)) continue;
-    for (const decl of stmt.declarationList.declarations) {
-      const init = decl.initializer && unwrapAssertions(decl.initializer);
-      if (!init || !ts.isNewExpression(init) || !ts.isIdentifier(decl.name)) continue;
-      if (!ts.isIdentifier(init.expression) || init.expression.text !== "Proxy") continue;
-      const target = init.arguments?.[0];
-      if (target && ts.isIdentifier(target) && target.text === name) proxies.add(decl.name.text);
-    }
-  }
-  return sourceFile.statements.some(
-    (stmt) =>
-      ts.isExportDeclaration(stmt) &&
-      stmt.exportClause !== undefined &&
-      ts.isNamedExports(stmt.exportClause) &&
-      stmt.exportClause.elements.some(
-        (el) => el.name.text === name && proxies.has((el.propertyName ?? el.name).text),
-      ),
-  );
 }
 
 /** The `export const Name = class Name { ... }` form of a class declaration. */
