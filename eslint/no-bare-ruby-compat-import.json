@@ -33,6 +33,7 @@
   "rack",
   "rack-cache",
   "rack-cors",
+  "rack-protection",
   "rack-proxy",
   "rackup",
   "rqrcode",

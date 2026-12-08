@@ -19,6 +19,14 @@ describe("Pathname (trails)", () => {
     expect(new Pathname("a/b").equals("a/b")).toBe(false);
   });
 
+  it("descend yields each component path from the root down", () => {
+    // vendor/ruby/v3.3.11/ext/pathname/lib/pathname.rb:297.
+    const paths = (path: string) => [...new Pathname(path).descend()].map(String);
+    expect(paths("/some/path")).toEqual(["/", "/some", "/some/path"]);
+    expect(paths("a/b")).toEqual(["a", "a/b"]);
+    expect(paths("/")).toEqual(["/"]);
+  });
+
   it("raises ArgumentError on a null byte", () => {
     expect(() => new Pathname("a\0b")).toThrow(ArgumentError);
     expect(() => new Pathname("a\0b")).toThrow("pathname contains null byte");

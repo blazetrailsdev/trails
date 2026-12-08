@@ -58,6 +58,7 @@ export default {
     "../rack",
     "../rack-cache",
     "../rack-cors",
+    "../rack-protection",
     "../rack-proxy",
     "../rack-session",
     "../rack-test",
