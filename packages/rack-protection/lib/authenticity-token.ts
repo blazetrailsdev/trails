@@ -28,7 +28,9 @@ export class AuthenticityToken extends Base {
   }
 
   static randomToken(): string {
-    return SecureRandom.urlsafeBase64(AuthenticityToken.TOKEN_LENGTH, false);
+    return SecureRandom.urlsafeBase64(AuthenticityToken.TOKEN_LENGTH, {
+      padding: false,
+    } as unknown as boolean);
   }
 
   override isAccepts(env: RackEnv): unknown {
@@ -38,7 +40,7 @@ export class AuthenticityToken extends Base {
 
       return (
         this.isSafe(env) ||
-        this.isValidToken(env, env["HTTP_X_CSRF_TOKEN"]) ||
+        this.isValidToken(env, env["HTTP_X_CSRF_TOKEN"] as string | undefined) ||
         this.isValidToken(env, new Request(env).params[this.options.authenticityParam]) ||
         (this.options.allowIf == null ? null : rbProcCall(this.options.allowIf, env))
       );
@@ -73,28 +75,27 @@ export class AuthenticityToken extends Base {
   }
 
   /** @internal */
-  protected isValidToken(env: RackEnv, token: unknown): boolean {
+  protected isValidToken(env: RackEnv, token: string | Uint8Array | null | undefined): boolean {
     if (token == null || typeof token !== "string" || token.length === 0) return false;
 
     const session = this.session(env);
 
-    let decoded: Uint8Array;
     try {
-      decoded = this.decodeToken(token);
+      token = this.decodeToken(token);
     } catch (e) {
       if (e instanceof ArgumentError) return false;
       throw e;
     }
 
-    if (this.isUnmaskedToken(decoded)) {
-      return this.compareWithRealToken(decoded, session);
-    } else if (this.isMaskedToken(decoded)) {
-      decoded = this.unmaskToken(decoded);
+    if (this.isUnmaskedToken(token)) {
+      return this.compareWithRealToken(token, session);
+    } else if (this.isMaskedToken(token)) {
+      token = this.unmaskToken(token);
 
       return (
-        this.compareWithGlobalToken(decoded, session) ||
-        this.compareWithRealToken(decoded, session) ||
-        this.compareWithPerFormToken(decoded, session, new Request(env))
+        this.compareWithGlobalToken(token, session) ||
+        this.compareWithRealToken(token, session) ||
+        this.compareWithPerFormToken(token, session, new Request(env))
       );
     } else {
       return false;

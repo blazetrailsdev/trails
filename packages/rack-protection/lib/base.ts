@@ -20,9 +20,11 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { URI } from "@blazetrails/ruby-compat/uri";
 
-/** @noRailsEquivalent PERMANENT */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an option hash holds what each middleware reads from it
-export type Options = Record<string, any>;
+type OptionValue = any;
+
+/** @noRailsEquivalent PERMANENT */
+export type Options = Record<string, OptionValue>;
 
 type Reaction = RackResponse | null;
 

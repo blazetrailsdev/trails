@@ -955,6 +955,15 @@ const RUBY_MANIFEST_FILES: Record<string, readonly string[]> = {
   "str:%name%.gemspec": ["str:package.json"],
 };
 
+/**
+ * A send of a method whose name is constant-shaped: `handle(request.GET)`
+ * (`vendor/rack-protection/v4.2.2/rack-protection/lib/rack/protection/escaped_params.rb:101`)
+ * calls `Rack::Request#GET`. Ripper records the send, and the port's
+ * `request.GET` is a property read the TS extractor can only describe as
+ * `const:GET`.
+ */
+const CONSTANT_SHAPED_SEND = /^ref:[A-Z][A-Z0-9_]*$/;
+
 /** Two argument keys naming the same value. Only `ref:` keys and a Ruby gem
  *  manifest ({@link RUBY_MANIFEST_FILES}) have more than one spelling; any other
  *  literal key is already canonical. */
@@ -967,6 +976,9 @@ function argKeysEqual(rubyKey: string, tsKey: string, conventions: Conventions):
   }
   if (rubyKey.startsWith("ref:") && tsKey.startsWith("ref:"))
     return refKeysEqual(rubyKey, tsKey, conventions);
+  if (CONSTANT_SHAPED_SEND.test(rubyKey) && tsKey === `const:${rubyKey.slice("ref:".length)}`) {
+    return true;
+  }
   if (rubyKey.startsWith("kwargs{") && tsKey.startsWith("kwargs{")) {
     return kwargsKeysEqual(rubyKey, tsKey, conventions);
   }

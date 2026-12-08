@@ -227,6 +227,24 @@ describe("compareCallArgs gem manifest", () => {
   });
 });
 
+describe("compareCallArgs constant-shaped send", () => {
+  // rack-protection escaped_params.rb:101 `get_was = handle(request.GET)`.
+  it("reads a send of an all-caps method as the property read the port writes", () => {
+    expect(
+      compareCallArgs(site("handle", ["call:GET"]), site("handle", ["const:GET"])).verdict,
+    ).toBe("match");
+  });
+
+  it("does not read it as another constant, or a constant as a send", () => {
+    expect(
+      compareCallArgs(site("handle", ["call:GET"]), site("handle", ["const:POST"])).verdict,
+    ).toBe("mismatch");
+    expect(
+      compareCallArgs(site("handle", ["const:GET"]), site("handle", ["call:GET"])).verdict,
+    ).toBe("mismatch");
+  });
+});
+
 describe("compareCallArgs marked method-name Symbol", () => {
   // strong_parameters.rb:911 `return to_enum(:transform_keys!) unless block_given?`.
   it("reads a bang-named Symbol as the TS spelling of that method", () => {
