@@ -116,6 +116,7 @@ const InsertionMode = {
   IN_CELL: 14,
   IN_SELECT: 15,
   IN_SELECT_IN_TABLE: 16,
+  IN_TEMPLATE: 17,
 } as const;
 
 const TokenizerState = {
@@ -451,8 +452,13 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
 
   override onEof(token: Token.EOFToken): void {
     if (
+      this.insertionMode === InsertionMode.IN_TEMPLATE ||
+      (BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
+        this.tmplInsertionModeStack.length > 0)
+    ) {
+      if (this.openElements.tmplCount > 0) this._err(token, "eof-in-template" as ErrorCodes);
+    } else if (
       BODY_EOF_INSERTION_MODES.includes(this.insertionMode) &&
-      this.tmplInsertionModeStack.length === 0 &&
       this.stackContainsNonclosableElement()
     ) {
       this._err(token, "eof-in-body" as ErrorCodes);
