@@ -707,6 +707,14 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline
           pnpm check:closing-story-refs --pr "$PR_NUMBER"
 
+      - name: Build tzinfo data
+        id: tzinfo-data
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
+
       - name: Vendor citations
         id: vendor-citations
         if: ${{ !cancelled() }}

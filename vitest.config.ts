@@ -1035,7 +1035,6 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           setupFiles: [
             ...otherSetupFiles.filter((file) => !file.startsWith("./packages/tzinfo/")),
-            // ts_all_ruby_format2.rb: tzinfo-data2 on the load path, then DataSource.set(:ruby).
             "./packages/tzinfo/test/support/setup-ruby-format2.ts",
           ],
         },
