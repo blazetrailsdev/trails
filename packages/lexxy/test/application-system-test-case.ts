@@ -12,6 +12,8 @@ import { ConsoleHelper } from "./test-helpers/console-helper.js";
 import "./dummy/app/controllers/posts-controller.js";
 import "./dummy/app/controllers/people-controller.js";
 import "./dummy/app/controllers/groups-controller.js";
+import "./dummy/app/controllers/trix-posts-controller.js";
+import "./dummy/app/helpers/application-helper.js";
 import "./dummy/app/controllers/authenticated-direct-uploads-controller.js";
 
 vite.config.root = File.expandPath("dummy", import.meta.dirname);
@@ -38,6 +40,26 @@ export class ApplicationSystemTestCase extends SystemTestCase {
 
   newPostPath(): string {
     return this.methodMissing("newPostPath") as string;
+  }
+
+  newTrixPostPath(): string {
+    return this.methodMissing("newTrixPostPath") as string;
+  }
+
+  editTrixPostPath(post: unknown): string {
+    return this.methodMissing("editTrixPostPath", post) as string;
+  }
+
+  editPostPath(post: unknown): string {
+    return this.methodMissing("editPostPath", post) as string;
+  }
+
+  newTrixPostUrl(): string {
+    return this.methodMissing("newTrixPostUrl") as string;
+  }
+
+  editTrixPostUrl(post: unknown): string {
+    return this.methodMissing("editTrixPostUrl", post) as string;
   }
 
   newPostUrl(options: Record<string, unknown> = {}): string {
