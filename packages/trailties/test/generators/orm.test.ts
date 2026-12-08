@@ -92,7 +92,7 @@ describe("ModelOrmTest", () => {
   });
 
   it("orm description is used when configured", async () => {
-    await withConfigured("orm", "test_orm_with_description", async () => {
+    await withConfigured("orm", "test-orm-with-description", async () => {
       expect(await ModelGenerator.desc()).toBe("My description");
     });
   });

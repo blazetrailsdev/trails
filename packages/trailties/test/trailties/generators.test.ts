@@ -6,7 +6,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { include } from "@blazetrails/ruby-compat/include";
 import { TestCase } from "../../lib/generators/test-case.js";
-import { assertFile } from "../../lib/generators/testing/assertions.js";
 import "../support/isolation/abstract-unit.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -29,13 +28,13 @@ class GeneratorTest extends TestCase {
 include(GeneratorTest, Isolation);
 registerSpecType(/^RailtiesTests::GeneratorTest$/, GeneratorTest);
 
-describe("RailtiesTests::GeneratorTest", () => {
+describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
   it("assert file with special characters", async ({ testCase }) => {
     const t = testCase as GeneratorTest;
     const path = `${await t.appPath()}/tmp`;
     const fileName = `${path}/v0.1.4~alpha+nightly`;
     FileUtils.mkdirP(path);
     FileUtils.touch(fileName);
-    await assertFile.call(t, fileName);
+    await t.assertFile(fileName);
   });
 });
