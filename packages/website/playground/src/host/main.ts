@@ -1141,6 +1141,7 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "boot-failed":
       settleBoot();
+      if (bootQueued) break;
       if (waitingForRuntime.length && !listening) {
         waitingForRuntime.length = 0;
         log("warn", "The app did not start, so Fork or Export was not run. Fix it and try again.");
@@ -1151,6 +1152,7 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "booted":
       settleBoot();
+      if (bootQueued) break;
       overlay.hidden = true;
       bootedSession = session;
       {
@@ -1170,15 +1172,18 @@ let settleBoot = (): void => {};
 let booting = Promise.resolve();
 function restart(): void {
   clearTimeout(restartTimer);
-  listening = false;
   if (bootQueued) return;
   bootQueued = true;
   const start = (): void => {
     bootQueued = false;
+    listening = false;
     boot();
   };
-  const settled = Promise.race([booting, new Promise((r) => setTimeout(r, 60_000))]);
-  writes.then(() => settled).then(start, start);
+  const timeout = new Promise((r) => setTimeout(r, 60_000));
+  const settled = Promise.race([booting, timeout]);
+  if (statusEl.dataset.state === "busy")
+    log("system", "— waiting for the current start to finish before restarting —");
+  settled.then(() => writes).then(start, start);
 }
 
 function boot(): void {
