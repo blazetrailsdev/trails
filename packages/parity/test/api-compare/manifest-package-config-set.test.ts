@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { packageConfigSetUnchanged } from "../../lib/config.js";
+import { railsOutputFresh } from "../../lib/api-compare/orchestrate.js";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/api-compare/extract-ruby-api.rb");
 
@@ -32,6 +32,17 @@ describe("manifest freshness sees a removed package config", { timeout: 30_000 }
     `;
     const env = { ...process.env, PARITY_CONFIG_PATH: path.join(root, "parity.config.ts") };
     return JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8", env }));
+  }
+
+  function tsFresh(): Promise<boolean> {
+    const inputs = [
+      "parity.config.ts",
+      "packages/alpha/parity.config.ts",
+      "packages/beta/parity.config.ts",
+    ]
+      .map((f) => path.join(root, f))
+      .filter((f) => fs.existsSync(f));
+    return railsOutputFresh(manifest, inputs, root);
   }
 
   beforeEach(() => {
@@ -62,17 +73,17 @@ describe("manifest freshness sees a removed package config", { timeout: 30_000 }
 
   it("calls an untouched manifest fresh in both gates", async () => {
     expect(rubyFresh()).toBe(true);
-    expect(await packageConfigSetUnchanged(root, manifest)).toBe(true);
+    expect(await tsFresh()).toBe(true);
   });
 
   it("calls the manifest stale in both gates once a package config is deleted", async () => {
     fs.rmSync(path.join(root, "packages/beta/parity.config.ts"));
     expect(rubyFresh()).toBe(false);
-    expect(await packageConfigSetUnchanged(root, manifest)).toBe(false);
+    expect(await tsFresh()).toBe(false);
   });
 
   it("calls a manifest recording no package configs stale", async () => {
     fs.writeFileSync(manifest, JSON.stringify({ source: "ruby", packages: {} }, null, 2));
-    expect(await packageConfigSetUnchanged(root, manifest)).toBe(false);
+    expect(await tsFresh()).toBe(false);
   });
 });

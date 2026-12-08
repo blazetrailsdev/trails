@@ -138,10 +138,9 @@ describe("mergePackageConventions", () => {
   it("appends a package's rows after the root's and leaves repo-wide tables alone", () => {
     const row = { fqn: "A::Shim", reason: "r" };
     const merged = mergePackageConventions({ ...root, rubyOnlyClasses: [] }, [
-      { units, conventions: { rubyOnlyClasses: [row], tsClassRenames: { Shim: "Shimmed" } } },
+      { units, conventions: { rubyOnlyClasses: [row] } },
     ]);
     expect(merged.rubyOnlyClasses).toEqual([row]);
-    expect(merged.tsClassRenames.Shim).toBe("Shimmed");
     expect(merged.skipGroups).toBe(root.skipGroups);
   });
 

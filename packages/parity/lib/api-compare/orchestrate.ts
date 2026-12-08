@@ -103,12 +103,16 @@ async function railsCacheKey(): Promise<string | null> {
  * Ruby would no-op. We check it before touching the shared cache so the common
  * warm path stays a few stats, not a multi-MB read+rewrite that bumps mtime.
  */
-async function railsOutputFresh(railsOut: string): Promise<boolean> {
+export async function railsOutputFresh(
+  railsOut: string,
+  inputs: readonly string[] = RAILS_INPUTS,
+  root: string = ROOT,
+): Promise<boolean> {
   try {
     const outMtime = (await stat(railsOut)).mtimeMs;
-    const inMtimes = await Promise.all(RAILS_INPUTS.map((p) => stat(p).then((s) => s.mtimeMs)));
+    const inMtimes = await Promise.all(inputs.map((p) => stat(p).then((s) => s.mtimeMs)));
     return (
-      inMtimes.every((m) => outMtime >= m) && (await packageConfigSetUnchanged(ROOT, railsOut))
+      inMtimes.every((m) => outMtime >= m) && (await packageConfigSetUnchanged(root, railsOut))
     );
   } catch {
     return false;

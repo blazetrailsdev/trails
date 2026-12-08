@@ -1756,8 +1756,6 @@ export const PHRASE_RENAMES: Record<string, string> = {
   vite_ruby: "vite_assets",
 };
 
-export const RUBY_ONLY_CLASSES: RubyOnlyClass[] = [];
-
 export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
   {
     fqn: "Rails::TestUnitReporter",

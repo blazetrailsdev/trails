@@ -217,18 +217,13 @@ export interface PackageParityConfig {
 export type PackageConventions = Partial<
   Pick<
     ParityConventions,
-    | "scopedSkipGroups"
-    | "rubyFileTsOverrideGroups"
-    | "tsClassRenames"
-    | "arityOverrideGroups"
-    | "rubyOnlyClasses"
+    "scopedSkipGroups" | "rubyFileTsOverrideGroups" | "arityOverrideGroups" | "rubyOnlyClasses"
   >
 >;
 
 const PACKAGE_CONVENTION_KEYS: Record<keyof PackageConventions, "array" | "object"> = {
   scopedSkipGroups: "array",
   rubyFileTsOverrideGroups: "array",
-  tsClassRenames: "object",
   arityOverrideGroups: "array",
   rubyOnlyClasses: "array",
 };
@@ -259,11 +254,6 @@ export function mergePackageConventions(
       ...conventions.rubyOnlyClasses,
       ...configs.flatMap((c) => c.conventions?.rubyOnlyClasses ?? []),
     ],
-    tsClassRenames: Object.assign(
-      {},
-      conventions.tsClassRenames,
-      ...configs.map((c) => c.conventions?.tsClassRenames),
-    ),
   };
 }
 
