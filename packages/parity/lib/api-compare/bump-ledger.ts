@@ -19,7 +19,7 @@ import { type BodyPin, type PinKey, comparePinKeys, currentDigests, keyOf } from
 export const LEDGER_DIR = path.join(ROOT_DIR, "vendor");
 
 export interface LedgerRow extends PinKey {
-  kind: "drift" | "removed" | "signature" | "constant";
+  kind: "drift" | "removed" | "signature" | "constant" | "member";
   from: string;
   to: string;
   story?: string;
@@ -111,7 +111,7 @@ export function checkRows(
   for (const row of rows) {
     const pin = pinned.get(keyOf(row));
     const digest = current.get(keyOf(row));
-    if (row.kind === "constant") continue;
+    if (row.kind === "constant" || row.kind === "member") continue;
     if (pin === undefined) problems.push({ row, problem: "unmatched" });
     else if (row.kind === "signature") {
       if (digest === undefined) problems.push({ row, problem: "kind" });
@@ -280,9 +280,11 @@ export interface TsPairKey {
  * row that carries its Ruby file; `ts` and `tsName` map a TS-side row through
  * the body-hashes records. A removed pair has no record, so a TS-side row with
  * no record of its own is ledgered when it sits in a TS file the removed
- * row's Ruby file maps to (`rubyFileToTs`, or any file a surviving pair of
- * that Ruby file is recorded in) and names the removed method, by its Ruby
- * name or a `rubyMethodToTs` spelling.
+ * row's Ruby file maps to (`rubyFileToTs`, any file a surviving pair of
+ * that Ruby file is recorded in, or a `hosts` file) and names the removed
+ * method, by its Ruby name or a `rubyMethodToTs` spelling. A `constant` row (a
+ * file constant, class or module) and a `member` row (a bodiless member: an
+ * attr reader, a `delegate`, an alias) have no pin and read as removed.
  */
 export interface LedgerScope {
   pair(k: PinKey): boolean;
@@ -292,6 +294,50 @@ export interface LedgerScope {
   tsName(k: { package: string; tsFile: string; tsName: string }): boolean;
   /** A TS member whose pair is a `removed` row: the extra-surface ratchet subtracts only these. */
   removedTsName(k: { package: string; tsFile: string; tsName: string }): boolean;
+  /** A TS file a removed row's own Ruby file maps to: every extra of one with no Ruby file left is the row's. */
+  removedTsFile(k: { package: string; tsFile: string }): boolean;
+  /** Every TS (file, name) a ledgered pair may be declared at, for the rails-private lints. */
+  tsNames(): { package: string; tsFile: string; tsName: string }[];
+}
+
+/** `rails-api.json`, as far as {@link mixinHosts} reads it. */
+export interface MixinManifest {
+  packages: Record<
+    string,
+    Partial<
+      Record<
+        "classes" | "modules",
+        Record<string, { file?: string; includes?: string[]; extends?: string[] }>
+      >
+    >
+  >;
+}
+
+/**
+ * `<package> <rubyFile>` → the Ruby files of the classes and modules that mix
+ * in a module that file defines. A port declares an included module's members
+ * on the includer's file too (`AbstractAdapter`'s merged interface), so a
+ * removed member is skipped there as well. `include Quoting` is resolved as
+ * Ruby resolves it, from the includer's innermost namespace outward.
+ */
+export function mixinHosts(ruby: MixinManifest): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const [pkg, p] of Object.entries(ruby.packages)) {
+    for (const [fqn, host] of Object.entries({ ...p.modules, ...p.classes })) {
+      if (!host.file) continue;
+      const scope = fqn.split("::");
+      for (const ref of [...(host.includes ?? []), ...(host.extends ?? [])]) {
+        const file = scope
+          .map((_, i) => p.modules?.[[...scope.slice(0, scope.length - i), ref].join("::")]?.file)
+          .concat(p.modules?.[ref]?.file)
+          .find((f) => f !== undefined);
+        if (file === undefined || file === host.file) continue;
+        const k = `${pkg} ${file}`;
+        out.set(k, (out.get(k) ?? new Set()).add(host.file));
+      }
+    }
+  }
+  return out;
 }
 
 export function ledgerScope(
@@ -303,10 +349,10 @@ export function ledgerScope(
     tsFile: string;
     tsName: string;
   }[],
+  hosts: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): LedgerScope {
-  const ledgered = new Set(
-    rows.filter((r) => r.kind !== "signature" && r.kind !== "constant").map(keyOf),
-  );
+  const unpinned = (r: LedgerRow) => r.kind === "constant" || r.kind === "member";
+  const ledgered = new Set(rows.filter((r) => r.kind !== "signature" && !unpinned(r)).map(keyOf));
   const signatures = new Set(rows.filter((r) => r.kind === "signature").map(keyOf));
   const filesOf = new Map<string, Set<string>>();
   for (const h of hashes) {
@@ -315,9 +361,13 @@ export function ledgerScope(
   }
   const removed = new Set<string>();
   const removedTsNames = new Set<string>();
-  for (const r of rows.filter((x) => x.kind === "removed" || x.kind === "constant")) {
+  const removedTsFiles = new Set<string>();
+  for (const r of rows.filter((x) => x.kind === "removed" || unpinned(x))) {
     const tsFiles = new Set(filesOf.get(`${r.package} ${r.rubyFile}`));
     tsFiles.add(rubyFileToTs(r.rubyFile, r.package));
+    removedTsFiles.add(`${r.package} ${rubyFileToTs(r.rubyFile, r.package)}`);
+    for (const host of hosts.get(`${r.package} ${r.rubyFile}`) ?? [])
+      tsFiles.add(rubyFileToTs(host, r.package));
     for (const tsFile of tsFiles) {
       removed.add(`${r.package} ${tsFile} ${r.rubyName}`);
       for (const n of rubyMethodToTs(r.rubyName, undefined, r.package) ?? [])
@@ -345,15 +395,23 @@ export function ledgerScope(
     removedTsName: (k) =>
       removedTsNames.has(`${k.package} ${k.tsFile} ${k.tsName}`) ||
       removed.has(`${k.package} ${k.tsFile} ${k.tsName}`),
+    removedTsFile: (k) => removedTsFiles.has(`${k.package} ${k.tsFile}`),
+    tsNames: () =>
+      [...removed, ...removedTsNames, ...[...byTsName].filter(([, hit]) => hit).map(([k]) => k)]
+        .map((k) => k.split(" "))
+        .map(([pkg, tsFile, tsName]) => ({ package: pkg, tsFile, tsName })),
   };
 }
 
 /** The scope over every committed ledger; with none, nothing is ledgered and no artifact is read. */
-export async function loadLedgerScope(dir = LEDGER_DIR): Promise<LedgerScope> {
+export async function loadLedgerScope(
+  dir = LEDGER_DIR,
+  ruby?: MixinManifest,
+): Promise<LedgerScope> {
   const rows = [...(await loadLedgers(dir)).values()].flat();
   if (rows.length === 0) return ledgerScope([], []);
   const { loadArtifact } = await import("./body-pins.js");
-  return ledgerScope(rows, (await loadArtifact()).hashes);
+  return ledgerScope(rows, (await loadArtifact()).hashes, ruby && mixinHosts(ruby));
 }
 
 /**
@@ -481,13 +539,17 @@ export interface LedgeredTotals {
 
 /**
  * The package totals less every extra whose pair is a `removed` ledger row
- * (RFC 0191 § 3, rule 3): a TS member whose Ruby method the bump removed.
- * Nothing else is subtracted, so a package pinned at `novel === 0` stays
- * pinned against every other name.
+ * (RFC 0191 § 3, rule 3): a TS member whose Ruby method the bump removed, and
+ * every extra of a TS file whose whole Ruby file it removed (a file with no
+ * Ruby file left that a removed row maps to), since that file's inherited and
+ * mixed-in names lose their allowance with it. An `internal` name is skipped
+ * on any ledgered pair, since a drifted method's visibility is part of what
+ * the burn-down re-reads. Nothing else is subtracted, so a package pinned at
+ * `novel === 0` stays pinned against every other name.
  */
 export function withoutRemoved<T extends LedgeredTotals>(
   packages: readonly T[],
-  removedTsName: LedgerScope["removedTsName"],
+  { removedTsName, removedTsFile, tsName }: Omit<LedgerScope, "pair" | "signaturePair" | "ts">,
 ): { packages: T[]; skipped: number } {
   let skipped = 0;
   const out = packages.map((p) => {
@@ -495,8 +557,9 @@ export function withoutRemoved<T extends LedgeredTotals>(
     let novel = p.totalNovel;
     let noCounterpart = p.noCounterpartFiles;
     for (const f of p.extraFiles) {
-      const hit = f.extras.filter((e) =>
-        removedTsName({ package: p.package, tsFile: f.tsFile, tsName: e.name }),
+      const gone = f.rubyFile === null && removedTsFile({ package: p.package, tsFile: f.tsFile });
+      const hit = f.extras.filter(
+        (e) => gone || removedTsName({ package: p.package, tsFile: f.tsFile, tsName: e.name }),
       );
       skipped += hit.length;
       extras -= hit.length;
@@ -506,7 +569,7 @@ export function withoutRemoved<T extends LedgeredTotals>(
     let internal = p.totalInternal;
     for (const f of p.internalFiles ?? []) {
       const hit = f.names.filter((name) =>
-        removedTsName({ package: p.package, tsFile: f.tsFile, tsName: name }),
+        tsName({ package: p.package, tsFile: f.tsFile, tsName: name }),
       ).length;
       skipped += hit;
       if (internal !== undefined) internal -= hit;
@@ -523,21 +586,31 @@ export function withoutRemoved<T extends LedgeredTotals>(
 }
 
 /**
- * A `constant` row is stale once no extra-surface name in the TS file its Ruby
- * file maps to (`rubyFileToTs`) still spells the removed constant: the port
- * dropped or renamed it. `lint-extra-surface-ratchet.ts` reds these.
+ * A `constant` or `member` row is stale once no extra-surface or internal name
+ * in the TS file its Ruby file maps to (`rubyFileToTs`) still spells the
+ * removed name: the port dropped or renamed it.
+ * `lint-extra-surface-ratchet.ts` reds these.
  */
 export function staleConstantRows(
   rows: readonly LedgerRow[],
   packages: readonly LedgeredTotals[],
 ): LedgerRow[] {
   const extras = new Set<string>();
-  for (const p of packages)
+  for (const p of packages) {
     for (const f of p.extraFiles)
       for (const e of f.extras) extras.add(`${p.package} ${f.tsFile} ${e.name}`);
+    for (const f of p.internalFiles ?? [])
+      for (const name of f.names) extras.add(`${p.package} ${f.tsFile} ${name}`);
+  }
+  const spellings = (r: LedgerRow) =>
+    r.kind === "member"
+      ? [r.rubyName, ...(rubyMethodToTs(r.rubyName, undefined, r.package) ?? [])]
+      : [r.rubyName];
   return rows.filter(
     (r) =>
-      r.kind === "constant" &&
-      !extras.has(`${r.package} ${rubyFileToTs(r.rubyFile, r.package)} ${r.rubyName}`),
+      (r.kind === "constant" || r.kind === "member") &&
+      !spellings(r).some((n) =>
+        extras.has(`${r.package} ${rubyFileToTs(r.rubyFile, r.package)} ${n}`),
+      ),
   );
 }
