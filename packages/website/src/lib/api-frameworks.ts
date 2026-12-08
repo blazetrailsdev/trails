@@ -105,6 +105,11 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   },
 ];
 
+/** Every meta package, which the index and sidebar link to its `/packages/` page. */
+export function apiMetaDirs(frameworks: readonly ApiFramework[] = API_FRAMEWORKS): string[] {
+  return frameworks.flatMap((f) => (f.meta === undefined ? [] : [f.meta]));
+}
+
 /** Every documented package directory, in sidebar order. */
 export function apiPackageDirs(frameworks: readonly ApiFramework[] = API_FRAMEWORKS): string[] {
   return frameworks.flatMap((f) => f.packages.flatMap((p) => [p.dir, ...(p.includes ?? [])]));
@@ -142,6 +147,12 @@ export function apiIndexMarkdown(
   const out = ["# API Reference", ""];
   for (const f of frameworks) {
     out.push(`## ${f.text}`, "");
+    if (f.meta !== undefined) {
+      const description = descriptions.get(f.meta);
+      out.push(
+        `- [@blazetrails/${f.meta}](../packages/${f.meta}.md)${description ? `: ${description}` : ""}`,
+      );
+    }
     for (const p of f.packages) {
       out.push(line(p.dir, ""));
       for (const dir of p.includes ?? []) out.push(line(dir, "  "));
