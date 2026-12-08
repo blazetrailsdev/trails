@@ -7,8 +7,10 @@ import * as m4 from "./chunk.js";
 import * as m5 from "./chunky-png.js";
 import * as m6 from "./color.js";
 import * as m7 from "./datastream.js";
-import * as m8 from "./image.js";
-import * as m9 from "./palette.js";
+import * as m8 from "./dimension.js";
+import * as m9 from "./image.js";
+import * as m10 from "./palette.js";
+import * as m11 from "./point.js";
 
 defineConstants([
   [() => m0, "Canvas", "ChunkyPNG::Canvas"],
@@ -27,13 +29,15 @@ defineConstants([
   [() => m6, "Color", "ChunkyPNG::Color"],
   [() => m5, "CRCMismatch", "ChunkyPNG::CRCMismatch"],
   [() => m7, "Datastream", "ChunkyPNG::Datastream"],
+  [() => m8, "Dimension", "ChunkyPNG::Dimension"],
   [() => m5, "Exception", "ChunkyPNG::Exception"],
   [() => m5, "ExpectationFailed", "ChunkyPNG::ExpectationFailed"],
-  [() => m8, "Image", "ChunkyPNG::Image"],
+  [() => m9, "Image", "ChunkyPNG::Image"],
   [() => m5, "InvalidUTF8", "ChunkyPNG::InvalidUTF8"],
   [() => m5, "NotSupported", "ChunkyPNG::NotSupported"],
   [() => m5, "OutOfBounds", "ChunkyPNG::OutOfBounds"],
-  [() => m9, "Palette", "ChunkyPNG::Palette"],
+  [() => m10, "Palette", "ChunkyPNG::Palette"],
+  [() => m11, "Point", "ChunkyPNG::Point"],
   [() => m5, "SignatureMismatch", "ChunkyPNG::SignatureMismatch"],
   [() => m5, "UnitsUnknown", "ChunkyPNG::UnitsUnknown"],
 ]);
