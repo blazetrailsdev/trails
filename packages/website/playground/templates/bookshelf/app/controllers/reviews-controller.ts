@@ -11,12 +11,12 @@ export class ReviewsController extends ApplicationController {
 
   declare book: Preloaded<Book, "author" | "genre">;
   declare reviews: Preloaded<Review, "reader">[];
-  declare review: Preloaded<Review, "reader">;
+  declare review: Review;
 
   async create(): Promise<void> {
     this.review = this.book.reviews.build(
       this.params.expect({ review: ["rating", "body"] }).merge({ reader: this.currentReader }),
-    ) as Preloaded<Review, "reader">;
+    );
     if (await this.review.save()) {
       await this.redirectTo(this.book, { notice: "Thanks for your review.", status: ":see_other" });
     } else {

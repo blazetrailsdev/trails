@@ -823,21 +823,21 @@ export function inBatches<T extends typeof Base>(
 export function includes<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
   ...associations: A
-): Relation<PreloadedBy<InstanceType<T>, A>> {
+): Relation<PreloadedBy<InstanceType<T>, A>, false, InstanceType<T>> {
   return this.all().includes(...associations);
 }
 
 export function preload<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
   ...associations: A
-): Relation<PreloadedBy<InstanceType<T>, A>> {
+): Relation<PreloadedBy<InstanceType<T>, A>, false, InstanceType<T>> {
   return this.all().preload(...associations);
 }
 
 export function eagerLoad<T extends typeof Base, const A extends readonly AssociationSpec[]>(
   this: T,
   ...associations: A
-): Relation<PreloadedBy<InstanceType<T>, A>> {
+): Relation<PreloadedBy<InstanceType<T>, A>, false, InstanceType<T>> {
   return this.all().eagerLoad(...associations);
 }
 

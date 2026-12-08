@@ -189,6 +189,37 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     void profile.author!.name;
   });
 
+  it("a union-typed name or a spread array of names preloads nothing the checker can name", () => {
+    const flag = Math.random() > 0.5;
+    expectTypeOf(Author.includes(flag ? "profile" : "comments")).toEqualTypeOf<Relation<Author>>();
+    const names: "profile"[] = [];
+    expectTypeOf(Author.includes(...names)).toEqualTypeOf<Relation<Author>>();
+    expectTypeOf(Author.all().preload(...names)).toEqualTypeOf<Relation<Author>>();
+  });
+
+  it("a hash inside an array preloads its keys", async () => {
+    const author = await Author.includes(["comments", { profile: "author" }]).firstBang();
+    expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
+  });
+
+  it("a record a preloading relation builds is not Preloaded", async () => {
+    const relation = Profile.includes("author").where({ author_id: 1 });
+    expectTypeOf(relation.new()).toEqualTypeOf<Profile>();
+    expectTypeOf(relation.build()).toEqualTypeOf<Profile>();
+    expectTypeOf(await relation.create()).toEqualTypeOf<Profile>();
+    // @ts-expect-error a built record's reader may be a Promise
+    void relation.new().author!.name;
+    expectTypeOf(await relation.firstBang()).toEqualTypeOf<Preloaded<Profile, "author">>();
+  });
+
+  it("unscope / except of the preload drops Preloaded, and of anything else keeps it", () => {
+    const relation = Profile.includes("author");
+    expectTypeOf(relation.unscope(":includes")).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.except("includes")).toEqualTypeOf<Relation<Profile, false>>();
+    expectTypeOf(relation.unscope(":order")).toEqualTypeOf<typeof relation>();
+    expectTypeOf(relation.except("order")).toEqualTypeOf<typeof relation>();
+  });
+
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
     expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();
