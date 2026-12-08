@@ -1,7 +1,12 @@
 import * as fs from "fs";
 import { describe, expect, it } from "vitest";
 
-import { API_FRAMEWORKS, apiPackageDirs, apiSidebar } from "../src/lib/api-frameworks";
+import {
+  API_FRAMEWORKS,
+  apiIndexMarkdown,
+  apiPackageDirs,
+  apiSidebar,
+} from "../src/lib/api-frameworks";
 import { publishedPackages } from "../src/lib/parity";
 import typedocConfig from "../typedoc.config.mjs";
 
@@ -61,5 +66,20 @@ describe("API reference frameworks", () => {
     };
     walk(apiSidebar());
     expect(links).toEqual(listed.map((dir) => `/api/@blazetrails/${dir}/README`));
+  });
+
+  it("indexes a package's included dependencies beneath it", () => {
+    const markdown = apiIndexMarkdown(new Map([["devise", "Authentication"]]), [
+      { text: "Devise", packages: [{ dir: "devise", includes: ["warden"] }] },
+    ]);
+    expect(markdown.split("\n")).toEqual([
+      "# API Reference",
+      "",
+      "## Devise",
+      "",
+      "- [@blazetrails/devise](@blazetrails/devise/README.md): Authentication",
+      "  - [@blazetrails/warden](@blazetrails/warden/README.md)",
+      "",
+    ]);
   });
 });

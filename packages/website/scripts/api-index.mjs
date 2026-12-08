@@ -1,8 +1,3 @@
-/**
- * Replaces TypeDoc's flat `docs/api/README.md` package list with the
- * framework grouping the sidebar shows. Runs between `typedoc` and
- * `escape-typedoc.mjs`, from `packages/website/`.
- */
 import { readFile, writeFile } from "node:fs/promises";
 
 import { apiIndexMarkdown, apiPackageDirs } from "../src/lib/api-frameworks.ts";
