@@ -5,11 +5,13 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   rbBuiltinClassName,
+  rbModName,
   rbModUndefMethod,
+  rbObjClass,
   rbObjClassname,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { stringValue, stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 
@@ -62,9 +64,23 @@ export class Document extends Node {
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
   url: string | null = null;
-  encoding: string | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE nokogiri-xml-document-url-encoding-from-c-doc
+   */
+  private _encoding: string | null = null;
 
   private _doc: LibXmlDocument | null;
+
+  get encoding(): string | null {
+    nokoXmlDocumentUnwrap(this);
+    return this._encoding;
+  }
+
+  set encoding(encoding: string) {
+    nokoXmlDocumentUnwrap(this);
+    this._encoding = stringValueCStr(encoding);
+  }
 
   constructor(version: string | null = null, ..._args: unknown[]) {
     let cDocument = _wrappedCDocument;
@@ -218,7 +234,7 @@ export class Document extends Node {
   }
 
   get root(): Node | null {
-    if (this._doc === null) return null;
+    nokoXmlDocumentUnwrap(this);
     const root = Nokogiri.LibXml2!.xmlDocGetRootElement(this.pointerId);
     if (!root) return null;
     return nokoXmlNodeWrap(null, root, this);
@@ -227,6 +243,7 @@ export class Document extends Node {
   /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set root(rbNewRoot: Node | null) {
     const libxml = Nokogiri.LibXml2!;
+    nokoXmlDocumentUnwrap(this);
     const cDocument = this.pointerId;
     let cNewRoot = 0;
 
@@ -562,4 +579,15 @@ function nokoXmlDocumentWrap(
   } finally {
     _wrappedCDocument = null;
   }
+}
+
+/** @internal */
+function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
+  const cDocument = (rbDocument as unknown as { _doc?: LibXmlDocument | null })._doc;
+  if (cDocument == null) {
+    throw new RuntimeError(
+      `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
+    );
+  }
+  return cDocument;
 }
