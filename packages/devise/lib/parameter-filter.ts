@@ -1,6 +1,6 @@
 import { Hash, eachPair, hasKey, hashAref, hashAset, update } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Devise } from "./namespaces.js";
 
@@ -58,14 +58,7 @@ export class ParameterFilter {
   }
 
   stringifyParams<T>(conditions: T): T {
-    if (
-      !(conditions instanceof Hash) &&
-      (typeof conditions !== "object" ||
-        conditions === null ||
-        Object.getPrototypeOf(conditions) !== Object.prototype)
-    ) {
-      return conditions;
-    }
+    if (!(isPlainHash(conditions) || conditions instanceof Hash)) return conditions;
     eachPair(conditions as Conditions, (k: string, v: unknown) => {
       if (this.isParamRequiresStringConversion(v)) hashAset(conditions, k, rbObjAsString(v));
     });

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   HashWithIndifferentAccess,
   classAttribute,
@@ -58,7 +58,6 @@ describe("Devise module registry", () => {
     expect(await autoloads.DatabaseAuthenticatable()).toBe(
       "devise/models/database_authenticatable",
     );
-    Devise.ALL.splice(Devise.ALL.indexOf("papaya"), 1);
   });
 
   it("generates a url-safe friendly token without ambiguous characters", () => {
@@ -135,6 +134,8 @@ describe("Devise::ParameterFilter", () => {
       id: "1",
     });
     expect(filter.stringifyParams("raw")).toBe("raw");
+    const parsed = Object.assign(Object.create(null) as Record<string, unknown>, { token: ["x"] });
+    expect(filter.stringifyParams(parsed).token).toBe('["x"]');
     expect(filter.filter({ login: "\u00a0A\u00a0" })).toEqual({ login: "\u00a0A\u00a0" });
   });
 
@@ -198,7 +199,12 @@ describe("Devise::ParameterSanitizer", () => {
 describe("Devise::TimeInflector", () => {
   it("delegates time_ago_in_words to its instance", () => {
     expect(TimeInflector.instance).toBeInstanceOf(TimeInflector);
-    expect(TimeInflector.timeAgoInWords(new Date(Date.now() - 3 * 60 * 1000))).toBe("3 minutes");
+    vi.useFakeTimers({ now: new Date("2026-01-01T12:00:00Z") });
+    try {
+      expect(TimeInflector.timeAgoInWords(new Date("2026-01-01T11:57:00Z"))).toBe("3 minutes");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
