@@ -11,6 +11,7 @@ new PerformanceObserver((l) => {
 let profiler = new GCProfiler();
 profiler.start();
 process.on("SIGUSR2", () => {
+  gc.length = 0;
   profiler.stop();
   profiler = new GCProfiler();
   profiler.start();
