@@ -105,6 +105,10 @@ jobs:
       postgres_shards: ${{ steps.self_hosted.outputs.postgres_shards }}
       maria_shards: ${{ steps.self_hosted.outputs.maria_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
+      lint_shards: ${{ steps.self_hosted.outputs.lint_shards }}
+      promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
+      sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable standalone genapp compat' || steps.pr_lanes.outputs.sat_lanes }}
+      comparison_scope: ${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -125,9 +129,9 @@ jobs:
           fi
           # Gate rationale: scripts/ci-suite-coverage.test.ts ("Gate reference").
           # Additive-registration narrowing: see the gate reference.
-          ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts)$'
+          ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|\.github/workflows/ci\.yml)$'
           INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
-          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references)(\.test)?\.ts$)'
+          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-[a-z-]+)(\.test)?\.ts$)'
           AR_PKGS_RE='^packages/(activerecord|actionmailbox|actiontext|lexxy|turbo|activerecord-cli|arel|activejob|activemodel|activestorage|bcrypt|activesupport|globalid|date|did-you-mean|i18n|msgpack|mysql2|nokogiri|pg|ruby-compat|solid-cable|solid-cache|geared-pagination|orm-adapter|addressable|solid-queue|sqlite3|trails-tsc|tsc-core|tzinfo|vitest-matchers)/'
           DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
           AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
@@ -166,9 +170,9 @@ jobs:
           # tsconfig changes also land here: typed rules resolve their program
           # from it, so a project-shape change can move results in files the
           # diff never touched.
-          LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$)'
+          LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$|scripts/boot-graph/scc-map\.json$)'
           LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-onigmo-ctype|scripts/generate-unicode-normalize-tables|vendor/|docs/ruby-ts-conventions\.md$)'
+          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-|vendor/|docs/ruby-ts-conventions\.md$)'
           is_additive_registration() {
             local f="$1" body
             body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
@@ -176,10 +180,13 @@ jobs:
             case "$f" in
               pnpm-lock.yaml) return 0 ;;
               tsconfig*.json)
-                if grep -qvE '^\+[[:space:]]*([]{}[,]*|\{[[:space:]]*"path"[[:space:]]*:[[:space:]]*"packages/[a-z0-9-]+"[[:space:]]*\},?)$' <<<"$body"; then return 1; fi
+                if grep -qvE '^\+[[:space:]]*([]{}[,]*|\{[[:space:]]*"path"[[:space:]]*:[[:space:]]*"packages/[a-z0-9-]+(/tsconfig[a-z.]*\.json)?"[[:space:]]*\},?)$' <<<"$body"; then return 1; fi
                 ;;
               vitest*.config.ts)
-                if grep -qvE '^\+[[:space:]]*([]{}[,]*|"@blazetrails/[a-z0-9-]+/?"[[:space:]]*:.*)$' <<<"$body"; then return 1; fi
+                if grep -qvE '^\+[[:space:]]*([]{}[(),]*|"@blazetrails/[a-z0-9/-]+"[[:space:]]*:.*|find:[[:space:]]*/\^@blazetrails\\/[^/]+/,|replacement:[[:space:]]*path\.resolve\(.*|__dirname,|"packages/[a-z0-9-]+/[^"]*",?)$' <<<"$body"; then return 1; fi
+                ;;
+              .github/workflows/ci.yml)
+                if grep -qvE '^\+[[:space:]]*(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$' <<<"$body"; then return 1; fi
                 ;;
               *) return 1 ;;
             esac
@@ -392,6 +399,8 @@ jobs:
           set -euo pipefail
           scripts/ci/pr-lanes.sh --self-test
           scripts/ci/pr-lanes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          scripts/ci/pr-scope.sh --self-test
+          scripts/ci/pr-scope.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
       - id: self_hosted
         env:
           GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
@@ -399,7 +408,12 @@ jobs:
           AR_AFFECTED: ${{ steps.filter.outputs.activerecord_affected }}
           AR_SCOPE: ${{ steps.filter.outputs.ar_scope }}
           UNIT_PACKAGES: ${{ steps.filter.outputs.unit_packages }}
+          LINT_FILES: ${{ steps.filter.outputs.lint_files }}
         run: |
+          lint_shards='["rest"]'
+          if [ "$LINT_FILES" = "__ALL__" ]; then
+            lint_shards='["activerecord", "rails-and-scripts", "rest-a", "rest-b", "rest"]'
+          fi
           hosted='"ubuntu-24.04"'
           self_hosted='["self-hosted","debian","ARM64"]'
           sqlite_runs_on=$hosted
@@ -437,6 +451,7 @@ jobs:
             echo "unit_shards=$unit_shards"
             echo "postgres_shards=$postgres_shards"
             echo "maria_shards=$maria_shards"
+            echo "lint_shards=$lint_shards"
           } >> "$GITHUB_OUTPUT"
 
   # `vars.RUNNER` is a single runner label (e.g. `self-hosted` or
@@ -477,25 +492,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [activerecord, rails-and-scripts, rest-a, rest-b, rest]
+        shard: ${{ fromJSON(needs.changes.outputs.lint_shards) }}
     env:
       LINT_FILES: ${{ needs.changes.outputs.lint_files }}
-      ACTIVE: ${{ matrix.shard == 'rest' || needs.changes.outputs.lint_files == '__ALL__' }}
     steps:
       - uses: actions/checkout@v7
-        if: env.ACTIVE == 'true'
         with:
           fetch-depth: 2
       - uses: ./.github/actions/setup-pnpm
-        if: env.ACTIVE == 'true'
       - run: pnpm install --frozen-lockfile --prefer-offline
-        if: env.ACTIVE == 'true'
       # `__ALL__` is the fallback sentinel from the `changes` job: each shard
-      # lints its paths. Otherwise the `rest` shard alone lints the changed
-      # files, whichever package they are in, and the others stop here. Empty
-      # means nothing ESLint is configured for changed.
+      # lints its paths. Otherwise `rest` is the only shard in the matrix and
+      # lints the changed files, whichever package they are in. Empty means
+      # nothing ESLint is configured for changed.
       - name: ESLint
-        if: env.ACTIVE == 'true'
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -515,19 +525,13 @@ jobs:
   promise-counts:
     name: Promise finding counts (${{ matrix.shard }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true' && needs.changes.outputs.promise_shards != '[]'
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: activerecord
-            filter: --only activerecord
-          - shard: action-and-support
-            filter: --only actionpack,actionview,activesupport,trailties
-          - shard: rest
-            filter: --except activerecord,actionpack,actionview,activesupport,trailties
+        include: ${{ fromJSON(needs.changes.outputs.promise_shards || '[]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1273,7 +1277,9 @@ jobs:
           pnpm exec tsc --build tsconfig.json
           pnpm --filter @blazetrails/website exec playwright install chromium
           pnpm --filter @blazetrails/website run playground:smoke
-          REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
+      - name: Boot the browser playground without regex modifier groups
+        if: contains(needs.changes.outputs.sat_lanes, 'compat')
+        run: REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
 
   trailties-tests:
     name: Trailties Tests
@@ -1329,6 +1335,7 @@ jobs:
     if: >-
       (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
       (needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'genapp') &&
       (needs.changes.outputs.trailties_affected == 'true' ||
       needs.changes.outputs.activerecord_affected == 'true'))
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
@@ -1747,6 +1754,7 @@ jobs:
     # app with no views stack present.
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'standalone') &&
       (needs.changes.outputs.activerecord_affected == 'true' ||
       needs.changes.outputs.trails_tsc_affected == 'true')
     runs-on: ubuntu-24.04
@@ -1983,6 +1991,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
       needs.changes.outputs.activerecord_affected == 'true' &&
       (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
     runs-on: ubuntu-24.04
@@ -2042,6 +2051,7 @@ jobs:
       vars.AWS_S3_PUBLIC_ROLE_ARN != '' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
       needs.changes.outputs.activerecord_affected == 'true' &&
       (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
     runs-on: ubuntu-24.04
@@ -2069,6 +2079,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
       needs.changes.outputs.actioncable_affected == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -2110,6 +2121,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
+      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
       needs.changes.outputs.actioncable_affected == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -2468,8 +2480,7 @@ jobs:
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
       needs.changes.outputs.comparison_affected == 'true' &&
-      needs.changes.outputs.thor_only != 'true' &&
-      needs.changes.outputs.actioncable_only != 'true'
+      needs.changes.outputs.comparison_scope == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -2947,12 +2958,11 @@ jobs:
     if: >-
       needs.changes.outputs.docs_only != 'true' &&
       needs.changes.outputs.comparison_affected == 'true' &&
-      (needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true')
+      needs.changes.outputs.comparison_scope != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
-      SCOPED_PACKAGE: ${{ needs.changes.outputs.thor_only == 'true' && 'thor' || 'actioncable' }}
-      SCOPED_SOURCE: ${{ needs.changes.outputs.thor_only == 'true' && 'thor' || 'rails' }}
+      SCOPED_PACKAGES: ${{ needs.changes.outputs.comparison_scope }}
     permissions:
       contents: read
       actions: read
@@ -2970,14 +2980,31 @@ jobs:
       - name: Restore vendored upstream Ruby sources
         uses: actions/cache/restore@v6.1.0
         with:
-          path: vendor/*/*/
+          path: |
+            vendor/*/*/
+            !vendor/*/bump-ledger/
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
-      - name: Fetch the scoped package's source
-        run: pnpm vendor:fetch --source "$SCOPED_SOURCE"
+      - name: Fetch upstream Ruby sources
+        run: pnpm vendor:fetch
       - name: Scoped comparison
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/scoped-comparison.sh "$SCOPED_PACKAGE"
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+          enrolled=$(pnpm --silent vendor:fetch --print-lib-paths | jq -r 'keys[]')
+          status=0
+          for pkg in $SCOPED_PACKAGES; do
+            if grep -qxF "$pkg" <<<"$enrolled"; then
+              bash scripts/ci/scoped-comparison.sh "$pkg" || status=1
+            else
+              echo "skip $pkg: no vendored lib path, so nothing compares it"
+            fi
+          done
+          exit "$status"
+      - name: Naming-shape gate
+        if: ${{ !cancelled() }}
+        run: pnpm parity:api:naming-shape
 
   schema-parity-rails:
     name: Schema Parity (Rails side)
@@ -3265,6 +3292,8 @@ jobs:
           ACTIONCABLE_ONLY: ${{ needs.changes.outputs.actioncable_only }}
           WEBSITE_ONLY: ${{ needs.changes.outputs.website_only }}
           ACTIONCABLE_AFFECTED: ${{ needs.changes.outputs.actioncable_affected }}
+          SAT_LANES: ${{ needs.changes.outputs.sat_lanes }}
+          COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
           ACTIVESTORAGE_SCOPED_OUT: ${{ needs.changes.outputs.ar_scope != '' && !contains(needs.changes.outputs.ar_scope, 'packages/activestorage') }}
           WEBSITE_LABEL: ${{ needs.changes.outputs.website_label }}
           PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
@@ -3277,7 +3306,7 @@ jobs:
           MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
           DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && needs.changes.outputs.release != 'true' }}
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
-          PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' }}
+          PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}
           TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
         run: |
           set -euo pipefail
@@ -3293,6 +3322,7 @@ jobs:
           # gate that produced the skip. Anything else skipping means a gate
           # mis-evaluated and downstream silently passed.
           unexpected=0
+          sat() { case " $SAT_LANES " in *" $1 "*) return 0 ;; esac; return 1; }
           # Docs-only legitimately skips every gated downstream.
           if [ "$DOCS_ONLY" = "true" ]; then
             echo "docs_only=true — all downstream skips are expected."
@@ -3335,12 +3365,12 @@ jobs:
                   fi
                   ;;
                 actioncable-postgres-tests|actioncable-redis-tests)
-                  if [ "$ACTIONCABLE_AFFECTED" = "false" ]; then
+                  if [ "$ACTIONCABLE_AFFECTED" = "false" ] || ! sat actioncable; then
                     continue
                   fi
                   ;;
                 activestorage-cloud-tests)
-                  if [ "$AR_AFFECTED" = "false" ] || [ "$ACTIVESTORAGE_SCOPED_OUT" = "true" ]; then
+                  if [ "$AR_AFFECTED" = "false" ] || [ "$ACTIVESTORAGE_SCOPED_OUT" = "true" ] || ! sat activestorage; then
                     continue
                   fi
                   ;;
@@ -3394,7 +3424,7 @@ jobs:
                   fi
                   ;;
                 generated-app-tests)
-                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; then
+                  if { [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; } || ! sat genapp; then
                     continue
                   fi
                   ;;
@@ -3431,12 +3461,12 @@ jobs:
                   # (no packages/**, scripts/{api,test,fixtures,schema}-compare/**,
                   # comparison-consumed manifest builders, vendor/**, or
                   # cross-cutting infra — see COMPARISON_RE).
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; then
+                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -n "$COMPARISON_SCOPE" ]; then
                     continue
                   fi
                   ;;
                 rails-comparison-scoped)
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || { [ "$THOR_ONLY" != "true" ] && [ "$ACTIONCABLE_ONLY" != "true" ]; }; then
+                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -z "$COMPARISON_SCOPE" ]; then
                     continue
                   fi
                   ;;
@@ -3450,7 +3480,7 @@ jobs:
                   continue
                   ;;
                 standalone-ar-install)
-                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; then
+                  if { [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; } || ! sat standalone; then
                     continue
                   fi
                   ;;
