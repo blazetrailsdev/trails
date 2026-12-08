@@ -9303,3 +9303,25 @@ describe("extractClass — a static async new built by rbClassNewInstance", () =
     expect(ctor.inlinedFrom).toBeUndefined();
   });
 });
+
+describe("native spelling receiver type", () => {
+  it("marks Object.assign on a class instance ~other, not on a plain object", () => {
+    const info = extractFromFiles("/p", {
+      "merge.ts": [
+        "class Hash { [k: string]: unknown }",
+        "declare function use(x: unknown): void;",
+        "export function a(h: Hash) { use(Object.assign(h, { a: 1 })); }",
+        "export function b(o: Record<string, unknown>) { use(Object.assign({}, o)); }",
+        "export function c(xs: number[][], m: Map<string, number>) { use(xs.flat()); use(xs.slice()); use(m); }",
+      ].join("\n"),
+    });
+    const argsOf = (n: string) =>
+      fileFunctionsOf(info, "merge.ts")
+        .find((fn) => fn.name === n)!
+        .callArgs!.filter((site) => site.name === "use")
+        .map((site) => site.args[0]);
+    expect(argsOf("a")).toEqual(["call:assign~other"]);
+    expect(argsOf("b")).toEqual(["call:assign"]);
+    expect(argsOf("c")).toEqual(["call:flat", "call:slice", "id:m"]);
+  });
+});

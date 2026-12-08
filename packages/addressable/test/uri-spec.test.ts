@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
+import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
 
@@ -751,6 +752,30 @@ describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'
 describe("when parsed from 'http://example.com'", () => {
   beforeEach(() => {
     uri = URI.parse("http://example.com")!;
+  });
+
+  it("when inspected, should have the correct URI", () => {
+    expect(uri.inspect()).toContain("http://example.com");
+  });
+
+  it("when inspected, should have the correct class name", () => {
+    expect(uri.inspect()).toContain("Addressable::URI");
+  });
+
+  it("when inspected, should have the correct object id", () => {
+    expect(uri.inspect()).toContain(sprintf("%#0x", rbObjId(uri)));
+  });
+
+  describe("when Addressable::URI has been sub-classed", () => {
+    class CustomURIClass extends URI {}
+
+    beforeEach(() => {
+      uri = CustomURIClass.parse("http://example.com")!;
+    });
+
+    it("when inspected, should have the sub-classes name", () => {
+      expect(uri.inspect()).toContain("CustomURIClass");
+    });
   });
 
   it("should use the 'http' scheme", () => {

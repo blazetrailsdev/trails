@@ -656,7 +656,10 @@ export function classifyPair(
  * A {@link NATIVE_RECEIVER_KINDS} pair is not equal on a receiver kind that
  * rules out CLAUDE.md's native form, read off the Ruby site
  * (`call:merge!~const`, extract-ruby-api.rb#describe_arg): there the receiver
- * may be a `Hash`, a `Map`, an Enumerable or a `Range`, and the helper stays. A `_` spelling is equal only for a Ruby ivar, passed with its `@`
+ * may be a `Hash`, a `Map`, an Enumerable or a `Range`, and the helper stays.
+ * Nor is it equal where the TS extractor recorded `~other`: the checker did not
+ * prove the port's receiver an Array or a plain object
+ * (extract-ts-api.ts#nativeSpellingOnOtherReceiver). A `_` spelling is equal only for a Ruby ivar, passed with its `@`
  * (`@options` / `_options`); a bare `options` is a method call or a local, and
  * its `_options` spelling is debt. Adopted on the operator's request
  * (trails#11208).
@@ -666,6 +669,7 @@ export function isEquivalentSpelling(
   tsRef: string,
   conventions: Conventions = TRAILS_CONVENTIONS,
   receiverKind?: string,
+  tsReceiverKind?: string,
 ): boolean {
   const cls = classifyPair(rubyRef, tsRef, undefined, conventions);
   const restricted = Object.entries(NATIVE_RECEIVER_KINDS).find(
@@ -675,7 +679,7 @@ export function isEquivalentSpelling(
     cls === "no-js-equivalent" &&
     restricted !== undefined &&
     NO_JS_EQUIVALENT[restricted[0]].includes(tsRef) &&
-    (receiverKind === undefined || restricted[1].has(receiverKind))
+    (tsReceiverKind === "other" || receiverKind === undefined || restricted[1].has(receiverKind))
   ) {
     return false;
   }
