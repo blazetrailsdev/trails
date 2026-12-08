@@ -63,8 +63,11 @@ export class Document extends Node {
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
   url: string | null = null;
-  /** @internal */
-  _encoding: string | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE nokogiri-xml-document-url-encoding-from-c-doc
+   */
+  private _encoding: string | null = null;
 
   private _doc: LibXmlDocument | null;
 
