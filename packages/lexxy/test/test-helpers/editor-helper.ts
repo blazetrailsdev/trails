@@ -2,11 +2,14 @@ import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
-import { assertNoCss, assertNoSelector, assertSelector } from "./vitest-helper.js";
+import {
+  DEFAULT_MAX_WAIT_TIME,
+  assertNoCss,
+  assertNoSelector,
+  assertSelector,
+} from "./vitest-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
-
-const DEFAULT_MAX_WAIT_TIME = 2;
 
 const handlersBySelector = new WeakMap<Page, Record<string, EditorHandler>>();
 

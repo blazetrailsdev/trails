@@ -58,7 +58,9 @@ export const ConsoleHelper = {
         }
       });
       page.on("pageerror", (error) => {
-        if (error.message === "Failed to fetch") return;
+        if (error.message === "Failed to fetch" && error.stack?.includes("fetchWithTurboHeaders")) {
+          return;
+        }
         this._consoleMessages!.push({ level: "error", message: error.stack ?? error.message });
       });
     }
