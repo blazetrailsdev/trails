@@ -640,7 +640,6 @@
     "@blazetrails/rack-test": {
       "license": "MIT",
       "dependencies": [
-        "@blazetrails/activesupport",
         "@blazetrails/date",
         "@blazetrails/rack",
         "@blazetrails/ruby-compat"

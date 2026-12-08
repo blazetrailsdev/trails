@@ -1,12 +1,12 @@
-import { isPlainObject, type Included } from "@blazetrails/activesupport";
 import { Generic } from "@blazetrails/ruby-compat/uri/generic";
 import { HTTPS } from "@blazetrails/ruby-compat/uri/https";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { pack } from "@blazetrails/ruby-compat/array";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { isPlainHash, rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbObjDup, type Included } from "@blazetrails/ruby-compat/include";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import {
   MockRequest,
   MockResponse,
@@ -307,10 +307,10 @@ export class Session {
         multipart = (env["CONTENT_TYPE"] as string).startsWith("multipart/");
       }
 
-      if (isPlainObject(params)) {
+      if (isPlainHash(params) || params instanceof Hash) {
         let data: Uint8Array | null;
         if (
-          Object.keys(params).length !== 0 &&
+          !isEmpty(params) &&
           (data = this.buildMultipart(params, false, multipart as boolean)) != null
         ) {
           env[":input"] = data;
@@ -379,10 +379,7 @@ export class Session {
       (env["rack.errors"] as { flush(): unknown }).flush(),
     );
     this.closeBody(body);
-    this.cookieJar.merge(
-      this.lastResponse().headers["set-cookie"] as string | string[] | undefined,
-      uri,
-    );
+    this.cookieJar.merge(this.lastResponse().headers["set-cookie"], uri);
     this._afterRequest.forEach((hook) => hook());
     this._lastResponse.finish();
 
