@@ -52,7 +52,11 @@ Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` al
 `promoted_bytes_per_req`, the old-space growth summed over the run's scavenges divided by its
 requests. `--trace-gc` and `--trace-gc-nvp` cannot stand in for them: `trails.js` re-executes
 `bin/trails` through `AppLoader.execApp` (`trailties/lib/app-loader.ts`) without node's own flags,
-so they log only the launcher's boot. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
+so they log only the launcher's boot.
+
+The same `SIGUSR2` empties the GC log, so `gc_count` and `gc_busy_pct` span only the measured
+run. Records in `perf/history.jsonl` before 2026-12-08 count boot and the k6 warm-up too, and
+overstate both: do not read that break in the series as a GC change. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
 scavenge and 12.3 KB per request at 4,000 users.
 
 ## Worker memory and the cluster master (2026-12-04)
