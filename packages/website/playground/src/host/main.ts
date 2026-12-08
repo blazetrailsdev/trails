@@ -1181,7 +1181,7 @@ function restart(): void {
   };
   const timeout = new Promise((r) => setTimeout(r, 60_000));
   const settled = Promise.race([booting, timeout]);
-  if (statusEl.dataset.state === "busy")
+  if (session > 0 && statusEl.dataset.state === "busy")
     log("system", "— waiting for the current start to finish before restarting —");
   settled.then(() => writes).then(start, start);
 }
