@@ -98,8 +98,7 @@ describe("ComposerTest", () => {
     await t.assertComposerEmpty(page);
   });
 
-  // CONVERGEABLE campfire-composer-draft-restore-races-lexxy-element-definition
-  it.skip("an unsent message is kept as a draft while hopping between rooms", async () => {
+  it("an unsent message is kept as a draft while hopping between rooms", async () => {
     await t.typeInComposer(page, "Still writing this");
 
     await t.joinRoom(page, await rooms("hq"));

@@ -2,4 +2,6 @@
 import "initializers/sentry"
 import "@hotwired/turbo-rails"
 import "initializers"
-import "controllers"
+
+await customElements.whenDefined("lexxy-editor")
+await import("controllers")
