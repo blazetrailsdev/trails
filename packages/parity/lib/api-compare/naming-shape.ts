@@ -113,8 +113,6 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
   if (leading) return "invented";
   if (decl.attributeReader === true) return "plain";
   const core = name.replace(/^_+|_+$/g, "");
-  // A capitalised name is a Ruby constant, kept as Ruby spells it
-  // (racc's `Racc_arg`), as SCREAMING_CASE is.
   if (/[A-Za-z0-9]_[A-Za-z0-9]/.test(core) && !/^[A-Z]/.test(core)) return "snake";
   return "plain";
 }

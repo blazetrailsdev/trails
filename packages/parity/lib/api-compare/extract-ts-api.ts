@@ -5827,11 +5827,6 @@ function extendsRecordBase(
   return type.isClassOrInterface() && checker.getBaseTypes(type).some(walk);
 }
 
-/**
- * A class module (`static readonly [classModule] = true`): its `declare`d
- * instance fields type the members its includer answers, a record concern's
- * column readers among them.
- */
 function isClassModule(node: ts.ClassDeclaration | ts.ClassExpression): boolean {
   return node.members.some(
     (m) =>
