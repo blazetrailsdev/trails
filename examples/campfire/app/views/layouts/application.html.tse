@@ -16,7 +16,6 @@
 
     <%= tag().meta({ name: "vapid-public-key", content: (TopLevel.Trails!.configuration as unknown as { x: { vapid: { publicKey: string } } }).x.vapid.publicKey }) %>
     <%= tag().meta({ name: "turbo-prefetch", content: "true" }) %>
-    <%= sentryMetaTags() %>
 
     <%= tag().link({ rel: "manifest", href: webmanifestPath({ format: "json" }) }) %>
     <%= tag().link({ rel: "icon", href: freshAccountLogoPath(), type: "image/png" }) %>

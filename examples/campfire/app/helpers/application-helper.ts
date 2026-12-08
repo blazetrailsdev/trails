@@ -1,11 +1,4 @@
-import {
-  htmlSafe,
-  isBlank,
-  isPresent,
-  presence,
-  type SafeBuffer,
-} from "@blazetrails/activesupport";
-import { Trails } from "@blazetrails/trailties";
+import { htmlSafe, isPresent, presence, type SafeBuffer } from "@blazetrails/activesupport";
 import { capitalize } from "@blazetrails/ruby-compat";
 import { safeJoin } from "@blazetrails/actionview";
 import { Current } from "../models/current.ts";
@@ -34,29 +27,6 @@ export const ApplicationHelper = {
 
   pageTitleTag(this: Host): SafeBuffer {
     return this.tag().title(this.pageTitle ?? "Campfire");
-  },
-
-  /**
-   * Campfire reports server errors to Sentry (config/initializers/sentry.ts); these tags hand
-   * the browser SDK the same DSN and release, in production with telemetry on.
-   *
-   * @noRailsEquivalent PERMANENT
-   */
-  sentryMetaTags(this: Host): SafeBuffer | null {
-    const dsn = process.env.SENTRY_DSN;
-    if (!(Trails.env.isProduction() && isBlank(process.env.SKIP_TELEMETRY) && isPresent(dsn))) {
-      return null;
-    }
-    return safeJoin([
-      (this.tag as unknown as (n: string, o: object) => SafeBuffer)("meta", {
-        name: "sentry-dsn",
-        content: dsn,
-      }),
-      (this.tag as unknown as (n: string, o: object) => SafeBuffer)("meta", {
-        name: "sentry-release",
-        content: process.env.GIT_REVISION ?? "",
-      }),
-    ]);
   },
 
   currentUserMetaTags(this: Host): SafeBuffer | null {

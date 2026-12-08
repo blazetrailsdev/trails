@@ -64,9 +64,7 @@
     "@blazetrails/web-push": "workspace:*",
     "@hotwired/stimulus": "^3.2.2",
     "@hotwired/turbo-rails": "^8.0.12",
-    "@rails/actioncable": "8.0.200",
-    "@sentry/browser": "^11.20.0",
-    "@sentry/node": "^11.20.0"
+    "@rails/actioncable": "8.0.200"
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",

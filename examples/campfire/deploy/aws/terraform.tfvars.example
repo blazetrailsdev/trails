@@ -1,4 +1,0 @@
-domain_name     = "campfire.example.com"
-route53_zone_id = "Z0123456789ABCDEFGHIJ"
-region          = "us-east-1"
-launch_at       = "2026-12-08T15:00:00Z"
