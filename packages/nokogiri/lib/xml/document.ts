@@ -578,7 +578,7 @@ function nokoXmlDocumentWrap(
 
 /** @internal */
 function nokoXmlDocumentUnwrap(rbDocument: Document): LibXmlDocument {
-  const cDocument = (rbDocument as { _doc?: LibXmlDocument | null })._doc;
+  const cDocument = (rbDocument as unknown as { _doc?: LibXmlDocument | null })._doc;
   if (cDocument == null) {
     throw new RuntimeError(
       `Uninitialized ${rbModName(rbObjClass(rbDocument))} struct (null data pointer)`,
