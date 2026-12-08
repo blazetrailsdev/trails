@@ -957,8 +957,11 @@ function with_<
   ...args: A
 ): A extends [Record<string, unknown>, Block<infer R>] ? R : Relation<InstanceType<T>> {
   type Result = A extends [Record<string, unknown>, Block<infer R>] ? R : Relation<InstanceType<T>>;
-  const [attributes, block] = args as unknown as [Record<string, unknown>, (klass: T) => Result];
-  if (rbBlockGivenP(block)) return objectWith<T, Result>(this, attributes, block);
+  const splat: readonly unknown[] = args;
+  const block = splat.at(-1) as ((klass: T) => Result) | undefined;
+  if (rbBlockGivenP(block)) {
+    return objectWith<T, Result>(this, splat[0] as Record<string, unknown>, block);
+  }
   return this.all().with(...(args as Parameters<Relation<InstanceType<T>>["with"]>)) as Result;
 }
 
