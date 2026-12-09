@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useData } from "vitepress";
 
 const current = __DOCS_VERSION__;
@@ -8,8 +8,17 @@ const root = __DOCS_ROOT__;
 const props = defineProps({ banner: { type: Boolean, default: false } });
 const { page } = useData();
 const versions = ref([]);
+const bannerEl = ref(null);
+let observer = null;
 
 onMounted(async () => {
+  if (bannerEl.value) {
+    const style = document.documentElement.style;
+    observer = new ResizeObserver(() =>
+      style.setProperty("--vp-layout-top-height", `${bannerEl.value.offsetHeight}px`),
+    );
+    observer.observe(bannerEl.value);
+  }
   try {
     const res = await fetch(`${root}versions.json`, { cache: "no-cache" });
     if (res.ok) versions.value = await res.json();
@@ -18,16 +27,20 @@ onMounted(async () => {
   }
 });
 
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  if (bannerEl.value) document.documentElement.style.removeProperty("--vp-layout-top-height");
+});
+
 const pagePath = computed(() =>
   page.value.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, ""),
 );
 
 function href(version) {
-  return `${root}${version ? `${version}/` : ""}${pagePath.value}${location.hash}`;
+  return `${root}${version ? `${version}/` : ""}${pagePath.value}${typeof location === "undefined" ? "" : location.hash}`;
 }
 
-async function go(event) {
-  const version = event.target.value;
+async function go(version) {
   const target = href(version);
   try {
     const res = await fetch(target, { method: "HEAD" });
@@ -39,13 +52,13 @@ async function go(event) {
 </script>
 
 <template>
-  <div v-if="props.banner && current" class="bt-version-banner">
+  <div v-if="props.banner && current" ref="bannerEl" class="bt-version-banner">
     You are reading the docs for <strong>{{ current }}</strong
-    >. <a :href="`${root}${pagePath}`">View this page for the latest version</a>.
+    >. <a :href="href('')" @click.prevent="go('')">View this page for the latest version</a>.
   </div>
   <label v-else-if="!props.banner && (current || versions.length)" class="bt-version">
     <span class="visually-hidden">Docs version</span>
-    <select :value="current" @change="go">
+    <select :value="current" @change="go($event.target.value)">
       <option value="">latest (main)</option>
       <option v-if="current && !versions.includes(current)" :value="current">{{ current }}</option>
       <option v-for="v in versions" :key="v" :value="v">{{ v }}</option>

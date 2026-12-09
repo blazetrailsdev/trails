@@ -7,6 +7,9 @@ const siteRoot = process.env.SITE_ROOT || `https://blazetrails.dev${siteBase}/`;
 const packages = await publishedPackages();
 const docsVersion = process.env.DOCS_VERSION ?? "";
 const versionSegment = docsVersion ? `${docsVersion}/` : "";
+const latestApi = `${siteRoot}docs/api/`;
+const apiLink = (link: string) =>
+  docsVersion && link.startsWith("/api/") ? `${latestApi}${link.slice(5)}` : link;
 
 const railsGuideSections = [
   "Start Here",
@@ -38,7 +41,23 @@ export default defineConfig({
       __DOCS_ROOT__: JSON.stringify(`${siteBase}/docs/`),
     },
   },
-  markdown: { theme: "github-dark" },
+  markdown: {
+    theme: "github-dark",
+    config(md) {
+      md.core.ruler.push("archived-api-links", (state) => {
+        for (const token of state.tokens) {
+          for (const child of token.children ?? []) {
+            const href = child.attrGet("href");
+            if (href) child.attrSet("href", apiLink(href));
+          }
+        }
+      });
+    },
+  },
+  transformPageData(pageData) {
+    const actions = pageData.frontmatter.hero?.actions as { link: string }[] | undefined;
+    for (const action of actions ?? []) action.link = apiLink(action.link);
+  },
 
   themeConfig: {
     siteTitle: false,
@@ -48,7 +67,9 @@ export default defineConfig({
       { text: "Packages", link: "/packages/" },
       { text: "Examples", link: "/examples" },
       { text: "Website", link: siteRoot, target: "_self" },
-      { text: "API Reference", link: "/api/README" },
+      docsVersion
+        ? { text: "API Reference", link: `${latestApi}README`, target: "_self" }
+        : { text: "API Reference", link: "/api/README" },
     ],
 
     sidebar: {
@@ -194,7 +215,7 @@ export default defineConfig({
           ],
         },
       ],
-      "/api/": apiSidebar(),
+      ...(docsVersion ? {} : { "/api/": apiSidebar() }),
     },
 
     socialLinks: [{ icon: "github", link: "https://github.com/blazetrailsdev/trails" }],

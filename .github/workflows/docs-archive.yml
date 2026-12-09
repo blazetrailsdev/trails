@@ -14,7 +14,7 @@ jobs:
     name: Build and store versioned docs
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: write
       actions: write
@@ -24,11 +24,34 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Download parity summary for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=packages/parity/lib/output
+          mkdir -p "$out"
+          echo "$GITHUB_SHA" > "$out/build.sha"
+          for _ in $(seq 1 60); do
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --event push --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ]; then
+              gh run download "$id" --repo "$GITHUB_REPOSITORY" \
+                --name "parity-outputs-$GITHUB_SHA" --dir "$RUNNER_TEMP/parity"
+              cp "$RUNNER_TEMP/parity/$out/package-summary.json" "$out/"
+              echo "$GITHUB_SHA" > "$out/package-summary.sha"
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::no completed CI run for $GITHUB_SHA"
+          exit 1
       - run: pnpm --filter @blazetrails/website exec svelte-kit sync
-      - name: Build docs (typedoc + VitePress)
+      - name: Build guides and docs (VitePress, API links point at latest)
         env:
           DOCS_VERSION: ${{ github.ref_name }}
-        run: pnpm --filter @blazetrails/website run docs:build
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: pnpm --filter @blazetrails/website exec vitepress build docs
       - name: Store on the docs-archive branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,11 +62,15 @@ jobs:
           test -f "$src/index.html"
           dest="$RUNNER_TEMP/archive"
           url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git ls-remote --exit-code --heads "$url" docs-archive >/dev/null; then
+          status=0
+          git ls-remote --exit-code --heads "$url" docs-archive >/dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
             git clone --depth 1 --branch docs-archive "$url" "$dest"
-          else
+          elif [ "$status" -eq 2 ]; then
             git init -b docs-archive "$dest"
             git -C "$dest" remote add origin "$url"
+          else
+            exit "$status"
           fi
           rm -rf "${dest:?}/$TAG"
           cp -R "$src" "$dest/$TAG"
