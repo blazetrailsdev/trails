@@ -97,7 +97,7 @@ describe("ArInitTest", () => {
       },
       devDependencies: {
         "@blazetrails/trails-tsc": "*",
-        "@types/node": "^25.3.5",
+        "@types/node": "^26.6.11",
         tsx: "^4.20.0",
       },
     };
