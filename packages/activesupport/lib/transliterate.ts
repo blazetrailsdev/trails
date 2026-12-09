@@ -1,4 +1,4 @@
-import { ArgumentError } from "./hash-utils.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Unicode } from "./multibyte/unicode.js";
 import { I18n } from "./i18n.js";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";

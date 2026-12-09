@@ -69,6 +69,21 @@ describe("DeprecatedInstanceVariableProxy#warn", () => {
     );
     expect(result).toBe(2);
   });
+
+  it("renders a plain-object argument as Ruby's Hash#inspect", async () => {
+    await assertDeprecated(
+      'Call target_record.+ instead of @record.+. Args: [{"a"=>1}]',
+      deprecator,
+      () => (proxy() as unknown as { plus(o: unknown): unknown }).plus({ a: 1 }),
+    );
+  });
+});
+
+describe("DeprecationProxy#inspect", () => {
+  it("renders a plain-object target as Ruby's Hash#inspect", () => {
+    const proxy = new DeprecatedObjectProxy({ a: 1 }, "message", new Deprecation());
+    expect(proxy.inspect()).toBe('{"a"=>1}');
+  });
 });
 
 describe("DeprecationProxy#method_missing ==", () => {

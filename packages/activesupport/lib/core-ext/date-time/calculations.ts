@@ -306,6 +306,15 @@ declare module "@blazetrails/date" {
     beginningOfDay(): DateTime;
     midnight(): DateTime;
     endOfDay(): DateTime;
+    ago(seconds: number): DateTime;
+    since(seconds: number | Rational | { toR(): Rational }): DateTime;
+    in(seconds: number | Rational | { toR(): Rational }): DateTime;
+    middleOfDay(): DateTime;
+    midday(): DateTime;
+    noon(): DateTime;
+    atMidday(): DateTime;
+    atNoon(): DateTime;
+    atMiddleOfDay(): DateTime;
     isUtc(): boolean;
     getutc(): Time;
     getlocal(utcOffset?: number | string | null): Time;
@@ -338,6 +347,33 @@ Object.assign(RubyDateTime.prototype, {
   },
   endOfDay(this: RubyDateTime): DateTime {
     return endOfDay(this);
+  },
+  ago(this: RubyDateTime, seconds: number): DateTime {
+    return ago(this, seconds);
+  },
+  since(this: RubyDateTime, seconds: number | Rational | { toR(): Rational }): DateTime {
+    return since(this, seconds);
+  },
+  in(this: RubyDateTime, seconds: number | Rational | { toR(): Rational }): DateTime {
+    return since(this, seconds);
+  },
+  middleOfDay(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
+  },
+  midday(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
+  },
+  noon(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
+  },
+  atMidday(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
+  },
+  atNoon(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
+  },
+  atMiddleOfDay(this: RubyDateTime): DateTime {
+    return middleOfDay(this);
   },
   isUtc(this: RubyDateTime): boolean {
     return isUtc(this);

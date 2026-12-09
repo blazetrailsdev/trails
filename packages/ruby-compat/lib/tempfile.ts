@@ -124,6 +124,32 @@ export class Tempfile extends DelegateClass(File as unknown as new () => File) {
   }
 
   /**
+   * {@link Tempfile.open} with its block, over the backend's async `open`: the
+   * candidate name is opened `RDWR|CREAT|EXCL` with `perm: 0600`
+   * (`vendor/ruby/v3.3.11/lib/tempfile.rb:154-158`), the block is awaited, and
+   * the `ensure` closes it (`tempfile.rb:369-374`).
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Tempfile.open`
+   * (`vendor/ruby/v3.3.11/lib/tempfile.rb:366`).
+   */
+  static async openAsync<T>(
+    basename: TempfileBasename | undefined,
+    tmpdir: string | undefined,
+    block: (tempfile: Tempfile) => Promise<T>,
+  ): Promise<T> {
+    let tmpfile: File | null = null;
+    await createTmpname(basename ?? "", tmpdir, {}, async (path) => {
+      tmpfile = await File.openAsync(path, { mode: "wx+", perm: 0o600 });
+    });
+    const tempfile = new Tempfile(tmpfile!);
+    try {
+      return await block(tempfile);
+    } finally {
+      tempfile.close();
+    }
+  }
+
+  /**
    * `Tempfile.create` (`vendor/ruby/v3.3.11/lib/tempfile.rb:438`), which is NOT a
    * `Tempfile`: it opens a plain `File` (`tempfile.rb:444`) and yields or
    * returns that, so the caller gets no finalizer and no `Tempfile` surface.

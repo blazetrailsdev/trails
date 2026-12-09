@@ -2,7 +2,17 @@ import { deprecator } from "./deprecator.js";
 import { ErrorReporter, currentErrorReporter, _setErrorReporter } from "./error-reporter.js";
 import { ActiveSupport } from "./namespaces.js";
 import { preserveTimezone, setPreserveTimezone } from "./core-ext/date-and-time/compatibility.js";
+import * as Compatibility from "./core-ext/date-and-time/compatibility.js";
+import * as Autoload from "./dependencies/autoload.js";
+import type { Extended } from "@blazetrails/ruby-compat/include";
+import { NumberHelper } from "./number-helper.js";
 import "./cache/store.js";
+
+export async function eagerLoadBang(): Promise<void> {
+  await Autoload.eagerLoadBang.call(ActiveSupport);
+
+  await (NumberHelper as typeof NumberHelper & Extended<typeof Autoload>).eagerLoadBang();
+}
 
 let _testOrder: string | null = null;
 
@@ -22,6 +32,14 @@ export function testParallelizationThreshold(): number {
 
 export function setTestParallelizationThreshold(value: number): void {
   _testParallelizationThreshold = value;
+}
+
+export function errorReporter(): ErrorReporter {
+  return currentErrorReporter;
+}
+
+export function setErrorReporter(reporter: ErrorReporter): void {
+  _setErrorReporter(reporter);
 }
 
 export function cacheFormatVersion(): number {
@@ -52,6 +70,14 @@ export function setToTimePreservesTimezone(value: boolean | string | null | unde
   setPreserveTimezone(value ?? null);
 }
 
+export function utcToLocalReturnsUtcOffsetTimes(): boolean {
+  return Compatibility.utcToLocalReturnsUtcOffsetTimes();
+}
+
+export function setUtcToLocalReturnsUtcOffsetTimes(value: boolean): void {
+  Compatibility.setUtcToLocalReturnsUtcOffsetTimes(value);
+}
+
 Object.defineProperties(ActiveSupport, {
   testOrder: { get: testOrder, set: setTestOrder, configurable: true, enumerable: true },
   testParallelizationThreshold: {
@@ -61,13 +87,20 @@ Object.defineProperties(ActiveSupport, {
     enumerable: true,
   },
   errorReporter: {
-    get: (): ErrorReporter => currentErrorReporter,
-    set: (reporter: ErrorReporter) => _setErrorReporter(reporter),
+    get: errorReporter,
+    set: setErrorReporter,
     configurable: true,
     enumerable: true,
   },
 });
+Object.defineProperty(ActiveSupport, "eagerLoadBang", {
+  value: eagerLoadBang,
+  configurable: true,
+  writable: true,
+});
 Object.assign(ActiveSupport, {
+  utcToLocalReturnsUtcOffsetTimes,
+  setUtcToLocalReturnsUtcOffsetTimes,
   cacheFormatVersion,
   setCacheFormatVersion,
   toTimePreservesTimezone,
@@ -75,3 +108,6 @@ Object.assign(ActiveSupport, {
 });
 
 export { ActiveSupport };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Autoload, "Autoload", "ActiveSupport::Autoload"]]);

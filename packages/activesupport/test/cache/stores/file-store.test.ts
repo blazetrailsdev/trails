@@ -85,7 +85,7 @@ describe("FileStoreTest", () => {
 
   it("filename max size", async () => {
     const key = "A".repeat(FILENAME_MAX_SIZE);
-    const open = vi.spyOn(File, "open");
+    const open = vi.spyOn(File, "openAsync");
     let tmpname: string;
     try {
       await store.write(key, "v");

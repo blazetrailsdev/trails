@@ -9,6 +9,7 @@ import { stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveSupport, TopLevel } from "../namespaces.js";
 import type { Reporting } from "./reporting.js";
+import { Logger } from "../logger.js";
 
 export type DeprecationBehavior = "raise" | "stderr" | "log" | "silence" | "notify" | "report";
 
@@ -37,7 +38,7 @@ export const DEFAULT_BEHAVIORS: Readonly<Record<DeprecationBehavior, Deprecation
     },
 
     log: (message, callstack, deprecator) => {
-      const logger = TopLevel.Trails?.logger ?? new ActiveSupport.Logger(stderr);
+      const logger = TopLevel.Trails?.logger ?? new Logger(stderr);
       logger.warn(message);
       if (deprecator.debug) logger.debug(callstack.join("\n  "));
     },
