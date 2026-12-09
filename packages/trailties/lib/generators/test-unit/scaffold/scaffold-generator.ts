@@ -14,7 +14,8 @@ import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { dasherize, type GeneratorConfig, type GeneratorOptions } from "../../base.js";
 import { Base } from "../../test-unit.js";
 import { ResourceHelpers } from "../../resource-helpers.js";
-import { TEMPLATES } from "./templates.js";
+
+const __dir__ = import.meta.dirname;
 
 export interface ScaffoldGenerator
   extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {}
@@ -69,6 +70,7 @@ export class ScaffoldGenerator extends Base {
   _fixtureName?: string;
 
   static {
+    this.sourceRoot(File.expandPath("templates", __dir__));
     this.checkClassCollision({ suffix: "ControllerTest" });
     this.classOption("api", { type: "boolean", desc: "Generate API functional tests" });
     this.classOption("systemTests", { type: "string", desc: "Skip system test files" });
@@ -83,24 +85,24 @@ export class ScaffoldGenerator extends Base {
   }
 
   async createTestFiles(): Promise<void> {
-    const templateFile = this.options.api ? "api-functional-test" : "functional-test";
-    await this.createFile(
+    const templateFile = this.options.api ? "api-functional-test.ts" : "functional-test.ts";
+    await this.template(
+      templateFile,
       File.join(
         "test/controllers",
         ...this.controllerClassPath(),
         `${dasherize(this.controllerFileName)}-controller.test${this.ext()}`,
       ),
-      await this.insideTemplate(async () => TEMPLATES[templateFile].call(this)),
     );
 
     if (!this.options.api && this.options.systemTests) {
-      await this.createFile(
+      await this.template(
+        "system-test.ts",
         File.join(
           "test/system",
           ...this.classPath(),
           `${dasherize(pluralize(this.fileName))}.test${this.ext()}`,
         ),
-        await this.insideTemplate(async () => TEMPLATES["system-test"].call(this)),
       );
     }
   }

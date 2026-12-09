@@ -1,0 +1,77 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
+<% const namespace = namespaceDirs.length > 0 ? this.namespace().name : ""; -%>
+<% const testClassName = `${this.controllerClassName().split("::").pop()}ControllerTest`; -%>
+<% const modulePath = [namespace, ...this.controllerClassName().split("::").slice(0, -1)].filter((m) => m !== "").join("::"); -%>
+<% const modelClassName = this.className().split("::").pop(); -%>
+<% const record = `t["@${this.singularTableName()}"]`; -%>
+<% const root = "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1); -%>
+import "<%= root %>test-helper.js";
+import { describe, it } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% if (this.isMountableEngine()) { -%>
+import { include } from "@blazetrails/activesupport";
+import { <%= namespace.split("::")[0] %> } from "../<%= root %>lib/<%= namespaceDirs.join("/") %>/engine.js";
+<% } -%>
+import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
+
+export class <%= testClassName %> extends IntegrationTest {
+  declare "@<%= this.singularTableName() %>": <%= modelClassName %>;
+
+  static {
+    constSet(<%= modulePath === "" ? "TopLevel" : `constGet(Object, "${modulePath}") as object` %>, "<%= testClassName %>", this);
+    <%- if (this.isMountableEngine()) { -%>
+    include(this, <%= namespace.replaceAll("::", ".") %>.Engine.routes().urlHelpers());
+
+    <%- } -%>
+    this.setup(async function (this: <%= testClassName %>) {
+      this["@<%= this.singularTableName() %>"] = await this.<%= this.fixtureName() %>("one");
+    });
+  }
+}
+
+describe("<%= [modulePath, testClassName].filter((m) => m !== "").join("::") %>", () => {
+  it<{ testCase: <%= testClassName %> }>("should get index", async ({ testCase: t }) => {
+    await t.get(t.<%= this.indexHelper({ type: "url" }) %>());
+    t.assertResponse(":success");
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should get new", async ({ testCase: t }) => {
+    await t.get(t.<%= this.newHelper() %>());
+    t.assertResponse(":success");
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should create <%= this.singularTableName() %>", async ({ testCase: t }) => {
+    await assertDifference(() => <%= modelClassName %>.count(), async () => {
+      await t.post(t.<%= this.indexHelper({ type: "url" }) %>(), { params: { <%= `${this.singularTableName()}: ${this.attributesString()}` %> } });
+    });
+
+    t.assertRedirectedTo(t.<%= this.showHelper(`await ${modelClassName}.last()`) %>);
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should show <%= this.singularTableName() %>", async ({ testCase: t }) => {
+    await t.get(t.<%= this.showHelper(record) %>);
+    t.assertResponse(":success");
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should get edit", async ({ testCase: t }) => {
+    await t.get(t.<%= this.editHelper(record) %>);
+    t.assertResponse(":success");
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should update <%= this.singularTableName() %>", async ({ testCase: t }) => {
+    await t.patch(t.<%= this.showHelper(record) %>, { params: { <%= `${this.singularTableName()}: ${this.attributesString()}` %> } });
+    t.assertRedirectedTo(t.<%= this.showHelper(record) %>);
+  });
+
+  it<{ testCase: <%= testClassName %> }>("should destroy <%= this.singularTableName() %>", async ({ testCase: t }) => {
+    await assertDifference(() => <%= modelClassName %>.count(), -1, async () => {
+      await t.delete(t.<%= this.showHelper(record) %>);
+    });
+
+    t.assertRedirectedTo(t.<%= this.indexHelper({ type: "url" }) %>());
+  });
+});
