@@ -1,4 +1,4 @@
-import { Logger, TaggedLogging } from "@blazetrails/activesupport";
+import { isBlank, Logger, TaggedLogging } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { LogScrubbingFormatter } from "../../lib/trails-ext/log-scrubbing-formatter.ts";
 
@@ -26,8 +26,8 @@ Trails.application.configure(function () {
     "Cache-Control": `public, max-age=${30 * 24 * 60 * 60}`,
   };
   this.config.i18n.fallbacks = true;
-  this.config.assumeSsl = !process.env.DISABLE_SSL;
-  this.config.forceSsl = !process.env.DISABLE_SSL;
+  this.config.assumeSsl = isBlank(process.env.DISABLE_SSL);
+  this.config.forceSsl = isBlank(process.env.DISABLE_SSL);
   this.config.activeRecord.dumpSchemaAfterMigration = false;
   this.config.activeRecord.attributesForInspect = ["id"];
   this.config.activeJob.queueAdapter = ":solid_queue";

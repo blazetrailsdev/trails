@@ -11,7 +11,7 @@ export default {
   production: {
     primary: {
       ...defaults,
-      database: process.env.CAMPFIRE_DATABASE ?? "storage/db/production.sqlite3",
+      database: "storage/db/production.sqlite3",
     },
   },
 };

@@ -23,14 +23,14 @@ export const ClassMethods = {
     return await this.connected().updateAll({
       connected_at: null,
       connections: 0,
-      updated_at: Time.now(),
+      updated_at: Time.current(),
     });
   },
 
   async connect(this: typeof Base, membership: Base, connections: number): Promise<number> {
     return await this.where({ id: membership.id }).updateAll({
       connections,
-      connected_at: Time.now(),
+      connected_at: Time.current(),
       unread_at: null,
     });
   },

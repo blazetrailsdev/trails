@@ -1,4 +1,4 @@
-import { include, isBlank } from "@blazetrails/activesupport";
+import { include, isBlank, isPresent } from "@blazetrails/activesupport";
 import type { Parameters } from "@blazetrails/actionpack";
 import { MessagesController } from "../messages-controller.ts";
 import { RawRequestBody } from "../concerns/raw-request-body.ts";
@@ -68,7 +68,7 @@ export class ByBotsController extends MessagesController {
   private async nextPageParams(): Promise<Record<string, unknown> | null> {
     const messages = this.room.messages as unknown as MessagesScope;
     if (this.messages.length > 0) {
-      if (this.params.get("after") != null && this.params.get("after") !== "") {
+      if (isPresent(this.params.get("after"))) {
         if (await messages.after(this.messages.at(-1)).isExists()) {
           return { after: this.messages.at(-1)!.id };
         }
@@ -82,7 +82,7 @@ export class ByBotsController extends MessagesController {
   }
 
   protected override async messageParams(): Promise<Parameters | Record<string, unknown>> {
-    if (this.params.get("attachment")) {
+    if (this.params.get("attachment") != null && this.params.get("attachment") !== false) {
       return this.params.permit("attachment");
     } else {
       return { body: await this.rawRequestBody() };

@@ -31,7 +31,7 @@ export const ClassMethods = {
       bot_token: botToken,
       role: "bot",
     })) as User;
-    if (webhookUrl) await user.createWebhookBang({ url: webhookUrl });
+    if (webhookUrl != null) await user.createWebhookBang({ url: webhookUrl });
     return user;
   },
 

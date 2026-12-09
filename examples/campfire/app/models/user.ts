@@ -4,6 +4,7 @@ import { Time } from "@blazetrails/date";
 import { ActionCable } from "@blazetrails/actioncable";
 import type { One } from "@blazetrails/activestorage";
 import { include, type Included } from "@blazetrails/activesupport";
+import { compactBlank } from "@blazetrails/activesupport/core-ext/enumerable";
 import { Password } from "@blazetrails/bcrypt";
 import { SecureRandom } from "@blazetrails/ruby-compat";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
@@ -142,11 +143,11 @@ export class User extends ApplicationRecord {
 
   /** @missingRailsArgs join — PERMANENT */
   initials(): string {
-    return (this.name.match(/\b\w/g) ?? []).join("");
+    return (this.name.match(/(?<![\p{L}\p{M}\p{N}\p{Pc}])\w/gu) ?? []).join("");
   }
 
   title(): string {
-    return [this.name, this.bio].filter((part) => part != null && part.trim() !== "").join(" – ");
+    return compactBlank([this.name, this.bio]).join(" – ");
   }
 
   async deactivate(): Promise<void> {
@@ -192,7 +193,7 @@ export class User extends ApplicationRecord {
   }
 
   private async grantMembershipToOpenRooms(): Promise<void> {
-    const now = Time.now();
+    const now = Time.current();
 
     await (
       await Membership.leaseConnection()

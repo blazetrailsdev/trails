@@ -1,4 +1,5 @@
 import { Time } from "@blazetrails/date";
+import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 import { isPresent, kernelArray } from "@blazetrails/activesupport";
 import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
@@ -157,15 +158,15 @@ export class Room extends ApplicationRecord {
   }
 
   isOpen(): boolean {
-    return this.type === "Rooms::Open";
+    return this instanceof (constGet(TopLevel, "Rooms::Open") as typeof Room);
   }
 
   isClosed(): boolean {
-    return this.type === "Rooms::Closed";
+    return this instanceof (constGet(TopLevel, "Rooms::Closed") as typeof Room);
   }
 
   isDirect(): boolean {
-    return this.type === "Rooms::Direct";
+    return this instanceof (constGet(TopLevel, "Rooms::Direct") as typeof Room);
   }
 
   defaultInvolvement(): string {
@@ -184,7 +185,7 @@ export class Room extends ApplicationRecord {
       .disconnected()
       .where()
       .not({ user: await message.creator })
-      .updateAll({ unread_at: message.created_at, updated_at: Time.now() });
+      .updateAll({ unread_at: message.created_at, updated_at: Time.current() });
   }
 
   private async pushLater(message: Message): Promise<void> {
