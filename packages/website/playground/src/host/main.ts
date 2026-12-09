@@ -797,7 +797,6 @@ function linkSources(doc: Document): void {
     cell.replaceChildren(link);
   }
 }
-// A preview load that lands while an address is being typed must not replace it.
 let urlEdited = false;
 urlInput.addEventListener("input", () => (urlEdited = true));
 urlInput.addEventListener("blur", () => (urlEdited = false));
