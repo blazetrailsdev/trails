@@ -29,7 +29,6 @@ import {
   rbObjRespondTo,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
-import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { StoreLocation } from "./controllers/store-location.js";
 import { Devise } from "./namespaces.js";
 
@@ -48,11 +47,6 @@ type Request = ActionDispatchRequest & {
   getHeader?(name: string): unknown;
 };
 
-function toS(value: unknown): string {
-  const s = String(value);
-  return s.startsWith(":") ? symbolToS(s) : s;
-}
-
 const HASH_CONVERSIONS: Record<string, (hash: Options) => unknown> = {
   to_json: (hash) =>
     ToJsonWithActiveSupportEncoder.toJSON.call(
@@ -66,7 +60,6 @@ export interface FailureApp {
   storeLocationFor(resourceOrScope: unknown, location: unknown): Promise<void>;
   extractPathFromLocation(location: string | null): string | null | undefined;
   redirectTo(options: unknown, responseOptions?: Options): Promise<unknown>;
-  mainApp?: unknown;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -87,11 +80,19 @@ export class FailureApp extends ActionController.Metal {
     );
   }
 
+  /** @internal */
+  declare _urlOptions: Readonly<Options> | null;
   declare private _message?: unknown;
   declare private _scope?: string;
   declare private _scopeClass?: ScopeClass;
   declare private _requestFormat?: unknown;
   declare private _relativeUrlRoot?: string | null;
+
+  /** @inlinedFrom ActionController::UrlFor#initialize rails/v8.1.4.1/actionpack/lib/action_controller/metal/url_for.rb:32-35 */
+  constructor() {
+    super();
+    this._urlOptions = null;
+  }
 
   get flash(): Request["flash"] {
     return this.request.flash;
@@ -274,7 +275,7 @@ export class FailureApp extends ActionController.Metal {
 
   /** @internal */
   protected isSkipFormat(): boolean {
-    return ["html", "*/*", "turbo_stream"].includes(toS(this.requestFormat()));
+    return ["html", "*/*", "turbo_stream"].includes(String(this.requestFormat()).replace(/^:/, ""));
   }
 
   /** @internal */
@@ -294,7 +295,7 @@ export class FailureApp extends ActionController.Metal {
   /** @internal */
   protected httpAuthBody(): string {
     if (this.requestFormat() == null) return this.i18nMessage();
-    const method = `to_${toS(this.requestFormat())}`;
+    const method = `to_${String(this.requestFormat()).replace(/^:/, "")}`;
     if (method === "to_xml") {
       return toXml({ error: this.i18nMessage() }, { root: "errors" });
     } else if (Object.hasOwn(HASH_CONVERSIONS, method)) {

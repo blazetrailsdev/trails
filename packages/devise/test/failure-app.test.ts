@@ -4,6 +4,7 @@ import { TopLevel, humanize, include } from "@blazetrails/activesupport";
 import "./test-helper.js";
 import { Devise } from "../lib/index.js";
 import { FailureApp } from "../lib/failure-app.js";
+import "@blazetrails/vitest-matchers";
 import { useDeviseSchema } from "./orm/active-record.js";
 import { swap } from "./support/helpers.js";
 
@@ -50,7 +51,7 @@ class FakeAppWithoutRootPath {
 }
 
 class FailureWithoutRootPath extends FailureApp {
-  override get mainApp(): unknown {
+  get mainApp(): unknown {
     return new FakeAppWithoutRootPath();
   }
 }
@@ -64,7 +65,7 @@ class FakeEngine {
 class FakeEngineApp extends FailureApp {
   private _fakeEngine?: FakeEngine;
 
-  override get mainApp(): unknown {
+  get mainApp(): unknown {
     throw new Error("main_app router called instead of fake_engine");
   }
 
@@ -262,7 +263,7 @@ describe("FailureTest", () => {
 
     it("set up a default message", async () => {
       await callFailure();
-      expect(response[2].body).toBe("");
+      expect(response[2].body).toBeEmpty();
     });
 
     it("works for any navigational format", async () => {
@@ -324,7 +325,7 @@ describe("FailureTest", () => {
 
     it("uses the failure message as response body", async () => {
       await callFailure({ formats: Mime.get("xml"), warden: { message: ":invalid" } });
-      expect(response[2].body).toContain("<error>Invalid email or password.</error>");
+      expect(response[2].body).toMatch("<error>Invalid email or password.</error>");
     });
 
     it("respects the i18n locale passed via warden options when responding to HTTP request", async () => {
