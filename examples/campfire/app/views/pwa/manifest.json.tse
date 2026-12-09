@@ -1,5 +1,5 @@
 {
-  "name": "<%= (await Current.account())?.name || "Campfire" %>",
+  "name": "<%= (await Current.account())?.name ?? "Campfire" %>",
   "icons": [
     {
       "src": "<%= freshAccountLogoPath({ size: "small" }) %>",
