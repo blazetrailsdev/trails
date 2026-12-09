@@ -283,7 +283,6 @@ export function quoteTableName(name: unknown): string {
   ).quoted());
 }
 
-/** @inventedArm try — PERMANENT */
 export function lookupCastTypeFromColumn(
   this: { typeMap: LookupableTypeMap; verifyBang(): Promise<void> },
   column: CastableColumn,
