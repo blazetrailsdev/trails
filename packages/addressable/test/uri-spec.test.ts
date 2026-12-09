@@ -3,6 +3,7 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
@@ -899,9 +900,87 @@ describe("when a setter raises an error", () => {
   });
 });
 
+describe("#request_uri", () => {
+  it("percent-encodes line breaks and spaces", () => {
+    const uri = URI.parse("http://example.com/a b?q=x\r\nX-Injected: 1")!;
+    expect(uri.requestUri).toBe("/a%20b?q=x%0D%0AX-Injected:%201");
+  });
+
+  it("percent-encodes other control characters", () => {
+    const uri = URI.parse("http://example.com/a\x00\tb?c\x1Fd\x7F")!;
+    expect(uri.requestUri).toBe("/a%00%09b?c%1Fd%7F");
+  });
+
+  it("percent-encodes control characters set through the setters", () => {
+    const uri = URI.parse("http://example.com/")!;
+    uri.path = "/a\nb";
+    uri.query = "x y";
+    expect(uri.requestUri).toBe("/a%0Ab?x%20y");
+  });
+
+  it("leaves the path and query unchanged", () => {
+    const uri = URI.parse("http://example.com/a b?q=x\r\ny")!;
+    void uri.requestUri;
+    expect(uri.path).toBe("/a b");
+    expect(uri.query).toBe("q=x\r\ny");
+  });
+
+  it("leaves every other character as written", () => {
+    const target =
+      "/~user/%7euser/a/../b/./caf%C3%A9/caf\u00E9/cafe\u0301/a|b{c}^d" +
+      '?ids[]=1&t=01%3A00&a=%2C+b&q=%zz&r="x"';
+    const uri = URI.parse(`http://example.com${target}`)!;
+    expect(uri.requestUri).toBe(target);
+  });
+});
+
 describe("when parsed from 'HTTP://www.w3.org/pub/WWW/TheProject.html'", () => {
   beforeEach(() => {
     uri = URI.parse("HTTP://www.w3.org/pub/WWW/TheProject.html")!;
+  });
+
+  it("should have the correct request URI", () => {
+    expect(uri.requestUri).toBe("/pub/WWW/TheProject.html");
+  });
+
+  it("should have the correct request URI after assignment", () => {
+    uri.requestUri = "/pub/WWW/TheProject.html?";
+    expect(uri.requestUri).toBe("/pub/WWW/TheProject.html?");
+    expect(uri.path).toBe("/pub/WWW/TheProject.html");
+    expect(uri.query).toBe("");
+  });
+
+  it("should have the correct request URI after assignment", () => {
+    uri.requestUri = "/some/where/else.html";
+    expect(uri.requestUri).toBe("/some/where/else.html");
+    expect(uri.path).toBe("/some/where/else.html");
+    expect(uri.query).toBe(null);
+  });
+
+  it("should have the correct request URI after assignment", () => {
+    uri.requestUri = "/some/where/else.html?query?string";
+    expect(uri.requestUri).toBe("/some/where/else.html?query?string");
+    expect(uri.path).toBe("/some/where/else.html");
+    expect(uri.query).toBe("query?string");
+  });
+
+  it("should have the correct request URI after assignment", () => {
+    uri.requestUri = "?x=y";
+    expect(uri.requestUri).toBe("/?x=y");
+    expect(uri.path).toBe("/");
+    expect(uri.query).toBe("x=y");
+  });
+
+  it("should raise an error if the site value is set to something bogus", () => {
+    expect(() => {
+      uri.site = 42 as never;
+    }).toThrow(TypeError);
+  });
+
+  it("should raise an error if the request URI is set to something bogus", () => {
+    expect(() => {
+      uri.requestUri = 42 as never;
+    }).toThrow(TypeError);
   });
 
   it("should correctly convert to a hash", () => {
@@ -1253,6 +1332,10 @@ describe("when parsed from 'http://example.com/'", () => {
     expect(uri.toString()).toBe("http://example.com/");
   });
 
+  it("should have a request URI of '/'", () => {
+    expect(uri.requestUri).toBe("/");
+  });
+
   it("should correctly convert to a hash", () => {
     expect(uri.toHash()).toEqual({
       scheme: "http",
@@ -1264,6 +1347,46 @@ describe("when parsed from 'http://example.com/'", () => {
       query: null,
       fragment: null,
     });
+  });
+
+  it("should have the same hash as its duplicate", () => {
+    expect(uri.hash()).toBe(uri.dup().hash());
+  });
+
+  it("should have a different hash from its equivalent String value", () => {
+    expect(uri.hash()).not.toBe(rbHash(uri.toString()));
+  });
+
+  it("should have the same hash as an equal URI", () => {
+    expect(uri.hash()).toBe(URI.parse("http://example.com/")!.hash());
+  });
+
+  it("should have the same hash as http://example.com/", () => {
+    expect(uri.hash()).toBe(URI.parse("http://example.com/")!.hash());
+  });
+
+  it("should have the same hash as http://example.com after assignment", () => {
+    uri.path = "";
+    expect(uri.hash()).toBe(URI.parse("http://example.com")!.hash());
+  });
+
+  it("should have the same hash as http://example.com/? after assignment", () => {
+    uri.query = "";
+    expect(uri.hash()).toBe(URI.parse("http://example.com/?")!.hash());
+  });
+
+  it("should have the same hash as http://example.com/? after assignment", () => {
+    uri.setQueryValues({});
+    expect(uri.hash()).toBe(URI.parse("http://example.com/?")!.hash());
+  });
+
+  it("should have the same hash as http://example.com/# after assignment", () => {
+    uri.fragment = "";
+    expect(uri.hash()).toBe(URI.parse("http://example.com/#")!.hash());
+  });
+
+  it("should have a different hash from http://example.com", () => {
+    expect(uri.hash()).not.toBe(URI.parse("http://example.com")!.hash());
   });
 });
 
@@ -1283,6 +1406,10 @@ describe("when parsed from 'http://example.com?#'", () => {
       query: "",
       fragment: "",
     });
+  });
+
+  it("should have a request URI of '/?'", () => {
+    expect(uri.requestUri).toBe("/?");
   });
 });
 
