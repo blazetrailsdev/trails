@@ -571,7 +571,6 @@ function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]
   return sent;
 }
 
-/** @noRailsEquivalent PERMANENT */
 async function closeBody(body: RackResponse[2]): Promise<void> {
   const { close, return: finish } = body as {
     close?: () => unknown;
@@ -581,7 +580,6 @@ async function closeBody(body: RackResponse[2]): Promise<void> {
   else if (finish) await finish.call(body);
 }
 
-/** @noRailsEquivalent PERMANENT */
 function responseHead(status: number, headers: Record<string, string | string[]>): string {
   const lines = [`HTTP/1.1 ${status} ${HTTP_STATUS_CODES[status] ?? ""}`.trimEnd()];
   let connection = false;
