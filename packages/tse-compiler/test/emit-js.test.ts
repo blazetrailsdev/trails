@@ -111,6 +111,12 @@ describe("compileJs", () => {
     expect(code("<% xs\n  .filter((x) => x.ok)\n  .forEach((x) => { %><%= x %><% }) %>")).toContain(
       "{ let _tseQ0; await xs",
     );
+    expect(code("<% posts.\n  published().forEach((p) => { %><%= p %><% }) %>")).toContain(
+      "{ let _tseQ0; await posts.",
+    );
+    expect(code("<% posts\n  ?.forEach((p) => { %><%= p %><% }) %>")).toContain(
+      "{ let _tseQ0; await posts",
+    );
     expect(code('<% posts.where("a = 1").forEach((p) => { %><%= p %><% }) %>')).toContain(
       '{ let _tseQ0; await posts.where("a = 1").forEach((p) => {',
     );

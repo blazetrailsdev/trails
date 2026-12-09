@@ -113,7 +113,10 @@ function isLoneForEachStatement(value: string): boolean {
       if (ch === "?" && code[i + 1] !== ".") return false;
       if (ch === "\n" && i > start) {
         const next = mask.findIndex((m, j) => j > i && m && !/\s/.test(code[j]));
-        if (next !== -1 && code[next] !== ".") return false;
+        let prev = i - 1;
+        while (prev >= 0 && (!mask[prev] || /\s/.test(code[prev]))) prev--;
+        const continues = code[prev] === "." || code[next] === "." || code.startsWith("?.", next);
+        if (next !== -1 && !continues) return false;
       }
       if (ch === "=" && !/[=!<>]/.test(code[i - 1] ?? "") && !/[=>]/.test(code[i + 1] ?? "")) {
         return false;
