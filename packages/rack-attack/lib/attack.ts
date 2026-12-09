@@ -89,7 +89,14 @@ export class Attack {
   }
 
   static cache(): Promise<Cache> {
-    return (this._cache ??= Cache.new());
+    if (this._cache == null) {
+      const cache: Promise<Cache> = Cache.new().catch((error: unknown) => {
+        if (this._cache === cache) this._cache = null;
+        throw error;
+      });
+      this._cache = cache;
+    }
+    return this._cache;
   }
 
   static clearBang(): void {

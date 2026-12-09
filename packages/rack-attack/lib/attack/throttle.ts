@@ -1,7 +1,7 @@
 import { Rack } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbProcCall, toS } from "@blazetrails/ruby-compat/object";
 
 import type { Cache } from "./cache.js";
 import type { CheckBlock } from "./check.js";
@@ -61,7 +61,7 @@ export class Throttle {
     const currentPeriod = await this.periodFor(request);
     const currentLimit = await this.limitFor(request);
     const cache = await this.cache();
-    const count = await cache.count(`${this.name}:${String(discriminator)}`, currentPeriod);
+    const count = await cache.count(`${this.name}:${toS(discriminator)}`, currentPeriod);
 
     const data: ThrottleData = {
       discriminator,

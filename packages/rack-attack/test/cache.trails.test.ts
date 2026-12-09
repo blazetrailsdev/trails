@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { Attack, IncompatibleStoreError } from "../lib/index.js";
+import { Attack, BaseProxy, Cache, IncompatibleStoreError } from "../lib/index.js";
 import "./spec-helper.js";
 
 describe("Rack::Attack::Cache", () => {
@@ -11,6 +11,15 @@ describe("Rack::Attack::Cache", () => {
     await expect(Attack.resetBang()).rejects.toThrow(
       "Configured store NilClass doesn't respond to #delete_matched method",
     );
+  });
+
+  it("retries Cache.new after a failed first read", async () => {
+    const lookup = vi.spyOn(BaseProxy, "lookup").mockRejectedValueOnce(new Error("boom"));
+
+    await expect(Attack.cache()).rejects.toThrow("boom");
+    lookup.mockRestore();
+
+    expect(await Attack.cache()).toBeInstanceOf(Cache);
   });
 
   it("builds one cache for concurrent first readers", async () => {
