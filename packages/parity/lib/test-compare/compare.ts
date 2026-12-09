@@ -341,6 +341,17 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
+  if (pkg === "rack-protection") {
+    const rest = rubyFile.replace(/^lib\/rack\/protection\//, "");
+    const dir = path.dirname(rest).replace(/_/g, "-");
+    const tsFile =
+      path
+        .basename(rest, ".rb")
+        .replace(/_spec$/, "")
+        .replace(/_/g, "-") + ".test.ts";
+    return dir === "." ? tsFile : path.join(dir, tsFile);
+  }
+
   if (pkg === "listen") {
     const rest = rubyFile.replace(/^lib\//, "");
     const dir = path.dirname(rest).replace(/_/g, "-");

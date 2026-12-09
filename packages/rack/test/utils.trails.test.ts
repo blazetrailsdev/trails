@@ -126,3 +126,8 @@ it("multipart limit accessors round-trip", () => {
     Utils.setMultipartTotalPartLimit(origTotal);
   }
 });
+
+it("parse_query hands its block to the parser as the unescaper", () => {
+  expect(Utils.parseQuery("a%62=1;c=%64", ";,", (s) => s)).toEqual({ "a%62": "1", c: "%64" });
+  expect(Utils.parseQuery("a%62=1&c=%64")).toEqual({ ab: "1", c: "d" });
+});

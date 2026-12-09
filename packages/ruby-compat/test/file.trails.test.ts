@@ -125,6 +125,13 @@ describe("File", () => {
     expect(File.isExist(path)).toBe(false);
   });
 
+  it("unlink is delete", () => {
+    const path = join(fixture(), "u.txt");
+    File.write(path, "x");
+    expect(File.unlink(path)).toBe(1);
+    expect(File.isExist(path)).toBe(false);
+  });
+
   it("executable? answers the stat's execute bit, and false on a missing path", () => {
     // vendor/ruby/v3.3.11/file.c:1966.
     const root = fixture();
