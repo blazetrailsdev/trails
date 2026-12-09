@@ -169,6 +169,8 @@ const tree = $<HTMLElement>("tree");
 const preview = $<HTMLIFrameElement>("preview");
 const consoleEl = $<HTMLElement>("console");
 const urlInput = $<HTMLInputElement>("url");
+let urlEdited = false;
+let urlStale = false;
 const statusEl = $<HTMLElement>("status");
 const filter = $<HTMLSelectElement>("filter");
 const overlay = $("overlay");
@@ -373,7 +375,7 @@ function open(path: string): void {
 function saveHash(): void {
   const hash = new URLSearchParams({ app: example });
   if (current) hash.set("file", current);
-  const path = previewLocation() ?? urlInput.value;
+  const path = previewLocation() ?? (urlEdited ? "" : urlInput.value);
   if (path) hash.set("path", path);
   window.history.replaceState(window.history.state, "", `#${hash}`);
 }
@@ -738,10 +740,12 @@ preview.addEventListener("load", () => {
   const path = previewLocation();
   $("left-app").hidden = path !== null;
   if (path) {
-    urlInput.value = path;
+    if (urlEdited) urlStale = true;
+    else urlInput.value = path;
     keepInApp(preview.contentDocument!);
     if (path.startsWith("/trails/info/routes")) linkSources(preview.contentDocument!);
-  } else urlInput.value = "";
+  } else if (urlEdited) urlStale = true;
+  else urlInput.value = "";
   saveHash();
   if (!$("database").hidden) showDatabase();
 });
@@ -797,8 +801,15 @@ function linkSources(doc: Document): void {
     cell.replaceChildren(link);
   }
 }
+urlInput.addEventListener("input", () => (urlEdited = true));
+urlInput.addEventListener("blur", () => {
+  if (document.activeElement === urlInput) return;
+  if (urlStale) urlInput.value = previewLocation() ?? "";
+  urlEdited = urlStale = false;
+});
 $<HTMLFormElement>("address").addEventListener("submit", (e) => {
   e.preventDefault();
+  urlEdited = urlStale = false;
   navigate(urlInput.value);
 });
 $("reload").onclick = () => preview.contentWindow?.location.reload();
