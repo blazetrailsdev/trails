@@ -167,6 +167,186 @@ importers:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
 
+  examples/chat:
+    dependencies:
+      '@37signals/lexxy':
+        specifier: 0.9.24
+        version: 0.9.24(@rails/activestorage@8.0.200)
+      '@blazetrails/actioncable':
+        specifier: workspace:*
+        version: link:../../packages/actioncable
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../../packages/actionpack
+      '@blazetrails/actiontext':
+        specifier: workspace:*
+        version: link:../../packages/actiontext
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../../packages/actionview
+      '@blazetrails/activejob':
+        specifier: workspace:*
+        version: link:../../packages/activejob
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../../packages/activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../../packages/activerecord
+      '@blazetrails/activestorage':
+        specifier: workspace:*
+        version: link:../../packages/activestorage
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../../packages/activesupport
+      '@blazetrails/addressable':
+        specifier: workspace:*
+        version: link:../../packages/addressable
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:../../packages/arel
+      '@blazetrails/autolink':
+        specifier: workspace:*
+        version: link:../../packages/autolink
+      '@blazetrails/bcrypt':
+        specifier: workspace:*
+        version: link:../../packages/bcrypt
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../../packages/date
+      '@blazetrails/geared-pagination':
+        specifier: workspace:*
+        version: link:../../packages/geared-pagination
+      '@blazetrails/globalid':
+        specifier: workspace:*
+        version: link:../../packages/globalid
+      '@blazetrails/html-sanitizer':
+        specifier: workspace:*
+        version: link:../../packages/html-sanitizer
+      '@blazetrails/image-processing':
+        specifier: workspace:*
+        version: link:../../packages/image-processing
+      '@blazetrails/jbuilder':
+        specifier: workspace:*
+        version: link:../../packages/jbuilder
+      '@blazetrails/jwt':
+        specifier: workspace:*
+        version: link:../../packages/jwt
+      '@blazetrails/lexxy':
+        specifier: workspace:*
+        version: link:../../packages/lexxy
+      '@blazetrails/nokogiri':
+        specifier: workspace:*
+        version: link:../../packages/nokogiri
+      '@blazetrails/platform-agent':
+        specifier: workspace:*
+        version: link:packages/platform-agent
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../../packages/rack
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../../packages/rack-test
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:../../packages/rackup
+      '@blazetrails/rqrcode':
+        specifier: workspace:*
+        version: link:../../packages/rqrcode
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../packages/ruby-compat
+      '@blazetrails/solid-cable':
+        specifier: workspace:*
+        version: link:../../packages/solid-cable
+      '@blazetrails/solid-cache':
+        specifier: workspace:*
+        version: link:../../packages/solid-cache
+      '@blazetrails/solid-queue':
+        specifier: workspace:*
+        version: link:../../packages/solid-queue
+      '@blazetrails/sqlite3':
+        specifier: workspace:*
+        version: link:../../packages/sqlite3
+      '@blazetrails/stimulus':
+        specifier: workspace:*
+        version: link:../../packages/stimulus
+      '@blazetrails/surfguard':
+        specifier: workspace:*
+        version: link:packages/surfguard
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../../packages/trailties
+      '@blazetrails/turbo':
+        specifier: workspace:*
+        version: link:../../packages/turbo
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../../packages/useragent
+      '@blazetrails/vite-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-trails
+      '@blazetrails/web-push':
+        specifier: workspace:*
+        version: link:../../packages/web-push
+      '@hotwired/stimulus':
+        specifier: ^3.2.2
+        version: 3.2.2
+      '@hotwired/turbo-rails':
+        specifier: ^8.0.12
+        version: 8.0.23
+      '@rails/actioncable':
+        specifier: 8.0.200
+        version: 8.0.200
+    devDependencies:
+      '@blazetrails/activerecord-cli':
+        specifier: workspace:*
+        version: link:../../packages/activerecord-cli
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../../packages/trails-tsc
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      playwright:
+        specifier: ^1.60.0
+        version: 1.60.0
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-ruby:
+        specifier: ^5.2.6
+        version: 5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1))
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
+
+  examples/chat/packages/platform-agent:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../../../../packages/activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../../../packages/ruby-compat
+      '@blazetrails/useragent':
+        specifier: workspace:*
+        version: link:../../../../packages/useragent
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../../../packages/vitest-matchers
+
+  examples/chat/packages/surfguard:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../../../../packages/ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../../../packages/vitest-matchers
+
   examples/chatter:
     dependencies:
       '@blazetrails/actioncable':
@@ -1398,12 +1578,18 @@ importers:
       '@blazetrails/actionview':
         specifier: workspace:*
         version: link:../actionview
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
       '@blazetrails/bcrypt':
         specifier: workspace:*
         version: link:../bcrypt
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
       '@blazetrails/orm-adapter':
         specifier: workspace:*
         version: link:../orm-adapter
@@ -1420,6 +1606,9 @@ importers:
         specifier: workspace:*
         version: link:../warden
     devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
