@@ -315,6 +315,7 @@
         "@blazetrails/bcrypt",
         "@blazetrails/date",
         "@blazetrails/orm-adapter",
+        "@blazetrails/rack",
         "@blazetrails/responders",
         "@blazetrails/ruby-compat",
         "@blazetrails/trailties",

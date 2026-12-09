@@ -12,6 +12,7 @@ describe("Devise::Engine", () => {
       "devise.deprecator",
       "devise.url_helpers",
       "devise.omniauth",
+      "devise.failure_app",
       "devise.secret_key",
       "devise.configure_zeitwerk",
     ]);
