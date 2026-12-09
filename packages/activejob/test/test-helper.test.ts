@@ -11,7 +11,7 @@ import {
   assertRaise,
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
-import { noon, tomorrow } from "@blazetrails/activesupport/core-ext/date/calculations";
+import "@blazetrails/activesupport/core-ext/date/calculations";
 import { Date, DateTime, Time } from "@blazetrails/date";
 import {
   ArgumentError,
@@ -677,18 +677,18 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
 
   it("assert enqueued with", async ({ testCase: t }: HelperContext) => {
     await t.assertEnqueuedWith({ job: LoggingJob, queue: "default" }, () =>
-      LoggingJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+      LoggingJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
     );
   });
 
   it("assert enqueued with with no block", async ({ testCase: t }: HelperContext) => {
-    await LoggingJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater();
+    await LoggingJob.set({ waitUntil: Date.tomorrow().noon() }).performLater();
     await t.assertEnqueuedWith({ job: LoggingJob, queue: "default" });
   });
 
   it("assert enqueued with when queue name is symbol", async ({ testCase: t }: HelperContext) => {
     await t.assertEnqueuedWith({ job: LoggingJob, queue: ":default" }, () =>
-      LoggingJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+      LoggingJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
     );
   });
 
@@ -761,7 +761,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
   it("assert enqueued with args", async ({ testCase: t }: HelperContext) => {
     await assertRaises([ArgumentError], {}, () =>
       t.assertEnqueuedWith({ class: LoggingJob } as AssertEnqueuedWithOptions, () =>
-        NestedJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+        NestedJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
       ),
     );
   });
@@ -770,7 +770,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
     const facets = {
       job: HelloJob,
       args: ["Rails"],
-      at: noon(tomorrow().toDate()),
+      at: Date.tomorrow().noon(),
       queue: "important",
     };
 
@@ -832,14 +832,14 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
 
   it("assert enqueued with with no block args", async ({ testCase: t }: HelperContext) => {
     await assertRaises([ArgumentError], {}, async () => {
-      await NestedJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater();
+      await NestedJob.set({ waitUntil: Date.tomorrow().noon() }).performLater();
       await t.assertEnqueuedWith({ class: LoggingJob } as AssertEnqueuedWithOptions);
     });
   });
 
   it("assert enqueued with with at option", async ({ testCase: t }: HelperContext) => {
-    await t.assertEnqueuedWith({ job: HelloJob, at: noon(tomorrow().toDate()) }, () =>
-      HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+    await t.assertEnqueuedWith({ job: HelloJob, at: Date.tomorrow().noon() }, () =>
+      HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
     );
   });
 
@@ -852,15 +852,15 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
   it("assert enqueued with with no block with at option", async ({
     testCase: t,
   }: HelperContext) => {
-    await HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater();
-    await t.assertEnqueuedWith({ job: HelloJob, at: noon(tomorrow().toDate()) });
+    await HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater();
+    await t.assertEnqueuedWith({ job: HelloJob, at: Date.tomorrow().noon() });
   });
 
   it("assert enqueued with wait until with performed", async ({ testCase: t }: HelperContext) => {
     await t.assertEnqueuedWith({ job: LoggingJob }, () =>
       t.performEnqueuedJobs({ only: HelloJob }, async () => {
-        await HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater("david");
-        await LoggingJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater("enqueue");
+        await HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater("david");
+        await LoggingJob.set({ waitUntil: Date.tomorrow().noon() }).performLater("enqueue");
       }),
     );
     await t.assertEnqueuedJobs(1);
@@ -2223,13 +2223,13 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
   });
 
   it("assert performed with with at option", async ({ testCase: t }: HelperContext) => {
-    await t.assertPerformedWith({ job: HelloJob, at: noon(tomorrow().toDate()) }, () =>
-      HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+    await t.assertPerformedWith({ job: HelloJob, at: Date.tomorrow().noon() }, () =>
+      HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
     );
 
     await assertRaise([Assertion], {}, () =>
       t.assertPerformedWith({ job: HelloJob, at: noon(Date.today()) }, () =>
-        HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater(),
+        HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
       ),
     );
   });
@@ -2249,13 +2249,13 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
   it("assert performed with without block with at option", async ({
     testCase: t,
   }: HelperContext) => {
-    await HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater();
+    await HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater();
 
     await t.performEnqueuedJobs();
 
-    await t.assertPerformedWith({ job: HelloJob, at: noon(tomorrow().toDate()) });
+    await t.assertPerformedWith({ job: HelloJob, at: Date.tomorrow().noon() });
 
-    await HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }).performLater();
+    await HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater();
 
     await t.performEnqueuedJobs();
 
@@ -2275,7 +2275,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
     const facets = {
       job: HelloJob,
       args: ["Rails"],
-      at: noon(tomorrow().toDate()),
+      at: Date.tomorrow().noon(),
       queue: "important",
     };
 

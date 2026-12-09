@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Time as RubyTime } from "@blazetrails/date";
+import { Date as RubyDate, Time as RubyTime } from "@blazetrails/date";
 import { Duration, Scalar, days } from "../../lib/duration.js";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import {
@@ -24,11 +24,7 @@ import {
   plusWithDuration as timePlusWithDuration,
 } from "../../lib/core-ext/time/calculations.js";
 import { ArgumentError } from "../../lib/hash-utils.js";
-import {
-  current,
-  minusWithDuration,
-  plusWithDuration,
-} from "../../lib/core-ext/date/calculations.js";
+import { plusWithDuration } from "../../lib/core-ext/date/calculations.js";
 
 function asDate(instant: Temporal.Instant): Date {
   return new Date(instant.epochMilliseconds);
@@ -162,7 +158,7 @@ describe("DurationTest", () => {
   });
 
   it("minus with duration does not break subtraction of date from date", async () => {
-    await assertNothingRaised(() => minusWithDuration(current().toDate(), current().toDate()));
+    await assertNothingRaised(() => RubyDate.current().minus(RubyDate.current()));
   });
 
   it("unary plus", () => {
