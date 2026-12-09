@@ -1922,6 +1922,7 @@ export class Time extends rbCTime {
     if (this.#tzmodeUtc) {
       return this;
     }
+    this.#timeModify();
 
     if (this.#utcOffsetMemo !== 0) this.#vtmMemo = null;
     this.#utcOffsetMemo = null;
