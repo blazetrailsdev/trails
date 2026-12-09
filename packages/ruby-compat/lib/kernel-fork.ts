@@ -127,3 +127,36 @@ interface ForkedPipeBuffer {
   writerClosed: boolean;
   waiting: (() => void)[];
 }
+
+/**
+ * `Kernel#spawn` / `Process.spawn` (`rb_f_spawn`, `vendor/ruby/v3.3.11/process.c:4808`):
+ * starts `command` without waiting for it and answers its pid, which
+ * {@link Process.wait} and {@link Process.kill} take. A lone `command` is a
+ * command line for `/bin/sh -c`; with `args` it is the program, exec'd with
+ * that argv. The trailing options take `out:` / `err:` as a filename and
+ * `pgroup: true`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `Kernel#spawn`.
+ */
+export function rbFSpawn(
+  env: Record<string, string | undefined>,
+  command: string,
+  ...rest: (string | { out?: string; err?: string; pgroup?: boolean })[]
+): number {
+  const last = rest.at(-1);
+  const options = typeof last === "object" ? (rest.pop() as typeof last) : {};
+  const args = rest as string[];
+  const pid = getChildProcess().spawn!(
+    command,
+    { ...processEnv, ...env },
+    args.length === 0 ? null : args,
+    options,
+    (status) => {
+      terminated.push({ ...status, pid });
+      rbChildExited();
+    },
+  );
+  children.add(pid);
+  return pid;
+}
