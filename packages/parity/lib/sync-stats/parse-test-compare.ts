@@ -14,8 +14,6 @@ export interface TestComparePackageStats {
   assertionKindMismatch: number;
 }
 
-// `(P permanent)` before the percent is printed since the permanent-skip count
-// joined the summary (test-compare/compare.ts:1813); older logs lack it.
 const SUMMARY_LINE =
   / {2}([\w-]+)[ \t]+—[ \t]+(\d+)\/(\d+) tests (?:\(\d+ permanent\) )?\(([\d.]+)%\)(?<details>[^\n|]*?)[ \t]+\|[ \t]+(\d+)\/(\d+) files[ \t]+\|[ \t]+(\d+) misplaced/g;
 

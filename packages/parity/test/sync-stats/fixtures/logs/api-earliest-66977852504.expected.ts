@@ -1,6 +1,8 @@
-// The values the stats sync extracts from api-earliest-66977852504.log (job 66977852504, commit a93029145321b3881c0e2e7cd2410b16705e96ba PR #7), read against the log.
 import type { ContractValues } from "./contract-values.js";
 
+/**
+ * The values the stats sync extracts from api-earliest-66977852504.log (job 66977852504, commit a93029145321b3881c0e2e7cd2410b16705e96ba PR #7), read against the log.
+ */
 export default {
   steps: ["api_compare", "test_compare"],
   api: {

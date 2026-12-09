@@ -1,6 +1,8 @@
-// What parseBumpReport answers for loofah-v2.24.0-v2.25.3.2026-11-23.json, copied
-// from vendor/loofah/bump-ledger/reports/: every field the sync writes but each
-// gate's free-text summaries, read against the report.
+/**
+ * What parseBumpReport answers for loofah-v2.24.0-v2.25.3.2026-11-23.json, copied
+ * from vendor/loofah/bump-ledger/reports/: every field the sync writes but each
+ * gate's free-text summaries, read against the report.
+ */
 export default {
   version: 1,
   method: "dry-run",

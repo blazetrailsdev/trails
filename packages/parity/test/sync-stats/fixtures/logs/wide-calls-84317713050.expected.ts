@@ -1,6 +1,8 @@
-// The values the stats sync extracts from wide-calls-84317713050.log (job 84317713050, commit b1ab368e35433bb0b7fe4ca5ddcace7dc11aeba2 PR #4316), read against the log.
 import type { ContractValues } from "./contract-values.js";
 
+/**
+ * The values the stats sync extracts from wide-calls-84317713050.log (job 84317713050, commit b1ab368e35433bb0b7fe4ca5ddcace7dc11aeba2 PR #4316), read against the log.
+ */
 export default {
   steps: ["api_compare", "api_compare_privates", "api_calls"],
   api: {
