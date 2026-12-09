@@ -1315,7 +1315,7 @@ export class Base extends Model {
     super(null);
 
     const ivars = this as Record<string, unknown>;
-    if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable as never)) {
+    if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable)) {
       ivars._bypassConfirmationPostpone = false;
       ivars._skipReconfirmationInCallback = false;
       ivars._reconfirmationRequired = false;
@@ -1324,7 +1324,7 @@ export class Base extends Model {
     }
     if (
       !allocating &&
-      isModuleIncluded(new.target, TopLevel.Devise?.Models.DatabaseAuthenticatable as never)
+      isModuleIncluded(new.target, TopLevel.Devise?.Models.DatabaseAuthenticatable)
     ) {
       ivars._skipEmailChangedNotification = false;
       ivars._skipPasswordChangeNotification = false;

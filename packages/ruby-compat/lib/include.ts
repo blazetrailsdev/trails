@@ -342,10 +342,10 @@ function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown):
  */
 export function isModuleIncluded(
   klass: { prototype: object } | ModuleObject,
-  mod: ModuleObject | AnyClass,
+  mod: ModuleObject | AnyClass | undefined,
 ): boolean {
   if (isPlainHash(klass) && !Object.hasOwn(klass, "prototype")) {
-    return klass !== mod && rbModAncestors(klass).includes(mod);
+    return klass !== mod && mod !== undefined && rbModAncestors(klass).includes(mod);
   }
   return isModuleMethodTablePresent(klass as { prototype: object }, mod);
 }
