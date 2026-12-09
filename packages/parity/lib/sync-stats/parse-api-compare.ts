@@ -6,9 +6,6 @@ export interface ApiComparePackageStats {
   missing: number;
 }
 
-// The package name is `[\w-]+`, as in parse-test-compare.ts: `\w+` alone
-// drops every hyphenated package (ruby-compat, rack-session, …) from both
-// api tables without an error.
 export function parseApiCompareFromLogs(logs: string): Map<string, ApiComparePackageStats> {
   const results = new Map<string, ApiComparePackageStats>();
 
