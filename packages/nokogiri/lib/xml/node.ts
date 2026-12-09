@@ -576,6 +576,10 @@ export class Node {
     );
   }
 
+  setInnerHtml(nodeOrTags: Node | NodeSet | DocumentFragment | string): void {
+    this.children = nodeOrTags;
+  }
+
   set children(nodeOrTags: Node | NodeSet | DocumentFragment | string) {
     const coerced = this.coerce(nodeOrTags);
     this.children.unlink();

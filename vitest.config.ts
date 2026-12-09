@@ -504,6 +504,10 @@ const alias = {
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
+  "@blazetrails/platform-agent/":
+    path.resolve(__dirname, "examples/campfire/packages/platform-agent/lib") + "/",
+  "@blazetrails/surfguard/":
+    path.resolve(__dirname, "examples/campfire/packages/surfguard/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -572,7 +576,7 @@ const COVERAGE_INCLUDE = AR_COVERAGE
           "packages/trails-tsc/lib/**/*.mts",
           "packages/tsc-core/lib/**/*.ts",
         ]
-      : ["packages/*/lib/**/*.ts", "packages/*/lib/**/*.mts"];
+      : ["packages/*/lib/**/*.ts", "packages/*/lib/**/*.mts", "examples/*/packages/*/lib/**/*.ts"];
 const COVERAGE_EXCLUDE = [
   "packages/parity/**",
   "**/*.test.ts",
@@ -662,6 +666,21 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/rqrcode$/,
     replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
+  },
+  {
+    find: /^@blazetrails\/platform-agent$/,
+    replacement: path.resolve(
+      __dirname,
+      "examples/campfire/packages/platform-agent/lib/platform-agent.ts",
+    ),
+  },
+  {
+    find: /^@blazetrails\/autolink$/,
+    replacement: path.resolve(__dirname, "packages/autolink/lib/helpers.ts"),
+  },
+  {
+    find: /^@blazetrails\/surfguard$/,
+    replacement: path.resolve(__dirname, "examples/campfire/packages/surfguard/lib/surfguard.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,
@@ -784,11 +803,11 @@ export default defineConfig({
                   "packages/solid-cable/test/**/*.test.ts",
                   "packages/solid-cache/test/**/*.test.ts",
                   "packages/geared-pagination/test/**/*.test.ts",
+                  "packages/lexxy/test/**/*.test.ts",
                   "packages/orm-adapter/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
-                  "packages/lexxy/test/**/*.test.ts",
                   "packages/turbo/test/**/*.test.ts",
                 ],
           exclude: [
@@ -883,6 +902,7 @@ export default defineConfig({
           include: [
             "packages/*/test/**/*.test.ts",
             "examples/*/test/**/*.test.ts",
+            "examples/*/packages/*/test/**/*.test.ts",
             "packages/website/playground/test/**/*.test.ts",
             "scripts/guides-typecheck/*.test.ts",
             "scripts/fixtures-compare/*.test.ts",
@@ -906,11 +926,11 @@ export default defineConfig({
             "packages/solid-cable/**",
             "packages/solid-cache/**",
             "packages/geared-pagination/**",
+            "packages/lexxy/**",
             "packages/orm-adapter/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
-            "packages/lexxy/**",
             "packages/turbo/**",
             "packages/trailties/**",
             "packages/jbuilder/test/jbuilder-generator.test.ts",

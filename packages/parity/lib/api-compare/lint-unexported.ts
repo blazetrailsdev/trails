@@ -30,7 +30,7 @@ import parityConfig from "../../../../parity.config.js";
 import * as path from "path";
 import { readFile, readdir, stat } from "fs/promises";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, ROOT_DIR, packageSrcDir } from "./config.js";
+import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, packageDirPath, packageSrcDir } from "./config.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { scopeOf, scopedMarks } from "./scope.js";
 
@@ -256,7 +256,7 @@ export async function unexported(only: string | null): Promise<Record<string, st
     const ts = tsApi.packages[pkg];
     if (!ts) continue;
     const srcDir = packageSrcDir(pkg);
-    const pkgDir = path.join(ROOT_DIR, "packages", PACKAGE_DIR_OVERRIDES[pkg] ?? pkg);
+    const pkgDir = packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg);
     const libRoot = path.join(pkgDir, "lib");
     if (!(await stat(libRoot).catch(() => null))) continue;
     const prefix = path.relative(libRoot, srcDir).split(path.sep).join("/");
