@@ -19,13 +19,14 @@ concurrency:
   group: perf
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
     env:
       CHALLENGE_DIR: ${{ github.workspace }}/challenge
       OUT: ${{ github.workspace }}/perf-out

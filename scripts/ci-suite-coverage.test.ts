@@ -525,7 +525,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  an infra change. vitest.config.ts admits a test path only as a package's
  *  whole-suite glob.
  *
- *  lint_shards (the `self_hosted` step)
+ *  lint_shards (the `shards` step)
  *  Only `rest` lints a changed-files list, so the four path shards are in the
  *  matrix only under the `__ALL__` fallback. Each one used to bill a minute
  *  on every PR to check out nothing.
@@ -1804,8 +1804,12 @@ describe("CI runs every tooling test suite", () => {
     const job = wf.jobs["rails-comparison-scoped"];
     expect(job.env).toEqual({ SCOPED_PACKAGES: "${{ needs.changes.outputs.comparison_scope }}" });
     const steps = job.steps as { uses?: string; run?: string }[];
-    expect(steps.map((step) => step.uses)).toContain("actions/cache/restore@v6.1.0");
-    expect(steps.map((step) => step.uses)).not.toContain("actions/cache@v6.1.0");
+    expect(steps.map((step) => step.uses)).toContain(
+      "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    );
+    expect(steps.map((step) => step.uses)).not.toContain(
+      "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    );
     expect(steps.map((step) => step.run)).toContain("pnpm vendor:fetch");
     expect(steps.some((step) => step.run?.includes('scoped-comparison.sh "$pkg"'))).toBe(true);
   });
@@ -1935,13 +1939,13 @@ describe("CI runs every tooling test suite", () => {
     expect(wf.jobs.lint.strategy.matrix.shard).toBe(
       "${{ fromJSON(needs.changes.outputs.lint_shards) }}",
     );
-    const selfHosted = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "self_hosted");
-    expect(selfHosted.env.LINT_FILES).toBe("${{ steps.filter.outputs.lint_files }}");
+    const shardsStep = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "shards");
+    expect(shardsStep.env.LINT_FILES).toBe("${{ steps.filter.outputs.lint_files }}");
     const lintAll = /if \[ "\$LINT_FILES" = "__ALL__" \]; then\s+lint_shards='(\[[^']+\])'/.exec(
-      selfHosted.run,
+      shardsStep.run,
     );
     const shards = JSON.parse(lintAll?.[1] ?? "[]") as string[];
-    expect(selfHosted.run).toContain(`lint_shards='["rest"]'`);
+    expect(shardsStep.run).toContain(`lint_shards='["rest"]'`);
     expect(shards).toContain("rest");
     for (const shard of shards) {
       await execFileAsync("bash", [path.join(REPO_ROOT, "scripts/ci/lint-shard-paths.sh"), shard]);

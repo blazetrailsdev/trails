@@ -1,6 +1,7 @@
 {
   "name": "@blazetrails/platform-agent",
   "version": "0.1.0-alpha0.8",
+  "private": true,
   "description": "Platform detection from user-agent strings for Trails, mirroring the platform_agent gem",
   "license": "MIT",
   "repository": {
@@ -49,8 +50,5 @@
       "ref": "v1.0.1",
       "sha": "fc4b05267986bb49ae05b109a7a2a82c74fade73"
     }
-  ],
-  "publishConfig": {
-    "access": "public"
-  }
+  ]
 }

@@ -9,45 +9,151 @@ on:
       - ".github/workflows/release.yml"
       - "scripts/release/**"
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  publish:
-    name: Publish
+  pack:
+    name: Build and pack
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm vitest run scripts/package-publish-shape.test.ts
+      - name: Pack every public package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tarballs"
+          pnpm -r ls --depth -1 --json | jq -r '.[] | select(.private != true) | .path' |
+            while read -r dir; do
+              pnpm --dir "$dir" pack --pack-destination "$RUNNER_TEMP/tarballs"
+            done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          retention-days: 7
+
+  dry-run:
+    name: Publish (dry run)
+    needs: pack
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      - name: Order the tarballs, dependencies first
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          declare -A file
+          edges=""
+          for f in *.tgz; do
+            manifest="$(tar -xzOf "$f" package/package.json)"
+            test "$(jq -r .private <<<"$manifest")" != true
+            name="$(jq -r .name <<<"$manifest")"
+            file[$name]=$f
+            edges+="$name $name"$'\n'
+            edges+="$(jq -r --arg n "$name" '[.dependencies, .optionalDependencies] | map(select(. != null) | keys[]) | .[] | "\(.) \($n)"' <<<"$manifest")"$'\n'
+          done
+          for name in $(tsort <<<"$edges" 2>/dev/null || true); do
+            [ -z "${file[$name]:-}" ] || echo "${file[$name]}"
+          done > "$RUNNER_TEMP/order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/order.txt")" -eq "${#file[@]}"
+      - working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          npm --version
+          while read -r f; do
+            npm publish "$f" --dry-run --ignore-scripts --access public --tag alpha
+          done < "$RUNNER_TEMP/order.txt"
+
+  publish:
+    name: Publish
+    needs: pack
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      - name: Order the tarballs, dependencies first
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          declare -A file
+          edges=""
+          for f in *.tgz; do
+            manifest="$(tar -xzOf "$f" package/package.json)"
+            test "$(jq -r .private <<<"$manifest")" != true
+            name="$(jq -r .name <<<"$manifest")"
+            file[$name]=$f
+            edges+="$name $name"$'\n'
+            edges+="$(jq -r --arg n "$name" '[.dependencies, .optionalDependencies] | map(select(. != null) | keys[]) | .[] | "\(.) \($n)"' <<<"$manifest")"$'\n'
+          done
+          for name in $(tsort <<<"$edges" 2>/dev/null || true); do
+            [ -z "${file[$name]:-}" ] || echo "${file[$name]}"
+          done > "$RUNNER_TEMP/order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/order.txt")" -eq "${#file[@]}"
       - name: Tag matches the lockstep version
-        if: github.event_name != 'pull_request'
+        working-directory: ${{ runner.temp }}/tarballs
         run: |
+          set -euo pipefail
           test "$GITHUB_REF_TYPE" = tag
-          version="$(node -p 'require("./packages/trails/package.json").version')"
-          test "v$version" = "$GITHUB_REF_NAME"
-      - name: Publish (dry run)
-        if: github.event_name == 'pull_request'
-        run: pnpm -r publish --dry-run --no-git-checks --tag alpha
+          for f in *.tgz; do
+            test "v$(tar -xzOf "$f" package/package.json | jq -r .version)" = "$GITHUB_REF_NAME"
+          done
       - name: Publish
-        if: github.event_name != 'pull_request'
+        working-directory: ${{ runner.temp }}/tarballs
         run: |
+          set -euo pipefail
+          npm --version
           case "$GITHUB_REF_NAME" in *-alpha*) tag=alpha ;; *) tag=latest ;; esac
-          pnpm -r publish --no-git-checks --provenance --tag "$tag"
+          while read -r f; do
+            manifest="$(tar -xzOf "$f" package/package.json)"
+            spec="$(jq -r '"\(.name)@\(.version)"' <<<"$manifest")"
+            if [ "$(npm view "$spec" version 2>/dev/null)" = "${spec##*@}" ]; then
+              echo "$spec is already published"
+              continue
+            fi
+            npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag"
+          done < "$RUNNER_TEMP/order.txt"
 
   registry:
     name: Registry check
     needs: publish
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: scripts/release/registry-check.sh "${GITHUB_REF_NAME#v}"

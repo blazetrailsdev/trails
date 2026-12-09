@@ -18,15 +18,17 @@ version, by `.github/workflows/release.yml`.
    commit by hand and push the tag (`git tag v<version> <sha> && git push
 origin v<version>`); a hand-pushed tag still publishes.
 
-The workflow builds, runs `scripts/package-publish-shape.test.ts`, checks that
-the tag matches `packages/trails/package.json`, and runs
-`pnpm -r publish --provenance`. A version containing `-alpha` is published
+The workflow's Build and pack job builds, runs
+`scripts/package-publish-shape.test.ts` and packs every public package with
+`pnpm pack`. The Publish job runs none of the repository's code: it downloads
+those tarballs, checks that each one's version matches the tag, and runs
+`npm publish --provenance --ignore-scripts` on each. A version containing `-alpha` is published
 under the `alpha` dist-tag; anything else goes to `latest`.
 
 ## Authentication: npm trusted publishing
 
-The Publish job holds no npm credential. It has `id-token: write`, and pnpm
-exchanges the job's GitHub OIDC token for a short-lived npm token, which npm
+The Publish job holds no npm credential. It runs in the `release` environment
+with `id-token: write`, and npm exchanges the job's GitHub OIDC token for a short-lived npm token, which npm
 grants only to a package with a Trusted Publisher for repository
 `blazetrailsdev/trails`, workflow `release.yml`.
 
@@ -67,8 +69,8 @@ Publisher configuration that has not completed a publish in that window, and
 it must then be deleted and added again.
 
 The new package is published at the last released version, not the coming
-one, because the workflow's `pnpm -r publish` skips a version the registry
-already has. The next tag then publishes its second version through OIDC,
+one, because the workflow's Publish job skips a version the registry already
+has. The next tag then publishes its second version through OIDC,
 which is what validates its Trusted Publisher. That first version's
 `@blazetrails` dependencies resolve to the last release, which may predate
 what the new code needs; it exists only to hold the Trusted Publisher. npm
