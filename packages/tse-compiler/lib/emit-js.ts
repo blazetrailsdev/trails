@@ -87,6 +87,11 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
+const FOR_EACH_BLOCK_RE = /^(\s*)(\S.*)\.forEach\(\s*(?:\(\s*([\w$]+)\s*\)|([\w$]+))\s*=>\s*\{$/;
+
+const AWAITABLE_CALL_RE =
+  /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function)\b)[\w$.]+\(/;
+
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
 const REGEX_PRECEDING_KEYWORD_RE =
@@ -264,13 +269,39 @@ export function* emitSteps(
   const innerAwaits: boolean[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const trackFunctions = (node: TseNode): void => {
-    if (node.kind !== "code" || async !== true) return;
+  const forOfDepths: number[] = [];
+  const trackFunctions = (node: TseNode, awaits: boolean): TseNode => {
+    if (node.kind !== "code" || async !== true) return node;
+    const closesForOf =
+      forOfDepths.length > 0 &&
+      braceDepth === forOfDepths[forOfDepths.length - 1] &&
+      BLOCK_CLOSE_RE.test(node.value);
     braceDepth += netBraceDepth(node.value);
     while (functionDepths.length > 0 && braceDepth < functionDepths[functionDepths.length - 1]) {
       functionDepths.pop();
     }
-    if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) functionDepths.push(braceDepth);
+    if (closesForOf) {
+      forOfDepths.pop();
+      return { ...node, value: node.value.replace(/\}\s*\)\s*;?/, "}") };
+    }
+    const value = node.value.trimEnd();
+    if (!FUNCTION_BLOCK_RE.test(value)) return node;
+    if (awaits) {
+      const forEach = FOR_EACH_BLOCK_RE.exec(value);
+      if (forEach !== null) {
+        forOfDepths.push(braceDepth);
+        return {
+          ...node,
+          value: `${forEach[1]}for (const ${forEach[3] ?? forEach[4]} of ${forEach[2]}) {`,
+        };
+      }
+      if (AWAITABLE_CALL_RE.test(value) && ARROW_BLOCK_RE.test(value)) {
+        const leading = /^\s*/.exec(node.value)![0];
+        return { ...node, value: `${leading}await ${asyncArrow(value.slice(leading.length))}` };
+      }
+    }
+    functionDepths.push(braceDepth);
+    return node;
   };
   for (const node of nodes) {
     const insideBlock = innerDepths.length > 0;
@@ -299,12 +330,10 @@ export function* emitSteps(
         yield { node, bufRef, awaits: false, suffix };
       } else {
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
-        trackFunctions(node);
-        yield { node, bufRef: bufvar, awaits };
+        yield { node: trackFunctions(node, awaits), bufRef: bufvar, awaits };
       }
     } else {
-      trackFunctions(node);
-      yield { node, bufRef, awaits };
+      yield { node: trackFunctions(node, awaits), bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {

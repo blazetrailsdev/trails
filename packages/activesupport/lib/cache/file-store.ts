@@ -167,7 +167,11 @@ export class FileStore extends Store implements CacheStore {
   ): Promise<boolean> {
     if (options.unlessExist && (await File.isExistAsync(key))) return false;
     await this.ensureCachePath(File.dirname(key));
-    atomicWrite(key, this.cachePath, (f) => f.write(Buffer.from(payload, "latin1")));
+    await atomicWrite(
+      key,
+      this.cachePath,
+      async (f) => await f.writeAsync(Buffer.from(payload, "latin1")),
+    );
     return true;
   }
 
@@ -190,12 +194,12 @@ export class FileStore extends Store implements CacheStore {
     if (await File.isExistAsync(fileName)) {
       return await File.openAsync(fileName, "r+", async (f) => {
         try {
-          while (f.flock(File.LOCK_EX | File.LOCK_NB) === false) {
+          while ((await f.flockAsync(File.LOCK_EX | File.LOCK_NB)) === false) {
             await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
           }
           return await block();
         } finally {
-          f.flock(File.LOCK_UN);
+          await f.flockAsync(File.LOCK_UN);
         }
       });
     } else {

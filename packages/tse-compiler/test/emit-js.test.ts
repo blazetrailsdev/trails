@@ -42,7 +42,7 @@ describe("compileJs", () => {
 
   it("awaits top-level expression sites of an async render, but not inside a function", () => {
     const { code } = compileJs(
-      "<% if (x) { %><%= yield %><% } %><% items.forEach((i) => { %><%= i %><% }) %><%== y %>",
+      "<% if (x) { %><%= yield %><% } %><% const each = (i) => { %><%= i %><% } %><%== y %>",
       { async: true },
     );
     expect(code).toContain("export default async function render(context, locals) {");
@@ -54,7 +54,7 @@ describe("compileJs", () => {
   it("awaits a block-expr call whose opener leaves parens unbalanced, inside an if but not inside a function", () => {
     const { code } = compileJs(
       "<% if (x) { %><%= cache((a), { b: (1) }, () => { %>bar<% }) %><% } %>" +
-        "<% items.forEach((i) => { %><%= cache(i, () => { %>baz<% }) %><% }) %>",
+        "<% const each = (i) => { %><%= cache(i, () => { %>baz<% }) %><% } %>",
       { async: true },
     );
     expect(code).toContain("_ob.append(await ( cache((a), { b: (1) }, _tseBlock(async () => {");
@@ -69,13 +69,34 @@ describe("compileJs", () => {
   it("runs an awaited block-expr body as an async callback that awaits its own expressions", () => {
     const { code } = compileJs(
       '<%= formWith({}, (f) => { %><%= render("p") %><% if (x) { %><%= yield %><% } %>' +
-        "<% items.forEach((i) => { %><%= i %><% }) %><% }) %>",
+        "<% const each = (i) => { %><%= i %><% } %><% }) %>",
       { async: true },
     );
     expect(code).toContain("_ob.append(await ( formWith({}, _tseBlock(async (f) => {");
     expect(code).toContain('context.outputBuffer.append(await ( render("p") ));');
     expect(code).toContain("context.outputBuffer.append(await ( (await yield) ));");
     expect(code).toContain("context.outputBuffer.append( i );");
+  });
+
+  it("iterates a code-tag forEach block as for...of so each body is awaited in order", () => {
+    const { code } = compileJs("<% items.forEach((i) => { %><%= render(i) %><% }) %>", {
+      async: true,
+    });
+    expect(code).toContain("for (const i of items) {");
+    expect(code).toContain("_ob.append(await ( render(i) ));");
+    expect(code).not.toContain("})");
+  });
+
+  it("awaits a code-tag call whose block body awaits its own expressions", () => {
+    const { code } = compileJs('<% contentFor("x", () => { %><%= render("p") %><% }) %>', {
+      async: true,
+    });
+    expect(code).toContain('await contentFor("x", async () => {');
+    expect(code).toContain('_ob.append(await ( render("p") ));');
+    expect(
+      () =>
+        new Function(`return async function () { ${code.replace(/^export default /, "return ")} }`),
+    ).not.toThrow();
   });
 
   it("makes an awaited block-expr arrow async once, whatever its parameter list", () => {
