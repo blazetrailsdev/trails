@@ -49,6 +49,7 @@ export class ThreadPoolExecutor {
   completedTaskCount = 0;
   private _running = 0;
   private readonly _queue: (() => unknown)[] = [];
+  private readonly _workers = new Set<Thread>();
   private readonly _handoff: (() => unknown)[] = [];
   private readonly _ready: ((task: (() => unknown) | undefined) => void)[] = [];
   private _stopped = false;
@@ -166,6 +167,18 @@ export class ThreadPoolExecutor {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  kill(): true {
+    this._stopped = true;
+    this._queue.length = 0;
+    for (const ready of this._ready.splice(0)) ready(undefined);
+    for (const worker of this._workers) worker.kill();
+    this._workers.clear();
+    this._running = 0;
+    this._setStoppedEvent();
+    return true;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   waitForTermination(timeout: number | null = null): Promise<boolean> {
     if (this._stopped && this._running === 0) return Promise.resolve(true);
     return new Promise((resolve) => {
@@ -191,7 +204,7 @@ export class ThreadPoolExecutor {
   private _shiftTask = (): unknown => this._handoff.shift()!();
 
   private _runWorker(first: () => unknown): void {
-    new Thread(async () => {
+    const worker: Thread = new Thread(async () => {
       const adapter = getAsyncContext();
       const seat = adapter.snapshot?.();
       let task: (() => unknown) | undefined = first;
@@ -201,9 +214,11 @@ export class ThreadPoolExecutor {
         this.completedTaskCount += 1;
         task = this._queue.shift() ?? (await this._nextTask());
       }
+      if (!this._workers.delete(worker)) return;
       this._running -= 1;
       if (this._stopped && this._running === 0) this._setStoppedEvent();
     });
+    this._workers.add(worker);
   }
 
   private _nextTask(): Promise<(() => unknown) | undefined> {

@@ -43,7 +43,10 @@ export const TS_EXTRACT_PACKAGES: readonly string[] = [...PACKAGES, ...TS_ONLY_P
 /** The package → directory mapping where the two differ, read off each `tsRoot`. */
 export const PACKAGE_DIR_OVERRIDES: Record<string, string> = Object.fromEntries(
   parityConfig.packages
-    .map((pkg) => [pkg.name, pkg.tsRoot.split("/")[1]] as const)
+    .map((pkg) => {
+      const segments = pkg.tsRoot.split("/");
+      return [pkg.name, segments[2] === "packages" ? segments[3] : segments[1]] as const;
+    })
     .filter(([name, dir]) => name !== dir),
 );
 
@@ -163,10 +166,36 @@ export function apiComparePackageRoots(): PackageRoots[] {
     return {
       dir,
       srcDir: packageSrcDir(pkg),
-      distDir: path.join(ROOT_DIR, "packages", dir, "dist"),
-      configPath: path.join(ROOT_DIR, "packages", dir, "tsconfig.json"),
+      distDir: path.join(packageDirPath(dir), "dist"),
+      configPath: path.join(packageDirPath(dir), "tsconfig.json"),
     };
   });
+}
+
+/**
+ * A Rails application ported as an example app: its TS tree sits under
+ * `examples/<app>`, mirroring the vendored app's `app/` directory.
+ */
+export const APP_PACKAGE_ROOTS: Record<string, string> = {
+  campfire: "examples/campfire",
+};
+
+/** A gem an example app ships beside it, under `examples/<app>/packages/<dir>`. */
+export const APP_GEM_ROOTS: Record<string, string> = {
+  "platform-agent": "examples/campfire/packages/platform-agent",
+  surfguard: "examples/campfire/packages/surfguard",
+};
+
+/** The absolute directory of the package checked out as `dir`. */
+export function packageDirPath(dir: string): string {
+  const gem = APP_GEM_ROOTS[dir];
+  return gem ? path.join(ROOT_DIR, gem) : path.join(ROOT_DIR, "packages", dir);
+}
+
+export function packageRootDir(pkg: string): string {
+  const app = APP_PACKAGE_ROOTS[pkg];
+  if (app) return path.join(ROOT_DIR, app);
+  return packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg);
 }
 
 export function packageSrcDir(pkg: string): string {
