@@ -1,0 +1,95 @@
+name: Docs archive
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docs-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Build and store versioned docs
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Download parity summary for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          out=packages/parity/lib/output
+          mkdir -p "$out"
+          echo "$GITHUB_SHA" > "$out/build.sha"
+          fetch() {
+            rm -rf "$RUNNER_TEMP/parity"
+            gh run download "$1" --repo "$GITHUB_REPOSITORY" \
+                --name "parity-outputs-$2" --dir "$RUNNER_TEMP/parity" 2>/dev/null &&
+              cp "$RUNNER_TEMP/parity/$out/package-summary.json" "$out/" &&
+              echo "$2" > "$out/package-summary.sha" &&
+              echo "parity summary from run $1 at $2"
+          }
+          for _ in $(seq 1 60); do
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --event push --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+            sleep 60
+          done
+          if [ -n "${id:-}" ] && fetch "$id" "$GITHUB_SHA"; then exit 0; fi
+          created=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GITHUB_SHA")
+          while read -r rid sha; do
+            fetch "$rid" "$sha" && exit 0
+          done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+            --event push --status completed --limit 100 --json databaseId,headSha,createdAt \
+            --jq ".[] | select(.createdAt <= \"$created\") | \"\\(.databaseId) \\(.headSha)\"")
+          echo "::warning::no parity summary for $GITHUB_SHA or earlier; building without figures"
+          true
+      - run: pnpm --filter @blazetrails/website exec svelte-kit sync
+      - name: Build guides and docs (VitePress, API links point at latest)
+        env:
+          DOCS_VERSION: ${{ github.ref_name }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: pnpm --filter @blazetrails/website exec vitepress build docs
+      - name: Store on the docs-archive branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          src="$PWD/packages/website/build/docs/$TAG"
+          test -f "$src/index.html"
+          dest="$RUNNER_TEMP/archive"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          status=0
+          git ls-remote --exit-code --heads "$url" docs-archive >/dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git clone --depth 1 --branch docs-archive "$url" "$dest"
+          elif [ "$status" -eq 2 ]; then
+            git init -b docs-archive "$dest"
+            git -C "$dest" remote add origin "$url"
+          else
+            exit "$status"
+          fi
+          rm -rf "${dest:?}/$TAG"
+          cp -R "$src" "$dest/$TAG"
+          cd "$dest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "docs: archive $TAG" || { echo "no change"; exit 0; }
+          git push origin docs-archive
+      - name: Redeploy Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

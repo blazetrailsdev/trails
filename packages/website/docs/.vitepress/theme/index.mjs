@@ -4,6 +4,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/jetbrains-mono";
 import GuideFooter from "./GuideFooter.vue";
+import VersionSwitcher from "./VersionSwitcher.vue";
 import "./custom.css";
 
 export default {
@@ -17,6 +18,8 @@ export default {
         ]),
         h("span", { class: "visually-hidden" }, "BlazeTrails"),
       ],
+      "nav-bar-content-after": () => h(VersionSwitcher),
+      "layout-top": () => h(VersionSwitcher, { banner: true }),
       "doc-after": () => h(GuideFooter),
     });
   },

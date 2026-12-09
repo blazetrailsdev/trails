@@ -68,6 +68,31 @@ jobs:
         run: pnpm --filter @blazetrails/website exec vite build
       - name: Build docs (typedoc + VitePress)
         run: pnpm --filter @blazetrails/website run docs:build
+      - name: Add archived docs versions
+        env:
+          KEEP: 10
+        run: |
+          set -euo pipefail
+          out=packages/website/build/docs
+          url="https://github.com/${GITHUB_REPOSITORY}.git"
+          versions="[]"
+          status=0
+          git ls-remote --exit-code --heads "$url" docs-archive >/dev/null || status=$?
+          if [ "$status" -eq 0 ]; then
+            git clone --depth 1 --branch docs-archive "$url" "$RUNNER_TEMP/archive"
+            kept=$(find "$RUNNER_TEMP/archive" -mindepth 1 -maxdepth 1 -type d -name 'v*' -printf '%f\n' |
+              sed 's/-/~/' | sort -rV | sed 's/~/-/' | head -n "$KEEP")
+            for tag in $kept; do
+              cp -R "$RUNNER_TEMP/archive/$tag" "$out/$tag"
+            done
+            versions=$(printf '%s\n' $kept | jq -R 'select(length > 0)' | jq -sc .)
+          elif [ "$status" -ne 2 ]; then
+            echo "::error::git ls-remote failed with status $status"
+            exit "$status"
+          fi
+          echo "$versions" > "$out/versions.json"
+          echo "archived versions: $versions"
+          du -sh packages/website/build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: packages/website/build

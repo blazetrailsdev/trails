@@ -10,6 +10,8 @@ on:
       - "scripts/quickstart/**"
       - ".github/workflows/website-preview.yml"
       - ".github/website-preview/**"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/docs-archive.yml"
 
 permissions: {}
 
@@ -82,6 +84,14 @@ jobs:
       - name: Build docs (typedoc + VitePress)
         if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website run docs:build
+      - name: Build a sample archived docs version
+        if: env.HAS_TOKEN == 'true'
+        env:
+          DOCS_VERSION: v0.0.0-preview
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          pnpm --filter @blazetrails/website exec vitepress build docs
+          echo '["v0.0.0-preview"]' > packages/website/build/docs/versions.json
       - name: Serve .html paths without Cloudflare's extensionless redirect
         if: env.HAS_TOKEN == 'true'
         run: cp .github/website-preview/_worker.js packages/website/build/_worker.js

@@ -5,6 +5,11 @@ import { publishedPackages } from "../../src/lib/parity.js";
 const siteBase = process.env.SITE_BASE ?? "";
 const siteRoot = process.env.SITE_ROOT || `https://blazetrails.dev${siteBase}/`;
 const packages = await publishedPackages();
+const docsVersion = process.env.DOCS_VERSION ?? "";
+const versionSegment = docsVersion ? `${docsVersion}/` : "";
+const latestApi = `${siteRoot}docs/api/`;
+const apiLink = (link: string) =>
+  docsVersion && link.startsWith("/api/") ? `${latestApi}${link.slice(5)}` : link;
 
 const railsGuideSections = [
   "Start Here",
@@ -21,8 +26,9 @@ const railsGuideSections = [
 export default defineConfig({
   title: "BlazeTrails",
   description: "Trails API for TypeScript",
-  base: `${siteBase}/docs/`,
-  outDir: "../build/docs",
+  base: `${siteBase}/docs/${versionSegment}`,
+  outDir: `../build/docs/${versionSegment}`,
+  srcExclude: docsVersion ? ["api/**"] : [],
   cleanUrls: true,
   metaChunk: true,
   head: [
@@ -30,7 +36,29 @@ export default defineConfig({
     ["link", { rel: "apple-touch-icon", href: `${siteBase}/apple-touch-icon.png` }],
   ],
   appearance: "force-auto",
-  markdown: { theme: "github-dark" },
+  vite: {
+    define: {
+      __DOCS_VERSION__: JSON.stringify(docsVersion),
+      __DOCS_ROOT__: JSON.stringify(`${siteBase}/docs/`),
+    },
+  },
+  markdown: {
+    theme: "github-dark",
+    config(md) {
+      md.core.ruler.push("archived-api-links", (state) => {
+        for (const token of state.tokens) {
+          for (const child of token.children ?? []) {
+            const href = child.attrGet("href");
+            if (href) child.attrSet("href", apiLink(href));
+          }
+        }
+      });
+    },
+  },
+  transformPageData(pageData) {
+    const actions = pageData.frontmatter.hero?.actions as { link: string }[] | undefined;
+    for (const action of actions ?? []) action.link = apiLink(action.link);
+  },
 
   themeConfig: {
     siteTitle: false,
@@ -40,7 +68,9 @@ export default defineConfig({
       { text: "Packages", link: "/packages/" },
       { text: "Examples", link: "/examples" },
       { text: "Website", link: siteRoot, target: "_self" },
-      { text: "API Reference", link: "/api/README" },
+      docsVersion
+        ? { text: "API Reference", link: `${latestApi}README`, target: "_self" }
+        : { text: "API Reference", link: "/api/README" },
     ],
 
     sidebar: {
@@ -186,7 +216,7 @@ export default defineConfig({
           ],
         },
       ],
-      "/api/": apiSidebar(),
+      ...(docsVersion ? {} : { "/api/": apiSidebar() }),
     },
 
     socialLinks: [{ icon: "github", link: "https://github.com/blazetrailsdev/trails" }],
