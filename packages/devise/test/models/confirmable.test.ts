@@ -1,3 +1,4 @@
+import { ActionMailer } from "@blazetrails/actionmailer";
 import { describe, expect, it, vi } from "vitest";
 import { TimeZone, days, years, zone } from "@blazetrails/activesupport";
 import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
@@ -496,6 +497,7 @@ describe("ReconfirmableTest", () => {
     await assertEmailSent("new_test@example.com", async () => {
       expect(await admin.update({ email: "new_test@example.com" })).toBeTruthy();
     });
+    expect(ActionMailer.Base.deliveries.at(-1)!.body().encoded()).toMatch("new_test@example.com");
   });
 
   // BLOCKED: devise-mailer
@@ -504,6 +506,7 @@ describe("ReconfirmableTest", () => {
     await assertEmailSent("new_test@example.com", async () => {
       expect(await admin.update({ email: "new_test@example.com" })).toBeTruthy();
     });
+    expect(ActionMailer.Base.deliveries.at(-1)!.body().encoded()).toMatch("new_test@example.com");
   });
 
   it("should not send confirmation by email after changing password", async () => {

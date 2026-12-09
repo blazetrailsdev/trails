@@ -85,7 +85,7 @@ export class Validatable {
 
   /** @internal */
   isPasswordRequired(this: ValidatableRecord): boolean {
-    return !this.isPersisted() || this.password !== null || this.passwordConfirmation !== null;
+    return !this.isPersisted() || this.password != null || this.passwordConfirmation != null;
   }
 
   /** @internal */

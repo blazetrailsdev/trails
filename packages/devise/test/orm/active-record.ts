@@ -1,8 +1,10 @@
-import { beforeAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach } from "vitest";
 import { Base, Schema } from "@blazetrails/activerecord";
-import { I18n } from "@blazetrails/activesupport";
+import { hours, I18n } from "@blazetrails/activesupport";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import type { Time } from "@blazetrails/date";
+import { ensureCanonicalTables } from "../../../activerecord/test/support/canonical-table-rebuild.js";
+import { ambientConnection } from "../../../activerecord/test/support/rocket-tables.js";
 import { fixtures } from "../../../activerecord/test/support/use-fixtures.js";
 import type {
   Authenticatable,
@@ -69,11 +71,14 @@ export interface DeviseModel
 export function useDeviseSchema(): void {
   fixtures({});
 
+  let includeRootInJson: typeof Base.includeRootInJson;
+
   beforeEach(() => {
     setupMailer();
   });
 
   beforeAll(async () => {
+    includeRootInJson = Base.includeRootInJson;
     Base.includeRootInJson = true;
     I18n.backend().storeTranslations("en", en);
     Devise.secretKey =
@@ -82,47 +87,73 @@ export function useDeviseSchema(): void {
     Devise.tokenGenerator ??= new TokenGenerator(
       new CachingKeyGenerator(new KeyGenerator(Devise.secretKey)),
     );
+    Devise.caseInsensitiveKeys = ["email"];
+    Devise.stripWhitespaceKeys = ["email"];
+    Devise.httpAuthenticatable = true;
     Devise.stretches = 1;
+    Devise.resetPasswordWithin = hours(2);
+    Devise.pepper =
+      "d142367154e5beacca404b1a6a4f8bc52c6fdcfa3ccc3cf8eb49f3458a688ee6" +
+      "ac3b9fae488432a3bfca863b8a90008368a9f3a3dfbe5a962e64b6ab8f3a3a1a";
 
-    await Schema.get(8.0).define({ version: 2010_04_01_102949 }, async (schema) => {
-      await schema.createTable("admins", { force: true }, (t) => {
-        t.string("email");
-        t.string("encrypted_password");
-        t.string("reset_password_token");
-        t.datetime("reset_password_sent_at");
-        t.datetime("remember_created_at");
-        t.string("confirmation_token");
-        t.datetime("confirmed_at");
-        t.datetime("confirmation_sent_at");
-        t.string("unconfirmed_email");
-        t.datetime("locked_at");
-        t.boolean("active", { default: false });
-        t.datetime("created_at");
-        t.datetime("updated_at");
-      });
-
+    await Schema.get(8.0).define({}, async (schema) => {
       await schema.createTable("users", { force: true }, (t) => {
         t.string("username");
         t.string("facebook_token");
-        t.string("email", { default: "", null: false });
-        t.string("encrypted_password", { default: "", null: false });
+
+        t.string("email", { null: false, default: "" });
+        t.string("encrypted_password", { null: false, default: "" });
+
         t.string("reset_password_token");
         t.datetime("reset_password_sent_at");
+
         t.datetime("remember_created_at");
+
         t.integer("sign_in_count", { default: 0 });
         t.datetime("current_sign_in_at");
         t.datetime("last_sign_in_at");
         t.string("current_sign_in_ip");
         t.string("last_sign_in_ip");
+
         t.string("confirmation_token");
         t.datetime("confirmed_at");
         t.datetime("confirmation_sent_at");
+
         t.integer("failed_attempts", { default: 0 });
         t.string("unlock_token");
         t.datetime("locked_at");
-        t.datetime("created_at");
-        t.datetime("updated_at");
+
+        t.timestamps({ null: false });
+      });
+
+      await schema.createTable("admins", { force: true }, (t) => {
+        t.string("email", { null: true });
+        t.string("encrypted_password", { null: true });
+
+        t.string("reset_password_token");
+        t.datetime("reset_password_sent_at");
+
+        t.datetime("remember_created_at");
+
+        t.string("confirmation_token");
+        t.datetime("confirmed_at");
+        t.datetime("confirmation_sent_at");
+        t.string("unconfirmed_email");
+
+        t.datetime("locked_at");
+
+        t.boolean("active", { default: false });
+
+        t.timestamps({ null: false });
       });
     });
+  });
+
+  afterAll(async () => {
+    Base.includeRootInJson = includeRootInJson;
+    const connection = await ambientConnection();
+    await connection.dropTable("users");
+    await connection.dropTable("admins");
+    await ensureCanonicalTables(connection, ["users"]);
   });
 }

@@ -5,11 +5,12 @@ import {
   extend,
   isBlank,
   isPresent,
+  withIndifferentAccess,
   type Duration,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
@@ -138,8 +139,12 @@ export const ClassMethods = {
     const unconfirmedRequiredAttributes = this.confirmationKeys.map((k) =>
       k === "email" ? "unconfirmed_email" : k,
     );
-    const unconfirmedAttributes = { ...(attributes as Attributes) };
-    unconfirmedAttributes.unconfirmed_email = hashDelete(unconfirmedAttributes, "email");
+    const unconfirmedAttributes = withIndifferentAccess(attributes as Attributes);
+    hashAset(
+      unconfirmedAttributes,
+      "unconfirmed_email",
+      hashDelete(unconfirmedAttributes, "email"),
+    );
     return this.findOrInitializeWithErrors(
       unconfirmedRequiredAttributes,
       unconfirmedAttributes,

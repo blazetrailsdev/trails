@@ -3,7 +3,7 @@ import { Concern, extend, presence, type Duration } from "@blazetrails/activesup
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
-import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -39,7 +39,11 @@ interface RememberableClass {
 
 export const ClassMethods = {
   serializeIntoCookie(record: RememberableRecord): unknown[] {
-    return [record.toKey(), record.rememberableValue(), String(Time.now().utc().toF())];
+    return [
+      record.toKey(),
+      record.rememberableValue(),
+      rbObjAsString(new Number(Time.now().utc().toF())),
+    ];
   },
 
   async serializeFromCookie(
@@ -154,7 +158,7 @@ export class Rememberable {
 
   /** @internal */
   timeFromJson(value: string): Time | null {
-    if (/^\d+\.\d+$(?![\s\S])/.test(value)) {
+    if (/^\d+\.\d+\n?$(?![\s\S])/.test(value)) {
       return Time.at(parseFloat(value));
     } else {
       try {

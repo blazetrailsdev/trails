@@ -7,12 +7,12 @@ interface Host {
 }
 
 export const SharedUserWithoutEmail = {
-  isEmailChanged(): never {
+  emailChanged(): never {
     throw new NoMethodError();
   },
 
   isRespondTo(methodName: string, includeAll = false): unknown {
-    if (methodName === "isEmailChanged") return false;
+    if (methodName === "emailChanged") return false;
     return rbCallSuper(this, SharedUserWithoutEmail.isRespondTo, methodName, includeAll);
   },
 };

@@ -1429,6 +1429,9 @@ importers:
         specifier: workspace:*
         version: link:../warden
     devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers

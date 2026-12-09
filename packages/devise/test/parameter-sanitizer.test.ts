@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Parameters } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { Devise, ParameterSanitizer } from "../lib/index.js";
-
-const User = { authenticationKeys: Devise.authenticationKeys };
+import { ParameterSanitizer } from "../lib/index.js";
+import { User } from "./trails-app/app/active-record/user.js";
 
 describe("ParameterSanitizerTest", () => {
   function sanitizer(params: Record<string, unknown>): ParameterSanitizer {

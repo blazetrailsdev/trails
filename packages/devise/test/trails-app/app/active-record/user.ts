@@ -15,6 +15,7 @@ export interface User extends DeviseModel {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class User extends Base {
+  declare static authenticationKeys: string[];
   declare static reconfirmable: boolean;
   declare static toAdapter: () => { findFirst(options: object): Promise<unknown> };
   declare static confirmByToken: (confirmationToken: string | null) => Promise<User>;

@@ -1,11 +1,11 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 
-type Params = Record<string, unknown>;
+type Params = Record<string, unknown> | Map<string, unknown>;
 
 type Overridden =
   | "isValidForAuthentication"
@@ -120,14 +120,16 @@ export class DatabaseAuthenticatable {
   async updateWithPassword(this: DatabaseAuthenticatableRecord, params: Params): Promise<unknown> {
     const currentPassword = hashDelete(params, "currentPassword") as string | null;
 
-    if (isBlank(params.password)) {
-      delete params.password;
-      if (isBlank(params.passwordConfirmation)) delete params.passwordConfirmation;
+    if (isBlank(hashAref(params, "password"))) {
+      hashDelete(params, "password");
+      if (isBlank(hashAref(params, "passwordConfirmation"))) {
+        hashDelete(params, "passwordConfirmation");
+      }
     }
 
     let result;
     if (this.isValidPassword(currentPassword)) {
-      result = await this.update(params);
+      result = await this.update(params as Record<string, unknown>);
     } else {
       this.assignAttributes(params);
       await this.isValid();
@@ -143,10 +145,10 @@ export class DatabaseAuthenticatable {
     this: DatabaseAuthenticatableRecord,
     params: Params,
   ): Promise<unknown> {
-    delete params.password;
-    delete params.passwordConfirmation;
+    hashDelete(params, "password");
+    hashDelete(params, "passwordConfirmation");
 
-    const result = await this.update(params);
+    const result = await this.update(params as Record<string, unknown>);
     this.cleanUpPasswords();
     return result;
   }

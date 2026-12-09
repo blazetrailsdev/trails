@@ -275,9 +275,9 @@ export class Authenticatable {
     method: "downcase" | "strip",
   ): void {
     const record = this as unknown as Record<string, unknown>;
-    const value = this.readAttribute(attr);
+    const value = this.get(attr);
     if (value != null && value !== false) {
-      this.writeAttribute(attr, tryCall(this.readAttribute(attr) as object, method));
+      this.set(attr, tryCall(this.get(attr) as object, method));
     } else if (rbObjRespondTo(this, attr) && rbObjRespondTo(this, `${attr}=`)) {
       const newValue = tryCall(record[attr] as object, method);
       record[attr] = newValue;

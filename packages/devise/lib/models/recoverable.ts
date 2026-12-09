@@ -2,6 +2,7 @@ import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isPresent, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -77,9 +78,9 @@ export const ClassMethods = {
 
   async resetPasswordByToken(
     this: RecoverableClass,
-    attributes: Attributes = {},
+    attributes: Attributes | Map<string, unknown> = {},
   ): Promise<RecoverableRecord> {
-    const originalToken = attributes.reset_password_token ?? null;
+    const originalToken = hashAref(attributes, "reset_password_token");
     const resetPasswordToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "reset_password_token",
@@ -94,8 +95,8 @@ export const ClassMethods = {
     if (recoverable.isPersisted()) {
       if (recoverable.isResetPasswordPeriodValid()) {
         await recoverable.resetPassword(
-          (attributes.password ?? null) as string | null,
-          (attributes.passwordConfirmation ?? null) as string | null,
+          hashAref(attributes, "password") as string | null,
+          hashAref(attributes, "passwordConfirmation") as string | null,
         );
       } else {
         recoverable.errors.add("reset_password_token", ":expired");

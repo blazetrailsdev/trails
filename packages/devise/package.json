@@ -47,6 +47,7 @@
     "@blazetrails/warden": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {

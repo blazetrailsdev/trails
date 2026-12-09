@@ -42,13 +42,13 @@ export class Trackable {
   }
 
   updateTrackedFields(this: TrackableRecord, request: Request): void {
-    const [oldCurrent, newCurrent] = [this.current_sign_in_at, Time.now().utc()];
-    this.last_sign_in_at = oldCurrent ?? newCurrent;
-    this.current_sign_in_at = newCurrent;
+    let [oldCurrent, newCurrent]: [unknown, unknown] = [this.current_sign_in_at, Time.now().utc()];
+    this.last_sign_in_at = (oldCurrent ?? newCurrent) as Time;
+    this.current_sign_in_at = newCurrent as Time;
 
-    const [oldCurrentIp, newCurrentIp] = [this.current_sign_in_ip, this.extractIpFrom(request)];
-    this.last_sign_in_ip = oldCurrentIp ?? newCurrentIp;
-    this.current_sign_in_ip = newCurrentIp;
+    [oldCurrent, newCurrent] = [this.current_sign_in_ip, this.extractIpFrom(request)];
+    this.last_sign_in_ip = (oldCurrent ?? newCurrent) as string | null;
+    this.current_sign_in_ip = newCurrent as string | null;
 
     this.sign_in_count ??= 0;
     this.sign_in_count += 1;

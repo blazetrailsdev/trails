@@ -1,3 +1,4 @@
+import { ActionMailer } from "@blazetrails/actionmailer";
 import { isBlank } from "@blazetrails/activesupport";
 import { describe, expect, it } from "vitest";
 import "@blazetrails/vitest-matchers";
@@ -305,6 +306,7 @@ describe("DatabaseAuthenticatableTest", () => {
       await assertEmailSent(originalEmail, async () => {
         expect(await user.update({ email: "new-email@example.com" })).toBeTruthy();
       });
+      expect(ActionMailer.Base.deliveries.at(-1)!.body().encoded()).toMatch(originalEmail!);
     });
   });
 
@@ -317,6 +319,7 @@ describe("DatabaseAuthenticatableTest", () => {
           await user.update({ password: "newpass", passwordConfirmation: "newpass" }),
         ).toBeTruthy();
       });
+      expect(ActionMailer.Base.deliveries.at(-1)!.body().encoded()).toMatch(user.email!);
     });
   });
 
