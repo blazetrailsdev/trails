@@ -63,7 +63,7 @@ export class Keyset extends Pagy {
 
   static async new<T extends Keyset>(
     this: { prototype: T },
-    set?: unknown,
+    set: unknown,
     options: Options = {},
   ): Promise<T> {
     const self = this as unknown as typeof Keyset;

@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 
 import { Pagy } from "../../pagy.js";
@@ -39,7 +40,7 @@ export class Arguments {
       );
     }
 
-    const block = typeof args.at(-1) === "function" ? args.pop() : null;
+    const block = rbBlockGivenP(args.at(-1)) ? args.pop() : null;
     const last = args.at(-1);
     const kwargs =
       typeof last === "object" && last !== null && Object.getPrototypeOf(last) === Object.prototype
@@ -54,7 +55,7 @@ export const Search = {
   Arguments,
 
   pagySearch(this: unknown, ...arguments_: unknown[]): Arguments {
-    const block = typeof arguments_.at(-1) === "function" ? arguments_.pop() : null;
+    const block = rbBlockGivenP(arguments_.at(-1)) ? arguments_.pop() : null;
     const last = arguments_.at(-1);
     const options =
       typeof last === "object" && last !== null && Object.getPrototypeOf(last) === Object.prototype
