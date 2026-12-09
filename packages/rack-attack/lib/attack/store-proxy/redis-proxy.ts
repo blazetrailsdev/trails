@@ -17,17 +17,22 @@ export class RedisProxy extends BaseProxy {
     BaseProxy[inherited](this);
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  static _Redis?: Pick<typeof import("ioredis"), "Redis" | "ReplyError">;
+
   /** @missingRailsCall new — PERMANENT */
   constructor(...args: [unknown]) {
     super(...args);
   }
 
-  static override async isHandle(store: unknown): Promise<boolean> {
-    const Redis = await import("ioredis").catch((error: { code?: string }) => {
-      if (error.code === "ERR_MODULE_NOT_FOUND") return null;
-      throw error;
-    });
-    return Redis != null && store != null && Object.getPrototypeOf(store) === Redis.Redis.prototype;
+  static override isHandle(store: unknown): boolean {
+    const Redis = RedisProxy._Redis;
+    return (
+      Redis !== undefined && store != null && Object.getPrototypeOf(store) === Redis.Redis.prototype
+    );
   }
 
   async read(key: string): Promise<string | null> {
@@ -80,7 +85,7 @@ export class RedisProxy extends BaseProxy {
     try {
       return await block();
     } catch (error) {
-      const { ReplyError } = await import("ioredis");
+      const { ReplyError } = RedisProxy._Redis!;
       const RedisError = Object.getPrototypeOf(ReplyError) as typeof Error;
       if (
         error instanceof Error &&

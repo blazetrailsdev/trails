@@ -1,5 +1,5 @@
 import { inherited } from "@blazetrails/ruby-compat/include";
-import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClass, TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { BaseProxy } from "../base-proxy.js";
 
@@ -10,11 +10,8 @@ export class RedisCacheStoreProxy extends BaseProxy {
     BaseProxy[inherited](this);
   }
 
-  static override async isHandle(store: unknown): Promise<boolean> {
-    return (
-      rbModName((store as object | null | undefined)?.constructor ?? Object) ===
-      "ActiveSupport::Cache::RedisCacheStore"
-    );
+  static override isHandle(store: unknown): boolean {
+    return rbModName(rbObjClass(store)) === "ActiveSupport::Cache::RedisCacheStore";
   }
 
   async increment(

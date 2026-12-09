@@ -21,7 +21,7 @@ export class RedisStoreProxy extends RedisProxy {
     BaseProxy[inherited](this);
   }
 
-  static override async isHandle(store: unknown): Promise<boolean> {
+  static override isHandle(store: unknown): boolean {
     return (
       constDefined(TopLevel, "Redis::Store") &&
       store instanceof (constGet(TopLevel, "Redis::Store") as abstract new () => unknown)

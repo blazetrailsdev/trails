@@ -8,6 +8,10 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { Attack } from "../lib/index.js";
 
+await Attack.loadPath.dalli();
+await Attack.loadPath.redis();
+await Attack.loadPath.connection_pool();
+
 let session: Session | null = null;
 
 export function app(): ReturnType<Builder["toApp"]> {

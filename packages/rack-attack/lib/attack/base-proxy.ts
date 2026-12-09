@@ -22,7 +22,7 @@ export class BaseProxy extends SimpleDelegator {
     return null;
   }
 
-  static async isHandle(_store: unknown): Promise<boolean> {
+  static isHandle(_store: unknown): boolean | Promise<boolean> {
     throw new NotImplementedError();
   }
 }

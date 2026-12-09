@@ -64,6 +64,19 @@ export class Attack {
     RedisCacheStoreProxy,
   };
 
+  /** @noRailsEquivalent PERMANENT */
+  static readonly loadPath: Record<string, () => Promise<unknown>> = {
+    dalli: async () => {
+      DalliProxy._Dalli = await import("memjs");
+    },
+    redis: async () => {
+      RedisProxy._Redis = await import("ioredis");
+    },
+    connection_pool: async () => {
+      DalliProxy._ConnectionPool = await import("generic-pool");
+    },
+  };
+
   static enabled: boolean = true;
   static notifier: Notifier | null =
     (TopLevel as { ActiveSupport?: { Notifications?: Notifier } }).ActiveSupport?.Notifications ??

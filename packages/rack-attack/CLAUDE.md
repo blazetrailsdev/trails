@@ -16,3 +16,25 @@ the `Redis::Store` arm of
 `vendor/rack-attack/v6.8.0/spec/rack_attack_reset_spec.rb`) are parked as
 `it.skip` / `describe.skip` under a `PERMANENT-SKIP:` line citing this
 section. Ruled by the operator on 2026-12-08 (trails#11282).
+
+## The store clients are loaded by an awaited step (`defined?(::Dalli)`, `defined?(::Redis)`, `defined?(::ConnectionPool)`)
+
+The store proxies ask whether an optional gem is loaded
+(`vendor/rack-attack/v6.8.0/lib/rack/attack/store_proxy/dalli_proxy.rb:10-15`,
+`redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). memjs, ioredis and
+generic-pool are optional peers, and ESM has no synchronous load, so this is
+root CLAUDE.md § "An adapter file is loaded by an awaited step":
+`Rack::Attack.loadPath` holds one entry per gem (`dalli`, `redis`,
+`connection_pool`), each of which imports the peer and seats it on its proxy.
+The trailtie's `rack-attack.require_store_clients` initializer awaits each one
+that is installed, before `config/initializers` run; code outside a booted
+application awaits the entries it needs before it sets a store, as
+`test/spec-helper.ts` does. An unseated peer reads as not defined.
+
+Every `handle?` is then synchronous except `DalliProxy.handle?`, whose pooled
+arm `store.with { |conn| conn.is_a?(::Dalli::Client) }` (`dalli_proxy.rb:15-16`)
+is generic-pool's `use`, which acquires a connection asynchronously. So
+`BaseProxy.lookup`, `Cache#store=` (`setStore`), `Cache.new` and
+`Rack::Attack.cache` are async, and `Cache` is `protected constructor` +
+`static async new` (root § "Every promise has an owner"). Ruled by the operator
+on 2026-12-08 (trails#11282).

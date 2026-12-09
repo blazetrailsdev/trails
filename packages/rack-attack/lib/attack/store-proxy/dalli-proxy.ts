@@ -16,18 +16,24 @@ export class DalliProxy extends BaseProxy {
     BaseProxy[inherited](this);
   }
 
-  static override async isHandle(store: unknown): Promise<boolean> {
-    const Dalli = await import("memjs").catch((error: { code?: string }) => {
-      if (error.code === "ERR_MODULE_NOT_FOUND") return null;
-      throw error;
-    });
-    if (Dalli == null) return false;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  static _Dalli?: typeof import("memjs");
 
-    const ConnectionPool = await import("generic-pool").catch((error: { code?: string }) => {
-      if (error.code === "ERR_MODULE_NOT_FOUND") return null;
-      throw error;
-    });
-    if (ConnectionPool != null && store instanceof ConnectionPool.Pool) {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  static _ConnectionPool?: typeof import("generic-pool");
+
+  static override async isHandle(store: unknown): Promise<boolean> {
+    const Dalli = DalliProxy._Dalli;
+    if (Dalli === undefined) return false;
+
+    const ConnectionPool = DalliProxy._ConnectionPool;
+    if (ConnectionPool !== undefined && store instanceof ConnectionPool.Pool) {
       return await (store as Pool<unknown>).use(async (conn) => conn instanceof Dalli.Client);
     } else {
       return store instanceof Dalli.Client;
