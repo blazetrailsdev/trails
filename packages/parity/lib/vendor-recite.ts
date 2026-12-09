@@ -68,12 +68,6 @@ const INLINED_FROM = new RegExp(
   `(@inlinedFrom[ \\t]+\\S+[ \\t]+)((?:${SOURCE_NAMES})\\/\\S+)`,
   "g",
 );
-/**
- * A `<source>/<version>/…` citation without the `vendor/` prefix, as parity
- * tables write it (`HOSTED_CLASSES`' `rails/v8.1.4.1/railties/…`). Its version
- * segment is required, so a bare `rails/` path that names no version is not a
- * citation.
- */
 const BARE_CITATION = new RegExp(`(?<![\\w/.@-])(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*)\\/`, "g");
 
 /**
