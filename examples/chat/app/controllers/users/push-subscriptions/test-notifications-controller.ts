@@ -10,6 +10,7 @@ export class TestNotificationsController extends ApplicationController {
     this.beforeAction(":setPushSubscription");
   }
 
+  /** @missingRailsArgs notification — PERMANENT */
   async create(): Promise<void> {
     await (
       await this.pushSubscription.notification({
