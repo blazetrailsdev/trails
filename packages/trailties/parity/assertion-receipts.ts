@@ -21,6 +21,16 @@ export const trailties: Record<string, AssertionReceipt[]> = {
           'configuration_test.rb:4996 inspects Symbol keys; a Ruby Symbol is a JS string, so the keys inspect as Strings (CLAUDE.md, "Ruby idioms that do not translate literally")',
       },
     ],
+  "trailties:application/generators_test.rb › GeneratorsTest › generators with after_generate callback":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'generators_test.rb:245 asserts inside a callback the forked `rails` child inherits; trails runs the command in a fresh process, so the callback and its assertion are written into the app config (CLAUDE.md, "Runtime facts Node does not expose")',
+      },
+    ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:prepare does not dump schema when dumping is disabled":
     [
       {

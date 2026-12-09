@@ -85,7 +85,7 @@ export class ScaffoldGenerator extends Base {
   }
 
   async createTestFiles(): Promise<void> {
-    const templateFile = this.options.api ? "api-functional-test.ts" : "functional-test.ts";
+    const templateFile = this.options.api ? "api_functional_test.ts" : "functional_test.ts";
     await this.template(
       templateFile,
       File.join(
@@ -97,7 +97,7 @@ export class ScaffoldGenerator extends Base {
 
     if (!this.options.api && this.options.systemTests) {
       await this.template(
-        "system-test.ts",
+        "system_test.ts",
         File.join(
           "test/system",
           ...this.classPath(),

@@ -34,7 +34,7 @@ describe("SystemTestCaseTest", { timeout: 120_000 }, () => {
 
     await t.app("test");
 
-    expect("testFooUrl" in SystemTestCase.prototype).toBe(false);
+    expect(Object.getOwnPropertyNames(SystemTestCase.prototype)).not.toContain("testFooUrl");
   });
 
   it("system tests use 127.0.0.1 in the url_options be default", async () => {
