@@ -200,6 +200,24 @@ describe("labelNamingShapes", () => {
     expect(core.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
   });
 
+  it("pairs a C extension's methods and Hash keys from EXTENSION_IVARS", () => {
+    const parts = klass("date.ts", [method("_comp", { bodyless: true }), method("_other")]);
+    const date = klass("date.ts", []);
+    (date as { classMethods: MethodInfo[] }).classMethods = [
+      method("_parse", { isStatic: true }),
+      method("_comp", { isStatic: true }),
+    ];
+    const ruby = {
+      packages: { date: { classes: { Date: klass("date.rb", []) }, modules: {} } },
+    } as unknown as ApiManifest;
+    const ts = {
+      packages: { date: { classes: { Date: date }, modules: { DateParts: parts } } },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, ruby);
+    expect(parts.instanceMethods.map((m) => m.shape)).toEqual(["rails-underscore", "invented"]);
+    expect(date.classMethods.map((m) => m.shape)).toEqual(["rails-underscore", "invented"]);
+  });
+
   it("pairs a bodiless option key a paired body reads, and no other declaration", () => {
     const ruby = {
       packages: {
@@ -375,6 +393,36 @@ describe("labelNamingShapes", () => {
         method("_silenceCounter", { internal: true }),
       ),
     ).toBe("ivar");
+  });
+
+  it("pairs a host interface with the ivars append_features sets on the includer", () => {
+    const definition = klass("timezone_index_definition.rb", []);
+    (definition as { classIvars: string[] }).classIvars = ["timezones"];
+    const ruby = { pkg: { classes: {}, modules: { TimezoneIndexDefinition: definition } } };
+    const label = (tsName: string) =>
+      labelOne(ruby, "timezone-index-definition.ts", tsName, method("_timezones"));
+    expect(label("TimezoneIndexDefinitionHost")).toBe("ivar");
+    expect(label("TimezoneIndexDefinition")).toBe("invented");
+  });
+
+  it("does not pair a host interface with the class-level ivars of the class that includes it", () => {
+    const index = klass("timezone_index.rb", []);
+    (index as { includes: string[]; classIvars: string[] }).includes = ["TimezoneIndexDefinition"];
+    (index as { classIvars: string[] }).classIvars = ["instance"];
+    const ruby = {
+      pkg: {
+        classes: { TimezoneIndex: index },
+        modules: { TimezoneIndexDefinition: klass("timezone_index_definition.rb", []) },
+      },
+    };
+    expect(
+      labelOne(
+        ruby,
+        "timezone-index-definition.ts",
+        "TimezoneIndexDefinitionHost",
+        method("_instance"),
+      ),
+    ).toBe("invented");
   });
 
   it("pairs a host interface with a host class that includes it from another gem", () => {

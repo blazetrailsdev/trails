@@ -129,6 +129,8 @@ interface VendoredRubyEntity {
   /** Ruby method name → private on the entity. */
   methods?: Record<string, boolean>;
   ivars?: readonly string[];
+  /** `_`-leading keys of a Hash the entity's methods answer. */
+  hashKeys?: readonly string[];
   /** Where the names are defined, relative to `vendor/ruby/v3.3.11/`. */
   site: string;
 }
@@ -164,12 +166,28 @@ export const VENDORED_RUBY_PAIRINGS: Readonly<Record<string, VendoredRubyEntity>
 };
 
 /**
- * A gem C extension's hidden ivars, keyed `<package>/<src-relative TS file>`:
- * the IDs its `rb_ivar_set` calls name, which `rails-api.json` (assigned Ruby
- * ivars only) does not record. `site` is relative to `vendor/`.
+ * A gem C extension's names, keyed `<package>/<src-relative TS file>`, which
+ * `rails-api.json` (Ruby source only) does not record: the IDs its
+ * `rb_ivar_set` calls name, the methods its `rb_define_*method` calls define,
+ * and the keys its `set_hash` calls write. `site` is relative to `vendor/`.
  */
 export const EXTENSION_IVARS: Readonly<Record<string, VendoredRubyEntity>> = {
   "pg/connection.ts": { ivars: ["iopts_for_reset"], site: "pg/v1.6.2/ext/pg_connection.c:268" },
+  "date/date.ts": {
+    methods: {
+      _strptime: false,
+      _parse: false,
+      _iso8601: false,
+      _rfc3339: false,
+      _xmlschema: false,
+      _rfc2822: false,
+      _rfc822: false,
+      _httpdate: false,
+      _jisx0301: false,
+    },
+    hashKeys: ["_comp", "_bc", "_fail", "_cent", "_merid"],
+    site: "date/v3.4.1/ext/date/date_core.c:9694-9710",
+  },
 };
 
 function vendoredPairing(entity: VendoredRubyEntity): RubyPairing {
@@ -274,7 +292,12 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * of that file, and with their ancestors. A `…Host` interface also pairs with
  * the Ruby classes that include those entities and their ancestors, since the
  * members it types are its host class's. Its ivars come from those entities
- * only, as Ruby sets them per class.
+ * only, as Ruby sets them per class. A host interface (CLAUDE.md, "Module
+ * mixins": the `…Host` type a mixin's `this` carries) also pairs with the
+ * class-level ivars its own file's modules set on their includer
+ * (`base.instance_eval { @timezones = [] }`,
+ * `tzinfo/format1/timezone_index_definition.rb:18-22`), and with no other
+ * entity's.
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
   const everyEntity = new Map<string, ClassInfo>();
@@ -348,8 +371,13 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
                 ...fqns,
                 ...fqns.flatMap((fqn) => hostClasses(entities, includers, fqn, rubyClasses)),
               ];
+      const includerIvars =
+        matching.length === 0 && tsName?.endsWith("Host") === true
+          ? fqns.flatMap((fqn) => entities.get(fqn)?.classIvars ?? [])
+          : [];
       const paired = [...new Set(roots.flatMap((fqn) => ancestors(entities, fqn)))];
-      const methods = new Map<string, boolean>();
+      const extension = file === undefined ? undefined : EXTENSION_IVARS[`${pkg}/${file}`];
+      const methods = new Map<string, boolean>(Object.entries(extension?.methods ?? {}));
       for (const info of paired) addMethods(methods, info);
       const withHosts = [
         ...new Set([
@@ -363,11 +391,12 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         methods,
         ivars: new Set([
           ...withHosts.flatMap((info) => info.ivars ?? []),
-          ...(file !== undefined ? (EXTENSION_IVARS[`${pkg}/${file}`]?.ivars ?? []) : []),
+          ...includerIvars,
+          ...(extension?.ivars ?? []),
         ]),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
         predicates,
-        optionKeys: new Set(paired.flatMap(underscoreSymbols)),
+        optionKeys: new Set([...paired.flatMap(underscoreSymbols), ...(extension?.hashKeys ?? [])]),
       };
     };
     const pairings = new Map<string, RubyPairing>();

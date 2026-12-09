@@ -1766,6 +1766,17 @@ describe("Date#inspect", () => {
     }
   });
 
+  it("names DateTime in the frozen error, and an anonymous subclass as Class#to_s does", () => {
+    const dt = Object.freeze(new RubyDateTime(2001, 2, 3));
+    expect(() => dt.initializeCopy(new RubyDateTime(2002, 1, 1))).toThrow(
+      "can't modify frozen DateTime: #<DateTime: 2001-02-03T00:00:00+00:00 ((2451944j,0s,0n),+0s,2299161j)>",
+    );
+    const anonymous = class extends RubyDate {};
+    expect(new anonymous(2001, 2, 3).inspect()).toMatch(
+      /^#<#<Class:0x[0-9a-f]+>: 2001-02-03 \(\(2451944j,0s,0n\),\+0s,2299161j\)>$/,
+    );
+  });
+
   it("names a subclass the way rb_obj_class(self) does", () => {
     class MyDate extends RubyDate {}
     expect(new MyDate(2001, 2, 3).inspect()).toBe(
