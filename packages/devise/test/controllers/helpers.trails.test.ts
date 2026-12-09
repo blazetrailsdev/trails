@@ -44,7 +44,7 @@ function mockWarden(answers: Record<string, unknown> = {}) {
 
 function build(
   answers: Record<string, unknown> = {},
-  { devise = false, format = "html", members = {} } = {},
+  { devise = false, format = ":html", members = {} } = {},
 ) {
   const { warden, calls } = mockWarden(answers);
   const helperMethods: string[] = [];
@@ -206,13 +206,13 @@ describe("Devise::Controllers::Helpers", () => {
   });
 
   it("reads the request format ref once and tests it against the navigational formats", async () => {
-    expect(build({}, { format: "html" }).controller.isNavigationalFormat()).toBe(true);
-    expect(build({}, { format: "xml" }).controller.isNavigationalFormat()).toBe(false);
-    const { controller } = build({}, { format: "json" });
-    expect(controller.requestFormat()).toBe("json");
-    controller.request.format = () => ({ ref: () => "html" });
-    expect(controller.requestFormat()).toBe("json");
-    await swap(Devise, { navigationalFormats: ["json"] }, () => {
+    expect(build({}, { format: ":html" }).controller.isNavigationalFormat()).toBe(true);
+    expect(build({}, { format: ":xml" }).controller.isNavigationalFormat()).toBe(false);
+    const { controller } = build({}, { format: ":json" });
+    expect(controller.requestFormat()).toBe(":json");
+    controller.request.format = () => ({ ref: () => ":html" });
+    expect(controller.requestFormat()).toBe(":json");
+    await swap(Devise, { navigationalFormats: [":json"] }, () => {
       expect(controller.isNavigationalFormat()).toBe(true);
     });
   });
@@ -222,7 +222,7 @@ describe("Devise::Controllers::Helpers", () => {
     expect(controller.isFlashingFormat()).toBe(false);
     (controller.request as unknown as { flash: unknown }).flash = {};
     expect(controller.isFlashingFormat()).toBe(true);
-    const xml = build({}, { format: "xml" }).controller;
+    const xml = build({}, { format: ":xml" }).controller;
     (xml.request as unknown as { flash: unknown }).flash = {};
     expect(xml.isFlashingFormat()).toBe(false);
   });

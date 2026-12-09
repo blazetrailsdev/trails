@@ -284,7 +284,7 @@ mattrAccessor.call(Devise, "skipSessionStorage");
 Devise.skipSessionStorage = ["httpAuth"];
 
 mattrAccessor.call(Devise, "navigationalFormats");
-Devise.navigationalFormats = ["*/*", "html", "turbo_stream"];
+Devise.navigationalFormats = ["*/*", ":html", ":turbo_stream"];
 
 mattrAccessor.call(Devise, "responder");
 

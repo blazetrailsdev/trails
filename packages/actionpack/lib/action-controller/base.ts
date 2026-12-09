@@ -81,7 +81,6 @@ import type {
 import {
   Layouts,
   type LookupContext,
-  type _prefixes,
   type detailsForLookup,
   type isAnyTemplates,
   type templateExists,
@@ -348,6 +347,8 @@ export interface Base
   csrfTokenStorageStrategy: RequestForgeryProtectionHost["csrfTokenStorageStrategy"];
   resetCsrfToken: typeof resetCsrfToken;
   commitCsrfToken: typeof commitCsrfToken;
+  /** @internal */
+  _prefixes(): string[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -484,8 +485,6 @@ export class Base extends Metal {
     return PROTECTED_IVARS;
   }
 
-  /** @internal */
-  declare _prefixes: typeof _prefixes;
   /** @internal */
   declare _lookupContext?: LookupContext;
   declare readonly lookupContext: LookupContext;
