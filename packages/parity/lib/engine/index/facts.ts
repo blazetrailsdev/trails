@@ -30,7 +30,7 @@ export interface ClassFact extends Row {
   declaration: "class" | "module";
   /** The qualified Ruby path (`ActiveModel::API`), where the source records one. */
   rubyPath: string | null;
-  /** The file a barrel entry re-exports this declaration from; null on the declaration itself. */
+  /** On a barrel entry, the `file:Name` key of the declaration it re-exports; null on the declaration itself. */
   reExportedFrom: string | null;
   superclass: string | null;
   /** The file the superclass is declared in, where the source records it. */

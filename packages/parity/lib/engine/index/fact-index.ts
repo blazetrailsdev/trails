@@ -120,7 +120,13 @@ export class FactIndex {
 
   /** Every package either side has a fact for, sorted. */
   packages(): string[] {
-    return [...new Set(this.facts.map((fact) => fact.package))].sort();
+    return [
+      ...new Set(
+        [...this.byPackage.values()]
+          .flatMap((m) => [...m.keys()])
+          .map((k) => k.slice(k.indexOf(":") + 1)),
+      ),
+    ].sort();
   }
 
   classes(file: FileRef): ClassFact[] {
@@ -194,30 +200,44 @@ export class FactIndex {
   }
 
   /**
-   * The edges that name `target`, by its name or its Ruby path. As the
-   * recorded-edge walk in `api-compare/include-graph.ts` does, an edge is
-   * followed only within the package and only to a name that resolves to
-   * exactly one declaration there; barrel re-export entries do not count.
+   * The edges that name `target`, by its name or its Ruby path, read as the
+   * recorded-edge walk in `api-compare/include-graph.ts` reads them
+   * (`buildIncludeGraph`, `includeGraphEntities`): only within the package, a
+   * barrel re-export entry collapses onto the declaration it re-exports and
+   * still answers its own name, and an edge is followed only to a name that
+   * resolves to exactly one declaration.
    */
   includers(target: ClassFact): IncludeEdge[] {
     const key = packageKey(target.side, target.package);
     let byTarget = this.includersByClass.get(key);
     if (!byTarget) {
-      const declarations = this.inPackage("class", target.side, target.package).filter(
-        (c) => c.reExportedFrom === null,
-      );
-      const named = group(
-        declarations.flatMap((c) =>
-          [...new Set([c.name, c.rubyPath ?? c.name])].map((n) => [n, c] as const),
-        ),
-        ([name]) => name,
-      );
+      const classes = this.inPackage("class", target.side, target.package);
+      const byFileName = new Map(classes.map((c) => [`${c.file}:${c.name}`, c]));
+      const origin = (c: ClassFact): ClassFact => {
+        const seen = new Set<string>();
+        let current = c;
+        while (current.reExportedFrom !== null && !seen.has(current.reExportedFrom)) {
+          seen.add(current.reExportedFrom);
+          const next = byFileName.get(current.reExportedFrom);
+          if (!next) break;
+          current = next;
+        }
+        return current;
+      };
+      const named = new Map<string, Set<ClassFact>>();
+      for (const c of classes) {
+        for (const name of new Set([c.name, c.rubyPath ?? c.name])) {
+          const origins = named.get(name) ?? new Set<ClassFact>();
+          origins.add(origin(c));
+          named.set(name, origins);
+        }
+      }
       byTarget = new Map();
       for (const edge of this.includeGraph(target.side, target.package)) {
         if (edge.kind === "superclass") continue;
-        const resolved = named.get(edge.to) ?? [];
+        const resolved = [...(named.get(edge.to) ?? [])];
         if (resolved.length !== 1) continue;
-        const id = resolved[0][1].id;
+        const id = resolved[0].id;
         const bucket = byTarget.get(id);
         if (bucket) bucket.push(edge);
         else byTarget.set(id, [edge]);

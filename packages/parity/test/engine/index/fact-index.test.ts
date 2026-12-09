@@ -137,13 +137,23 @@ describe("FactIndex built by hand", () => {
   it("follows an edge only to a name that resolves to one declaration", () => {
     const pg = klass({ ...ts, file: "pg/statements.ts" }, "Statements", { declaration: "module" });
     const my = klass({ ...ts, file: "my/statements.ts" }, "Statements", { declaration: "module" });
-    const barrel = klass({ ...ts, file: "index.ts" }, "Mixin", { reExportedFrom: "mixin.ts" });
+    const barrel = klass({ ...ts, file: "index.ts" }, "Mixin", {
+      reExportedFrom: "mixin.ts:Mixin",
+    });
     const adapter = klass(ts, "Adapter", { includes: ["Statements", "Mixin"] });
     const ambiguous = new FactIndex([pg, my, mixin, barrel, adapter]);
 
     expect(ambiguous.includers(pg)).toEqual([]);
     expect(ambiguous.includers(my)).toEqual([]);
     expect(ambiguous.includers(mixin).map((e) => e.from)).toEqual([adapter]);
+
+    const alias = klass({ ...ts, file: "index.ts" }, "Concern", {
+      reExportedFrom: "mixin.ts:Mixin",
+    });
+    const user = klass(ts, "User", { includes: ["Concern"] });
+    expect(new FactIndex([mixin, alias, user]).includers(mixin).map((e) => e.to)).toEqual([
+      "Concern",
+    ]);
   });
 
   it("builds a finding id from gate, package, file, subject and kind", () => {
@@ -239,6 +249,22 @@ describe("indexFromManifests", () => {
         method("save", { visibility: "private", internal: true, file: "base.rb" }),
       ]),
       rubyTests: tests,
+      tsTests: {
+        ...tests,
+        source: "typescript",
+        packages: {
+          gem: {
+            ...tests.packages.gem,
+            files: tests.packages.gem.files.map((f) => ({
+              ...f,
+              testCases: f.testCases.map((tc) => ({
+                ...tc,
+                file: "packages/gem/test/base.test.ts",
+              })),
+            })),
+          },
+        },
+      },
     },
     (file) => file.replace(/\.rb$/, ".ts"),
   );
@@ -275,6 +301,7 @@ describe("indexFromManifests", () => {
     expect(
       index.testsIn("ruby", "gem", "base_test.rb").map((t) => [t.name, t.line, t.assertionCount]),
     ).toEqual([["saves", 3, 2]]);
+    expect(index.testsIn("ts", "gem", "base.test.ts").map((t) => t.name)).toEqual(["saves"]);
     expect(index.pair({ side: "ruby", package: "gem", file: "base_test.rb" })).toEqual([]);
   });
 });

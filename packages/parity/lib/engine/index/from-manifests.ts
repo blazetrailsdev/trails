@@ -27,7 +27,17 @@ export interface Manifests {
 
 const RECEIPT = /\b(PERMANENT|CONVERGEABLE)\b(?:\s+([a-z0-9][\w-]*))?/;
 
-export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileToTs): FactIndex {
+/**
+ * `ts-tests.json` records a TS test file from the repo root
+ * (`test-compare/extract-ts-tests.ts`) and `rails-tests.json` from the gem's
+ * test root; `tsTestRoot` is the prefix that makes the TS side
+ * package-relative too, the config's `testRoot`.
+ */
+export function indexFromManifests(
+  manifests: Manifests,
+  rubyFileToTs: RubyFileToTs,
+  tsTestRoot: (pkg: string) => string = (pkg) => `packages/${pkg}/test/`,
+): FactIndex {
   const facts: Fact[] = [];
   const ids = new Set<string>();
   const unique = (id: string, line: number | null): string => {
@@ -188,7 +198,10 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
           kind: "test",
           side,
           package: pkg,
-          file: tc.file,
+          file:
+            side === "ts" && tc.file.startsWith(tsTestRoot(pkg))
+              ? tc.file.slice(tsTestRoot(pkg).length)
+              : tc.file,
           line: tc.line,
           name: tc.description,
           ancestors: tc.ancestors,

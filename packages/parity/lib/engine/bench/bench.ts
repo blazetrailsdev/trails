@@ -71,6 +71,8 @@ export interface Host {
   env: Env;
   execPath: string;
   version: string;
+  /** Aborted on an interrupt: the run stops after its current command and restores the checkout. */
+  signal: AbortSignal;
 }
 
 export function parseArgs(argv: string[]): Options {
@@ -93,9 +95,12 @@ export function parseArgs(argv: string[]): Options {
     else if (argv[i] === "--max-load") options.maxLoad = Number(value);
     else throw new Error(`bench: unknown option ${argv[i]}`);
   }
-  if (options.out === null && (options.spec !== null || options.scopes.length > 0)) {
+  if (
+    options.out === null &&
+    (options.spec !== null || options.scopes.length > 0 || options.reps !== 3)
+  ) {
     throw new Error(
-      "bench: --out is required with --scope or --spec; baseline.json is the whole stack",
+      "bench: --out is required with --scope, --spec or --reps; baseline.json is three reps of the whole stack",
     );
   }
   if (options.scopes.length === 0) options.scopes = ["full", "activerecord", "thor", "ruby-compat"];
@@ -144,10 +149,16 @@ async function measure(
   return { id, wallMs, peakRssKb, exit };
 }
 
-async function runTasks(tasks: Task[], env: Env, dir: string): Promise<GateSample[]> {
+async function runTasks(
+  tasks: Task[],
+  env: Env,
+  dir: string,
+  signal: AbortSignal,
+): Promise<GateSample[]> {
   const samples: GateSample[] = [];
   const failed = new Set<string>();
   for (const task of tasks) {
+    signal.throwIfAborted();
     if (task.after.some((dep) => failed.has(dep))) {
       failed.add(task.id);
       samples.push({ id: task.id, wallMs: 0, peakRssKb: 0, exit: null });
@@ -226,7 +237,7 @@ async function runScoped(
     return null;
   }
   const { tasks, env } = await captured(dir, host);
-  return [prelude, ...(await runTasks(tasks, env, dir))];
+  return [prelude, ...(await runTasks(tasks, env, dir, host.signal))];
 }
 
 async function runFull(cache: Cache, base: Env, dir: string, host: Host): Promise<GateSample[]> {
@@ -246,6 +257,9 @@ async function runFull(cache: Cache, base: Env, dir: string, host: Host): Promis
       "bench: the full stack rewrites tracked files; commit or set aside changes first",
     );
   }
+  console.log(
+    "  restores every tracked file it changes when it ends; do not edit the checkout meanwhile",
+  );
   const samples: GateSample[] = [];
   try {
     await stepsOf(workflow, samples, env, shimmed, dir, host);
@@ -261,14 +275,17 @@ async function gitLines(args: string[], host: Host, dir: string): Promise<string
 }
 
 /**
- * Puts the checkout back after a full run: its steps reseed baselines, mark
- * them intent-to-add and regenerate committed manifests. Tracked files go back
- * to HEAD (the run starts from a clean tree) and a file the run left untracked
- * is removed.
+ * Puts the checkout back after a full run, interrupted or not: its steps
+ * reseed baselines, mark them intent-to-add and regenerate committed
+ * manifests. The run starts from a clean tracked tree, so every tracked file
+ * it leaves changed goes back to HEAD, and a file it left untracked is
+ * removed. An edit made to a tracked file while the run is going is lost with
+ * them; `runFull` says so when it starts.
  */
 async function restore(untracked: string[], host: Host, dir: string): Promise<void> {
   await gitLines(["reset", "-q"], host, dir);
-  await gitLines(["checkout", "-q", "--", "."], host, dir);
+  const changed = await gitLines(["diff", "--name-only"], host, dir);
+  if (changed.length > 0) await gitLines(["checkout", "-q", "--", ...changed], host, dir);
   const before = new Set(untracked);
   for (const file of await gitLines(["ls-files", "--others", "--exclude-standard"], host, dir)) {
     if (!before.has(file)) await rm(path.join(ROOT_DIR, file), { force: true });
@@ -284,6 +301,7 @@ async function stepsOf(
   host: Host,
 ): Promise<void> {
   for (const step of ciStack(workflow)) {
+    host.signal.throwIfAborted();
     if (isStartStep(step)) {
       const code = await exec(
         "bash",
@@ -293,7 +311,7 @@ async function stepsOf(
       );
       if (code !== 0) throw new Error(`bench: "${step.name}" exited ${code}`);
       const { tasks } = await captured(dir, host);
-      samples.push(...(await runTasks(tasks, env, dir)));
+      samples.push(...(await runTasks(tasks, env, dir, host.signal)));
       continue;
     }
     const sample = await measure(step.name, STEP_SHELL, step.run, { ...shimmed, ...step.env }, dir);
@@ -324,7 +342,12 @@ async function runOnce(
   console.log(`${scope} (${cache}), load ${loadAverage.toFixed(2)}, logs in ${dir}`);
   let gates: GateSample[] | null;
   if (options.spec)
-    gates = await runTasks(parseSpec(await readFile(options.spec, "utf-8")), base, dir);
+    gates = await runTasks(
+      parseSpec(await readFile(options.spec, "utf-8")),
+      base,
+      dir,
+      host.signal,
+    );
   else if (scope === "full") gates = await runFull(cache, base, dir, host);
   else gates = await runScoped(scope, base, dir, host);
   return gates && { scope, cache, loadAverage, gates };
@@ -341,6 +364,7 @@ export async function main(argv: string[], host: Host): Promise<number> {
   const commit = await capture("git", ["rev-parse", "HEAD"], host.env, scratch);
   const out =
     options.out ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json");
+  console.log(`partial results after each run: ${path.join(scratch, "partial.json")}`);
   const old = options.against
     ? (JSON.parse(await readFile(options.against, "utf-8")) as Baseline)
     : null;
@@ -378,8 +402,9 @@ export async function main(argv: string[], host: Host): Promise<number> {
       loadAverage: { min: Math.min(...loads), max: Math.max(...loads) },
       scopes: medians(runs),
     };
-    await writeFile(out, render(baseline));
+    await writeFile(path.join(scratch, "partial.json"), render(baseline));
   }
+  if (baseline) await writeFile(out, render(baseline));
   if (old && baseline) {
     console.log(`\n${compareTable(old, baseline)}`);
   }
@@ -387,11 +412,14 @@ export async function main(argv: string[], host: Host): Promise<number> {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const interrupt = new AbortController();
+  process.once("SIGINT", () => interrupt.abort(new Error("bench: interrupted")));
   process.exit(
     await main(process.argv.slice(2), {
       env: process.env,
       execPath: process.execPath,
       version: process.version,
+      signal: interrupt.signal,
     }),
   );
 }
