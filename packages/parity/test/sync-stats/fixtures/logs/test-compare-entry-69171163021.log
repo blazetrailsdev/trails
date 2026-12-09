@@ -1,0 +1,28 @@
+# Rails API/Test Comparison job 69171163021, commit 4a16e9ee3566fb9b11dc65d9d3302d9ba29adda1 PR #299: the pre-RFC-0092 test-compare/test-compare.ts entry point. Trimmed from raw_job_logs: the classified steps and one step on each side, keeping each step's ##[ lines and the lines the stats sync parses.
+2026-03-30T12:30:08.1707339Z ##[group]Run cd scripts/test-compare && ruby extract-ruby-tests.rb
+2026-03-30T12:30:08.1735430Z ##[endgroup]
+2026-03-30T12:30:10.9167782Z ##[group]Run pnpm exec tsx scripts/api-compare/extract-ts-api.ts && pnpm exec tsx scripts/api-compare/compare.ts
+2026-03-30T12:30:10.9197139Z ##[endgroup]
+2026-03-30T12:30:17.2010029Z   arel  —  148/148 classes/modules (100%)  |  0 misplaced  |  0 missing
+2026-03-30T12:30:17.2124952Z   activemodel  —  61/91 classes/modules (67%)  |  0 misplaced  |  30 missing
+2026-03-30T12:30:17.2186895Z   activerecord  —  264/555 classes/modules (47.6%)  |  4 misplaced  |  287 missing
+2026-03-30T12:30:17.2476001Z   activesupport  —  38/306 classes/modules (12.4%)  |  3 misplaced  |  265 missing
+2026-03-30T12:30:17.2627801Z   actiondispatch  —  9/205 classes/modules (4.4%)  |  15 misplaced  |  181 missing
+2026-03-30T12:30:17.2703943Z   actioncontroller  —  3/93 classes/modules (3.2%)  |  1 misplaced  |  89 missing
+2026-03-30T12:30:17.2739104Z   railties  —  0/187 classes/modules (0%)  |  8 misplaced  |  179 missing
+2026-03-30T12:30:17.2748538Z   Overall: 523/1585 classes/modules (33%)  |  31 misplaced  |  1031 missing
+2026-03-30T12:30:17.2774650Z ##[group]Run pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/test-compare.ts
+2026-03-30T12:30:17.2802769Z ##[endgroup]
+2026-03-30T12:30:20.5491208Z   arel  —  703/707 tests (99.4%) (5 wrong describe)  |  59/59 files  |  0 misplaced
+2026-03-30T12:30:20.5594331Z   activemodel  —  958/963 tests (99.5%) (5 skipped)  |  56/56 files  |  0 misplaced
+2026-03-30T12:30:20.5642828Z   activerecord  —  5187/8385 tests (61.9%) (2960 skipped)  |  340/342 files  |  0 misplaced
+2026-03-30T12:30:20.5943823Z   activesupport  —  2160/2862 tests (75.5%) (630 skipped)  |  157/157 files  |  0 misplaced
+2026-03-30T12:30:20.6147167Z   rack  —  764/773 tests (98.8%) (1 skipped)  |  40/40 files  |  0 misplaced
+2026-03-30T12:30:20.6197446Z   actiondispatch  —  406/1432 tests (28.4%)  |  16/60 files  |  27 misplaced
+2026-03-30T12:30:20.6200917Z   actioncontroller  —  7/1860 tests (0.4%)  |  8/91 files  |  229 misplaced
+2026-03-30T12:30:20.6203429Z   railties  —  39/2411 tests (1.6%) (5 skipped)  |  8/152 files  |  0 misplaced
+2026-03-30T12:30:20.6390982Z   Overall: 10224/19393 tests (52.7%) (3601 skipped, 5 wrong describe)  |  684/957 files  |  256 misplaced
+2026-03-30T12:30:20.6442657Z Post job cleanup.
+2026-03-30T12:30:20.8056652Z Post job cleanup.
+2026-03-30T12:30:20.9576769Z Post job cleanup.
+2026-03-30T12:30:21.1915765Z ##[warning]Node.js 20 actions are deprecated. The following actions are running on Node.js 20 and may not work as expected: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. Actions will be forced to run with Node.js 24 by default starting June 2nd, 2026. Node.js 20 will be removed from the runner on September 16th, 2026. Please check if updated versions of these actions are available that support Node.js 24. To opt into Node.js 24 now, set the FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true environment variable on the runner or in your workflow file. Once Node.js 24 becomes the default, you can temporarily opt out by setting ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

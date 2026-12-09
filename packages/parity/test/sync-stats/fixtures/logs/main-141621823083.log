@@ -1,0 +1,341 @@
+# Rails API/Test Comparison job 141621823083, commit aea71f987aa5ecfd1e5de96f8d6ef1a2879d52e1 PR #10926: a recent main run. Trimmed from raw_job_logs: the classified steps and one step on each side, keeping each step's ##[ lines and the lines the stats sync parses.
+2026-11-30T03:59:38.0767382Z ##[group]Run node scripts/ci/bg-gates.mjs wait ruby-api
+2026-11-30T03:59:38.0811547Z ##[endgroup]
+2026-11-30T03:59:38.1377867Z ##[group]Run node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx scripts/api-compare/compare.ts
+2026-11-30T03:59:38.1445493Z ##[endgroup]
+2026-11-30T04:02:37.8054734Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
+2026-11-30T04:02:37.9814746Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4611 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.1490258Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:02:38.1497798Z   activemodel  —  821/821 methods (100%)  |  files: 68/68  |  inheritance: 41/41 (100%)  |  arity: 483/483 (100%)  |  params: 360/360 (100%)  |  pins: 551/573 (22 unpinned)
+2026-11-30T04:02:38.1736631Z   activesupport  —  2357/2357 methods (100%)  |  files: 230/230  |  inheritance: 95/96 (99%)  |  arity: 1597/1597 (100%)  |  params: 967/967 (100%)  |  pins: 1622/1663 (41 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2182289Z   actiondispatch  —  1816/1816 methods (100%)  |  files: 83/83  |  inheritance: 71/72 (98.6%)  |  arity: 1101/1102 (99.9%)  |  params: 743/743 (100%)  |  pins: 1417/1423 (6 unpinned)
+2026-11-30T04:02:38.2340877Z   actioncontroller  —  859/859 methods (100%)  |  files: 43/43  |  inheritance: 15/15 (100%)  |  arity: 476/476 (100%)  |  params: 264/264 (100%)  |  pins: 491/493 (2 unpinned)
+2026-11-30T04:02:38.2412418Z   abstractcontroller  —  178/178 methods (100%)  |  files: 13/13  |  inheritance: 4/4 (100%)  |  arity: 103/103 (100%)  |  params: 63/63 (100%)  |  pins: 87/87 (0 unpinned)
+2026-11-30T04:02:38.2442142Z   actionpackversion  —  2/2 methods (100%)  |  files: 2/2  |  arity: 1/1 (100%)  |  pins: 2/2 (0 unpinned)
+2026-11-30T04:02:38.2454168Z   actionview  —  3077/3077 methods (100%)  |  files: 107/107  |  inheritance: 78/78 (100%)  |  arity: 1237/1239 (99.8%)  |  params: 997/997 (100%)  |  pins: 1232/1240 (8 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2714483Z   actioncable  —  497/497 methods (100%)  |  files: 42/42  |  inheritance: 26/26 (100%)  |  arity: 253/253 (100%)  |  params: 175/175 (100%)  |  pins: 340/340 (0 unpinned)
+2026-11-30T04:02:38.2742265Z   activejob  —  370/370 methods (100%)  |  files: 38/38  |  inheritance: 21/21 (100%)  |  arity: 192/193 (99.5%)  |  params: 132/132 (100%)  |  pins: 192/192 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2750015Z   actionmailer  —  229/229 methods (100%)  |  files: 20/20  |  inheritance: 9/9 (100%)  |  arity: 141/141 (100%)  |  params: 81/81 (100%)  |  pins: 135/135 (0 unpinned)
+2026-11-30T04:02:38.2757314Z   activestorage  —  700/700 methods (100%)  |  files: 69/69  |  inheritance: 63/63 (100%)  |  arity: 427/427 (100%)  |  params: 223/224 (99.6%)  |  pins: 417/464 (47 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2763999Z   actionmailbox  —  177/177 methods (100%)  |  files: 34/34  |  inheritance: 22/22 (100%)  |  arity: 92/92 (100%)  |  params: 40/40 (100%)  |  pins: 119/122 (3 unpinned)
+2026-11-30T04:02:38.2821361Z   actiontext  —  253/253 methods (100%)  |  files: 29/29  |  inheritance: 15/15 (100%)  |  arity: 135/135 (100%)  |  params: 86/86 (100%)  |  pins: 165/173 (8 unpinned)
+2026-11-30T04:02:38.2828580Z   trailties  —  1764/1764 methods (100%)  |  files: 145/145  |  inheritance: 122/123 (99.2%)  |  arity: 783/783 (100%)  |  params: 405/405 (100%)  |  pins: 1281/1293 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2835905Z   rack  —  602/602 methods (100%)  |  files: 45/45  |  inheritance: 43/43 (100%)  |  arity: 389/389 (100%)  |  params: 291/291 (100%)  |  pins: 476/504 (28 unpinned)
+2026-11-30T04:02:38.2842280Z   rack-session  —  98/98 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 73/73 (100%)  |  params: 63/63 (100%)  |  pins: 82/82 (0 unpinned)
+2026-11-30T04:02:38.2849148Z   rack-cors  —  64/64 methods (100%)  |  files: 5/5  |  inheritance: 5/5 (100%)  |  arity: 35/35 (100%)  |  params: 27/27 (100%)  |  pins: 0/41 (41 unpinned)
+2026-11-30T04:02:38.2855569Z   rack-proxy  —  50/50 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 31/31 (100%)  |  params: 18/18 (100%)  |  pins: 0/28 (28 unpinned)
+2026-11-30T04:02:38.2892328Z   rack-test  —  108/108 methods (100%)  |  files: 5/5  |  inheritance: 3/3 (100%)  |  arity: 65/65 (100%)  |  params: 48/48 (100%)  |  pins: 67/67 (0 unpinned)
+2026-11-30T04:02:38.2899230Z   rack-cache  —  157/157 methods (100%)  |  files: 11/11  |  inheritance: 8/8 (100%)  |  arity: 78/78 (100%)  |  params: 55/56 (98.2%)  |  pins: 0/126 (126 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2906734Z   rackup  —  51/51 methods (100%)  |  files: 4/4  |  inheritance: 3/3 (100%)  |  arity: 31/31 (100%)  |  params: 22/22 (100%)  |  pins: 0/48 (48 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2914145Z   did-you-mean  —  26/29 methods (89.7%)  |  files: 9/9  |  inheritance: 5/5 (100%)  |  arity: 15/15 (100%)  |  params: 14/14 (100%)  |  pins: 16/25 (9 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.2951267Z   globalid  —  93/93 methods (100%)  |  files: 7/7  |  inheritance: 5/5 (100%)  |  arity: 72/72 (100%)  |  params: 59/59 (100%)  |  pins: 68/68 (0 unpinned)
+2026-11-30T04:02:38.2957943Z   bcrypt  —  18/18 methods (100%)  |  files: 2/2  |  inheritance: 3/3 (100%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 13/13 (0 unpinned)
+2026-11-30T04:02:38.2964115Z   msgpack  —  35/35 methods (100%)  |  files: 8/8  |  inheritance: 5/7 (71.4%)  |  arity: 31/31 (100%)  |  params: 24/24 (100%)  |  pins: 0/27 (27 unpinned)
+2026-11-30T04:02:38.2971698Z   mysql2  —  19/19 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 10/10 (100%)  |  params: 8/8 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3009549Z   pg  —  120/120 methods (100%)  |  files: 19/19  |  inheritance: 24/24 (100%)  |  arity: 79/79 (100%)  |  params: 31/38 (81.6%)  |  pins: 11/21 (10 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3016089Z   sqlite3  —  306/306 methods (100%)  |  files: 7/7  |  inheritance: 4/5 (80%)  |  arity: 108/109 (99.1%)  |  params: 52/52 (100%)  |  pins: 151/183 (32 unpinned)
+2026-11-30T04:02:38.3021967Z   marcel  —  32/32 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 22/22 (100%)  |  params: 21/21 (100%)  |  pins: 0/29 (29 unpinned)
+2026-11-30T04:02:38.3053556Z   builder  —  34/34 methods (100%)  |  files: 4/4  |  inheritance: 3/4 (75%)  |  arity: 28/28 (100%)  |  params: 27/27 (100%)  |  pins: 0/32 (32 unpinned)
+2026-11-30T04:02:38.3063388Z   mini-magick  —  125/125 methods (100%)  |  files: 8/8  |  inheritance: 5/5 (100%)  |  arity: 78/78 (100%)  |  params: 56/56 (100%)  |  pins: 80/80 (0 unpinned)
+2026-11-30T04:02:38.3070360Z   image-processing  —  105/105 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 71/71 (100%)  |  params: 57/59 (96.6%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:38.3078507Z   rake  —  465/465 methods (100%)  |  files: 36/36  |  inheritance: 25/27 (92.6%)  |  arity: 196/196 (100%)  |  params: 157/157 (100%)  |  pins: 0/283 (283 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3085807Z   thor  —  505/505 methods (100%)  |  files: 29/29  |  inheritance: 22/22 (100%)  |  arity: 319/319 (100%)  |  params: 257/257 (100%)  |  pins: 388/390 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3092975Z   zeitwerk  —  210/210 methods (100%)  |  files: 19/19  |  inheritance: 10/10 (100%)  |  arity: 110/111 (99.1%)  |  params: 76/76 (100%)  |  pins: 90/126 (36 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3100021Z   date  —  9/9 methods (100%)  |  files: 1/1  |  inheritance: 0/1 (0%)  |  arity: 4/4 (100%)  |  params: 2/2 (100%)  |  pins: 0/9 (9 unpinned)
+2026-11-30T04:02:38.3136666Z   rails-dom-testing  —  81/82 methods (98.8%)  |  files: 6/6  |  inheritance: 2/2 (100%)  |  arity: 44/44 (100%)  |  params: 38/38 (100%)  |  pins: 35/38 (3 unpinned)
+2026-11-30T04:02:38.3144708Z   nokogiri  —  340/447 methods (76.1%)  |  files: 28/41  |  1 misplaced  |  inheritance: 13/25 (52%)  |  arity: 234/234 (100%)  |  params: 180/185 (97.3%)  |  pins: 202/256 (54 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3152332Z   libxml-ruby  —  28/99 methods (28.3%)  |  files: 7/7  |  inheritance: 6/7 (85.7%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 0/27 (27 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3159730Z   racc  —  10/434 methods (2.3%)  |  files: 1/11  |  inheritance: 1/1 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 10/10 (0 unpinned)
+2026-11-30T04:02:38.3198171Z   rails-html-sanitizer  —  37/37 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 25/25 (100%)  |  params: 21/21 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:02:38.3217194Z   loofah  —  29/83 methods (34.9%)  |  files: 5/12  |  inheritance: 2/2 (100%)  |  arity: 28/28 (100%)  |  params: 26/26 (100%)  |  pins: 27/27 (0 unpinned)
+2026-11-30T04:02:38.3223485Z   crass  —  70/70 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 41/41 (100%)  |  params: 36/36 (100%)  |  pins: 0/60 (60 unpinned)
+2026-11-30T04:02:38.3260975Z   i18n  —  395/395 methods (100%)  |  files: 27/27  |  inheritance: 13/13 (100%)  |  arity: 213/213 (100%)  |  params: 156/156 (100%)  |  pins: 292/292 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3267766Z   erubi  —  25/25 methods (100%)  |  files: 3/3  |  inheritance: 3/3 (100%)  |  arity: 21/21 (100%)  |  params: 20/20 (100%)  |  pins: 0/22 (22 unpinned)
+2026-11-30T04:02:38.3274527Z   solid-cache  —  253/253 methods (100%)  |  files: 23/23  |  inheritance: 13/13 (100%)  |  arity: 129/129 (100%)  |  params: 87/87 (100%)  |  pins: 0/160 (160 unpinned)
+2026-11-30T04:02:38.3281902Z   tzinfo  —  246/372 methods (66.1%)  |  files: 35/45  |  inheritance: 28/28 (100%)  |  arity: 147/147 (100%)  |  params: 111/115 (96.5%)  |  pins: 0/197 (197 unpinned)
+2026-11-30T04:02:38.3319307Z   solid-queue  —  957/957 methods (100%)  |  files: 76/76  |  inheritance: 47/48 (97.9%)  |  arity: 394/394 (100%)  |  params: 196/196 (100%)  |  pins: 0/654 (654 unpinned)
+2026-11-30T04:02:38.3326318Z   solid-cable  —  23/23 methods (100%)  |  files: 7/7  |  inheritance: 7/7 (100%)  |  arity: 9/9 (100%)  |  params: 4/4 (100%)  |  pins: 17/21 (4 unpinned)
+2026-11-30T04:02:38.3333044Z   raabro  —  101/101 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 64/64 (100%)  |  params: 56/56 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:38.3339712Z   et-orbi  —  110/110 methods (100%)  |  files: 5/5  |  inheritance: 1/1 (100%)  |  arity: 60/60 (100%)  |  params: 50/50 (100%)  |  pins: 0/97 (97 unpinned)
+2026-11-30T04:02:38.3376318Z   fugit  —  349/349 methods (100%)  |  files: 6/6  |  inheritance: 3/3 (100%)  |  arity: 290/290 (100%)  |  params: 270/270 (100%)  |  pins: 0/319 (319 unpinned)
+2026-11-30T04:02:38.3383470Z   chronic  —  268/268 methods (100%)  |  files: 36/36  |  inheritance: 34/34 (100%)  |  arity: 244/244 (100%)  |  params: 198/198 (100%)  |  pins: 0/244 (244 unpinned)
+2026-11-30T04:02:38.3395827Z   mail  —  1278/1278 methods (100%)  |  files: 91/91  |  inheritance: 100/100 (100%)  |  arity: 588/588 (100%)  |  params: 412/413 (99.8%)  |  pins: 0/784 (784 unpinned)
+2026-11-30T04:02:38.3402593Z   mini-mime  —  23/23 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 12/12 (100%)  |  pins: 0/13 (13 unpinned)
+2026-11-30T04:02:38.3429536Z   net-smtp  —  106/106 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 57/57 (100%)  |  params: 46/46 (100%)  |  pins: 0/79 (79 unpinned)
+2026-11-30T04:02:38.3436566Z   listen  —  12/12 methods (100%)  |  files: 2/2  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:38.3440387Z   turbo-rails  —  223/223 methods (100%)  |  files: 27/27  |  6 misplaced  |  inheritance: 7/7 (100%)  |  arity: 161/161 (100%)  |  params: 27/27 (100%)  |  pins: 0/180 (180 unpinned)
+2026-11-30T04:02:38.3444071Z   stimulus-rails  —  6/6 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:02:38.3462078Z   vite-assets  —  211/211 methods (100%)  |  files: 24/24  |  inheritance: 21/21 (100%)  |  arity: 116/116 (100%)  |  params: 96/96 (100%)  |  pins: 0/171 (171 unpinned)
+2026-11-30T04:02:38.3465863Z   vite-trails  —  17/17 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 8/8 (100%)  |  pins: 0/17 (17 unpinned)
+2026-11-30T04:02:38.3469372Z   rqrcode-core  —  82/82 methods (100%)  |  files: 11/11  |  inheritance: 11/11 (100%)  |  arity: 62/62 (100%)  |  params: 60/60 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:38.3473201Z   rqrcode  —  10/11 methods (90.9%)  |  files: 4/5  |  inheritance: 2/2 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:02:38.3477452Z   Overall: 29702/30504 methods (97.4%)  |  files: 1985/2026  |  inheritance: 1398/1422 (98.3%)  |  arity: 16450/16476 (99.8%)
+2026-11-30T04:02:38.5248448Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --privates
+2026-11-30T04:02:38.5311911Z ##[endgroup]
+2026-11-30T04:02:54.2227400Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
+2026-11-30T04:02:54.2488833Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4611 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.3642565Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:02:54.3649818Z   activemodel  —  821/821 methods (100%)  |  files: 68/68  |  inheritance: 41/41 (100%)  |  arity: 483/483 (100%)  |  params: 360/360 (100%)  |  pins: 551/573 (22 unpinned)
+2026-11-30T04:02:54.3776359Z   activesupport  —  2357/2357 methods (100%)  |  files: 230/230  |  inheritance: 95/96 (99%)  |  arity: 1597/1597 (100%)  |  params: 967/967 (100%)  |  pins: 1622/1663 (41 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4216734Z   actiondispatch  —  1816/1816 methods (100%)  |  files: 83/83  |  inheritance: 71/72 (98.6%)  |  arity: 1101/1102 (99.9%)  |  params: 743/743 (100%)  |  pins: 1417/1423 (6 unpinned)
+2026-11-30T04:02:54.4397007Z   actioncontroller  —  859/859 methods (100%)  |  files: 43/43  |  inheritance: 15/15 (100%)  |  arity: 476/476 (100%)  |  params: 264/264 (100%)  |  pins: 491/493 (2 unpinned)
+2026-11-30T04:02:54.4485525Z   abstractcontroller  —  178/178 methods (100%)  |  files: 13/13  |  inheritance: 4/4 (100%)  |  arity: 103/103 (100%)  |  params: 63/63 (100%)  |  pins: 87/87 (0 unpinned)
+2026-11-30T04:02:54.4517613Z   actionpackversion  —  2/2 methods (100%)  |  files: 2/2  |  arity: 1/1 (100%)  |  pins: 2/2 (0 unpinned)
+2026-11-30T04:02:54.4531402Z   actionview  —  3077/3077 methods (100%)  |  files: 107/107  |  inheritance: 78/78 (100%)  |  arity: 1237/1239 (99.8%)  |  params: 997/997 (100%)  |  pins: 1232/1240 (8 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4738737Z   actioncable  —  497/497 methods (100%)  |  files: 42/42  |  inheritance: 26/26 (100%)  |  arity: 253/253 (100%)  |  params: 175/175 (100%)  |  pins: 340/340 (0 unpinned)
+2026-11-30T04:02:54.4746570Z   activejob  —  370/370 methods (100%)  |  files: 38/38  |  inheritance: 21/21 (100%)  |  arity: 192/193 (99.5%)  |  params: 132/132 (100%)  |  pins: 192/192 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4754161Z   actionmailer  —  229/229 methods (100%)  |  files: 20/20  |  inheritance: 9/9 (100%)  |  arity: 141/141 (100%)  |  params: 81/81 (100%)  |  pins: 135/135 (0 unpinned)
+2026-11-30T04:02:54.4762406Z   activestorage  —  700/700 methods (100%)  |  files: 69/69  |  inheritance: 63/63 (100%)  |  arity: 427/427 (100%)  |  params: 223/224 (99.6%)  |  pins: 417/464 (47 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4820874Z   actionmailbox  —  177/177 methods (100%)  |  files: 34/34  |  inheritance: 22/22 (100%)  |  arity: 92/92 (100%)  |  params: 40/40 (100%)  |  pins: 119/122 (3 unpinned)
+2026-11-30T04:02:54.4837492Z   actiontext  —  253/253 methods (100%)  |  files: 29/29  |  inheritance: 15/15 (100%)  |  arity: 135/135 (100%)  |  params: 86/86 (100%)  |  pins: 165/173 (8 unpinned)
+2026-11-30T04:02:54.4845378Z   trailties  —  1764/1764 methods (100%)  |  files: 145/145  |  inheritance: 122/123 (99.2%)  |  arity: 783/783 (100%)  |  params: 405/405 (100%)  |  pins: 1281/1293 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4865391Z   rack  —  602/602 methods (100%)  |  files: 45/45  |  inheritance: 43/43 (100%)  |  arity: 389/389 (100%)  |  params: 291/291 (100%)  |  pins: 476/504 (28 unpinned)
+2026-11-30T04:02:54.4893589Z   rack-session  —  98/98 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 73/73 (100%)  |  params: 63/63 (100%)  |  pins: 82/82 (0 unpinned)
+2026-11-30T04:02:54.4901695Z   rack-cors  —  64/64 methods (100%)  |  files: 5/5  |  inheritance: 5/5 (100%)  |  arity: 35/35 (100%)  |  params: 27/27 (100%)  |  pins: 0/41 (41 unpinned)
+2026-11-30T04:02:54.4908630Z   rack-proxy  —  50/50 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 31/31 (100%)  |  params: 18/18 (100%)  |  pins: 0/28 (28 unpinned)
+2026-11-30T04:02:54.4915396Z   rack-test  —  108/108 methods (100%)  |  files: 5/5  |  inheritance: 3/3 (100%)  |  arity: 65/65 (100%)  |  params: 48/48 (100%)  |  pins: 67/67 (0 unpinned)
+2026-11-30T04:02:54.4942789Z   rack-cache  —  157/157 methods (100%)  |  files: 11/11  |  inheritance: 8/8 (100%)  |  arity: 78/78 (100%)  |  params: 55/56 (98.2%)  |  pins: 0/126 (126 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4955482Z   rackup  —  51/51 methods (100%)  |  files: 4/4  |  inheritance: 3/3 (100%)  |  arity: 31/31 (100%)  |  params: 22/22 (100%)  |  pins: 0/48 (48 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4960076Z   did-you-mean  —  26/29 methods (89.7%)  |  files: 9/9  |  inheritance: 5/5 (100%)  |  arity: 15/15 (100%)  |  params: 14/14 (100%)  |  pins: 16/25 (9 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.4977555Z   globalid  —  93/93 methods (100%)  |  files: 7/7  |  inheritance: 5/5 (100%)  |  arity: 72/72 (100%)  |  params: 59/59 (100%)  |  pins: 68/68 (0 unpinned)
+2026-11-30T04:02:54.4981019Z   bcrypt  —  18/18 methods (100%)  |  files: 2/2  |  inheritance: 3/3 (100%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 13/13 (0 unpinned)
+2026-11-30T04:02:54.4984690Z   msgpack  —  35/35 methods (100%)  |  files: 8/8  |  inheritance: 5/7 (71.4%)  |  arity: 31/31 (100%)  |  params: 24/24 (100%)  |  pins: 0/27 (27 unpinned)
+2026-11-30T04:02:54.5005023Z   mysql2  —  19/19 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 10/10 (100%)  |  params: 8/8 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5024808Z   pg  —  120/120 methods (100%)  |  files: 19/19  |  inheritance: 24/24 (100%)  |  arity: 79/79 (100%)  |  params: 31/38 (81.6%)  |  pins: 11/21 (10 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5028858Z   sqlite3  —  306/306 methods (100%)  |  files: 7/7  |  inheritance: 4/5 (80%)  |  arity: 108/109 (99.1%)  |  params: 52/52 (100%)  |  pins: 151/183 (32 unpinned)
+2026-11-30T04:02:54.5033323Z   marcel  —  32/32 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 22/22 (100%)  |  params: 21/21 (100%)  |  pins: 0/29 (29 unpinned)
+2026-11-30T04:02:54.5046971Z   builder  —  34/34 methods (100%)  |  files: 4/4  |  inheritance: 3/4 (75%)  |  arity: 28/28 (100%)  |  params: 27/27 (100%)  |  pins: 0/32 (32 unpinned)
+2026-11-30T04:02:54.5050595Z   mini-magick  —  125/125 methods (100%)  |  files: 8/8  |  inheritance: 5/5 (100%)  |  arity: 78/78 (100%)  |  params: 56/56 (100%)  |  pins: 80/80 (0 unpinned)
+2026-11-30T04:02:54.5055086Z   image-processing  —  105/105 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 71/71 (100%)  |  params: 57/59 (96.6%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:54.5059730Z   rake  —  465/465 methods (100%)  |  files: 36/36  |  inheritance: 25/27 (92.6%)  |  arity: 196/196 (100%)  |  params: 157/157 (100%)  |  pins: 0/283 (283 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5064136Z   thor  —  505/505 methods (100%)  |  files: 29/29  |  inheritance: 22/22 (100%)  |  arity: 319/319 (100%)  |  params: 257/257 (100%)  |  pins: 388/390 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5079643Z   zeitwerk  —  210/210 methods (100%)  |  files: 19/19  |  inheritance: 10/10 (100%)  |  arity: 110/111 (99.1%)  |  params: 76/76 (100%)  |  pins: 90/126 (36 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5083749Z   date  —  9/9 methods (100%)  |  files: 1/1  |  inheritance: 0/1 (0%)  |  arity: 4/4 (100%)  |  params: 2/2 (100%)  |  pins: 0/9 (9 unpinned)
+2026-11-30T04:02:54.5087749Z   rails-dom-testing  —  81/82 methods (98.8%)  |  files: 6/6  |  inheritance: 2/2 (100%)  |  arity: 44/44 (100%)  |  params: 38/38 (100%)  |  pins: 35/38 (3 unpinned)
+2026-11-30T04:02:54.5092435Z   nokogiri  —  340/447 methods (76.1%)  |  files: 28/41  |  1 misplaced  |  inheritance: 13/25 (52%)  |  arity: 234/234 (100%)  |  params: 180/185 (97.3%)  |  pins: 202/256 (54 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5097267Z   libxml-ruby  —  28/99 methods (28.3%)  |  files: 7/7  |  inheritance: 6/7 (85.7%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 0/27 (27 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5101127Z   racc  —  10/434 methods (2.3%)  |  files: 1/11  |  inheritance: 1/1 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 10/10 (0 unpinned)
+2026-11-30T04:02:54.5104824Z   rails-html-sanitizer  —  37/37 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 25/25 (100%)  |  params: 21/21 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:02:54.5109172Z   loofah  —  29/83 methods (34.9%)  |  files: 5/12  |  inheritance: 2/2 (100%)  |  arity: 28/28 (100%)  |  params: 26/26 (100%)  |  pins: 27/27 (0 unpinned)
+2026-11-30T04:02:54.5112846Z   crass  —  70/70 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 41/41 (100%)  |  params: 36/36 (100%)  |  pins: 0/60 (60 unpinned)
+2026-11-30T04:02:54.5117503Z   i18n  —  395/395 methods (100%)  |  files: 27/27  |  inheritance: 13/13 (100%)  |  arity: 213/213 (100%)  |  params: 156/156 (100%)  |  pins: 292/292 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5121224Z   erubi  —  25/25 methods (100%)  |  files: 3/3  |  inheritance: 3/3 (100%)  |  arity: 21/21 (100%)  |  params: 20/20 (100%)  |  pins: 0/22 (22 unpinned)
+2026-11-30T04:02:54.5125259Z   solid-cache  —  253/253 methods (100%)  |  files: 23/23  |  inheritance: 13/13 (100%)  |  arity: 129/129 (100%)  |  params: 87/87 (100%)  |  pins: 0/160 (160 unpinned)
+2026-11-30T04:02:54.5129227Z   tzinfo  —  246/372 methods (66.1%)  |  files: 35/45  |  inheritance: 28/28 (100%)  |  arity: 147/147 (100%)  |  params: 111/115 (96.5%)  |  pins: 0/197 (197 unpinned)
+2026-11-30T04:02:54.5133783Z   solid-queue  —  957/957 methods (100%)  |  files: 76/76  |  inheritance: 47/48 (97.9%)  |  arity: 394/394 (100%)  |  params: 196/196 (100%)  |  pins: 0/654 (654 unpinned)
+2026-11-30T04:02:54.5137601Z   solid-cable  —  23/23 methods (100%)  |  files: 7/7  |  inheritance: 7/7 (100%)  |  arity: 9/9 (100%)  |  params: 4/4 (100%)  |  pins: 17/21 (4 unpinned)
+2026-11-30T04:02:54.5141850Z   raabro  —  101/101 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 64/64 (100%)  |  params: 56/56 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:54.5145437Z   et-orbi  —  110/110 methods (100%)  |  files: 5/5  |  inheritance: 1/1 (100%)  |  arity: 60/60 (100%)  |  params: 50/50 (100%)  |  pins: 0/97 (97 unpinned)
+2026-11-30T04:02:54.5149361Z   fugit  —  349/349 methods (100%)  |  files: 6/6  |  inheritance: 3/3 (100%)  |  arity: 290/290 (100%)  |  params: 270/270 (100%)  |  pins: 0/319 (319 unpinned)
+2026-11-30T04:02:54.5153058Z   chronic  —  268/268 methods (100%)  |  files: 36/36  |  inheritance: 34/34 (100%)  |  arity: 244/244 (100%)  |  params: 198/198 (100%)  |  pins: 0/244 (244 unpinned)
+2026-11-30T04:02:54.5157728Z   mail  —  1278/1278 methods (100%)  |  files: 91/91  |  inheritance: 100/100 (100%)  |  arity: 588/588 (100%)  |  params: 412/413 (99.8%)  |  pins: 0/784 (784 unpinned)
+2026-11-30T04:02:54.5161477Z   mini-mime  —  23/23 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 12/12 (100%)  |  pins: 0/13 (13 unpinned)
+2026-11-30T04:02:54.5165540Z   net-smtp  —  106/106 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 57/57 (100%)  |  params: 46/46 (100%)  |  pins: 0/79 (79 unpinned)
+2026-11-30T04:02:54.5169768Z   listen  —  12/12 methods (100%)  |  files: 2/2  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:02:54.5173466Z   turbo-rails  —  223/223 methods (100%)  |  files: 27/27  |  6 misplaced  |  inheritance: 7/7 (100%)  |  arity: 161/161 (100%)  |  params: 27/27 (100%)  |  pins: 0/180 (180 unpinned)
+2026-11-30T04:02:54.5177671Z   stimulus-rails  —  6/6 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:02:54.5181198Z   vite-assets  —  211/211 methods (100%)  |  files: 24/24  |  inheritance: 21/21 (100%)  |  arity: 116/116 (100%)  |  params: 96/96 (100%)  |  pins: 0/171 (171 unpinned)
+2026-11-30T04:02:54.5184848Z   vite-trails  —  17/17 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 8/8 (100%)  |  pins: 0/17 (17 unpinned)
+2026-11-30T04:02:54.5190371Z   rqrcode-core  —  82/82 methods (100%)  |  files: 11/11  |  inheritance: 11/11 (100%)  |  arity: 62/62 (100%)  |  params: 60/60 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:02:54.5194235Z   rqrcode  —  10/11 methods (90.9%)  |  files: 4/5  |  inheritance: 2/2 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:02:54.5198637Z   Overall: 29702/30504 methods (97.4%)  |  files: 1985/2026  |  inheritance: 1398/1422 (98.3%)  |  arity: 16450/16476 (99.8%)
+2026-11-30T04:03:05.1046858Z ##[group]Run if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
+2026-11-30T04:03:05.1092501Z ##[endgroup]
+2026-11-30T04:03:05.4164974Z bump-ledger rows: rails none
+2026-11-30T04:03:05.4166168Z bump-ledger rows: rack none
+2026-11-30T04:03:05.4167197Z bump-ledger rows: rack-session none
+2026-11-30T04:03:05.4168073Z bump-ledger rows: rack-cors none
+2026-11-30T04:03:05.4169004Z bump-ledger rows: rack-proxy none
+2026-11-30T04:03:05.4169897Z bump-ledger rows: rack-test none
+2026-11-30T04:03:05.4170785Z bump-ledger rows: rack-cache none
+2026-11-30T04:03:05.4171627Z bump-ledger rows: rackup none
+2026-11-30T04:03:05.4172443Z bump-ledger rows: did_you_mean none
+2026-11-30T04:03:05.4173324Z bump-ledger rows: globalid none
+2026-11-30T04:03:05.4174370Z bump-ledger rows: bcrypt-ruby none
+2026-11-30T04:03:05.4175358Z bump-ledger rows: msgpack none
+2026-11-30T04:03:05.4176301Z bump-ledger rows: mysql2 none
+2026-11-30T04:03:05.4177020Z bump-ledger rows: pg none
+2026-11-30T04:03:05.4177789Z bump-ledger rows: sqlite3 none
+2026-11-30T04:03:05.4178617Z bump-ledger rows: marcel none
+2026-11-30T04:03:05.4179444Z bump-ledger rows: builder none
+2026-11-30T04:03:05.4180420Z bump-ledger rows: mini_magick none
+2026-11-30T04:03:05.4181350Z bump-ledger rows: image_processing none
+2026-11-30T04:03:05.4182142Z bump-ledger rows: rake none
+2026-11-30T04:03:05.4182890Z bump-ledger rows: thor none
+2026-11-30T04:03:05.4183725Z bump-ledger rows: zeitwerk none
+2026-11-30T04:03:05.4184492Z bump-ledger rows: date none
+2026-11-30T04:03:05.4185314Z bump-ledger rows: minitest none
+2026-11-30T04:03:05.4186409Z bump-ledger rows: rails-dom-testing none
+2026-11-30T04:03:05.4187270Z bump-ledger rows: nokogiri none
+2026-11-30T04:03:05.4188008Z bump-ledger rows: libxml-ruby none
+2026-11-30T04:03:05.4188703Z bump-ledger rows: racc none
+2026-11-30T04:03:05.4189422Z bump-ledger rows: rails-html-sanitizer none
+2026-11-30T04:03:05.4190143Z bump-ledger rows: loofah none
+2026-11-30T04:03:05.4190824Z bump-ledger rows: crass none
+2026-11-30T04:03:05.4191488Z bump-ledger rows: ruby none
+2026-11-30T04:03:05.4192186Z bump-ledger rows: writebook none
+2026-11-30T04:03:05.4192863Z bump-ledger rows: libyaml none
+2026-11-30T04:03:05.4193479Z bump-ledger rows: i18n none
+2026-11-30T04:03:05.4194081Z bump-ledger rows: erubi none
+2026-11-30T04:03:05.4194744Z bump-ledger rows: solid_cache none
+2026-11-30T04:03:05.4195447Z bump-ledger rows: tzinfo none
+2026-11-30T04:03:05.4196468Z bump-ledger rows: tzinfo-data none
+2026-11-30T04:03:05.4197359Z bump-ledger rows: solid_queue none
+2026-11-30T04:03:05.4198137Z bump-ledger rows: solid_cable none
+2026-11-30T04:03:05.4199127Z bump-ledger rows: raabro none
+2026-11-30T04:03:05.4200199Z bump-ledger rows: et-orbi none
+2026-11-30T04:03:05.4201205Z bump-ledger rows: fugit none
+2026-11-30T04:03:05.4202267Z bump-ledger rows: chronic none
+2026-11-30T04:03:05.4203290Z bump-ledger rows: mail none
+2026-11-30T04:03:05.4204259Z bump-ledger rows: mini_mime none
+2026-11-30T04:03:05.4205396Z bump-ledger rows: mime-types none
+2026-11-30T04:03:05.4206720Z bump-ledger rows: mime-types-data none
+2026-11-30T04:03:05.4207881Z bump-ledger rows: net-smtp none
+2026-11-30T04:03:05.4208777Z bump-ledger rows: net-protocol none
+2026-11-30T04:03:05.4209340Z bump-ledger rows: listen none
+2026-11-30T04:03:05.4209810Z bump-ledger rows: turbo-rails none
+2026-11-30T04:03:05.4210284Z bump-ledger rows: stimulus-rails none
+2026-11-30T04:03:05.4211349Z bump-ledger rows: vite_ruby none
+2026-11-30T04:03:05.4211865Z bump-ledger rows: rqrcode_core none
+2026-11-30T04:03:05.4212340Z bump-ledger rows: rqrcode none
+2026-11-30T04:03:05.9846952Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --calls
+2026-11-30T04:03:05.9894181Z ##[endgroup]
+2026-11-30T04:03:18.5860700Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
+2026-11-30T04:03:18.5980744Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4611 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.6353692Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:03:18.6357931Z   activemodel  —  821/821 methods (100%)  |  files: 68/68  |  inheritance: 41/41 (100%)  |  arity: 483/483 (100%)  |  params: 360/360 (100%)  |  pins: 551/573 (22 unpinned)
+2026-11-30T04:03:18.6441504Z   activesupport  —  2357/2357 methods (100%)  |  files: 230/230  |  inheritance: 95/96 (99%)  |  arity: 1597/1597 (100%)  |  params: 967/967 (100%)  |  pins: 1622/1663 (41 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.6726598Z   actiondispatch  —  1816/1816 methods (100%)  |  files: 83/83  |  inheritance: 71/72 (98.6%)  |  arity: 1101/1102 (99.9%)  |  params: 743/743 (100%)  |  pins: 1417/1423 (6 unpinned)
+2026-11-30T04:03:18.6811186Z   actioncontroller  —  859/859 methods (100%)  |  files: 43/43  |  inheritance: 15/15 (100%)  |  arity: 476/476 (100%)  |  params: 264/264 (100%)  |  pins: 491/493 (2 unpinned)
+2026-11-30T04:03:18.6861704Z   abstractcontroller  —  178/178 methods (100%)  |  files: 13/13  |  inheritance: 4/4 (100%)  |  arity: 103/103 (100%)  |  params: 63/63 (100%)  |  pins: 87/87 (0 unpinned)
+2026-11-30T04:03:18.6891711Z   actionpackversion  —  2/2 methods (100%)  |  files: 2/2  |  arity: 1/1 (100%)  |  pins: 2/2 (0 unpinned)
+2026-11-30T04:03:18.6904954Z   actionview  —  3077/3077 methods (100%)  |  files: 107/107  |  inheritance: 78/78 (100%)  |  arity: 1237/1239 (99.8%)  |  params: 997/997 (100%)  |  pins: 1232/1240 (8 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7096606Z   actioncable  —  497/497 methods (100%)  |  files: 42/42  |  inheritance: 26/26 (100%)  |  arity: 253/253 (100%)  |  params: 175/175 (100%)  |  pins: 340/340 (0 unpinned)
+2026-11-30T04:03:18.7104070Z   activejob  —  370/370 methods (100%)  |  files: 38/38  |  inheritance: 21/21 (100%)  |  arity: 192/193 (99.5%)  |  params: 132/132 (100%)  |  pins: 192/192 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7111577Z   actionmailer  —  229/229 methods (100%)  |  files: 20/20  |  inheritance: 9/9 (100%)  |  arity: 141/141 (100%)  |  params: 81/81 (100%)  |  pins: 135/135 (0 unpinned)
+2026-11-30T04:03:18.7119393Z   activestorage  —  700/700 methods (100%)  |  files: 69/69  |  inheritance: 63/63 (100%)  |  arity: 427/427 (100%)  |  params: 223/224 (99.6%)  |  pins: 417/464 (47 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7127662Z   actionmailbox  —  177/177 methods (100%)  |  files: 34/34  |  inheritance: 22/22 (100%)  |  arity: 92/92 (100%)  |  params: 40/40 (100%)  |  pins: 119/122 (3 unpinned)
+2026-11-30T04:03:18.7134610Z   actiontext  —  253/253 methods (100%)  |  files: 29/29  |  inheritance: 15/15 (100%)  |  arity: 135/135 (100%)  |  params: 86/86 (100%)  |  pins: 165/173 (8 unpinned)
+2026-11-30T04:03:18.7141940Z   trailties  —  1764/1764 methods (100%)  |  files: 145/145  |  inheritance: 122/123 (99.2%)  |  arity: 783/783 (100%)  |  params: 405/405 (100%)  |  pins: 1281/1293 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7149441Z   rack  —  602/602 methods (100%)  |  files: 45/45  |  inheritance: 43/43 (100%)  |  arity: 389/389 (100%)  |  params: 291/291 (100%)  |  pins: 476/504 (28 unpinned)
+2026-11-30T04:03:18.7157122Z   rack-session  —  98/98 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 73/73 (100%)  |  params: 63/63 (100%)  |  pins: 82/82 (0 unpinned)
+2026-11-30T04:03:18.7164512Z   rack-cors  —  64/64 methods (100%)  |  files: 5/5  |  inheritance: 5/5 (100%)  |  arity: 35/35 (100%)  |  params: 27/27 (100%)  |  pins: 0/41 (41 unpinned)
+2026-11-30T04:03:18.7171427Z   rack-proxy  —  50/50 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 31/31 (100%)  |  params: 18/18 (100%)  |  pins: 0/28 (28 unpinned)
+2026-11-30T04:03:18.7178304Z   rack-test  —  108/108 methods (100%)  |  files: 5/5  |  inheritance: 3/3 (100%)  |  arity: 65/65 (100%)  |  params: 48/48 (100%)  |  pins: 67/67 (0 unpinned)
+2026-11-30T04:03:18.7185510Z   rack-cache  —  157/157 methods (100%)  |  files: 11/11  |  inheritance: 8/8 (100%)  |  arity: 78/78 (100%)  |  params: 55/56 (98.2%)  |  pins: 0/126 (126 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7193157Z   rackup  —  51/51 methods (100%)  |  files: 4/4  |  inheritance: 3/3 (100%)  |  arity: 31/31 (100%)  |  params: 22/22 (100%)  |  pins: 0/48 (48 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7200697Z   did-you-mean  —  26/29 methods (89.7%)  |  files: 9/9  |  inheritance: 5/5 (100%)  |  arity: 15/15 (100%)  |  params: 14/14 (100%)  |  pins: 16/25 (9 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7208318Z   globalid  —  93/93 methods (100%)  |  files: 7/7  |  inheritance: 5/5 (100%)  |  arity: 72/72 (100%)  |  params: 59/59 (100%)  |  pins: 68/68 (0 unpinned)
+2026-11-30T04:03:18.7215067Z   bcrypt  —  18/18 methods (100%)  |  files: 2/2  |  inheritance: 3/3 (100%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 13/13 (0 unpinned)
+2026-11-30T04:03:18.7221953Z   msgpack  —  35/35 methods (100%)  |  files: 8/8  |  inheritance: 5/7 (71.4%)  |  arity: 31/31 (100%)  |  params: 24/24 (100%)  |  pins: 0/27 (27 unpinned)
+2026-11-30T04:03:18.7244201Z   mysql2  —  19/19 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 10/10 (100%)  |  params: 8/8 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7252252Z   pg  —  120/120 methods (100%)  |  files: 19/19  |  inheritance: 24/24 (100%)  |  arity: 79/79 (100%)  |  params: 31/38 (81.6%)  |  pins: 11/21 (10 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7259647Z   sqlite3  —  306/306 methods (100%)  |  files: 7/7  |  inheritance: 4/5 (80%)  |  arity: 108/109 (99.1%)  |  params: 52/52 (100%)  |  pins: 151/183 (32 unpinned)
+2026-11-30T04:03:18.7267117Z   marcel  —  32/32 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 22/22 (100%)  |  params: 21/21 (100%)  |  pins: 0/29 (29 unpinned)
+2026-11-30T04:03:18.7273783Z   builder  —  34/34 methods (100%)  |  files: 4/4  |  inheritance: 3/4 (75%)  |  arity: 28/28 (100%)  |  params: 27/27 (100%)  |  pins: 0/32 (32 unpinned)
+2026-11-30T04:03:18.7280547Z   mini-magick  —  125/125 methods (100%)  |  files: 8/8  |  inheritance: 5/5 (100%)  |  arity: 78/78 (100%)  |  params: 56/56 (100%)  |  pins: 80/80 (0 unpinned)
+2026-11-30T04:03:18.7287879Z   image-processing  —  105/105 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 71/71 (100%)  |  params: 57/59 (96.6%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:03:18.7295501Z   rake  —  465/465 methods (100%)  |  files: 36/36  |  inheritance: 25/27 (92.6%)  |  arity: 196/196 (100%)  |  params: 157/157 (100%)  |  pins: 0/283 (283 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7303345Z   thor  —  505/505 methods (100%)  |  files: 29/29  |  inheritance: 22/22 (100%)  |  arity: 319/319 (100%)  |  params: 257/257 (100%)  |  pins: 388/390 (2 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7311237Z   zeitwerk  —  210/210 methods (100%)  |  files: 19/19  |  inheritance: 10/10 (100%)  |  arity: 110/111 (99.1%)  |  params: 76/76 (100%)  |  pins: 90/126 (36 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7318203Z   date  —  9/9 methods (100%)  |  files: 1/1  |  inheritance: 0/1 (0%)  |  arity: 4/4 (100%)  |  params: 2/2 (100%)  |  pins: 0/9 (9 unpinned)
+2026-11-30T04:03:18.7324858Z   rails-dom-testing  —  81/82 methods (98.8%)  |  files: 6/6  |  inheritance: 2/2 (100%)  |  arity: 44/44 (100%)  |  params: 38/38 (100%)  |  pins: 35/38 (3 unpinned)
+2026-11-30T04:03:18.7332373Z   nokogiri  —  340/447 methods (76.1%)  |  files: 28/41  |  1 misplaced  |  inheritance: 13/25 (52%)  |  arity: 234/234 (100%)  |  params: 180/185 (97.3%)  |  pins: 202/256 (54 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7340266Z   libxml-ruby  —  28/99 methods (28.3%)  |  files: 7/7  |  inheritance: 6/7 (85.7%)  |  arity: 15/15 (100%)  |  params: 12/12 (100%)  |  pins: 0/27 (27 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7347793Z   racc  —  10/434 methods (2.3%)  |  files: 1/11  |  inheritance: 1/1 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 10/10 (0 unpinned)
+2026-11-30T04:03:18.7354521Z   rails-html-sanitizer  —  37/37 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 25/25 (100%)  |  params: 21/21 (100%)  |  pins: 34/34 (0 unpinned)
+2026-11-30T04:03:18.7361376Z   loofah  —  29/83 methods (34.9%)  |  files: 5/12  |  inheritance: 2/2 (100%)  |  arity: 28/28 (100%)  |  params: 26/26 (100%)  |  pins: 27/27 (0 unpinned)
+2026-11-30T04:03:18.7368130Z   crass  —  70/70 methods (100%)  |  files: 4/4  |  inheritance: 4/4 (100%)  |  arity: 41/41 (100%)  |  params: 36/36 (100%)  |  pins: 0/60 (60 unpinned)
+2026-11-30T04:03:18.7375075Z   i18n  —  395/395 methods (100%)  |  files: 27/27  |  inheritance: 13/13 (100%)  |  arity: 213/213 (100%)  |  params: 156/156 (100%)  |  pins: 292/292 (0 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7382076Z   erubi  —  25/25 methods (100%)  |  files: 3/3  |  inheritance: 3/3 (100%)  |  arity: 21/21 (100%)  |  params: 20/20 (100%)  |  pins: 0/22 (22 unpinned)
+2026-11-30T04:03:18.7390334Z   solid-cache  —  253/253 methods (100%)  |  files: 23/23  |  inheritance: 13/13 (100%)  |  arity: 129/129 (100%)  |  params: 87/87 (100%)  |  pins: 0/160 (160 unpinned)
+2026-11-30T04:03:18.7397225Z   tzinfo  —  246/372 methods (66.1%)  |  files: 35/45  |  inheritance: 28/28 (100%)  |  arity: 147/147 (100%)  |  params: 111/115 (96.5%)  |  pins: 0/197 (197 unpinned)
+2026-11-30T04:03:18.7403949Z   solid-queue  —  957/957 methods (100%)  |  files: 76/76  |  inheritance: 47/48 (97.9%)  |  arity: 394/394 (100%)  |  params: 196/196 (100%)  |  pins: 0/654 (654 unpinned)
+2026-11-30T04:03:18.7410921Z   solid-cable  —  23/23 methods (100%)  |  files: 7/7  |  inheritance: 7/7 (100%)  |  arity: 9/9 (100%)  |  params: 4/4 (100%)  |  pins: 17/21 (4 unpinned)
+2026-11-30T04:03:18.7418266Z   raabro  —  101/101 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 64/64 (100%)  |  params: 56/56 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:03:18.7424896Z   et-orbi  —  110/110 methods (100%)  |  files: 5/5  |  inheritance: 1/1 (100%)  |  arity: 60/60 (100%)  |  params: 50/50 (100%)  |  pins: 0/97 (97 unpinned)
+2026-11-30T04:03:18.7431695Z   fugit  —  349/349 methods (100%)  |  files: 6/6  |  inheritance: 3/3 (100%)  |  arity: 290/290 (100%)  |  params: 270/270 (100%)  |  pins: 0/319 (319 unpinned)
+2026-11-30T04:03:18.7438723Z   chronic  —  268/268 methods (100%)  |  files: 36/36  |  inheritance: 34/34 (100%)  |  arity: 244/244 (100%)  |  params: 198/198 (100%)  |  pins: 0/244 (244 unpinned)
+2026-11-30T04:03:18.7445768Z   mail  —  1278/1278 methods (100%)  |  files: 91/91  |  inheritance: 100/100 (100%)  |  arity: 588/588 (100%)  |  params: 412/413 (99.8%)  |  pins: 0/784 (784 unpinned)
+2026-11-30T04:03:18.7452669Z   mini-mime  —  23/23 methods (100%)  |  files: 1/1  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 12/12 (100%)  |  pins: 0/13 (13 unpinned)
+2026-11-30T04:03:18.7460125Z   net-smtp  —  106/106 methods (100%)  |  files: 6/6  |  inheritance: 6/6 (100%)  |  arity: 57/57 (100%)  |  params: 46/46 (100%)  |  pins: 0/79 (79 unpinned)
+2026-11-30T04:03:18.7467246Z   listen  —  12/12 methods (100%)  |  files: 2/2  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/12 (12 unpinned)  (some intentionally excluded, see unported-files/)
+2026-11-30T04:03:18.7474316Z   turbo-rails  —  223/223 methods (100%)  |  files: 27/27  |  6 misplaced  |  inheritance: 7/7 (100%)  |  arity: 161/161 (100%)  |  params: 27/27 (100%)  |  pins: 0/180 (180 unpinned)
+2026-11-30T04:03:18.7481245Z   stimulus-rails  —  6/6 methods (100%)  |  files: 2/2  |  inheritance: 2/2 (100%)  |  arity: 4/4 (100%)  |  params: 4/4 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:03:18.7488035Z   vite-assets  —  211/211 methods (100%)  |  files: 24/24  |  inheritance: 21/21 (100%)  |  arity: 116/116 (100%)  |  params: 96/96 (100%)  |  pins: 0/171 (171 unpinned)
+2026-11-30T04:03:18.7494871Z   vite-trails  —  17/17 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 13/13 (100%)  |  params: 8/8 (100%)  |  pins: 0/17 (17 unpinned)
+2026-11-30T04:03:18.7502014Z   rqrcode-core  —  82/82 methods (100%)  |  files: 11/11  |  inheritance: 11/11 (100%)  |  arity: 62/62 (100%)  |  params: 60/60 (100%)  |  pins: 0/73 (73 unpinned)
+2026-11-30T04:03:18.7508658Z   rqrcode  —  10/11 methods (90.9%)  |  files: 4/5  |  inheritance: 2/2 (100%)  |  arity: 6/6 (100%)  |  params: 5/5 (100%)  |  pins: 0/6 (6 unpinned)
+2026-11-30T04:03:18.7516511Z   Overall: 29702/30504 methods (97.4%)  |  files: 1985/2026  |  inheritance: 1398/1422 (98.3%)  |  arity: 16450/16476 (99.8%)
+2026-11-30T04:03:18.7526411Z   Calls (advisory): 17855 matched pairs checked, 26 omit a ported-method call Rails makes — see output/call-mismatches.json
+2026-11-30T04:03:18.7528285Z   Call args (advisory): 22599 call sites compared, 443 pass different arguments — see output/call-arg-mismatches.json
+2026-11-30T04:05:58.5540251Z ##[group]Run node scripts/ci/bg-gates.mjs wait test-compare
+2026-11-30T04:05:58.5582415Z ##[endgroup]
+2026-11-30T04:05:58.5979799Z   arel  —  739/739 tests (0 permanent) (100%)  |  59/59 files  |  0 misplaced
+2026-11-30T04:05:58.6037457Z   activerecord  —  9024/9029 tests (81 permanent) (99.9%) (4 skipped, 7 extra (TS only))  |  361/361 files  |  0 misplaced
+2026-11-30T04:05:58.6404749Z   activemodel  —  1039/1039 tests (4 permanent) (100%)  |  57/57 files  |  0 misplaced
+2026-11-30T04:05:58.6458404Z   activesupport  —  3940/3982 tests (60 permanent) (98.9%) (34 skipped, 223 extra (TS only))  |  170/170 files  |  5 misplaced
+2026-11-30T04:05:58.6640502Z   actiondispatch  —  1658/1671 tests (7 permanent) (99.2%) (20 skipped, 1 assertion-count-mismatch (see --assertions), 1 assertion-kind-mismatch (see --assertions), 84 extra (TS only))  |  71/71 files  |  0 misplaced
+2026-11-30T04:05:58.6712201Z   actioncontroller  —  1961/1961 tests (4 permanent) (100%) (4 skipped, 15 extra (TS only))  |  92/92 files  |  0 misplaced
+2026-11-30T04:05:58.6811162Z   abstractcontroller  —  52/52 tests (0 permanent) (100%) (33 extra (TS only))  |  3/3 files  |  0 misplaced
+2026-11-30T04:05:58.6815468Z   actionview  —  2579/2579 tests (34 permanent) (100%) (34 skipped, 1 extra (TS only))  |  62/62 files  |  0 misplaced
+2026-11-30T04:05:58.6850755Z   actioncable  —  215/215 tests (2 permanent) (100%) (2 skipped)  |  31/31 files  |  0 misplaced
+2026-11-30T04:05:58.6866903Z   activejob  —  400/400 tests (3 permanent) (100%)  |  20/20 files  |  0 misplaced
+2026-11-30T04:05:58.6877539Z   actionmailer  —  255/255 tests (0 permanent) (100%)  |  16/16 files  |  0 misplaced
+2026-11-30T04:05:58.6886343Z   activestorage  —  498/549 tests (9 permanent) (90.7%) (8 skipped)  |  46/46 files  |  0 misplaced
+2026-11-30T04:05:58.6909479Z   actionmailbox  —  107/107 tests (0 permanent) (100%)  |  24/24 files  |  0 misplaced
+2026-11-30T04:05:58.6924067Z   actiontext  —  115/115 tests (1 permanent) (100%) (1 skipped)  |  16/16 files  |  0 misplaced
+2026-11-30T04:05:58.6933264Z   trailties  —  1998/2301 tests (79 permanent) (86.8%) (122 skipped, 96 extra (TS only))  |  130/150 files  |  0 misplaced
+2026-11-30T04:05:58.7008058Z   rack  —  952/952 tests (8 permanent) (100%) (8 skipped, 1 assertion-count-mismatch (see --assertions), 1 assertion-kind-mismatch (see --assertions), 1 extra (TS only))  |  39/39 files  |  0 misplaced
+2026-11-30T04:05:58.7025538Z   rack-session  —  124/125 tests (0 permanent) (99.2%) (1 skipped)  |  7/7 files  |  0 misplaced
+2026-11-30T04:05:58.7030568Z   rack-cors  —  57/57 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7033033Z   rack-proxy  —  99/99 tests (1 permanent) (100%) (1 skipped)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7042429Z   rack-test  —  234/234 tests (0 permanent) (100%)  |  8/8 files  |  0 misplaced
+2026-11-30T04:05:58.7047974Z   rack-cache  —  222/222 tests (4 permanent) (100%) (4 skipped, 4 extra (TS only))  |  10/10 files  |  0 misplaced
+2026-11-30T04:05:58.7053417Z   rackup  —  56/56 tests (8 permanent) (100%)  |  3/3 files  |  0 misplaced
+2026-11-30T04:05:58.7056360Z   did-you-mean  —  17/18 tests (0 permanent) (94.4%)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7060536Z   globalid  —  148/148 tests (8 permanent) (100%) (1 extra (TS only))  |  7/7 files  |  0 misplaced
+2026-11-30T04:05:58.7065203Z   bcrypt  —  39/39 tests (0 permanent) (100%)  |  3/3 files  |  0 misplaced
+2026-11-30T04:05:58.7068021Z   msgpack  —  348/348 tests (26 permanent) (100%) (26 skipped)  |  15/15 files  |  0 misplaced
+2026-11-30T04:05:58.7075329Z   mysql2  —  214/214 tests (62 permanent) (100%) (62 skipped)  |  4/4 files  |  0 misplaced
+2026-11-30T04:05:58.7078468Z   pg  —  60/60 tests (528 permanent) (100%) (1 skipped, 60 extra (TS only))  |  4/6 files  |  0 misplaced
+2026-11-30T04:05:58.7082472Z   sqlite3  —  116/116 tests (156 permanent) (100%) (2 skipped, 20 extra (TS only))  |  12/12 files  |  0 misplaced
+2026-11-30T04:05:58.7089550Z   marcel  —  19/19 tests (1 permanent) (100%) (1 skipped)  |  8/8 files  |  0 misplaced
+2026-11-30T04:05:58.7094357Z   builder  —  98/98 tests (0 permanent) (100%)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7098026Z   mini-magick  —  146/146 tests (0 permanent) (100%)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7101827Z   image-processing  —  177/177 tests (1 permanent) (100%) (1 skipped)  |  4/4 files  |  0 misplaced
+2026-11-30T04:05:58.7104958Z   rake  —  593/593 tests (6 permanent) (100%) (6 skipped)  |  46/46 files  |  0 misplaced
+2026-11-30T04:05:58.7127910Z   thor  —  808/808 tests (15 permanent) (100%) (1 skipped)  |  28/28 files  |  0 misplaced
+2026-11-30T04:05:58.7141540Z   zeitwerk  —  389/389 tests (30 permanent) (100%) (30 skipped, 1 extra (TS only))  |  41/41 files  |  0 misplaced
+2026-11-30T04:05:58.7161245Z   date  —  137/137 tests (5 permanent) (100%)  |  10/10 files  |  0 misplaced
+2026-11-30T04:05:58.7167583Z   rails-dom-testing  —  63/63 tests (6 permanent) (100%) (6 skipped)  |  3/3 files  |  0 misplaced
+2026-11-30T04:05:58.7170688Z   nokogiri  —  150/363 tests (12 permanent) (41.3%) (21 skipped, 11 wrong describe, 34 extra (TS only))  |  6/6 files  |  1 misplaced
+2026-11-30T04:05:58.7184258Z   libxml-ruby  —  7/69 tests (3 permanent) (10.1%) (3 skipped)  |  2/4 files  |  0 misplaced
+2026-11-30T04:05:58.7187320Z   racc  —  0/0 tests (0 permanent) (0%)  |  0/0 files  |  0 misplaced
+2026-11-30T04:05:58.7189125Z   rails-html-sanitizer  —  42/222 tests (2 permanent) (18.9%) (2 skipped, 3 extra (TS only))  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7191337Z   loofah  —  79/79 tests (4 permanent) (100%) (4 skipped)  |  1/1 files  |  0 misplaced
+2026-11-30T04:05:58.7193275Z   crass  —  15/15 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7195943Z   ruby-compat  —  64/547 tests (16 permanent) (11.7%) (20 skipped, 24 extra (TS only))  |  7/62 files  |  0 misplaced
+2026-11-30T04:05:58.7225573Z   i18n  —  1481/1481 tests (49 permanent) (100%) (48 skipped)  |  34/34 files  |  0 misplaced
+2026-11-30T04:05:58.7242055Z   erubi  —  38/38 tests (1 permanent) (100%) (1 skipped, 6 extra (TS only))  |  1/1 files  |  0 misplaced
+2026-11-30T04:05:58.7244025Z   solid-cache  —  260/260 tests (2 permanent) (100%) (2 skipped, 202 extra (TS only))  |  30/30 files  |  0 misplaced
+2026-11-30T04:05:58.7261917Z   tzinfo  —  478/1176 tests (7 permanent) (40.6%) (19 skipped, 25 extra (TS only))  |  33/51 files  |  0 misplaced
+2026-11-30T04:05:58.7286682Z   solid-queue  —  375/384 tests (4 permanent) (97.7%) (13 skipped)  |  42/42 files  |  0 misplaced
+2026-11-30T04:05:58.7307857Z   solid-cable  —  23/23 tests (0 permanent) (100%)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7312198Z   raabro  —  89/89 tests (0 permanent) (100%)  |  15/15 files  |  0 misplaced
+2026-11-30T04:05:58.7319487Z   et-orbi  —  151/151 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7321885Z   fugit  —  509/509 tests (1 permanent) (100%) (1 skipped)  |  5/5 files  |  0 misplaced
+2026-11-30T04:05:58.7325928Z   chronic  —  163/163 tests (0 permanent) (100%)  |  21/21 files  |  0 misplaced
+2026-11-30T04:05:58.7336479Z   mail  —  1631/1631 tests (8 permanent) (100%) (8 skipped)  |  81/81 files  |  0 misplaced
+2026-11-30T04:05:58.7376927Z   mini-mime  —  9/9 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7379491Z   net-smtp  —  95/95 tests (0 permanent) (100%) (14 wrong describe)  |  4/4 files  |  0 misplaced
+2026-11-30T04:05:58.7389749Z   listen  —  18/18 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7392220Z   turbo-rails  —  247/247 tests (0 permanent) (100%)  |  18/18 files  |  0 misplaced
+2026-11-30T04:05:58.7402586Z   stimulus-rails  —  14/14 tests (0 permanent) (100%)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7404909Z   vite-assets  —  99/99 tests (0 permanent) (100%)  |  12/12 files  |  0 misplaced
+2026-11-30T04:05:58.7411412Z   vite-trails  —  20/20 tests (1 permanent) (100%) (1 skipped)  |  2/2 files  |  0 misplaced
+2026-11-30T04:05:58.7413939Z   rqrcode-core  —  101/101 tests (1 permanent) (100%) (1 skipped)  |  8/8 files  |  0 misplaced
+2026-11-30T04:05:58.7419450Z   rqrcode  —  46/60 tests (0 permanent) (76.7%)  |  4/5 files  |  0 misplaced
+2026-11-30T04:05:58.7423720Z   Overall: 35900/37975 tests (1260 permanent) (94.5%) (523 skipped, 25 wrong describe, 2 assertion-count-mismatch (see --assertions), 2 assertion-kind-mismatch (see --assertions), 840 extra (TS only))  |  1775/1873 files  |  6 misplaced
+2026-11-30T04:05:58.7456506Z ##[group]Run node scripts/ci/bg-gates.mjs wait assertions
+2026-11-30T04:05:58.7498346Z ##[endgroup]

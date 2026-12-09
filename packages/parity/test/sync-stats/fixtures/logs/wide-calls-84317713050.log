@@ -1,0 +1,62 @@
+# Rails API/Test Comparison job 84317713050, commit b1ab368e35433bb0b7fe4ca5ddcace7dc11aeba2 PR #4316: a --wide-calls run. Trimmed from raw_job_logs: the classified steps and one step on each side, keeping each step's ##[ lines and the lines the stats sync parses.
+2026-06-30T14:37:40.8589442Z ##[group]Run cd scripts/test-compare && TEST_PATHS_JSON=$(pnpm -s -C ../.. vendor:fetch --print-test-paths) ruby extract-ruby-tests.rb
+2026-06-30T14:37:40.8623445Z ##[endgroup]
+2026-06-30T14:37:46.0841089Z ##[group]Run pnpm exec tsx scripts/api-compare/extract-ts-api.ts && pnpm exec tsx scripts/api-compare/compare.ts
+2026-06-30T14:37:46.0874396Z ##[endgroup]
+2026-06-30T14:38:03.1076881Z   arel  —  938/938 methods (100%)  |  files: 69/69  |  inheritance: 69/69 (100%)  |  arity: 681/681 (100%)
+2026-06-30T14:38:03.1167535Z   activerecord  —  5853/5853 methods (100%)  |  files: 275/275  |  inheritance: 210/210 (100%)  |  arity: 3915/3991 (98.1%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:03.1549942Z   activemodel  —  681/681 methods (100%)  |  files: 63/63  |  inheritance: 41/41 (100%)  |  arity: 438/445 (98.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:03.1620508Z   activesupport  —  678/2327 methods (29.1%)  |  files: 76/174  |  4 misplaced  |  inheritance: 50/57 (87.7%)  |  arity: 485/503 (96.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:03.1832397Z   actiondispatch  —  1379/1433 methods (96.2%)  |  files: 81/83  |  inheritance: 61/70 (87.1%)  |  arity: 780/797 (97.9%)
+2026-06-30T14:38:03.1924384Z   actioncontroller  —  522/659 methods (79.2%)  |  files: 42/43  |  inheritance: 16/16 (100%)  |  arity: 345/378 (91.3%)
+2026-06-30T14:38:03.1962631Z   abstractcontroller  —  87/102 methods (85.3%)  |  files: 11/11  |  inheritance: 3/4 (75%)  |  arity: 60/66 (90.9%)
+2026-06-30T14:38:03.1974057Z   actionpackversion  —  1/2 methods (50%)  |  files: 1/1
+2026-06-30T14:38:03.1978227Z   actionview  —  283/2807 methods (10.1%)  |  files: 32/109  |  2 misplaced  |  inheritance: 17/23 (73.9%)  |  arity: 190/196 (96.9%)
+2026-06-30T14:38:03.2074311Z   trailties  —  443/1612 methods (27.5%)  |  files: 55/135  |  inheritance: 24/49 (49%)  |  arity: 189/201 (94%)
+2026-06-30T14:38:03.2076443Z   rack  —  478/490 methods (97.6%)  |  files: 45/46  |  inheritance: 41/43 (95.3%)  |  arity: 297/301 (98.7%)
+2026-06-30T14:38:03.2078474Z   did-you-mean  —  6/6 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:03.2080787Z   globalid  —  63/63 methods (100%)  |  files: 5/5  |  inheritance: 0/4 (0%)  |  arity: 54/54 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:03.2083192Z   Overall: 11412/16973 methods (67.2%)  |  files: 758/1017  |  inheritance: 533/587 (90.8%)  |  arity: 7440/7619 (97.7%)
+2026-06-30T14:38:03.2087337Z   Calls (advisory): 2706 matched pairs checked, 16 omit a ported-method call Rails makes — see output/call-mismatches.json
+2026-06-30T14:38:03.2114485Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --privates
+2026-06-30T14:38:03.2147658Z ##[endgroup]
+2026-06-30T14:38:04.4466252Z   arel  —  938/938 methods (100%)  |  files: 69/69  |  inheritance: 69/69 (100%)  |  arity: 681/681 (100%)
+2026-06-30T14:38:04.4571578Z   activerecord  —  5853/5853 methods (100%)  |  files: 275/275  |  inheritance: 210/210 (100%)  |  arity: 3915/3991 (98.1%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:04.4891689Z   activemodel  —  681/681 methods (100%)  |  files: 63/63  |  inheritance: 41/41 (100%)  |  arity: 438/445 (98.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:04.4949401Z   activesupport  —  678/2327 methods (29.1%)  |  files: 76/174  |  4 misplaced  |  inheritance: 50/57 (87.7%)  |  arity: 485/503 (96.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:04.5181073Z   actiondispatch  —  1379/1433 methods (96.2%)  |  files: 81/83  |  inheritance: 61/70 (87.1%)  |  arity: 780/797 (97.9%)
+2026-06-30T14:38:04.5267034Z   actioncontroller  —  522/659 methods (79.2%)  |  files: 42/43  |  inheritance: 16/16 (100%)  |  arity: 345/378 (91.3%)
+2026-06-30T14:38:04.5304529Z   abstractcontroller  —  87/102 methods (85.3%)  |  files: 11/11  |  inheritance: 3/4 (75%)  |  arity: 60/66 (90.9%)
+2026-06-30T14:38:04.5316077Z   actionpackversion  —  1/2 methods (50%)  |  files: 1/1
+2026-06-30T14:38:04.5319997Z   actionview  —  283/2807 methods (10.1%)  |  files: 32/109  |  2 misplaced  |  inheritance: 17/23 (73.9%)  |  arity: 190/196 (96.9%)
+2026-06-30T14:38:04.5415689Z   trailties  —  443/1612 methods (27.5%)  |  files: 55/135  |  inheritance: 24/49 (49%)  |  arity: 189/201 (94%)
+2026-06-30T14:38:04.5417570Z   rack  —  478/490 methods (97.6%)  |  files: 45/46  |  inheritance: 41/43 (95.3%)  |  arity: 297/301 (98.7%)
+2026-06-30T14:38:04.5419729Z   did-you-mean  —  6/6 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:04.5421899Z   globalid  —  63/63 methods (100%)  |  files: 5/5  |  inheritance: 0/4 (0%)  |  arity: 54/54 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:04.5424266Z   Overall: 11412/16973 methods (67.2%)  |  files: 758/1017  |  inheritance: 533/587 (90.8%)  |  arity: 7440/7619 (97.7%)
+2026-06-30T14:38:04.5428341Z   Calls (advisory): 2706 matched pairs checked, 16 omit a ported-method call Rails makes — see output/call-mismatches.json
+2026-06-30T14:38:05.3028480Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --wide-calls
+2026-06-30T14:38:05.3062099Z ##[endgroup]
+2026-06-30T14:38:06.6015296Z   arel  —  938/938 methods (100%)  |  files: 69/69  |  inheritance: 69/69 (100%)  |  arity: 681/681 (100%)
+2026-06-30T14:38:06.6117755Z   activerecord  —  5853/5853 methods (100%)  |  files: 275/275  |  inheritance: 210/210 (100%)  |  arity: 3915/3991 (98.1%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:06.6546466Z   activemodel  —  681/681 methods (100%)  |  files: 63/63  |  inheritance: 41/41 (100%)  |  arity: 438/445 (98.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:06.6606711Z   activesupport  —  678/2327 methods (29.1%)  |  files: 76/174  |  4 misplaced  |  inheritance: 50/57 (87.7%)  |  arity: 485/503 (96.4%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:06.6793472Z   actiondispatch  —  1379/1433 methods (96.2%)  |  files: 81/83  |  inheritance: 61/70 (87.1%)  |  arity: 780/797 (97.9%)
+2026-06-30T14:38:06.6867378Z   actioncontroller  —  522/659 methods (79.2%)  |  files: 42/43  |  inheritance: 16/16 (100%)  |  arity: 345/378 (91.3%)
+2026-06-30T14:38:06.6915572Z   abstractcontroller  —  87/102 methods (85.3%)  |  files: 11/11  |  inheritance: 3/4 (75%)  |  arity: 60/66 (90.9%)
+2026-06-30T14:38:06.6927270Z   actionpackversion  —  1/2 methods (50%)  |  files: 1/1
+2026-06-30T14:38:06.6931252Z   actionview  —  283/2807 methods (10.1%)  |  files: 32/109  |  2 misplaced  |  inheritance: 17/23 (73.9%)  |  arity: 190/196 (96.9%)
+2026-06-30T14:38:06.7026679Z   trailties  —  443/1612 methods (27.5%)  |  files: 55/135  |  inheritance: 24/49 (49%)  |  arity: 189/201 (94%)
+2026-06-30T14:38:06.7028549Z   rack  —  478/490 methods (97.6%)  |  files: 45/46  |  inheritance: 41/43 (95.3%)  |  arity: 297/301 (98.7%)
+2026-06-30T14:38:06.7030718Z   did-you-mean  —  6/6 methods (100%)  |  files: 3/3  |  inheritance: 1/1 (100%)  |  arity: 6/6 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:06.7032871Z   globalid  —  63/63 methods (100%)  |  files: 5/5  |  inheritance: 0/4 (0%)  |  arity: 54/54 (100%)  (some intentionally excluded, see unported-files.ts)
+2026-06-30T14:38:06.7035444Z   Overall: 11412/16973 methods (67.2%)  |  files: 758/1017  |  inheritance: 533/587 (90.8%)  |  arity: 7440/7619 (97.7%)
+2026-06-30T14:38:06.7039329Z   Calls (advisory, WIDE): 5649 matched pairs checked, 3342 omit a ported-method call Rails makes — see output/call-mismatches-wide.json
+2026-06-30T14:38:06.7066953Z ##[group]Run pnpm exec tsx scripts/api-compare/lint-call-mismatches-wide.ts
+2026-06-30T14:38:06.7099620Z ##[endgroup]
+2026-06-30T14:38:07.4885372Z ##[error]Process completed with exit code 1.
+2026-06-30T14:38:07.4988546Z Post job cleanup.
+2026-06-30T14:38:07.5052637Z Post job cleanup.
+2026-06-30T14:38:07.5089321Z Post job cleanup.
+2026-06-30T14:38:07.6709694Z Post job cleanup.
+2026-06-30T14:38:07.9093076Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4, pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

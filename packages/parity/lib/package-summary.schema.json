@@ -1,0 +1,327 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://blazetrails.dev/schemas/package-summary.json",
+  "title": "package-summary.json",
+  "description": "The frozen contract trailmap's package pages read (RFC 0285 \u00a7 \"The frozen contract\"). Mirrors `Summary` in package-summary.ts.",
+  "definitions": {
+    "ratio": {
+      "type": "object",
+      "required": ["matched", "total"],
+      "properties": {
+        "matched": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
+    },
+    "tagCounts": {
+      "type": "object",
+      "required": ["PERMANENT", "CONVERGEABLE", "none"],
+      "properties": {
+        "PERMANENT": {
+          "type": "integer"
+        },
+        "CONVERGEABLE": {
+          "type": "integer"
+        },
+        "none": {
+          "type": "integer"
+        }
+      }
+    },
+    "tag": {
+      "enum": [
+        "noRailsEquivalent",
+        "missingRailsCall",
+        "missingRailsArgs",
+        "missingRailsName",
+        "inventedArm",
+        "perf",
+        "inlinedFrom",
+        "internal"
+      ]
+    },
+    "skipTest": {
+      "type": "object",
+      "required": ["file", "line", "testName"],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "testName": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "name",
+        "railsCounterpart",
+        "vendorSource",
+        "compareKeys",
+        "description",
+        "claudeMd",
+        "tags",
+        "marks",
+        "params",
+        "predicates",
+        "permanentSkips"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "railsCounterpart": {
+          "type": ["string", "null"]
+        },
+        "vendorSource": {
+          "type": ["string", "null"]
+        },
+        "compareKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "claudeMd": {
+          "type": ["string", "null"]
+        },
+        "tags": {
+          "type": "object",
+          "required": [
+            "noRailsEquivalent",
+            "missingRailsCall",
+            "missingRailsArgs",
+            "missingRailsName",
+            "inventedArm",
+            "perf",
+            "inlinedFrom",
+            "internal"
+          ],
+          "properties": {
+            "noRailsEquivalent": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "missingRailsCall": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "missingRailsArgs": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "missingRailsName": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "inventedArm": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "perf": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "inlinedFrom": {
+              "$ref": "#/definitions/tagCounts"
+            },
+            "internal": {
+              "$ref": "#/definitions/tagCounts"
+            }
+          }
+        },
+        "marks": {
+          "type": "object",
+          "required": [
+            "callMismatchesExclude",
+            "callArgsBaseline",
+            "rubyCompatBaseline",
+            "extraSurfaceNovel",
+            "extraSurfaceTotal",
+            "sends"
+          ],
+          "properties": {
+            "callMismatchesExclude": {
+              "type": "integer"
+            },
+            "callArgsBaseline": {
+              "type": "integer"
+            },
+            "rubyCompatBaseline": {
+              "type": "integer"
+            },
+            "extraSurfaceNovel": {
+              "type": ["integer", "null"]
+            },
+            "extraSurfaceTotal": {
+              "type": ["integer", "null"]
+            },
+            "sends": {
+              "type": "integer"
+            }
+          }
+        },
+        "params": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/ratio"
+            }
+          ]
+        },
+        "predicates": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/ratio"
+            }
+          ]
+        },
+        "permanentSkips": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/skipTest"
+            }
+          }
+        }
+      }
+    },
+    "tagSite": {
+      "type": "object",
+      "required": ["package", "tag", "receipt", "file", "line", "declaration", "citedSection"],
+      "properties": {
+        "package": {
+          "type": "string"
+        },
+        "tag": {
+          "$ref": "#/definitions/tag"
+        },
+        "receipt": {
+          "enum": ["PERMANENT", "CONVERGEABLE", null]
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "declaration": {
+          "type": ["string", "null"]
+        },
+        "citedSection": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "package",
+        "rubyFile",
+        "rubyUrl",
+        "tsFile",
+        "tsPath",
+        "methodsMatched",
+        "methodsMissing",
+        "missingMethods",
+        "testsMatched",
+        "testsPermanent",
+        "testsTotal"
+      ],
+      "properties": {
+        "package": {
+          "type": "string"
+        },
+        "rubyFile": {
+          "type": "string"
+        },
+        "rubyUrl": {
+          "type": ["string", "null"]
+        },
+        "tsFile": {
+          "type": ["string", "null"]
+        },
+        "tsPath": {
+          "type": ["string", "null"]
+        },
+        "methodsMatched": {
+          "type": "integer"
+        },
+        "methodsMissing": {
+          "type": "integer"
+        },
+        "missingMethods": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "testsMatched": {
+          "type": "integer"
+        },
+        "testsPermanent": {
+          "type": "integer"
+        },
+        "testsTotal": {
+          "type": "integer"
+        }
+      }
+    },
+    "claudeSection": {
+      "type": "object",
+      "required": ["file", "heading", "anchor", "lede"],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "lede": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": ["packages", "tagSites", "files", "claudeSections"],
+  "properties": {
+    "packages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/package"
+      }
+    },
+    "tagSites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/tagSite"
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/file"
+      }
+    },
+    "claudeSections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/claudeSection"
+      }
+    }
+  }
+}

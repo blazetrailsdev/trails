@@ -1,0 +1,25 @@
+# Rails API/Test Comparison job 66977852504, commit a93029145321b3881c0e2e7cd2410b16705e96ba PR #7: the earliest pkg: N% (a/b) api format and the convention-compare.ts entry point. Trimmed from raw_job_logs: the classified steps and one step on each side, keeping each step's ##[ lines and the lines the stats sync parses.
+2026-03-13T15:38:38.9045782Z ##[group]Run cd scripts/test-compare && ruby extract-ruby-tests.rb
+2026-03-13T15:38:38.9074365Z ##[endgroup]
+2026-03-13T15:38:41.2453093Z ##[group]Run pnpm exec tsx scripts/api-compare/extract-ts-api.ts && pnpm exec tsx scripts/api-compare/compare.ts
+2026-03-13T15:38:41.2482670Z ##[endgroup]
+2026-03-13T15:38:45.2899802Z   arel: 100% (152/152)
+2026-03-13T15:38:45.2902010Z   activemodel: 100% (54/54)
+2026-03-13T15:38:45.2902766Z   activerecord: 99.6% (224/225)
+2026-03-13T15:38:45.3151027Z ##[group]Run pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts
+2026-03-13T15:38:45.3179728Z ##[endgroup]
+2026-03-13T15:40:58.4041033Z ##[group]Run pnpm exec tsx scripts/test-compare/convention-compare.ts
+2026-03-13T15:40:58.4069071Z ##[endgroup]
+2026-03-13T15:40:59.1146199Z   arel  —  693/707 tests (98%)  |  59/59 files  |  0 misplaced
+2026-03-13T15:40:59.1218180Z   activemodel  —  0/963 tests (0%)  |  0/56 files  |  661 misplaced
+2026-03-13T15:40:59.1701798Z   activerecord  —  3273/8385 tests (39%)  |  74/342 files  |  3119 misplaced
+2026-03-13T15:40:59.2609290Z   activesupport  —  540/2862 tests (18.9%)  |  17/157 files  |  2189 misplaced
+2026-03-13T15:40:59.2976909Z   rack  —  705/773 tests (91.2%)  |  40/40 files  |  3 misplaced
+2026-03-13T15:40:59.2991214Z   actiondispatch  —  0/1432 tests (0%)  |  0/60 files  |  433 misplaced
+2026-03-13T15:40:59.3074873Z   actioncontroller  —  0/1860 tests (0%)  |  0/91 files  |  236 misplaced
+2026-03-13T15:40:59.3144078Z   Overall: 5211/16982 tests (30.7%)  |  190/805 files  |  6641 misplaced
+2026-03-13T15:40:59.3185831Z Post job cleanup.
+2026-03-13T15:40:59.9963045Z Post job cleanup.
+2026-03-13T15:41:00.1391242Z Post job cleanup.
+2026-03-13T15:41:00.2684749Z ##[warning]The process '/usr/bin/git' failed with exit code 128
+2026-03-13T15:41:00.2960044Z ##[warning]Node.js 20 actions are deprecated. The following actions are running on Node.js 20 and may not work as expected: actions/checkout@v4, actions/setup-node@v4. Actions will be forced to run with Node.js 24 by default starting June 2nd, 2026. Please check if updated versions of these actions are available that support Node.js 24. To opt into Node.js 24 now, set the FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true environment variable on the runner or in your workflow file. Once Node.js 24 becomes the default, you can temporarily opt out by setting ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
