@@ -38,8 +38,9 @@ export interface DeviseNamespace extends AutoloadModule {
     SignInOut?: typeof import("./controllers/sign-in-out.js").SignInOut;
     Helpers?: typeof import("./controllers/helpers.js").Helpers;
     StoreLocation?: typeof import("./controllers/store-location.js").StoreLocation;
+    ScopedViews?: typeof import("./controllers/scoped-views.js").ScopedViews;
+    Responder?: typeof import("./controllers/responder.js").Responder;
     UrlHelpers?: typeof import("./controllers/url-helpers.js").UrlHelpers;
-    Responder?: unknown;
   };
   Hooks: AutoloadModule & { Proxy?: typeof import("./hooks/proxy.js").Proxy };
   Mailers: AutoloadModule;

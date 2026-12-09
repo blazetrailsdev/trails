@@ -15,6 +15,8 @@ export { Engine } from "./trails.js";
 export { UrlHelpers } from "./controllers/url-helpers.js";
 export { StoreLocation } from "./controllers/store-location.js";
 export { Helpers, MissingWarden } from "./controllers/helpers.js";
+export { ScopedViews } from "./controllers/scoped-views.js";
+export { Responder } from "./controllers/responder.js";
 import "./orm/active-record.js";
 export { Authenticatable } from "./models/authenticatable.js";
 export { DatabaseAuthenticatable } from "./models/database-authenticatable.js";

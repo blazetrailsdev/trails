@@ -905,6 +905,18 @@ export function extractFromProgram(
           );
           return;
         }
+        const aliased = defineMethodAlias(node.expression);
+        if (aliased) {
+          const original = fileFunctions.find((fn) => fn.name === aliased.original);
+          if (original) {
+            fileFunctions.push({
+              ...original,
+              name: aliased.name,
+              line: sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+            });
+          }
+          return;
+        }
         const classMethodsBlock = concernClassMethodsBlock(node.expression);
         if (classMethodsBlock) {
           const methods = harvestModuleBlockMethods(
@@ -5169,6 +5181,23 @@ function defineMethodBody(arg: ts.Expression): DefineMethodBody | undefined {
     if (ts.isPropertyAssignment(prop)) return defineMethodBody(prop.initializer);
   }
   return undefined;
+}
+
+/**
+ * A top-level `rbModDefineMethod(Klass, "alias", Klass.prototype.original)`:
+ * Ruby's `alias :alias :original` in a reopened class
+ * (devise's `rails/routes.rb:372`), seated beside the method it names.
+ */
+function defineMethodAlias(expr: ts.Expression): { name: string; original: string } | undefined {
+  if (!ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression)) return undefined;
+  if (expr.expression.text !== "rbModDefineMethod") return undefined;
+  const [klass, name, body] = expr.arguments;
+  if (!klass || !ts.isIdentifier(klass) || !name || !ts.isStringLiteralLike(name)) return undefined;
+  if (!body || !ts.isPropertyAccessExpression(body)) return undefined;
+  const proto = body.expression;
+  if (!ts.isPropertyAccessExpression(proto) || proto.name.text !== "prototype") return undefined;
+  if (!ts.isIdentifier(proto.expression) || proto.expression.text !== klass.text) return undefined;
+  return { name: name.text, original: body.name.text };
 }
 
 /**

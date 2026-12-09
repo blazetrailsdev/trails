@@ -117,7 +117,7 @@ rbModDefineMethod(
   function (this: Mapper, ...resources: (string | Options)[]): void {
     this._deviseFinalized = false;
     if (Devise.secretKey == null) this.raiseNoSecretKey();
-    const options = extractOptionsBang(resources) as Options;
+    const options = extractOptionsBang<Options>(resources);
 
     if (isPresent(this._scope.get("as"))) options.as ??= this._scope.get("as");
     if (isPresent(this._scope.get("module"))) options.module ??= this._scope.get("module");
@@ -225,7 +225,7 @@ rbModDefineMethod(
   "unauthenticated",
   function (this: Mapper, scope: string | null | Block = null, blk?: Block): void {
     if (blk === undefined) [scope, blk] = [null, scope as Block];
-    const constraint = async (request: Request) => {
+    const constraint: (request: Request) => unknown = async (request) => {
       return !(await (request.env["warden"] as WardenProxy).isAuthenticate({ scope }));
     };
 
@@ -235,7 +235,7 @@ rbModDefineMethod(
   },
 );
 
-function deviseScope(this: Mapper, scope: string, blk: Block): void {
+rbModDefineMethod(Mapper, "deviseScope", function (this: Mapper, scope: string, blk: Block): void {
   const constraint = (request: Request) => {
     request.env["devise.mapping"] = Devise.mappings[scope];
     return true;
@@ -244,9 +244,8 @@ function deviseScope(this: Mapper, scope: string, blk: Block): void {
   this.constraints(constraint, () => {
     blk.call(this);
   });
-}
-rbModDefineMethod(Mapper, "deviseScope", deviseScope);
-rbModDefineMethod(Mapper, "as", deviseScope);
+});
+rbModDefineMethod(Mapper, "as", Mapper.prototype.deviseScope);
 
 /** @internal */
 rbModDefineMethod(
@@ -424,7 +423,7 @@ rbModDefineMethod(
     block: UserBlock | null = null,
     blk: Block,
   ): void {
-    const constraint = async (request: Request) => {
+    const constraint: (request: Request) => unknown = async (request) => {
       const warden = request.env["warden"] as WardenProxy;
       const applied = await rbFSend(warden, methodToApply, { scope: scope });
       return (

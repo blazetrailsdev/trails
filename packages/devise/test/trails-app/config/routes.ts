@@ -20,25 +20,25 @@ Trails.application!.routes().draw(function () {
 
   // BLOCKED: devise-omniauth
   this.deviseFor("users", {
-    controllers: { omniauthCallbacks: "users/omniauth-callbacks" },
+    controllers: { omniauthCallbacks: "users/omniauth_callbacks" },
     skip: "omniauthCallbacks",
   });
 
   this.deviseFor("user_on_main_apps", {
     className: "UserOnMainApp",
-    routerName: "main_app",
+    routerName: "mainApp",
     module: "devise",
   });
 
   this.deviseFor("user_on_engines", {
     className: "UserOnEngine",
-    routerName: "fake_engine",
+    routerName: "fakeEngine",
     module: "devise",
   });
 
   this.deviseFor("user_without_email", {
     className: "UserWithoutEmail",
-    routerName: "main_app",
+    routerName: "mainApp",
     module: "devise",
   });
 
