@@ -72,6 +72,7 @@ describe("the node adapter", () => {
     rmdirSync: true,
     renameSync: true,
     flockSync: true,
+    flock: true,
     statSync: true,
     fstatSync: true,
     lstatSync: true,

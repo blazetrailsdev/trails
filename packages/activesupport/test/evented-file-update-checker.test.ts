@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -37,8 +39,25 @@ describe("EventedFileUpdateCheckerTest", () => {
   // PERMANENT-SKIP: CLAUDE.md § "Runtime facts Node does not expose", the `fork` bullet.
   it.skip("notifies forked processes");
 
-  // BLOCKED: evented-file-update-checker-gc-test
-  it.skip("can be garbage collected");
+  it("can be garbage collected", async () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+    const [checkerRef, listener] = await (async () => {
+      const checker = await newChecker([], { [tmpdir]: ".rb" }, () => {});
+      const core = (checker as unknown as { _core: { _listener: { isStopped(): boolean } } })._core;
+      return [new WeakRef(checker), core._listener] as const;
+    })();
+
+    setFlagsFromString("--expose-gc");
+    const gc = runInNewContext("gc") as () => void;
+    for (let i = 0; i < 50 && !(checkerRef.deref() === undefined && listener.isStopped()); i++) {
+      await tick();
+      gc();
+      await tick();
+    }
+
+    expect(checkerRef.deref(), "EventedFileUpdateChecker was not garbage collected").toBeFalsy();
+    expect([listener].filter((l) => !l.isStopped())).toBeEmpty();
+  });
 
   it("should detect changes through symlink", async () => {
     const actualDir = File.join(tmpdir, "actual");

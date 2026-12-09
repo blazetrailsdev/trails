@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { noon, tomorrow } from "@blazetrails/activesupport/core-ext/date/calculations";
+import "@blazetrails/activesupport/core-ext/date/calculations";
+import { Date as RubyDate } from "@blazetrails/date";
 import { isAdapterIs } from "./helper.js";
 import { Base } from "../lib/base.js";
 import { HelloJob } from "./jobs/hello-job.js";
@@ -19,7 +20,7 @@ describe.skipIf(!isAdapterIs("async"))("AsyncAdapterTest", () => {
 
   it("in immediate run, enqueue with wait: runs immediately", async () => {
     await (
-      HelloJob.set({ waitUntil: noon(tomorrow().toDate()) }) as {
+      HelloJob.set({ waitUntil: RubyDate.tomorrow().noon() }) as {
         performLater(...args: unknown[]): Promise<unknown>;
       }
     ).performLater("Alex");

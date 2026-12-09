@@ -1,3 +1,5 @@
+import { extend } from "@blazetrails/ruby-compat/include";
+import * as Autoload from "./dependencies/autoload.js";
 import { NumberToPhoneConverter } from "./number-helper/number-to-phone-converter.js";
 import { NumberToDelimitedConverter } from "./number-helper/number-to-delimited-converter.js";
 import { NumberToRoundedConverter } from "./number-helper/number-to-rounded-converter.js";
@@ -130,7 +132,13 @@ export namespace NumberHelper {
   export const numberToRounded = _helpers.numberToRounded;
   export const numberToHumanSize = _helpers.numberToHumanSize;
   export const numberToHuman = _helpers.numberToHuman;
+  export const name = "ActiveSupport::NumberHelper";
+  export const loadPath: Autoload.Autoload["loadPath"] = {};
 }
+extend(NumberHelper, Autoload);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => NumberHelper, null, "ActiveSupport::NumberHelper"]]);
+defineConstants([
+  [() => Autoload, "Autoload", "ActiveSupport::Autoload"],
+  [() => NumberHelper, null, "ActiveSupport::NumberHelper"],
+]);

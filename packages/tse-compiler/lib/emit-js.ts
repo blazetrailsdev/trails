@@ -87,6 +87,75 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
+const STATEMENT_KEYWORD_RE =
+  /^(?:if|else|return|for|while|do|switch|case|const|let|var|await|throw|yield|new|typeof|void|delete|function|class)\b/;
+
+const FOR_EACH_ARROW_RE = /^\s*(?:async\s+)?(?:\([\s\S]*\)|[\w$]+)\s*=>\s*\{$/;
+
+function isLoneForEachStatement(value: string): boolean {
+  const code = value.trim();
+  if (!ARROW_BLOCK_RE.test(code)) return false;
+  const mask = codeMask(code);
+  const start = mask.findIndex((m, i) => m && !/\s/.test(code[i]));
+  if (start === -1 || code[start] === "}" || STATEMENT_KEYWORD_RE.test(code.slice(start))) {
+    return false;
+  }
+  let depth = 0;
+  let forEachAt = -1;
+  let forEachLength = 0;
+  for (let i = 0; i < code.length; i++) {
+    if (!mask[i]) continue;
+    const ch = code[i];
+    if (depth === 0 && forEachAt === -1) {
+      if (ch === ";" || ch === ",") return false;
+      if ((ch === "&" || ch === "|") && code[i + 1] === ch) return false;
+      if (ch === "?" && code[i + 1] !== ".") return false;
+      if (ch === "\n" && i > start) {
+        const next = mask.findIndex((m, j) => j > i && m && !/\s/.test(code[j]));
+        let prev = i - 1;
+        while (prev >= 0 && (!mask[prev] || /\s/.test(code[prev]))) prev--;
+        const continues = code[prev] === "." || code[next] === "." || code.startsWith("?.", next);
+        if (next !== -1 && !continues) return false;
+      }
+      if (ch === "=" && !/[=!<>]/.test(code[i - 1] ?? "") && !/[=>]/.test(code[i + 1] ?? "")) {
+        return false;
+      }
+      if (ch === "=" && code[i + 1] === ">") return false;
+      const forEach = ch === "." ? /^\.\s*forEach\(/.exec(code.slice(i)) : null;
+      if (forEach !== null) {
+        forEachAt = i;
+        forEachLength = forEach[0].length;
+      }
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    if (depth < 0) return false;
+  }
+  return (
+    forEachAt > 0 && depth === 2 && FOR_EACH_ARROW_RE.test(code.slice(forEachAt + forEachLength))
+  );
+}
+
+const AWAITABLE_CALL_RE =
+  /^(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
+
+function isLoneCallWithBlock(value: string): boolean {
+  const code = value.trim();
+  if (!ARROW_BLOCK_RE.test(code) || !AWAITABLE_CALL_RE.test(code)) return false;
+  const mask = codeMask(code);
+  const lastArrow = code.lastIndexOf("=>");
+  let depth = 0;
+  for (let i = 0; i < code.length; i++) {
+    if (!mask[i]) continue;
+    const ch = code[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    if (depth <= 0 && i >= code.indexOf("(")) return false;
+    if (i === lastArrow && depth !== 1) return false;
+  }
+  return depth === 2;
+}
+
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
 const REGEX_PRECEDING_KEYWORD_RE =
@@ -264,13 +333,43 @@ export function* emitSteps(
   const innerAwaits: boolean[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const trackFunctions = (node: TseNode): void => {
-    if (node.kind !== "code" || async !== true) return;
+  const forEachDepths: number[] = [];
+  const trackFunctions = (node: TseNode, awaits: boolean): TseNode => {
+    if (node.kind !== "code" || async !== true) return node;
+    const closesForEach =
+      forEachDepths.length > 0 &&
+      braceDepth === forEachDepths[forEachDepths.length - 1] &&
+      BLOCK_CLOSE_RE.test(node.value);
     braceDepth += netBraceDepth(node.value);
     while (functionDepths.length > 0 && braceDepth < functionDepths[functionDepths.length - 1]) {
       functionDepths.pop();
     }
-    if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) functionDepths.push(braceDepth);
+    if (closesForEach) {
+      const queue = `_tseQ${forEachDepths.length - 1}`;
+      forEachDepths.pop();
+      return {
+        ...node,
+        value: node.value.replace(/\}\s*\)\s*;?/, `})(); }); await ${queue}; }`),
+      };
+    }
+    const value = node.value.trimEnd();
+    if (!FUNCTION_BLOCK_RE.test(value)) return node;
+    if (awaits) {
+      if (isLoneForEachStatement(value)) {
+        const queue = `_tseQ${forEachDepths.length}`;
+        forEachDepths.push(braceDepth);
+        return {
+          ...node,
+          value: `{ let ${queue}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
+        };
+      }
+      if (isLoneCallWithBlock(value)) {
+        const leading = /^\s*/.exec(node.value)![0];
+        return { ...node, value: `${leading}await ${asyncArrow(value.slice(leading.length))}` };
+      }
+    }
+    functionDepths.push(braceDepth);
+    return node;
   };
   for (const node of nodes) {
     const insideBlock = innerDepths.length > 0;
@@ -299,12 +398,10 @@ export function* emitSteps(
         yield { node, bufRef, awaits: false, suffix };
       } else {
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
-        trackFunctions(node);
-        yield { node, bufRef: bufvar, awaits };
+        yield { node: trackFunctions(node, awaits), bufRef: bufvar, awaits };
       }
     } else {
-      trackFunctions(node);
-      yield { node, bufRef, awaits };
+      yield { node: trackFunctions(node, awaits), bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {

@@ -687,14 +687,38 @@ export interface TmpnameOptions {
 export function createTmpname(
   basename: TempfileBasename,
   tmpdir: string | null | undefined,
-  { maxTry = null, ...opts }: TmpnameOptions,
+  opts: TmpnameOptions,
+  block: (
+    path: string,
+    n: number | null,
+    opts: Record<string, unknown>,
+    origdir: string | null | undefined,
+  ) => Promise<void>,
+): Promise<string>;
+/** @noRailsEquivalent PERMANENT — Ruby stdlib `Dir::Tmpname.create` (`vendor/ruby/v3.3.11/lib/tmpdir.rb:140`). */
+export function createTmpname(
+  basename: TempfileBasename,
+  tmpdir: string | null | undefined,
+  opts: TmpnameOptions,
   block: (
     path: string,
     n: number | null,
     opts: Record<string, unknown>,
     origdir: string | null | undefined,
   ) => void,
-): string {
+): string;
+/** @noRailsEquivalent PERMANENT — Ruby stdlib `Dir::Tmpname.create` (`vendor/ruby/v3.3.11/lib/tmpdir.rb:140`). */
+export function createTmpname(
+  basename: TempfileBasename,
+  tmpdir: string | null | undefined,
+  { maxTry = null, ...opts }: TmpnameOptions,
+  block: (
+    path: string,
+    n: number | null,
+    opts: Record<string, unknown>,
+    origdir: string | null | undefined,
+  ) => void | Promise<void>,
+): string | Promise<string> {
   const origdir = tmpdir;
   tmpdir ??= Dir.tmpdir();
   let [prefix, suffix] = typeof basename === "string" ? [basename, undefined] : basename;
@@ -702,23 +726,38 @@ export function createTmpname(
   suffix &&= suffix.replace(UNUSABLE_CHARS, "");
 
   let n: number | null = null;
-  for (;;) {
-    const now = new Date();
-    const t = `${String(now.getFullYear()).padStart(4, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-    const path = File.join(
-      tmpdir,
-      `${prefix}${t}-${Process.pid}-${random()}${n != null ? `-${n}` : ""}${suffix ?? ""}`,
+  const rescue = (error: unknown): void => {
+    if ((error as { code?: string }).code !== "EEXIST") throw error;
+    n = (n ?? 0) + 1;
+    if (maxTry == null || n < maxTry) return;
+    throw new RuntimeError(
+      `cannot generate temporary name using \`${rbObjAsString(basename)}' under \`${tmpdir}'`,
     );
-    try {
-      block(path, n, opts, origdir);
-      return path;
-    } catch (error) {
-      if ((error as { code?: string }).code !== "EEXIST") throw error;
-      n = (n ?? 0) + 1;
-      if (maxTry == null || n < maxTry) continue;
-      throw new RuntimeError(
-        `cannot generate temporary name using \`${rbObjAsString(basename)}' under \`${tmpdir}'`,
+  };
+  const attempt = (): string | Promise<string> => {
+    for (;;) {
+      const now = new Date();
+      const t = `${String(now.getFullYear()).padStart(4, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      const path = File.join(
+        tmpdir,
+        `${prefix}${t}-${Process.pid}-${random()}${n != null ? `-${n}` : ""}${suffix ?? ""}`,
       );
+      try {
+        const yielded = block(path, n, opts, origdir);
+        if (yielded instanceof Promise) {
+          return yielded.then(
+            () => path,
+            (error: unknown) => {
+              rescue(error);
+              return attempt();
+            },
+          );
+        }
+        return path;
+      } catch (error) {
+        rescue(error);
+      }
     }
-  }
+  };
+  return attempt();
 }

@@ -6,6 +6,7 @@ import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { extend, type Extended } from "@blazetrails/ruby-compat/include";
 import * as Autoload from "./dependencies/autoload.js";
 import type { BroadcastLogger } from "./broadcast-logger.js";
+import type { Logger } from "./logger.js";
 import type { CacheStore } from "./cache/index.js";
 import type { CompletableExecution } from "./execution-wrapper.js";
 import type { Duration } from "./duration.js";
@@ -13,7 +14,6 @@ import type { EnvironmentInquirer } from "./environment-inquirer.js";
 import type { ErrorReporter } from "./error-reporter.js";
 import type { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
 import type * as Inflector from "./inflector.js";
-import type { Logger } from "./logger.js";
 import type { MessagePack } from "./message-pack.js";
 
 type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
@@ -80,7 +80,6 @@ export const ActiveSupport = {
   BroadcastLogger: typeof BroadcastLogger;
   Digest?: typeof import("./digest.js").Digest;
   Reloader?: typeof import("./reloader.js").Reloader;
-  Logger: typeof Logger;
   Duration: typeof Duration;
   TimeWithZone?: typeof import("./time-with-zone.js").TimeWithZone;
   TestCase?: typeof import("./test-case.js").TestCase;
