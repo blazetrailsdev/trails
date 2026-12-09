@@ -26,7 +26,10 @@ export class Offset extends Pagy {
 
   /** @internal */
   declare _offset: number;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare _count: number | null;
   /** @internal */
   declare _from: number;

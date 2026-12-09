@@ -8,7 +8,9 @@ import type { Options, Params } from "../../pagy.js";
 export class EscapedValue extends String {}
 
 export interface LinkableHost {
+  /** @internal */
   _options: Options;
+  /** @internal */
   _request: { params: Params; baseUrl?: string | null; path?: string | null };
   composePageParam(page: unknown): unknown;
   composeUrl(absolute: unknown, path: unknown, params: Params, fragment: string): string;

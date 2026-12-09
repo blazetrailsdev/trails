@@ -2,9 +2,16 @@ import { RangeError } from "../../classes/exceptions.js";
 import { Pagy } from "../../pagy.js";
 
 export interface RangeableHost {
+  /** @internal */
   _inRange?: boolean;
+  /** @internal */
   _last: number;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _page: number;
+  /** @internal */
   _options: { raiseRangeError?: unknown };
 }
 

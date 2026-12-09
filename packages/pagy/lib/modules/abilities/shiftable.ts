@@ -1,8 +1,15 @@
 import { Pagy } from "../../pagy.js";
 export interface ShiftableHost {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _page: number;
+  /** @internal */
   _last: number;
+  /** @internal */
   _previous?: number | null;
+  /** @internal */
   _next?: unknown;
 }
 
