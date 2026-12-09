@@ -133,6 +133,8 @@
     { "path": "packages/geared-pagination" },
     { "path": "packages/geared-pagination/tsconfig.test.json" },
     { "path": "packages/addressable" },
+    { "path": "packages/pagy" },
+    { "path": "packages/pagy/tsconfig.test.json" },
     { "path": "packages/orm-adapter" },
     { "path": "packages/orm-adapter/tsconfig.test.json" },
     { "path": "packages/devise" },

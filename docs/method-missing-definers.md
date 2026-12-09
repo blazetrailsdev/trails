@@ -59,3 +59,4 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `action_text/attachment.rb`                           | Proxy (proto chain)   |
 | `warden/errors.rb`                                    | named method, no trap |
 | `user_agent/browsers/base.rb`                         | Proxy (proto chain)   |
+| `pagy/classes/offset/search.rb`                       | Proxy                 |
