@@ -30,7 +30,7 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "peerDependencies": {
-    "mysql2": "^3.18.2"
+    "mysql2": ">=3.18.2 <3.20.0"
   },
   "peerDependenciesMeta": {
     "mysql2": {
@@ -48,8 +48,8 @@
     }
   ],
   "devDependencies": {
-    "@types/node": "25.3.5",
-    "mysql2": "^3.18.2",
+    "@types/node": "26.6.11",
+    "mysql2": ">=3.18.2 <3.20.0",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "publishConfig": {

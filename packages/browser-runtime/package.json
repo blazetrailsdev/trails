@@ -39,7 +39,7 @@
     "yaml": "^2.8.3"
   },
   "devDependencies": {
-    "@types/node": "25.3.5",
+    "@types/node": "26.6.11",
     "@types/path-browserify": "^1.0.3",
     "@types/sql.js": "^1.4.9",
     "vite": "^6.0.0"
