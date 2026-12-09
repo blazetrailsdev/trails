@@ -14,6 +14,14 @@ export class ApplicationController extends ActionController.Base {
     (
       this as unknown as { deviseGroup(name: string, opts: { contains: string[] }): void }
     ).deviseGroup("commenter", { contains: ["user", "admin"] });
+
+    Object.defineProperty(this.prototype, "defaultUrlOptions", {
+      get(this: ApplicationController): Record<string, unknown> {
+        const locale = this.params.get("locale");
+        return locale == null ? {} : { locale };
+      },
+      configurable: true,
+    });
   }
 
   private setLocale(block: () => unknown): unknown {
