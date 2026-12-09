@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat";
+import { Duration } from "@blazetrails/activesupport";
 import { Callbacks } from "../../lib/channel/callbacks.js";
 import { PeriodicTimers } from "../../lib/channel/periodic-timers.js";
 
@@ -84,5 +85,13 @@ describe("ActionCable::Channel::Callbacks and PeriodicTimers", () => {
     expect(channel.pings).toBe(2);
     await channel.runCallbacks("unsubscribe");
     expect(shutdowns).toEqual([1, 2]);
+  });
+
+  it("accepts a Duration, which answers kind_of?(Numeric)", () => {
+    class DurationChannel extends Channel {}
+    const klass = DurationChannel as unknown as ChannelClass;
+    const every = Duration.seconds(1);
+    klass.periodically(":sendUpdates", { every });
+    expect(klass.periodicTimers.map(([, options]) => options.every)).toEqual([every]);
   });
 });

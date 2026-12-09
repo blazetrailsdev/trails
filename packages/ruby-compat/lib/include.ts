@@ -455,7 +455,11 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * takes one, and JS's own `Set` is
  * the seat of the `Set` that reopens it (`class Set extends JsSet`). A Symbol
  * is a colon-spelled string, whose class `rbObjClass` answers as `String`, so
- * `Symbol === obj` and `String === obj` are answered by the spelling.
+ * `Symbol === obj` and `String === obj` are answered by the spelling. Where
+ * `obj` is not in `c`'s ancestry, a class's own `Symbol.hasInstance` hook
+ * answers, the JS mechanism CLAUDE.md § "Ruby protocol methods with a
+ * different JS mechanism" names for a receiver's `is_a?` override
+ * (`ActiveSupport::Duration#is_a?(Numeric)`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -484,11 +488,20 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
   }
 
   if (typeof c === "function" || (typeof c === "object" && c !== null)) {
-    return classSearchAncestor(cl, c);
+    if (classSearchAncestor(cl, c)) return true;
+    if (_inHasInstance || !Object.hasOwn(c, Symbol.hasInstance)) return false;
+    _inHasInstance = true;
+    try {
+      return (c as { [Symbol.hasInstance](v: unknown): boolean })[Symbol.hasInstance](obj);
+    } finally {
+      _inHasInstance = false;
+    }
   } else {
     throw new TypeError("class or module required");
   }
 }
+
+let _inHasInstance = false;
 
 /** @perf 110ns — PERMANENT */
 const _ordinaryHasInstance = Function.prototype[Symbol.hasInstance];
