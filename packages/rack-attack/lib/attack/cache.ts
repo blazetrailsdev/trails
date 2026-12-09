@@ -1,6 +1,7 @@
 import { Rack } from "@blazetrails/rack";
 import { Time } from "@blazetrails/date";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { fixDiv, fixMod } from "@blazetrails/ruby-compat/numeric";
 import { rbModName, rbObjClass, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { BaseProxy } from "./base-proxy.js";
@@ -92,9 +93,9 @@ export class Cache {
   /** @internal */
   private keyAndExpiry(unprefixedKey: string, period: number): [string, number] {
     this._lastEpochTime = Time.now().toI();
-    const expiresIn = Math.trunc(period - (this._lastEpochTime % period) + 1);
+    const expiresIn = Math.trunc(period - fixMod(this._lastEpochTime, period) + 1);
     return [
-      `${this.prefix}:${Math.trunc(this._lastEpochTime / period)}:${unprefixedKey}`,
+      `${this.prefix}:${Math.trunc(fixDiv(this._lastEpochTime, period))}:${unprefixedKey}`,
       expiresIn,
     ];
   }

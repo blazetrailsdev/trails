@@ -1,3 +1,4 @@
+import { ZeroDivisionError } from "@blazetrails/ruby-compat";
 import { describe, expect, it, vi } from "vitest";
 
 import { Attack, BaseProxy, Cache, IncompatibleStoreError } from "../lib/index.js";
@@ -20,6 +21,10 @@ describe("Rack::Attack::Cache", () => {
     lookup.mockRestore();
 
     expect(await Attack.cache()).toBeInstanceOf(Cache);
+  });
+
+  it("count with a zero period raises ZeroDivisionError", async () => {
+    await expect((await Attack.cache()).count("key", 0)).rejects.toThrow(ZeroDivisionError);
   });
 
   it("builds one cache for concurrent first readers", async () => {
