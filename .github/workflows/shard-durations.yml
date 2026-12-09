@@ -13,32 +13,40 @@ concurrency:
   group: shard-durations
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 jobs:
   refresh:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    environment: shard-durations
+    permissions:
+      contents: read
+      actions: read
     env:
-      GH_TOKEN: ${{ secrets.SHARD_DURATIONS_TOKEN }}
       RUNS: ${{ inputs.runs || '5' }}
       BRANCH: ci/refresh-ar-shard-durations
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.SHARD_DURATIONS_TOKEN }}
-      - uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.0
       - run: node scripts/ci/ar-shard-durations.mjs --latest "$RUNS"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The PAT, not the GITHUB_TOKEN, pushes and opens the PR: a push made
+      # with the GITHUB_TOKEN starts no CI run on it.
       - name: Open a PR when the table changed
+        env:
+          GH_TOKEN: ${{ secrets.SHARD_DURATIONS_TOKEN }}
         run: |
           if git diff --quiet -- scripts/ci/ar-shard-durations.json; then
             echo "table unchanged"
             exit 0
           fi
+          gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C "$BRANCH"

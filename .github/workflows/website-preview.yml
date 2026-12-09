@@ -11,30 +11,35 @@ on:
       - ".github/workflows/website-preview.yml"
       - ".github/website-preview/**"
 
-permissions:
-  contents: read
-  pull-requests: write
-  actions: read
+permissions: {}
 
 concurrency:
   group: website-preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  preview:
-    name: Deploy website preview
+  # Runs the PR's code, so it holds no Cloudflare secret and a read-only
+  # token; the deploy job below holds the secret and runs none of the PR's code.
+  build:
+    name: Build website preview
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}
+    outputs:
+      has_token: ${{ env.HAS_TOKEN }}
     steps:
       - name: Skip without Cloudflare credentials
         if: env.HAS_TOKEN != 'true'
         run: echo "::notice::CLOUDFLARE_API_TOKEN is not set; no preview deployed."
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_TOKEN == 'true'
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         if: env.HAS_TOKEN == 'true'
       - if: env.HAS_TOKEN == 'true'
@@ -82,9 +87,31 @@ jobs:
       - name: Serve .html paths without Cloudflare's extensionless redirect
         if: env.HAS_TOKEN == 'true'
         run: cp .github/website-preview/_worker.js packages/website/build/_worker.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.HAS_TOKEN == 'true'
+        with:
+          name: website-preview
+          path: packages/website/build
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy:
+    name: Deploy website preview
+    needs: build
+    if: needs.build.outputs.has_token == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    env:
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website-preview
+          path: ${{ runner.temp }}/site
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: env.HAS_TOKEN == 'true'
         working-directory: ${{ runner.temp }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -93,12 +120,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.170.0 pages deploy "$GITHUB_WORKSPACE/packages/website/build" \
+          npx --yes wrangler@4.170.0 pages deploy "$RUNNER_TEMP/site" \
             --project-name="$PROJECT" --branch="pr-$PR" \
             --commit-hash="$HEAD_SHA" --commit-dirty=true | tee deploy.log
           echo "deployment-url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | head -n1)" >> "$GITHUB_OUTPUT"
       - name: Comment the preview URL
-        if: env.HAS_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

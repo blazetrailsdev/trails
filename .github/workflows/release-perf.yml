@@ -16,8 +16,7 @@ concurrency:
   group: release-perf
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
   CHALLENGE_REF: 917f5a82799521b18e6b17c26c746c2b2a8136ef
@@ -25,6 +24,8 @@ env:
 jobs:
   refs:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     outputs:
       old: ${{ steps.refs.outputs.old }}
       new: ${{ steps.refs.outputs.new }}
@@ -47,6 +48,8 @@ jobs:
     needs: refs
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    permissions:
+      contents: read
     env:
       CHALLENGE_DIR: ${{ github.workspace }}/challenge
       VUS: "200"
@@ -118,9 +121,10 @@ jobs:
     if: vars.PERF_RIG_REGION != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    environment: perf-rig
+    permissions:
+      contents: read
     env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: ${{ vars.PERF_RIG_REGION }}
       RUN_TAG: gh-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -130,12 +134,17 @@ jobs:
           persist-credentials: false
       - name: Paired rounds on a fresh rig
         env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
           OLD_REF: ${{ needs.refs.outputs.old }}
           NEW_REF: ${{ needs.refs.outputs.new }}
           BENCH_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: OUT="$PWD/perf-out" bash scripts/bench/conduit/rig.sh
       - name: Delete the rig
         if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
         run: bash scripts/bench/conduit/rig-teardown.sh "$RUN_TAG"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

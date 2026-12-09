@@ -1,69 +1,29 @@
 name: Setup pnpm
-description: Picks hosted vs self-hosted pnpm + cache strategy.
+description: Installs the pinned pnpm and Node with the pnpm store cached.
 
-# Hosted runners: install pnpm via action-setup + use GitHub's Actions Cache
-# service for the pnpm store (current behavior).
-#
-# Self-hosted runners: use the preinstalled pnpm from the runner image, pin
-# store-dir to the persistent mounted volume, and skip cache: pnpm so no
-# tarballs traverse the WAN. Context: a prior incident on the home runner
-# burned ~1 TB WAN egress over 36 h because actions/setup-node's pnpm cache
-# pulled the store tarball from GitHub's hosted cache service on every job.
-#
-# Branch selection uses runner.environment != 'github-hosted' so an
-# empty/missing value fails open to the self-hosted branch — surfaces as a
-# loud "no cache" CI run rather than silently fetching from GitHub's cache.
-#
-# Third-party actions are pinned by SHA, not tag, so a retag can't change CI
-# without a PR. There is no Dependabot/Renovate config in this repo yet;
-# SHA bumps are manual until one is added.
+# Actions are pinned by SHA, not tag, so a retag can't change CI without a PR;
+# Dependabot's github-actions updates bump them.
 
 inputs:
   pnpm-version:
-    description: pnpm version. Hosted installs this; self-hosted asserts the preinstalled pnpm matches.
+    description: pnpm version.
     required: false
     default: "12.3.4"
   node-version:
     description: Exact Node.js version (X.Y.Z) for setup-node; checked against node --version.
     required: false
     default: "26.13.0"
-  store-dir:
-    description: pnpm store-dir on self-hosted runners (defaults to $HOME/.local/share/pnpm/store). Must be inside the runner's persistent storage.
-    required: false
-    default: ""
 
 runs:
   using: composite
   steps:
-    - if: runner.environment == 'github-hosted'
-      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
         version: ${{ inputs.pnpm-version }}
-    - if: runner.environment == 'github-hosted'
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         cache: pnpm
-
-    # setup-node first so the pnpm sanity check below runs under the same
-    # Node the install/build steps will use. If the runner image's system
-    # Node differs from inputs.node-version, validating pnpm under the
-    # wrong Node could spuriously fail (or worse, succeed for the wrong
-    # reason). No `cache: pnpm` — the whole point of the self-hosted path
-    # is to avoid GitHub's hosted cache service. setup-node defaults
-    # `package-manager-cache: true`, which reads the `packageManager` field
-    # from package.json and would silently re-enable that hosted pnpm-store
-    # cache (the 1 TB WAN-egress incident above) — so pin it off explicitly.
-    # pnpm-workspace.yaml sets `pmOnFail: ignore` (pnpm 12's successor to
-    # `managePackageManagerVersions: false`), so a runner image no longer
-    # self-installs the `packageManager` pin. If `vars.RUNNER` is ever set back
-    # to `self-hosted`, the runner image must ship the pinned pnpm in the
-    # image itself or the version assertion below fails.
-    - if: runner.environment != 'github-hosted'
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: ${{ inputs.node-version }}
-        package-manager-cache: false
     - id: node-check
       shell: bash
       env:
@@ -92,28 +52,3 @@ runs:
           echo "::error::setup-node left node ${ACTUAL:-none} on PATH; expected v$EXPECTED"
           exit 1
         fi
-    - if: runner.environment != 'github-hosted'
-      shell: bash
-      env:
-        EXPECTED: ${{ inputs.pnpm-version }}
-        STORE_DIR: ${{ inputs.store-dir }}
-      run: |
-        set -euo pipefail
-        if ! command -v pnpm >/dev/null 2>&1; then
-          echo "::error::self-hosted runner has no preinstalled pnpm on PATH — rebuild the runner image"
-          exit 1
-        fi
-        # Capture exit status separately: `pnpm --version` can find pnpm on
-        # PATH but fail to execute (e.g. broken Node install), leaving
-        # ACTUAL empty. Report that distinctly from a version mismatch.
-        if ! ACTUAL=$(pnpm --version 2>&1); then
-          echo "::error::pnpm is on PATH but failed to run: $ACTUAL"
-          exit 1
-        fi
-        if [ "$ACTUAL" != "$EXPECTED" ]; then
-          echo "::error::self-hosted runner has pnpm $ACTUAL; expected $EXPECTED"
-          exit 1
-        fi
-        # pnpm config writes to ~/.npmrc, which is OUTSIDE the mounted
-        # volume — re-run every job. Cheap no-op when already set.
-        pnpm config set store-dir "${STORE_DIR:-$HOME/.local/share/pnpm/store}"
