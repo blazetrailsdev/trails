@@ -4,6 +4,7 @@ import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+import "../strategies/database-authenticatable.js";
 
 type Params = Record<string, unknown> | Map<string, unknown>;
 

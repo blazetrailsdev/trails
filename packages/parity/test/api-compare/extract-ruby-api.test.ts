@@ -875,6 +875,19 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(s["Foo#get"]).toEqual(["if", "ref:ok?", "ref:fail"]);
   });
 
+  it("reads fail with a Symbol as a call, since Kernel#fail refuses one", () => {
+    const s = rubySkeletons({
+      "foo.rb": `
+        class Foo < Base
+          def a; fail(:invalid); end
+          def b; fail :not_found; end
+        end
+      `,
+    });
+    expect(s["Foo#a"]).toEqual(["ref:fail"]);
+    expect(s["Foo#b"]).toEqual(["ref:fail"]);
+  });
+
   it("emits a short-circuit token for a logical op-assign, as the ??= port does", () => {
     const s = rubySkeletons({
       "foo.rb": `
