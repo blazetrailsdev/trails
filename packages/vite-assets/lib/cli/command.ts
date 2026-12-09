@@ -8,18 +8,16 @@ export interface CommandOption {
 
 /** @noRailsEquivalent PERMANENT */
 export class Command {
-  /** @internal */
-  static _description: string | null = null;
-  /** @internal */
-  static _options: Record<string, CommandOption> = {};
+  static description: string | null = null;
+  static options: Record<string, CommandOption> = {};
 
   static desc(description: string): void {
-    this._description = description;
+    this.description = description;
   }
 
   static option(name: string, options: CommandOption = {}): void {
-    if (!Object.hasOwn(this, "_options")) this._options = { ...this._options };
-    this._options[name] = options;
+    if (!Object.hasOwn(this, "options")) this.options = { ...this.options };
+    this.options[name] = options;
   }
 
   call(_options: Record<string, unknown>): unknown {

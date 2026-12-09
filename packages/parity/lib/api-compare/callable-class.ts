@@ -38,3 +38,21 @@ export function isExportedAsCallableClass(
       ),
   );
 }
+
+/**
+ * The `apply` trap of `new Proxy(Klass, { apply(_target, _thisArg, args) { … } })`,
+ * which is the body of the module method a callable class shares its name
+ * with (`def self.Dimension(*args)`, `chunky_png/dimension.rb:31-38`). Its
+ * third parameter is Ruby's `*args`.
+ */
+export function callableClassApplyTrap(init: ts.Expression): ts.MethodDeclaration | undefined {
+  while (ts.isAsExpression(init) || ts.isParenthesizedExpression(init)) init = init.expression;
+  if (!ts.isNewExpression(init) || !ts.isIdentifier(init.expression)) return undefined;
+  if (init.expression.text !== "Proxy") return undefined;
+  const handler = init.arguments?.[1];
+  if (handler === undefined || !ts.isObjectLiteralExpression(handler)) return undefined;
+  return handler.properties.find(
+    (prop): prop is ts.MethodDeclaration =>
+      ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === "apply",
+  );
+}
