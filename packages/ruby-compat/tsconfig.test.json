@@ -2,8 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "dist-test",
-    "rootDir": "."
+    "rootDir": ".",
+    "types": ["vite/client"]
   },
-  "include": ["test"],
+  "include": ["test", "test-setup"],
   "references": [{ "path": "./tsconfig.json" }]
 }
