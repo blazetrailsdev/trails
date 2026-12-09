@@ -37,7 +37,7 @@ export const Common = {
   async resetSessionBang(this: CommonHost & { rawSession(): object }): Promise<unknown> {
     return await hashClear(this.rawSession());
   },
-} satisfies object & ThisType<CommonHost>;
+} satisfies ThisType<CommonHost>;
 
 Object.defineProperty(Common, reopenable, {
   /** @noRailsEquivalent PERMANENT */
