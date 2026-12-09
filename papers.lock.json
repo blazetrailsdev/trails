@@ -595,6 +595,17 @@
         "rack@v3.2.8"
       ]
     },
+    "@blazetrails/rack-attack": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rack-attack@v6.8.0"
+      ]
+    },
     "@blazetrails/rack-cache": {
       "license": "MIT",
       "dependencies": [
