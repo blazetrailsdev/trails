@@ -237,7 +237,7 @@ export function fieldsFor(
   recordObject: unknown = null,
   options: Record<string, unknown> = {},
   block?: (builder: FormBuilder) => unknown,
-): SafeBuffer | null {
+): Promise<SafeBuffer | null> {
   options = Object.assign(
     { model: recordObject, allowMethodNamesOutsideObject: false, skipDefaultIds: false },
     options,
@@ -251,7 +251,7 @@ export function fields(
   scope: unknown = null,
   options: { model?: unknown; [key: string]: unknown } | ((builder: FormBuilder) => unknown) = {},
   block?: (builder: FormBuilder) => unknown,
-): SafeBuffer | null {
+): Promise<SafeBuffer | null> {
   if (isPlainObject(scope))
     [scope, options, block] = [null, scope, typeof options === "function" ? options : block];
   if (typeof options === "function") [options, block] = [{}, options];
@@ -906,15 +906,11 @@ export class FormBuilder {
     return this._template.submitTag(value, options);
   }
 
-  /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
-   */
-  button(
+  async button(
     value: unknown = null,
     options: Record<string, unknown> | ((value: unknown) => unknown) = {},
     block?: (value: unknown) => unknown,
-  ): SafeBuffer | Promise<SafeBuffer> {
+  ): Promise<SafeBuffer> {
     if (typeof value === "function") {
       [value, block] = [null, value as (value: unknown) => unknown];
     }
@@ -931,21 +927,7 @@ export class FormBuilder {
     if (value == null || value === false) value = this.submitDefaultValue();
 
     if (block !== undefined) {
-      value = this._template.capture(() => block(value));
-      if (value instanceof Promise) {
-        return value.then((value) => {
-          const formmethod = options["formmethod"];
-          if (
-            isPresent(formmethod) &&
-            !/post|get/i.test(String(formmethod)) &&
-            !Object.hasOwn(options, "name") &&
-            !Object.hasOwn(options, "value")
-          ) {
-            Object.assign(options, { formmethod: "post", name: "_method", value: formmethod });
-          }
-          return this._template.buttonTag(value, options);
-        });
-      }
+      value = await this._template.capture(() => block(value));
     }
 
     const formmethod = options["formmethod"];
@@ -992,16 +974,12 @@ export class FormBuilder {
     return rbObjRespondTo(this.object, `${associationName}_attributes=`);
   }
 
-  /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
-   */
-  private fieldsForWithNestedAttributes(
+  private async fieldsForWithNestedAttributes(
     associationName: string,
     association: unknown,
     options: Record<string, unknown>,
     block?: (builder: FormBuilder) => unknown,
-  ): unknown {
+  ): Promise<unknown> {
     const name = `${this.objectName}[${associationName}_attributes]`;
     association = convertToModel(association);
 
@@ -1016,7 +994,6 @@ export class FormBuilder {
     if (rbObjRespondTo(association, "toAry")) {
       const explicitChildIndex = options["childIndex"];
       const output = new SafeBuffer();
-      const contents: unknown[] = [];
       for (const child of association as Iterable<unknown>) {
         if (explicitChildIndex != null && explicitChildIndex !== false) {
           if (rbObjRespondTo(explicitChildIndex, "call")) {
@@ -1025,38 +1002,27 @@ export class FormBuilder {
         } else {
           options["childIndex"] = this.nestedChildIndex(name);
         }
-        const content = this.fieldsForNestedModel(
+        const content = await this.fieldsForNestedModel(
           `${name}[${options["childIndex"]}]`,
           child,
           options,
           block,
         );
-        contents.push(content);
+        if (content != null) output.concat(content);
       }
-      const concatAll = (settled: unknown[]) => {
-        for (const content of settled) if (content != null) output.concat(content);
-        return output;
-      };
-      if (contents.some((content) => content instanceof Promise)) {
-        return Promise.all(contents).then(concatAll);
-      }
-      return concatAll(contents);
+      return output;
     } else if (association != null && association !== false) {
-      return this.fieldsForNestedModel(name, association, options, block);
+      return await this.fieldsForNestedModel(name, association, options, block);
     }
     return null;
   }
 
-  /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
-   */
-  private fieldsForNestedModel(
+  private async fieldsForNestedModel(
     name: string,
     object: unknown,
     fieldsOptions: Record<string, unknown>,
     block?: (builder: FormBuilder) => unknown,
-  ): SafeBuffer | null {
+  ): Promise<SafeBuffer | null> {
     object = convertToModel(object);
     const persisted = (object as { isPersisted(): unknown }).isPersisted();
     const emitHiddenId =
@@ -1070,19 +1036,8 @@ export class FormBuilder {
           )
         : persisted;
 
-    return this._template.fieldsFor(name, object, fieldsOptions, (f) => {
-      const output = this._template.capture(block as (...args: unknown[]) => unknown, f);
-      if (output instanceof Promise) {
-        return output.then((output) => {
-          if (output != null && emitHiddenId != null && emitHiddenId !== false) {
-            const emittedHiddenId = f.isEmittedHiddenId();
-            if (emittedHiddenId == null || emittedHiddenId === false) {
-              output.concat(f.hiddenField("id"));
-            }
-          }
-          return output;
-        });
-      }
+    return await this._template.fieldsFor(name, object, fieldsOptions, async (f) => {
+      const output = await this._template.capture(block as (...args: unknown[]) => unknown, f);
       if (output != null && emitHiddenId != null && emitHiddenId !== false) {
         const emittedHiddenId = f.isEmittedHiddenId();
         if (emittedHiddenId == null || emittedHiddenId === false) {

@@ -206,7 +206,7 @@ export function linkToUnlessCurrent(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToUnless.call(
     this,
     isCurrentPage.call(this, options),
@@ -224,7 +224,7 @@ export function linkToUnless(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToIf.call(this, !rtest(condition), name, options, htmlOptions, block);
 }
 
@@ -235,7 +235,7 @@ export function linkToIf(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   if (rtest(condition)) {
     return linkTo.call(this, name, options, htmlOptions);
   } else {

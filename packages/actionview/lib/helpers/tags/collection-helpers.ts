@@ -29,7 +29,7 @@ export interface CollectionTemplateObject {
     tagValue: unknown,
     options?: Record<string, unknown>,
   ): SafeBuffer;
-  capture(block: (builder: Builder) => unknown, builder: Builder): SafeBuffer;
+  capture(block: (builder: Builder) => unknown, builder: Builder): Promise<SafeBuffer | null>;
   hiddenFieldTag(name: unknown, value?: unknown, options?: Record<string, unknown>): SafeBuffer;
 }
 
@@ -189,8 +189,8 @@ export const CollectionHelpers = defineModule(
     /**
      * @internal
      * @missingRailsArgs join — PERMANENT
-     * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-     * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+     * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
      * @missingRailsName valueMethod — PERMANENT
      * @missingRailsName textMethod — PERMANENT
      */
@@ -219,8 +219,8 @@ export const CollectionHelpers = defineModule(
 
     /**
      * @internal
-     * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-     * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+     * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
      * @missingRailsName options — PERMANENT
      */
     renderCollectionFor(

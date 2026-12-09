@@ -539,7 +539,7 @@ const FontPathToTag = table(fontPath, fonts);
 const FontUrlToTag = table(fontUrl, fontUrls);
 const UrlToFontToTag = table(urlToFont, fontUrls);
 
-const pic = (...args: unknown[]): unknown => pictureTag.call(host, ...args);
+const pic = async (...args: unknown[]): Promise<unknown> => await pictureTag.call(host, ...args);
 const picImg = (
   source: string,
   image: Record<string, unknown>,
@@ -1167,8 +1167,8 @@ describe("AssetTagHelperTest", () => {
     UrlToPictureToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("picture tag", () => {
-    PictureLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("picture tag", async () => {
+    for (const [method, tag] of PictureLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("video path", () => {
@@ -1187,8 +1187,8 @@ describe("AssetTagHelperTest", () => {
     UrlToVideoToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("video tag", () => {
-    VideoLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("video tag", async () => {
+    for (const [method, tag] of VideoLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("audio path", () => {
@@ -1207,8 +1207,8 @@ describe("AssetTagHelperTest", () => {
     UrlToAudioToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("audio tag", () => {
-    AudioLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("audio tag", async () => {
+    for (const [method, tag] of AudioLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("font path", () => {

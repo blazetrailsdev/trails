@@ -254,7 +254,7 @@ describe("ActionView::Template (smoke)", () => {
 
     it("round-trips a named contentFor section", async () => {
       const out = await render(
-        '<% contentFor("side", () => { %>aside<% }) %><%= _layoutFor("side") %>',
+        '<% await contentFor("side", () => { %>aside<% }) %><%= _layoutFor("side") %>',
         {},
         ctx(),
       );

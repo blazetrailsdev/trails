@@ -92,12 +92,12 @@ describe("TagHelperTest", () => {
     expect(() => t.br("")).toThrow();
   });
 
-  it("tag builder self closing tag", () => {
+  it("tag builder self closing tag", async () => {
     const t = tag() as any;
-    expect(t.svg(() => t.use({ href: "#cool-icon" })).toString()).toBe(
+    expect((await t.svg(() => t.use({ href: "#cool-icon" }))).toString()).toBe(
       '<svg><use href="#cool-icon" /></svg>',
     );
-    expect(t.svg(() => t.circle({ cx: "5", cy: "5", r: "5" })).toString()).toBe(
+    expect((await t.svg(() => t.circle({ cx: "5", cy: "5", r: "5" }))).toString()).toBe(
       '<svg><circle cx="5" cy="5" r="5" /></svg>',
     );
     expect(t.animate_motion({ dur: "10s", repeatCount: "indefinite" }).toString()).toBe(
@@ -105,11 +105,11 @@ describe("TagHelperTest", () => {
     );
   });
 
-  it("tag builder self closing tag with content", () => {
+  it("tag builder self closing tag with content", async () => {
     const t = tag() as any;
-    expect(t.svg(() => t.circle({ r: "5" }, () => t.desc("A circle"))).toString()).toBe(
-      '<svg><circle r="5"><desc>A circle</desc></circle></svg>',
-    );
+    expect(
+      (await t.svg(async () => await t.circle({ r: "5" }, () => t.desc("A circle")))).toString(),
+    ).toBe('<svg><circle r="5"><desc>A circle</desc></circle></svg>');
   });
 
   it("tag builder defines methods to build html elements", () => {
@@ -398,18 +398,19 @@ describe("TagHelperTest", () => {
     expect(t.input({ pattern: /\w+/ }).toString()).toEqual('<input pattern="\\w+">');
   });
 
-  it("tag builder nested", () => {
+  it("tag builder nested", async () => {
     const t = tag() as any;
-    expect(t.div(() => "content").toString()).toBe("<div>content</div>");
-    expect(t.div({ id: "header" }, (tag: any) => tag.span("hello")).toString()).toBe(
+    expect((await t.div(() => "content")).toString()).toBe("<div>content</div>");
+    expect((await t.div({ id: "header" }, (tag: any) => tag.span("hello"))).toString()).toBe(
       '<div id="header"><span>hello</span></div>',
     );
     expect(
-      t
-        .div({ id: "header" }, (tag: any) =>
-          tag.div({ class: "world" }, (tag: any) => tag.span("hello")),
+      (
+        await t.div(
+          { id: "header" },
+          async (tag: any) => await tag.div({ class: "world" }, (tag: any) => tag.span("hello")),
         )
-        .toString(),
+      ).toString(),
     ).toBe('<div id="header"><div class="world"><span>hello</span></div></div>');
   });
 
@@ -451,17 +452,17 @@ describe("TagHelperTest", () => {
     assertDomEqual('<div class="green">Hello world!</div>', buffer);
   });
 
-  it("content tag with block and options out of tse", () => {
+  it("content tag with block and options out of tse", async () => {
     assertDomEqual(
       '<div class="green">Hello world!</div>',
-      String(contentTag("div", { class: "green" }, null, true, () => "Hello world!")),
+      String(await contentTag("div", { class: "green" }, null, true, () => "Hello world!")),
     );
   });
 
-  it("tag builder with block and options out of tse", () => {
+  it("tag builder with block and options out of tse", async () => {
     assertDomEqual(
       '<div class="green">Hello world!</div>',
-      String((tag() as any).div({ class: "green" }, () => "Hello world!")),
+      String(await (tag() as any).div({ class: "green" }, () => "Hello world!")),
     );
   });
 
@@ -747,10 +748,10 @@ describe("TagHelperTest", () => {
     );
   });
 
-  it("tag builder disable escaping", () => {
+  it("tag builder disable escaping", async () => {
     const t = tag() as any;
     expect(t.a({ href: "&amp;", escape: false }).toString()).toBe('<a href="&amp;"></a>');
-    expect(t.a({ href: "&amp;", escape: false }, () => "cnt").toString()).toBe(
+    expect((await t.a({ href: "&amp;", escape: false }, () => "cnt")).toString()).toBe(
       '<a href="&amp;">cnt</a>',
     );
     expect(t.br({ "data-hidden": "&amp;", escape: false }).toString()).toBe(
@@ -759,7 +760,7 @@ describe("TagHelperTest", () => {
     expect(t.a("content", { href: "&amp;", escape: false }).toString()).toBe(
       '<a href="&amp;">content</a>',
     );
-    expect(t.a({ href: "&amp;", escape: false }, () => "content").toString()).toBe(
+    expect((await t.a({ href: "&amp;", escape: false }, () => "content")).toString()).toBe(
       '<a href="&amp;">content</a>',
     );
   });
@@ -955,41 +956,43 @@ describe("TagHelperTest", () => {
     );
   });
 
-  it("content tag with block and options outside out of tse", () => {
+  it("content tag with block and options outside out of tse", async () => {
     expect(contentTag("a", "Create", { href: "create" }).toString()).toBe(
-      contentTag("a", { href: "create" }, null, true, () => "Create").toString(),
+      (await contentTag("a", { href: "create" }, null, true, () => "Create")).toString(),
     );
   });
 
-  it("tag builder with block and options outside out of tse", () => {
+  it("tag builder with block and options outside out of tse", async () => {
     const t = tag() as any;
     expect(t.a("Create", { href: "create" }).toString()).toBe(
-      t.a({ href: "create" }, () => "Create").toString(),
+      (await t.a({ href: "create" }, () => "Create")).toString(),
     );
   });
 
-  it("content tag with block and non string outside out of tse", () => {
+  it("content tag with block and non string outside out of tse", async () => {
     expect(contentTag("p").toString()).toBe(
-      contentTag("p", null, null, true, () => {
-        for (let i = 0; i < 3; i++) {
-          /** @empty */
-        }
-        return "";
-      }).toString(),
-    );
-  });
-
-  it("tag builder with block and non string outside out of tse", () => {
-    const t = tag() as any;
-    expect(t.p().toString()).toBe(
-      t
-        .p(() => {
+      (
+        await contentTag("p", null, null, true, () => {
           for (let i = 0; i < 3; i++) {
             /** @empty */
           }
           return "";
         })
-        .toString(),
+      ).toString(),
+    );
+  });
+
+  it("tag builder with block and non string outside out of tse", async () => {
+    const t = tag() as any;
+    expect(t.p().toString()).toBe(
+      (
+        await t.p(() => {
+          for (let i = 0; i < 3; i++) {
+            /** @empty */
+          }
+          return "";
+        })
+      ).toString(),
     );
   });
 

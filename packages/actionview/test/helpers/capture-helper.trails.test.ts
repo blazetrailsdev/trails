@@ -106,12 +106,12 @@ describe("capture's callers await an async block", () => {
     const callers: [string, (block: () => unknown) => unknown][] = [
       ["content_tag", (block) => view.contentTag("div", null, null, undefined, block)],
       ["tag builder", (block) => tag.div(block)],
-      ["field_set_tag", (block) => view.fieldSetTag("Legend", null, block)],
-      ["javascript_tag", (block) => javascriptTag.call(view as never, null, {}, block)],
+      ["field_set_tag", async (block) => await view.fieldSetTag("Legend", null, block)],
+      ["javascript_tag", async (block) => await javascriptTag.call(view as never, null, {}, block)],
     ];
     for (const [name, call] of callers) {
       for (const value of [null, "<i>"]) {
-        const sync = String(call(() => value));
+        const sync = String(await call(() => value));
         expect(String(await call(async () => value)), `${name} ${value}`).toBe(sync);
       }
     }
@@ -122,7 +122,7 @@ describe("capture's callers await an async block", () => {
     let sync = "";
     const html = String(
       await view.formWith({ url: "/posts", scope: "post" }, async (f) => {
-        sync = String(f.button(null, {}, () => null));
+        sync = String(await f.button(null, {}, () => null));
         view.outputBuffer!.safeAppend(await f.button(null, {}, async () => null));
       }),
     );

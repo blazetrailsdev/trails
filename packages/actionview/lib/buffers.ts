@@ -1,9 +1,19 @@
-import { SafeBuffer, htmlEscape, htmlSafe, isHtmlSafe } from "@blazetrails/activesupport";
+import {
+  IsolatedExecutionState,
+  SafeBuffer,
+  htmlEscape,
+  htmlSafe,
+  isHtmlSafe,
+} from "@blazetrails/activesupport";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 
 export class OutputBuffer {
-  private _rawBuffer: string;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _threadRawBuffer = "";
 
   constructor(buffer: string | SafeBuffer = "") {
     this._rawBuffer = buffer instanceof SafeBuffer ? buffer.toString() : String(buffer);
@@ -83,35 +93,37 @@ export class OutputBuffer {
     return rbObjDup(this);
   }
 
+  /** @internal */
+  private get _rawBuffer(): string {
+    return IsolatedExecutionState.isKey(this)
+      ? IsolatedExecutionState.get<string>(this)!
+      : this._threadRawBuffer;
+  }
+
+  /** @internal */
+  private set _rawBuffer(value: string) {
+    if (IsolatedExecutionState.isKey(this)) IsolatedExecutionState.set(this, value);
+    else this._threadRawBuffer = value;
+  }
+
+  /** @inventedArm fork — PERMANENT */
   capture<TArgs extends unknown[]>(
-    ...args: [...TArgs, (...args: TArgs) => PromiseLike<unknown>]
-  ): Promise<SafeBuffer>;
-  capture<TArgs extends unknown[]>(...args: [...TArgs, (...args: TArgs) => unknown]): SafeBuffer;
-  capture(...args: unknown[]): SafeBuffer | Promise<SafeBuffer> {
+    ...args: [...TArgs, (...args: TArgs) => unknown]
+  ): Promise<SafeBuffer> {
     const block = args.pop() as (...args: unknown[]) => unknown;
-    let newBuffer = "";
-    const oldBuffer = this._rawBuffer;
-    this._rawBuffer = newBuffer;
-    let pending = false;
-    try {
-      const result = block(...args);
-      if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
-        pending = true;
-        return (async () => {
-          try {
-            await result;
-            newBuffer = this._rawBuffer;
-            return htmlSafe(newBuffer);
-          } finally {
-            this._rawBuffer = oldBuffer;
-          }
-        })();
+    return IsolatedExecutionState.fork(this, async () => {
+      IsolatedExecutionState.set(this, this._rawBuffer);
+      let newBuffer = "";
+      const oldBuffer = this._rawBuffer;
+      this._rawBuffer = newBuffer;
+      try {
+        await block(...args);
+        newBuffer = this._rawBuffer;
+        return htmlSafe(newBuffer);
+      } finally {
+        this._rawBuffer = oldBuffer;
       }
-      newBuffer = this._rawBuffer;
-      return htmlSafe(newBuffer);
-    } finally {
-      if (!pending) this._rawBuffer = oldBuffer;
-    }
+    });
   }
 
   equals(other: unknown): boolean {
@@ -186,31 +198,17 @@ export class StreamingBuffer {
     return this.safeAppend(value);
   }
 
-  capture(fn: () => PromiseLike<unknown>): Promise<SafeBuffer>;
-  capture(fn: () => unknown): SafeBuffer;
-  capture(fn: () => unknown): SafeBuffer | Promise<SafeBuffer> {
+  async capture(fn: () => unknown): Promise<SafeBuffer> {
     let buffer = "";
-    const previous = this._block;
+    const oldBlock = this._block;
     this._block = (value: string) => {
       buffer += value;
     };
-    let pending = false;
     try {
-      const result = fn();
-      if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
-        pending = true;
-        return (async () => {
-          try {
-            await result;
-            return htmlSafe(buffer);
-          } finally {
-            this._block = previous;
-          }
-        })();
-      }
+      await fn();
       return htmlSafe(buffer);
     } finally {
-      if (!pending) this._block = previous;
+      this._block = oldBlock;
     }
   }
 

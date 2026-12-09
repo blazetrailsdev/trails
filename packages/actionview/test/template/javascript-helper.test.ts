@@ -55,12 +55,12 @@ describe("JavaScriptHelperTest", () => {
     expect(escapeJavascript(new SafeBuffer(given))).toBeInstanceOf(SafeBuffer);
   });
 
-  it("javascript tag", () => {
+  it("javascript tag", async () => {
     const ctx = host();
     ctx.outputBuffer = new OutputBuffer("foo");
     assertDomEqual(
       "<script>\n//<![CDATA[\nalert('hello')\n//]]>\n</script>",
-      javascriptTag.call(ctx, "alert('hello')"),
+      await javascriptTag.call(ctx, "alert('hello')"),
     );
     expect(
       ctx.outputBuffer.toString().toString(),
@@ -84,10 +84,10 @@ describe("JavaScriptHelperTest", () => {
     );
   });
 
-  it("javascript tag with options", () => {
+  it("javascript tag with options", async () => {
     assertDomEqual(
       "<script id=\"the_js_tag\">\n//<![CDATA[\nalert('hello')\n//]]>\n</script>",
-      javascriptTag.call(host(), "alert('hello')", { id: "the_js_tag" }),
+      await javascriptTag.call(host(), "alert('hello')", { id: "the_js_tag" }),
     );
   });
 

@@ -9,7 +9,7 @@ import { capture, type CaptureHelperHost } from "./capture-helper.js";
 export function _layoutFor(
   this: CaptureHelperHost,
   ...args: (string | null | undefined | ((...args: unknown[]) => unknown))[]
-): SafeBuffer | null | Promise<SafeBuffer> {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   const block =
     typeof args[args.length - 1] === "function"
       ? (args.pop() as (...args: unknown[]) => unknown)
@@ -19,7 +19,7 @@ export function _layoutFor(
   if (block && !isSymbol(name)) {
     return capture.call(this, block, ...args);
   } else {
-    return rbCallSuper(this, _layoutFor, ...args) as SafeBuffer | Promise<SafeBuffer>;
+    return rbCallSuper(this, _layoutFor, ...args) as SafeBuffer | Promise<SafeBuffer | null>;
   }
 }
 
