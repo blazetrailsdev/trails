@@ -274,6 +274,8 @@ export interface TopLevelConstants {
   FiberError?: typeof import("./fiber-error.js").FiberError;
   Range?: typeof import("./range.js").Range;
   Struct?: typeof import("./struct.js").Struct;
+  Data?: typeof import("./struct.js").Data;
+  IO?: typeof import("./io.js").IO;
   Rational?: typeof import("./rational.js").Rational;
   Complex?: typeof import("./complex.js").Complex;
   Encoding?: typeof import("./encoding.js").Encoding;

@@ -182,9 +182,10 @@ export namespace EventedFileUpdateChecker {
 
     directoriesToWatch(): Pathname[] {
       const dtw = new Map<string, Pathname>();
-      for (const dir of this.dirs.keys()) dtw.set(dir, new Pathname(dir));
-      for (const file of this.files.values()) {
-        const dir = file.dirname();
+      for (const dir of [
+        ...[...this.dirs.keys()].map((dir) => new Pathname(dir)),
+        ...[...this.files.values()].map((file) => file.dirname()),
+      ]) {
         if (!dtw.has(dir.toString())) dtw.set(dir.toString(), dir);
       }
       const accountedFor = new Set(dtw.keys());

@@ -536,3 +536,6 @@ export class Data {
     return `#<data ${name ? `${name} ` : ""}${fields}>`;
   }
 }
+
+classpaths.set(Data, { path: "Data", permanent: true });
+TopLevel.Data = Data;
