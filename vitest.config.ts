@@ -348,6 +348,8 @@ const alias = {
   "@blazetrails/activerecord": path.resolve(__dirname, "packages/activerecord/lib/index.ts"),
   "@blazetrails/rack-cache/": path.resolve(__dirname, "packages/rack-cache/lib") + "/",
   "@blazetrails/rack-cache": path.resolve(__dirname, "packages/rack-cache/lib/index.ts"),
+  "@blazetrails/rack-attack/": path.resolve(__dirname, "packages/rack-attack/lib") + "/",
+  "@blazetrails/rack-attack": path.resolve(__dirname, "packages/rack-attack/lib/index.ts"),
   "@blazetrails/rack-cors/": path.resolve(__dirname, "packages/rack-cors/lib") + "/",
   "@blazetrails/rack-cors": path.resolve(__dirname, "packages/rack-cors/lib/index.ts"),
   "@blazetrails/rack-protection/": path.resolve(__dirname, "packages/rack-protection/lib") + "/",

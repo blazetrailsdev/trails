@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib",
+    "types": ["node"]
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../rack" },
+    { "path": "../ruby-compat" },
+    { "path": "../date" },
+    { "path": "../trailties" }
+  ]
+}

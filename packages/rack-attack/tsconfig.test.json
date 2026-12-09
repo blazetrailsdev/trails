@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test", "lib/types"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../rack-test"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../actionpack"
+    },
+    {
+      "path": "../trailties"
+    },
+    {
+      "path": "../vitest-matchers"
+    }
+  ]
+}

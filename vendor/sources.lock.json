@@ -164,6 +164,10 @@
       "ref": "v3.2.8",
       "sha": "5f511d7d3d9d62becddcbd403dde813a67e10c81"
     },
+    "rack-attack": {
+      "ref": "v6.8.0",
+      "sha": "65f1ead3bc648b1e972fd8df0078949f056699d9"
+    },
     "rack-cache": {
       "ref": "v1.17.0",
       "sha": "5261d91b210735a5a79367ff9faebde2dea28788"
