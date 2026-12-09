@@ -1115,7 +1115,6 @@ jobs:
       - name: API reference lists every published package
         if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
         run: |
-          pnpm --filter @blazetrails/website exec svelte-kit sync
           pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
         run: >
@@ -2576,7 +2575,6 @@ jobs:
             packages/website/docs/.vitepress/cache
             packages/website/node_modules/.vite
           key: vitepress-v1-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/website/docs/.vitepress/config.ts') }}
-      - run: pnpm --filter @blazetrails/website exec svelte-kit sync
       - name: Unit-test docs build scripts
         run: pnpm --filter @blazetrails/website exec vitest run scripts/
       - name: Build SvelteKit

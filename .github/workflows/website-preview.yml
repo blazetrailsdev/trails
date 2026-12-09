@@ -65,8 +65,6 @@ jobs:
             rm -rf "$RUNNER_TEMP/parity"
           done
           true
-      - if: env.HAS_TOKEN == 'true'
-        run: pnpm --filter @blazetrails/website exec svelte-kit sync
       - name: Build playground
         if: env.HAS_TOKEN == 'true'
         run: pnpm --filter @blazetrails/website run playground:build
