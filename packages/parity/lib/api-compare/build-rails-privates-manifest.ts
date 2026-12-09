@@ -93,7 +93,7 @@ import {
   beginManifestBatch,
   flushManifestBatch,
 } from "@blazetrails/parity/write-json-manifest";
-import { MANIFEST_ROOT, type ManifestRoot } from "./config.js";
+import { APP_PACKAGE_ROOTS, MANIFEST_ROOT, type ManifestRoot } from "./config.js";
 import { railsApiAvailable } from "./require-rails-api.js";
 import { scopeOf } from "./scope.js";
 import { entitiesByTsFile } from "./privates-entities.js";
@@ -251,12 +251,12 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // Walks parent namespaces of the host entity, then falls back to a
   // global lookup. Returns null if no entity matches.
   function resolveInclude(host: RubyEntity, ref: string): RubyEntity | null {
-    if (entityByFqn.has(ref)) return entityByFqn.get(ref)!;
     const parts = host.fqn.split("::");
-    // Strip trailing namespace segments and try `<prefix>::<ref>`.
     for (let i = parts.length - 1; i >= 0; i--) {
-      const candidate = [...parts.slice(0, i), ref].join("::");
-      if (entityByFqn.has(candidate)) return entityByFqn.get(candidate)!;
+      const found = entityByFqn.get([...parts.slice(0, i), ref].join("::"));
+      if (found === undefined) continue;
+      if (Object.hasOwn(APP_PACKAGE_ROOTS, found.__pkg!) && found.__pkg !== host.__pkg) continue;
+      return found;
     }
     return null;
   }
