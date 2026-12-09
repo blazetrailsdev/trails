@@ -93,12 +93,12 @@ export class OpengraphEmbed {
       isPresent(host) &&
       !host!.includes("%") &&
       host!.includes(".") &&
-      this.isDomainEnding(stringSplit(host!, ".").at(-1)!)
+      this.isDomainEnding(stringSplit(host!, ".").at(-1) as string)
     );
   }
 
   private static isDomainEnding(label: string): boolean {
-    return /[a-z]/i.test(label) && !/^0x/i.test(label);
+    return label.match(/[a-z]/i) != null && label.match(/^0x/i) == null;
   }
 
   private static canonicalHost(host: string): string {
