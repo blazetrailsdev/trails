@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { defineModule, extend, included } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/activerecord";
@@ -79,7 +80,7 @@ export const Attachment = defineModule(
             .Exception;
         if (!isPreviewError && !isVipsError) throw error;
         Trails.logger?.warn(
-          `Posted ${this.attachment.filename} without a preview: ${isVipsError ? "Vips::Error" : (error as Error).constructor.name}: ${String([Reflect.get(error, "message")].flat().at(-1)).split("\n")[0]}`,
+          `Posted ${this.attachment.filename} without a preview: ${isVipsError ? "Vips::Error" : rbModName((error as Error).constructor)}: ${String([Reflect.get(error, "message")].flat().at(-1)).split("\n")[0]}`,
         );
       }
     },
