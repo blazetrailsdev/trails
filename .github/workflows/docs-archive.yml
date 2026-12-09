@@ -1,9 +1,5 @@
 name: Docs archive
 
-# Builds the docs for one release tag and stores them on the `docs-archive`
-# branch under `<tag>/`; pages.yml serves each stored copy at /docs/<tag>/.
-# release-tag.yml dispatches this with `--ref <tag>`; a tag pushed by
-# GITHUB_TOKEN triggers no `push` workflow.
 on:
   workflow_dispatch:
 

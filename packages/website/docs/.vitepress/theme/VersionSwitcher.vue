@@ -2,17 +2,13 @@
 import { computed, onMounted, ref } from "vue";
 import { useData } from "vitepress";
 
-// eslint-disable-next-line no-undef
 const current = __DOCS_VERSION__;
-// eslint-disable-next-line no-undef
 const root = __DOCS_ROOT__;
 
 const props = defineProps({ banner: { type: Boolean, default: false } });
 const { page } = useData();
 const versions = ref([]);
 
-// versions.json is written by the Pages deploy, so a frozen archive still
-// lists every release made after it.
 onMounted(async () => {
   try {
     const res = await fetch(`${root}versions.json`, { cache: "no-cache" });

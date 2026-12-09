@@ -5,8 +5,6 @@ import { publishedPackages } from "../../src/lib/parity.js";
 const siteBase = process.env.SITE_BASE ?? "";
 const siteRoot = process.env.SITE_ROOT || `https://blazetrails.dev${siteBase}/`;
 const packages = await publishedPackages();
-// Set to a release tag (`v0.1.0-alpha0.11`) by docs-archive.yml to build a
-// frozen copy served at /docs/<tag>/; unset, this is the main build at /docs/.
 const docsVersion = process.env.DOCS_VERSION ?? "";
 const versionSegment = docsVersion ? `${docsVersion}/` : "";
 
