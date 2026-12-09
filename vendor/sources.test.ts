@@ -536,7 +536,6 @@ describe("vendor/sources.ts", () => {
         "autolink",
         "bcrypt",
         "builder",
-        "campfire",
         "chronic",
         "platform-agent",
         "surfguard",
