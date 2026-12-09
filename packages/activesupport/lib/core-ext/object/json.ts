@@ -1,4 +1,5 @@
-import { isStruct, type StructInstance } from "@blazetrails/ruby-compat/struct";
+import { Data as RubyData, isStruct, type StructInstance } from "@blazetrails/ruby-compat/struct";
+import { IO as RubyIO } from "@blazetrails/ruby-compat/io";
 import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
 
 import { ActiveSupportJSON } from "../../json.js";
@@ -318,9 +319,21 @@ export class Generic {
   }
 }
 
+export class Data {
+  static asJson(value: RubyData, options: EncodeOptions | null = null): unknown {
+    return Hash.asJson(value.toH(), options);
+  }
+}
+
 export class Struct {
   static asJson(value: StructInstance, options: EncodeOptions | null = null): unknown {
     return Hash.asJson(value.toH(), options);
+  }
+}
+
+export class IO {
+  static asJson(value: RubyIO, _options: EncodeOptions | null = null): string {
+    return toS(value);
   }
 }
 
@@ -378,7 +391,9 @@ export function asJson(value: unknown, options?: EncodeOptions | null): unknown 
   if (value instanceof RubyDateTime || value instanceof Temporal.PlainDateTime)
     return DateTime.asJson(value, options);
   if (value instanceof BigDecimalValue) return BigDecimal.asJson(value, options);
+  if (value instanceof RubyData) return Data.asJson(value, options);
   if (isStruct(value)) return Struct.asJson(value, options);
+  if (value instanceof RubyIO) return IO.asJson(value, options);
   if (value instanceof RegExp) return Regexp.asJson(value, options);
   if (value instanceof Error) return Exception.asJson(value, options);
   if (value instanceof URL) return Generic.asJson(value, options);

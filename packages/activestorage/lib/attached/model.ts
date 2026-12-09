@@ -6,7 +6,7 @@ import {
   extend,
   onLoad,
   TopLevel,
-  tryCall,
+  Tryable,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -107,7 +107,7 @@ function hasOneAttached(
   this.afterCommit(
     async (record: AttachedRecord) => {
       const change = hashDelete(record.attachmentChanges, name) as CreateOne | DeleteOne | null;
-      await tryCall(change, "upload");
+      await Tryable.try(change, "upload");
     },
     { on: ["create", "update"] },
   );
@@ -143,7 +143,7 @@ function hasManyAttached(
     `set${camelize(name)}`,
     async function (this: AttachedRecord, attachables: unknown) {
       attachables = compactBlank(rbFArray(attachables));
-      const pendingUploads = tryCall(this.attachmentChanges[name], "pendingUploads") as
+      const pendingUploads = Tryable.try(this.attachmentChanges[name], "pendingUploads") as
         | CreateOneOfMany[]
         | undefined;
 
@@ -199,7 +199,7 @@ function hasManyAttached(
   this.afterCommit(
     async (record: AttachedRecord) => {
       const change = hashDelete(record.attachmentChanges, name) as CreateMany | DeleteMany | null;
-      await tryCall(change, "upload");
+      await Tryable.try(change, "upload");
     },
     { on: ["create", "update"] },
   );

@@ -1,4 +1,4 @@
-import { toParam, tryCall } from "@blazetrails/activesupport";
+import { toParam, Tryable } from "@blazetrails/activesupport";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { Turbo } from "../../../../turbo-trails.js";
 
@@ -30,7 +30,7 @@ export const StreamName = {
       return streamables.map((streamable) => this.streamNameFrom(streamable)).join(":");
     } else {
       const streamable = streamables as object;
-      const gidParam = tryCall(streamable, "toGidParam");
+      const gidParam = Tryable.try(streamable, "toGidParam");
       return (gidParam != null && gidParam !== false ? gidParam : toParam(streamable)) as string;
     }
   },

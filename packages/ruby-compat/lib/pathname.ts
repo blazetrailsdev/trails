@@ -74,6 +74,16 @@ export class Pathname {
     return new (this.constructor as typeof Pathname)(str);
   }
 
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:295` `path_realpath` */
+  realpath(): Pathname {
+    return new (this.constructor as typeof Pathname)(File.realpath(this._path));
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:791` `path_extname` */
+  extname(): string {
+    return File.extname(this._path);
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:778` `path_dirname` */
   dirname(): Pathname {
     return new Pathname(File.dirname(this._path));

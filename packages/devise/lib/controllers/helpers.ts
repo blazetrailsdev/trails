@@ -6,7 +6,7 @@ import {
   extractOptionsBang,
   onLoad,
   pluralize,
-  tryCall,
+  Tryable,
 } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
@@ -281,7 +281,7 @@ export class Helpers {
   }
 
   requestFormat(this: Host): unknown {
-    return (this._requestFormat ??= tryCall(this.request.format() as object, "ref"));
+    return (this._requestFormat ??= Tryable.try(this.request.format() as object, "ref"));
   }
 
   isNavigationalFormat(this: Host): boolean {

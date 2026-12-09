@@ -138,6 +138,11 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   // (activejob/lib/active_job/log_subscriber.rb:208). No JS method counts
   // elements, so @blazetrails/activesupport exports it as `tally(collection)`.
   "tally",
+  // active_support/core_ext/object/try.rb:7-30 — `object.try(:name)`, exported
+  // by @blazetrails/activesupport as `Tryable.try(object, name)` (and
+  // `Tryable.tryBang`), since `Object.prototype` takes no core-ext.
+  "try",
+  "try!",
   // Ruby core `Array#empty?` / `Hash#empty?` / `String#empty?` — a language
   // built-in on the same receivers as `blank?` above, and the same shape: no
   // prototype to hang it on, so activerecord's `ruby-empty.ts` exports it as

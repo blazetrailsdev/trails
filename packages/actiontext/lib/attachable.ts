@@ -1,4 +1,4 @@
-import { Concern, extend, tryCall, type Extended } from "@blazetrails/activesupport";
+import { Concern, extend, Tryable, type Extended } from "@blazetrails/activesupport";
 import { RecordNotFound } from "@blazetrails/activerecord";
 import { Locator } from "@blazetrails/globalid";
 import type { Html5Node } from "@blazetrails/nokogiri";
@@ -40,7 +40,7 @@ export const Attachable = {
   },
 
   attachableContentType(this: AttachableHost): unknown {
-    return tryCall(this, "contentType") ?? "application/octet-stream";
+    return Tryable.try(this, "contentType") ?? "application/octet-stream";
   },
 
   attachableFilename(this: AttachableHost & { filename: unknown }): string | null {
@@ -49,11 +49,11 @@ export const Attachable = {
   },
 
   attachableFilesize(this: AttachableHost): unknown {
-    return tryCall(this, "byteSize") ?? tryCall(this, "filesize");
+    return Tryable.try(this, "byteSize") ?? Tryable.try(this, "filesize");
   },
 
   attachableMetadata(this: AttachableHost): Record<string, unknown> {
-    return (tryCall(this, "metadata") as Record<string, unknown> | null) ?? {};
+    return (Tryable.try(this, "metadata") as Record<string, unknown> | null) ?? {};
   },
 
   isPreviewableAttachable(this: AttachableHost): boolean {

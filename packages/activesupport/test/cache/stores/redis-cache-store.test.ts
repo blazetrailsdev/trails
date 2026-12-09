@@ -4,6 +4,18 @@ import { Pool } from "generic-pool";
 import { Redis, ReplyError, type ChainableCommander } from "ioredis";
 import PipelineModule from "ioredis/built/Pipeline.js";
 
+const redisNew = vi.hoisted(() => vi.fn());
+vi.mock("ioredis", async (importOriginal) => {
+  const ioredis = await importOriginal<typeof import("ioredis")>();
+  class Redis extends ioredis.Redis {
+    constructor(...args: unknown[]) {
+      redisNew(...args);
+      super(...(args as []));
+    }
+  }
+  return { ...ioredis, Redis, default: Redis };
+});
+
 const Pipeline = PipelineModule as unknown as { prototype: ChainableCommander };
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -72,13 +84,31 @@ describe("InitializationTest", () => {
     return cache;
   };
 
-  it.skip("omitted URL uses Redis client with default settings");
+  const defaults = { connectTimeout: 1000, commandTimeout: 1000, lazyConnect: true };
 
-  it.skip("no URLs uses Redis client with default settings");
+  it("omitted URL uses Redis client with default settings", () => {
+    redisNew.mockClear();
+    build();
+    expect(redisNew).toHaveBeenCalledWith(defaults);
+  });
 
-  it.skip("singular URL uses Redis client");
+  it("no URLs uses Redis client with default settings", () => {
+    redisNew.mockClear();
+    build({ url: [] });
+    expect(redisNew).toHaveBeenCalledWith(defaults);
+  });
 
-  it.skip("one URL uses Redis client");
+  it("singular URL uses Redis client", () => {
+    redisNew.mockClear();
+    build({ url: REDIS_URL });
+    expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
+  });
+
+  it("one URL uses Redis client", () => {
+    redisNew.mockClear();
+    build({ url: [REDIS_URL] });
+    expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
+  });
 
   it.skip("multiple URLs uses Redis::Distributed client");
 
