@@ -11,6 +11,7 @@
     "build": "pnpm run playground:build && vite build && pnpm run docs:build",
     "playground:build": "pnpm -w exec tsc --build tsconfig.json && pnpm run playground:templates && cd playground && vite build --base \"${SITE_BASE:-}/playground/\" --outDir \"$PWD/../static/playground\" --emptyOutDir",
     "preview": "vite preview",
+    "prepare": "svelte-kit sync",
     "pretest": "svelte-kit sync",
     "test": "vitest run",
     "docs:typedoc": "pnpm -w exec tsc --build tsconfig.json && typedoc --tsconfig ../../tsconfig.json && node scripts/escape-typedoc.mjs && node scripts/api-index.mjs",
