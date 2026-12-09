@@ -141,18 +141,18 @@ interface ForkedPipeBuffer {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#spawn`.
  */
-export function rbFSpawn(
+export async function rbFSpawn(
   env: Record<string, string | undefined>,
   command: string,
   ...rest: (string | { out?: string; err?: string; pgroup?: boolean })[]
-): number {
+): Promise<number> {
   const last = rest.at(-1);
   const options = typeof last === "object" ? (rest.pop() as typeof last) : {};
   let args: string[] | null = rest.length === 0 ? null : (rest as string[]);
   if (args === null && !isUseShell(command)) {
     [command, ...args] = command.split(/[ \t]+/).filter((w) => w !== "");
   }
-  const pid = getChildProcess().spawn!(
+  const pid = await getChildProcess().spawn!(
     command,
     { ...processEnv, ...env },
     args,
