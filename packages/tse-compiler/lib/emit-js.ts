@@ -87,7 +87,8 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
-const FOR_EACH_BLOCK_RE = /\.forEach\(.*=>\s*\{$/;
+const FOR_EACH_BLOCK_RE =
+  /^\s*(?:(?!=>)[^;=])+\.forEach\(\s*(?:\((?:(?!=>)[^;])*\)|[\w$]+)\s*=>\s*\{$/;
 
 const AWAITABLE_CALL_RE =
   /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
@@ -296,7 +297,7 @@ export function* emitSteps(
         forEachDepths.push(braceDepth);
         return {
           ...node,
-          value: `{ let ${queue}; ${value} ${queue} = (async () => { await ${queue};`,
+          value: `{ let ${queue}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
         };
       }
       if (AWAITABLE_CALL_RE.test(value) && ARROW_BLOCK_RE.test(value)) {

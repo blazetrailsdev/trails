@@ -229,3 +229,22 @@ it("seats a file-level beforeEach raise as the raised object", () => {
   expect(testCase.failures.length).toBe(1);
   expect((testCase.failures[0] as UnexpectedError).error).toBe(fileLevelRaised);
 });
+
+describe("when a beforeEach hook raises a primitive", () => {
+  const ranPrimitive = new Map<string, TestCase>();
+
+  beforeEach((context) => {
+    if (context.task.name === "never runs its body after a primitive raise") throw "boom";
+  });
+
+  afterEach((context) => {
+    ranPrimitive.set(context.task.name, context.testCase);
+  });
+
+  it.fails("never runs its body after a primitive raise", () => {});
+
+  it("seats the thrown primitive itself", () => {
+    const testCase = ranPrimitive.get("never runs its body after a primitive raise")!;
+    expect((testCase.failures[0] as UnexpectedError).error).toBe("boom");
+  });
+});

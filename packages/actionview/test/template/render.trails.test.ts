@@ -78,6 +78,9 @@ describe("Base#render: a block body inside a template", () => {
         '<%= formWith({ url: "/x" }, (f) => { %><%= render({ partial: "test/p" }) %><% }) %>',
       "test/_for_each_code.html.tse":
         '<% [1, 2].forEach((i) => { %><%= render({ partial: "test/p" }) %><%= i %><% }) %>',
+      "test/_for_each_promise.html.tse":
+        "<% const rel = { forEach(f) { return Promise.resolve().then(() => [1, 2].forEach(f)); } } %>" +
+        '<% rel.forEach((i) => { %><%= render({ partial: "test/p" }) %><%= i %><% }) %>after',
       "test/_content_for_code.html.tse":
         '<% contentFor("x", () => { %><%= render({ partial: "test/p" }) %><% }) %><%= contentFor("x") %>',
     });
@@ -108,6 +111,12 @@ describe("Base#render: a block body inside a template", () => {
 
   it("awaits a render nested inside a code-tag forEach block, in order", async () => {
     expect(String(await view.render({ partial: "test/for_each_code" }))).toBe("<b>p</b>1<b>p</b>2");
+  });
+
+  it("awaits a forEach that returns a promise, as a relation's does", async () => {
+    expect(String(await view.render({ partial: "test/for_each_promise" }))).toBe(
+      "<b>p</b>1<b>p</b>2after",
+    );
   });
 
   it("awaits a render nested inside a code-tag contentFor block", async () => {

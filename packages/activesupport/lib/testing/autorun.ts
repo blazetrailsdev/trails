@@ -222,10 +222,11 @@ afterEach(async (context: TestContext) => {
   (task.result?.errors ?? []).forEach((e, i) => {
     if (i < from || (i >= at && i < at + count)) return;
     const raisedInHooks = raised.get(testCase) ?? [];
-    const j = raisedInHooks.findIndex(
-      (r) =>
-        (r as Error | null)?.message === (e as Error | null)?.message &&
-        (r as Error | null)?.name === (e as Error | null)?.name,
+    const j = raisedInHooks.findIndex((r) =>
+      r instanceof Object
+        ? (r as Error).message === (e as Error | null)?.message &&
+          (r as Error).name === (e as Error | null)?.name
+        : String(r) === (e as Error | null)?.message,
     );
     if (j !== -1) e = raisedInHooks.splice(j, 1)[0];
     testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));

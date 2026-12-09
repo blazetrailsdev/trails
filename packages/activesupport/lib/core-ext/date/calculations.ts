@@ -256,8 +256,6 @@ declare module "@blazetrails/date" {
     atMidday(): TimeWithZone | RubyTime | DateTime;
     atNoon(): TimeWithZone | RubyTime | DateTime;
     atMiddleOfDay(): TimeWithZone | RubyTime | DateTime;
-    plus(other: Duration): Date | TimeWithZone | RubyTime | DateTime;
-    minus(other: Duration): Date | TimeWithZone | RubyTime | DateTime;
     plusWithDuration(other: Duration | number): Date | TimeWithZone | RubyTime;
     plusWithoutDuration(other: number): Date;
     minusWithDuration(other: Duration | number | Date): Date | TimeWithZone | RubyTime | Rational;

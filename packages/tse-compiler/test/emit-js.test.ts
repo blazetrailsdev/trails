@@ -84,7 +84,7 @@ describe("compileJs", () => {
       { async: true },
     );
     expect(code).toContain(
-      "{ let _tseQ0;  h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
+      "{ let _tseQ0; await h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
     );
     expect(code).toContain("_ob.append(await ( render(v) ));");
     expect(code).toContain("})(); }); await _tseQ0; }");
@@ -93,6 +93,14 @@ describe("compileJs", () => {
       () =>
         new Function(`return async function () { ${code.replace(/^export default /, "return ")} }`),
     ).not.toThrow();
+  });
+
+  it("leaves a forEach that is not a lone statement as a plain function", () => {
+    const code = (src: string) => compileJs(src, { async: true }).code;
+    expect(code('<% const sep = ","; xs.forEach((x) => { %><%= sep %><% }) %>')).toContain(
+      'const sep = ","; xs.forEach((x) => {',
+    );
+    expect(code("<% rows.forEach((r) => r.cells.map((c) => { %>x<% })) %>")).not.toContain("_tseQ");
   });
 
   it("leaves a code-tag block on a receiver method other than forEach unawaited", () => {
