@@ -2,6 +2,7 @@ import { Concern, extend, type Duration } from "@blazetrails/activesupport";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 export const ClassMethods = {};
 Devise.Models!.config(ClassMethods, "timeoutIn");

@@ -6,6 +6,7 @@ import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Overridden =
   | "isValidForAuthentication"

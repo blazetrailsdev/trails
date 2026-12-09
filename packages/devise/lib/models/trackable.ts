@@ -2,6 +2,7 @@ import type { Base } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 interface Request {
   remoteIp: string | null;

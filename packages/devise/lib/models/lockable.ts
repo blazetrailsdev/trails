@@ -5,6 +5,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Overridden =
   | "isValidForAuthentication"
@@ -67,15 +68,18 @@ export const ClassMethods = {
     return lockable;
   },
 
-  async unlockAccessByToken(this: LockableClass, unlockToken: string): Promise<LockableRecord> {
-    const originalToken = unlockToken;
-    const digest = (Devise.tokenGenerator as TokenGenerator).digest(
+  async unlockAccessByToken(
+    this: LockableClass,
+    unlockToken: string | false,
+  ): Promise<LockableRecord> {
+    const originalToken = unlockToken as string;
+    unlockToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "unlock_token",
       unlockToken,
     );
 
-    const lockable = await this.findOrInitializeWithErrorBy("unlock_token", digest);
+    const lockable = await this.findOrInitializeWithErrorBy("unlock_token", unlockToken);
     if (lockable.isPersisted()) await lockable.unlockAccessBang();
     lockable.unlock_token = originalToken;
     return lockable;

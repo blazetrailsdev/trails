@@ -1,21 +1,24 @@
 import type { Base } from "@blazetrails/activerecord";
 import {
   Concern,
-  HashWithIndifferentAccess,
+  type HashWithIndifferentAccess,
   classAttribute,
   extend,
   isBlank,
   kernelArray,
+  Tryable,
+  withIndifferentAccess,
 } from "@blazetrails/activesupport";
 import { merge } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 import type { ParameterFilter } from "../parameter-filter.js";
 
 type Options = Record<string, unknown>;
-type Conditions = Options | HashWithIndifferentAccess<unknown>;
+type Attributes = HashWithIndifferentAccess<unknown>;
+type Conditions = Options | Attributes;
 
 interface Adapter {
   get(id: unknown): Promise<AuthenticatableRecord | null>;
@@ -148,20 +151,22 @@ export const ClassMethods = {
     if (rbObjRespondTo(attributes, "permitBang")) {
       (attributes as { permitBang(): unknown }).permitBang();
     }
-    const filtered = new HashWithIndifferentAccess<unknown>(
-      rbObjRespondTo(attributes, "toH") ? (attributes as { toH(): Options }).toH() : attributes,
+    attributes = withIndifferentAccess(
+      rbObjRespondTo(attributes, "toH")
+        ? (attributes as { toH(): Options }).toH()
+        : (attributes as Options),
     )
       .slice(...requiredAttributes)
       .deleteIf((_key, value) => isBlank(value));
 
-    if (filtered.size === requiredAttributes.length) {
-      const record = await this.findFirstByAuthConditions(filtered);
+    if ((attributes as Attributes).size === requiredAttributes.length) {
+      const record = await this.findFirstByAuthConditions(attributes as Attributes);
       if (record != null) return record;
     }
 
-    const record = new this(this.deviseParameterFilter().filter(filtered));
+    const record = new this(this.deviseParameterFilter().filter(attributes as Attributes));
     for (const key of requiredAttributes) {
-      record.errors.add(key, isBlank(filtered.get(key)) ? ":blank" : error);
+      record.errors.add(key, isBlank((attributes as Attributes).get(key)) ? ":blank" : error);
     }
     return record;
   },
@@ -275,19 +280,14 @@ export class Authenticatable {
     method: "downcase" | "strip",
   ): void {
     const record = this as unknown as Record<string, unknown>;
-    const value = this.hasAttribute(attr) ? this.get(attr) : null;
+    const value = this.readAttribute(attr);
     if (value != null && value !== false) {
-      this.set(attr, tryMethod(value, method));
+      this.writeAttribute(attr, Tryable.try(this.readAttribute(attr), method));
     } else if (rbObjRespondTo(this, attr) && rbObjRespondTo(this, `${attr}=`)) {
-      const newValue = tryMethod(record[attr], method);
+      const newValue = Tryable.try(record[attr], method);
       record[attr] = newValue;
     }
   }
-}
-
-function tryMethod(value: unknown, method: "downcase" | "strip"): unknown {
-  if (typeof value !== "string") return null;
-  return method === "downcase" ? value.toLowerCase() : strip(value);
 }
 
 extend(Authenticatable, Concern);

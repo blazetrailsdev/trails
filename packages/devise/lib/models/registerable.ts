@@ -1,6 +1,7 @@
 import { Concern, extend } from "@blazetrails/activesupport";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 export const ClassMethods = {
   newWithSession<T>(this: new (params: unknown) => T, params: unknown, _session: unknown): T {

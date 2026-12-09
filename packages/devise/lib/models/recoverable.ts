@@ -4,6 +4,7 @@ import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Attributes = Record<string, unknown>;
 

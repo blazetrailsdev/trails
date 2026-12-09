@@ -12,6 +12,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Attributes = Record<string, unknown>;
 type Callback = (callback: string, options: { if: string; on?: string }) => void;

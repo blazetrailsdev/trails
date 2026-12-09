@@ -4,6 +4,7 @@ import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Range } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Options = Record<string, unknown>;
 type Validation = (attribute: string, options: Options) => void;

@@ -2,6 +2,7 @@ import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 type Params = Record<string, unknown>;
 
@@ -104,11 +105,7 @@ export class DatabaseAuthenticatable {
   }
 
   isValidPassword(this: DatabaseAuthenticatableRecord, password: string | null): boolean {
-    return Devise.Encryptor!.compare(
-      this.constructor as unknown as DatabaseAuthenticatableClass,
-      this.encrypted_password,
-      password,
-    );
+    return Devise.Encryptor!.compare(this.constructor as never, this.encrypted_password, password);
   }
 
   cleanUpPasswords(): void {
@@ -182,10 +179,7 @@ export class DatabaseAuthenticatable {
 
   /** @internal */
   passwordDigest(password: string): string {
-    return Devise.Encryptor!.digest(
-      this.constructor as unknown as DatabaseAuthenticatableClass,
-      password,
-    );
+    return Devise.Encryptor!.digest(this.constructor as never, password);
   }
 
   /** @internal */
