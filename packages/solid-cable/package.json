@@ -51,7 +51,7 @@
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "25.3.5"
+    "@types/node": "26.6.11"
   },
   "mirrors": [
     {
