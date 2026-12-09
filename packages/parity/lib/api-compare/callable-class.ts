@@ -43,7 +43,10 @@ export function isExportedAsCallableClass(
  * The `apply` trap of `new Proxy(Klass, { apply(_target, _thisArg, args) { … } })`,
  * which is the body of the module method a callable class shares its name
  * with (`def self.Dimension(*args)`, `chunky_png/dimension.rb:31-38`). Its
- * third parameter is Ruby's `*args`.
+ * third parameter is Ruby's `*args`. The trap is the method's declaration, so
+ * its `@missingRailsCall` / `@missingRailsArgs` / `@inventedArm` receipts sit
+ * on the trap, as a method's sit on the method, and never on the `const`
+ * holding the Proxy or on the export specifier.
  */
 export function callableClassApplyTrap(init: ts.Expression): ts.MethodDeclaration | undefined {
   while (ts.isAsExpression(init) || ts.isParenthesizedExpression(init)) init = init.expression;

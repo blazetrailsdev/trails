@@ -405,6 +405,26 @@ describe("labelNamingShapes", () => {
     expect(label("TimezoneIndexDefinition")).toBe("invented");
   });
 
+  it("does not pair a host interface with the class-level ivars of the class that includes it", () => {
+    const index = klass("timezone_index.rb", []);
+    (index as { includes: string[]; classIvars: string[] }).includes = ["TimezoneIndexDefinition"];
+    (index as { classIvars: string[] }).classIvars = ["instance"];
+    const ruby = {
+      pkg: {
+        classes: { TimezoneIndex: index },
+        modules: { TimezoneIndexDefinition: klass("timezone_index_definition.rb", []) },
+      },
+    };
+    expect(
+      labelOne(
+        ruby,
+        "timezone-index-definition.ts",
+        "TimezoneIndexDefinitionHost",
+        method("_instance"),
+      ),
+    ).toBe("invented");
+  });
+
   it("pairs a host interface with a host class that includes it from another gem", () => {
     const base = klass("base.rb", []);
     (base as { includes: string[] }).includes = ["ActionView::Rendering", "Rendering"];

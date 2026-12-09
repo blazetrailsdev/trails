@@ -292,9 +292,12 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * of that file, and with their ancestors. A `…Host` interface also pairs with
  * the Ruby classes that include those entities and their ancestors, since the
  * members it types are its host class's. Its ivars come from those entities
- * only, as Ruby sets them per class, and include the class-level ones a module
- * sets on its includer (`base.instance_eval { @timezones = [] }`,
- * `tzinfo/format1/timezone_index_definition.rb:18-22`).
+ * only, as Ruby sets them per class. A host interface (CLAUDE.md, "Module
+ * mixins": the `…Host` type a mixin's `this` carries) also pairs with the
+ * class-level ivars its own file's modules set on their includer
+ * (`base.instance_eval { @timezones = [] }`,
+ * `tzinfo/format1/timezone_index_definition.rb:18-22`), and with no other
+ * entity's.
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
   const everyEntity = new Map<string, ClassInfo>();
@@ -368,7 +371,10 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
                 ...fqns,
                 ...fqns.flatMap((fqn) => hostClasses(entities, includers, fqn, rubyClasses)),
               ];
-      const hostInterface = matching.length === 0 && tsName?.endsWith("Host") === true;
+      const includerIvars =
+        matching.length === 0 && tsName?.endsWith("Host") === true
+          ? fqns.flatMap((fqn) => entities.get(fqn)?.classIvars ?? [])
+          : [];
       const paired = [...new Set(roots.flatMap((fqn) => ancestors(entities, fqn)))];
       const extension = file === undefined ? undefined : EXTENSION_IVARS[`${pkg}/${file}`];
       const methods = new Map<string, boolean>(Object.entries(extension?.methods ?? {}));
@@ -385,7 +391,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         methods,
         ivars: new Set([
           ...withHosts.flatMap((info) => info.ivars ?? []),
-          ...(hostInterface ? withHosts.flatMap((info) => info.classIvars ?? []) : []),
+          ...includerIvars,
           ...(extension?.ivars ?? []),
         ]),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),

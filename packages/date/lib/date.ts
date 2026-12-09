@@ -8,7 +8,7 @@ import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import {
   rbCDate,
-  rbModName,
+  rbModToS,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
 } from "@blazetrails/ruby-compat/object";
@@ -5110,7 +5110,7 @@ export class Date extends rbCDate {
   initializeCopy(date: Date): this {
     if (Object.isFrozen(this)) {
       throw new FrozenError(
-        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        `can't modify frozen ${rbModToS(this.constructor as typeof Date)}: ${this.inspect()}`,
       );
     }
     if ((this as Date) === date) return this;
@@ -5657,7 +5657,7 @@ export class Date extends rbCDate {
     const of = this.mOf();
     const sf = this.mSf();
     return (
-      `#<${rbModName(this.constructor)}: ${this.toS()} ` +
+      `#<${rbModToS(this.constructor as typeof Date)}: ${this.toS()} ` +
       `((${this.mRealJd()}j,${this.mDf()}s,${sf.denominator === 1n ? sf.numerator : sf.inspect()}n),` +
       `${of < 0 ? "" : "+"}${of}s,${
         Number.isFinite(this.start) ? this.start.toFixed(0) : this.start > 0 ? "Inf" : "-Inf"
@@ -5728,7 +5728,7 @@ export class Date extends rbCDate {
   marshalLoad(a: unknown[]): this {
     if (Object.isFrozen(this)) {
       throw new FrozenError(
-        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        `can't modify frozen ${rbModToS(this.constructor as typeof Date)}: ${this.inspect()}`,
       );
     }
     if (!Array.isArray(a)) throw new TypeError("expected an array");
@@ -6512,7 +6512,7 @@ export class DateTime extends DateWithoutParseStatics {
   override initializeCopy(date: Date): this {
     if (Object.isFrozen(this)) {
       throw new FrozenError(
-        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        `can't modify frozen ${rbModToS(this.constructor as typeof Date)}: ${this.inspect()}`,
       );
     }
     if ((this as Date) === date) return this;
@@ -6540,7 +6540,7 @@ export class DateTime extends DateWithoutParseStatics {
   override marshalLoad(a: unknown[]): this {
     if (Object.isFrozen(this)) {
       throw new FrozenError(
-        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        `can't modify frozen ${rbModToS(this.constructor as typeof Date)}: ${this.inspect()}`,
       );
     }
     if (!Array.isArray(a)) throw new TypeError("expected an array");

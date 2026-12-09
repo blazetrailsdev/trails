@@ -89,7 +89,9 @@ describe("extractFromProgram — a callable class", () => {
     const source = `
       function buildDimensionFromObject(source: unknown): Dimension { return source as Dimension; }
       class Dimension { constructor(width: unknown, height: unknown) {} }
+      /** @missingRailsCall length — PERMANENT */
       const DimensionFactory = new Proxy(Dimension, {
+        /** @missingRailsCall first — PERMANENT */
         apply(_target, _thisArg, args: unknown[]): Dimension {
           switch (args.length) {
             case 2:
@@ -134,6 +136,7 @@ describe("extractFromProgram — a callable class", () => {
       "throw:ArgumentError",
       "new:ArgumentError",
     ]);
+    expect(method.missingRailsCalls).toEqual(["first"]);
     expect(info.classes["dimension.ts:Dimension"].name).toBe("Dimension");
   });
 });
