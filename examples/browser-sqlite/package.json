@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",
-    "playwright": "1.65.2",
+    "playwright": "1.60.0",
     "vite": "^6.0.0"
   }
 }
