@@ -73,7 +73,6 @@ export function uncacheableBang(this: CacheHelperHost): void {
   if (isCaching.call(this)) throw new UncacheableFragmentError("can't be fragment cached");
 }
 
-/** @inventedArm if — CONVERGEABLE helper-async-block-promise-arms */
 export async function cacheIf(
   this: CacheHelperHost,
   condition: unknown,
@@ -178,10 +177,7 @@ async function readFragmentFor(
   return await this.controller.readFragment(name, options ?? undefined);
 }
 
-/**
- * @internal
- * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
- */
+/** @internal */
 async function writeFragmentFor(
   this: CacheHelperHost,
   name: unknown,
