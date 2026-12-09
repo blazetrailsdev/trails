@@ -29,6 +29,7 @@ export function normalizeAttribute(this: NormalizationRecord, name: string): voi
   this.writeAttribute(name, this.readAttribute(name));
 }
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const ClassMethods = {
   normalizes(this: NormalizationClass, ...args: NormalizesArgs): void {
     const options = args[args.length - 1] as {
@@ -56,7 +57,10 @@ export const ClassMethods = {
   },
 };
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ */
 export function normalizeChangedInPlaceAttributes(
   this: NormalizationRecord & { normalizeAttribute(name: string): void },
 ): void {
@@ -65,6 +69,7 @@ export function normalizeChangedInPlaceAttributes(
   }
 }
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const Normalization = {
   normalizeAttribute,
   normalizeChangedInPlaceAttributes,
@@ -77,14 +82,18 @@ export const Normalization = {
   },
 };
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export class NormalizedValueType extends DelegateClass(ValueType) {
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   declare static serializeCastValueCompatible: () => boolean;
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   readonly castType: ValueType;
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   readonly normalizer: (value: unknown) => unknown;
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   readonly normalizeNil: boolean;
 
-  /** @inlinedFrom ActiveModel::Type::SerializeCastValue#initialize rails/v8.0.5.2/activemodel/lib/active_model/type/serialize_cast_value.rb:41-44 */
   constructor({
     castType,
     normalizer,
@@ -95,7 +104,6 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     normalizeNil: boolean;
   }) {
     super(castType);
-    (this.constructor as typeof NormalizedValueType).serializeCastValueCompatible();
     this.castType = castType;
     this.normalizer = normalizer;
     this.normalizeNil = normalizeNil;
@@ -113,6 +121,7 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     return SerializeCastValue.serialize(this.castType, value);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   equals(other: ValueType): boolean {
     return (
       this.constructor === (other as object)?.constructor &&
@@ -122,12 +131,14 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     );
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   declare eql: NormalizedValueType["equals"];
 
   hash(): number {
     return rbHash([this.constructor, this.castType, this.normalizer, this.normalizeNil]);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   inspect(): string {
     return rbObjInspect(this);
   }

@@ -605,6 +605,7 @@ export class TagBuilder {
   /**
    * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
    * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @internal
    */
   tagString(
     name: string,
@@ -621,6 +622,7 @@ export class TagBuilder {
     return this.contentTagString(name, content, options, escape);
   }
 
+  /** @internal */
   selfClosingTagString(
     name: string,
     options: Record<string, unknown>,
@@ -706,10 +708,12 @@ export class TagBuilder {
     return output === "" ? null : output;
   }
 
+  /** @internal */
   booleanTagOption(key: string): string {
     return `${key}="${key}"`;
   }
 
+  /** @internal */
   tagOption(key: string, value: unknown, escape: boolean): string {
     if (escape) key = xmlNameEscape(key);
 

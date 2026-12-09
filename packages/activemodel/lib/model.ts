@@ -146,7 +146,7 @@ export class Model {
 
   /**
    * @inventedArm if — PERMANENT
-   * @inlinedFrom ActiveModel::Attributes#initialize rails/v8.0.5.2/activemodel/lib/active_model/attributes.rb:106-109
+   * @inlinedFrom ActiveModel::Attributes#initialize rails/v8.1.4.1/activemodel/lib/active_model/attributes.rb:106-109
    */
   constructor(attributes: Record<string, unknown> | Map<string, unknown> | null = {}) {
     const klass = new.target;

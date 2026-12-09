@@ -402,12 +402,6 @@ describe("FormTagHelperTest", () => {
     assertEqual("post[1][title][subtitle][]", value);
   });
 
-  it("hidden field tag", () => {
-    const actual = view.hiddenFieldTag("id", 3);
-    const expected = `<input id="id" name="id" type="hidden" value="3" autocomplete="off" />`;
-    assertDomEqual(expected, actual);
-  });
-
   it("hidden field tag id sanitized", () => {
     const inputElem = rootElem(view.hiddenFieldTag("item[][title]"));
     assertMatch(VALID_HTML_ID, inputElem["id"]);

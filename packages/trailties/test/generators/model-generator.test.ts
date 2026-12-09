@@ -248,7 +248,7 @@ describe("ModelGeneratorTest", () => {
     await t.runGenerator(["Account", "name:string", "age:integer"]);
     await t.assertMigration(
       "db/migrate/create_accounts.ts",
-      /class CreateAccounts extends Migration\.get\(8\.0\)/,
+      /class CreateAccounts extends Migration\.get\(8\.1\)/,
     );
   });
 

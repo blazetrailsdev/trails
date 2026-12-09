@@ -85,10 +85,9 @@ export async function buildExplainClause(
   }
 }
 
-/** @internal */
-export async function isAnalyzeWithoutExplain(this: BuildExplainClauseHost): Promise<boolean> {
-  const databaseVersion = await this.databaseVersion;
-  return this.isMariadb() && databaseVersion.compare("10.1.0") >= 0;
+export function defaultInsertValue(column: AutoIncrementColumnHost): Nodes.SqlLiteral | null {
+  if (column.isAutoIncrement?.()) return null;
+  return abstractDefaultInsertValue(column);
 }
 
 export interface MaxAllowedPacketHost {
@@ -100,9 +99,9 @@ export interface MaxAllowedPacketHost {
 }
 
 /** @internal */
-export function defaultInsertValue(column: AutoIncrementColumnHost): Nodes.SqlLiteral | null {
-  if (column.isAutoIncrement?.()) return null;
-  return abstractDefaultInsertValue(column);
+export async function isAnalyzeWithoutExplain(this: BuildExplainClauseHost): Promise<boolean> {
+  const databaseVersion = await this.databaseVersion;
+  return this.isMariadb() && databaseVersion.compare("10.1.0") >= 0;
 }
 
 /** @internal */

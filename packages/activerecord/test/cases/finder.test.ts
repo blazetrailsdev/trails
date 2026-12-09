@@ -1472,21 +1472,21 @@ describe("FinderTest", () => {
   it("find on a scope does not perform statement caching", async () => {
     const honda = cars("honda");
     const zyke = cars("zyke");
-    const tyre = await (honda as any).tyres.createBang();
-    const tyre2 = await (zyke as any).tyres.createBang();
+    const tire = await (honda as any).tires.createBang();
+    const tire2 = await (zyke as any).tires.createBang();
 
-    expect(rid(await (honda as any).tyres.customFind(rid(tyre)))).toBe(rid(tyre));
-    expect(rid(await (zyke as any).tyres.customFind(rid(tyre2)))).toBe(rid(tyre2));
+    expect(rid(await (honda as any).tires.customFind(rid(tire)))).toBe(rid(tire));
+    expect(rid(await (zyke as any).tires.customFind(rid(tire2)))).toBe(rid(tire2));
   });
 
   it("find_by on a scope does not perform statement caching", async () => {
     const honda = cars("honda");
     const zyke = cars("zyke");
-    const tyre = await (honda as any).tyres.createBang();
-    const tyre2 = await (zyke as any).tyres.createBang();
+    const tire = await (honda as any).tires.createBang();
+    const tire2 = await (zyke as any).tires.createBang();
 
-    expect(rid(await (honda as any).tyres.customFindBy({ id: rid(tyre) }))).toBe(rid(tyre));
-    expect(rid(await (zyke as any).tyres.customFindBy({ id: rid(tyre2) }))).toBe(rid(tyre2));
+    expect(rid(await (honda as any).tires.customFindBy({ id: rid(tire) }))).toBe(rid(tire));
+    expect(rid(await (zyke as any).tires.customFindBy({ id: rid(tire2) }))).toBe(rid(tire2));
   });
 
   it("find by on relation with large number", async () => {

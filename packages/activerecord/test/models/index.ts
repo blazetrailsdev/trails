@@ -141,7 +141,7 @@ export * from "./shipping-line.js";
 export * from "./shop.js";
 export * from "./shop-account.js";
 export * from "./tuning-peg.js";
-export * from "./tyre.js";
+export * from "./tire.js";
 export * from "./user.js";
 export * from "./user-with-invalid-relation.js";
 export * from "./admin.js";
