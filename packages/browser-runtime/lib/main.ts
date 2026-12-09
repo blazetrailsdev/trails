@@ -403,7 +403,7 @@ async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port:
   const cookie = cookies.header();
   if (cookie) env.HTTP_COOKIE = cookie;
   try {
-    const [status] = (await app.call(env)) as RackResponse;
+    const [status] = (await serially(() => app!.call(env), false)) as RackResponse;
     if (status !== -1) refuseUpgrade(id);
   } catch (e) {
     console.error(e);

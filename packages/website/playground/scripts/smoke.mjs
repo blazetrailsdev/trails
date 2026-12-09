@@ -111,6 +111,15 @@ context.on("request", (r) => {
 if (process.env.VERBOSE)
   page.on("response", (r) => r.status() >= 400 && console.log("[bad]", r.status(), r.url()));
 if (process.env.VERBOSE) page.on("console", (m) => console.log(`[${m.type()}]`, m.text()));
+const overlaps = [];
+await context.exposeFunction("smokeOverlap", (text) => overlaps.push(text));
+await context.addInitScript(() => {
+  globalThis.addEventListener("message", (event) => {
+    const text = event.data?.type === "console" ? event.data.text : null;
+    if (typeof text === "string" && text.includes("Overlapping async context scopes"))
+      globalThis.smokeOverlap(text);
+  });
+});
 const frame = page.frameLocator("#preview");
 const shot = async (name) => {
   if (!shots) return;
@@ -681,7 +690,7 @@ try {
   await type(
     (await source()).replace(
       /(export class Note extends ApplicationRecord \{)/,
-      "$1\n  static {\n    this.broadcasts();\n  }",
+      '$1\n  static {\n    this.broadcasts();\n    this.validates("body", { presence: true });\n  }',
     ),
   );
   await file("/app/views/notes/index.html.tse").click();
@@ -705,6 +714,22 @@ try {
   await sender.close();
   await see("#notes", "Sent from a second tab");
   console.log("a turboStreamFrom page appended a note created in a second tab, over Action Cable");
+  await page.locator("#url").fill("/notes/new");
+  await page.locator("#url").press("Enter");
+  await see("h1", "New note");
+  const fieldTypes = () =>
+    frame
+      .locator("form [name^='note[']:not([type=hidden])")
+      .evaluateAll((fields) => fields.map((f) => `${f.name}=${f.type}`).join(" "));
+  const firstRender = await fieldTypes();
+  if (firstRender !== "note[body]=text note[stars]=number note[pinned]=checkbox")
+    throw new Error(`the scaffold form's first render has the fields ${firstRender}`);
+  await frame.locator("input[type=submit]").click();
+  await see("form", "Body can't be blank");
+  const rerender = await fieldTypes();
+  if (rerender !== firstRender)
+    throw new Error(`a failed submit re-rendered ${firstRender} as ${rerender}`);
+  console.log("the scaffold form keeps its field types when a failed submit re-renders it");
 
   if (starterRequests.length)
     throw new Error(`the blog loaded another starter's sources: ${starterRequests[0]}`);
@@ -1038,6 +1063,8 @@ try {
     await bare.close();
   }
   console.log("a browser without working service workers is told so");
+  if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
+  console.log("no boot, request or socket overlapped another's async context scopes");
   failed = false;
 } finally {
   console.log(
