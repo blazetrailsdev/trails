@@ -1270,11 +1270,11 @@ export class Base extends Model {
   declare _builtBeforeSchemaLoad: boolean | undefined;
 
   /**
-   * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78
+   * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.1.4.1/activerecord/lib/active_record/inheritance.rb:56-78
    * @inlinedFrom Devise::Models::Confirmable#initialize devise/v5.0.4/lib/devise/models/confirmable.rb:61-68
    * @inlinedFrom Devise::Models::DatabaseAuthenticatable#initialize devise/v5.0.4/lib/devise/models/database_authenticatable.rb:42-46
-   * @inlinedFrom ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482
-   * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84
+   * @inlinedFrom ActiveRecord::Core#initialize rails/v8.1.4.1/activerecord/lib/active_record/core.rb:472-483
+   * @inlinedFrom ActiveModel::API#initialize rails/v8.1.4.1/activemodel/lib/active_model/api.rb:80-84
    * @inventedArm if — PERMANENT
    */
   constructor(attributes: unknown = {}, initBlock?: (record: Base) => void) {
@@ -1360,15 +1360,15 @@ export class Base extends Model {
 
   /**
    * @internal
-   * @inlinedFrom ActiveRecord::TouchLater#init_internals rails/v8.0.5.2/activerecord/lib/active_record/touch_later.rb:49-52
-   * @inlinedFrom ActiveRecord::Transactions#init_internals rails/v8.0.5.2/activerecord/lib/active_record/transactions.rb:433-439
-   * @inlinedFrom ActiveRecord::AutosaveAssociation#init_internals rails/v8.0.5.2/activerecord/lib/active_record/autosave_association.rb:290-293
-   * @inlinedFrom ActiveRecord::Associations#init_internals rails/v8.0.5.2/activerecord/lib/active_record/associations.rb:75-78
-   * @inlinedFrom ActiveRecord::Timestamp#init_internals rails/v8.0.5.2/activerecord/lib/active_record/timestamp.rb:102-105
-   * @inlinedFrom ActiveRecord::AttributeMethods::Dirty#init_internals rails/v8.0.5.2/activerecord/lib/active_record/attribute_methods/dirty.rb:196-202
-   * @inlinedFrom ActiveModel::Dirty#init_internals rails/v8.0.5.2/activemodel/lib/active_model/dirty.rb:372-376
-   * @inlinedFrom ActiveRecord::Persistence#init_internals rails/v8.0.5.2/activerecord/lib/active_record/persistence.rb:814-818
-   * @inlinedFrom ActiveRecord::Core#init_internals rails/v8.0.5.2/activerecord/lib/active_record/core.rb:836-851
+   * @inlinedFrom ActiveRecord::TouchLater#init_internals rails/v8.1.4.1/activerecord/lib/active_record/touch_later.rb:49-52
+   * @inlinedFrom ActiveRecord::Transactions#init_internals rails/v8.1.4.1/activerecord/lib/active_record/transactions.rb:458-464
+   * @inlinedFrom ActiveRecord::AutosaveAssociation#init_internals rails/v8.1.4.1/activerecord/lib/active_record/autosave_association.rb:290-293
+   * @inlinedFrom ActiveRecord::Associations#init_internals rails/v8.1.4.1/activerecord/lib/active_record/associations.rb:77-80
+   * @inlinedFrom ActiveRecord::Timestamp#init_internals rails/v8.1.4.1/activerecord/lib/active_record/timestamp.rb:102-105
+   * @inlinedFrom ActiveRecord::AttributeMethods::Dirty#init_internals rails/v8.1.4.1/activerecord/lib/active_record/attribute_methods/dirty.rb:196-202
+   * @inlinedFrom ActiveModel::Dirty#init_internals rails/v8.1.4.1/activemodel/lib/active_model/dirty.rb:372-376
+   * @inlinedFrom ActiveRecord::Persistence#init_internals rails/v8.1.4.1/activerecord/lib/active_record/persistence.rb:846-850
+   * @inlinedFrom ActiveRecord::Core#init_internals rails/v8.1.4.1/activerecord/lib/active_record/core.rb:837-852
    */
   initInternals(): void {
     this._readonly = false;

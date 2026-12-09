@@ -156,24 +156,17 @@ export function castBoundValue(value: unknown): unknown {
   return value;
 }
 
-export function lookupCastTypeFromColumn(
-  this: QuotingHost,
-  column: { sqlType: string | null },
-): ValueType {
-  return this.lookupCastType(column.sqlType);
-}
-
 export function quoteString(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/'/g, "''");
+}
+
+export function quoteColumnName(this: object, columnName: unknown): string {
+  return (this.constructor as unknown as QuotingClassMethods).quoteColumnName(columnName);
 }
 
 export interface QuotingHost {
   /** @internal */
   lookupCastType(sqlType: string | null): ValueType;
-}
-
-export function quoteColumnName(this: object, columnName: unknown): string {
-  return (this.constructor as unknown as QuotingClassMethods).quoteColumnName(columnName);
 }
 
 export function quoteTableNameForAssignment(
@@ -246,6 +239,13 @@ export function sanitizeAsSqlComment(value: unknown): string {
   return comment;
 }
 
+export function lookupCastType(
+  this: { typeMap: TypeMap },
+  sqlType: string | number | null,
+): ValueType {
+  return this.typeMap.lookup(sqlType as string | null);
+}
+
 /** @internal */
 export function typeCastedBinds(
   this: { typeCast: (v: unknown) => unknown },
@@ -259,12 +259,11 @@ export function typeCastedBinds(
   });
 }
 
-/** @internal */
-export function lookupCastType(
-  this: { typeMap: TypeMap },
-  sqlType: string | number | null,
+export function lookupCastTypeFromColumn(
+  this: QuotingHost,
+  column: { sqlType: string | null },
 ): ValueType {
-  return this.typeMap.lookup(sqlType as string | null);
+  return this.lookupCastType(column.sqlType);
 }
 
 /** @internal */

@@ -46,6 +46,7 @@ import { SchemaMigration } from "../../schema-migration.js";
 import { InternalMetadata } from "../../internal-metadata.js";
 import { MigrationContext, Migrator } from "../../migration.js";
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export interface AbstractPool {
   get schemaCache(): unknown;
 }
@@ -60,6 +61,7 @@ export class NullConfig {
 
 const NULL_CONFIG = new NullConfig();
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const AbstractPool = {};
 
 export class NullPool implements AbstractPool {
@@ -290,7 +292,7 @@ export class ConnectionPool implements ReapablePool {
   declare private _threadQueryCaches: QueryCacheRegistry;
   declare private _queryCacheMaxSize: number | null;
 
-  /** @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#initialize rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:117-130 */
+  /** @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:133-146 */
   constructor(poolConfig: PoolConfig) {
     this.poolConfig = poolConfig;
     this.dbConfig = poolConfig.dbConfig;
@@ -577,9 +579,7 @@ export class ConnectionPool implements ReapablePool {
 
     this.connectionLease().clear(conn);
 
-    conn._runCheckinCallbacks(() => {
-      conn.expire();
-    });
+    conn.expire();
 
     this._available!.add(conn);
   }
@@ -702,9 +702,7 @@ export class ConnectionPool implements ReapablePool {
 
   private async checkoutAndVerify(c: DatabaseAdapter): Promise<DatabaseAdapter> {
     try {
-      await c._runCheckoutCallbacks(() => {
-        c.cleanBang();
-      });
+      await c.cleanBang();
       return c;
     } catch (err) {
       await this.remove(c);
@@ -858,9 +856,7 @@ export class ConnectionPool implements ReapablePool {
       );
     }
     try {
-      const ran = conn._runCheckoutCallbacks(() => {
-        conn.cleanBang();
-      });
+      const ran = conn.cleanBang();
       if (ran instanceof Promise) {
         const error = new RuntimeError(
           "Async :checkout callback on a synchronous connection lease",

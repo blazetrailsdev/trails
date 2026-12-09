@@ -10,6 +10,7 @@ import { FilterPredications, type FilterPredicationsModule } from "../filter-pre
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Function extends NodeExpression {
   expressions: NodeOrValue[] | NodeOrValue;
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   alias: SqlLiteral | null;
   distinct: boolean | null;
   constructor(expr: NodeOrValue[] | NodeOrValue, aliaz: string | SqlLiteral | null = null) {
@@ -17,11 +18,6 @@ export class Function extends NodeExpression {
     this.expressions = expr;
     this.alias = aliaz == null ? null : new SqlLiteral(aliaz);
     this.distinct = false;
-  }
-
-  as(aliaz: string): this {
-    this.alias = new SqlLiteral(aliaz);
-    return this;
   }
 
   hash(): number {
@@ -36,6 +32,11 @@ export class Function extends NodeExpression {
       rbEqual(this.alias, other.alias) &&
       rbEqual(this.distinct, other.distinct)
     );
+  }
+
+  as(aliaz: string): this {
+    this.alias = new SqlLiteral(aliaz);
+    return this;
   }
 }
 

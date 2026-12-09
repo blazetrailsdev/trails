@@ -225,6 +225,16 @@ export function uncomparedInlinedTags(
     .sort();
 }
 
+/**
+ * An `@inlinedFrom` that paired nothing: an error, except on a bump dry run's
+ * candidate pass (`API_COMPARE_BUMP_CANDIDATE=1`), where the flip re-cites it
+ * and the compare must still finish.
+ */
+export function uncomparedInlinedFinding(message: string, candidate: boolean): void {
+  if (candidate) console.warn(message);
+  else throw new Error(message);
+}
+
 /** The last segment of a Ruby `A::B` or TS `A.B` name. */
 export function shortName(name: string): string {
   return name.split(/::|\./).pop()!;

@@ -332,24 +332,6 @@ export async function defaultRowFormat(this: RowFormatHost): Promise<string | nu
 }
 
 /** @internal */
-export async function defaultType(
-  this: MysqlColumnReflectionHost,
-  tableName: string,
-  fieldName: string,
-): Promise<"string" | "integer" | "function" | undefined> {
-  const createTableInfo = await this.createTableInfo(tableName);
-  if (!createTableInfo) return undefined;
-  const match = createTableInfo.match(
-    new RegExp("`" + fieldName + "` (.+) DEFAULT ('|\\d+|[A-z]+)"),
-  );
-  const defaultPre = match?.[2];
-  if (defaultPre === "'") return "string";
-  if (defaultPre?.match(/^\d+$/)) return "integer";
-  if (defaultPre?.match(/^[A-z]+$/)) return "function";
-  return undefined;
-}
-
-/** @internal */
 export async function newColumnFromField(
   this: MysqlColumnReflectionHost,
   tableName: string,
@@ -491,4 +473,25 @@ export function integerToSql(limit: number | null | undefined): string {
         `No integer type has byte size ${limit}. Use a decimal with scale 0 instead.`,
       );
   }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ */
+export async function defaultType(
+  this: MysqlColumnReflectionHost,
+  tableName: string,
+  fieldName: string,
+): Promise<"string" | "integer" | "function" | undefined> {
+  const createTableInfo = await this.createTableInfo(tableName);
+  if (!createTableInfo) return undefined;
+  const match = createTableInfo.match(
+    new RegExp("`" + fieldName + "` (.+) DEFAULT ('|\\d+|[A-z]+)"),
+  );
+  const defaultPre = match?.[2];
+  if (defaultPre === "'") return "string";
+  if (defaultPre?.match(/^\d+$/)) return "integer";
+  if (defaultPre?.match(/^[A-z]+$/)) return "function";
+  return undefined;
 }

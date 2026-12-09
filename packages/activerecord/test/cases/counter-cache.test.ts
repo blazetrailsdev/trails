@@ -7,7 +7,7 @@ import { Car } from "../models/car.js";
 import { Aircraft } from "../models/aircraft.js";
 import { Wheel } from "../models/wheel.js";
 import { Engine } from "../models/engine.js";
-import { Tyre } from "../models/tyre.js";
+import { Tire } from "../models/tire.js";
 import { Reply } from "../models/reply.js";
 import { Category } from "../models/category.js";
 import { DogLover } from "../models/dog-lover.js";
@@ -731,21 +731,21 @@ describe("CounterCacheTest", () => {
 
   it("active counter cache", async () => {
     const car = new Car();
-    await car.tyres.replace([new Tyre(), new Tyre()]);
+    await car.tires.replace([new Tire(), new Tire()]);
     await car.save();
 
-    expect(car.custom_tyres_count).toEqual(2);
+    expect(car.custom_tires_count).toEqual(2);
     await car.reload();
 
     await assertNoQueries(async () => {
-      expect(await (car as any).tyres.size()).toEqual(2);
-      expect(await (car as any).tyres.isEmpty()).toBeFalsy();
-      expect(await (car as any).tyres.isAny()).toBeTruthy();
-      expect(await (car as any).tyres.isNone()).toBeFalsy();
+      expect(await (car as any).tires.size()).toEqual(2);
+      expect(await (car as any).tires.isEmpty()).toBeFalsy();
+      expect(await (car as any).tires.isAny()).toBeTruthy();
+      expect(await (car as any).tires.isNone()).toBeFalsy();
     });
 
     await assertQueriesCount(1, async () => {
-      expect(await (car as any).tyres.count()).toEqual(2);
+      expect(await (car as any).tires.count()).toEqual(2);
     });
   });
 });

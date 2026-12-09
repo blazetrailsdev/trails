@@ -37,11 +37,17 @@ export interface ColumnMethods {
   unsignedInteger(...args: [...names: string[], options: ColumnOptions]): unknown;
   unsignedBigint(...names: string[]): unknown;
   unsignedBigint(...args: [...names: string[], options: ColumnOptions]): unknown;
-  /** @deprecated */
+  /**
+   * @deprecated
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   */
   unsignedFloat(...names: string[]): unknown;
   /** @deprecated */
   unsignedFloat(...args: [...names: string[], options: ColumnOptions]): unknown;
-  /** @deprecated */
+  /**
+   * @deprecated
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   */
   unsignedDecimal(...names: string[]): unknown;
   /** @deprecated */
   unsignedDecimal(...args: [...names: string[], options: ColumnOptions]): unknown;
