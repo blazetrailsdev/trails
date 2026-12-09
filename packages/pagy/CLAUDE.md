@@ -66,3 +66,12 @@ awaited step in trails ([packages/i18n/CLAUDE.md](../i18n/CLAUDE.md#a-translatio
 so both are async and are awaited once, in the initializer. Locale files keep
 the gem's snake_case keys and `%{item_name}` placeholders, so a helper passes
 its interpolations under those names.
+
+## `method_missing` definers in this package
+
+`Pagy::Search::Arguments` (`gem/lib/pagy/classes/offset/search.rb`) records
+every call it does not answer, so its constructor returns a Proxy whose `get`
+trap hands a name `respond_to_missing?` claims to `methodMissing`. Its
+`respondToMissing` also refuses `then`: `await` reads `then` off any object, and
+a recorded `then` would make every `Arguments` a thenable that never settles.
+That one arm is permanent.
