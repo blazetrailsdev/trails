@@ -54,8 +54,9 @@ export interface ChildProcessAdapter {
   spawnSync(cmd: string, args: string[], options?: SpawnSyncOptions): SpawnSyncResult;
   /**
    * Starts the child without waiting for it and answers its pid, as
-   * `rb_f_spawn` does (`vendor/ruby/v3.3.11/process.c:4808`), raising
-   * `Errno::ENOENT` where the program cannot be run; `exit` is called once it
+   * `rb_f_spawn` does (`vendor/ruby/v3.3.11/process.c:4808`), raising the
+   * `Errno` the exec failed with (`rb_syserr_fail_str`) where the program
+   * cannot be run, read synchronously from a `spawnSync` of the same file; `exit` is called once it
    * is waited for. `command` and `args` are as {@link system} takes
    * them. `options.out` / `options.err` is a filename opened truncated
    * (`process.c:1985`), once where both name it (`run_exec_open`), and `options.pgroup` `true` puts the child in a new
@@ -340,7 +341,13 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       const pid = child.pid;
       if (pid === undefined) {
         child.on("error", () => {});
-        throw new Errno.ENOENT(file);
+        const error = cp.spawnSync(file, [], { stdio: "ignore" }).error as
+          | { code?: string }
+          | undefined;
+        const errno = (Errno as unknown as Record<string, new (m: string) => Error>)[
+          error?.code ?? ""
+        ];
+        throw errno ? new errno(file) : new Errno.ENOENT(file);
       }
       child.on("close", (status, signal) => exit({ pid, status, signal }));
       return pid;

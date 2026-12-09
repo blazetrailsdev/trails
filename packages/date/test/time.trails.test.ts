@@ -1130,5 +1130,8 @@ describe("a Time or DateTime subclass", () => {
     const utc = Object.freeze(Time.at(0).utc());
     expect(() => utc.localtime()).toThrow(FrozenError);
     expect(() => utc.localtime(3600)).toThrow(FrozenError);
+    const frozenLocal = Object.freeze(Time.at(0));
+    expect(() => frozenLocal.gmtime()).toThrow(FrozenError);
+    expect(utc.gmtime()).toBe(utc);
   });
 });
