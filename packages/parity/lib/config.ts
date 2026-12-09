@@ -353,12 +353,19 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
  * the same order.
  */
 export function packageParityConfigFiles(root: string): string[] {
-  const packagesDir = path.join(root, "packages");
-  return readdirSync(packagesDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
-    .sort()
-    .map((dir) => path.join(packagesDir, dir, "parity.config.ts"))
+  const subdirs = (dir: string): string[] =>
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => path.join(dir, d.name))
+          .sort()
+      : [];
+  const apps = subdirs(path.join(root, "examples"));
+  return [
+    ...subdirs(path.join(root, "packages")),
+    ...apps.flatMap((app) => [app, ...subdirs(path.join(app, "packages"))]),
+  ]
+    .map((dir) => path.join(dir, "parity.config.ts"))
     .filter((file) => existsSync(file));
 }
 
@@ -497,14 +504,18 @@ export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
 }
 
 /**
- * The config-relative `packages/<dir>` directory `pkg`'s `tsRoot` sits under:
- * where its `package.json` and `tsconfig.json` are.
+ * The config-relative `packages/<dir>` or `examples/<app>` directory `pkg`'s
+ * `tsRoot` sits under: where its `package.json` and `tsconfig.json` are.
  */
 export function packageDir(pkg: ParityPackage): string {
-  const [top, dir] = pkg.tsRoot.split("/");
-  if (top !== "packages" || dir === undefined || dir === "")
-    throw new Error(`${pkg.name}: tsRoot ${pkg.tsRoot} is not under packages/<dir>/`);
-  return `packages/${dir}`;
+  const [top, dir, sub, subDir] = pkg.tsRoot.split("/");
+  if ((top !== "packages" && top !== "examples") || dir === undefined || dir === "")
+    throw new Error(
+      `${pkg.name}: tsRoot ${pkg.tsRoot} is not under packages/<dir>/ or examples/<app>/`,
+    );
+  if (top === "examples" && sub === "packages" && subDir !== undefined && subDir !== "")
+    return `${top}/${dir}/${sub}/${subDir}`;
+  return `${top}/${dir}`;
 }
 
 /**

@@ -1,0 +1,20 @@
+<% const original = await Room.original(); %>
+<% if (room.id === original?.id && !(await room.messages.isPaged())) { %>
+  <div id="system_welcome" class="message message--formatted txt-align-center center">
+    <div class="message__body center">
+      <div class="message__body-content position-relative">
+        <%= accountLogoTag({ style: "center margin-block-end txt-large" }) %>
+        <div class="flex align-center gap">
+          <div class="system-welcome--translation">
+            <%= translationButton("inviteMessage") %>
+          </div>
+          <p>
+            <strong>Welcome to Chat</strong><br>
+            To invite people to chat, share the join link below.
+          </p>
+        </div>
+        <%= await render("accounts/invite") %>
+      </div>
+    </div>
+  </div>
+<% } %>
