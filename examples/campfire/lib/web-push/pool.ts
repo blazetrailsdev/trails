@@ -95,9 +95,8 @@ export class Pool {
     });
   }
 
-  /** @missingRailsCall kill — PERMANENT */
   private async shutdownPool(pool: ThreadPoolExecutor): Promise<void> {
     pool.shutdown();
-    await pool.waitForTermination(1);
+    if (!(await pool.waitForTermination(1))) pool.kill();
   }
 }
