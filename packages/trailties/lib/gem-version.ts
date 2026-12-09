@@ -20,8 +20,8 @@ export const VERSION = {
 /** @noRailsEquivalent PERMANENT */
 export const RAILS_VERSION = {
   MAJOR: 8,
-  MINOR: 0,
-  TINY: 5,
-  PRE: "2",
-  STRING: "8.0.5.2",
+  MINOR: 1,
+  TINY: 4,
+  PRE: "1",
+  STRING: "8.1.4.1",
 };

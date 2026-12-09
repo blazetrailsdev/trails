@@ -602,12 +602,6 @@ export class PostgreSQLAdapter
     this._rawConnection = null;
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof PostgreSQLAdapter).nativeDatabaseTypes();
-  }
-
-  private lastInsertIdResult = pgLastInsertIdResult;
-
   static nativeDatabaseTypes(this: typeof PostgreSQLAdapter): NativeDatabaseTypes {
     if (this._nativeDatabaseTypes == null) {
       const types: NativeDatabaseTypes = { ...this.NATIVE_DATABASE_TYPES };
@@ -616,6 +610,8 @@ export class PostgreSQLAdapter
     }
     return this._nativeDatabaseTypes;
   }
+
+  private lastInsertIdResult = pgLastInsertIdResult;
 
   async setStandardConformingStrings(): Promise<void> {
     await this.internalExecute("SET standard_conforming_strings = on", "SCHEMA");
@@ -701,6 +697,7 @@ export class PostgreSQLAdapter
       )) === true
     );
   }
+
   async extensionEnabled(name: string): Promise<boolean> {
     return (
       (await this.queryValue(
@@ -1159,7 +1156,6 @@ export class PostgreSQLAdapter
       return false;
     }
   }
-
   /** @internal */
   isInTransaction(): boolean {
     return this.openTransactions() > 0;
@@ -1189,6 +1185,7 @@ export class PostgreSQLAdapter
     }
     return this._statements.get(sqlKey)!.name;
   }
+
   /** @internal */
   async connect(): Promise<void> {
     try {
@@ -1200,7 +1197,6 @@ export class PostgreSQLAdapter
       throw ex;
     }
   }
-
   /** @internal */
   async reconnect(): Promise<void> {
     try {
@@ -1273,6 +1269,7 @@ export class PostgreSQLAdapter
       await this.rawExecute("SET SESSION timezone TO DEFAULT", "SCHEMA");
     }
   }
+
   /** @internal */
   async columnDefinitions(tableName: string): Promise<unknown[][]> {
     const identity = (await this.supportsIdentityColumns()) ? "attidentity" : this.quote("");
@@ -1334,9 +1331,6 @@ export class PostgreSQLAdapter
       }),
     );
   }
-
-  private _hasPgHintPlan?: boolean;
-
   /** @internal */
   addPgEncoders(): void {
     const map = new PG.TypeMapByClass();
@@ -1345,6 +1339,8 @@ export class PostgreSQLAdapter
     map.set(rbCFalseClass, new PG.TextEncoder.Boolean());
     this._rawConnection!.typeMapForQueries = map;
   }
+
+  private _hasPgHintPlan?: boolean;
 
   /** @internal */
   async updateTypemapForDefaultTimezone(): Promise<true | undefined> {
@@ -1423,6 +1419,10 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
   ): PG.SimpleDecoder | undefined {
     if (!coderClass) return;
     return new coderClass(undefined, { oid: Number(row.oid), name: row.typname });
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof PostgreSQLAdapter).nativeDatabaseTypes();
   }
 
   static columnNameMatcher(): RegExp {
@@ -1512,7 +1512,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     return pgTypeCast.call(this, value);
   }
 
-  /** @internal */
   override lookupCastType(sqlType: string | null): ValueType {
     return pgLookupCastType.call(this, sqlType);
   }
@@ -1583,6 +1582,7 @@ export interface PostgreSQLAdapter {
 
   query(sql: string, name?: string | null): Promise<unknown[][]>;
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   execute(
     sql: string | null,
     name?: string | null,

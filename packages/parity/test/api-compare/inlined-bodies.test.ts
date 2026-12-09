@@ -203,7 +203,7 @@ describe("same-file module bodies join by convention", () => {
     module,
     hook: "initialize",
     source: "rails",
-    version: "v8.0.5.2",
+    version: "v8.1.4.1",
     file: `activemodel/lib/active_model/${file}`,
     firstLine,
     lastLine,
@@ -280,7 +280,7 @@ describe("same-file module bodies join by convention", () => {
     ["version", { ...tag("ActiveModel::API"), version: "v7.2.0" }],
   ])("reds on a citation whose %s is not the def's", (_what, stale) => {
     expect(() => taggedBodies(ruby, [stale], [], at)).toThrow(
-      /@inlinedFrom citation is stale: .* at rails\/v8\.0\.5\.2\/activemodel\/lib\/active_model\/api\.rb:80-84\./,
+      /@inlinedFrom citation is stale: .* at rails\/v8\.1\.4\.1\/activemodel\/lib\/active_model\/api\.rb:80-84\./,
     );
   });
 
@@ -312,7 +312,7 @@ describe("same-file module bodies join by convention", () => {
       module: "ActiveRecord::Transactions",
       hook: "save",
       source: "rails",
-      version: "v8.0.5.2",
+      version: "v8.1.4.1",
       file: "activerecord/lib/active_record/transactions.rb",
       firstLine: 360,
       lastLine,
@@ -506,7 +506,7 @@ describe("a module hook is credited through the tag on an includer's constructor
     module,
     hook,
     source: "rails",
-    version: "v8.0.5.2",
+    version: "v8.1.4.1",
     file: "x.rb",
     firstLine: 1,
     lastLine: 2,

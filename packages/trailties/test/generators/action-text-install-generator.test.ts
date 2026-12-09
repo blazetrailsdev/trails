@@ -128,16 +128,4 @@ describe("ActionText::Generators::InstallGeneratorTest", () => {
     await t.assertMigration("db/migrate/create_active_storage_tables.active_storage.ts");
     await t.assertMigration("db/migrate/create_action_text_tables.action_text.ts");
   });
-
-  it("uncomments image_processing gem", async () => {
-    const gemfile = File.expandPath("package.json", t.destinationRoot);
-    FileUtils.mkdirP(File.dirname(gemfile));
-    File.write(gemfile, `# "@blazetrails/image-processing"`);
-
-    await runGeneratorInstance();
-
-    await t.assertFile(gemfile, (content) => {
-      expect(content).toBe(`"@blazetrails/image-processing"`);
-    });
-  });
 });

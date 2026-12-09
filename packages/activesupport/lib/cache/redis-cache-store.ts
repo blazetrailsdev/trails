@@ -436,10 +436,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     return this.truncateKey(b(await super.normalizeKey(key, options)));
   }
 
-  /**
-   * @internal
-   * @inventedArm from — PERMANENT
-   */
+  /** @internal */
   private truncateKey(key: Uint8Array): Buffer {
     if (key && key.length > this.maxKeyBytesize) {
       const suffix = `:hash:${Digest.hexdigest(key)}`;

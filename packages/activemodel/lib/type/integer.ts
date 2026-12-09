@@ -30,7 +30,7 @@ export class IntegerType extends ValueType<number | bigint> {
     return this.castValue(value);
   }
 
-  /** @inlinedFrom ActiveModel::Type::Helpers::Numeric#serialize rails/v8.0.5.2/activemodel/lib/active_model/type/helpers/numeric.rb:7-9 */
+  /** @inlinedFrom ActiveModel::Type::Helpers::Numeric#serialize rails/v8.1.4.1/activemodel/lib/active_model/type/helpers/numeric.rb:7-9 */
   serialize(value: unknown): unknown {
     if (typeof value === "string" && this.isNonNumericString(value)) return null;
     return this.ensureInRange(this.cast(value));
@@ -48,32 +48,12 @@ export class IntegerType extends ValueType<number | bigint> {
   }
 
   /** @internal */
-  protected get range(): Range<number | bigint> {
-    return this._range;
-  }
-
-  /** @internal */
-  protected isInRange(value: number | bigint | null): boolean {
-    return value == null || this.range.isInclude(value);
-  }
-
-  /** @internal */
   protected castValue(value: unknown): number | bigint | null {
     try {
       return this.narrowBigInt(toI(value));
     } catch {
       return null;
     }
-  }
-
-  /** @internal */
-  protected ensureInRange(value: number | bigint | null): number | bigint | null {
-    if (!this.isInRange(value)) {
-      throw new RangeError(
-        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
-      );
-    }
-    return value;
   }
 
   /** @internal */
@@ -89,6 +69,26 @@ export class IntegerType extends ValueType<number | bigint> {
   /** @internal */
   protected _limit(): number {
     return this.limit ?? DEFAULT_LIMIT;
+  }
+
+  /** @internal */
+  protected get range(): Range<number | bigint> {
+    return this._range;
+  }
+
+  /** @internal */
+  protected isInRange(value: number | bigint | null): boolean {
+    return value == null || this.range.isInclude(value);
+  }
+
+  /** @internal */
+  protected ensureInRange(value: number | bigint | null): number | bigint | null {
+    if (!this.isInRange(value)) {
+      throw new RangeError(
+        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
+      );
+    }
+    return value;
   }
 
   /** @internal */

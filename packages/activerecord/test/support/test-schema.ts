@@ -226,7 +226,7 @@ export const TEST_SCHEMA: Schema = {
       wheels_count: { type: "integer", default: 0, null: false },
       wheels_owned_at: "datetime",
       bulbs_count: "integer",
-      custom_tyres_count: "integer",
+      custom_tires_count: "integer",
       lock_version: { type: "integer", null: false, default: 0 },
       created_at: { type: "datetime", null: false },
       updated_at: { type: "datetime", null: false },
@@ -1521,7 +1521,7 @@ export const TEST_SCHEMA: Schema = {
     pitch: "float",
   },
 
-  tyres: { car_id: "integer" },
+  tires: { car_id: "integer" },
 
   unused_destroy_asyncs: {},
 

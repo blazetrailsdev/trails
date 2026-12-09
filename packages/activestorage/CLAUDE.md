@@ -48,7 +48,7 @@ mechanism"; its cross-table rules and
 
 ## A service URL is async (`Service#url`, `url_for_direct_upload`)
 
-Rails' `Service#url` (`vendor/rails/v8.0.5.2/activestorage/lib/active_storage/service.rb:134-143`)
+Rails' `Service#url` (`vendor/rails/v8.1.4.1/activestorage/lib/active_storage/service.rb:134-143`)
 and `url_for_direct_upload` are synchronous, because the Ruby SDKs sign in
 process. The JS SDKs do not: `getSignedUrl` in `@aws-sdk/s3-request-presigner`
 and `File#getSignedUrl` in `@google-cloud/storage` are async with no sync
