@@ -1,59 +1,51 @@
 import { File } from "@blazetrails/ruby-compat/file";
-import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import type { FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
 import { Tempfile } from "../../tempfile.js";
 
-type AtomicWriteBlock<T> = (tempFile: Tempfile) => T;
+type AtomicWriteBlock<T> = (tempFile: Tempfile) => T | Promise<T>;
 
-export function atomicWrite<T>(fileName: string, block: AtomicWriteBlock<Promise<T>>): Promise<T>;
-export function atomicWrite<T>(fileName: string, block: AtomicWriteBlock<T>): T;
-export function atomicWrite<T>(
+export async function atomicWrite<T>(fileName: string, block: AtomicWriteBlock<T>): Promise<T>;
+export async function atomicWrite<T>(
   fileName: string,
   tempDir: string,
-  block: AtomicWriteBlock<Promise<T>>,
+  block: AtomicWriteBlock<T>,
 ): Promise<T>;
-export function atomicWrite<T>(fileName: string, tempDir: string, block: AtomicWriteBlock<T>): T;
-export function atomicWrite<T>(
+export async function atomicWrite<T>(
   fileName: string,
   tempDir: string | undefined | AtomicWriteBlock<T>,
   block?: AtomicWriteBlock<T>,
-): T {
+): Promise<T> {
   if (typeof tempDir === "function") {
     block = tempDir;
     tempDir = undefined;
   }
   tempDir ??= File.dirname(fileName);
 
-  return Tempfile.open(`.${File.basename(fileName)}`, tempDir, (tempFile) => {
+  return await Tempfile.openAsync(`.${File.basename(fileName)}`, tempDir, async (tempFile) => {
     tempFile.binmode();
-    const overwrite = (returnVal: T): T => {
-      tempFile.close();
+    const returnVal = await block!(tempFile);
+    tempFile.close();
 
-      const oldStat = File.isExist(fileName)
-        ? File.stat(fileName)
-        : probeStatIn(File.dirname(fileName));
+    const oldStat = (await File.isExistAsync(fileName))
+      ? await File.statAsync(fileName)
+      : await probeStatIn(File.dirname(fileName));
 
-      if (oldStat) {
-        try {
-          File.chown(oldStat.uid, oldStat.gid, tempFile.path()!);
-          File.chmod(oldStat.mode, tempFile.path()!);
-        } catch (error) {
-          const code = (error as { code?: string }).code;
-          if (code !== "EPERM" && code !== "EACCES") throw error;
-        }
+    if (oldStat) {
+      try {
+        await File.chownAsync(oldStat.uid, oldStat.gid, tempFile.path()!);
+        await File.chmodAsync(oldStat.mode, tempFile.path()!);
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code !== "EPERM" && code !== "EACCES") throw error;
       }
+    }
 
-      File.rename(tempFile.path()!, fileName);
-      return returnVal;
-    };
-
-    const returnVal = block!(tempFile);
-    if (returnVal instanceof Promise) return returnVal.then(overwrite) as T;
-    return overwrite(returnVal);
+    await File.renameAsync(tempFile.path()!, fileName);
+    return returnVal;
   });
 }
 
-export function probeStatIn(dir: string): FsStatResult | null {
+export async function probeStatIn(dir: string): Promise<FsStatResult | null> {
   const basename = [
     ".permissions_check",
     Math.floor(Math.random() * 1000000),
@@ -63,13 +55,13 @@ export function probeStatIn(dir: string): FsStatResult | null {
 
   let fileName: string | null = File.join(dir, basename);
   try {
-    FileUtils.touch(fileName);
-    return File.stat(fileName);
+    await File.writeAsync(fileName, "");
+    return await File.statAsync(fileName);
   } catch (error) {
     if ((error as { code?: string }).code !== "ENOENT") throw error;
     fileName = null;
     return null;
   } finally {
-    if (fileName) FileUtils.rmF(fileName);
+    if (fileName) await File.deleteAsync(fileName).catch(() => 0);
   }
 }
