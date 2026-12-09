@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tarballs"
-          jq -r 'select(.private != true) | input_filename | rtrimstr("/package.json")' packages/*/package.json |
+          pnpm -r ls --depth -1 --json | jq -r '.[] | select(.private != true) | .path' |
             while read -r dir; do
               pnpm --dir "$dir" pack --pack-destination "$RUNNER_TEMP/tarballs"
             done
@@ -58,14 +58,31 @@ jobs:
         with:
           name: tarballs
           path: ${{ runner.temp }}/tarballs
+      - name: Order the tarballs, dependencies first
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          declare -A file
+          edges=""
+          for f in *.tgz; do
+            manifest="$(tar -xzOf "$f" package/package.json)"
+            test "$(jq -r .private <<<"$manifest")" != true
+            name="$(jq -r .name <<<"$manifest")"
+            file[$name]=$f
+            edges+="$name $name"$'\n'
+            edges+="$(jq -r --arg n "$name" '[.dependencies, .optionalDependencies] | map(select(. != null) | keys[]) | .[] | "\(.) \($n)"' <<<"$manifest")"$'\n'
+          done
+          for name in $(tsort <<<"$edges" 2>/dev/null || true); do
+            [ -z "${file[$name]:-}" ] || echo "${file[$name]}"
+          done > "$RUNNER_TEMP/order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/order.txt")" -eq "${#file[@]}"
       - working-directory: ${{ runner.temp }}/tarballs
         run: |
           set -euo pipefail
           npm --version
-          for f in *.tgz; do
-            test "$(tar -xzOf "$f" package/package.json | jq -r .private)" != true
+          while read -r f; do
             npm publish "$f" --dry-run --ignore-scripts --access public --tag alpha
-          done
+          done < "$RUNNER_TEMP/order.txt"
 
   publish:
     name: Publish
@@ -85,15 +102,31 @@ jobs:
         with:
           name: tarballs
           path: ${{ runner.temp }}/tarballs
+      - name: Order the tarballs, dependencies first
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          declare -A file
+          edges=""
+          for f in *.tgz; do
+            manifest="$(tar -xzOf "$f" package/package.json)"
+            test "$(jq -r .private <<<"$manifest")" != true
+            name="$(jq -r .name <<<"$manifest")"
+            file[$name]=$f
+            edges+="$name $name"$'\n'
+            edges+="$(jq -r --arg n "$name" '[.dependencies, .optionalDependencies] | map(select(. != null) | keys[]) | .[] | "\(.) \($n)"' <<<"$manifest")"$'\n'
+          done
+          for name in $(tsort <<<"$edges" 2>/dev/null || true); do
+            [ -z "${file[$name]:-}" ] || echo "${file[$name]}"
+          done > "$RUNNER_TEMP/order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/order.txt")" -eq "${#file[@]}"
       - name: Tag matches the lockstep version
         working-directory: ${{ runner.temp }}/tarballs
         run: |
           set -euo pipefail
           test "$GITHUB_REF_TYPE" = tag
           for f in *.tgz; do
-            manifest="$(tar -xzOf "$f" package/package.json)"
-            test "$(jq -r .private <<<"$manifest")" != true
-            test "v$(jq -r .version <<<"$manifest")" = "$GITHUB_REF_NAME"
+            test "v$(tar -xzOf "$f" package/package.json | jq -r .version)" = "$GITHUB_REF_NAME"
           done
       - name: Publish
         working-directory: ${{ runner.temp }}/tarballs
@@ -101,7 +134,7 @@ jobs:
           set -euo pipefail
           npm --version
           case "$GITHUB_REF_NAME" in *-alpha*) tag=alpha ;; *) tag=latest ;; esac
-          for f in *.tgz; do
+          while read -r f; do
             manifest="$(tar -xzOf "$f" package/package.json)"
             spec="$(jq -r '"\(.name)@\(.version)"' <<<"$manifest")"
             if [ "$(npm view "$spec" version 2>/dev/null)" = "${spec##*@}" ]; then
@@ -109,7 +142,7 @@ jobs:
               continue
             fi
             npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag"
-          done
+          done < "$RUNNER_TEMP/order.txt"
 
   registry:
     name: Registry check
