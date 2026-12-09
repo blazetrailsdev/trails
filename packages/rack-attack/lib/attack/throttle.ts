@@ -89,7 +89,7 @@ export class Throttle {
       discriminator !== false &&
       Rack.Attack!.throttleDiscriminatorNormalizer != null
     ) {
-      discriminator = rbProcCall(Rack.Attack!.throttleDiscriminatorNormalizer, discriminator);
+      discriminator = await rbProcCall(Rack.Attack!.throttleDiscriminatorNormalizer, discriminator);
     }
     return discriminator;
   }
