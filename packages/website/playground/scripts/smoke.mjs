@@ -112,8 +112,13 @@ if (process.env.VERBOSE)
   page.on("response", (r) => r.status() >= 400 && console.log("[bad]", r.status(), r.url()));
 if (process.env.VERBOSE) page.on("console", (m) => console.log(`[${m.type()}]`, m.text()));
 const overlaps = [];
-context.on("console", (m) => {
-  if (/Overlapping async context scopes/.test(m.text())) overlaps.push(m.text());
+await context.exposeFunction("smokeOverlap", (text) => overlaps.push(text));
+await context.addInitScript(() => {
+  globalThis.addEventListener("message", (event) => {
+    const text = event.data?.type === "console" ? event.data.text : null;
+    if (typeof text === "string" && text.includes("Overlapping async context scopes"))
+      globalThis.smokeOverlap(text);
+  });
 });
 const frame = page.frameLocator("#preview");
 const shot = async (name) => {
