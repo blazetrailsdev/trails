@@ -5,8 +5,8 @@ import { toS } from "@blazetrails/ruby-compat/object";
 import type { Cache } from "./cache.js";
 
 export interface Fail2BanOptions {
-  bantime?: number | { valueOf(): number };
-  findtime?: number | { valueOf(): number };
+  bantime?: number | { toI(): number };
+  findtime?: number | { toI(): number };
   maxretry?: number;
 }
 
