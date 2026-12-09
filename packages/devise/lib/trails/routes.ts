@@ -33,6 +33,12 @@ interface OmniAuthConfig {
   allowedRequestMethods: string[];
 }
 
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    OmniAuth?: { config: OmniAuthConfig };
+  }
+}
+
 interface RouteSetHost {
   _deviseFinalized?: boolean;
 }
@@ -161,7 +167,7 @@ rbModDefineMethod(
 
       const controllers = options.controllers as Options | undefined;
       if (controllers != null && controllers.omniauthCallbacks != null) {
-        if (!(mapping as unknown as { isOmniauthable(): boolean }).isOmniauthable()) {
+        if (!mapping.isOmniauthable()) {
           throw new ArgumentError(
             "Mapping omniauth_callbacks on a resource that is not omniauthable\n" +
               `Please add \`devise :omniauthable\` to the \`${mapping.className}\` model`,
@@ -299,8 +305,7 @@ rbModDefineMethod(
   Mapper,
   "deviseUnlock",
   function (this: Mapper, mapping: Mapping, controllers: Controllers): void {
-    const to = mapping.to as unknown as { isUnlockStrategyEnabled(strategy: string): boolean };
-    if (to.isUnlockStrategyEnabled("email")) {
+    if (mapping.to.isUnlockStrategyEnabled("email")) {
       this.resource("unlock", {
         only: ["new", "create", "show"],
         path: mapping.pathNames.get("unlock"),
@@ -360,20 +365,18 @@ options to another \`devise_for\` call outside the scope. Here is an example:
       if (rbObjRespondTo(this._scope, "new")) {
         this._scope = this._scope.new({ path: null });
       } else {
-        (this._scope as unknown as Options).path = null;
+        (this._scope as Scope & Options).path = null;
       }
       const pathPrefix =
         Devise.omniauthPathPrefix ?? strSqueeze(`/${mapping.fullpath}/auth`, ["/"]);
 
       this.setOmniauthPathPrefixBang(pathPrefix);
 
-      const to = mapping.to as unknown as { omniauthProviders: string[] };
-      for (const provider of to.omniauthProviders) {
+      for (const provider of mapping.to.omniauthProviders) {
         this.match(`${pathPrefix}/${provider}`, {
           to: `${controllers.get("omniauthCallbacks")}#passthru`,
           as: `${provider}_omniauth_authorize`,
-          via: (TopLevel as unknown as { OmniAuth: { config: OmniAuthConfig } }).OmniAuth.config
-            .allowedRequestMethods,
+          via: TopLevel.OmniAuth!.config.allowedRequestMethods,
         });
 
         this.match(`${pathPrefix}/${provider}/callback`, {
@@ -402,7 +405,7 @@ rbModDefineMethod(
         this._scope = this._scope.new(exclusive);
       } else {
         for (const [key, value] of Object.entries(exclusive)) {
-          (this._scope as unknown as Options)[key] = value;
+          (this._scope as Scope & Options)[key] = value;
         }
       }
       blk.call(this);
@@ -444,8 +447,7 @@ rbModDefineMethod(
   Mapper,
   "setOmniauthPathPrefixBang",
   function (this: Mapper, pathPrefix: string): void {
-    const config = (TopLevel as unknown as { OmniAuth: { config: OmniAuthConfig } }).OmniAuth
-      .config;
+    const config = TopLevel.OmniAuth!.config;
     if (config.pathPrefix != null && config.pathPrefix !== pathPrefix) {
       throw new RuntimeError(
         "Wrong OmniAuth configuration. If you are getting this exception, it means that either:\n\n" +

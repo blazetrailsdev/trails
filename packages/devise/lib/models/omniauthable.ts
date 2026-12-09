@@ -3,6 +3,10 @@ import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 
+export interface OmniauthableClass {
+  omniauthProviders: string[];
+}
+
 export const ClassMethods = {};
 Devise.Models!.config(ClassMethods, "omniauthProviders");
 

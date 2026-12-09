@@ -11,11 +11,29 @@ import {
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strSqueeze, trTrans } from "@blazetrails/ruby-compat/string/tr";
 import type { Getter } from "./devise.js";
+import type { LockableClass } from "./models/lockable.js";
+import type { OmniauthableClass } from "./models/omniauthable.js";
 import { Devise } from "./namespaces.js";
 
 type Options = Record<string, unknown>;
 type AnyClass = abstract new (...args: never[]) => unknown;
 
+/** @noRailsEquivalent PERMANENT */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface Mapping {
+  isDatabaseAuthenticatable(): boolean;
+  isRememberable(): boolean;
+  isOmniauthable(): boolean;
+  isRecoverable(): boolean;
+  isRegisterable(): boolean;
+  isValidatable(): boolean;
+  isConfirmable(): boolean;
+  isLockable(): boolean;
+  isTimeoutable(): boolean;
+  isTrackable(): boolean;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Mapping {
   readonly singular: string;
   readonly scopedPath: string;
@@ -106,8 +124,8 @@ export class Mapping {
       : []);
   }
 
-  get to(): AnyClass {
-    return this._klass.get() as AnyClass;
+  get to(): AnyClass & LockableClass & OmniauthableClass {
+    return this._klass.get() as AnyClass & LockableClass & OmniauthableClass;
   }
 
   get strategies(): string[] {

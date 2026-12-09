@@ -34,6 +34,10 @@ declare module "@blazetrails/actionpack" {
       isFlashingFormat(): boolean;
       signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
       signOut(resourceOrScope?: unknown): Promise<boolean>;
+      isSignedIn(scope?: string | null): Promise<boolean>;
+      signedInRootPath(resourceOrScope: unknown): string;
+      expireDataAfterSignInBang(): Promise<void>;
+      bypassSignIn(resource: unknown, options?: { scope?: string | null }): Promise<unknown>;
     }
   }
 }
@@ -48,7 +52,8 @@ interface Request {
 }
 
 interface Host extends Helpers {
-  request: Request;
+  [currentIvar: `_current${string}`]: unknown;
+  rootPath?(): string;
   params: unknown;
   resourceClass(): unknown;
   resourceName(): string;
@@ -147,6 +152,8 @@ export class Helpers {
 
   declare static ClassMethods: typeof ClassMethods;
 
+  declare request: Request;
+
   /** @internal */
   private _deviseParameterSanitizer?: unknown;
   /** @internal */
@@ -173,8 +180,7 @@ export class Helpers {
     });
 
     rbModDefineMethod(this, `current${name}`, async function (this: Host) {
-      const self = this as unknown as Options;
-      return (self[`_current${name}`] ??= await this.warden.authenticate({ scope: scope }));
+      return (this[`_current${name}`] ??= await this.warden.authenticate({ scope: scope }));
     });
 
     rbModDefineMethod(this, `${camelize(scope, "lower")}Session`, async function (this: Host) {
@@ -194,7 +200,7 @@ export class Helpers {
   }
 
   get warden(): WardenProxy {
-    const warden = (this as unknown as Host).request.env["warden"] as WardenProxy | undefined;
+    const warden = this.request.env["warden"] as WardenProxy | undefined;
     if (warden == null) throw new MissingWarden();
     return warden;
   }
@@ -228,7 +234,7 @@ export class Helpers {
     } else if (rbObjRespondTo(context, "rootPath")) {
       return (context as { rootPath(): string }).rootPath();
     } else if (rbObjRespondTo(this, "rootPath")) {
-      return (this as unknown as { rootPath(): string }).rootPath();
+      return this.rootPath!();
     } else {
       return "/";
     }
@@ -288,7 +294,7 @@ export class Helpers {
   /** @internal */
   async expireDataAfterSignOutBang(this: Host): Promise<void> {
     for (const m of Object.values(Devise.mappings)) {
-      (this as unknown as Options)[`_current${camelize(m.name)}`] = null;
+      this[`_current${camelize(m.name)}`] = null;
     }
     await rbCallSuper(this, Helpers.prototype.expireDataAfterSignOutBang);
   }

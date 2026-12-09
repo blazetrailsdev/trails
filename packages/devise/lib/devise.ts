@@ -33,6 +33,7 @@ import { Delegator } from "./delegator.js";
 import "./mapping.js";
 import type { Mapping } from "./mapping.js";
 import "./models.js";
+import "./models/authenticatable.js";
 import { Devise as DeviseModule, type DeviseNamespace } from "./namespaces.js";
 
 export const Devise: DeviseNamespace = DeviseModule;

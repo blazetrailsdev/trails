@@ -10,6 +10,15 @@ import {
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    interface Base {
+      newSessionPath(resourceOrScope: unknown, ...args: unknown[]): string;
+      newRegistrationPath(resourceOrScope: unknown, ...args: unknown[]): string;
+    }
+  }
+}
+
 export class UrlHelpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
