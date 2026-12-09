@@ -170,7 +170,7 @@ importers:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@25.3.5)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
 
-  examples/campfire:
+  examples/chat:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
@@ -324,7 +324,7 @@ importers:
         specifier: ^3.0.0
         version: 3.2.4(@types/node@25.3.5)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.4.0))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.15)(yaml@2.8.3)
 
-  examples/campfire/packages/platform-agent:
+  examples/chat/packages/platform-agent:
     dependencies:
       '@blazetrails/activesupport':
         specifier: workspace:*
@@ -340,7 +340,7 @@ importers:
         specifier: workspace:*
         version: link:../../../../packages/vitest-matchers
 
-  examples/campfire/packages/surfguard:
+  examples/chat/packages/surfguard:
     dependencies:
       '@blazetrails/ruby-compat':
         specifier: workspace:*

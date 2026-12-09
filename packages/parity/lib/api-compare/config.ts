@@ -177,13 +177,13 @@ export function apiComparePackageRoots(): PackageRoots[] {
  * `examples/<app>`, mirroring the vendored app's `app/` directory.
  */
 export const APP_PACKAGE_ROOTS: Record<string, string> = {
-  campfire: "examples/campfire",
+  chat: "examples/chat",
 };
 
 /** A gem an example app ships beside it, under `examples/<app>/packages/<dir>`. */
 export const APP_GEM_ROOTS: Record<string, string> = {
-  "platform-agent": "examples/campfire/packages/platform-agent",
-  surfguard: "examples/campfire/packages/surfguard",
+  "platform-agent": "examples/chat/packages/platform-agent",
+  surfguard: "examples/chat/packages/surfguard",
 };
 
 /** The absolute directory of the package checked out as `dir`. */

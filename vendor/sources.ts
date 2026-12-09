@@ -1035,13 +1035,13 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       // 37signals' group chat app (once-campfire), MIT-licensed (MIT-LICENSE).
-      // A Rails application rather than a gem, read by examples/campfire.
+      // A Rails application rather than a gem, read by examples/chat.
       url: "https://github.com/basecamp/once-campfire.git",
       ref: "v1.5.13",
     },
     packages: [
       {
-        name: "campfire",
+        name: "chat",
         libPath: "app",
         testPath: "test",
         compareTests: false,

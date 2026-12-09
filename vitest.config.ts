@@ -505,9 +505,8 @@ const alias = {
   "@blazetrails/rqrcode-core/": path.resolve(__dirname, "packages/rqrcode-core/lib") + "/",
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/platform-agent/":
-    path.resolve(__dirname, "examples/campfire/packages/platform-agent/lib") + "/",
-  "@blazetrails/surfguard/":
-    path.resolve(__dirname, "examples/campfire/packages/surfguard/lib") + "/",
+    path.resolve(__dirname, "examples/chat/packages/platform-agent/lib") + "/",
+  "@blazetrails/surfguard/": path.resolve(__dirname, "examples/chat/packages/surfguard/lib") + "/",
   "@blazetrails/marcel/magic": path.resolve(__dirname, "packages/marcel/lib/magic.ts"),
   "@blazetrails/marcel": path.resolve(__dirname, "packages/marcel/lib/marcel.ts"),
   "@blazetrails/listen": path.resolve(__dirname, "packages/listen/lib/listen.ts"),
@@ -671,7 +670,7 @@ const aliasEntries = [
     find: /^@blazetrails\/platform-agent$/,
     replacement: path.resolve(
       __dirname,
-      "examples/campfire/packages/platform-agent/lib/platform-agent.ts",
+      "examples/chat/packages/platform-agent/lib/platform-agent.ts",
     ),
   },
   {
@@ -680,7 +679,7 @@ const aliasEntries = [
   },
   {
     find: /^@blazetrails\/surfguard$/,
-    replacement: path.resolve(__dirname, "examples/campfire/packages/surfguard/lib/surfguard.ts"),
+    replacement: path.resolve(__dirname, "examples/chat/packages/surfguard/lib/surfguard.ts"),
   },
   {
     find: /^@blazetrails\/thor$/,

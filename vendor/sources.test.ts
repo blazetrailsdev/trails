@@ -436,7 +436,7 @@ describe("vendor/sources.ts", () => {
         "bcrypt",
         "builder",
         "chronic",
-        "campfire",
+        "chat",
         "platform-agent",
         "surfguard",
         "crass",

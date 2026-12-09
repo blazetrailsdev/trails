@@ -962,8 +962,8 @@ jobs:
           echo "::endgroup::"
           exit $status
 
-  campfire-tests:
-    name: Campfire Tests
+  chat-tests:
+    name: Chat Tests
     needs: changes
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
@@ -974,7 +974,7 @@ jobs:
       - id: gate
         run: |
           if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/campfire)/'; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.run == 'true'
@@ -988,13 +988,13 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         run: pnpm build
       - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/campfire
+        working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm test
 
-  campfire-system-tests:
-    name: Campfire System Tests
+  chat-system-tests:
+    name: Chat System Tests
     needs: changes
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
@@ -1005,7 +1005,7 @@ jobs:
       - id: gate
         run: |
           if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/campfire)/'; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.run == 'true'
@@ -1028,7 +1028,7 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         run: pnpm build
       - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/campfire
+        working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm build:views && pnpm test:system
@@ -1195,9 +1195,9 @@ jobs:
           packages/marcel
           packages/web-push
           packages/jwt
-          examples/campfire/packages/surfguard
+          examples/chat/packages/surfguard
           packages/addressable
-          examples/campfire/packages/platform-agent
+          examples/chat/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
@@ -1514,9 +1514,9 @@ jobs:
           packages/marcel
           packages/web-push
           packages/jwt
-          examples/campfire/packages/surfguard
+          examples/chat/packages/surfguard
           packages/addressable
-          examples/campfire/packages/platform-agent
+          examples/chat/packages/platform-agent
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
@@ -3291,8 +3291,8 @@ jobs:
       - promise-counts
       - preflight
       - examples-typecheck
-      - campfire-tests
-      - campfire-system-tests
+      - chat-tests
+      - chat-system-tests
       - leaf-tests
       - virtualized-dx-type-tests
       - trails-tsc-tests

@@ -52,7 +52,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/marcel", "../marcel/lib/marcel.ts"],
   ["@blazetrails/web-push", "../web-push/lib/web-push.ts"],
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
-  ["@blazetrails/surfguard", "../../examples/campfire/packages/surfguard/lib/surfguard.ts"],
+  ["@blazetrails/surfguard", "../../examples/chat/packages/surfguard/lib/surfguard.ts"],
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
   ["@blazetrails/orm-adapter", "../orm-adapter/lib/index.ts"],
   ["@blazetrails/devise", "../devise/lib/index.ts"],
@@ -66,7 +66,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/rqrcode", "../rqrcode/lib/rqrcode.ts"],
   [
     "@blazetrails/platform-agent",
-    "../../examples/campfire/packages/platform-agent/lib/platform-agent.ts",
+    "../../examples/chat/packages/platform-agent/lib/platform-agent.ts",
   ],
   ["@blazetrails/chronic", "../chronic/lib/chronic.ts"],
   ["@blazetrails/tzinfo", "../tzinfo/lib/index.ts"],

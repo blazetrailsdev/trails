@@ -50,10 +50,10 @@ packages/activerecord/test/cases/fixture-set/test-data/
 examples/electron-writebook/test/fixtures/
 
 # Copies of vendor/campfire/v1.5.13's app/javascript, app/assets, vendor/javascript and public.
-examples/campfire/app/javascript/
-examples/campfire/app/assets/
-examples/campfire/vendor/javascript/
-examples/campfire/public/
+examples/chat/app/javascript/
+examples/chat/app/assets/
+examples/chat/vendor/javascript/
+examples/chat/public/
 
 # Copies of vendor/rails/v8.0.5.2/actionpack/test/fixtures, read through
 # FIXTURE_LOAD_PATH. Templates like localized/*.html carry no trailing newline,

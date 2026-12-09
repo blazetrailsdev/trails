@@ -1,0 +1,120 @@
+<% this.pageTitle = "Account settings"; %>
+<% const linkBack = await linkBackToLastRoomVisited(); %>
+<% const currentAccount = (await Current.account())!; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack %>
+  </div>
+
+  <% if (Current.user!.isAdministrator()) { %>
+    <div class="flex align-center gap flex-item-justify-end">
+      <%= linkTo(accountBotsPath(), { class: "btn", style: "view-transition-name: chat-bots" }, null, () => { %>
+        <%= imageTag("bot.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <span class="for-screen-reader">Set up chat bots</span>
+      <% }) %>
+
+      <%= linkTo(editAccountCustomStylesPath(), { class: "btn", style: "view-transition-name: custom-styles" }, null, () => { %>
+        <%= imageTag("art.svg", { size: 20, aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Custom styles</span>
+      <% }) %>
+    </div>
+  <% } %>
+<% }) %>
+
+<section class="panel txt-align-center flex flex-column gap" style="view-transition-name: account-settings">
+  <% if (Current.user!.isCanAdminister()) { %>
+    <div class="align-center center avatar__form gap" data-controller="upload-preview">
+      <%= await formWith({ model: this.account, method: "patch", class: "txt--medium", data: { controller: "form" } }, (form) => { %>
+        <label class="btn input--file">
+          <%= imageTag("camera.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <%= form.fileField("logo", { class: "input", accept: "image/*",
+                data: { action: "upload-preview#previewImage change->form#submit" } }) %>
+          <span class="for-screen-reader">Upload logo</span>
+        </label>
+      <% }) %>
+
+      <%= await formWith({ model: this.account, method: "patch", data: { controller: "form" } }, (form) => { %>
+        <label class="btn avatar input--file account-logo txt-xx-large">
+          <%= imageTag(freshAccountLogoPath(), { role: "presentation", size: 48, data: { uploadPreviewTarget: "image" } }) %>
+          <%= form.fileField("logo", { class: "input", accept: "image/*",
+                data: { action: "upload-preview#previewImage change->form#submit" } }) %>
+          <span class="for-screen-reader">Upload logo</span>
+        </label>
+      <% }) %>
+
+      <% await this.account.logo.load(); %>
+      <% if (this.account.logo.isAttached()) { %>
+        <%= await buttonTo(freshAccountLogoPath(), { method: "delete", class: "btn btn--negative txt-small avatar__delete-btn" }, null, () => { %>
+          <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <span class="for-screen-reader">Delete logo</span>
+        <% }) %>
+      <% } %>
+    </div>
+
+    <%= await formWith({ model: this.account, data: { controller: "form" }, class: "flex flex-column gap" }, async (form) => { %>
+      <div class="flex align-center gap">
+        <%= translationButton("accountName") %>
+
+        <label class="flex align-center gap flex-item-grow">
+          <%= form.textField("name", { class: "input txt-large", autocomplete: "off", placeholder: "Name this account", autofocus: true,
+                data: { action: "keydown.enter->form#submit" } }) %>
+        </label>
+
+        <%= await form.button({ class: "btn btn--reversed center", type: "submit" }, () => { %>
+          <%= imageTag("check.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <span class="for-screen-reader">Save changes</span>
+        <% }) %>
+      </div>
+    <% }) %>
+
+    <div class="margin-block-start pad-block pad-inline-double fill-shade border-radius">
+      <%= await formWith({ model: this.account, method: "put", data: { controller: "form" }, class: "flex align-center gap center" }, (form) => { %>
+        <div class="flex-item-grow flex align-center gap txt-align-start">
+          <%= imageTag("crown.svg", { class: "colorize--black", aria: { hidden: "true" }, size: 18 }) %> Must be admin to create new rooms
+        </div>
+        <%= await form.fieldsFor("settings", this.account.settings, {}, (settingsForm) => { %>
+          <%= settingsForm.hiddenField("restrict_room_creation_to_administrators",
+              { value: !currentAccount.restrictRoomCreationToAdministrators }) %>
+        <% }) %>
+
+        <label class="switch">
+          <%= tag().input({ type: "checkbox", class: "switch__input",
+                checked: currentAccount.restrictRoomCreationToAdministrators,
+                data: { action: "change->form#submit" } }) %>
+          <span class="switch__btn round"></span>
+          <span class="for-screen-reader">
+            Must be admin to create new rooms
+          </span>
+        </label>
+
+      <% }) %>
+    </div>
+  <% } else { %>
+    <%= accountLogoTag({ style: "txt-xx-large center" }) %>
+    <h1 class="flex-item-grow txt-x-large"><%= this.account.name %></h1>
+  <% } %>
+
+  <div class="margin-block pad-inline pad-block-start fill-shade border-radius">
+    <%= await render("accounts/invite") %>
+
+    <hr class="margin-block separator full-width" style="--border-style: solid">
+
+    <menu class="flex flex-column gap margin-none pad">
+      <turbo-frame id="account_users">
+        <%= await render({ partial: "accounts/users/user", collection: this.administrators, as: "user" }) %>
+
+        <% if ((await this.administrators.isAny()) && (await this.page.records().isAny())) { %>
+          <hr class="separator full-width" style="--border-style: solid">
+        <% } %>
+
+        <%= await render({ partial: "accounts/users/user", collection: this.page.records(), as: "user" }) %>
+        <%= (await this.page.isLast()) ? "" : await render("accounts/users/next-page-container", { page: await this.page.nextParam() }) %>
+      </turbo-frame>
+    </menu>
+  </div>
+</section>
+
+<% contentFor("footer", () => { %>
+  <div class="txt-align-center center margin-block-double txt-subtle">Chat version <%= versionBadge() %></div>
+<% }) %>
