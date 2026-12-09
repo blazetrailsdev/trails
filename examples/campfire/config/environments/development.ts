@@ -1,3 +1,4 @@
+import { DebugLocks, Executor } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 
@@ -30,4 +31,5 @@ Trails.application.configure(function () {
   this.config.activeJob.verboseEnqueueLogs = true;
   this.config.actionView.annotateRenderedViewWithFilenames = true;
   this.config.actionController.raiseOnMissingCallbackActions = true;
+  this.config.middleware.insertBefore(Executor, DebugLocks);
 });
