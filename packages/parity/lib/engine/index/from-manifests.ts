@@ -39,11 +39,8 @@ function packageRelative(file: string, root: string | undefined): string {
   return root !== undefined && file.startsWith(root) ? file.slice(root.length) : file;
 }
 
-export function indexFromManifests(
-  manifests: Manifests,
-  rubyFileToTs: RubyFileToTs,
-  tsTestRoot: (pkg: string) => string | undefined,
-): FactIndex {
+/** Derives facts side by side into one list, with ids unique across every call. */
+function collector(tsTestRoot: (pkg: string) => string | undefined) {
   const facts: Fact[] = [];
   const ids = new Set<string>();
   const unique = (id: string, line: number | null): string => {
@@ -149,6 +146,8 @@ export function indexFromManifests(
           includes: c.includes,
           prepends: c.prepends ?? [],
           extends: c.extends,
+          ivars: c.ivars ?? [],
+          classIvars: c.classIvars ?? [],
         });
         if (c.noRailsEquivalent !== undefined) {
           const reason = c.noRailsEquivalent;
@@ -217,6 +216,26 @@ export function indexFromManifests(
     }
   };
 
+  return { facts, api, tests };
+}
+
+/**
+ * The Ruby side's facts, from `rails-api.json` and `rails-tests.json` alone:
+ * what {@link indexFromManifests} derives for `side: "ruby"`.
+ */
+export function rubyManifestFacts(ruby: ApiManifest, rubyTests?: TestManifest): Fact[] {
+  const { facts, api, tests } = collector(() => undefined);
+  api("ruby", ruby);
+  tests("ruby", rubyTests);
+  return facts;
+}
+
+export function indexFromManifests(
+  manifests: Manifests,
+  rubyFileToTs: RubyFileToTs,
+  tsTestRoot: (pkg: string) => string | undefined,
+): FactIndex {
+  const { facts, api, tests } = collector(tsTestRoot);
   api("ts", manifests.ts);
   api("ruby", manifests.ruby);
   tests("ts", manifests.tsTests);
