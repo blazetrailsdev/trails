@@ -5,7 +5,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DescendantsTracker, type AnyClass } from "./descendants-tracker.js";
 import { constantize } from "./inflector.js";
 import { Delegation, type DelegateOptions } from "./delegation.js";
-import { callerLocations } from "./deprecation.js";
+import { callerLocations } from "./deprecation/reporting.js";
 import { extractOptionsBang } from "./core-ext/array/extract-options.js";
 
 export function delegate(this: object, ...methods: (string | DelegateOptions)[]): string[] {

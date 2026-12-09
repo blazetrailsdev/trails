@@ -94,6 +94,11 @@ describe("autorun captures the body's exception (minitest/test.rb:190-198)", () 
       expect(testCase.isError()).toBe(true);
       expect((testCase.failures[0] as UnexpectedError).error.message).toBe("boom");
     });
+
+    it("seats the raised object, not vitest's serialized copy", () => {
+      const testCase = ran.get("never runs its body")!;
+      expect((testCase.failures[0] as UnexpectedError).error).toBe(raised);
+    });
   });
 
   it.fails("raises an array of exceptions", () => {
@@ -202,4 +207,25 @@ describe("autorun locates the test method (tests_without_assertions.rb:13)", () 
     const line = err.match(/`test_makes_no_assertions` .+autorun\.trails\.test\.ts:(\d+)/)?.[1];
     expect(Number(line)).toBe(subject.location!.line);
   });
+});
+
+const fileLevelRaised = new TypeError("file-level boom");
+const fileLevelRan = new Map<string, TestCase>();
+
+beforeEach((context) => {
+  if (context.task.name === "never runs its body after a file-level hook raises") {
+    throw fileLevelRaised;
+  }
+});
+
+afterEach((context) => {
+  fileLevelRan.set(context.task.name, context.testCase);
+});
+
+it.fails("never runs its body after a file-level hook raises", () => {});
+
+it("seats a file-level beforeEach raise as the raised object", () => {
+  const testCase = fileLevelRan.get("never runs its body after a file-level hook raises")!;
+  expect(testCase.failures.length).toBe(1);
+  expect((testCase.failures[0] as UnexpectedError).error).toBe(fileLevelRaised);
 });

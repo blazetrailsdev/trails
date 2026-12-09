@@ -78,4 +78,10 @@ describe("UnexpectedErrorTest", () => {
       Minitest.backtraceFilter = original;
     }
   });
+
+  it("message and stack are readable before the wrapped error is set", () => {
+    const unset = Object.create(UnexpectedError.prototype) as UnexpectedError;
+    expect(unset.message).toBe("Unexpected exception");
+    expect(unset.stack).toBeUndefined();
+  });
 });

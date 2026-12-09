@@ -368,12 +368,13 @@ Object.defineProperties(UnexpectedError.prototype, {
   stack: {
     configurable: true,
     get(this: UnexpectedError): string | undefined {
-      return this.error.stack;
+      return this.error?.stack;
     },
   },
   message: {
     configurable: true,
     get(this: UnexpectedError): string {
+      if (this.error === undefined) return "Unexpected exception";
       const bt = Minitest.filterBacktrace(excBacktrace(this.error))
         .join("\n    ")
         .replace(baseRe(), "");
