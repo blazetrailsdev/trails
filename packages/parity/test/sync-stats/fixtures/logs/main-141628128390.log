@@ -2,7 +2,46 @@
 2026-11-30T04:20:09.8142105Z ##[group]Run node scripts/ci/bg-gates.mjs wait ruby-api
 2026-11-30T04:20:09.8168919Z ##[endgroup]
 2026-11-30T04:20:52.1720369Z ##[group]Run node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx scripts/api-compare/compare.ts
+2026-11-30T04:20:52.1816168Z shell: /usr/bin/bash -e {0}
+2026-11-30T04:20:52.1816475Z env:
+2026-11-30T04:20:52.1816755Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-11-30T04:20:52.1817117Z ##[endgroup]
+2026-11-30T04:21:55.0816891Z   arel: 277 classes, 49 modules, 2031 methods
+2026-11-30T04:21:55.0817743Z   activerecord: 725 classes, 289 modules, 11486 methods
+2026-11-30T04:21:55.0818383Z   activerecord-test-support: 6 classes, 51 modules, 40 methods
+2026-11-30T04:21:55.0818869Z   activemodel: 139 classes, 99 modules, 1307 methods
+2026-11-30T04:21:55.0819277Z   activesupport: 358 classes, 250 modules, 3943 methods
+2026-11-30T04:21:55.0819758Z   actiondispatch: 304 classes, 118 modules, 4356 methods
+2026-11-30T04:21:55.0826699Z   actioncontroller: 93 classes, 98 modules, 1285 methods
+2026-11-30T04:21:55.0827525Z   abstractcontroller: 11 classes, 40 modules, 142 methods
+2026-11-30T04:21:55.0827975Z   actionpackversion: 0 classes, 2 modules, 0 methods
+2026-11-30T04:21:55.0828382Z   actionview: 182 classes, 115 modules, 1735 methods
+2026-11-30T04:21:55.0828756Z   actioncable: 47 classes, 37 modules, 468 methods
+2026-11-30T04:21:55.0829077Z   activejob: 58 classes, 19 modules, 414 methods
+2026-11-30T04:21:55.0829454Z   actionmailer: 20 classes, 25 modules, 337 methods
+2026-11-30T04:21:55.0829883Z   activestorage: 123 classes, 25 modules, 1054 methods
+2026-11-30T04:21:55.0830401Z   actionmailbox: 38 classes, 20 modules, 252 methods
+2026-11-30T04:21:55.0830792Z   actiontext: 31 classes, 22 modules, 409 methods
+2026-11-30T04:21:55.0831219Z   trailties: 209 classes, 145 modules, 2595 methods
+2026-11-30T04:21:55.0831575Z   rack: 122 classes, 19 modules, 1228 methods
+2026-11-30T04:21:55.0831960Z   rack-session: 31 classes, 5 modules, 341 methods
+2026-11-30T04:21:55.0832382Z   rack-cors: 10 classes, 1 modules, 166 methods
+2026-11-30T04:21:55.0832867Z   rack-proxy: 8 classes, 0 modules, 151 methods
+2026-11-30T04:21:55.0833259Z   rack-test: 10 classes, 5 modules, 176 methods
+2026-11-30T04:21:55.0833636Z   rack-cache: 39 classes, 5 modules, 521 methods
+2026-11-30T04:21:55.0833997Z   rackup: 28 classes, 7 modules, 249 methods
+2026-11-30T04:21:55.0834384Z   did-you-mean: 19 classes, 3 modules, 55 methods
+2026-11-30T04:21:55.0834998Z   globalid: 23 classes, 13 modules, 200 methods
+2026-11-30T04:21:55.0835356Z   bcrypt: 10 classes, 0 modules, 54 methods
+2026-11-30T04:21:55.0835723Z   msgpack: 15 classes, 6 modules, 248 methods
+2026-11-30T04:21:55.0836094Z   mysql2: 10 classes, 6 modules, 314 methods
+2026-11-30T04:21:55.0836459Z   pg: 45 classes, 8 modules, 510 methods
+2026-11-30T04:21:55.0836830Z   sqlite3: 35 classes, 21 modules, 134 methods
+2026-11-30T04:21:55.0837205Z   marcel: 2 classes, 0 modules, 37 methods
+2026-11-30T04:21:55.0837581Z   builder: 8 classes, 4 modules, 80 methods
+2026-11-30T04:21:55.0837968Z   mini-magick: 9 classes, 2 modules, 147 methods
+2026-11-30T04:21:55.0838366Z   image-processing: 9 classes, 8 modules, 113 methods
+2026-11-30T04:21:55.0838773Z   rake: 54 classes, 17 modules, 745 methods
 2026-11-30T04:22:07.6042546Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
 2026-11-30T04:22:07.7003945Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4612 (3 unpinned)  (some intentionally excluded, see unported-files/)
 2026-11-30T04:22:07.7305290Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
@@ -73,8 +112,47 @@
 2026-11-30T04:22:07.9154041Z   jbuilder  —  86/86 methods (100%)  |  files: 9/9  |  inheritance: 8/9 (88.9%)  |  arity: 64/64 (100%)  |  params: 48/48 (100%)  |  pins: 0/77 (77 unpinned)
 2026-11-30T04:22:07.9156417Z   Overall: 29856/30911 methods (96.6%)  |  files: 2008/2081  |  inheritance: 1414/1439 (98.3%)  |  arity: 16558/16584 (99.8%)
 2026-11-30T04:22:08.0095228Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --privates
+2026-11-30T04:22:08.0130449Z shell: /usr/bin/bash -e {0}
+2026-11-30T04:22:08.0130764Z env:
+2026-11-30T04:22:08.0131047Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-11-30T04:22:08.0131414Z ##[endgroup]
+2026-11-30T04:22:19.3726475Z Stdlib mixin surface (Enumerable/Comparable) not mixed in: 44 of 55
+2026-11-30T04:22:19.4150449Z 
+2026-11-30T04:22:19.4186265Z   (comparing full API surface — public + private/protected combined)
+2026-11-30T04:22:19.4475221Z 
+2026-11-30T04:22:19.4501774Z ====================================================================================================
 2026-11-30T04:22:19.4551705Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
+2026-11-30T04:22:19.4584786Z   Ruby defs: 843  —  own row 775 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0
+2026-11-30T04:22:19.4600118Z ====================================================================================================
+2026-11-30T04:22:19.4620740Z 
+2026-11-30T04:22:19.4643818Z   Ruby file                                               Expected TS file                          Match   Miss  DeclOnly    Tot  %
+2026-11-30T04:22:19.4649385Z   ------------------------------------------------------- ---------------------------------------- ------ ------ --------- ------ ----
+2026-11-30T04:22:19.4704946Z   alias_predication.rb                                    alias-predication.ts                          1      0         0      1 100% ✓
+2026-11-30T04:22:19.4725791Z   arel.rb                                                 arel.ts                                       4      0         0      4 100% ✓
+2026-11-30T04:22:19.4735804Z   attributes/attribute.rb                                 attributes/attribute.ts                      65      0         0     65 100% ✓
+2026-11-30T04:22:19.4765630Z   collectors/bind.rb                                      collectors/bind.ts                            7      0         0      7 100% ✓
+2026-11-30T04:22:19.4795628Z   collectors/composite.rb                                 collectors/composite.ts                      11      0         0     11 100% ✓
+2026-11-30T04:22:19.4805742Z   collectors/plain_string.rb                              collectors/plain-string.ts                    3      0         0      3 100% ✓
+2026-11-30T04:22:19.4835586Z   collectors/sql_string.rb                                collectors/sql-string.ts                      7      0         0      7 100% ✓
+2026-11-30T04:22:19.4851244Z   collectors/substitute_binds.rb                          collectors/substitute-binds.ts               11      0         0     11 100% ✓
+2026-11-30T04:22:19.4876713Z   crud.rb                                                 crud.ts                                       4      0         0      4 100% ✓
+2026-11-30T04:22:19.4906286Z   delete_manager.rb                                       delete-manager.ts                            12      0         0     12 100% ✓
+2026-11-30T04:22:19.4925776Z   errors.rb                                               errors.ts                                     1      0         0      1 100% ✓
+2026-11-30T04:22:19.4927942Z   expressions.rb                                          expressions.ts                                6      0         0      6 100% ✓
+2026-11-30T04:22:19.4966159Z   factory_methods.rb                                      factory-methods.ts                           11      0         0     11 100% ✓
+2026-11-30T04:22:19.4995677Z   filter_predications.rb                                  filter-predications.ts                        1      0         0      1 100% ✓
+2026-11-30T04:22:19.5046700Z   insert_manager.rb                                       insert-manager.ts                             8      0         0      8 100% ✓
+2026-11-30T04:22:19.5062062Z   math.rb                                                 math.ts                                      10      0         0     10 100% ✓
+2026-11-30T04:22:19.5063510Z   nodes/ascending.rb                                      nodes/ascending.ts                            4      0         0      4 100% ✓
+2026-11-30T04:22:19.5064350Z   nodes/binary.rb                                         nodes/binary.ts                              11      0         0     11 100% ✓
+2026-11-30T04:22:19.5095687Z   nodes/bind_param.rb                                     nodes/bind-param.ts                           8      0         0      8 100% ✓
+2026-11-30T04:22:19.5115648Z   nodes/bound_sql_literal.rb                              nodes/bound-sql-literal.ts                    7      0         0      7 100% ✓
+2026-11-30T04:22:19.5144347Z   nodes/case.rb                                           nodes/case.ts                                13      0         0     13 100% ✓
+2026-11-30T04:22:19.5171137Z   nodes/casted.rb                                         nodes/casted.ts                              10      0         0     10 100% ✓
+2026-11-30T04:22:19.5185562Z   nodes/comment.rb                                        nodes/comment.ts                              5      0         0      5 100% ✓
+2026-11-30T04:22:19.5226277Z   nodes/count.rb                                          nodes/count.ts                                1      0         0      1 100% ✓
+2026-11-30T04:22:19.5276613Z   nodes/cte.rb                                            nodes/cte.ts                                  8      0         0      8 100% ✓
+2026-11-30T04:22:19.5293920Z   nodes/delete_statement.rb                               nodes/delete-statement.ts                    22      0         0     22 100% ✓
 2026-11-30T04:22:19.5450322Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4612 (3 unpinned)  (some intentionally excluded, see unported-files/)
 2026-11-30T04:22:19.5793341Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
 2026-11-30T04:22:19.5798107Z   activemodel  —  821/821 methods (100%)  |  files: 68/68  |  inheritance: 41/41 (100%)  |  arity: 483/483 (100%)  |  params: 360/360 (100%)  |  pins: 551/573 (22 unpinned)
@@ -205,8 +283,47 @@
 2026-11-30T04:22:28.8783131Z bump-ledger rows: ruby-jwt none
 2026-11-30T04:22:28.8783486Z bump-ledger rows: jbuilder none
 2026-11-30T04:22:29.4326143Z ##[group]Run pnpm exec tsx scripts/api-compare/compare.ts --calls
+2026-11-30T04:22:29.4377182Z shell: /usr/bin/bash -e {0}
+2026-11-30T04:22:29.4377454Z env:
+2026-11-30T04:22:29.4377693Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-11-30T04:22:29.4378010Z ##[endgroup]
+2026-11-30T04:22:44.9948092Z Setter dispatch ported as a direct attribute write: 2
+2026-11-30T04:22:45.0245708Z Stdlib mixin surface (Enumerable/Comparable) not mixed in: 44 of 55
+2026-11-30T04:22:45.0487264Z 
+2026-11-30T04:22:45.0508224Z   (comparing full API surface — public + private/protected combined)
+2026-11-30T04:22:45.0831039Z 
+2026-11-30T04:22:45.0833819Z ====================================================================================================
 2026-11-30T04:22:45.0854733Z   arel  —  1058/1058 methods (100%)  |  files: 74/74  |  inheritance: 69/69 (100%)  |  arity: 788/788 (100%)  |  params: 658/658 (100%)  |  pins: 836/838 (2 unpinned)
+2026-11-30T04:22:45.0886022Z   Ruby defs: 843  —  own row 775 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0
+2026-11-30T04:22:45.0912440Z ====================================================================================================
+2026-11-30T04:22:45.0928379Z 
+2026-11-30T04:22:45.0973020Z   Ruby file                                               Expected TS file                          Match   Miss  DeclOnly    Tot  %
+2026-11-30T04:22:45.0991273Z   ------------------------------------------------------- ---------------------------------------- ------ ------ --------- ------ ----
+2026-11-30T04:22:45.1014878Z   alias_predication.rb                                    alias-predication.ts                          1      0         0      1 100% ✓
+2026-11-30T04:22:45.1039707Z   arel.rb                                                 arel.ts                                       4      0         0      4 100% ✓
+2026-11-30T04:22:45.1075785Z   attributes/attribute.rb                                 attributes/attribute.ts                      65      0         0     65 100% ✓
+2026-11-30T04:22:45.1090574Z   collectors/bind.rb                                      collectors/bind.ts                            7      0         0      7 100% ✓
+2026-11-30T04:22:45.1120579Z   collectors/composite.rb                                 collectors/composite.ts                      11      0         0     11 100% ✓
+2026-11-30T04:22:45.1146808Z   collectors/plain_string.rb                              collectors/plain-string.ts                    3      0         0      3 100% ✓
+2026-11-30T04:22:45.1167977Z   collectors/sql_string.rb                                collectors/sql-string.ts                      7      0         0      7 100% ✓
+2026-11-30T04:22:45.1179004Z   collectors/substitute_binds.rb                          collectors/substitute-binds.ts               11      0         0     11 100% ✓
+2026-11-30T04:22:45.1180098Z   crud.rb                                                 crud.ts                                       4      0         0      4 100% ✓
+2026-11-30T04:22:45.1247526Z   delete_manager.rb                                       delete-manager.ts                            12      0         0     12 100% ✓
+2026-11-30T04:22:45.1274487Z   errors.rb                                               errors.ts                                     1      0         0      1 100% ✓
+2026-11-30T04:22:45.1276970Z   expressions.rb                                          expressions.ts                                6      0         0      6 100% ✓
+2026-11-30T04:22:45.1277984Z   factory_methods.rb                                      factory-methods.ts                           11      0         0     11 100% ✓
+2026-11-30T04:22:45.1279437Z   filter_predications.rb                                  filter-predications.ts                        1      0         0      1 100% ✓
+2026-11-30T04:22:45.1280398Z   insert_manager.rb                                       insert-manager.ts                             8      0         0      8 100% ✓
+2026-11-30T04:22:45.1281282Z   math.rb                                                 math.ts                                      10      0         0     10 100% ✓
+2026-11-30T04:22:45.1282083Z   nodes/ascending.rb                                      nodes/ascending.ts                            4      0         0      4 100% ✓
+2026-11-30T04:22:45.1282995Z   nodes/binary.rb                                         nodes/binary.ts                              11      0         0     11 100% ✓
+2026-11-30T04:22:45.1283875Z   nodes/bind_param.rb                                     nodes/bind-param.ts                           8      0         0      8 100% ✓
+2026-11-30T04:22:45.1285016Z   nodes/bound_sql_literal.rb                              nodes/bound-sql-literal.ts                    7      0         0      7 100% ✓
+2026-11-30T04:22:45.1285900Z   nodes/case.rb                                           nodes/case.ts                                13      0         0     13 100% ✓
+2026-11-30T04:22:45.1286781Z   nodes/casted.rb                                         nodes/casted.ts                              10      0         0     10 100% ✓
+2026-11-30T04:22:45.1287721Z   nodes/comment.rb                                        nodes/comment.ts                              5      0         0      5 100% ✓
+2026-11-30T04:22:45.1288536Z   nodes/count.rb                                          nodes/count.ts                                1      0         0      1 100% ✓
+2026-11-30T04:22:45.1289410Z   nodes/cte.rb                                            nodes/cte.ts                                  8      0         0      8 100% ✓
 2026-11-30T04:22:45.1552902Z   activerecord  —  6979/6979 methods (100%)  |  files: 298/298  |  inheritance: 222/222 (100%)  |  arity: 3769/3789 (99.5%)  |  params: 2561/2561 (100%)  |  pins: 4609/4612 (3 unpinned)  (some intentionally excluded, see unported-files/)
 2026-11-30T04:22:45.2365849Z   activerecord-test-support  —  43/58 methods (74.1%)  |  files: 10/10  |  inheritance: 2/2 (100%)  |  arity: 24/24 (100%)  |  params: 13/13 (100%)  |  pins: 34/34 (0 unpinned)
 2026-11-30T04:22:45.2369686Z   activemodel  —  821/821 methods (100%)  |  files: 68/68  |  inheritance: 41/41 (100%)  |  arity: 483/483 (100%)  |  params: 360/360 (100%)  |  pins: 551/573 (22 unpinned)
@@ -278,7 +395,46 @@
 2026-11-30T04:22:45.3719545Z   Calls (advisory): 17975 matched pairs checked, 26 omit a ported-method call Rails makes — see output/call-mismatches.json
 2026-11-30T04:22:45.3720186Z   Call args (advisory): 22731 call sites compared, 447 pass different arguments — see output/call-arg-mismatches.json
 2026-11-30T04:24:42.6182715Z ##[group]Run node scripts/ci/bg-gates.mjs wait test-compare
+2026-11-30T04:24:42.6204014Z shell: /usr/bin/bash -e {0}
+2026-11-30T04:24:42.6204220Z env:
+2026-11-30T04:24:42.6204429Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-11-30T04:24:42.6204806Z ##[endgroup]
+2026-11-30T04:24:42.6488680Z TS Test Extraction Summary:
+2026-11-30T04:24:42.6489222Z   arel: 102 files, 1494 tests
+2026-11-30T04:24:42.6489562Z   activemodel: 121 files, 2155 tests
+2026-11-30T04:24:42.6490009Z   activerecord: 985 files, 14650 tests (2509 adapter/feature-gated)
+2026-11-30T04:24:42.6490538Z   activesupport: 320 files, 6063 tests (213 adapter/feature-gated)
+2026-11-30T04:24:42.6490960Z   rack: 68 files, 1108 tests
+2026-11-30T04:24:42.6491252Z   rack-cors: 3 files, 58 tests
+2026-11-30T04:24:42.6491584Z   rack-proxy: 6 files, 104 tests
+2026-11-30T04:24:42.6491908Z   rack-session: 10 files, 161 tests
+2026-11-30T04:24:42.6492398Z   rack-cache: 14 files, 252 tests (11 adapter/feature-gated)
+2026-11-30T04:24:42.6492802Z   rack-test: 11 files, 239 tests
+2026-11-30T04:24:42.6493102Z   rackup: 9 files, 136 tests
+2026-11-30T04:24:42.6493392Z   bcrypt: 5 files, 45 tests
+2026-11-30T04:24:42.6493695Z   msgpack: 21 files, 415 tests
+2026-11-30T04:24:42.6493984Z   pg: 11 files, 165 tests
+2026-11-30T04:24:42.6494260Z   mysql2: 8 files, 358 tests
+2026-11-30T04:24:42.6494841Z   sqlite3: 23 files, 251 tests (3 adapter/feature-gated)
+2026-11-30T04:24:42.6495315Z   marcel: 8 files, 20 tests (1 adapter/feature-gated)
+2026-11-30T04:24:42.6495686Z   chronic: 21 files, 163 tests
+2026-11-30T04:24:42.6495968Z   jwt: 2 files, 15 tests
+2026-11-30T04:24:42.6496246Z   rqrcode-core: 8 files, 102 tests
+2026-11-30T04:24:42.6496550Z   jbuilder: 6 files, 132 tests
+2026-11-30T04:24:42.6496851Z   rqrcode: 4 files, 46 tests
+2026-11-30T04:24:42.6497196Z   builder: 6 files, 99 tests (2 adapter/feature-gated)
+2026-11-30T04:24:42.6497549Z   et-orbi: 4 files, 154 tests
+2026-11-30T04:24:42.6497810Z   raabro: 15 files, 89 tests
+2026-11-30T04:24:42.6498132Z   zeitwerk: 53 files, 491 tests (2 adapter/feature-gated)
+2026-11-30T04:24:42.6498554Z   vite-assets: 19 files, 107 tests (2 adapter/feature-gated)
+2026-11-30T04:24:42.6498898Z   vite-trails: 9 files, 30 tests
+2026-11-30T04:24:42.6499189Z   fugit: 6 files, 583 tests
+2026-11-30T04:24:42.6499434Z   listen: 3 files, 21 tests
+2026-11-30T04:24:42.6499787Z   actionview: 126 files, 3202 tests (4 adapter/feature-gated)
+2026-11-30T04:24:42.6500158Z   actioncable: 69 files, 353 tests
+2026-11-30T04:24:42.6500485Z   activejob: 43 files, 508 tests (257 adapter/feature-gated)
+2026-11-30T04:24:42.6500854Z   actionmailer: 19 files, 271 tests
+2026-11-30T04:24:42.6501146Z   actionmailbox: 29 files, 125 tests
 2026-11-30T04:24:42.6516947Z   arel  —  739/739 tests (0 permanent) (100%)  |  59/59 files  |  0 misplaced
 2026-11-30T04:24:42.6554456Z   activerecord  —  9024/9029 tests (81 permanent) (99.9%) (4 skipped, 7 extra (TS only))  |  361/361 files  |  0 misplaced
 2026-11-30T04:24:42.6801073Z   activemodel  —  1039/1039 tests (4 permanent) (100%)  |  57/57 files  |  0 misplaced

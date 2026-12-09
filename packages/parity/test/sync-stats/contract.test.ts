@@ -25,16 +25,6 @@ describe("stats sync contract: bump reports", () => {
       path.join(FIXTURES, "bump-reports", "loofah-v2.24.0-v2.25.3.2026-11-23.json"),
       "utf-8",
     );
-    const report = parseBumpReport(text)!;
-    const { gates, ...rest } = report;
-    expect({
-      ...rest,
-      gates: gates.map(({ gate, active, candidate, ledgered }) => ({
-        gate,
-        active,
-        candidate,
-        ledgered,
-      })),
-    }).toEqual(loofahReport);
+    expect(parseBumpReport(text)).toEqual(loofahReport);
   });
 });

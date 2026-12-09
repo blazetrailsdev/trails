@@ -2,8 +2,47 @@
 2026-03-24T20:12:32.9826752Z ##[group]Run cd scripts/test-compare && ruby extract-ruby-tests.rb
 2026-03-24T20:12:32.9879965Z ##[endgroup]
 2026-03-24T20:12:35.6622746Z ##[group]Run pnpm exec tsx scripts/api-compare/extract-ts-api.ts && pnpm exec tsx scripts/api-compare/compare.ts
+2026-03-24T20:12:35.6673545Z shell: /usr/bin/bash -e {0}
+2026-03-24T20:12:35.6673832Z env:
+2026-03-24T20:12:35.6674115Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-03-24T20:12:35.6674468Z ##[endgroup]
+2026-03-24T20:12:40.7709460Z   arel: 144 classes, 16 modules, 563 public methods
+2026-03-24T20:12:40.7712388Z   activemodel: 32 classes, 18 modules, 247 public methods
+2026-03-24T20:12:40.7713368Z   activerecord: 72 classes, 23 modules, 923 public methods
+2026-03-24T20:12:40.7714355Z   activesupport: 31 classes, 30 modules, 450 public methods
+2026-03-24T20:12:40.7715322Z   actiondispatch: 31 classes, 29 modules, 446 public methods
+2026-03-24T20:12:40.7716600Z   actioncontroller: 8 classes, 5 modules, 107 public methods
+2026-03-24T20:12:40.7768563Z 
+2026-03-24T20:12:40.7769735Z Written to /home/runner/work/rails-ts/rails-ts/scripts/api-compare/output/ts-api.json
+2026-03-24T20:12:41.5599178Z 
+2026-03-24T20:12:41.5600269Z ====================================================================================================
 2026-03-24T20:12:41.5601615Z   arel  —  148/148 classes/modules (100%)  |  0 misplaced  |  0 missing
+2026-03-24T20:12:41.5602588Z ====================================================================================================
+2026-03-24T20:12:41.5603061Z 
+2026-03-24T20:12:41.5603606Z   Ruby file                                               Convention TS                              OK Move Miss  Tot
+2026-03-24T20:12:41.5604806Z   ------------------------------------------------------- ---------------------------------------- ---- ---- ---- ----
+2026-03-24T20:12:41.5606530Z   alias_predication.rb                                    alias-predication.ts                        1    0    0    1 ✓
+2026-03-24T20:12:41.5608085Z   attributes/attribute.rb                                 attributes/attribute.ts                     1    0    0    1 ✓
+2026-03-24T20:12:41.5609627Z   collectors/bind.rb                                      collectors/bind.ts                          1    0    0    1 ✓
+2026-03-24T20:12:41.5611068Z   collectors/composite.rb                                 collectors/composite.ts                     1    0    0    1 ✓
+2026-03-24T20:12:41.5612516Z   collectors/plain_string.rb                              collectors/plain-string.ts                  1    0    0    1 ✓
+2026-03-24T20:12:41.5613950Z   collectors/sql_string.rb                                collectors/sql-string.ts                    1    0    0    1 ✓
+2026-03-24T20:12:41.5615434Z   collectors/substitute_binds.rb                          collectors/substitute-binds.ts              1    0    0    1 ✓
+2026-03-24T20:12:41.5616962Z   crud.rb                                                 crud.ts                                     1    0    0    1 ✓
+2026-03-24T20:12:41.5618220Z   delete_manager.rb                                       delete-manager.ts                           1    0    0    1 ✓
+2026-03-24T20:12:41.5619920Z   errors.rb                                               errors.ts                                   3    0    0    3 ✓
+2026-03-24T20:12:41.5621147Z   expressions.rb                                          expressions.ts                              1    0    0    1 ✓
+2026-03-24T20:12:41.5622431Z   factory_methods.rb                                      factory-methods.ts                          1    0    0    1 ✓
+2026-03-24T20:12:41.5623757Z   filter_predications.rb                                  filter-predications.ts                      1    0    0    1 ✓
+2026-03-24T20:12:41.5625112Z   insert_manager.rb                                       insert-manager.ts                           1    0    0    1 ✓
+2026-03-24T20:12:41.5626762Z   math.rb                                                 math.ts                                     1    0    0    1 ✓
+2026-03-24T20:12:41.5628047Z   nodes/ascending.rb                                      nodes/ascending.ts                          1    0    0    1 ✓
+2026-03-24T20:12:41.5629337Z   nodes/binary.rb                                         nodes/binary.ts                            18    0    0   18 ✓
+2026-03-24T20:12:41.5630609Z   nodes/bind_param.rb                                     nodes/bind-param.ts                         1    0    0    1 ✓
+2026-03-24T20:12:41.5631936Z   nodes/bound_sql_literal.rb                              nodes/bound-sql-literal.ts                  1    0    0    1 ✓
+2026-03-24T20:12:41.5633210Z   nodes/case.rb                                           nodes/case.ts                               3    0    0    3 ✓
+2026-03-24T20:12:41.5634519Z   nodes/casted.rb                                         nodes/casted.ts                             3    0    0    3 ✓
+2026-03-24T20:12:41.5635769Z   nodes/comment.rb                                        nodes/comment.ts                            1    0    0    1 ✓
 2026-03-24T20:12:41.5712376Z   activemodel  —  27/99 classes/modules (27.3%)  |  1 misplaced  |  71 missing
 2026-03-24T20:12:41.5797093Z   activerecord  —  33/597 classes/modules (5.5%)  |  29 misplaced  |  535 missing
 2026-03-24T20:12:41.6142024Z   activesupport  —  18/312 classes/modules (5.8%)  |  14 misplaced  |  280 missing
@@ -11,8 +50,47 @@
 2026-03-24T20:12:41.6380625Z   actioncontroller  —  3/112 classes/modules (2.7%)  |  1 misplaced  |  108 missing
 2026-03-24T20:12:41.6416030Z   Overall: 238/1477 classes/modules (16.1%)  |  59 misplaced  |  1180 missing
 2026-03-24T20:12:41.6443633Z ##[group]Run pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/convention-compare.ts
+2026-03-24T20:12:41.6494848Z shell: /usr/bin/bash -e {0}
+2026-03-24T20:12:41.6495105Z env:
+2026-03-24T20:12:41.6495361Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
 2026-03-24T20:12:41.6495665Z ##[endgroup]
+2026-03-24T20:12:44.0524550Z TS Test Extraction Summary:
+2026-03-24T20:12:44.0525091Z   arel: 59 files, 951 tests
+2026-03-24T20:12:44.0525593Z   activemodel: 57 files, 1301 tests
+2026-03-24T20:12:44.0526121Z   activerecord: 353 files, 11339 tests
+2026-03-24T20:12:44.0526923Z   activesupport: 173 files, 3965 tests
+2026-03-24T20:12:44.0528273Z   rack: 40 files, 838 tests
+2026-03-24T20:12:44.0528800Z   actiondispatch: 26 files, 1213 tests
+2026-03-24T20:12:44.0529435Z   actioncontroller: 38 files, 1539 tests
+2026-03-24T20:12:44.0529975Z   actionview: 1 files, 71 tests
+2026-03-24T20:12:44.1054528Z 
+2026-03-24T20:12:44.1055860Z Written to /home/runner/work/rails-ts/rails-ts/scripts/test-compare/output/ts-tests.json
+2026-03-24T20:12:45.0698396Z 
+2026-03-24T20:12:45.0699504Z ==========================================================================================
 2026-03-24T20:12:45.0700867Z   arel  —  703/707 tests (99.4%) (5 wrong describe)  |  59/59 files  |  0 misplaced
+2026-03-24T20:12:45.0701814Z ==========================================================================================
+2026-03-24T20:12:45.0702264Z 
+2026-03-24T20:12:45.0702558Z   WRONG DESCRIBE (right file, wrong describe block):
+2026-03-24T20:12:45.0704030Z   --------------------------------------------------------------------------------------
+2026-03-24T20:12:45.0704578Z 
+2026-03-24T20:12:45.0704805Z   select-manager.test.ts  (4 tests)
+2026-03-24T20:12:45.0705278Z     - "chains"
+2026-03-24T20:12:45.0705757Z         ruby:  selectmanagertest > order > chains
+2026-03-24T20:12:45.0707067Z         ts:    selectmanagertest > comment > chains
+2026-03-24T20:12:45.0707640Z     - "noops on nil"
+2026-03-24T20:12:45.0708168Z         ruby:  selectmanagertest > join > noops on nil
+2026-03-24T20:12:45.0708882Z         ts:    selectmanagertest > outer join > noops on nil
+2026-03-24T20:12:45.0709434Z     - "chains"
+2026-03-24T20:12:45.0709892Z         ruby:  selectmanagertest > group > chains
+2026-03-24T20:12:45.0710522Z         ts:    selectmanagertest > comment > chains
+2026-03-24T20:12:45.0711037Z     - "chains"
+2026-03-24T20:12:45.0711468Z         ruby:  selectmanagertest > take > chains
+2026-03-24T20:12:45.0712088Z         ts:    selectmanagertest > comment > chains
+2026-03-24T20:12:45.0712452Z 
+2026-03-24T20:12:45.0712664Z   insert-manager.test.ts  (1 tests)
+2026-03-24T20:12:45.0713116Z     - "converts to sql"
+2026-03-24T20:12:45.0713636Z         ruby:  insertmanagertest > into > converts to sql
+2026-03-24T20:12:45.0714311Z         ts:    insertmanagertest > values > converts to sql
 2026-03-24T20:12:45.0800387Z   activemodel  —  958/963 tests (99.5%) (5 skipped)  |  56/56 files  |  0 misplaced
 2026-03-24T20:12:45.0888392Z   activerecord  —  5127/8385 tests (61.1%) (3020 skipped)  |  340/342 files  |  0 misplaced
 2026-03-24T20:12:45.1255040Z   activesupport  —  2146/2862 tests (75%) (644 skipped)  |  157/157 files  |  0 misplaced

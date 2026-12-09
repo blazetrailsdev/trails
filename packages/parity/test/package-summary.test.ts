@@ -491,19 +491,6 @@ describe("package-summary", () => {
     ) as object;
     const validate = new Ajv({ allErrors: true }).compile(schema);
     const summary = await summarize(root);
-    summary.files.push({
-      package: "activerecord",
-      rubyFile: "base.rb",
-      rubyUrl: null,
-      tsFile: "base.ts",
-      tsPath: "packages/activerecord/lib/base.ts",
-      methodsMatched: 1,
-      methodsMissing: 0,
-      missingMethods: [],
-      testsMatched: 0,
-      testsPermanent: 0,
-      testsTotal: 0,
-    });
     expect(validate(summary), JSON.stringify(validate.errors)).toBe(true);
     for (const key of ["packages", "tagSites", "files", "claudeSections"] as const) {
       expect(summary[key].length, key).toBeGreaterThan(0);

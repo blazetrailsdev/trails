@@ -1,4 +1,5 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "fs/promises";
+import { execFile } from "child_process";
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,6 +8,7 @@ import { main as parityApi } from "../../../lib/api-compare/orchestrate.js";
 import { extractRubyFacts, type RubyExtraction } from "../../../lib/engine/extract/ruby.js";
 import type { ClassFact } from "../../../lib/engine/index/facts.js";
 import { rubyManifestFacts } from "../../../lib/engine/index/from-manifests.js";
+import type { TestManifest } from "../../../lib/test-compare/types.js";
 import type { ApiManifest } from "../../../lib/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../../fixtures/parity-config");
@@ -15,6 +17,7 @@ describe("extractRubyFacts", () => {
   let root: string;
   let extraction: RubyExtraction;
   let manifest: ApiManifest;
+  let testManifest: TestManifest;
 
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), "parity-ruby-facts-test-"));
@@ -48,20 +51,39 @@ describe("extractRubyFacts", () => {
     manifest = JSON.parse(
       await readFile(path.join(root, "parity", "output", "rails-api.json"), "utf-8"),
     ) as ApiManifest;
-    extraction = await extractRubyFacts(configFile, {
-      "fixture-gem": path.join(root, "vendor/fixture-gem/test"),
-    });
+    const testPaths = { "fixture-gem": path.join(root, "vendor/fixture-gem/test") };
+    const script = path.join(root, "extract-ruby-tests.rb");
+    await copyFile(
+      path.join(import.meta.dirname, "../../../lib/test-compare/extract-ruby-tests.rb"),
+      script,
+    );
+    await new Promise<void>((resolve, reject) =>
+      execFile(
+        "ruby",
+        [
+          "-e",
+          'ENV["TEST_PATHS_JSON"] = ARGV.shift; require ARGV.shift; run',
+          JSON.stringify(testPaths),
+          script,
+        ],
+        { cwd: root },
+        (error) => (error ? reject(error) : resolve()),
+      ),
+    );
+    testManifest = JSON.parse(
+      await readFile(path.join(root, "output", "rails-tests.json"), "utf-8"),
+    ) as TestManifest;
+    extraction = await extractRubyFacts(configFile, testPaths);
   }, 60_000);
 
   afterAll(async () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it("derives the facts the manifest adapter derives from rails-api.json", () => {
-    const api = extraction.facts.filter((f) => f.kind !== "test");
-    expect(api).toEqual(rubyManifestFacts(manifest));
-    expect(new Set(api.map((f) => f.kind))).toEqual(
-      new Set(["class", "member", "call", "callArgs", "arm"]),
+  it("derives the facts the manifest adapter derives from rails-api.json and rails-tests.json", () => {
+    expect(extraction.facts).toEqual(rubyManifestFacts(manifest, testManifest));
+    expect(new Set(extraction.facts.map((f) => f.kind))).toEqual(
+      new Set(["class", "member", "call", "callArgs", "arm", "test"]),
     );
   });
 

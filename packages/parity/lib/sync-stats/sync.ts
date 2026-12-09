@@ -5,11 +5,8 @@ import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { Base } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
-import { parseTestCompareFromLogs } from "./parse-test-compare.js";
-import { parseApiCompareFromLogs } from "./parse-api-compare.js";
-import { parseCallSummariesFromLogs } from "./parse-call-summaries.js";
-import { parseBumpLedgerSummaries, parseBumpReport } from "./parse-bump-history.js";
-import { extractStepLogs } from "./extract-step-logs.js";
+import { parseBumpReport } from "./parse-bump-history.js";
+import { parseJobLog } from "./parse-job-log.js";
 import { isTransientGhError, transientGhFailureLine } from "./gh-transient-error.js";
 import { isExpiredJobLogError } from "./expired-job-log.js";
 
@@ -2234,7 +2231,8 @@ async function syncCompareStats(
     if (logRows.length === 0) continue;
     const logs = logRows[0].log_output as string;
 
-    const stepLogs = extractStepLogs(logs);
+    const { stepLogs, testStats, apiStats, apiPrivatesStats, calls, callArgs, ledgerStats } =
+      parseJobLog(logs);
     if (stepLogs.size > 0) {
       await CompareLog.upsertAll(
         [...stepLogs.entries()].map(([stepName, output]) => ({
@@ -2247,7 +2245,6 @@ async function syncCompareStats(
       );
     }
 
-    const testStats = parseTestCompareFromLogs(logs);
     if (testStats.size === 0 && stepLogs.has("test_compare")) {
       zeroParseTestCompare++;
       console.warn(
@@ -2274,12 +2271,6 @@ async function syncCompareStats(
       );
     }
 
-    // Parse the public-API step in isolation so the privates step (same log
-    // format, appended below it) doesn't overwrite entries.
-    const apiStepLog = stepLogs.get("api_compare") ?? "";
-    const apiStats = apiStepLog
-      ? parseApiCompareFromLogs(apiStepLog)
-      : parseApiCompareFromLogs(logs);
     if (apiStats.size > 0) {
       await ApiCompareStat.upsertAll(
         [...apiStats.entries()].map(([pkg, s]) => ({
@@ -2296,10 +2287,6 @@ async function syncCompareStats(
       );
     }
 
-    const apiPrivatesStepLog = stepLogs.get("api_compare_privates") ?? "";
-    const apiPrivatesStats = apiPrivatesStepLog
-      ? parseApiCompareFromLogs(apiPrivatesStepLog)
-      : parseApiCompareFromLogs("");
     if (apiPrivatesStats.size > 0) {
       await ApiComparePrivatesStat.upsertAll(
         [...apiPrivatesStats.entries()].map(([pkg, s]) => ({
@@ -2317,8 +2304,6 @@ async function syncCompareStats(
 
     // Advisory call summaries. Whole-repo totals printed once by the --calls
     // run, so one row each, under package "all".
-    const callsStepLog = stepLogs.get("api_calls") ?? "";
-    const { calls, callArgs } = parseCallSummariesFromLogs(callsStepLog);
     if (calls) {
       await ApiCallsStat.upsertAll(
         [
@@ -2352,7 +2337,6 @@ async function syncCompareStats(
       );
     }
 
-    const ledgerStats = parseBumpLedgerSummaries(logs);
     if (ledgerStats.length > 0) {
       await BumpLedgerStat.upsertAll(
         ledgerStats.map((l) => ({ merge_commit_sha: headSha, pr_number: prNumber, ...l })),
