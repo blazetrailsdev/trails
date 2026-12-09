@@ -74,7 +74,7 @@ export class Keynav extends Keyset {
     if (this._splice != null) this.updateCutoffs();
     if (!this._more) return null;
 
-    return (this._next ||= this._page + 1);
+    return (this._next ??= this._page + 1);
   }
 
   /** @internal */

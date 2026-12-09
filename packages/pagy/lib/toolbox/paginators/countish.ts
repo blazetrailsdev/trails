@@ -10,7 +10,7 @@ import { Pagy } from "../../pagy.js";
 
 export const CountishPaginator = {
   async paginate(collection: unknown, options: Options): Promise<[Countish, unknown]> {
-    options.page ||= (options.request as Request).resolvePage({ forceInteger: false });
+    options.page ??= (options.request as Request).resolvePage({ forceInteger: false });
     let count: number | null | undefined;
     let epoch: number | null | undefined;
 
@@ -46,7 +46,7 @@ export const CountishPaginator = {
       options.count = count;
       if (ttl != null) options.epoch = epoch;
     } else {
-      options.count ||= await Countable.getCount(collection, options);
+      options.count ??= await Countable.getCount(collection, options);
       if (ttl != null) options.epoch = now;
     }
   },

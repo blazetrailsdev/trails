@@ -21,7 +21,7 @@ export const MeilisearchPaginator = {
         searchOptions.hitsPerPage = options.limit;
         searchOptions.page = options.page;
 
-        const method = (options.searchMethod || Meilisearch.DEFAULT.searchMethod) as string;
+        const method = (options.searchMethod ?? Meilisearch.DEFAULT.searchMethod) as string;
         const results = (await rbFSend(model, method, ...args, searchOptions)) as Results;
         options.count = results.rawAnswer.totalHits;
 

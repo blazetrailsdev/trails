@@ -21,7 +21,7 @@ export function infoTag(
       ? { page: this._page, pages: this._last }
       : {
           item_name:
-            itemName || TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
+            itemName ?? TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._count }),
           count: this._count,
           from: this._from,
           to: this._to,

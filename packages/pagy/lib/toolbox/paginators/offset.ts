@@ -6,9 +6,9 @@ import { Pagy } from "../../pagy.js";
 
 export const OffsetPaginator = {
   async paginate(collection: unknown, options: Options): Promise<[Offset, unknown]> {
-    options.page ||= (options.request as Request).resolvePage();
+    options.page ??= (options.request as Request).resolvePage();
     options.limit = (options.request as Request).resolveLimit();
-    options.count ||= await Countable.getCount(collection, options);
+    options.count ??= await Countable.getCount(collection, options);
 
     const pagy = new Offset(options);
     const records =

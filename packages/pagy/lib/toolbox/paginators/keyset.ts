@@ -5,7 +5,7 @@ import { Pagy } from "../../pagy.js";
 
 export const KeysetPaginator = {
   async paginate(set: unknown, options: Options): Promise<[Keyset, unknown[]]> {
-    options.page ||= (options.request as Request).resolvePage({ forceInteger: false });
+    options.page ??= (options.request as Request).resolvePage({ forceInteger: false });
     options.limit = (options.request as Request).resolveLimit();
 
     const pagy = await Keyset.new(set, options);

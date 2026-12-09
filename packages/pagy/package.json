@@ -79,7 +79,8 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.11",
+    "jsdom": "29.0.1"
   },
   "engines": {
     "node": ">=26"

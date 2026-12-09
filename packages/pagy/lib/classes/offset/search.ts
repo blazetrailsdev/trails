@@ -5,6 +5,12 @@ import { Pagy } from "../../pagy.js";
 import type { Options } from "../../pagy.js";
 import { Offset } from "./offset.js";
 
+function isKeywordHash(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
 type Call = [name: string, args: unknown[], kwargs: Record<string, unknown>, block: unknown];
 
 export class Arguments {
@@ -42,10 +48,7 @@ export class Arguments {
 
     const block = rbBlockGivenP(args.at(-1)) ? args.pop() : null;
     const last = args.at(-1);
-    const kwargs =
-      typeof last === "object" && last !== null && Object.getPrototypeOf(last) === Object.prototype
-        ? (args.pop() as Record<string, unknown>)
-        : {};
+    const kwargs = isKeywordHash(last) ? { ...(args.pop() as Record<string, unknown>) } : {};
     this._calls.push([name, args, kwargs, block]);
     return this;
   }
@@ -57,10 +60,7 @@ export const Search = {
   pagySearch(this: unknown, ...arguments_: unknown[]): Arguments {
     const block = rbBlockGivenP(arguments_.at(-1)) ? arguments_.pop() : null;
     const last = arguments_.at(-1);
-    const options =
-      typeof last === "object" && last !== null && Object.getPrototypeOf(last) === Object.prototype
-        ? (arguments_.pop() as Record<string, unknown>)
-        : {};
+    const options = isKeywordHash(last) ? { ...(arguments_.pop() as Record<string, unknown>) } : {};
     return new Arguments(this, arguments_, options, block);
   },
 };

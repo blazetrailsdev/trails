@@ -1,3 +1,5 @@
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { rbInspect, TopLevel, toS } from "@blazetrails/ruby-compat/object";
@@ -92,7 +94,7 @@ export class Calendar {
     const pageKeys: Record<string, number> = {};
     const unitObject = this._units.reduce<Unit | null>((parent, unit) => {
       const unitConf = this._conf[unit]!;
-      unitConf.period = parent?.activePeriod() || this._period;
+      unitConf.period = parent?.activePeriod() ?? this._period;
       const page = this.create(unit, unitConf).pageAt(time, options);
       unitConf.page = page;
       pageKeys[`${unit}_${this._pageKey}`] = page;
@@ -116,12 +118,12 @@ export class Calendar {
       Calendar.UNITS.filter((unit) => Object.hasOwn(conf, unit)),
     );
     ivar(this, "_period", period);
-    ivar(this, "_pageKey", conf.offset!.pageKey || Pagy.DEFAULT.pageKey);
+    ivar(this, "_pageKey", conf.offset!.pageKey ?? Pagy.DEFAULT.pageKey);
 
     const offset: Options = { ...Pagy.OPTIONS, ...conf.offset };
     ivar(this, "_offsetKeys", [
       offset.jsonapi != null && offset.jsonapi !== false ? Pagy.JSONAPI_KEY : offset.rootKey,
-      offset.pageKey || Pagy.DEFAULT.pageKey,
+      offset.pageKey ?? Pagy.DEFAULT.pageKey,
     ]);
 
     for (const unit of this._units) conf[unit]!.pageKey = `${unit}_${this._pageKey}`;
@@ -134,7 +136,7 @@ export class Calendar {
         for (const key of paramsToDelete) delete up[key];
         return this.deleteOffsetPage(up);
       };
-      unitConf.period = unitObject?.activePeriod() || this._period;
+      unitConf.period = unitObject?.activePeriod() ?? this._period;
       unitConf.page = conf.request!.resolvePage(unitConf.pageKey);
 
       if (block != null) unitConf.counts = await block(unit, unitConf.period as Period);
@@ -169,14 +171,9 @@ export class Calendar {
       );
     }
 
-    const unitClasses = {
-      year: Calendar.Year,
-      quarter: Calendar.Quarter,
-      month: Calendar.Month,
-      week: Calendar.Week,
-      day: Calendar.Day,
-    };
-    return new unitClasses[unit as UnitName]({ ...options, request: this._conf.request });
+    const unitClass = constGet(Calendar, capitalize(unit, [])) as new (options: Options) => Unit;
+
+    return new unitClass({ ...options, request: this._conf.request });
   }
 }
 

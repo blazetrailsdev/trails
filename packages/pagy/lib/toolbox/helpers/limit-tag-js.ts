@@ -26,7 +26,7 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     TopLevel.Pagy!.PAGE_TOKEN,
     TopLevel.Pagy!.LIMIT_TOKEN,
   )}><label>${TopLevel.Pagy!.I18n.translate("pagy.limit_tag_js", {
-    item_name: itemName || TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._limit }),
+    item_name: itemName ?? TopLevel.Pagy!.I18n.translate("pagy.item_name", { count: this._limit }),
     limit_input: limitInput,
     count: this._limit,
   })}</label></span>`;

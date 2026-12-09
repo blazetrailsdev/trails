@@ -10,7 +10,7 @@ export const DEFAULT_HEADERS_MAP: Readonly<Record<string, string | null>> = Obje
 });
 
 export function headersHash(this: Pagy, options: Options = {}): Record<string, string> {
-  const { headersMap = this._options.headersMap || DEFAULT_HEADERS_MAP, ...rest } = options;
+  const { headersMap = this._options.headersMap ?? DEFAULT_HEADERS_MAP, ...rest } = options;
   const links = Object.entries(this.urlsHash({ ...rest, absolute: true }))
     .map(([key, url]) => `<${url}>; rel="${key === "previous" ? "prev" : key}"`)
     .join(", ");

@@ -26,7 +26,7 @@ export const TrailsActiveSearchPaginator = {
         unknown,
         Parameters<typeof Searcher.chain>[1],
       ];
-      const method = (options.searchMethod || TrailsActiveSearch.DEFAULT.searchMethod) as string;
+      const method = (options.searchMethod ?? TrailsActiveSearch.DEFAULT.searchMethod) as string;
       const query = Searcher.chain(
         rbFSend(
           model,

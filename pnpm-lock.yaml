@@ -2068,6 +2068,9 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      jsdom:
+        specifier: 29.0.1
+        version: 29.0.1
 
   packages/parity:
     dependencies:

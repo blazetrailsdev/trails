@@ -14,8 +14,8 @@ export interface Results {
 
 export const SearchkickPaginator = {
   async paginate(search: unknown, options: Options): Promise<unknown> {
-    options.searchMethod ||= Searchkick.DEFAULT.searchMethod;
-    options.maxResultWindow ||= Searchkick.DEFAULT.maxResultWindow;
+    options.searchMethod ??= Searchkick.DEFAULT.searchMethod;
+    options.maxResultWindow ??= Searchkick.DEFAULT.maxResultWindow;
 
     if (search instanceof Arguments) {
       return await Searcher.wrap(search, options, async () => {
@@ -31,7 +31,7 @@ export const SearchkickPaginator = {
         const results = (await rbFSend(
           model,
           options.searchMethod,
-          ...(args || ["*"]),
+          ...(args ?? ["*"]),
           searchOptions,
           ...(block != null ? [block] : []),
         )) as Results;

@@ -28,7 +28,7 @@ export const ActiveRecord = {
   extractKeyset(this: ActiveRecordHost): Record<string, string> {
     const keyset: Record<string, string> = {};
     for (const node of this._set.orderValues) {
-      keyset[node.value.name] ||= node.direction;
+      keyset[node.value.name] ??= node.direction;
     }
     return keyset;
   },

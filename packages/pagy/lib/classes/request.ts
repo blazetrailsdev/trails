@@ -8,8 +8,8 @@ import type { Options, Params } from "../pagy.js";
 interface RackRequest {
   baseUrl: string;
   path: string;
-  GET: Params;
-  POST: Params;
+  GET: Params | (() => Params);
+  POST: Params | (() => Params);
   cookies: Record<string, string> | Map<string, string>;
 }
 
@@ -74,35 +74,37 @@ export class Request {
   resolvePage(options?: { forceInteger?: boolean }): unknown;
   resolvePage(pageKey?: string, options?: { forceInteger?: boolean }): unknown;
   resolvePage(
-    pageKey: string | { forceInteger?: boolean } = this._options.pageKey || Pagy.DEFAULT.pageKey!,
+    pageKey: string | { forceInteger?: boolean } = this._options.pageKey ?? Pagy.DEFAULT.pageKey!,
     { forceInteger = true }: { forceInteger?: boolean } = {},
   ): unknown {
     if (typeof pageKey !== "string") {
       ({ forceInteger = true } = pageKey);
-      pageKey = this._options.pageKey || Pagy.DEFAULT.pageKey!;
+      pageKey = this._options.pageKey ?? Pagy.DEFAULT.pageKey!;
     }
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
-    const page = (root != null ? root[pageKey] : null) || this._params[pageKey];
+    const page = (root != null ? root[pageKey] : null) ?? this._params[pageKey];
     if (forceInteger) return Math.max(Number(toI(typeof page === "string" ? page : toS(page))), 1);
 
     return typeof page === "string" && page !== "" ? page : null;
   }
 
   resolveLimit(): number {
-    const default_ = (this._options.limit || Pagy.DEFAULT.limit) as number;
+    const default_ = (this._options.limit ?? Pagy.DEFAULT.limit) as number;
     const clientLimit = this._options.clientLimit;
     if (clientLimit == null || (clientLimit as unknown) === false) return default_;
 
-    const limitKey = this._options.limitKey || Pagy.DEFAULT.limitKey!;
+    const limitKey = this._options.limitKey ?? Pagy.DEFAULT.limitKey!;
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
-    const value = (root != null ? root[limitKey] : null) || this._params[limitKey];
+    const value = (root != null ? root[limitKey] : null) ?? this._params[limitKey];
     const limit = Number(toI(typeof value === "string" ? value : toS(value)));
     return limit > 0 ? Math.min(limit, clientLimit) : default_;
   }
 
   /** @internal */
   private getParams(request: RackRequest): Params {
-    return Object.freeze({ ...request.GET, ...request.POST });
+    const get = typeof request.GET === "function" ? request.GET() : request.GET;
+    const post = typeof request.POST === "function" ? request.POST() : request.POST;
+    return Object.freeze({ ...get, ...post });
   }
 
   static {

@@ -22,14 +22,14 @@ function isHash(value: unknown): value is Hash {
 
 export const ElasticsearchTrailsPaginator = {
   async paginate(search: unknown, options: Options): Promise<unknown> {
-    options.searchMethod ||= ElasticsearchTrails.DEFAULT.searchMethod;
-    options.maxResultWindow ||= ElasticsearchTrails.DEFAULT.maxResultWindow;
+    options.searchMethod ??= ElasticsearchTrails.DEFAULT.searchMethod;
+    options.maxResultWindow ??= ElasticsearchTrails.DEFAULT.maxResultWindow;
 
     if (search instanceof Arguments) {
       return await Searcher.wrap(search, options, async () => {
         const [model, args, searchOptions] = search.toAry() as [unknown, unknown[], Hash];
         searchOptions.size = options.limit;
-        searchOptions.from = (options.limit as number) * (((options.page as number) || 1) - 1);
+        searchOptions.from = (options.limit as number) * (((options.page as number) ?? 1) - 1);
 
         const responseObject = await rbFSend(model, options.searchMethod, ...args, searchOptions);
         options.count = ElasticsearchTrailsPaginator.totalCountFrom(
@@ -44,7 +44,7 @@ export const ElasticsearchTrailsPaginator = {
         search as ResponseObject,
       );
       options.limit = size;
-      options.page = Math.floor((from || 0) / options.limit) + 1;
+      options.page = Math.floor((from ?? 0) / options.limit) + 1;
       options.count = ElasticsearchTrailsPaginator.totalCountFrom(
         search as ResponseObject,
         options,
@@ -60,7 +60,7 @@ export const ElasticsearchTrailsPaginator = {
       definition = (definition as { toHash(): unknown }).toHash();
     }
     const container =
-      (isHash(definition) && ((definition.body as Hash | undefined) || definition)) ||
+      (isHash(definition) && ((definition.body as Hash | undefined) ?? definition)) ||
       responseObject.search.options;
     const from = toI(container.from) as number;
     let size = toI(container.size) as number;

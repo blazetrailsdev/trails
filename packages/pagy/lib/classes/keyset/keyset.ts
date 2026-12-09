@@ -1,3 +1,4 @@
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { toA } from "@blazetrails/ruby-compat/array";
@@ -125,7 +126,7 @@ export class Keyset extends Pagy {
     this.assignOptions(options);
     this.assignAndCheck({ limit: 1 });
     this._set = set as KeysetSet;
-    this._keyset = (this._options.keyset as KeysetMap) || this.extractKeyset();
+    this._keyset = (this._options.keyset as KeysetMap) ?? this.extractKeyset();
     if (Object.keys(this._keyset).length === 0) {
       throw new InternalError("the set must be ordered");
     }
@@ -139,7 +140,7 @@ export class Keyset extends Pagy {
     void this.records;
     if (!this._more) return null;
 
-    return (this._next ||= B64.urlsafeEncode(JSON.stringify(this.extractCutoff())));
+    return (this._next ??= B64.urlsafeEncode(ActiveSupportJSON.encode(this.extractCutoff())));
   }
 
   /** @internal */

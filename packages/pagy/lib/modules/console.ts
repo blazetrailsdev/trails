@@ -43,7 +43,7 @@ export const Console = {
 
   get request(): { baseUrl: string; path: string; params: Params } {
     const self = this as ConsoleHost;
-    return (self._request ||= {
+    return (self._request ??= {
       baseUrl: "http://www.example.com",
       path: "/path",
       params: { example: "123" },

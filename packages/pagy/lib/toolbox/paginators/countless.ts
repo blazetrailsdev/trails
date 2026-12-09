@@ -8,7 +8,7 @@ import { Pagy } from "../../pagy.js";
 
 export const CountlessPaginator = {
   async paginate(collection: unknown, options: Options): Promise<[Countless, unknown]> {
-    options.page ||= (options.request as Request).resolvePage({ forceInteger: false });
+    options.page ??= (options.request as Request).resolvePage({ forceInteger: false });
 
     if (typeof options.page === "string") {
       const [page, last] = stringSplit(options.page).map((s) => Number(toI(s)));
@@ -19,7 +19,8 @@ export const CountlessPaginator = {
     options.limit = (options.request as Request).resolveLimit();
 
     const pagy = new Countless(options);
-    return [pagy, await pagy.records(collection)];
+    const records = pagy.records(collection);
+    return [pagy, records instanceof Promise ? await records : records];
   },
 };
 

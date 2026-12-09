@@ -1,3 +1,5 @@
+import { onLoad } from "@blazetrails/activesupport";
+import { include } from "@blazetrails/ruby-compat/include";
 import { Request } from "../../classes/request.js";
 import { Pagy } from "../../pagy.js";
 import type { Options } from "../../pagy.js";
@@ -55,7 +57,7 @@ export const Method = {
         : [collection, (options = { ...Pagy.OPTIONS, ...options })];
 
     if (options.jsonapi != null && options.jsonapi !== false) options.rootKey = Pagy.JSONAPI_KEY;
-    options.request ||= this.request;
+    options.request ??= this.request;
     options.request = new Request(options);
 
     return await (paginators[paginator].paginate as Paginate)(...args);
@@ -63,3 +65,7 @@ export const Method = {
 };
 
 Pagy.Method = Method;
+
+onLoad("action_controller", function (this: object) {
+  include(this, Method);
+});

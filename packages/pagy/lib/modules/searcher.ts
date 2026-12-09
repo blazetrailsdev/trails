@@ -20,7 +20,7 @@ export const Searcher = {
   },
 
   resolve(options: Options): void {
-    options.page ||= (options.request as Request).resolvePage();
+    options.page ??= (options.request as Request).resolvePage();
     options.limit = (options.request as Request).resolveLimit();
   },
 

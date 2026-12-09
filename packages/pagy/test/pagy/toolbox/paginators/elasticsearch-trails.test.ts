@@ -55,7 +55,7 @@ describe("Pagy::ElasticsearchRailsPaginator", () => {
 
       it("handles Hash queries (Active Mode)", async () => {
         const query = { query: { match: "a" } };
-        const args = pagySearch(MockElasticsearchTrails.Model, query);
+        const args = pagySearch(MockElasticsearchTrails.Model, query, {});
 
         const [pagy, response] = (await app().pagy("elasticsearchTrails", args, {
           page: 1,

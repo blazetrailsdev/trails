@@ -32,7 +32,7 @@ export function dataHash(this: Pagy, options: Options = {}): Record<string, unkn
   let dataKeys =
     optionDataKeys !== undefined
       ? optionDataKeys
-      : (this._options.dataKeys as string[]) || DEFAULT_DATA_KEYS;
+      : ((this._options.dataKeys as string[]) ?? DEFAULT_DATA_KEYS);
   const template = this.composePageUrl(TopLevel.Pagy!.PAGE_TOKEN, rest);
   const toUrl = (page: unknown): string | null =>
     page != null && page !== false

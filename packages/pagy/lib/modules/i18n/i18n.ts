@@ -40,11 +40,11 @@ export const I18n: I18n = {
   LOCALE_PATTERN: /^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$/,
 
   pathnames(): Pathname[] {
-    return (pathnames ||= [Pagy.ROOT.join("locales")]);
+    return (pathnames ??= [Pagy.ROOT.join("locales")]);
   },
 
   locales(): Record<string, Locale> {
-    return (locales ||= {});
+    return (locales ??= {});
   },
 
   setLocale(value: unknown): void {
@@ -52,11 +52,11 @@ export const I18n: I18n = {
   },
 
   locale(): string {
-    return (Thread.current().get("pagy_locale") as string | null) || "en";
+    return (Thread.current().get("pagy_locale") as string | null) ?? "en";
   },
 
   translate(key, options = {}) {
-    const [data, p11n] = I18n.locales()[I18n.locale()] || I18n.load();
+    const [data, p11n] = I18n.locales()[I18n.locale()] ?? I18n.load();
     if (data[key] == null && options.count != null && options.count !== false) {
       key += `.${p11n.pluralFor(options.count as number)}`;
     }
@@ -87,7 +87,7 @@ export const I18n: I18n = {
       warn(
         `Pagy::I18n: missing dictionary file for ${rbInspect(locale)} locale; using "en" instead`,
       );
-      return (I18n.locales()[locale] = I18n.locales()["en"] || I18n.load({ locale: "en" }));
+      return (I18n.locales()[locale] = I18n.locales()["en"] ?? I18n.load({ locale: "en" }));
     }
 
     const dictionary = hashAref(YAML.loadFile(toS(path)) as object, locale) as object;

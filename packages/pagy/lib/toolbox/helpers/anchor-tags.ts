@@ -33,5 +33,5 @@ export function anchorTagFor(
     return `<a role="link" aria-disabled="true" aria-label="${ariaLabel as string}">${text as string}</a>`;
   }
 
-  return (a || this.aLambda(rest))(page, text as string, { ariaLabel: ariaLabel as string });
+  return (a ?? this.aLambda(rest))(page, text as string, { ariaLabel: ariaLabel as string });
 }

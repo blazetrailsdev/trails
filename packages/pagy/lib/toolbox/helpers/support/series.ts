@@ -8,7 +8,7 @@ export type SeriesItem = number | string;
 /** @internal */
 export function series(this: Pagy, options: Options = {}): SeriesItem[] {
   const {
-    slots = (this._options.slots as number) || SERIES_SLOTS,
+    slots = (this._options.slots as number) ?? SERIES_SLOTS,
     compact = this._options.compact,
   } = options as { slots?: number; compact?: unknown };
   if (!(Number.isInteger(slots) && slots >= 0)) {
