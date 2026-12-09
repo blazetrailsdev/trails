@@ -37,4 +37,12 @@ describe("the Node HTTP adapter", () => {
     expect(reply).toBe("taken");
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
+
+  it("creates a server with no request listener", async () => {
+    const http = await getHttpAsync();
+    const server = http.createServer();
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    expect(server.address()).not.toBeNull();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
 });

@@ -431,7 +431,7 @@ export class Configuration {
   /** @internal */
   private async loadConfigFromFile(file: Pathname): Promise<Options> {
     if (await File.isExistAsync(String(file))) {
-      return ConfigurationFile.parse(String(file), { merge: true }) as Options;
+      return ConfigurationFile.parse(String(file)) as Options;
     } else {
       return {};
     }

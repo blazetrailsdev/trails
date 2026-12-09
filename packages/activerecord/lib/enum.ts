@@ -109,7 +109,6 @@ export class EnumType extends ValueType<string> {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function enumMethodNamesFor(valueMethodName: string): {
   predicateName: string;
   bangName: string;

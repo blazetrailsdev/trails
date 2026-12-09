@@ -112,11 +112,11 @@ describe("ConfigurationFile loader options", () => {
     });
   });
 
-  it("without the option the merge key is an ordinary key", () => {
+  it("resolves the merge key with no option, as Psych does", () => {
     const path = writeYaml(merged);
 
     expect((ConfigurationFile.parse(path) as Record<string, unknown>).development).toEqual({
-      "<<": { adapter: "sqlite3" },
+      adapter: "sqlite3",
       database: "dev",
     });
   });

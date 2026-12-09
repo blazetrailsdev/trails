@@ -506,6 +506,16 @@ export class File extends IO {
   }
 
   /**
+   * {@link File.stat} over the backend's async `stat`, as `rb_file_s_stat`
+   * (`vendor/ruby/v3.3.11/file.c:1329`) raises `Errno::ENOENT` for a missing path.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File.stat`.
+   */
+  static async statAsync(fileName: string): Promise<FsStatResult> {
+    return getFs().stat!(fileName);
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/file.c:2028` `rb_file_zero_p`, which answers `false`
    * rather than raising when the stat fails.
    *

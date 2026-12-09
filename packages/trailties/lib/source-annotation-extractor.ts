@@ -11,7 +11,6 @@ import type { API } from "typescript/sync";
 
 const TOKENIZER_FEATURES = ["typescript/ast", "typescript/ast/scanner", "typescript/sync"] as const;
 
-/** @noRailsEquivalent PERMANENT */
 async function requireTokenizer() {
   try {
     for (const feature of TOKENIZER_FEATURES)

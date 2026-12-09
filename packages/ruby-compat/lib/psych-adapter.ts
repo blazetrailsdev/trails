@@ -119,6 +119,8 @@ export function yaml(): PsychAdapter {
  * `vendor/ruby/v3.3.11/ext/psych/psych_parser.c:271`), so a source held as its
  * bytes is decoded here. Malformed bytes or a malformed document raise
  * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
+ * A `<<` key merges its mapping, as Psych's `revive_hash` does on every load
+ * (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:344-360`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -132,7 +134,14 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
     }
   }
   try {
-    return resolve().parse(src, ...options);
+    const [first, ...rest] = options;
+    const merged =
+      first === undefined
+        ? [{ merge: true }]
+        : typeof first === "object" && first !== null
+          ? [{ merge: true, ...first }, ...rest]
+          : options;
+    return resolve().parse(src, ...merged);
   } catch (error) {
     const e = error as {
       message?: string;
