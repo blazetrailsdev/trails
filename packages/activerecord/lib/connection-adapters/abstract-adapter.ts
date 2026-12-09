@@ -2090,10 +2090,6 @@ export class AbstractAdapter implements Quoting {
     return this._rawConnection;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
-   */
   lookupCastType(sqlType: string | null): ValueType {
     return abstractLookupCastType.call(this as unknown as { typeMap: TypeMap }, sqlType);
   }
