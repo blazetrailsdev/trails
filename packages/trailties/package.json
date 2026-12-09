@@ -176,7 +176,7 @@
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/warden": "workspace:*",
-    "@types/node": "25.3.5"
+    "@types/node": "26.6.11"
   },
   "peerDependencies": {
     "@blazetrails/actioncable": "workspace:*",

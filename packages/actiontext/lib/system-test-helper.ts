@@ -5,7 +5,7 @@ import { toS } from "@blazetrails/ruby-compat/object";
 type SystemTestHost = {
   page(): Promise<{
     locator(selector: string): {
-      evaluate<A>(fn: (element: unknown, arg: A) => void, arg: A): Promise<void>;
+      evaluate(fn: (element: unknown, arg: string) => void, arg: string): Promise<void>;
     };
   }>;
 };
