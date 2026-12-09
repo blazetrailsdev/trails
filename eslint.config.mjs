@@ -652,6 +652,7 @@ export default defineConfig(
       "packages/msgpack/lib/**/*.ts",
       "packages/rack-cors/lib/**/*.ts",
       "packages/rack-protection/lib/**/*.ts",
+      "packages/rack-attack/lib/**/*.ts",
       "packages/rack-proxy/lib/**/*.ts",
       "packages/rack-session/lib/**/*.ts",
       "packages/rack-test/lib/**/*.ts",

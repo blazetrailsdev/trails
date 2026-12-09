@@ -1376,6 +1376,17 @@
       "urlmap.ts::URLMap": "Rack::URLMap"
     }
   },
+  "rack-attack": {
+    "rows": 22,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "attack.ts::Error": "Rack::Attack::Error",
+      "attack.ts::IncompatibleStoreError": "Rack::Attack::IncompatibleStoreError",
+      "attack.ts::MisconfiguredStoreError": "Rack::Attack::MisconfiguredStoreError",
+      "attack.ts::MissingStoreError": "Rack::Attack::MissingStoreError"
+    }
+  },
   "rack-cache": {
     "rows": 20,
     "excluded": [],
