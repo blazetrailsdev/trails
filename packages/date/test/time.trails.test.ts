@@ -1080,3 +1080,39 @@ describe("Time#getutc (time_dup)", () => {
     expect(rbObjInstanceVariables(utc)).toEqual([]);
   });
 });
+
+describe("a Time or DateTime subclass", () => {
+  class TimeWithOffset extends Time {}
+  class DateTimeWithOffset extends DateTime {}
+
+  it("Time.at and getlocal answer the receiving subclass", () => {
+    const t = TimeWithOffset.at(0);
+    expect(t).toBeInstanceOf(TimeWithOffset);
+    expect(t.getlocal(3600)).toBeInstanceOf(TimeWithOffset);
+  });
+
+  it("localtime converts in place and getlocal leaves the receiver", () => {
+    const t = Time.at(0).utc();
+    const local = t.getlocal(3600);
+    expect(t.isUtc()).toBe(true);
+    expect(local.utcOffset).toBe(3600);
+    expect(t.localtime(7200)).toBe(t);
+    expect(t.utcOffset).toBe(7200);
+    expect(t.gmtime()).toBe(t);
+    expect(t.isUtc()).toBe(true);
+  });
+
+  it("round and to_a follow time.c", () => {
+    const t = Time.at(new Rational(3, 2)).utc();
+    expect(t.round().toI()).toBe(2);
+    expect(Time.at(new Rational(5, 4)).round(1).toR()).toEqual(new Rational(13, 10));
+    expect(Time.at(0).utc().toA()).toEqual([0, 0, 0, 1, 1, 1970, 4, 1, false, "UTC"]);
+  });
+
+  it("DateTime.jd and new_offset keep the subclass", () => {
+    const d = DateTimeWithOffset.jd(2440588);
+    expect(d).toBeInstanceOf(DateTimeWithOffset);
+    expect(d.newOffset(new Rational(1, 24))).toBeInstanceOf(DateTimeWithOffset);
+    expect(Time.at(0).toDatetime()).toBeInstanceOf(DateTime);
+  });
+});
