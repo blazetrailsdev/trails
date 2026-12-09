@@ -48,6 +48,8 @@ export class SearchesController extends ApplicationController {
 
   /** @missingRailsName query — PERMANENT */
   private _query(): string | null {
-    return (this.params.get("q") as string | null)?.replace(/[^\p{L}\p{M}\p{N}_]/gu, " ") ?? null;
+    return (
+      (this.params.get("q") as string | null)?.replace(/[^\p{L}\p{M}\p{Nd}\p{Pc}]/gu, " ") ?? null
+    );
   }
 }

@@ -1,12 +1,14 @@
 import { include, minutes, weeks } from "@blazetrails/activesupport";
 import { Blob, Streaming } from "@blazetrails/activestorage";
 import { Trails } from "@blazetrails/trailties";
+import { AssetUrlHelper } from "@blazetrails/actionview/helpers/asset-url-helper";
 import { ApplicationController } from "../application-controller.ts";
 import { Current } from "../../models/current.ts";
 
 export class LogosController extends ApplicationController {
   static {
     include(this, Streaming);
+    include(this, AssetUrlHelper);
 
     this.allowUnauthenticatedAccess({ only: "show" });
     this.beforeAction(":ensureCanAdminister", { only: "destroy" });
