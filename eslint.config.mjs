@@ -1346,7 +1346,9 @@ export default defineConfig(
     files: ["**/*.ts"],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: {
+          allowDefaultProject: ["packages/website/docs/.vitepress/config.ts"],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
