@@ -235,6 +235,24 @@ describe("inlinedFromFindings", () => {
     expect(messages([LAST, NEW, FIRST, CORE, API], { enrolled: ["activerecord"] })).toEqual([]);
   });
 
+  it("keeps a class's own definition when another gem reopens it", () => {
+    const reopened = {
+      packages: {
+        ...ruby.packages,
+        reopener: { classes: { "ActiveRecord::Base": entity("base_reopen.rb") }, modules: {} },
+      },
+    } as unknown as ApiManifest;
+    const ctor = {
+      ...def("constructor", "", 1, 1),
+      file: "base.ts",
+      inlinedFrom: [LAST, NEW, FIRST, CORE, API],
+    };
+    const ts = {
+      packages: { activerecord: { classes: { Base: entity("base.ts", [ctor]) }, modules: {} } },
+    } as unknown as ApiManifest;
+    expect(inlinedFromFindings(reopened, ts, ["activerecord"])).toEqual([]);
+  });
+
   it("flags a tag naming a module with no initialize", () => {
     expect(messages([tag("ActiveModel::Naming#initialize", `${AM}/naming.rb:1-2`)])).toEqual([
       "ActiveModel::Naming#initialize names no Ruby body: the manifest has no such `def`",

@@ -12,6 +12,10 @@
       "ref": "v3.3.0",
       "sha": "789896b306e36a5fe166388413b16e9323260601"
     },
+    "campfire": {
+      "ref": "v1.5.13",
+      "sha": "32d5256ffd555cdeb5d29f3b56d8c7eefa7176d7"
+    },
     "chronic": {
       "ref": "v0.10.2",
       "sha": "7d3d82d38c991955526d0a45bede462f3f598319"
@@ -144,6 +148,10 @@
       "ref": "v1.6.2",
       "sha": "c75ed8da19c356b52d83da2627295760780d3d36"
     },
+    "platform_agent": {
+      "ref": "v1.0.1",
+      "sha": "fc4b05267986bb49ae05b109a7a2a82c74fade73"
+    },
     "raabro": {
       "ref": "v1.4.0",
       "sha": "aaf1aa27e7bfb86a63339f4ebf3938ff2e0c0258"
@@ -243,6 +251,10 @@
     "stimulus-rails": {
       "ref": "v1.3.4",
       "sha": "8e34f2e4dd7716224317b635db1e5d9ed58324b1"
+    },
+    "surfguard": {
+      "ref": "59e278c01a537755f22791429051891949231ead",
+      "sha": "59e278c01a537755f22791429051891949231ead"
     },
     "thor": {
       "ref": "v1.4.0",

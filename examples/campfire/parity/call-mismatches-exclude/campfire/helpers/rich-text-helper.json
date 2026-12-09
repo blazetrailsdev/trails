@@ -1,0 +1,13 @@
+[
+  {
+    "package": "campfire",
+    "tsFile": "helpers/rich-text-helper.ts",
+    "rubyName": "editable_body",
+    "call": "new",
+    "kind": "args",
+    "rubyArgs": [
+      "kwargs{body=ref:toHtml}"
+    ],
+    "reason": "RichText's body writer is async (has_rich_text's setBody loads the serialized attachments), so a constructor kwarg cannot assign it; editable_body builds the record and awaits setBody with the same HTML."
+  }
+]
