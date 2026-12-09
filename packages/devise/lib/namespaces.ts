@@ -62,9 +62,3 @@ Devise.Strategies = constSet(
   extend({ name: "Devise::Strategies", loadPath: {} }, Autoload),
 );
 Devise.Test = constSet(Devise, "Test", extend({ name: "Devise::Test", loadPath: {} }, Autoload));
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    Devise?: typeof Devise;
-  }
-}

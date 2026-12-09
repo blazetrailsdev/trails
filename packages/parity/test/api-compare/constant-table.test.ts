@@ -33,6 +33,16 @@ describe("derivedConstantPath", () => {
     ).toBe("ActiveRecord::ConnectionAdapters::Quoting");
   });
 
+  it("reads an engine's app/ directories as top-level roots", async () => {
+    expect(
+      await derivedConstantPath(
+        "actionmailbox",
+        "app/controllers/action-mailbox/base-controller.ts",
+        "BaseController",
+      ),
+    ).toBe("ActionMailbox::BaseController");
+  });
+
   it("nests a second class in its file, or sets it beside the file's own", async () => {
     expect(await derivedConstantPath("actioncable", "server/base.ts", "Config")).toBe(
       "ActionCable::Server::Base::Config",

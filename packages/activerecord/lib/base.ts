@@ -7,9 +7,9 @@ import {
   hasKey,
   hashAref,
 } from "@blazetrails/ruby-compat/hash";
-import { shadowsIncluded } from "@blazetrails/ruby-compat/include";
+import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
-import { rbDeclareIvar, rbModName, toS } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
 import type { Identification } from "@blazetrails/globalid";
@@ -1271,6 +1271,8 @@ export class Base extends Model {
 
   /**
    * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78
+   * @inlinedFrom Devise::Models::Confirmable#initialize devise/v5.0.4/lib/devise/models/confirmable.rb:61-68
+   * @inlinedFrom Devise::Models::DatabaseAuthenticatable#initialize devise/v5.0.4/lib/devise/models/database_authenticatable.rb:42-46
    * @inlinedFrom ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482
    * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84
    * @inventedArm if — PERMANENT
@@ -1311,6 +1313,38 @@ export class Base extends Model {
       }
     }
     super(null);
+
+    const { Devise } = TopLevel;
+    if (
+      !allocating &&
+      Devise !== undefined &&
+      isModuleIncluded(new.target, Devise.Models.Confirmable as never)
+    ) {
+      const confirmable = this as this & {
+        _bypassConfirmationPostpone: boolean;
+        _skipReconfirmationInCallback: boolean;
+        _reconfirmationRequired: boolean;
+        _skipConfirmationNotification: boolean;
+        _rawConfirmationToken: string | null;
+      };
+      confirmable._bypassConfirmationPostpone = false;
+      confirmable._skipReconfirmationInCallback = false;
+      confirmable._reconfirmationRequired = false;
+      confirmable._skipConfirmationNotification = false;
+      confirmable._rawConfirmationToken = null;
+    }
+    if (
+      !allocating &&
+      Devise !== undefined &&
+      isModuleIncluded(new.target, Devise.Models.DatabaseAuthenticatable as never)
+    ) {
+      const databaseAuthenticatable = this as this & {
+        _skipEmailChangedNotification: boolean;
+        _skipPasswordChangeNotification: boolean;
+      };
+      databaseAuthenticatable._skipEmailChangedNotification = false;
+      databaseAuthenticatable._skipPasswordChangeNotification = false;
+    }
 
     if (!allocating) {
       this._newRecord = true;
@@ -2541,3 +2575,9 @@ Table.engine = {
     return Base.connectionPool().withConnectionSync(block);
   },
 };
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Devise?: { Models: { Confirmable?: object; DatabaseAuthenticatable?: object } };
+  }
+}
