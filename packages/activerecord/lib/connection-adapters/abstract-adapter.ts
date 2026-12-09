@@ -23,6 +23,7 @@ import {
   NotImplementedError,
 } from "../errors.js";
 import {
+  ActiveSupport,
   IsolatedExecutionState,
   kernelArray,
   presence,
@@ -31,6 +32,7 @@ import {
   NullLock,
   ThreadLoadInterlockAwareMonitor,
 } from "@blazetrails/activesupport";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Process } from "@blazetrails/ruby-compat/process";
@@ -808,7 +810,7 @@ export class AbstractAdapter implements Quoting {
   private _schemaCache: BoundSchemaReflection | null = null;
   private _idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
   protected _lastActivity = 0;
-  protected _verified = false;
+  protected _verified: boolean | null = false;
   protected _unconfiguredConnection: unknown = null;
   /** @internal */
   protected _connectionParameters: unknown = null;
@@ -1082,12 +1084,18 @@ export class AbstractAdapter implements Quoting {
         );
       }
 
-      this._runCheckinCallbacks(() => {
+      const ran = this._runCheckinCallbacks(() => {
         if (updateIdle) this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
         this._owner = null;
         this.enableLazyTransactionsBang();
         this.unsetQueryCacheBang();
       });
+      if (ran instanceof Promise) {
+        ran.catch((reason: Error) => {
+          ActiveSupport.errorReporter.report(reason, { handled: true });
+        });
+        throw new RuntimeError("Async :checkin callback on a synchronous connection checkin");
+      }
     } else {
       throw new ActiveRecordError("Cannot expire connection, it is not currently leased.");
     }
@@ -1500,7 +1508,7 @@ export class AbstractAdapter implements Quoting {
   cleanBang(): this | Promise<this> {
     const ran = this._runCheckoutCallbacks(() => {
       this._rawConnectionDirty = false;
-      this._verified = false;
+      this._verified = null;
     });
     if (ran instanceof Promise) return ran.then(() => this);
     return this;
@@ -2114,7 +2122,6 @@ include(AbstractAdapter, DatabaseStatements);
 include(AbstractAdapter, SchemaStatements);
 include(AbstractAdapter, QuotingMixin);
 include(AbstractAdapter, QueryCacheMixin);
-AbstractAdapter.setCallback("checkin", "after", ":enableLazyTransactionsBang");
 include(AbstractAdapter, SavepointsMixin);
 include(AbstractAdapter, {
   maxIdentifierLength,

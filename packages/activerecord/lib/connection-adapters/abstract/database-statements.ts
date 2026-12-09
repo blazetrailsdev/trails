@@ -658,10 +658,6 @@ export async function internalExecQuery(
   return this.castResult(await this.internalExecute(sql, name, binds, options));
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
- */
 export function defaultInsertValue(_column: unknown): Nodes.SqlLiteral {
   return DEFAULT_INSERT_VALUE;
 }

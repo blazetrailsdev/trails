@@ -165,7 +165,6 @@ export function quoteColumnName(this: object, columnName: unknown): string {
 }
 
 export interface QuotingHost {
-  /** @internal */
   lookupCastType(sqlType: string | null): ValueType;
 }
 
