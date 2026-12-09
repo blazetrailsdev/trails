@@ -357,7 +357,7 @@ export class Persisted {
   protected sidLength = 32;
 
   /**
-   * @inlinedFrom ActionDispatch::Session::Compatibility#initialize rails/v8.0.5.2/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb:25-31
+   * @inlinedFrom ActionDispatch::Session::Compatibility#initialize rails/v8.1.4.1/actionpack/lib/action_dispatch/middleware/session/abstract_store.rb:25-31
    * @inventedArm if — PERMANENT
    */
   constructor(app?: RackApp, options: Record<string, unknown> = {}) {

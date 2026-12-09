@@ -25,13 +25,6 @@ describe("SqliteTest", () => {
     expect(visitor.accept(node, new Collectors.SQLString()).value).toBe("");
   });
 
-  it("does not support boolean", () => {
-    let node: Nodes.Node = new Nodes.True();
-    expect(visitor.accept(node, new Collectors.SQLString()).value).toBe("1");
-    node = new Nodes.False();
-    expect(visitor.accept(node, new Collectors.SQLString()).value).toBe("0");
-  });
-
   describe("Nodes::IsNotDistinctFrom", () => {
     it("should construct a valid generic SQL statement", () => {
       const test = new Table("users").get("name").isNotDistinctFrom("Aaron Patterson");

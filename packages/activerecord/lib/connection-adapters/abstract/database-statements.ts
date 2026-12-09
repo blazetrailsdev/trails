@@ -459,16 +459,6 @@ export function dirtyCurrentTransaction(this: DatabaseStatementsHost): void {
   this.transactionManager!.dirtyCurrentTransaction();
 }
 
-export function markTransactionWrittenIfWrite(
-  this: DatabaseStatementsHost,
-  sql: string | null,
-): void {
-  const transaction = this.currentTransaction();
-  if (transaction.open) {
-    (transaction as Transaction).written ||= this.isWriteQuery(sql);
-  }
-}
-
 export function isTransactionOpen(this: DatabaseStatementsHost): boolean {
   return this.currentTransaction().open;
 }
@@ -614,17 +604,6 @@ export function emptyInsertStatementValue(_primaryKey?: string | null): string {
   return "DEFAULT VALUES";
 }
 
-export function sanitizeLimit(limit: unknown): number | bigint | Nodes.SqlLiteral {
-  if (
-    (typeof limit === "number" && Number.isInteger(limit)) ||
-    typeof limit === "bigint" ||
-    limit instanceof Nodes.SqlLiteral
-  ) {
-    return limit;
-  }
-  return kernelInteger(limit);
-}
-
 export function withYamlFallback(value: unknown): unknown {
   if (isPlainObject(value) || value instanceof Hash || Array.isArray(value)) {
     return YAML.dump(value);
@@ -679,6 +658,14 @@ export async function internalExecQuery(
   return this.castResult(await this.internalExecute(sql, name, binds, options));
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ */
+export function defaultInsertValue(_column: unknown): Nodes.SqlLiteral {
+  return DEFAULT_INSERT_VALUE;
+}
+
 /** @internal */
 /** @internal */
 export async function rawExecute(
@@ -718,6 +705,12 @@ export function performQuery(
   },
 ): never {
   // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:561
+  throw new NotImplementedError();
+}
+
+/** @internal */
+export function castResult(rawResult: any): never {
+  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:566
   throw new NotImplementedError();
 }
 
@@ -785,8 +778,8 @@ interface DatabaseStatementsDefaultsHost {
 }
 
 /** @internal */
-export function castResult(rawResult: any): never {
-  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:566
+export function affectedRows(rawResult: any): never {
+  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:570
   throw new NotImplementedError();
 }
 
@@ -1029,12 +1022,6 @@ export const DatabaseStatements = {
 };
 
 /** @internal */
-export function affectedRows(rawResult: any): never {
-  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:570
-  throw new NotImplementedError();
-}
-
-/** @internal */
 export function preprocessQuery(this: DatabaseStatementsHost, sql: string | null): string | null {
   this.checkIfWriteQuery?.(sql);
   markTransactionWrittenIfWrite.call(this, sql);
@@ -1089,11 +1076,6 @@ export async function executeBatch(
   for (const statement of statements) {
     await this.rawExecute(statement, name, [], false, false, allowRetry, materializeTransactions);
   }
-}
-
-/** @internal */
-export function defaultInsertValue(_column: unknown): Nodes.SqlLiteral {
-  return DEFAULT_INSERT_VALUE;
 }
 
 /**
@@ -1167,8 +1149,6 @@ export async function buildFixtureStatements(
   return statements;
 }
 
-const DEFAULT_INSERT_VALUE = arelSql("DEFAULT");
-
 /** @internal */
 export function buildTruncateStatement(
   this: Pick<Quoting, "quoteTableName">,
@@ -1176,18 +1156,6 @@ export function buildTruncateStatement(
 ): string {
   return `TRUNCATE TABLE ${this.quoteTableName(tableName)}`;
 }
-
-/** @internal */
-type BuildFixtureHost = Omit<DatabaseStatementsHost, "schemaCache"> &
-  Pick<Quoting, "quote" | "quoteTableName" | "quoteColumnName" | "quoteString"> & {
-    schemaCache: { columnsHash(tableName: string): Promise<Record<string, unknown>> };
-    supportsVirtualColumns(): Promise<boolean>;
-    defaultInsertValue(column: unknown): unknown;
-    visitor: Visitors.ToSql;
-    lookupCastTypeFromColumn(column: unknown): { serialize(value: unknown): unknown };
-    typeMap?: unknown;
-    verifyBang?(): Promise<void>;
-  };
 
 /** @internal */
 export function buildTruncateStatements(
@@ -1201,10 +1169,24 @@ export function buildTruncateStatements(
   );
 }
 
+const DEFAULT_INSERT_VALUE = arelSql("DEFAULT");
+
 /** @internal */
 export function combineMultiStatements(totalSql: string[]): string {
   return totalSql.join(";\n");
 }
+
+/** @internal */
+type BuildFixtureHost = Omit<DatabaseStatementsHost, "schemaCache"> &
+  Pick<Quoting, "quote" | "quoteTableName" | "quoteColumnName" | "quoteString"> & {
+    schemaCache: { columnsHash(tableName: string): Promise<Record<string, unknown>> };
+    supportsVirtualColumns(): Promise<boolean>;
+    defaultInsertValue(column: unknown): unknown;
+    visitor: Visitors.ToSql;
+    lookupCastTypeFromColumn(column: unknown): { serialize(value: unknown): unknown };
+    typeMap?: unknown;
+    verifyBang?(): Promise<void>;
+  };
 
 /** @internal */
 export function select(
@@ -1286,12 +1268,6 @@ export function returningColumnValues(this: DatabaseStatementsHost, result: Resu
   return [this.lastInsertedId!(result)];
 }
 
-type FutureResultClass = new (
-  pool: FutureResultPool,
-  args: unknown[],
-  kwargs: Record<string, unknown>,
-) => FutureResult;
-
 /** @internal */
 function singleValueFromRows(rows: unknown[][]): unknown {
   const row = rows[0];
@@ -1306,6 +1282,12 @@ export function arelFromRelation(relation: unknown): unknown {
   return relation;
 }
 
+type FutureResultClass = new (
+  pool: FutureResultPool,
+  args: unknown[],
+  kwargs: Record<string, unknown>,
+) => FutureResult;
+
 /** @internal */
 export function extractTableRefFromInsertSql(
   this: DatabaseStatementsHost,
@@ -1314,4 +1296,25 @@ export function extractTableRefFromInsertSql(
   const match = sql.match(/into\s("[-A-Za-z0-9_."[\]\s]+"|[A-Za-z0-9_.[\]"]+)\s*/im);
   if (!match) return null;
   return match[1].replace(/"/g, "").trim();
+}
+
+export function markTransactionWrittenIfWrite(
+  this: DatabaseStatementsHost,
+  sql: string | null,
+): void {
+  const transaction = this.currentTransaction();
+  if (transaction.open) {
+    (transaction as Transaction).written ||= this.isWriteQuery(sql);
+  }
+}
+
+export function sanitizeLimit(limit: unknown): number | bigint | Nodes.SqlLiteral {
+  if (
+    (typeof limit === "number" && Number.isInteger(limit)) ||
+    typeof limit === "bigint" ||
+    limit instanceof Nodes.SqlLiteral
+  ) {
+    return limit;
+  }
+  return kernelInteger(limit);
 }

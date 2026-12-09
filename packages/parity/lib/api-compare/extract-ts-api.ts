@@ -1641,6 +1641,9 @@ export function extractFromProgram(
               file: relPath,
               ...(writer ? { writer: true } : {}),
               ...(attr.internal === true ? { internal: true } : {}),
+              ...(entity.noRailsEquivalent !== undefined
+                ? { noRailsEquivalent: entity.noRailsEquivalent, noRailsEquivalentInherited: true }
+                : {}),
             };
             if (at === -1) members.push(method);
             else members[at] = method;

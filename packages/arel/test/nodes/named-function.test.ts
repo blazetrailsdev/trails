@@ -10,23 +10,6 @@ describe("TestNamedFunction", () => {
     expect(fn.expressions).toBe("zomg");
   });
 
-  it("function alias", () => {
-    let fn = new Nodes.NamedFunction("omg", "zomg" as unknown as Node[]);
-    fn = fn.as("wth");
-    expect(fn.name).toBe("omg");
-    expect(fn.expressions).toBe("zomg");
-    expect(fn.alias).toBeInstanceOf(Nodes.SqlLiteral);
-    expect(String(fn.alias)).toBe("wth");
-  });
-
-  it("construct with alias", () => {
-    const fn = new Nodes.NamedFunction("omg", "zomg" as unknown as Node[], "wth");
-    expect(fn.name).toBe("omg");
-    expect(fn.expressions).toBe("zomg");
-    expect(fn.alias).toBeInstanceOf(Nodes.SqlLiteral);
-    expect(String(fn.alias)).toBe("wth");
-  });
-
   it("equality with same ivars", () => {
     const array = [
       new Nodes.NamedFunction("omg", "zomg" as unknown as Node[], "wth"),

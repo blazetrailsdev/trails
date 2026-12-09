@@ -102,23 +102,30 @@ export class TableMetadata {
     return this._klass;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   */
   get reflection(): any {
     return this._reflection;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   joinPrimaryKey(klass?: typeof Base): string | string[] | null {
     return this._reflection?.joinPrimaryKey(klass) ?? null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   get joinPrimaryType(): string | null {
     return this._reflection?.joinPrimaryType ?? null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   get joinForeignKey(): string | string[] | null {
     return this._reflection?.joinForeignKey ?? null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   get joinForeignType(): string | null {
     return this._reflection?.joinForeignType ?? null;
   }

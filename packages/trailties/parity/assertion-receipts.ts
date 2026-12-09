@@ -50,16 +50,6 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         "command/base_test.rb:94 asserts the snake_case name; RFC 0171 decision 6 makes a command name kebab-case on the command line",
     },
   ],
-  "trailties:generators/action_text_install_generator_test.rb › ActionText::Generators::InstallGeneratorTest › uncomments image_processing gem":
-    [
-      {
-        kind: "assert_equal",
-        value: 's:gem "image_processing"',
-        as: "assert_equal",
-        reason:
-          'action_text_install_generator_test.rb:85 asserts the uncommented Gemfile line; the dependency is `@blazetrails/image-processing` in package.json (trailties CLAUDE.md, "A Gemfile is a package.json")',
-      },
-    ],
   "trailties:generators/api_app_generator_test.rb › ApiAppGeneratorTest › api modified files": [
     {
       kind: "assert_match",

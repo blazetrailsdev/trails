@@ -44,6 +44,7 @@ export class HashConfig extends DatabaseConfig {
     this._configurationHash = Object.freeze({ ...this.configurationHash, database });
   }
 
+  /** @deprecated */
   override get pool(): number {
     return toInt(this.configurationHash.pool ?? 5);
   }
