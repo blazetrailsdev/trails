@@ -79,7 +79,7 @@ export const ClassMethods = {
     this: RecoverableClass,
     attributes: Attributes = {},
   ): Promise<RecoverableRecord> {
-    const originalToken = attributes.resetPasswordToken ?? null;
+    const originalToken = attributes.reset_password_token ?? null;
     const resetPasswordToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "reset_password_token",

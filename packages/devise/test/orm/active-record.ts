@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach } from "vitest";
 import { Base, Schema } from "@blazetrails/activerecord";
+import { I18n } from "@blazetrails/activesupport";
+import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import type { Time } from "@blazetrails/date";
 import { fixtures } from "../../../activerecord/test/support/use-fixtures.js";
 import type {
@@ -12,6 +14,8 @@ import type {
   Timeoutable,
   Trackable,
 } from "../../lib/index.js";
+import { Devise, TokenGenerator } from "../../lib/index.js";
+import { en } from "../../lib/config/locales/en.js";
 import { setupMailer } from "../support/assertions.js";
 
 export interface DeviseModel
@@ -69,6 +73,14 @@ export function useDeviseSchema(): void {
 
   beforeAll(async () => {
     Base.includeRootInJson = true;
+    I18n.backend().storeTranslations("en", en);
+    Devise.secretKey =
+      "d9eb5171c59a4c817f68b0de27b8c1e340c2341b52cdbc60d3083d4e8958532" +
+      "18dcc5f589cafde048faec956b61f864b9b5513ff9ce29bf9e5d58b0f234f8e3b";
+    Devise.tokenGenerator ??= new TokenGenerator(
+      new CachingKeyGenerator(new KeyGenerator(Devise.secretKey)),
+    );
+    Devise.stretches = 1;
 
     await Schema.get(8.0).define({ version: 2010_04_01_102949 }, async (schema) => {
       await schema.createTable("admins", { force: true }, (t) => {
