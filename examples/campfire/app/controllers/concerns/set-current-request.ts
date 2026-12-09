@@ -6,8 +6,10 @@ import { Current } from "../../models/current.ts";
 export const SetCurrentRequest = defineModule(
   {
     [included](base: typeof ActionController.Base): void {
-      base.beforeAction(function (this: ActionController.Base) {
+      /** @inventedArm account — PERMANENT: `fresh_account_logo`'s `direct` block is synchronous, so the request's account is loaded before the layout reads it */
+      base.beforeAction(async function (this: ActionController.Base) {
         Current.request = this.request;
+        await Current.account();
       });
     },
   },

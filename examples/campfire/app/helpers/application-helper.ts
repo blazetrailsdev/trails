@@ -45,8 +45,8 @@ export const ApplicationHelper = {
     return null;
   },
 
-  customStylesTag(this: Host): SafeBuffer | null {
-    const customStyles = Current._account?.custom_styles;
+  async customStylesTag(this: Host): Promise<SafeBuffer | null> {
+    const customStyles = (await Current.account())?.custom_styles;
     if (customStyles) {
       return this.tag().style(htmlSafe(String(customStyles)), { data: { turboTrack: "reload" } });
     }

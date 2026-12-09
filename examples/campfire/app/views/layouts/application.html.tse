@@ -22,7 +22,7 @@
     <%= tag().link({ rel: "apple-touch-icon", href: freshAccountLogoPath() }) %>
 
     <%= stylesheetLinkTag(":all", { "data-turbo-track": "reload" }) %>
-    <%= customStylesTag() %>
+    <%= await customStylesTag() %>
 
     <%= await viteClientTag() %>
     <%= await viteJavascriptTag("application") %>

@@ -16,7 +16,7 @@ export class Current extends CurrentAttributes {
   declare static requestProtocol: string | null;
 
   static {
-    this.attribute("session", "user", "request");
+    this.attribute("session", "user", "request", "_account");
 
     delegate.call(this.prototype, "host", "protocol", {
       to: "request",
@@ -33,8 +33,8 @@ export class Current extends CurrentAttributes {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT — a route's `direct` block is synchronous, so it reads the account `account()` last loaded */
-  static _account: Account | null = null;
+  /** @noRailsEquivalent PERMANENT — a route's `direct` block is synchronous, so it reads the account `account()` loaded for this request */
+  declare static _account: Account | null | undefined;
 
   static async account(): Promise<Account | null> {
     return (this._account = await Account.first());
