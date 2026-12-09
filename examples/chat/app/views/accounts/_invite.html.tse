@@ -1,0 +1,35 @@
+<div class="flex flex-column align-center gap">
+  <% const url = joinUrl((await Current.account())!.join_code); %>
+
+  <label class="flex flex-column gap full-width" style="--row-gap: 0.5em">
+    <strong id="invite_label" class="invite-label">Share to invite more people</strong>
+    <span class="flex align-center gap input input--actor fill-white">
+      <%= imageTag("person-add.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+      <input type="text" class="input" id="invite_url" value="<%= url %>" aria-labelledby="invite_label" readonly>
+    </span>
+  </label>
+
+  <div class="flex align-center gap">
+    <%= linkToZoomQrCode(url, () => { %>
+      <span class="for-screen-reader">Show join link QR code</span>
+      <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+    <% }) %>
+
+    <%= buttonToCopyToClipboard(url, () => { %>
+      <span class="for-screen-reader">Copy join link</span>
+      <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+    <% }) %>
+
+    <%= webShareSessionButton(url, "Link to join Chat", "Hit this link to join me in Chat and start chatting.", () => { %>
+      <span class="for-screen-reader">Share join link</span>
+      <%= imageTag("share.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+    <% }) %>
+
+    <% if (Current.user!.isCanAdminister()) { %>
+      <%= await buttonTo(accountJoinCodePath(), { class: "btn btn--regenerate" }, null, () => { %>
+        <%= imageTag("refresh.svg", { aria: { hidden: "true" }, size: 20, class: "colorize--black" }) %>
+        <span class="for-screen-reader">Regenerate join link</span>
+      <% }) %>
+    <% } %>
+  </div>
+</div>

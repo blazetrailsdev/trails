@@ -8,6 +8,22 @@ import {
 } from "../lib/thread-pool-executor.js";
 
 describe("ThreadPoolExecutor", () => {
+  it("kill drops the queued tasks and ends termination at once", async () => {
+    const executor = new ThreadPoolExecutor({ minThreads: 0, maxThreads: 1, maxQueue: 10 });
+    const ran: string[] = [];
+    let release!: () => void;
+    executor.post(() => new Promise<void>((resolve) => (release = resolve)));
+    executor.post(() => ran.push("queued"));
+    executor.shutdown();
+    expect(await executor.waitForTermination(0.01)).toBe(false);
+
+    expect(executor.kill()).toBe(true);
+    expect(await executor.waitForTermination(0.01)).toBe(true);
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(ran).toEqual([]);
+  });
+
   it("does not count a task handed to a worker against maxQueue", async () => {
     const executor = new ThreadPoolExecutor({
       minThreads: 1,
