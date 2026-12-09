@@ -255,10 +255,7 @@ export class ERANGE extends Error {
   }
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 function dateStrftime(
   subject: StrftimeSubject,
   format: string,

@@ -38,7 +38,6 @@ interface MysqlTime {
   secondPart: number;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function readBinaryDatetime(buf: Uint8Array): MysqlTime {
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const length = buf.byteLength;
@@ -53,7 +52,6 @@ function readBinaryDatetime(buf: Uint8Array): MysqlTime {
   };
 }
 
-/** @noRailsEquivalent PERMANENT */
 function readBinaryTime(buf: Uint8Array): MysqlTime {
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const length = buf.byteLength;

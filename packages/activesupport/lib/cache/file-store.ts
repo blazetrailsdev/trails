@@ -24,7 +24,6 @@ function dirFormatter(dir: number): string {
 
 const UTF8 = new TextEncoder();
 
-/** @noRailsEquivalent PERMANENT */
 function adler32(data: string): number {
   let a = 1;
   let b = 0;
@@ -35,14 +34,12 @@ function adler32(data: string): number {
   return b * 0x10000 + a;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function encodeWwwFormComponent(str: string): string {
   return encodeURIComponent(str)
     .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
     .replace(/%20/g, "+");
 }
 
-/** @noRailsEquivalent PERMANENT */
 function decodeWwwFormComponent(str: string): string {
   return decodeURIComponent(str.replace(/\+/g, " "));
 }

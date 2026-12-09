@@ -13,7 +13,6 @@ export function afterTeardown(this: Test): unknown {
   return result instanceof Promise ? result.then(check) : check();
 }
 
-/** @noRailsEquivalent PERMANENT */
 function warn(message: string): void {
   console.warn(message);
 }

@@ -17,7 +17,6 @@ const AsyncFunction = (async () => {}).constructor as new (
   ...args: string[]
 ) => (scope: unknown) => Promise<unknown>;
 
-/** @noRailsEquivalent PERMANENT */
 function evalToplevel(code: string, file: string): Promise<unknown> {
   return new AsyncFunction(
     "__toplevel__",
