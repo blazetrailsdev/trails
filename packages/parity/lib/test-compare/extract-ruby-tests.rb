@@ -43,6 +43,20 @@ rescue JSON::ParserError => e
         "If you set it manually, re-run via `TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths)`."
 end
 
+# A package's `extraTestPaths` (vendor/sources.ts), as {package_name:
+# [absolute_test_dir]}: further suite roots, each a sibling of the package's
+# test dir, whose files are recorded relative to it (`../api/current_test.rb`).
+def package_extra_test_dirs
+  parsed = JSON.parse(ENV.fetch("TEST_EXTRA_PATHS_JSON", "{}"))
+  unless parsed.is_a?(Hash) && parsed.values.all? { |v| v.is_a?(Array) && v.all?(String) }
+    abort "extract-ruby-tests.rb: TEST_EXTRA_PATHS_JSON must be a JSON object of " \
+          "{string: [string]}; got #{parsed.class}."
+  end
+  parsed
+rescue JSON::ParserError => e
+  abort "extract-ruby-tests.rb: TEST_EXTRA_PATHS_JSON is not valid JSON (#{e.message})."
+end
+
 # Files/directories to skip (infrastructure, not actual tests).
 #
 # Match FILES, not directories: `test/cases/migration/` looks like a support
@@ -3122,6 +3136,9 @@ def package_test_files(pkg_name, pkg_dir)
                Dir.glob(File.join(pkg_dir, "**", "spec_*.rb")) +
                Dir.glob(File.join(pkg_dir, "**", "behaviors", "*_behavior.rb")) +
                Dir.glob(File.join(pkg_dir, "**", "*_spec.rb"))
+  package_extra_test_dirs.fetch(pkg_name, []).each do |extra_dir|
+    test_files.concat(Dir.glob(File.join(extra_dir, "**", "*_test.rb")))
+  end
   test_files.uniq!
 
   select_package_test_files!(pkg_name, pkg_dir, test_files)

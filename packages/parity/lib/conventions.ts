@@ -168,6 +168,9 @@ export const TOKEN_RENAMES: Readonly<Record<string, string>> =
  * - `ViteRails` → `ViteTrails`: vite_rails is ported as
  *   `@blazetrails/vite-trails`; the token rename does not split a compound
  *   constant, so it is spelled here.
+ * - `ElasticsearchRails` → `ElasticsearchTrails`, `TypesenseRails` →
+ *   `TypesenseTrails`: pagy's search classes and their paginators
+ *   (`pagy/classes/offset/search.rb`), compound constants for the same reason.
  *
  * Both parity tools read this one table: `parity:api` resolves the Ruby class
  * to its TS declaration through it, and `parity:api:extra` admits the renamed

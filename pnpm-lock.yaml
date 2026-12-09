@@ -2029,6 +2029,46 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/pagy:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../rake
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:../arel
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+
   packages/parity:
     dependencies:
       '@blazetrails/activemodel':
@@ -3198,6 +3238,9 @@ importers:
       '@blazetrails/orm-adapter':
         specifier: workspace:*
         version: link:../../packages/orm-adapter
+      '@blazetrails/pagy':
+        specifier: workspace:*
+        version: link:../../packages/pagy
       '@blazetrails/pg':
         specifier: workspace:*
         version: link:../../packages/pg

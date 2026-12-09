@@ -54,6 +54,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/jwt", "../jwt/lib/jwt.ts"],
   ["@blazetrails/surfguard", "../../examples/chat/packages/surfguard/lib/surfguard.ts"],
   ["@blazetrails/geared-pagination", "../geared-pagination/lib/index.ts"],
+  ["@blazetrails/pagy", "../pagy/lib/index.ts"],
   ["@blazetrails/orm-adapter", "../orm-adapter/lib/index.ts"],
   ["@blazetrails/devise", "../devise/lib/index.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
