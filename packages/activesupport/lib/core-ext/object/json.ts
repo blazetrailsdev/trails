@@ -139,7 +139,6 @@ export class Range {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function enterCycle(value: object): CycleFrame | null {
   if (inProgress.has(value)) return null;
   if (memo.has(value)) return { claim: () => memo.get(value), leave: () => {} } as CycleFrame;

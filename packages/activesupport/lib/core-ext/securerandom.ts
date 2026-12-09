@@ -9,7 +9,6 @@ export const BASE58_ALPHABET = [...DIGITS, ...UPPERCASE, ...LOWERCASE].filter(
 );
 export const BASE36_ALPHABET = [...DIGITS, ...LOWERCASE];
 
-/** @noRailsEquivalent PERMANENT */
 function randomNumber(n: number): number {
   const limit = Math.floor(0x100000000 / n) * n;
   for (;;) {
