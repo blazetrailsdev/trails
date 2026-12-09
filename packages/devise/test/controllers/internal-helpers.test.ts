@@ -180,7 +180,7 @@ describe("HelpersTest", () => {
 
   it("navigational_formats not returning a wild card", async () => {
     await swap(Devise, { navigationalFormats: ["*/*", ":html"] }, () => {
-      expect(controller.navigationalFormats().includes("*/*")).toBeFalsy();
+      expect((controller.navigationalFormats() as unknown[]).includes("*/*")).toBeFalsy();
     });
   });
 });

@@ -23,6 +23,21 @@ import { StoreLocation } from "./store-location.js";
 
 type Options = Record<string, unknown>;
 
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    interface Base {
+      warden: WardenProxy;
+      deviseParameterSanitizer(): { sanitize(action: string): unknown };
+      afterSignInPathFor(resourceOrScope: unknown): Promise<string>;
+      afterSignOutPathFor(resourceOrScope: unknown): string;
+      isNavigationalFormat(): boolean;
+      isFlashingFormat(): boolean;
+      signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
+      signOut(resourceOrScope?: unknown): Promise<boolean>;
+    }
+  }
+}
+
 interface HelpersClass {
   helperMethod(...methods: string[]): void;
 }
