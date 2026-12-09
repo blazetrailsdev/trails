@@ -1,4 +1,6 @@
+import { block as rbBlock, hashAref } from "@blazetrails/ruby-compat/hash";
 import { camelize, isBlank } from "@blazetrails/activesupport";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
@@ -46,7 +48,11 @@ export class RegistrationsController extends DeviseController {
         await this.signUp(this.resourceName(), resource);
         await this.respondWith(resource, { location: await this.afterSignUpPathFor(resource) });
       } else {
-        await this.setFlashMessageBang("notice", `signed_up_but_${resource.inactiveMessage()}`);
+        const inactiveMessage = resource.inactiveMessage();
+        await this.setFlashMessageBang(
+          "notice",
+          `signed_up_but_${inactiveMessage.startsWith(":") ? symbolToS(inactiveMessage) : inactiveMessage}`,
+        );
         await this.expireDataAfterSignInBang();
         await this.respondWith(resource, {
           location: this.afterInactiveSignUpPathFor(resource),
@@ -97,10 +103,13 @@ export class RegistrationsController extends DeviseController {
     else await this.signOut(this.resourceName());
     await this.setFlashMessageBang("notice", "destroyed");
     if (block) await rbProcCall(block, resource);
-    await this.respondWithNavigational(resource, () =>
-      this.redirectTo(this.afterSignOutPathFor(this.resourceName()), {
-        status: (Devise.responder as { redirectStatus: ":found" }).redirectStatus,
-      }),
+    await this.respondWithNavigational(
+      resource,
+      rbBlock(() =>
+        this.redirectTo(this.afterSignOutPathFor(this.resourceName()), {
+          status: (Devise.responder as { redirectStatus: ":found" }).redirectStatus,
+        }),
+      ),
     );
   }
 
@@ -156,7 +165,7 @@ export class RegistrationsController extends DeviseController {
 
   /** @internal */
   protected isSignInAfterChangePassword(): boolean {
-    if (isBlank((this.accountUpdateParams() as Record<string, unknown>).password)) return true;
+    if (isBlank(hashAref(this.accountUpdateParams() as object, "password"))) return true;
 
     return (this.resourceClass() as ResourceClass).signInAfterChangePassword;
   }

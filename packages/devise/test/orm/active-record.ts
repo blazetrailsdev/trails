@@ -1,5 +1,6 @@
 import { beforeEach } from "vitest";
-import { Base, Migrator } from "@blazetrails/activerecord";
+import { Base, Migration, Migrator } from "@blazetrails/activerecord";
+import { Logger } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat";
 import type { Time } from "@blazetrails/date";
 import { fixtures } from "../../../activerecord/test/support/use-fixtures.js";
@@ -63,6 +64,8 @@ export interface DeviseModel
   isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): unknown;
 }
 
+Migration.verbose = false;
+Base.logger = new Logger(null);
 Base.includeRootInJson = true;
 
 Migrator.migrationsPaths = [File.expandPath("../trails-app/db/migrate", import.meta.dirname)];

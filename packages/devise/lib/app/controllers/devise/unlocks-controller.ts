@@ -1,3 +1,4 @@
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
@@ -45,12 +46,15 @@ export class UnlocksController extends DeviseController {
 
     if (resource.errors.isEmpty()) {
       await this.setFlashMessageBang("notice", "unlocked");
-      await this.respondWithNavigational(resource, () =>
-        this.redirectTo(this.afterUnlockPathFor(resource) as string),
+      await this.respondWithNavigational(
+        resource,
+        rbBlock(() => this.redirectTo(this.afterUnlockPathFor(resource) as string)),
       );
     } else {
-      await this.respondWithNavigational(resource.errors, { status: "unprocessable_entity" }, () =>
-        this.render("new"),
+      await this.respondWithNavigational(
+        resource.errors,
+        { status: "unprocessable_entity" },
+        rbBlock(() => this.render("new")),
       );
     }
   }

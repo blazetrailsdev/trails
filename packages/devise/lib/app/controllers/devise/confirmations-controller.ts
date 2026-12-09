@@ -1,3 +1,4 @@
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
@@ -43,12 +44,17 @@ export class ConfirmationsController extends DeviseController {
 
     if (resource.errors.isEmpty()) {
       await this.setFlashMessageBang("notice", "confirmed");
-      await this.respondWithNavigational(resource, async () =>
-        this.redirectTo(await this.afterConfirmationPathFor(this.resourceName(), resource)),
+      await this.respondWithNavigational(
+        resource,
+        rbBlock(async () =>
+          this.redirectTo(await this.afterConfirmationPathFor(this.resourceName(), resource)),
+        ),
       );
     } else {
-      await this.respondWithNavigational(resource.errors, { status: "unprocessable_entity" }, () =>
-        this.render("new"),
+      await this.respondWithNavigational(
+        resource.errors,
+        { status: "unprocessable_entity" },
+        rbBlock(() => this.render("new")),
       );
     }
   }

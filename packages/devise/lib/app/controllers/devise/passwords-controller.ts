@@ -6,7 +6,7 @@ import { DeviseController } from "../devise-controller.js";
 type Block = (...args: unknown[]) => unknown;
 type Resource = {
   errors: { isEmpty(): boolean; clear(): void };
-  resetPasswordToken: unknown;
+  reset_password_token: unknown;
   unlockAccessBang(): Promise<unknown>;
   isUnlockStrategyEnabled(strategy: string): boolean;
   isActiveForAuthentication(): unknown;
@@ -49,7 +49,7 @@ export class PasswordsController extends DeviseController {
   edit(): void {
     this.setResource(new (this.resourceClass() as ResourceClass)());
     this.setMinimumPasswordLength();
-    (this.resource() as Resource).resetPasswordToken = this.params.get("reset_password_token");
+    (this.resource() as Resource).reset_password_token = this.params.get("reset_password_token");
   }
 
   async update(block?: Block): Promise<void> {
@@ -66,7 +66,7 @@ export class PasswordsController extends DeviseController {
           ? "updated"
           : "updated_not_active";
         await this.setFlashMessageBang("notice", flashMessage);
-        resource.afterDatabaseAuthentication();
+        await resource.afterDatabaseAuthentication();
         await this.signIn(this.resourceName(), resource);
       } else {
         await this.setFlashMessageBang("notice", "updated_not_active");
