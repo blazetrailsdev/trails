@@ -1,7 +1,7 @@
 import { ZeroDivisionError } from "@blazetrails/ruby-compat";
 import { describe, expect, it, vi } from "vitest";
 
-import { Attack, BaseProxy, Cache, IncompatibleStoreError } from "../lib/index.js";
+import { Attack, BaseProxy, Cache, DalliProxy, IncompatibleStoreError } from "../lib/index.js";
 import "./spec-helper.js";
 
 describe("Rack::Attack::Cache", () => {
@@ -25,6 +25,20 @@ describe("Rack::Attack::Cache", () => {
 
   it("count with a zero period raises ZeroDivisionError", async () => {
     await expect((await Attack.cache()).count("key", 0)).rejects.toThrow(ZeroDivisionError);
+  });
+
+  it("wraps a memjs client set before the dalli entry was awaited", async () => {
+    const { Client } = await import("memjs");
+    const Dalli = DalliProxy._Dalli;
+    DalliProxy._Dalli = undefined;
+    try {
+      const cache = await Attack.cache();
+      await cache.setStore(Client.create("127.0.0.1:1"));
+
+      expect(cache.store).toBeInstanceOf(DalliProxy);
+    } finally {
+      DalliProxy._Dalli = Dalli;
+    }
   });
 
   it("builds one cache for concurrent first readers", async () => {

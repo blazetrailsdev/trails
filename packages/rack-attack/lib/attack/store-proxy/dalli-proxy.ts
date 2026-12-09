@@ -1,5 +1,6 @@
 import type { Pool } from "generic-pool";
 import type { Client } from "memjs";
+import { Rack } from "@blazetrails/rack";
 import { inherited } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
@@ -29,9 +30,21 @@ export class DalliProxy extends BaseProxy {
   static _ConnectionPool?: typeof import("generic-pool");
 
   static override async isHandle(store: unknown): Promise<boolean> {
+    if (DalliProxy._Dalli === undefined) {
+      await Rack.Attack!.loadPath.dalli().catch((error: { code?: string }) => {
+        if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+        return null;
+      });
+    }
     const Dalli = DalliProxy._Dalli;
     if (Dalli === undefined) return false;
 
+    if (DalliProxy._ConnectionPool === undefined) {
+      await Rack.Attack!.loadPath.connection_pool().catch((error: { code?: string }) => {
+        if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+        return null;
+      });
+    }
     const ConnectionPool = DalliProxy._ConnectionPool;
     if (ConnectionPool !== undefined && store instanceof ConnectionPool.Pool) {
       return await (store as Pool<unknown>).use(async (conn) => conn instanceof Dalli.Client);

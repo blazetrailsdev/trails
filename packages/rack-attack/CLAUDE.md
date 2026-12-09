@@ -29,7 +29,9 @@ root CLAUDE.md § "An adapter file is loaded by an awaited step":
 The trailtie's `rack-attack.require_store_clients` initializer awaits each one
 that is installed, before `config/initializers` run; code outside a booted
 application awaits the entries it needs before it sets a store, as
-`test/spec-helper.ts` does. An unseated peer reads as not defined.
+`test/spec-helper.ts` does. An unseated peer reads as not defined, except in `DalliProxy.handle?`, which
+awaits its own two entries when they are unseated: a memjs client stored raw
+answers `increment` itself, so an unwrapped one would never throttle.
 
 Every `handle?` is then synchronous except `DalliProxy.handle?`, whose pooled
 arm `store.with { |conn| conn.is_a?(::Dalli::Client) }` (`dalli_proxy.rb:15-16`)
