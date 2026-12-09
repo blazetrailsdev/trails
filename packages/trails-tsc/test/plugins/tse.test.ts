@@ -159,7 +159,7 @@ describe("virtualizeTse", () => {
   it("ignores braces inside strings when tracking block and function depth", () => {
     const inBlock = virtualizeTse('<%= f((x) => { %><% const s = "{"; %><%= x %><% }) %>');
     expect(inBlock.split("\n")).toContain("  }))));");
-    const inFn = virtualizeTse('<% items.forEach((i) => { %><% const s = "}"; %><%= i %><% }) %>');
+    const inFn = virtualizeTse('<% const each = (i) => { %><% const s = "}"; %><%= i %><% } %>');
     expect(inFn).toContain("  _ob.append(i);");
   });
 
