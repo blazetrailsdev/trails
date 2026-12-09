@@ -39,11 +39,11 @@ export class CLI extends Thor {
       return Thor.register.call(this, name, klass as string, ...(rest as [string, string]));
     }
     const { aliases = [] } = (rest[0] ?? {}) as { aliases?: string[] };
-    this.desc(name, (klass as typeof Command)._description);
+    this.desc(name, (klass as typeof Command).description);
     for (const [
       option,
       { type = "string", values, aliases: optionAliases = [], ...rest },
-    ] of Object.entries((klass as typeof Command)._options)) {
+    ] of Object.entries((klass as typeof Command).options)) {
       this.methodOption(option, {
         ...rest,
         type,
