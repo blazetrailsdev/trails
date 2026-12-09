@@ -21,7 +21,6 @@ import { Service } from "../service.js";
 
 const UPLOAD_OPTION_KEYS: Record<string, string> = { acl: "ACL", sseKmsKeyId: "SSEKMSKeyId" };
 
-/** @noRailsEquivalent PERMANENT */
 function dnsCompatible(bucketName: string, ssl: boolean): boolean {
   if (
     bucketName.length < 64 &&
@@ -522,7 +521,6 @@ export class S3Service extends Service {
     );
   }
 
-  /** @noRailsEquivalent PERMANENT */
   private uploadParams(options: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(
       Object.entries(options).map(([k, v]) => [
