@@ -81,4 +81,13 @@ describe("parse's merge keys, as Psych's revive_hash", () => {
       t: { x: 1, y: 3 },
     });
   });
+
+  it("keeps a __proto__ key as an ordinary key, merged or not", async () => {
+    const { parse } = await import("../lib/psych-adapter.js");
+    const plain = parse("__proto__: {a: 1}\nb: 2\n") as Record<string, unknown>;
+    expect(Object.keys(plain)).toEqual(["__proto__", "b"]);
+    expect(Object.getPrototypeOf(plain)).toBe(Object.prototype);
+    const merged = parse("d: &d {__proto__: 1}\ne:\n  <<: *d\n") as { e: object };
+    expect(Object.keys(merged.e)).toEqual(["__proto__"]);
+  });
 });
