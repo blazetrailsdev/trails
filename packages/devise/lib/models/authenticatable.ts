@@ -6,7 +6,7 @@ import {
   extend,
   isBlank,
   kernelArray,
-  Tryable,
+  tryCall,
   withIndifferentAccess,
 } from "@blazetrails/activesupport";
 import { merge } from "@blazetrails/ruby-compat/hash";
@@ -282,9 +282,9 @@ export class Authenticatable {
     const record = this as unknown as Record<string, unknown>;
     const value = this.readAttribute(attr);
     if (value != null && value !== false) {
-      this.writeAttribute(attr, Tryable.try(this.readAttribute(attr), method));
+      this.writeAttribute(attr, tryCall(this.readAttribute(attr) as object, method));
     } else if (rbObjRespondTo(this, attr) && rbObjRespondTo(this, `${attr}=`)) {
-      const newValue = Tryable.try(record[attr], method);
+      const newValue = tryCall(record[attr] as object, method);
       record[attr] = newValue;
     }
   }

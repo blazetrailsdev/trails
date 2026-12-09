@@ -162,7 +162,10 @@ export class Recoverable {
     this.reset_password_sent_at = null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
   async setResetPasswordToken(this: RecoverableRecord): Promise<string> {
     const [raw, enc] = await (Devise.tokenGenerator as TokenGenerator).generate(
       this.constructor,

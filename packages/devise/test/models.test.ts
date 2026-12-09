@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import "@blazetrails/vitest-matchers";
 import type { Base } from "@blazetrails/activerecord";
 import { classify, days, minutes } from "@blazetrails/activesupport";
+import { assertRaiseWithMessage } from "./support/assertions.js";
 import { extend, includedModules, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -184,18 +185,20 @@ describe("CheckFieldsTest", () => {
   it("raises Devise::Models::MissingAtrribute and shows the missing attribute if the class doesn't respond_to one of the attributes", () => {
     const Clown = model("encrypted_password");
 
-    expect(() => Models.checkFieldsBang(Clown)).toThrow(MissingAttribute);
-    expect(() => Models.checkFieldsBang(Clown)).toThrow(
+    assertRaiseWithMessage(
+      MissingAttribute,
       "The following attribute(s) is (are) missing on your model: email",
+      () => Models.checkFieldsBang(Clown),
     );
   });
 
   it("raises Devise::Models::MissingAtrribute with all the missing attributes if there is more than one", () => {
     const Magician = model();
 
-    expect(() => Models.checkFieldsBang(Magician)).toThrow(MissingAttribute);
-    expect(() => Models.checkFieldsBang(Magician)).toThrow(
+    assertRaiseWithMessage(
+      MissingAttribute,
       "The following attribute(s) is (are) missing on your model: encrypted_password, email",
+      () => Models.checkFieldsBang(Magician),
     );
   });
 });

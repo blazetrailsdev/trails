@@ -104,6 +104,7 @@ export class DatabaseAuthenticatable {
     }
   }
 
+  /** @missingRailsName class — PERMANENT */
   isValidPassword(this: DatabaseAuthenticatableRecord, password: string | null): boolean {
     return Devise.Encryptor!.compare(this.constructor as never, this.encrypted_password, password);
   }
@@ -177,7 +178,10 @@ export class DatabaseAuthenticatable {
     return this.sendDeviseNotification("passwordChange");
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
   passwordDigest(password: string): string {
     return Devise.Encryptor!.digest(this.constructor as never, password);
   }

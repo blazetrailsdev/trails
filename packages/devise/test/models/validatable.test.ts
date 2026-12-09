@@ -1,6 +1,6 @@
+import { assertBlank } from "../support/assertions.js";
 import { describe, expect, it, vi } from "vitest";
 import "@blazetrails/vitest-matchers";
-import { isBlank } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../../lib/index.js";
@@ -59,7 +59,7 @@ describe("ValidatableTest", () => {
     ]) {
       const user = newUser({ email });
       expect(await user.isValid(), `should be valid with email ${email}`).toBeTruthy();
-      expect(isBlank(user.errors.get("email"))).toBe(true);
+      assertBlank(user.errors.get("email"));
     }
   });
 
@@ -117,7 +117,7 @@ describe("ValidatableTest", () => {
 
     user.passwordConfirmation = "confirmation";
     expect(await user.isInvalid()).toBeTruthy();
-    expect(user.errors.get("password").join("")).not.toMatch(/is too long/);
+    expect(/is too long/.test(user.errors.get("password").join(""))).toBeFalsy();
   });
 
   it("should complain about length even if password is not required", async () => {
@@ -131,17 +131,19 @@ describe("ValidatableTest", () => {
   });
 
   it("should not be included in objects with invalid API", () => {
-    let exception: unknown;
-    try {
-      include(class {}, Devise.Models!.Validatable!);
-    } catch (e) {
-      exception = e;
-    }
-    expect(exception).toBeInstanceOf(RuntimeError);
+    let exception!: Error;
+    expect(() => {
+      try {
+        include(class {}, Devise.Models!.Validatable!);
+      } catch (e) {
+        exception = e as Error;
+        throw e;
+      }
+    }).toThrow(RuntimeError);
 
     const expectedMessage =
       /Could not use :validatable module since .* does not respond to the following methods: validatesPresenceOf.*/;
-    expect((exception as Error).message).toMatch(expectedMessage);
+    expect(exception.message).toMatch(expectedMessage);
   });
 
   it("required_fields should be an empty array", () => {

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { isPresent } from "@blazetrails/activesupport";
+import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../../lib/index.js";
 
@@ -29,6 +29,34 @@ export function setupMailer(): void {
     emailChanged: deliver("emailChanged"),
     passwordChange: deliver("passwordChange"),
   });
+}
+
+export function assertBlank(assertion: unknown): void {
+  expect(isBlank(assertion)).toBeTruthy();
+}
+
+export function assertPresent(assertion: unknown): void {
+  expect(isPresent(assertion)).toBeTruthy();
+}
+
+export function assertRaiseWithMessage(
+  exceptionKlass: new (...args: never[]) => Error,
+  message: string,
+  block: () => unknown,
+): void {
+  let exception!: Error;
+  expect(() => {
+    try {
+      block();
+    } catch (e) {
+      exception = e as Error;
+      throw e;
+    }
+  }).toThrow(exceptionKlass);
+  expect(
+    exception.message,
+    `The expected message was ${message} but your exception throwed ${exception.message}`,
+  ).toEqual(message);
 }
 
 export async function assertEmailSent(

@@ -158,6 +158,7 @@ export class Lockable {
     return this.locked_at != null && !this.isLockExpired();
   }
 
+  /** @missingRailsName class — PERMANENT */
   async sendUnlockInstructions(this: LockableRecord): Promise<string> {
     const [raw, enc] = await (Devise.tokenGenerator as TokenGenerator).generate(
       this.constructor,

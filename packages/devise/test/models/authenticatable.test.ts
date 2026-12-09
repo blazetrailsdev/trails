@@ -1,3 +1,4 @@
+import { withIndifferentAccess } from "@blazetrails/activesupport";
 import { describe, expect, it, vi } from "vitest";
 import "@blazetrails/vitest-matchers";
 import { Parameters } from "@blazetrails/actionpack";
@@ -58,8 +59,9 @@ describe("AuthenticatableTest", () => {
     const spy = vi.spyOn(User, "findFirstByAuthConditions").mockResolvedValue(user);
     try {
       await User.findOrInitializeWithErrors(["email"], attributes);
-      expect(spy).toHaveBeenCalledOnce();
-      expect(spy.mock.calls[0][0]).toEqualRuby({ email: "example@example.com" });
+      expect(spy).toHaveBeenCalledExactlyOnceWith(
+        withIndifferentAccess({ email: "example@example.com" }),
+      );
     } finally {
       spy.mockRestore();
     }
