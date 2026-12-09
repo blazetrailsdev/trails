@@ -21,6 +21,7 @@ type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unk
 
 const ParentController = constantize(Devise.parentController) as typeof ActionController.Base;
 
+/** @missingRailsCall helper — CONVERGEABLE devise-views-and-helper */
 export class DeviseController extends ParentController {
   static {
     include(this, ScopedViews);

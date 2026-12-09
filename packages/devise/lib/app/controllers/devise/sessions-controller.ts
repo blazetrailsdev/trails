@@ -12,9 +12,12 @@ export class SessionsController extends DeviseController {
     this.prependBeforeAction(":requireNoAuthentication", { only: ["new", "create"] });
     this.prependBeforeAction(":allowParamsAuthenticationBang", { only: "create" });
     this.prependBeforeAction(":verifySignedOutUser", { only: "destroy" });
-    this.prependBeforeAction({ only: ["create", "destroy"] }, function (this: SessionsController) {
-      this.request.env["devise.skip_timeout"] = true;
-    });
+    this.prependBeforeAction(
+      function (this: SessionsController) {
+        this.request.env["devise.skip_timeout"] = true;
+      },
+      { only: ["create", "destroy"] },
+    );
   }
 
   async new(block?: Block): Promise<void> {
@@ -85,9 +88,10 @@ export class SessionsController extends DeviseController {
 
   /** @internal */
   private async isAllSignedOut(): Promise<boolean> {
-    const users = await Promise.all(
-      Object.keys(Devise.mappings).map((s) => this.warden.user({ scope: s, runCallbacks: false })),
-    );
+    const users = [];
+    for (const s of Object.keys(Devise.mappings)) {
+      users.push(await this.warden.user({ scope: s, runCallbacks: false }));
+    }
 
     return users.every((u) => isBlank(u));
   }
