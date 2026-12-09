@@ -291,7 +291,7 @@ export class Timestamp implements Comparable {
     const time = this.newTime();
 
     if (this.utcOffset != null && !this._utc) {
-      return time.getlocal(this.utcOffset);
+      return time.localtime(this.utcOffset);
     } else {
       return time.utc();
     }
@@ -357,8 +357,8 @@ export class Timestamp implements Comparable {
 
   /** @internal */
   protected newDatetime(klass: typeof DateTime = DateTime): DateTime {
-    const datetime = new klass(-4712, 1, 1)
-      .plus(new Rational(this.value, 1).add(this.subSecond).quo(86400).add(JD_EPOCH))
+    const datetime = klass
+      .jd(new Rational(this.value, 1).add(this.subSecond).quo(86400).add(JD_EPOCH))
       .gregorian();
     return this.utcOffset != null && this.utcOffset !== 0
       ? datetime.newOffset(new Rational(this.utcOffset, 86400))
