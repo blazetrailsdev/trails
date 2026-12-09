@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A trails port of 37signals' Chat, a group chat app",
+  "description": "A group chat app: a trails port of 37signals' once-campfire",
   "exports": {
     "./*.tse": {
       "types": "./.trails/views/*.tse.d.ts",

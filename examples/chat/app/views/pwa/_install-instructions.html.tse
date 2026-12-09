@@ -8,7 +8,7 @@
 
           <% if (platform().isEdge()) { %>
         <ol>
-          <li>Click <em><%= imageTag("external/install-edge.svg", { alt: "the app available - install Chat chat button", size: 16 }) %></em>in the address bar.</li>
+          <li>Click <em><%= imageTag("external/install-edge.svg", { alt: "the app available - install the app button", size: 16 }) %></em>in the address bar.</li>
           <li>Click <em>Install</em>.</li>
         </ol>
       <% } else if (platform().isChrome() && platform().isAndroid()) { %>

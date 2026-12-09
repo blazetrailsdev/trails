@@ -107,7 +107,7 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
         await assertDropped([
           "https://once.campfire.test/rooms/1",
           "http://once.campfire.test/rooms/1",
-          "https://ONCE.Chat.Test/rooms/1",
+          "https://ONCE.Campfire.Test/rooms/1",
           "https://once.campfire.test./rooms/1",
           "https://%6fnce.campfire.test/rooms/1",
           "https://%77ww.example.com/x.png",

@@ -30,7 +30,7 @@ async function attachableFromPossiblyExpiredSgid(sgid: string | null): Promise<u
       if ((data = encodedMessage._rails?.data)) {
         decodedGid = data;
       } else if ((data = encodedMessage._rails?.message)) {
-        decodedGid = decodeBase64(data).match(/(gid:\/\/campfire\/[^/]+\/\d+)/)?.[0] ?? null;
+        decodedGid = decodeBase64(data).match(/(gid:\/\/chat\/[^/]+\/\d+)/)?.[0] ?? null;
       } else {
         decodedGid = null;
       }

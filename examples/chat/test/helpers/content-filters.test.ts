@@ -61,11 +61,11 @@ function unfurledMessageBodyForTwitter(text: string): string {
 }
 
 function unfurledLinkTrixAttachmentForTwitter(): string {
-  return `<action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" url="https://pbs.twimg.com/ext_tw_video_thumb/1752476502791503873/pu/img/WEAqUgarUxWjPNHD.jpg" href="https://twitter.com/dhh/status/1752476663303323939" filename="DHH (@dhh)" caption="We're playing with adding easy extension points to ONCE/Chat. Here's one experiment for allowing any type of CSS to be easily added." content="&lt;actiontext-opengraph-embed&gt;
+  return `<action-text-attachment content-type="application/vnd.actiontext.opengraph-embed" url="https://pbs.twimg.com/ext_tw_video_thumb/1752476502791503873/pu/img/WEAqUgarUxWjPNHD.jpg" href="https://twitter.com/dhh/status/1752476663303323939" filename="DHH (@dhh)" caption="We're playing with adding easy extension points to ONCE/Campfire. Here's one experiment for allowing any type of CSS to be easily added." content="&lt;actiontext-opengraph-embed&gt;
       &lt;div class=&quot;og-embed&quot;&gt;
         &lt;div class=&quot;og-embed__content&quot;&gt;
           &lt;div class=&quot;og-embed__title&quot;&gt;DHH (@dhh)&lt;/div&gt;
-          &lt;div class=&quot;og-embed__description&quot;&gt;We're playing with adding easy extension points to ONCE/Chat. Here's one experiment for allowing any type of CSS to be easily added.&lt;/div&gt;
+          &lt;div class=&quot;og-embed__description&quot;&gt;We're playing with adding easy extension points to ONCE/Campfire. Here's one experiment for allowing any type of CSS to be easily added.&lt;/div&gt;
         &lt;/div&gt;
         &lt;div class=&quot;og-embed__image&quot;&gt;
           &lt;img src=&quot;https://pbs.twimg.com/ext_tw_video_thumb/1752476502791503873/pu/img/WEAqUgarUxWjPNHD.jpg&quot; class=&quot;image&quot; alt=&quot;&quot; /&gt;
@@ -78,7 +78,7 @@ function unfurledLinkTrixAttachmentForTwitter(): string {
         <div class="og-embed__title">
           <a href="https://twitter.com/dhh/status/1752476663303323939">DHH (@dhh)</a>
         </div>
-        <div class="og-embed__description">We're playing with adding easy extension points to ONCE/Chat. Here's one experiment for allowing any type of CSS to be easily added.</div>
+        <div class="og-embed__description">We're playing with adding easy extension points to ONCE/Campfire. Here's one experiment for allowing any type of CSS to be easily added.</div>
       </div>
         <div class="og-embed__image">
           <img src="https://pbs.twimg.com/ext_tw_video_thumb/1752476502791503873/pu/img/WEAqUgarUxWjPNHD.jpg" class="image center" alt="">
