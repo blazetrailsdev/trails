@@ -1,0 +1,401 @@
+import {
+  AbstractController,
+  ActionController,
+  type Request as ActionDispatchRequest,
+  Response as ActionDispatchResponse,
+} from "@blazetrails/actionpack";
+import {
+  I18n,
+  ToJsonWithActiveSupportEncoder,
+  type ToJsonWithActiveSupportEncoderHost,
+  camelize,
+  constantize,
+  downcaseFirst,
+  include,
+  isPresent,
+  runLoadHooks,
+  toXml,
+  tryCall,
+  upcaseFirst,
+} from "@blazetrails/activesupport";
+import { statusCode } from "@blazetrails/rack";
+import { Trails } from "@blazetrails/trailties";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import {
+  rbFSend,
+  rbIvarGet,
+  rbIvarSet,
+  rbObjRespondTo,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { StoreLocation } from "./controllers/store-location.js";
+import { Devise } from "./namespaces.js";
+
+type Options = Record<string, unknown>;
+type Env = Record<string, unknown>;
+type RackApp = Parameters<typeof rbProcCall>[0];
+type RackResponse = [number, Record<string, string>, unknown];
+type ScopeClass = {
+  authenticationKeys: string[] | Options;
+  humanAttributeName(key: string): string;
+  httpAuthenticatable: unknown;
+};
+type Warden = { message: unknown };
+type Request = ActionDispatchRequest & {
+  setHeader?(name: string, value: unknown): unknown;
+  getHeader?(name: string): unknown;
+};
+
+function toS(value: unknown): string {
+  const s = String(value);
+  return s.startsWith(":") ? symbolToS(s) : s;
+}
+
+const HASH_CONVERSIONS: Record<string, (hash: Options) => unknown> = {
+  to_json: (hash) =>
+    ToJsonWithActiveSupportEncoder.toJSON.call(
+      hash as unknown as ToJsonWithActiveSupportEncoderHost,
+      {},
+    ),
+};
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface FailureApp {
+  storeLocationFor(resourceOrScope: unknown, location: unknown): Promise<void>;
+  extractPathFromLocation(location: string | null): string | null | undefined;
+  redirectTo(options: unknown, responseOptions?: Options): Promise<unknown>;
+  mainApp?: unknown;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class FailureApp extends ActionController.Metal {
+  static {
+    include(this, ActionController.UrlFor);
+    include(this, ActionController.Redirecting);
+
+    include(this, Trails.application!.routes().urlHelpers());
+    include(this, Trails.application!.routes().mountedHelpers());
+
+    include(this, StoreLocation);
+
+    include(this, AbstractController.Callbacks);
+    (this as unknown as typeof ActionController.Base).aroundAction(
+      (failureApp: unknown, action: () => Promise<void>) =>
+        I18n.withLocale((failureApp as FailureApp).i18nLocale() as string, action),
+    );
+  }
+
+  declare private _message?: unknown;
+  declare private _scope?: string;
+  declare private _scopeClass?: ScopeClass;
+  declare private _requestFormat?: unknown;
+  declare private _relativeUrlRoot?: string | null;
+
+  get flash(): Request["flash"] {
+    return this.request.flash;
+  }
+
+  static override call(env: Env): unknown {
+    let respond = rbIvarGet(this, "respond");
+    respond ??= rbIvarSet(this, "respond", this.action("respond"));
+    return rbProcCall(respond, env);
+  }
+
+  static defaultUrlOptions(..._args: unknown[]): Options {
+    let parent: unknown;
+    try {
+      parent = constantize(Devise.parentController);
+    } catch (e) {
+      if (e instanceof NameError) return {};
+      throw e;
+    }
+    return (tryCall(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
+  }
+
+  async respond(): Promise<void> {
+    if (this.isHttpAuth()) {
+      await this.httpAuth();
+    } else if (this.wardenOptions().recall != null && this.wardenOptions().recall !== false) {
+      await this.recall();
+    } else {
+      await this.redirect();
+    }
+  }
+
+  async httpAuth(): Promise<void> {
+    this.status = 401;
+    if (this.isHttpAuthHeader()) {
+      this.headers.set(
+        "WWW-Authenticate",
+        `Basic realm=${JSON.stringify(Devise.httpAuthenticationRealm)}`,
+      );
+    }
+    this.contentType = this.request.format().toString();
+    await this.setResponseBody(this.httpAuthBody());
+  }
+
+  async recall(): Promise<void> {
+    let headerInfo: Record<string, string>;
+    if (this.isRelativeUrlRoot()) {
+      const basePath = new Pathname(this.relativeUrlRoot()!);
+      const fullPath = new Pathname(this.attemptedPath() as string);
+
+      headerInfo = {
+        SCRIPT_NAME: this.relativeUrlRoot()!,
+        PATH_INFO: "/" + fullPath.relativePathFrom(basePath).toString(),
+      };
+    } else {
+      headerInfo = { PATH_INFO: this.attemptedPath() as string };
+    }
+
+    for (const [var_, value] of Object.entries(headerInfo)) {
+      const request = this.request as Request;
+      if (rbObjRespondTo(request, "setHeader")) {
+        request.setHeader(var_, value);
+      } else {
+        request.env[var_] = value;
+      }
+    }
+
+    if (this.isFlashingFormat()) (await this.flash).now.set("alert", this.i18nMessage(":invalid"));
+    const response = (await rbProcCall(
+      this.recallApp(this.wardenOptions().recall as string),
+      this.request.env,
+    )) as RackResponse;
+    const responder = Devise.responder as {
+      redirectStatus: string | number;
+      errorStatus: string | number;
+    };
+    const status =
+      response[0] >= 300 && response[0] <= 399 ? responder.redirectStatus : responder.errorStatus;
+    response[0] =
+      (tryCall(ActionDispatchResponse, "rackStatusCode", status) as number | undefined) ??
+      statusCode(status);
+    this.response = response as Parameters<typeof this.setResponseBang>[0];
+  }
+
+  async redirect(): Promise<void> {
+    await this.storeLocationBang();
+    if (this.isFlashingFormat()) {
+      const flash = await this.flash;
+      if (flash.get("timedout") != null && flash.get("alert") != null) {
+        flash.keep("timedout");
+        flash.keep("alert");
+      } else {
+        flash.set("alert", this.i18nMessage());
+      }
+    }
+    await this.redirectTo(await this.redirectUrl());
+  }
+
+  /** @internal */
+  protected i18nOptions(options: Options): Options {
+    return options;
+  }
+
+  /** @internal */
+  protected i18nMessage(default_: unknown = null): string {
+    const message = this.wardenMessage() ?? default_ ?? ":unauthenticated";
+
+    if (typeof message === "string" && message.startsWith(":")) {
+      let options: Options = {};
+      options.resourceName = this.scope();
+      options.scope = "devise.failure";
+      options.default = [message];
+      const authKeys = this.scopeClass().authenticationKeys;
+      const humanKeys = (Array.isArray(authKeys) ? authKeys : Object.keys(authKeys)).map((key) => {
+        const humanKey = this.scopeClass().humanAttributeName(key);
+        return downcaseFirst(humanKey);
+      });
+      options.authentication_keys = humanKeys.join(
+        I18n.t("support.array.words_connector") as string,
+      );
+      options = this.i18nOptions(options);
+
+      const msg = I18n.t(`${this.scope()}.${message.slice(1)}`, options) as string;
+      return msg.startsWith(humanKeys[0]) ? upcaseFirst(msg) : msg;
+    } else {
+      return String(message);
+    }
+  }
+
+  /** @internal */
+  i18nLocale(): unknown {
+    return this.wardenOptions().locale;
+  }
+
+  /** @internal */
+  protected async redirectUrl(): Promise<string> {
+    if (this.wardenMessage() === ":timeout") {
+      if (this.isFlashingFormat()) (await this.flash).set("timedout", true);
+
+      const path = this.request.isGet()
+        ? this.attemptedPath()
+        : this.extractPathFromLocation(this.request.referrer);
+
+      return (path as string | null | undefined) ?? this.scopeUrl();
+    } else {
+      return this.scopeUrl();
+    }
+  }
+
+  /** @internal */
+  protected route(scope: string): string {
+    return camelize(`new_${scope}_session_url`, "lower");
+  }
+
+  /** @internal */
+  protected scopeUrl(): string {
+    const opts: Options = {};
+
+    opts.scriptName = null;
+
+    const route = this.route(this.scope());
+
+    if (!this.isSkipFormat()) opts.format = this.requestFormat();
+
+    const routerName = Devise.mappings[this.scope()].routerName ?? Devise.availableRouterName();
+    const context = rbFSend(this, routerName) as object;
+
+    if (this.isRelativeUrlRoot()) {
+      opts.scriptName = this.relativeUrlRoot();
+    }
+
+    if (rbObjRespondTo(context, route)) {
+      return rbFSend(context, route, opts) as string;
+    } else if (rbObjRespondTo(this, "rootUrl")) {
+      return (this as unknown as { rootUrl(opts: Options): string }).rootUrl(opts);
+    } else {
+      return "/";
+    }
+  }
+
+  /** @internal */
+  protected isSkipFormat(): boolean {
+    return ["html", "*/*", "turbo_stream"].includes(toS(this.requestFormat()));
+  }
+
+  /** @internal */
+  protected isHttpAuth(): boolean {
+    if (this.request.isXhr()) {
+      return Devise.httpAuthenticatableOnXhr;
+    } else {
+      return !(this.requestFormat() != null && this.isNavigationalFormat());
+    }
+  }
+
+  /** @internal */
+  protected isHttpAuthHeader(): boolean {
+    return !!this.scopeClass().httpAuthenticatable && !this.request.isXhr();
+  }
+
+  /** @internal */
+  protected httpAuthBody(): string {
+    if (this.requestFormat() == null) return this.i18nMessage();
+    const method = `to_${toS(this.requestFormat())}`;
+    if (method === "to_xml") {
+      return toXml({ error: this.i18nMessage() }, { root: "errors" });
+    } else if (Object.hasOwn(HASH_CONVERSIONS, method)) {
+      return HASH_CONVERSIONS[method]({ error: this.i18nMessage() }) as string;
+    } else {
+      return this.i18nMessage();
+    }
+  }
+
+  /** @internal */
+  protected recallApp(app: string): RackApp {
+    const [controller, action] = app.split("#");
+    const controllerName = camelize(controller);
+    const controllerKlass = constantize(
+      `${controllerName}Controller`,
+    ) as typeof ActionController.Metal;
+    return controllerKlass.action(action) as RackApp;
+  }
+
+  /** @internal */
+  protected warden(): Warden {
+    const request = this.request as Request;
+    return (
+      rbObjRespondTo(request, "getHeader") ? request.getHeader("warden") : request.env["warden"]
+    ) as Warden;
+  }
+
+  /** @internal */
+  protected wardenOptions(): Options {
+    const request = this.request as Request;
+    return (
+      rbObjRespondTo(request, "getHeader")
+        ? request.getHeader("warden.options")
+        : request.env["warden.options"]
+    ) as Options;
+  }
+
+  /** @internal */
+  protected wardenMessage(): unknown {
+    return (this._message ??= this.warden().message ?? this.wardenOptions().message);
+  }
+
+  /** @internal */
+  protected scope(): string {
+    return (this._scope ??=
+      (this.wardenOptions().scope as string | undefined) ?? (Devise.defaultScope as string));
+  }
+
+  /** @internal */
+  protected scopeClass(): ScopeClass {
+    return (this._scopeClass ??= Devise.mappings[this.scope()].to as unknown as ScopeClass);
+  }
+
+  /** @internal */
+  protected attemptedPath(): unknown {
+    return this.wardenOptions().attemptedPath;
+  }
+
+  /** @internal */
+  protected async storeLocationBang(): Promise<void> {
+    if (this.request.isGet() && !this.isHttpAuth()) {
+      await this.storeLocationFor(this.scope(), this.attemptedPath());
+    }
+  }
+
+  /** @internal */
+  protected isNavigationalFormat(): boolean {
+    return Devise.navigationalFormats.includes(this.requestFormat() as string);
+  }
+
+  /** @internal */
+  protected isFlashingFormat(): boolean {
+    return rbObjRespondTo(this.request, "flash") && this.isNavigationalFormat();
+  }
+
+  /** @internal */
+  protected requestFormat(): unknown {
+    return (this._requestFormat ??= tryCall(this.request.format() as object, "ref"));
+  }
+
+  /** @internal */
+  protected relativeUrlRoot(): string | null {
+    if (this._relativeUrlRoot === undefined) {
+      const config = Trails.application!.config as object;
+
+      this._relativeUrlRoot = ((tryCall(config, "relativeUrlRoot") as string | null | undefined) ??
+        tryCall((config as { actionController: object }).actionController, "relativeUrlRoot")) as
+        | string
+        | null;
+    }
+    return this._relativeUrlRoot;
+  }
+
+  /** @internal */
+  protected isRelativeUrlRoot(): boolean {
+    return isPresent(this.relativeUrlRoot());
+  }
+
+  static {
+    runLoadHooks("devise_failure_app", this);
+  }
+}
+
+Devise.FailureApp = FailureApp;

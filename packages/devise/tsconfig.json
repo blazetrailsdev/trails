@@ -10,6 +10,7 @@
     { "path": "../ruby-compat" },
     { "path": "../activesupport" },
     { "path": "../actionview" },
+    { "path": "../rack" },
     { "path": "../actionpack" },
     { "path": "../activerecord" },
     { "path": "../date" },

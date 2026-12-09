@@ -37,7 +37,8 @@ export {
   MissingExactTemplate,
 } from "./metal/exceptions.js";
 
-export { UnsafeRedirectError } from "./metal/redirecting.js";
+export { Redirecting, UnsafeRedirectError } from "./metal/redirecting.js";
+export { UrlFor } from "./metal/url-for.js";
 export { MissingRenderer, Renderers } from "./metal/renderers.js";
 export { Collector, VariantCollector } from "./metal/mime-responds.js";
 export { BrowserBlocker } from "./metal/allow-browser.js";

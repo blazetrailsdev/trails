@@ -41,6 +41,7 @@
     "@blazetrails/bcrypt": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
