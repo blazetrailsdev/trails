@@ -89,3 +89,49 @@ describe("node stdio", () => {
     expect(setBlocking.mock.calls).toEqual([[true], [true]]);
   });
 });
+
+describe("the Bun stdio writes", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+  });
+
+  it("writes stdout and stderr with a blocking writeSync where the stream has no setBlocking", () => {
+    const written: [number, string][] = [];
+    const fs = {
+      writeSync(fd: number, buffer: Uint8Array, offset: number): number {
+        const end = Math.min(buffer.length, offset + 3);
+        written.push([fd, new TextDecoder().decode(buffer.subarray(offset, end))]);
+        return end - offset;
+      },
+    };
+    const streamWithoutHandle = (stream: NodeJS.WriteStream) =>
+      new Proxy(stream, {
+        get: (target, key) => (key === "_handle" ? undefined : Reflect.get(target, key, target)),
+      });
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) => {
+          if (key === "versions") return { node: "24.3.0", bun: "1.3.6" };
+          if (key === "stdout") return streamWithoutHandle(target.stdout);
+          if (key === "stderr") return streamWithoutHandle(target.stderr);
+          if (key === "getBuiltinModule") {
+            return (id: string) => (id === "node:fs" ? fs : target.getBuiltinModule(id));
+          }
+          return Reflect.get(target, key, target);
+        },
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    const adapter = getProcessAdapter();
+    adapter.stdout.write("hello");
+    adapter.stderr.write("oops");
+    expect(written).toEqual([
+      [1, "hel"],
+      [1, "lo"],
+      [2, "oop"],
+      [2, "s"],
+    ]);
+  });
+});
