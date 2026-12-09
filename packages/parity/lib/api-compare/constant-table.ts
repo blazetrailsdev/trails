@@ -88,7 +88,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   thor: { root: "Thor", collapse: ["parser"], siblings: true },
   trailties: { root: "Rails", collapse: ["commands"] },
   responders: { root: "Responders", siblings: true },
-  devise: { root: "Devise", collapse: ["devise", "generators/devise"], siblings: true },
+  devise: { root: "Devise", collapse: ["generators/devise"], siblings: true },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

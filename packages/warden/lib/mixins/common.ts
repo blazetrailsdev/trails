@@ -1,5 +1,6 @@
 import { Request } from "@blazetrails/rack";
 import { hashClear } from "@blazetrails/ruby-compat/hash";
+import { reopenable } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Warden } from "../namespaces.js";
 
@@ -36,6 +37,11 @@ export const Common = {
     return await hashClear(this.rawSession());
   },
 };
+
+Object.defineProperty(Common, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
+});
 
 export const Mixins = { Common };
 Warden.Mixins = Mixins;

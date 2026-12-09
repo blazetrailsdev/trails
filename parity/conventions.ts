@@ -104,6 +104,18 @@ export const RUBY_FILE_TS_OVERRIDE_GROUPS: RubyFileTsOverrideGroup[] = [
       "activestorage:variant_record.rb": "app/models/active-storage/variant-record.ts",
       "activestorage:variant_with_record.rb": "app/models/active-storage/variant-with-record.ts",
       "activestorage:variation.rb": "app/models/active-storage/variation.ts",
+      "devise:devise_controller.rb": "app/controllers/devise-controller.ts",
+      "devise:devise/confirmations_controller.rb":
+        "app/controllers/devise/confirmations-controller.ts",
+      "devise:devise/omniauth_callbacks_controller.rb":
+        "app/controllers/devise/omniauth-callbacks-controller.ts",
+      "devise:devise/passwords_controller.rb": "app/controllers/devise/passwords-controller.ts",
+      "devise:devise/registrations_controller.rb":
+        "app/controllers/devise/registrations-controller.ts",
+      "devise:devise/sessions_controller.rb": "app/controllers/devise/sessions-controller.ts",
+      "devise:devise/unlocks_controller.rb": "app/controllers/devise/unlocks-controller.ts",
+      "devise:devise_helper.rb": "app/helpers/devise-helper.ts",
+      "devise:devise/mailer.rb": "app/mailers/devise/mailer.ts",
     },
   },
   {

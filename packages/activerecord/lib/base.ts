@@ -7,9 +7,9 @@ import {
   hasKey,
   hashAref,
 } from "@blazetrails/ruby-compat/hash";
-import { shadowsIncluded } from "@blazetrails/ruby-compat/include";
+import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
-import { rbDeclareIvar, rbModName, toS } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
 import type { Identification } from "@blazetrails/globalid";
@@ -1271,6 +1271,8 @@ export class Base extends Model {
 
   /**
    * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.0.5.2/activerecord/lib/active_record/inheritance.rb:56-78
+   * @inlinedFrom Devise::Models::Confirmable#initialize devise/v5.0.4/lib/devise/models/confirmable.rb:61-68
+   * @inlinedFrom Devise::Models::DatabaseAuthenticatable#initialize devise/v5.0.4/lib/devise/models/database_authenticatable.rb:42-46
    * @inlinedFrom ActiveRecord::Core#initialize rails/v8.0.5.2/activerecord/lib/active_record/core.rb:471-482
    * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84
    * @inventedArm if — PERMANENT
@@ -1311,6 +1313,22 @@ export class Base extends Model {
       }
     }
     super(null);
+
+    const ivars = this as Record<string, unknown>;
+    if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable)) {
+      ivars._bypassConfirmationPostpone = false;
+      ivars._skipReconfirmationInCallback = false;
+      ivars._reconfirmationRequired = false;
+      ivars._skipConfirmationNotification = false;
+      ivars._rawConfirmationToken = null;
+    }
+    if (
+      !allocating &&
+      isModuleIncluded(new.target, TopLevel.Devise?.Models.DatabaseAuthenticatable)
+    ) {
+      ivars._skipEmailChangedNotification = false;
+      ivars._skipPasswordChangeNotification = false;
+    }
 
     if (!allocating) {
       this._newRecord = true;
@@ -2541,3 +2559,9 @@ Table.engine = {
     return Base.connectionPool().withConnectionSync(block);
   },
 };
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Devise?: { Models: { Confirmable?: object; DatabaseAuthenticatable?: object } };
+  }
+}
