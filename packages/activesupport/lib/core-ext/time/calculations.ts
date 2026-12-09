@@ -50,21 +50,20 @@ export function current(): TimeWithZone | RubyTime {
 export const atWithoutCoercion = RubyTime.at;
 
 export function atWithCoercion(
-  this: typeof RubyTime | void,
+  this: typeof RubyTime,
   timeOrNumber: unknown,
   ...args: unknown[]
 ): RubyTime {
-  const klass = this ?? RubyTime;
   if (args.length === 0) {
     if (timeOrNumber instanceof TimeWithZone) {
-      return atWithoutCoercion.call(klass, timeOrNumber.toR()).getlocal();
+      return atWithoutCoercion.call(this, timeOrNumber.toR()).getlocal();
     } else if (timeOrNumber instanceof RubyDateTime) {
-      return atWithoutCoercion.call(klass, toF(timeOrNumber)).getlocal();
+      return atWithoutCoercion.call(this, toF(timeOrNumber)).getlocal();
     } else {
-      return atWithoutCoercion.call(klass, timeOrNumber);
+      return atWithoutCoercion.call(this, timeOrNumber);
     }
   } else {
-    return (atWithoutCoercion as (...a: unknown[]) => RubyTime).call(klass, timeOrNumber, ...args);
+    return (atWithoutCoercion as (...a: unknown[]) => RubyTime).call(this, timeOrNumber, ...args);
   }
 }
 
