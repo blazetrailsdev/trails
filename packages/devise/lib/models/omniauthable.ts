@@ -1,0 +1,21 @@
+import { Concern, extend } from "@blazetrails/activesupport";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Devise } from "../namespaces.js";
+
+export const ClassMethods = {};
+Devise.Models!.config(ClassMethods, "omniauthProviders");
+
+export class Omniauthable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+  declare static ClassMethods: typeof ClassMethods;
+
+  static requiredFields(_klass: unknown): string[] {
+    return [];
+  }
+}
+
+extend(Omniauthable, Concern);
+Object.defineProperty(Omniauthable, "ClassMethods", { value: ClassMethods });
+
+Devise.Models!.Omniauthable = Omniauthable;

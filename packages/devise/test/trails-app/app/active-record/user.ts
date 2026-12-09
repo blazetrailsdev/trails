@@ -1,0 +1,35 @@
+import { Base } from "@blazetrails/activerecord";
+import { mattrAccessor } from "@blazetrails/activesupport";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type { DeviseModel } from "../../../orm/active-record.js";
+import { SharedUser } from "../../lib/shared-user.js";
+import { Shim } from "./shim.js";
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface User extends DeviseModel {
+  username: string | null;
+  facebook_token: string | null;
+  otherKey: unknown;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class User extends Base {
+  declare static validationsPerformed: boolean | null;
+
+  static {
+    include(this, Shim);
+    include(this, SharedUser);
+
+    this.validates("sign_in_count", { presence: true });
+
+    mattrAccessor.call(this, "validationsPerformed");
+
+    this.afterValidation(":afterValidationCallback");
+  }
+
+  afterValidationCallback(): void {
+    User.validationsPerformed = true;
+  }
+}
+constSet(TopLevel, "User", User);

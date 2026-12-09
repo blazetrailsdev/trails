@@ -1,0 +1,25 @@
+import { Concern, extend } from "@blazetrails/activesupport";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Devise } from "../namespaces.js";
+
+export const ClassMethods = {
+  newWithSession<T>(this: new (params: unknown) => T, params: unknown, _session: unknown): T {
+    return new this(params);
+  },
+};
+Devise.Models!.config(ClassMethods, "signInAfterChangePassword");
+
+export class Registerable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+  declare static ClassMethods: typeof ClassMethods;
+
+  static requiredFields(_klass: unknown): string[] {
+    return [];
+  }
+}
+
+extend(Registerable, Concern);
+Object.defineProperty(Registerable, "ClassMethods", { value: ClassMethods });
+
+Devise.Models!.Registerable = Registerable;

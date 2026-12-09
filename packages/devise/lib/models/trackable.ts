@@ -1,0 +1,59 @@
+import type { Base } from "@blazetrails/activerecord";
+import { Time } from "@blazetrails/date";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Devise } from "../namespaces.js";
+
+interface Request {
+  remoteIp: string | null;
+}
+
+type TrackableRecord = Base &
+  Trackable & {
+    current_sign_in_at: Time | null;
+    last_sign_in_at: Time | null;
+    current_sign_in_ip: string | null;
+    last_sign_in_ip: string | null;
+    sign_in_count: number | null;
+  };
+
+export class Trackable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+
+  static requiredFields(_klass: unknown): string[] {
+    return [
+      "current_sign_in_at",
+      "current_sign_in_ip",
+      "last_sign_in_at",
+      "last_sign_in_ip",
+      "sign_in_count",
+    ];
+  }
+
+  updateTrackedFields(this: TrackableRecord, request: Request): void {
+    const [oldCurrent, newCurrent] = [this.current_sign_in_at, Time.now().utc()];
+    this.last_sign_in_at = oldCurrent ?? newCurrent;
+    this.current_sign_in_at = newCurrent;
+
+    const [oldCurrentIp, newCurrentIp] = [this.current_sign_in_ip, this.extractIpFrom(request)];
+    this.last_sign_in_ip = oldCurrentIp ?? newCurrentIp;
+    this.current_sign_in_ip = newCurrentIp;
+
+    this.sign_in_count ??= 0;
+    this.sign_in_count += 1;
+  }
+
+  async updateTrackedFieldsBang(this: TrackableRecord, request: Request): Promise<unknown> {
+    if (this.isNewRecord()) return null;
+
+    this.updateTrackedFields(request);
+    return await this.save({ validate: false });
+  }
+
+  /** @internal */
+  protected extractIpFrom(request: Request): string | null {
+    return request.remoteIp;
+  }
+}
+
+Devise.Models!.Trackable = Trackable;

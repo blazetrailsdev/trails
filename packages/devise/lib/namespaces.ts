@@ -17,7 +17,19 @@ export interface DeviseNamespace extends AutoloadModule {
   OmniAuth?: { Config: new (provider: unknown, args: unknown[]) => { strategyName: string } };
   Mapping?: typeof import("./mapping.js").Mapping;
   Models?: typeof import("./models.js").Models &
-    Extended<typeof Autoload> & { Authenticatable?: object };
+    Extended<typeof Autoload> & {
+      Authenticatable?: typeof import("./models/authenticatable.js").Authenticatable;
+      DatabaseAuthenticatable?: typeof import("./models/database-authenticatable.js").DatabaseAuthenticatable;
+      Validatable?: typeof import("./models/validatable.js").Validatable;
+      Confirmable?: typeof import("./models/confirmable.js").Confirmable;
+      Lockable?: typeof import("./models/lockable.js").Lockable;
+      Recoverable?: typeof import("./models/recoverable.js").Recoverable;
+      Registerable?: typeof import("./models/registerable.js").Registerable;
+      Rememberable?: typeof import("./models/rememberable.js").Rememberable;
+      Timeoutable?: typeof import("./models/timeoutable.js").Timeoutable;
+      Trackable?: typeof import("./models/trackable.js").Trackable;
+      Omniauthable?: typeof import("./models/omniauthable.js").Omniauthable;
+    };
   Controllers: AutoloadModule & {
     Helpers?: { defineHelpers(mapping: import("./mapping.js").Mapping): void };
     UrlHelpers?: { removeHelpersBang(): void; generateHelpersBang(): void };
