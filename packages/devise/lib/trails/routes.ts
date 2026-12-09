@@ -117,7 +117,7 @@ rbModDefineMethod(
   function (this: Mapper, ...resources: (string | Options)[]): void {
     this._deviseFinalized = false;
     if (Devise.secretKey == null) this.raiseNoSecretKey();
-    const options = extractOptionsBang<Options>(resources);
+    const options: Options = extractOptionsBang(resources);
 
     if (isPresent(this._scope.get("as"))) options.as ??= this._scope.get("as");
     if (isPresent(this._scope.get("module"))) options.module ??= this._scope.get("module");
