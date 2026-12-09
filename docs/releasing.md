@@ -17,9 +17,10 @@ version, by `.github/workflows/release.yml`.
    dispatches `release.yml` and `release-perf.yml` on the tag. If that job
    fails before tagging, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
-   tag still publishes and runs release perf. If only the `release-perf.yml`
-   dispatch fails, re-running the job exits at "tag already exists", so
-   dispatch it by hand:
+   tag still publishes and runs release perf. If either dispatch fails after
+   the tag is pushed, re-running the job exits at "tag already exists", so
+   dispatch whichever did not run by hand:
+   `gh workflow run release.yml --ref v<version>` and
    `gh workflow run release-perf.yml --ref v<version> -f new_ref=v<version>`.
 
 The workflow's Build and pack job builds, runs
