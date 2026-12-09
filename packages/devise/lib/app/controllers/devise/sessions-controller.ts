@@ -1,4 +1,5 @@
 import { I18n, isBlank } from "@blazetrails/activesupport";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
@@ -50,14 +51,14 @@ export class SessionsController extends DeviseController {
 
   /** @internal */
   protected signInParams(): unknown {
-    return this.deviseParameterSanitizer().sanitize("sign_in");
+    return this.deviseParameterSanitizer().sanitize("signIn");
   }
 
   /** @internal */
   protected serializeOptions(resource: unknown): Options {
     const keys = (this.resourceClass() as { authenticationKeys: unknown[] | Options })
       .authenticationKeys;
-    let methods = Array.isArray(keys) ? [...keys] : keys;
+    let methods = rbObjDup(keys);
     if (!Array.isArray(methods)) methods = Object.keys(methods);
     if (rbObjRespondTo(resource, "password")) methods.push("password");
     return { methods, only: ["password"] };

@@ -2,11 +2,13 @@ import { AbstractController, ActionController, Mime } from "@blazetrails/actionp
 import { I18n, constantize, isPresent, runLoadHooks } from "@blazetrails/activesupport";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { block as rbBlock, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import {
   TopLevel,
   rbInspect,
+  rbIvarGet,
+  rbIvarSet,
   rbObjIvarGet,
   rbObjIvarSet,
   rbObjRespondTo,
@@ -39,24 +41,31 @@ export class DeviseController extends ParentController {
       this.helperMethod(...helpers);
     }
 
+    this.prototype.scopeName = this.prototype.resourceName;
+
     this.prependBeforeAction(":assertIsDeviseResourceBang");
     this.responder = Devise.responder;
     if (Object.keys(this.mimesForRespondTo).length === 0) this.respondTo("html");
   }
 
   declare static isScopedViews: () => unknown;
-  declare private _devisePrefixes?: string[];
+  /** @internal */
+  declare protected scopeName: () => string;
   declare private _deviseMapping?: Mapping | null;
   declare private _navigationalFormats?: unknown[];
-  declare private _minimumPasswordLength?: unknown;
 
   override _prefixes(): string[] {
-    return (this._devisePrefixes ??=
+    let prefixes = rbIvarGet(this, "_prefixes") as string[] | null;
+    prefixes ??= rbIvarSet(
+      this,
+      "_prefixes",
       rtest((this.constructor as typeof DeviseController).isScopedViews()) &&
-      this.request &&
-      this.deviseMapping()
+        this.request &&
+        this.deviseMapping()
         ? [`${this.deviseMapping()!.scopedPath}/${this.controllerName}`, ...super._prefixes()]
-        : super._prefixes());
+        : super._prefixes(),
+    ) as string[];
+    return prefixes;
   }
 
   static override internalMethods(): string[] {
@@ -73,11 +82,6 @@ export class DeviseController extends ParentController {
   /** @internal */
   protected resourceName(): string {
     return this.deviseMapping()!.name;
-  }
-
-  /** @internal */
-  protected scopeName(): string {
-    return this.resourceName();
   }
 
   /** @internal */
@@ -200,9 +204,11 @@ This may happen for two reasons:
   /** @internal */
   protected setMinimumPasswordLength(): void {
     if ((this.deviseMapping() as unknown as { isValidatable(): boolean }).isValidatable()) {
-      this._minimumPasswordLength = (
-        this.resourceClass() as { passwordLength: { min(): unknown } }
-      ).passwordLength.min();
+      rbObjIvarSet(
+        this,
+        "@minimum_password_length",
+        (this.resourceClass() as { passwordLength: { min(): unknown } }).passwordLength.min(),
+      );
     }
   }
 
@@ -235,9 +241,13 @@ This may happen for two reasons:
   /** @internal */
   protected respondWithNavigational(...args: unknown[]): Promise<unknown> {
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as () => unknown) : undefined;
-    return this.respondWith(...args, (format: Format) => {
-      format.any(...this.navigationalFormats(), block);
-    });
+    return this.respondWith(
+      ...args,
+      rbBlock((format: Format) => {
+        if (block) format.any(...this.navigationalFormats(), block);
+        else format.any(...this.navigationalFormats());
+      }),
+    );
   }
 
   /** @internal */

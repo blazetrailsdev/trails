@@ -1,5 +1,6 @@
 import "@blazetrails/orm-adapter";
 import "@blazetrails/responders";
+import { Responder } from "./controllers/responder.js";
 import "@blazetrails/warden";
 import {
   Dependencies,
@@ -287,6 +288,7 @@ mattrAccessor.call(Devise, "navigationalFormats");
 Devise.navigationalFormats = ["*/*", ":html", ":turbo_stream"];
 
 mattrAccessor.call(Devise, "responder");
+Devise.responder = Responder;
 
 mattrAccessor.call(Devise, "signOutAllScopes");
 Devise.signOutAllScopes = true;
