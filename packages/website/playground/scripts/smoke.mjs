@@ -112,14 +112,17 @@ if (process.env.VERBOSE)
   page.on("response", (r) => r.status() >= 400 && console.log("[bad]", r.status(), r.url()));
 if (process.env.VERBOSE) page.on("console", (m) => console.log(`[${m.type()}]`, m.text()));
 const overlaps = [];
-await context.exposeFunction("smokeOverlap", (text) => overlaps.push(text));
-await context.addInitScript(() => {
-  globalThis.addEventListener("message", (event) => {
-    const text = event.data?.type === "console" ? event.data.text : null;
-    if (typeof text === "string" && text.includes("Overlapping async context scopes"))
-      globalThis.smokeOverlap(text);
+const guardOverlaps = async (ctx) => {
+  await ctx.exposeFunction("smokeOverlap", (text) => overlaps.push(text));
+  await ctx.addInitScript(() => {
+    globalThis.addEventListener("message", (event) => {
+      const text = event.data?.type === "console" ? event.data.text : null;
+      if (typeof text === "string" && text.includes("Overlapping async context scopes"))
+        globalThis.smokeOverlap(text);
+    });
   });
-});
+};
+await guardOverlaps(context);
 const frame = page.frameLocator("#preview");
 const shot = async (name) => {
   if (!shots) return;
@@ -966,6 +969,7 @@ try {
   console.log("at phone width the page is the running app alone");
 
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
+  await guardOverlaps(phone);
   const monacoRequests = [];
   const checkerRequests = [];
   phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
@@ -1021,6 +1025,7 @@ try {
   console.log("a second page on the same app boots on the holder's copy");
 
   const noOpfs = await browser.newContext();
+  await guardOverlaps(noOpfs);
   await noOpfs.addInitScript(() => {
     delete globalThis.StorageManager.prototype.getDirectory;
   });
