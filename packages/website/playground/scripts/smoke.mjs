@@ -631,6 +631,9 @@ try {
   );
   if ((await page.locator("#url").inputValue()) !== "/notes/new")
     throw new Error("a preview load replaced the address being typed");
+  await page.locator("#url").dispatchEvent("blur");
+  if ((await page.locator("#url").inputValue()) !== "/notes/new")
+    throw new Error("the window losing focus replaced the address being typed");
   await page.locator("#url").blur();
   if ((await page.locator("#url").inputValue()) === "/notes/new")
     throw new Error("an abandoned address outlived the preview load it held off");
