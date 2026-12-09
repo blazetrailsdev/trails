@@ -85,7 +85,7 @@ async function go(version) {
   padding: 8px 16px;
   text-align: center;
   font-size: 14px;
-  background: var(--vp-c-warning-soft);
+  background: linear-gradient(var(--vp-c-warning-soft), var(--vp-c-warning-soft)), var(--vp-c-bg);
   color: var(--vp-c-text-1);
 }
 .bt-version-banner a {
