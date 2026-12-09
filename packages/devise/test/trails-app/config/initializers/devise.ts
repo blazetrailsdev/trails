@@ -2,6 +2,7 @@ import { hours, include, onLoad } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { Devise } from "../../../../lib/index.js";
 import "../../../../lib/orm/active-record.js";
+import { LazyLoadTestModule } from "../../lib/lazy-load-test-module.js";
 
 Devise.setup((config) => {
   config.secretKey =
@@ -25,8 +26,7 @@ Devise.setup((config) => {
   config.pepper =
     "d142367154e5beacca404b1a6a4f8bc52c6fdcfa3ccc3cf8eb49f3458a688ee6ac3b9fae488432a3bfca863b8a90008368a9f3a3dfbe5a962e64b6ab8f3a3a1a";
 
-  onLoad("devise_failure_app", async function (this: object) {
-    const { LazyLoadTestModule } = await import("../../lib/lazy-load-test-module.js");
+  onLoad("devise_failure_app", function (this: object) {
     include(this, LazyLoadTestModule);
   });
 });

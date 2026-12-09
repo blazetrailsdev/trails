@@ -123,6 +123,12 @@ describe("assertionValueMismatch", () => {
     ).toBeNull();
   });
 
+  it("folds a kebab digit segment onto its snake_case Rails spelling", () => {
+    expect(
+      assertionValueMismatch(["assert_equal"], ["s:oauth_2"], ["toBe"], ["s:oauth-2"], false),
+    ).toBeNull();
+  });
+
   it("still compares a hyphenated Rails literal verbatim", () => {
     expect(
       assertionValueMismatch(["assert_equal"], ["s:utf-8"], ["toBe"], ["s:utf8"], false),

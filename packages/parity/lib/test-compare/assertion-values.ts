@@ -394,7 +394,7 @@ export function assertionValueMismatch(
   return deltas.length > 0 ? deltas : null;
 }
 
-const KEBAB_VALUE_RE = /^s:.*[a-z0-9]-[a-z]/;
+const KEBAB_VALUE_RE = /^s:.*[a-z0-9]-[a-z0-9]/;
 
 /**
  * A value Rails spells snake_case is kebab-case in trails (CLAUDE.md, "Casing

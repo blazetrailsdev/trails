@@ -131,6 +131,7 @@ declare module "./namespaces.js" {
 Devise.autoload("Delegator", "devise/delegator");
 Devise.autoload("Encryptor", "devise/encryptor");
 Devise.autoload("FailureApp", "devise/failure_app");
+Devise.loadPath["devise/failure_app"] = () => import("./failure-app.js");
 Devise.autoload("OmniAuth", "devise/omniauth");
 Devise.autoload("Orm", "devise/orm");
 Devise.autoload("ParameterFilter", "devise/parameter_filter");

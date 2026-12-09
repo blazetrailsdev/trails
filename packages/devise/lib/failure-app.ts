@@ -20,8 +20,10 @@ import {
 } from "@blazetrails/activesupport";
 import { statusCode } from "@blazetrails/rack";
 import { Trails } from "@blazetrails/trailties";
+import { toYaml } from "@blazetrails/ruby-compat/psych/core-ext";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
+  rtest,
   rbFSend,
   rbInspect,
   rbIvarGet,
@@ -48,6 +50,7 @@ type Request = ActionDispatchRequest & {
 };
 
 const HASH_CONVERSIONS: Record<string, (hash: Options) => unknown> = {
+  to_yaml: (hash) => toYaml(hash),
   to_json: (hash) =>
     ToJsonWithActiveSupportEncoder.toJSON.call(
       hash as unknown as ToJsonWithActiveSupportEncoderHost,
@@ -65,7 +68,9 @@ export interface FailureApp {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FailureApp extends ActionController.Metal {
   static {
+    const defaultUrlOptions = Object.getOwnPropertyDescriptor(this, "defaultUrlOptions")!;
     include(this, ActionController.UrlFor);
+    Object.defineProperty(this, "defaultUrlOptions", defaultUrlOptions);
     include(this, ActionController.Redirecting);
 
     include(this, Trails.application!.routes().urlHelpers());
@@ -104,7 +109,7 @@ export class FailureApp extends ActionController.Metal {
     return rbProcCall(respond, env);
   }
 
-  static defaultUrlOptions(..._args: unknown[]): Options {
+  static get defaultUrlOptions(): Options {
     const parent = constantize(Devise.parentController);
     return (tryCall(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
   }
@@ -175,7 +180,7 @@ export class FailureApp extends ActionController.Metal {
     await this.storeLocationBang();
     if (this.isFlashingFormat()) {
       const flash = await this.flash;
-      if (flash.get("timedout") != null && flash.get("alert") != null) {
+      if (rtest(flash.get("timedout")) && rtest(flash.get("alert"))) {
         flash.keep("timedout");
         flash.keep("alert");
       } else {
@@ -202,9 +207,7 @@ export class FailureApp extends ActionController.Metal {
       const authKeys = this.scopeClass().authenticationKeys;
       const humanKeys = (Array.isArray(authKeys) ? authKeys : Object.keys(authKeys)).map((key) => {
         const humanKey = this.scopeClass().humanAttributeName(key);
-        return rbObjRespondTo(humanKey, "downcaseFirst")
-          ? downcaseFirst(humanKey)
-          : humanKey[0].toLowerCase() + humanKey.slice(1);
+        return downcaseFirst(humanKey);
       });
       options.authentication_keys = humanKeys.join(
         I18n.t("support.array.words_connector") as string,
@@ -374,7 +377,7 @@ export class FailureApp extends ActionController.Metal {
 
   /** @internal */
   protected relativeUrlRoot(): string | null {
-    if (this._relativeUrlRoot === undefined) {
+    if (this._relativeUrlRoot == null) {
       const config = Trails.application!.config as object;
 
       this._relativeUrlRoot = ((tryCall(config, "relativeUrlRoot") as string | null | undefined) ??
