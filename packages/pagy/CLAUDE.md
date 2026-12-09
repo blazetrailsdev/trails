@@ -67,11 +67,16 @@ so both are async and are awaited once, in the initializer. Locale files keep
 the gem's snake_case keys and `%{item_name}` placeholders, so a helper passes
 its interpolations under those names.
 
-## `method_missing` definers in this package
+## Search integrations are not ported (`Search`, `Searcher`, the search paginators)
 
-`Pagy::Search::Arguments` (`gem/lib/pagy/classes/offset/search.rb`) records
-every call it does not answer, so its constructor returns a Proxy whose `get`
-trap hands a name `respond_to_missing?` claims to `methodMissing`. Its
-`respondToMissing` also refuses `then`: `await` reads `then` off any object, and
-a recorded `then` would make every `Arguments` a thenable that never settles.
-That one arm is permanent.
+trails ports pagy's ActiveRecord integration only. Its search integrations
+paginate through gems trails has no port of: elasticsearch-rails, Meilisearch,
+Searchkick, typesense-rails and ActiveSearch. So `classes/offset/search.rb`,
+`modules/searcher.rb` and the `elasticsearch_rails`, `meilisearch`,
+`rails_active_search`, `searchkick` and `typesense_rails` paginators are
+unported, with permanent `unported-files` rows, and `Method#pagy` registers no
+search paginator. `Pagy#search?` stays, as Ruby's base class defines it.
+
+Every test of those files is parked as `it.skip` under a `PERMANENT-SKIP:` line
+citing this section: `search_test.rb`, `searcher_test.rb`, and the five
+paginator tests. Ruled by the operator on 2026-12-09.

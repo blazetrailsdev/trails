@@ -6,14 +6,9 @@ import type { Options } from "../../pagy.js";
 import { CalendarPaginator } from "./calendar.js";
 import { CountishPaginator } from "./countish.js";
 import { CountlessPaginator } from "./countless.js";
-import { ElasticsearchTrailsPaginator } from "./elasticsearch-trails.js";
 import { KeynavJsPaginator } from "./keynav-js.js";
 import { KeysetPaginator } from "./keyset.js";
-import { MeilisearchPaginator } from "./meilisearch.js";
 import { OffsetPaginator } from "./offset.js";
-import { TrailsActiveSearchPaginator } from "./trails-active-search.js";
-import { SearchkickPaginator } from "./searchkick.js";
-import { TypesenseTrailsPaginator } from "./typesense-trails.js";
 
 const paginators = Object.freeze({
   offset: OffsetPaginator,
@@ -22,11 +17,6 @@ const paginators = Object.freeze({
   keyset: KeysetPaginator,
   keynavJs: KeynavJsPaginator,
   calendar: CalendarPaginator,
-  elasticsearchTrails: ElasticsearchTrailsPaginator,
-  meilisearch: MeilisearchPaginator,
-  trailsActiveSearch: TrailsActiveSearchPaginator,
-  searchkick: SearchkickPaginator,
-  typesenseTrails: TypesenseTrailsPaginator,
 });
 
 export type Paginator = keyof typeof paginators;

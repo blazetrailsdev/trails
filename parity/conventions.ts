@@ -1743,8 +1743,6 @@ export const TOKEN_RENAMES: Record<string, string> = {
   RAILS: "TRAILS",
   ViteRuby: "ViteAssets",
   ViteRails: "ViteTrails",
-  ElasticsearchRails: "ElasticsearchTrails",
-  TypesenseRails: "TypesenseTrails",
 };
 
 export const TS_CLASS_RENAMES: Record<string, string> = {
@@ -1756,10 +1754,6 @@ export const TS_CLASS_RENAMES: Record<string, string> = {
   GemfileEntry: "PackageEntry",
   ViteRuby: "ViteAssets",
   ViteRails: "ViteTrails",
-  ElasticsearchRails: "ElasticsearchTrails",
-  ElasticsearchRailsPaginator: "ElasticsearchTrailsPaginator",
-  TypesenseRails: "TypesenseTrails",
-  TypesenseRailsPaginator: "TypesenseTrailsPaginator",
 };
 
 export const PHRASE_RENAMES: Record<string, string> = {

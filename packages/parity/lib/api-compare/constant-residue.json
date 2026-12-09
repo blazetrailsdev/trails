@@ -1354,7 +1354,7 @@
     }
   },
   "pagy": {
-    "rows": 75,
+    "rows": 61,
     "excluded": ["pagy.ts::Pagy"],
     "unwalked": [],
     "residue": {
@@ -1380,14 +1380,6 @@
       "classes/offset/countish.ts::Countish": "Pagy::Offset::Countish",
       "classes/offset/countless.ts::Countless": "Pagy::Offset::Countless",
       "classes/offset/offset.ts::Offset": "Pagy::Offset",
-      "classes/offset/search.ts::Arguments": "Pagy::Search::Arguments",
-      "classes/offset/search.ts::ElasticsearchTrails": "Pagy::ElasticsearchTrails",
-      "classes/offset/search.ts::Meilisearch": "Pagy::Meilisearch",
-      "classes/offset/search.ts::Search": "Pagy::Search",
-      "classes/offset/search.ts::SearchBase": "Pagy::SearchBase",
-      "classes/offset/search.ts::Searchkick": "Pagy::Searchkick",
-      "classes/offset/search.ts::TrailsActiveSearch": "Pagy::TrailsActiveSearch",
-      "classes/offset/search.ts::TypesenseTrails": "Pagy::TypesenseTrails",
       "classes/request.ts::Request": "Pagy::Request",
       "deprecated.ts::Countless": "Pagy::Deprecated::Countless",
       "deprecated.ts::Deprecated": "Pagy::Deprecated",
@@ -1416,7 +1408,6 @@
       "modules/i18n/p11n/polish.ts::Polish": "Pagy::I18n::P11n::Polish",
       "modules/i18n/p11n/romanian.ts::Romanian": "Pagy::I18n::P11n::Romanian",
       "modules/i18n/p11n/west-slavic.ts::WestSlavic": "Pagy::I18n::P11n::WestSlavic",
-      "modules/searcher.ts::Searcher": "Pagy::Searcher",
       "next.ts::Discontinued": "Pagy::Discontinued",
       "next.ts::NextError": "Pagy::NextError",
       "tasks/sync.ts::SyncTask": "Pagy::SyncTask",
@@ -1425,14 +1416,9 @@
       "toolbox/paginators/calendar.ts::CalendarPaginator": "Pagy::CalendarPaginator",
       "toolbox/paginators/countish.ts::CountishPaginator": "Pagy::CountishPaginator",
       "toolbox/paginators/countless.ts::CountlessPaginator": "Pagy::CountlessPaginator",
-      "toolbox/paginators/elasticsearch-trails.ts::ElasticsearchTrailsPaginator": "Pagy::ElasticsearchTrailsPaginator",
       "toolbox/paginators/keynav-js.ts::KeynavJsPaginator": "Pagy::KeynavJsPaginator",
       "toolbox/paginators/keyset.ts::KeysetPaginator": "Pagy::KeysetPaginator",
-      "toolbox/paginators/meilisearch.ts::MeilisearchPaginator": "Pagy::MeilisearchPaginator",
-      "toolbox/paginators/offset.ts::OffsetPaginator": "Pagy::OffsetPaginator",
-      "toolbox/paginators/searchkick.ts::SearchkickPaginator": "Pagy::SearchkickPaginator",
-      "toolbox/paginators/trails-active-search.ts::TrailsActiveSearchPaginator": "Pagy::TrailsActiveSearchPaginator",
-      "toolbox/paginators/typesense-trails.ts::TypesenseTrailsPaginator": "Pagy::TypesenseTrailsPaginator"
+      "toolbox/paginators/offset.ts::OffsetPaginator": "Pagy::OffsetPaginator"
     }
   },
   "pg": {
