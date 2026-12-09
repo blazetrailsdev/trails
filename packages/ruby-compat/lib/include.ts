@@ -489,19 +489,19 @@ export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
 
   if (typeof c === "function" || (typeof c === "object" && c !== null)) {
     if (classSearchAncestor(cl, c)) return true;
-    if (_inHasInstance || !Object.hasOwn(c, Symbol.hasInstance)) return false;
-    _inHasInstance = true;
+    if (_hasInstanceCalling.has(c) || !Object.hasOwn(c, Symbol.hasInstance)) return false;
+    _hasInstanceCalling.add(c);
     try {
       return (c as { [Symbol.hasInstance](v: unknown): boolean })[Symbol.hasInstance](obj);
     } finally {
-      _inHasInstance = false;
+      _hasInstanceCalling.delete(c);
     }
   } else {
     throw new TypeError("class or module required");
   }
 }
 
-let _inHasInstance = false;
+const _hasInstanceCalling = new Set<unknown>();
 
 /** @perf 110ns — PERMANENT */
 const _ordinaryHasInstance = Function.prototype[Symbol.hasInstance];
