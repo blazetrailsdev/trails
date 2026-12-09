@@ -11,6 +11,7 @@
 import { actioncontroller, actiondispatch } from "../../../actionpack/parity/assertion-receipts.js";
 import { actionview, railsDomTesting } from "../../../actionview/parity/assertion-receipts.js";
 import { autolink } from "../../../autolink/parity/assertion-receipts.js";
+import { devise } from "../../../devise/parity/assertion-receipts.js";
 import { didYouMean } from "../../../did-you-mean/parity/assertion-receipts.js";
 import { erubi } from "../../../tse-compiler/parity/assertion-receipts.js";
 import { activejob } from "../../../activejob/parity/assertion-receipts.js";
@@ -67,6 +68,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   activerecord,
   activestorage,
   activesupport,
+  devise,
   "did-you-mean": didYouMean,
   erubi,
   "image-processing": imageProcessing,

@@ -1593,6 +1593,9 @@ importers:
       '@blazetrails/orm-adapter':
         specifier: workspace:*
         version: link:../orm-adapter
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
       '@blazetrails/responders':
         specifier: workspace:*
         version: link:../responders

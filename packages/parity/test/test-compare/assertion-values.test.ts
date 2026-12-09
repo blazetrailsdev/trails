@@ -111,6 +111,24 @@ describe("assertionValueMismatch", () => {
     ).toEqual([{ kind: "equal", rails: ["s:myTemplate"], trails: ["s:other-template"] }]);
   });
 
+  it("folds a kebab path segment inside a URL onto its snake_case Rails spelling", () => {
+    expect(
+      assertionValueMismatch(
+        ["assert_equal"],
+        ["s:http://test.host/users/sign_in.js"],
+        ["toBe"],
+        ["s:http://test.host/users/sign-in.js"],
+        false,
+      ),
+    ).toBeNull();
+  });
+
+  it("folds a kebab digit segment onto its snake_case Rails spelling", () => {
+    expect(
+      assertionValueMismatch(["assert_equal"], ["s:oauth_2"], ["toBe"], ["s:oauth-2"], false),
+    ).toBeNull();
+  });
+
   it("still compares a hyphenated Rails literal verbatim", () => {
     expect(
       assertionValueMismatch(["assert_equal"], ["s:utf-8"], ["toBe"], ["s:utf8"], false),

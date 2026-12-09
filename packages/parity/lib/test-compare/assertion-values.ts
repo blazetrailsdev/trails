@@ -394,14 +394,16 @@ export function assertionValueMismatch(
   return deltas.length > 0 ? deltas : null;
 }
 
-const KEBAB_VALUE_RE = /^s:[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+const KEBAB_VALUE_RE = /^s:.*[a-z0-9]-[a-z0-9]/;
 
 /**
  * A value Rails spells snake_case is kebab-case in trails (CLAUDE.md, "Casing
  * is translated, never mirrored"): `assert_equal :my_template`
  * (railties/test/application/generators_test.rb:154) is `"my-template"`. The
- * Ruby extractor emits the raw `s:my_template`. Only that pair folds: a
- * whole-token kebab trails value takes the Rails token's folded spelling when
+ * Ruby extractor emits the raw `s:my_template`, and a URL's path segment
+ * (`/users/sign_in`, vendor/devise/v5.0.4/test/failure_app_test.rb:101) is
+ * `/users/sign-in`. Only that pair folds: a trails value holding a kebab
+ * segment takes the Rails token's folded spelling when
  * the Rails side holds its exact snake_case form, so a Rails literal that is
  * already hyphenated (`utf-8`, `content-type`) is still compared verbatim.
  */
