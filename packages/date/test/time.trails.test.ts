@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError, Date as RbDate, DateTime } from "../lib/date.js";
 import { Time, Timezone, resetLocalTimeZoneId } from "../lib/time.js";
+import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import {
   Rational,
   env,
@@ -1114,5 +1115,20 @@ describe("a Time or DateTime subclass", () => {
     expect(d).toBeInstanceOf(DateTimeWithOffset);
     expect(d.newOffset(new Rational(1, 24))).toBeInstanceOf(DateTimeWithOffset);
     expect(Time.at(0).toDatetime()).toBeInstanceOf(DateTime);
+  });
+
+  it("Time.at with a tz object answers the receiving subclass", () => {
+    const zone = { name: "Plus1", utcToLocal: (t: Time) => t.getlocal(3600) };
+    const t = TimeWithOffset.at(0, { in: zone });
+    expect(t).toBeInstanceOf(TimeWithOffset);
+    expect(t.utcOffset).toBe(3600);
+  });
+
+  it("localtime leaves a local Time unchanged and raises FrozenError on a frozen one", () => {
+    const local = Time.at(0);
+    expect(local.localtime()).toBe(local);
+    const utc = Object.freeze(Time.at(0).utc());
+    expect(() => utc.localtime()).toThrow(FrozenError);
+    expect(() => utc.localtime(3600)).toThrow(FrozenError);
   });
 });

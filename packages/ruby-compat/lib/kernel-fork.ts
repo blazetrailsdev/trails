@@ -131,9 +131,11 @@ interface ForkedPipeBuffer {
 /**
  * `Kernel#spawn` / `Process.spawn` (`rb_f_spawn`, `vendor/ruby/v3.3.11/process.c:4808`):
  * starts `command` without waiting for it and answers its pid, which
- * {@link Process.wait} and {@link Process.kill} take. A lone `command` is a
- * command line for `/bin/sh -c`; with `args` it is the program, exec'd with
- * that argv. The trailing options take `out:` / `err:` as a filename and
+ * {@link Process.wait} and {@link Process.kill} take. With `args` it is the
+ * program, exec'd with that argv. A lone `command` goes through `/bin/sh -c`
+ * only where `rb_exec_fill_args` finds a shell meta character or a POSIX sh
+ * reserved word or special built-in first (`process.c:2575-2690`); otherwise
+ * it is split on spaces and tabs and exec'd directly. The trailing options take `out:` / `err:` as a filename and
  * `pgroup: true`.
  *
  * @nativeForm none
@@ -146,11 +148,14 @@ export function rbFSpawn(
 ): number {
   const last = rest.at(-1);
   const options = typeof last === "object" ? (rest.pop() as typeof last) : {};
-  const args = rest as string[];
+  let args: string[] | null = rest.length === 0 ? null : (rest as string[]);
+  if (args === null && !isUseShell(command)) {
+    [command, ...args] = command.split(/[ \t]+/).filter((w) => w !== "");
+  }
   const pid = getChildProcess().spawn!(
     command,
     { ...processEnv, ...env },
-    args.length === 0 ? null : args,
+    args,
     options,
     (status) => {
       terminated.push({ ...status, pid });
@@ -159,4 +164,63 @@ export function rbFSpawn(
   );
   children.add(pid);
   return pid;
+}
+
+const POSIX_SH_CMDS = [
+  "!",
+  ".",
+  ":",
+  "break",
+  "case",
+  "continue",
+  "do",
+  "done",
+  "elif",
+  "else",
+  "esac",
+  "eval",
+  "exec",
+  "exit",
+  "export",
+  "fi",
+  "for",
+  "if",
+  "in",
+  "readonly",
+  "return",
+  "set",
+  "shift",
+  "then",
+  "times",
+  "trap",
+  "unset",
+  "until",
+  "while",
+];
+
+/** `rb_exec_fill_args`' `use_shell` scan (`vendor/ruby/v3.3.11/process.c:2582-2667`). */
+function isUseShell(prog: string): boolean {
+  let firstStart = -1;
+  let firstLen = 0;
+  let hasMeta = false;
+  let p = 0;
+  for (; p < prog.length; p++) {
+    const c = prog[p];
+    if (c === " " || c === "\t") {
+      if (firstStart !== -1 && !firstLen) firstLen = p - firstStart;
+    } else if (firstStart === -1) {
+      firstStart = p;
+    }
+    if (!hasMeta && "*?{}[]<>()~&|\\$;'`\"\n#".includes(c)) hasMeta = true;
+    if (!firstLen) {
+      if (c === "=") hasMeta = true;
+      else if (c === "/") firstLen = 0x100;
+    }
+    if (hasMeta) break;
+  }
+  if (!hasMeta && firstStart !== -1) {
+    if (!firstLen) firstLen = p - firstStart;
+    if (POSIX_SH_CMDS.includes(prog.slice(firstStart, firstStart + firstLen))) hasMeta = true;
+  }
+  return hasMeta;
 }

@@ -20,6 +20,7 @@ import {
   timeToDf,
 } from "./date.js";
 import { Rational } from "@blazetrails/ruby-compat/rational";
+import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import {
   TEMPORAL_METHOD_TABLE,
   rbCTime,
@@ -31,6 +32,7 @@ import {
   rbCheckFuncall,
   rbObjClassname,
   TopLevel,
+  rbModName,
 } from "@blazetrails/ruby-compat/object";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { isRubyTzUptodate, setRubyTzUptodate } from "@blazetrails/ruby-compat/process-adapter";
@@ -694,7 +696,7 @@ export class Time extends rbCTime {
   ): Time {
     if (zone instanceof Timezone) zone = zone.identifier;
     if (maybeTzobjP(zone))
-      return Time.#zoneLocaltime(zone, Time.#atInstant(at, "UTC", false, subnano))!;
+      return Time.#zoneLocaltime(zone, Time.#atInstant(at, "UTC", false, subnano, klass))!;
     const instant = typeof at === "bigint" ? null : at;
     const epochNs = typeof at === "bigint" ? at : null;
     if (typeof zone === "number") {
@@ -737,6 +739,7 @@ export class Time extends rbCTime {
       s - time.toI(),
       false,
       time.#subnano,
+      rbObjClass(time) as typeof Time,
     );
     t.#zoneObject = zone;
     Time.#zoneSetDst(zone, t, time);
@@ -1947,6 +1950,19 @@ export class Time extends rbCTime {
    * receiver in place to local time, or to `utcOffset`.
    */
   localtime(utcOffset: number | string | object | null = null): this {
+    if (utcOffset == null) {
+      if (this.#localZone) return this;
+      this.#timeModify();
+      const zone = this.#zoneObject;
+      if (zone !== null && maybeTzobjP(zone)) {
+        const t = Time.#zoneLocaltime(zone, this);
+        if (t) return this.initializeCopy(t);
+      }
+      return this.initializeCopy(
+        Time.#atInstant(this.#epochNsMemo ?? this.#instantMemo!, null, undefined, this.#subnano),
+      );
+    }
+    this.#timeModify();
     if (utcOffset instanceof Timezone) utcOffset = utcOffset.identifier;
     const zone = utcOffset;
     if (maybeTzobjP(zone)) {
@@ -1969,6 +1985,18 @@ export class Time extends rbCTime {
     return this.initializeCopy(
       Time.#atInstant(this.#epochNsMemo ?? this.#instantMemo!, utcOffset, undefined, this.#subnano),
     );
+  }
+
+  /** `time_modify` (`vendor/ruby/v3.3.11/time.c:1942`): `rb_check_frozen`. */
+  #timeModify(): void {
+    if (Object.isFrozen(this)) {
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        {
+          receiver: this,
+        },
+      );
+    }
   }
 
   /** `time_getlocaltime` (`vendor/ruby/v3.3.11/time.c:4280`): `localtime` on a dup. */

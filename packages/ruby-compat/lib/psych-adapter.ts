@@ -119,8 +119,8 @@ export function yaml(): PsychAdapter {
  * `vendor/ruby/v3.3.11/ext/psych/psych_parser.c:271`), so a source held as its
  * bytes is decoded here. Malformed bytes or a malformed document raise
  * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
- * A `<<` key merges its mapping, as Psych's `revive_hash` does on every load
- * (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:344-360`).
+ * A `<<` key merges as Psych's `revive_hash` does on every load (see
+ * {@link reviveHash}).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -134,14 +134,7 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
     }
   }
   try {
-    const [first, ...rest] = options;
-    const merged =
-      first === undefined
-        ? [{ merge: true }]
-        : typeof first === "object" && first !== null
-          ? [{ merge: true, ...first }, ...rest]
-          : options;
-    return resolve().parse(src, ...merged);
+    return reviveHash(resolve().parse(src, ...options), new Map());
   } catch (error) {
     const e = error as {
       message?: string;
@@ -170,4 +163,50 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
  */
 export function stringify(value: unknown, ...options: unknown[]): string {
   return resolve().stringify(value, ...options);
+}
+
+function isHash(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * `Psych::Visitors::ToRuby#revive_hash`'s `<<` arm
+ * (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:344-380`), over
+ * the backend's mapping, whose keys keep source order: a mapping is
+ * `merge!`d at the key's position, a sequence of mappings is merged in
+ * reverse, and any other value, or a sequence holding a non-mapping (the
+ * `TypeError` rescue), stays under the `"<<"` key. A `!!str`-tagged `<<` is
+ * read as the backend leaves it, a merge.
+ */
+function reviveHash(value: unknown, revived: Map<object, unknown>): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (revived.has(value)) return revived.get(value);
+  if (Array.isArray(value)) {
+    const ary: unknown[] = [];
+    revived.set(value, ary);
+    for (const v of value) ary.push(reviveHash(v, revived));
+    return ary;
+  }
+  if (!isHash(value)) return value;
+  const hash: Record<string, unknown> = {};
+  revived.set(value, hash);
+  for (const [key, v] of Object.entries(value)) {
+    const val = reviveHash(v, revived);
+    if (key === "<<") {
+      if (isHash(val)) {
+        Object.assign(hash, val);
+      } else if (Array.isArray(val) && val.every(isHash)) {
+        const h: Record<string, unknown> = {};
+        for (const each of [...val].reverse()) Object.assign(h, each);
+        Object.assign(hash, h);
+      } else {
+        hash[key] = val;
+      }
+    } else {
+      hash[key] = val;
+    }
+  }
+  return hash;
 }
