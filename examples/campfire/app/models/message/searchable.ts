@@ -1,3 +1,4 @@
+import { stringSplit } from "@blazetrails/ruby-compat";
 import { defineModule, extend, included } from "@blazetrails/activesupport";
 import type { Base, Relation } from "@blazetrails/activerecord";
 import type { Message } from "../message.ts";
@@ -16,10 +17,7 @@ type SearchRelation = Relation<Message> & {
 
 export const ClassMethods = {
   matchTerms(query: string): string {
-    return query
-      .trim()
-      .split(/\s+/)
-      .filter((w) => w !== "")
+    return stringSplit(query)
       .map((word) => `"${word.replaceAll('"', '""')}"`)
       .join(" ");
   },

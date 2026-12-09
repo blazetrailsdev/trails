@@ -24,7 +24,7 @@
       <span class="txt-nowrap overflow-ellipsis">
         <span class="for-screen-reader">Ping with</span>
         <% if (members.length > 1) { %>
-          <%= toSentence(members.map((m: typeof member) => RubyCompat.stringSplit(m.name, " ").slice(0, 3).map((str: string) => capitalize(str[0], [])).join("")), { twoWordsConnector: "+" }) %>
+          <%= toSentence(members.map((m: typeof member) => RubyCompat.stringSplit(m.name, " ").slice(0, 3).map((str: string) => capitalize([...str][0], [])).join("")), { twoWordsConnector: "+" }) %>
         <% } else { %>
           <%= RubyCompat.stringSplit(members[0].name, " ")[0] %>
         <% } %>
