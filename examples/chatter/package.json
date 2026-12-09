@@ -48,7 +48,7 @@
     "@blazetrails/mysql2": "workspace:*",
     "@hotwired/turbo-rails": "^8.0.12",
     "@hotwired/stimulus": "^3.2.2",
-    "mysql2": "^3.18.2"
+    "mysql2": ">=3.18.2 <3.20.0"
   },
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",
