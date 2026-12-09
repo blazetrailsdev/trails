@@ -1,3 +1,4 @@
+import "../constants.trailties-active-support.generated.js";
 import "./i18n.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 import {

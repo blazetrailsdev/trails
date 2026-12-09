@@ -1,3 +1,4 @@
+import "../constants.trailties-i18n.generated.js";
 import { I18n, OrderedOptions, isPlainObject, wrap } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";

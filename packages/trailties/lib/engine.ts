@@ -174,7 +174,7 @@ export class Engine extends Trailtie {
     }
     const root =
       rootPath && File.isExist(resolveTsThenJs(`${rootPath}/${flag}`)) ? rootPath : defaultValue;
-    if (!root) throw new Error(`Could not find root path for ${this.name}`);
+    if (!root) throw new Error(`Could not find root path for ${rbModName(this)}`);
     return new Pathname(File.realpath(root));
   }
 

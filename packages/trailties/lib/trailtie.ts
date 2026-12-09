@@ -136,7 +136,7 @@ export class Trailtie {
     if (!this.isAbstractRailtie() && rbObjRespondTo(this.instance(), name)) {
       return rbFSend(this.instance(), name, ...args);
     } else {
-      throw new NoMethodError(`undefined method '${name}' for class ${this.name}`, name);
+      throw new NoMethodError(`undefined method '${name}' for class ${rbModName(this)}`, name);
     }
   }
 
@@ -160,7 +160,7 @@ export class Trailtie {
   }
 
   inspect(): string {
-    return `#<${this.constructor.name}>`;
+    return `#<${rbModName(this.constructor)}>`;
   }
 
   async runConsoleBlocks(app: unknown): Promise<void> {

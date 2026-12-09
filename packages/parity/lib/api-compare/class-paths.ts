@@ -213,12 +213,15 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
     "trailtie.ts",
     "trailtie/configuration.ts",
     "trailties/action-controller.ts",
+    "trailties/action-dispatch.ts",
     "trailties/action-mailer.ts",
     "trailties/action-view.ts",
     "trailties/active-job.ts",
     "trailties/active-model.ts",
     "trailties/active-record.ts",
+    "trailties/active-support.ts",
     "trailties/global-id.ts",
+    "trailties/i18n.ts",
     "zeitwerk-checker.ts",
   ],
 };
@@ -1028,14 +1031,20 @@ export const HOSTED_CLASSES: readonly [string, string, string, string][] = [
   ],
 ];
 
-/** Reds a `HOSTED_CLASSES` row whose vendored site does not define its class. */
+/** Reds a `HOSTED_CLASSES` row whose vendored site does not define its class in its module. */
 async function checkHostedSites(): Promise<string[]> {
   const bad: string[] = [];
   for (const [, , fqn, site] of HOSTED_CLASSES) {
     const [file, line] = site.split(":");
     const source = await fs.readFile(path.join(ROOT_DIR, "vendor", file), "utf8").catch(() => null);
-    const short = fqn.split("::").at(-1)!;
-    if (!source?.split("\n")[Number(line) - 1]?.includes(`class ${short} `)) {
+    const [owner, short] = fqn.split("::");
+    const lines = source?.split("\n") ?? [];
+    if (
+      !lines[Number(line) - 1]?.includes(`class ${short} `) ||
+      !lines
+        .slice(0, Number(line) - 1)
+        .some((l) => l === `module ${owner}` || l === `class ${owner}`)
+    ) {
       bad.push(`${fqn} ${site}`);
     }
   }

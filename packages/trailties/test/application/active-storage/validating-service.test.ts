@@ -3,19 +3,20 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { include } from "@blazetrails/ruby-compat/include";
-import { EnvHelpers } from "../../support/env-helpers.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+interface ValidatingServiceTest extends Generation {}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ValidatingServiceTest extends TestCase {}
 include(ValidatingServiceTest, Isolation);
-include(ValidatingServiceTest, EnvHelpers);
 
 describe("ApplicationTests::ValidatingServiceTest", { timeout: 600_000 }, () => {
-  let t: Generation;
+  let t: ValidatingServiceTest;
 
   beforeEach(async () => {
-    t = new ValidatingServiceTest("test") as unknown as Generation;
+    t = new ValidatingServiceTest("test");
     await t.buildApp();
   });
 
@@ -56,7 +57,7 @@ onLoad("active_storage_blob", () => {
     );
 
     await assertNothingRaised(() =>
-      t.withTrailsEnv("production", () => t.trails("environment", "--trace")),
+      t.withEnv({ TRAILS_ENV: "production" }, () => t.trails("environment", "--trace")),
     );
   });
 });

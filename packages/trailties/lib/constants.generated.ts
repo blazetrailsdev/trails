@@ -18,14 +18,8 @@ import * as m15 from "./rack/logger.js";
 import * as m16 from "./rack/silence-request.js";
 import * as m17 from "./source-annotation-extractor.js";
 import * as m18 from "./trailtie/configurable.js";
-import * as m19 from "./trailties/action-dispatch.js";
-import * as m20 from "./trailties/active-support.js";
-import * as m21 from "./trailties/i18n.js";
 
 defineConstants([
-  [() => m19, "Trailtie", "ActionDispatch::Railtie"],
-  [() => m20, "Trailtie", "ActiveSupport::Railtie"],
-  [() => m21, "Trailtie", "I18n::Railtie"],
   [() => m0, "Application", "Trails::Application"],
   [() => m1, "Bootstrap", "Trails::Application::Bootstrap"],
   [() => m2, "Configuration", "Trails::Application::Configuration"],

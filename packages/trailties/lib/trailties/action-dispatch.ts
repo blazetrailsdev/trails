@@ -1,3 +1,4 @@
+import "../constants.trailties-action-dispatch.generated.js";
 import { TopLevel, onLoad } from "@blazetrails/activesupport";
 import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
 import {
