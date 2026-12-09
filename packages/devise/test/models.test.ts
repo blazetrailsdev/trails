@@ -1,3 +1,4 @@
+import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 import "@blazetrails/vitest-matchers";
 import type { Base } from "@blazetrails/activerecord";

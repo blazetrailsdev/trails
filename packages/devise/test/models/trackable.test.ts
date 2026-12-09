@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";

@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { ActionMailer } from "@blazetrails/actionmailer";
 import { isBlank } from "@blazetrails/activesupport";
 import { describe, expect, it } from "vitest";

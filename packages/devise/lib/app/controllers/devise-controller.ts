@@ -203,7 +203,7 @@ This may happen for two reasons:
 
   /** @internal */
   protected setMinimumPasswordLength(): void {
-    if ((this.deviseMapping() as unknown as { isValidatable(): boolean }).isValidatable()) {
+    if (this.deviseMapping()!.isValidatable()) {
       rbObjIvarSet(
         this,
         "@minimum_password_length",

@@ -1,6 +1,7 @@
 import { hours, include, onLoad } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { Devise } from "../../../../lib/index.js";
+import "../../../../lib/orm/active-record.js";
 
 Devise.setup((config) => {
   config.secretKey =

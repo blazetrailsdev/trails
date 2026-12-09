@@ -14,7 +14,7 @@ import { merge } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
-import "../modules.js";
+import "../models.js";
 import "../hooks/activatable.js";
 import "../hooks/csrf-cleaner.js";
 import type { ParameterFilter } from "../parameter-filter.js";

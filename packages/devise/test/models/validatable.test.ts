@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { assertBlank } from "../support/assertions.js";
 import { describe, expect, it, vi } from "vitest";
 import "@blazetrails/vitest-matchers";

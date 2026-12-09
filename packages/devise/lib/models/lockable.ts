@@ -26,7 +26,7 @@ type LockableRecord = Base &
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
   };
 
-interface LockableClass {
+export interface LockableClass {
   maximumAttempts: number;
   lockStrategy: string;
   unlockStrategy: string;
