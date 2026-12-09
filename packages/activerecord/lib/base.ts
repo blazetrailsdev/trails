@@ -1314,7 +1314,7 @@ export class Base extends Model {
     }
     super(null);
 
-    const ivars = this as unknown as Record<string, unknown>;
+    const ivars = this as Record<string, unknown>;
     if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable as never)) {
       ivars._bypassConfirmationPostpone = false;
       ivars._skipReconfirmationInCallback = false;
