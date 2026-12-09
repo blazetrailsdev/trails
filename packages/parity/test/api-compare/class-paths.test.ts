@@ -316,18 +316,31 @@ describe("keptResidue", () => {
       { [key]: "ActiveRecord::ExplainSubscriber" },
       new Map(),
       new Set([key]),
+      { [key]: "ActiveRecord::ExplainSubscriber" },
       async () => true,
     );
     expect(kept).toEqual({ [key]: "ActiveRecord::ExplainSubscriber" });
+    expect(
+      await keptResidue(
+        [key],
+        { [key]: "Other::Name" },
+        new Map(),
+        new Set([key]),
+        {},
+        async () => true,
+      ),
+    ).toEqual({});
   });
 
   it("takes a new receipted key from the base tables only when the base did not exclude it", async () => {
     const key = "a.ts::A";
     const basePaths = new Map([[key, "X::A"]]);
-    expect(await keptResidue([key], {}, basePaths, new Set(), async () => true)).toEqual({
+    expect(await keptResidue([key], {}, basePaths, new Set(), {}, async () => true)).toEqual({
       [key]: "X::A",
     });
-    expect(await keptResidue([key], {}, basePaths, new Set([key]), async () => true)).toEqual({});
-    expect(await keptResidue([key], {}, basePaths, new Set(), async () => false)).toEqual({});
+    expect(await keptResidue([key], {}, basePaths, new Set([key]), {}, async () => true)).toEqual(
+      {},
+    );
+    expect(await keptResidue([key], {}, basePaths, new Set(), {}, async () => false)).toEqual({});
   });
 });

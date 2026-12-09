@@ -1513,21 +1513,24 @@ export function ledgeredClassEntries(
 }
 
 /**
- * The `kept` rows of a record: a row already recorded survives, and a new one
- * is taken from the base tables only when the base record did not exclude it
- * and the class is receipted.
+ * The `kept` rows of a record: a row already recorded survives, but for a key
+ * the base record excludes only when the base record keeps the same value; a
+ * new one is taken from the base tables only when the base record did not
+ * exclude it and the class is receipted.
  */
 export async function keptResidue(
   excluded: readonly string[],
   prior: Readonly<Record<string, string>>,
   basePaths: ReadonlyMap<string, string>,
   baseExcluded: ReadonlySet<string>,
+  baseKept: Readonly<Record<string, string>>,
   receipted: (key: string) => Promise<boolean>,
 ): Promise<Record<string, string>> {
   const kept: Record<string, string> = {};
   for (const key of excluded) {
-    if (Object.hasOwn(prior, key)) kept[key] = prior[key];
-    else {
+    if (Object.hasOwn(prior, key)) {
+      if (!baseExcluded.has(key) || baseKept[key] === prior[key]) kept[key] = prior[key];
+    } else {
       const fqn = basePaths.get(key);
       if (fqn !== undefined && !baseExcluded.has(key) && (await receipted(key))) kept[key] = fqn;
     }
@@ -1557,8 +1560,13 @@ async function checkConstantResidue(
     record[dir] = await constantResidue(dir, entries);
     const baseExcluded = new Set(base[dir]?.excluded ?? []);
     const basePaths = await baseTablePaths(dir);
-    const kept = await keptResidue(record[dir].excluded, prior, basePaths, baseExcluded, (key) =>
-      isReceiptedKey(dir, key),
+    const kept = await keptResidue(
+      record[dir].excluded,
+      prior,
+      basePaths,
+      baseExcluded,
+      base[dir]?.kept ?? {},
+      (key) => isReceiptedKey(dir, key),
     );
     if (Object.keys(kept).length > 0) record[dir].kept = kept;
     for (const key of await unreceiptedExclusions(dir, record[dir], base)) {
