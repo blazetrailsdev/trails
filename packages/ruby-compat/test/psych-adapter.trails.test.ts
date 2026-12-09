@@ -64,3 +64,21 @@ describe("psych-adapter backend resolution", () => {
     expect(adapter.parse("a: 1")).toEqual({ a: 1 });
   });
 });
+
+describe("parse's merge keys, as Psych's revive_hash", () => {
+  it("merges a mapping, a sequence in reverse, and keeps any other value under <<", async () => {
+    const { parse } = await import("../lib/psych-adapter.js");
+    expect(parse("x:\n  <<: foo\n")).toEqual({ x: { "<<": "foo" } });
+    expect(parse("x:\n  <<: [1]\n")).toEqual({ x: { "<<": [1] } });
+    expect(parse("x:\n  <<:\n")).toEqual({ x: { "<<": null } });
+    expect(parse("a: 1\n<<: {a: 2}\n")).toEqual({ a: 2 });
+    expect(parse("'<<': {a: 2}\n")).toEqual({ a: 2 });
+    expect(parse("d: &d {a: 1, b: 2}\ne:\n  <<: *d\n  b: 3\n")).toEqual({
+      d: { a: 1, b: 2 },
+      e: { a: 1, b: 3 },
+    });
+    expect(parse("s: [&a {x: 1}, &b {x: 2, y: 3}]\nt:\n  <<: [*a, *b]\n")).toMatchObject({
+      t: { x: 1, y: 3 },
+    });
+  });
+});
