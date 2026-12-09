@@ -15,11 +15,10 @@ const camelCased = (line: number, value: string): AssertionReceipt => ({
 });
 
 export const pagy: Record<string, AssertionReceipt[]> = {
-  "pagy:pagy/toolbox/helpers/loaders_test.rb › Pagy::Helpers Loader Specs › aliases methods to the loader":
-    [
-      camelCased(39, "_pagy_loader_for_page_url"),
-      camelCased(42, "_pagy_loader_for_bootstrap_series_nav"),
-    ],
+  "pagy:pagy/modules/abilities/linkable_test.rb › Pagy::Linkable Specs › QueryUtils › escapes like URI.encode_www_form_component":
+    [encoding(24)],
+  "pagy:pagy/modules/abilities/linkable_test.rb › Pagy::Linkable Specs › QueryUtils › escapes random strings like URI.encode_www_form_component":
+    [encoding(37)],
   "pagy:pagy/modules/console_test.rb › Pagy::Console › included › includes Pagy::Paginator": [
     {
       kind: "must_be",
@@ -29,8 +28,9 @@ export const pagy: Record<string, AssertionReceipt[]> = {
         "console_test.rb:26 `_(MockContext).must_be :<, Pagy::Method` — a JS class answers no `<` operator, so `Module#<` is `rbClassInheritedP` and the port asserts its result is truthy",
     },
   ],
-  "pagy:pagy/modules/abilities/linkable_test.rb › Pagy::Linkable Specs › QueryUtils › escapes like URI.encode_www_form_component":
-    [encoding(24)],
-  "pagy:pagy/modules/abilities/linkable_test.rb › Pagy::Linkable Specs › QueryUtils › escapes random strings like URI.encode_www_form_component":
-    [encoding(37)],
+  "pagy:pagy/toolbox/helpers/loaders_test.rb › Pagy::Helpers Loader Specs › aliases methods to the loader":
+    [
+      camelCased(39, "_pagy_loader_for_page_url"),
+      camelCased(42, "_pagy_loader_for_bootstrap_series_nav"),
+    ],
 };
