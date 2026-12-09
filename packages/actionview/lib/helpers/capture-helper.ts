@@ -20,8 +20,8 @@ export function capture<TArgs extends unknown[]>(
   ...args: TArgs
 ): SafeBuffer | null;
 /**
- * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+ * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+ * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
  */
 export function capture<TArgs extends unknown[]>(
   this: CaptureHelperHost,
@@ -32,14 +32,8 @@ export function capture<TArgs extends unknown[]>(
   if (!this.outputBuffer) this.outputBuffer = new OutputBuffer();
   const buf = this.outputBuffer;
   const buffer = buf.capture(() => (value = block(...args)));
-  if (buffer instanceof Promise) {
-    return buffer.then(async (buffer) => {
-      const resolved = await value;
-      return capture.call(this, () => {
-        buf.safeConcat(buffer);
-        return resolved;
-      });
-    });
+  if (value instanceof Promise) {
+    return value.then((resolved) => capture.call(this, () => resolved));
   }
 
   let string: unknown;
@@ -57,7 +51,7 @@ export function capture<TArgs extends unknown[]>(
 
 /**
  * @inventedArm if — PERMANENT
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+ * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
  */
 export function contentFor(
   this: CaptureHelperHost,
@@ -104,7 +98,7 @@ export function provide(
   content?: unknown,
   block?: () => unknown,
 ): SafeBuffer | null;
-/** @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge */
+/** @inventedArm then — CONVERGEABLE helper-async-block-promise-arms */
 export function provide(
   this: CaptureHelperHost,
   name: string,

@@ -907,8 +907,8 @@ export class FormBuilder {
   }
 
   /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+   * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
    */
   button(
     value: unknown = null,
@@ -993,8 +993,8 @@ export class FormBuilder {
   }
 
   /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+   * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
    */
   private fieldsForWithNestedAttributes(
     associationName: string,
@@ -1048,8 +1048,8 @@ export class FormBuilder {
   }
 
   /**
-   * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-   * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+   * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+   * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
    */
   private fieldsForNestedModel(
     name: string,

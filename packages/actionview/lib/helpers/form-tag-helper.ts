@@ -239,8 +239,8 @@ export function imageSubmitTag(
 }
 
 /**
- * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+ * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+ * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
  */
 export function fieldSetTag(
   this: FormTagHelperHost,
@@ -489,7 +489,7 @@ export function submitTag(
   options: Record<string, unknown> | Hash<string, unknown> = {},
 ): SafeBuffer {
   options = deepStringifyKeys(options) as Record<string, unknown> | Hash<string, unknown>;
-  // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options may be a Hash, which update converts through to_hash
+
   const tagOptions = update<unknown>({ type: "submit", name: "commit", value: value }, options);
   setDefaultDisableWith(value, tagOptions);
   return tag.call(this, "input", tagOptions) as SafeBuffer;

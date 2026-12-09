@@ -7,7 +7,7 @@ import {
   type SafeBuffer,
 } from "@blazetrails/activesupport";
 
-import type { OutputBuffer } from "../buffers.js";
+import { OutputBuffer } from "../buffers.js";
 import { Digestor } from "../digestor.js";
 import type { LookupContext } from "../lookup-context.js";
 import type { Template } from "../template.js";
@@ -43,6 +43,7 @@ export interface CacheFragmentNameOptions {
   digestPath?: string | null;
 }
 
+/** @inventedArm if — CONVERGEABLE helper-async-block-promise-arms */
 export async function cache(
   this: CacheHelperHost,
   name: unknown = {},
@@ -57,7 +58,8 @@ export async function cache(
       );
     });
   } else {
-    await block?.();
+    const value = await block?.();
+    if (value instanceof OutputBuffer) this.safeConcat(value.toString());
   }
 
   return null;
@@ -71,6 +73,7 @@ export function uncacheableBang(this: CacheHelperHost): void {
   if (isCaching.call(this)) throw new UncacheableFragmentError("can't be fragment cached");
 }
 
+/** @inventedArm if — CONVERGEABLE helper-async-block-promise-arms */
 export async function cacheIf(
   this: CacheHelperHost,
   condition: unknown,
@@ -81,7 +84,8 @@ export async function cacheIf(
   if (condition != null && condition !== false) {
     await cache.call(this, name, options, block);
   } else {
-    await block?.();
+    const value = await block?.();
+    if (value instanceof OutputBuffer) this.safeConcat(value.toString());
   }
 
   return null;
@@ -174,14 +178,20 @@ async function readFragmentFor(
   return await this.controller.readFragment(name, options ?? undefined);
 }
 
-/** @internal */
+/**
+ * @internal
+ * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+ */
 async function writeFragmentFor(
   this: CacheHelperHost,
   name: unknown,
   options: unknown,
   block: () => unknown,
 ): Promise<unknown> {
-  const fragment: SafeBuffer = await this.outputBuffer.capture(block);
+  let value: unknown;
+  let fragment: SafeBuffer = this.outputBuffer.capture(() => (value = block()));
+  const resolved = await value;
+  if (resolved instanceof OutputBuffer) fragment = resolved.toString();
   return await this.controller.writeFragment(name, fragment, options ?? undefined);
 }
 

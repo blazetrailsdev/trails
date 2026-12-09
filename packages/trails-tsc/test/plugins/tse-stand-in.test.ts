@@ -35,12 +35,14 @@ function standIn(source: string): StandIn {
       "",
     )
     .replace('import { block as __blockMark } from "@blazetrails/ruby-compat";', "")
+    .replace('import { OutputBuffer as __OutputBuffer } from "@blazetrails/actionview";', "")
     .replace("export default async function render(", "return async function render(");
-  return new Function("TopLevel", "__hashAref", "__keys", "__blockMark", body)(
+  return new Function("TopLevel", "__hashAref", "__keys", "__blockMark", "__OutputBuffer", body)(
     TopLevel,
     hashAref,
     keys,
     block,
+    OutputBuffer,
   ) as StandIn;
 }
 

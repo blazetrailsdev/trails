@@ -83,34 +83,17 @@ export class OutputBuffer {
     return rbObjDup(this);
   }
 
-  capture<TArgs extends unknown[]>(
-    ...args: [...TArgs, (...args: TArgs) => PromiseLike<unknown>]
-  ): Promise<SafeBuffer>;
-  capture<TArgs extends unknown[]>(...args: [...TArgs, (...args: TArgs) => unknown]): SafeBuffer;
-  capture(...args: unknown[]): SafeBuffer | Promise<SafeBuffer> {
+  capture<TArgs extends unknown[]>(...args: [...TArgs, (...args: TArgs) => unknown]): SafeBuffer {
     const block = args.pop() as (...args: unknown[]) => unknown;
     let newBuffer = "";
     const oldBuffer = this._rawBuffer;
     this._rawBuffer = newBuffer;
-    let pending = false;
     try {
-      const result = block(...args);
-      if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
-        pending = true;
-        return (async () => {
-          try {
-            await result;
-            newBuffer = this._rawBuffer;
-            return htmlSafe(newBuffer);
-          } finally {
-            this._rawBuffer = oldBuffer;
-          }
-        })();
-      }
+      block(...args);
       newBuffer = this._rawBuffer;
       return htmlSafe(newBuffer);
     } finally {
-      if (!pending) this._rawBuffer = oldBuffer;
+      this._rawBuffer = oldBuffer;
     }
   }
 
@@ -186,31 +169,17 @@ export class StreamingBuffer {
     return this.safeAppend(value);
   }
 
-  capture(fn: () => PromiseLike<unknown>): Promise<SafeBuffer>;
-  capture(fn: () => unknown): SafeBuffer;
-  capture(fn: () => unknown): SafeBuffer | Promise<SafeBuffer> {
+  capture(fn: () => unknown): SafeBuffer {
     let buffer = "";
-    const previous = this._block;
+    const oldBlock = this._block;
     this._block = (value: string) => {
       buffer += value;
     };
-    let pending = false;
     try {
-      const result = fn();
-      if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
-        pending = true;
-        return (async () => {
-          try {
-            await result;
-            return htmlSafe(buffer);
-          } finally {
-            this._block = previous;
-          }
-        })();
-      }
+      fn();
       return htmlSafe(buffer);
     } finally {
-      if (!pending) this._block = previous;
+      this._block = oldBlock;
     }
   }
 
