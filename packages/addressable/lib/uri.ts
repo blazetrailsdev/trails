@@ -130,7 +130,7 @@ const IPV4_ADDRESS = new RegExp(`^${DEC_OCTET}(?:\\.${DEC_OCTET}){3}$`);
 const IPV_FUTURE = /^[vV][0-9A-Fa-f]+\.[A-Za-z0-9\-._~!$&'()*+,;=:]+$/;
 
 // eslint-disable-next-line no-control-regex
-const REQUEST_TARGET_UNSAFE = /[\x00-\x20\x7F]/;
+const REQUEST_TARGET_UNSAFE = /[\x00-\x20\x7F]/g;
 
 const NONE = Object.freeze({});
 type None = typeof NONE;
@@ -739,7 +739,7 @@ export class URI {
       if (!rbObjRespondTo(newSite, "toStr")) {
         throw new TypeError(`Can't convert ${rbObjClassname(newSite)} into String.`);
       }
-      newSite = String(newSite);
+      newSite = typeof newSite === "string" ? newSite : (newSite as { toStr(): string }).toStr();
       this.scheme = newSite.match(/^(?:([^:/?#]+):)?(?:\/\/(?:[^/?#]*))?$/m)?.[1] ?? null;
       this.authority = newSite.match(/^(?:(?:[^:/?#]+):)?(?:\/\/([^/?#]*))?$/m)?.[1] ?? null;
     }
@@ -854,13 +854,17 @@ export class URI {
     this.query = buffer.slice(0, -1);
   }
 
+  /**
+   * @missingRailsCall b — PERMANENT
+   * @missingRailsCall force_encoding — PERMANENT
+   */
   get requestUri(): string | null {
     if (this.isAbsolute() && !/^https?$/im.test(this.scheme!)) return null;
     const target =
       (this.path !== "" ? this.path : URI.SLASH) +
       (this.query != null ? `?${this.query}` : EMPTY_STR);
-    if (!REQUEST_TARGET_UNSAFE.test(target)) return target;
-    return target.replace(new RegExp(REQUEST_TARGET_UNSAFE, "g"), (character) =>
+    if (target.search(REQUEST_TARGET_UNSAFE) === -1) return target;
+    return target.replace(REQUEST_TARGET_UNSAFE, (character) =>
       sprintf("%%%02X", character.charCodeAt(0)),
     );
   }
@@ -872,7 +876,10 @@ export class URI {
     if (this.isAbsolute() && !/^https?$/im.test(this.scheme!)) {
       throw new URI.InvalidURIError("Cannot set an HTTP request URI for a non-HTTP URI.");
     }
-    newRequestUri = String(newRequestUri);
+    newRequestUri =
+      typeof newRequestUri === "string"
+        ? newRequestUri
+        : (newRequestUri as { toStr(): string }).toStr();
     let pathComponent = newRequestUri.match(/^([^?]*)\??(?:.*)$/m)?.[1] ?? null;
     const queryComponent = newRequestUri.match(/^(?:[^?]*)\?(.*)$/m)?.[1] ?? null;
     pathComponent = pathComponent ?? "";
@@ -1191,6 +1198,8 @@ export class URI {
   }
 }
 
+constSet(URI, "NONE", NONE);
+
 /** @noRailsEquivalent CONVERGEABLE prepend-seats-accessor-halves */
 const RestoreOnFailure = [
   "scheme",
@@ -1200,9 +1209,11 @@ const RestoreOnFailure = [
   "host",
   "authority",
   "port",
+  "site",
   "path",
   "query",
   "setQueryValues",
+  "requestUri",
   "fragment",
 ];
 
@@ -1234,8 +1245,6 @@ for (const setter of RestoreOnFailure) {
 
 rbDeclareIvar(URI, "@site", "_site");
 rbDeclareIvar(URI, "@normalized_site", "_normalizedSite");
-constSet(URI, "NONE", NONE);
-
 rbDeclareIvar(URI, "@scheme", "_scheme");
 rbDeclareIvar(URI, "@user", "_user");
 rbDeclareIvar(URI, "@normalized_scheme", "_normalizedScheme");
