@@ -41,24 +41,15 @@ export class Unit extends Pagy {
   declare _from: Time | 0;
   /** @internal */
   declare _to: Time | 0;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   declare _last: number;
   /** @internal */
   declare _starting: Time;
   /** @internal */
   declare _ending: Time;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   declare _initial: Time;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   declare _final: Time;
 
   constructor(options: Options = {}) {

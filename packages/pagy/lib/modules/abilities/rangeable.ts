@@ -6,10 +6,7 @@ export interface RangeableHost {
   _inRange?: boolean;
   /** @internal */
   _last: number;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   _page: number;
   /** @internal */
   _options: { raiseRangeError?: unknown };
