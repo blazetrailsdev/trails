@@ -1,5 +1,6 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { Canvas } from "../../lib/chunky-png.js";
+import { Canvas, ChunkyPNG } from "../../lib/chunky-png.js";
 
 describe("ChunkyPNG::Canvas::Resampling", () => {
   let subject: Canvas;
@@ -26,11 +27,24 @@ describe("ChunkyPNG::Canvas::Resampling", () => {
     it("should not return itself", () => {
       expect(subject.resampleNearestNeighbor(1, 1)).not.toBe(subject);
     });
+
+    it("should not change the original image's dimensions", async () => {
+      await expect(() => subject.resampleNearestNeighbor(1, 1)).not.toChange(() =>
+        subject.dimension(),
+      );
+    });
   });
 
   describe("#resample_nearest_neighbor!", () => {
     it("should return itself", () => {
       expect(subject.resampleNearestNeighborBang(1, 1)).toBe(subject);
+    });
+
+    it("should change the original image's dimensions", async () => {
+      await expect(() => subject.resampleNearestNeighborBang(1, 1)).toChange(
+        () => subject.dimension(),
+        { to: ChunkyPNG.Dimension("1x1") },
+      );
     });
   });
 });

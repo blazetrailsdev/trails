@@ -1,3 +1,4 @@
+import { Nokogiri } from "@blazetrails/nokogiri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
@@ -34,10 +35,11 @@ export class Attr {
   }
 
   get next(): Attr | null {
-    const xattrs = this._xattr.parent?.attrs ?? [];
-    const index = xattrs.findIndex((xattr) => xattr.isSameNode(this._xattr));
-    const xnext = index === -1 ? undefined : xattrs[index + 1];
-    return xnext === undefined ? null : new Attr(xnext);
+    const libxml = Nokogiri.LibXml2!;
+    const xattr = this._xattr as unknown as { _nodePtr: number };
+    const xnext = libxml.XmlTreeCommonStruct.next(xattr._nodePtr);
+    if (xnext === 0) return null;
+    else return new Attr(libxml.createNode(xnext) as XmlAttribute);
   }
 
   siblings(node: Attr | null, blk: (attr: Attr) => void): null {

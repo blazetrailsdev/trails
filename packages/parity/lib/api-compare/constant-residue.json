@@ -863,7 +863,7 @@
     "residue": { "repeaters/repeater-time.ts::Tick": "Chronic::RepeaterTime::Tick" }
   },
   "chunky-png": {
-    "rows": 25,
+    "rows": 27,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -890,8 +890,10 @@
       "chunky-png.ts::UnitsUnknown": "ChunkyPNG::UnitsUnknown",
       "color.ts::Color": "ChunkyPNG::Color",
       "datastream.ts::Datastream": "ChunkyPNG::Datastream",
+      "dimension.ts::Dimension": "ChunkyPNG::Dimension",
       "image.ts::Image": "ChunkyPNG::Image",
-      "palette.ts::Palette": "ChunkyPNG::Palette"
+      "palette.ts::Palette": "ChunkyPNG::Palette",
+      "point.ts::Point": "ChunkyPNG::Point"
     }
   },
   "date": {
@@ -1252,7 +1254,7 @@
     }
   },
   "nokogiri": {
-    "rows": 45,
+    "rows": 46,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1294,6 +1296,7 @@
       "xml/node/save-options.ts::SaveOptions": "Nokogiri::XML::Node::SaveOptions",
       "xml/parse-options.ts::ParseOptions": "Nokogiri::XML::ParseOptions",
       "xml/pp/character-data.ts::CharacterData": "Nokogiri::XML::PP::CharacterData",
+      "xml/pp/node.ts::Node": "Nokogiri::XML::PP::Node",
       "xml/processing-instruction.ts::ProcessingInstruction": "Nokogiri::XML::ProcessingInstruction",
       "xml/sax/document.ts::Document": "Nokogiri::XML::SAX::Document",
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",

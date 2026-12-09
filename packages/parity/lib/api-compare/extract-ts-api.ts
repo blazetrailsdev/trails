@@ -63,6 +63,7 @@ import {
   ATTRIBUTE_MACRO_CLASSES,
 } from "./config.js";
 import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
+import { isExportedAsCallableClass } from "./callable-class.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -843,7 +844,7 @@ export function extractFromProgram(
 
     ts.forEachChild(sourceFile, (node) => {
       if (ts.isClassDeclaration(node) && node.name) {
-        if (!isExported(node)) return;
+        if (!isExported(node) && !isExportedAsCallableClass(node, sourceFile)) return;
         const classInfo = extractClass(node, checker, relPath, srcDir, undefined, conventions);
         if (classInfo) {
           const classKey = `${relPath}:${classInfo.name}`;

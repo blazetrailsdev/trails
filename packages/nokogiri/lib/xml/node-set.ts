@@ -213,6 +213,10 @@ export class NodeSet implements Iterable<Node> {
     return nodeSet;
   }
 
+  inspect(): string {
+    return `[${this.map((node) => node.inspect()).join(", ")}]`;
+  }
+
   plus(nodeSet: NodeSet): NodeSet {
     const list = [...this._list];
     for (const n2 of nodeSet) {
