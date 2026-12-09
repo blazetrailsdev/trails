@@ -1,4 +1,4 @@
-import { extend, included } from "./include.js";
+import { extend, included, rbModAppendFeatures } from "./include.js";
 import { rbModName } from "./object.js";
 
 /**
@@ -36,8 +36,18 @@ export const Singleton = {
   },
 };
 
-Object.defineProperty(Singleton, included, {
-  value(klass: object): void {
-    extend(klass, SingletonClassMethods);
+Object.defineProperties(Singleton, {
+  appendFeatures: {
+    value(mod: object): void {
+      if (typeof mod !== "function") {
+        throw new TypeError(`Inclusion of the OO-Singleton module in module ${rbModName(mod)}`);
+      }
+      rbModAppendFeatures(mod, Singleton);
+    },
+  },
+  [included]: {
+    value(klass: object): void {
+      extend(klass, SingletonClassMethods);
+    },
   },
 });

@@ -1049,13 +1049,21 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       stream._handle.setBlocking(true);
       return (chunk) => stream.write(chunk);
     }
+    if (runtime() !== "bun") return (chunk) => stream.write(chunk);
     const fs = proc.getBuiltinModule?.("node:fs") as
       | { writeSync(fd: number, buffer: Uint8Array, offset: number): number }
       | undefined;
     if (fs === undefined) return (chunk) => stream.write(chunk);
     return (chunk) => {
       const bytes = new TextEncoder().encode(chunk);
-      for (let offset = 0; offset < bytes.length; ) offset += fs.writeSync(fd, bytes, offset);
+      for (let offset = 0; offset < bytes.length; ) {
+        try {
+          offset += fs.writeSync(fd, bytes, offset);
+        } catch (error) {
+          if ((error as { code?: string }).code !== "EAGAIN") throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
+        }
+      }
       return true;
     };
   };

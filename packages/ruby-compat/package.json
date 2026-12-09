@@ -153,6 +153,7 @@
     "./dist/s-sin.js",
     "./dist/set.js",
     "./dist/signal-exception.js",
+    "./dist/singleton.js",
     "./dist/socket.js",
     "./dist/standard-error.js",
     "./dist/stop-iteration.js",
