@@ -79,7 +79,7 @@ export const Attachment = defineModule(
             .Exception;
         if (!isPreviewError && !isVipsError) throw error;
         Trails.logger?.warn(
-          `Posted ${this.attachment.filename} without a preview: ${isVipsError ? "Vips::Error" : error.constructor.name}: ${String([Reflect.get(error, "message")].flat().at(-1)).split("\n")[0]}`,
+          `Posted ${this.attachment.filename} without a preview: ${isVipsError ? "Vips::Error" : (error as Error).constructor.name}: ${String([Reflect.get(error, "message")].flat().at(-1)).split("\n")[0]}`,
         );
       }
     },
