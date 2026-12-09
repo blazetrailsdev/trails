@@ -5,8 +5,8 @@ import { toS } from "@blazetrails/ruby-compat/object";
 import type { Cache } from "./cache.js";
 
 export interface Fail2BanOptions {
-  bantime?: number;
-  findtime?: number;
+  bantime?: number | { valueOf(): number };
+  findtime?: number | { valueOf(): number };
   maxretry?: number;
 }
 
@@ -34,7 +34,7 @@ export class Fail2Ban {
     } else {
       const result = await block();
       if (result != null && result !== false) {
-        return await this.failBang(discriminator, bantime, findtime, maxretry);
+        return await this.failBang(discriminator, bantime as number, findtime as number, maxretry);
       }
     }
     return null;
@@ -46,7 +46,7 @@ export class Fail2Ban {
       throw new ArgumentError("Must pass findtime option");
     }
     const cache = await this.cache();
-    await cache.resetCount(`${this.keyPrefix()}:count:${toS(discriminator)}`, findtime);
+    await cache.resetCount(`${this.keyPrefix()}:count:${toS(discriminator)}`, findtime as number);
     return await cache.delete(`${this.keyPrefix()}:ban:${toS(discriminator)}`);
   }
 

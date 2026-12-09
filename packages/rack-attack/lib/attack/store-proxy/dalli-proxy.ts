@@ -29,6 +29,10 @@ export class DalliProxy extends BaseProxy {
    */
   static _ConnectionPool?: typeof import("generic-pool");
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   static override async isHandle(store: unknown): Promise<boolean> {
     if (DalliProxy._Dalli === undefined) {
       await Rack.Attack!.loadPath.dalli().catch((error: { code?: string }) => {
