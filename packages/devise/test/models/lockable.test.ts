@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { hours, minutes } from "@blazetrails/activesupport";
 import type { Time } from "@blazetrails/date";

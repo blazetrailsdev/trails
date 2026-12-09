@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { withIndifferentAccess } from "@blazetrails/activesupport";
 import { describe, expect, it, vi } from "vitest";
 import "@blazetrails/vitest-matchers";

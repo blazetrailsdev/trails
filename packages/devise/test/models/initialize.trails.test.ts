@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { Devise } from "../../lib/index.js";

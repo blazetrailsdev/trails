@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { ActionMailer } from "@blazetrails/actionmailer";
 import { describe, expect, it, vi } from "vitest";
 import { TimeZone, days, years, zone } from "@blazetrails/activesupport";

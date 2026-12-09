@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
