@@ -8,6 +8,7 @@ import {
   rbModRemoveMethod,
 } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
+import "../modules.js";
 
 export class UrlHelpers {
   /** @noRailsEquivalent PERMANENT */
