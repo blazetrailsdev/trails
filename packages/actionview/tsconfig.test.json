@@ -14,7 +14,7 @@
     "rootDir": "."
   },
   "exclude": [],
-  "include": ["test"],
+  "include": ["test", "types"],
   "references": [
     {
       "path": "./tsconfig.json"
