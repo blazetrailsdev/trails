@@ -22,9 +22,9 @@
   },
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
-    "@cloudflare/workers-types": "^4.20251101.0",
-    "@types/node": "^25.3.5",
-    "esbuild": "0.27.3",
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^26.6.11",
+    "esbuild": "0.28.2",
     "wrangler": "^4.86.0"
   }
 }

@@ -48,7 +48,7 @@
     }
   ],
   "devDependencies": {
-    "@types/node": "25.3.5",
+    "@types/node": "26.6.11",
     "mysql2": "^3.18.2",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
