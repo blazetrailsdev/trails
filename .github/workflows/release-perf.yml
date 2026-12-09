@@ -160,9 +160,16 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: ${{ needs.alloc.result != 'success' }}
         with:
-          pattern: release-perf-*-${{ github.run_id }}
-          path: perf-out
+          name: release-perf-alloc-${{ github.run_id }}
+          path: perf-out/release-perf-alloc-${{ github.run_id }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: always() && needs.rig.result != 'skipped'
+        continue-on-error: ${{ needs.rig.result != 'success' }}
+        with:
+          name: release-perf-rig-${{ github.run_id }}
+          path: perf-out/release-perf-rig-${{ github.run_id }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -180,7 +187,7 @@ jobs:
             git checkout --orphan perf-data
             git rm -rfq .
           fi
-          mkdir -p perf
+          mkdir -p perf "$GITHUB_WORKSPACE/perf-out"
           find "$GITHUB_WORKSPACE/perf-out" -path '*-new/record.json' -exec sh -c 'cat "$1"; echo' _ {} \; |
             jq -c . >> perf/release-history.jsonl
           for f in "$GITHUB_WORKSPACE"/perf-out/*/paired.json; do
