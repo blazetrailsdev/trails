@@ -52,6 +52,7 @@ interface Request {
 }
 
 interface Host extends Helpers {
+  request: Request;
   [currentIvar: `_current${string}`]: unknown;
   rootPath?(): string;
   params: unknown;
@@ -152,8 +153,6 @@ export class Helpers {
 
   declare static ClassMethods: typeof ClassMethods;
 
-  declare request: Request;
-
   /** @internal */
   private _deviseParameterSanitizer?: unknown;
   /** @internal */
@@ -200,7 +199,9 @@ export class Helpers {
   }
 
   get warden(): WardenProxy {
-    const warden = this.request.env["warden"] as WardenProxy | undefined;
+    const warden = (this as Helpers & { request?: Request }).request!.env["warden"] as
+      | WardenProxy
+      | undefined;
     if (warden == null) throw new MissingWarden();
     return warden;
   }
