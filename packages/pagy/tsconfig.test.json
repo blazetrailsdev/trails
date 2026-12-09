@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": ".",
+    "types": ["node", "@blazetrails/vitest-matchers"]
+  },
+  "include": ["test", "client"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../activerecord/tsconfig.test.json"
+    },
+    {
+      "path": "../rack"
+    },
+    {
+      "path": "../vitest-matchers"
+    }
+  ]
+}

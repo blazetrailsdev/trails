@@ -1882,6 +1882,8 @@ export function rbModPrependFeatures(klass: AnyClass, mod: ModuleObject | AnyCla
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
     if (descriptor && (typeof mod === "function" || descriptor.enumerable)) {
       rbSeatSuper(klass.prototype, key, descriptor.value, seated);
+      rbSeatSuper(klass.prototype, key, descriptor.get, seated, "get");
+      rbSeatSuper(klass.prototype, key, descriptor.set, seated, "set");
       if (!("value" in descriptor)) {
         let link: object | null = klass.prototype;
         let below: PropertyDescriptor | undefined;

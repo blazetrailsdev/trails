@@ -49,6 +49,13 @@ export interface PackageEntry {
   /** Path relative to the source's vendored root; omitted = test-compare ignores. */
   testPath?: string;
   /**
+   * Further test directories, relative to the source's vendored root, read as
+   * more suite roots of the same package. Each must be a sibling of `testPath`:
+   * its files are recorded relative to `testPath` (`../api/current_test.rb`)
+   * and port to `packages/<pkg>/test/<dir>/` (`test/api/current.test.ts`).
+   */
+  extraTestPaths?: string[];
+  /**
    * Default true. Set to false to vendor the source (so test-compare or other
    * tooling can read it) without including it in the api-compare PACKAGES
    * derivation. Reserved for cases where the extractor can't yet handle a
@@ -1632,6 +1639,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "pagy",
+    origin: {
+      type: "git",
+      url: "https://github.com/ddnexus/pagy.git",
+      ref: "43.8.9",
+    },
+    packages: [
+      {
+        name: "pagy",
+        libPath: "gem/lib/pagy",
+        libEntryFile: "gem/lib/pagy.rb",
+        testPath: "test/unit",
+        extraTestPaths: ["test/api"],
+      },
+    ],
+  },
+  {
     name: "orm_adapter",
     origin: {
       type: "git",
@@ -1879,6 +1903,25 @@ export function libExtraPathsManifest(
           ? resolve(sourceRoot(source, vendorDir), p)
           : `${resolve(sourceRoot(source, vendorDir), root)}/./${kept}`;
       });
+    }
+  }
+  return out;
+}
+
+/**
+ * Map of package name → absolute `extraTestPaths` directories, for every
+ * test-compared package that declares any. Feeds extract-ruby-tests.rb via the
+ * `TEST_EXTRA_PATHS_JSON` env var.
+ */
+export function testExtraPathsManifest(
+  sources: readonly UpstreamSource[] = SOURCES,
+  vendorDir: string = VENDOR_DIR,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const source of sources) {
+    for (const pkg of source.packages) {
+      if (!pkg.testPath || pkg.compareTests === false || !pkg.extraTestPaths) continue;
+      out[pkg.name] = pkg.extraTestPaths.map((p) => resolve(sourceRoot(source, vendorDir), p));
     }
   }
   return out;
