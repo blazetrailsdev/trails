@@ -47,19 +47,23 @@ export function current(): TimeWithZone | RubyTime {
   return zone ? zone.now() : RubyTime.now();
 }
 
-export const atWithoutCoercion = RubyTime.at.bind(RubyTime);
+export const atWithoutCoercion = RubyTime.at;
 
-export function atWithCoercion(timeOrNumber: unknown, ...args: unknown[]): RubyTime {
+export function atWithCoercion(
+  this: typeof RubyTime,
+  timeOrNumber: unknown,
+  ...args: unknown[]
+): RubyTime {
   if (args.length === 0) {
     if (timeOrNumber instanceof TimeWithZone) {
-      return atWithoutCoercion(timeOrNumber.toR()).getlocal();
+      return atWithoutCoercion.call(this, timeOrNumber.toR()).getlocal();
     } else if (timeOrNumber instanceof RubyDateTime) {
-      return atWithoutCoercion(toF(timeOrNumber)).getlocal();
+      return atWithoutCoercion.call(this, toF(timeOrNumber)).getlocal();
     } else {
-      return atWithoutCoercion(timeOrNumber);
+      return atWithoutCoercion.call(this, timeOrNumber);
     }
   } else {
-    return atWithoutCoercion(timeOrNumber, ...args);
+    return (atWithoutCoercion as (...a: unknown[]) => RubyTime).call(this, timeOrNumber, ...args);
   }
 }
 

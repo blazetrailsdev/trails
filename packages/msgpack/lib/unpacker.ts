@@ -60,7 +60,6 @@ interface StackEntry {
 
 const utf8 = new TextDecoder("utf-8");
 
-/** @noRailsEquivalent PERMANENT */
 function concatBytes(chunks: Uint8Array[]): Uint8Array {
   if (chunks.length === 1) return chunks[0].slice();
   const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
@@ -72,12 +71,10 @@ function concatBytes(chunks: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function rbIntegerFromBigint(n: bigint): number | bigint {
   return Number.isSafeInteger(Number(n)) ? Number(n) : n;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function rbHashAset(hash: object, key: unknown, value: unknown): object {
   if (hash instanceof Hash) {
     hash.set(key, value);

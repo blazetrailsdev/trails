@@ -1159,10 +1159,7 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
     return `'${sqliteQuoteString(String(value))}'`;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   private static async resolveEngine(config: SQLite3Config): Promise<EngineOpenV2> {
     switch (config.adapter ?? "sqlite3") {
       case "sqlite3":

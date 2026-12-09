@@ -36,7 +36,6 @@ export interface CharsetEncoder {
   encode(string: RubyString, charset: string): RubyString;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function gsubBytes(string: Uint8Array, re: RegExp, replacement: string): Uint8Array {
   const scanned = Array.from(string, (c) => String.fromCharCode(c))
     .join("")

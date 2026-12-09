@@ -64,7 +64,6 @@ function asyncArrow(value: string): string {
   return `${value.slice(0, start)}async ${value.slice(start)}`;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function markedBlock(value: string): string {
   const start = arrowStart(value);
   return `${value.slice(0, start)}${BLOCK_MARK}(${value.slice(start)}`;
