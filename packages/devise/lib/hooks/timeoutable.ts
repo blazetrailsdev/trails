@@ -13,7 +13,7 @@ Manager.afterSetUser(
     options: Record<string, unknown>,
   ) => {
     const scope = options.scope as string;
-    const env = warden.request().env;
+    const env = warden.request.env;
 
     if (
       record != null &&

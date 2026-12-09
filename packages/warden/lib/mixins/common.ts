@@ -7,6 +7,7 @@ import { Warden } from "../namespaces.js";
 /** @noRailsEquivalent PERMANENT */
 export interface CommonHost {
   env: Record<string, unknown>;
+  readonly request: Request;
   /** @internal */
   _request?: Request;
 }
@@ -20,7 +21,7 @@ export const Common = {
     return this.env["rack.session"];
   },
 
-  request(this: CommonHost): Request {
+  get request(): Request {
     return (this._request ??= new Request(this.env));
   },
 
@@ -29,14 +30,14 @@ export const Common = {
     return (this.env["warden.cookies"] ??= {}) as Record<string, unknown>;
   },
 
-  params(this: CommonHost & { request(): Request }): Record<string, unknown> {
-    return this.request().params;
+  params(this: CommonHost): Record<string, unknown> {
+    return this.request.params;
   },
 
   async resetSessionBang(this: CommonHost & { rawSession(): object }): Promise<unknown> {
     return await hashClear(this.rawSession());
   },
-};
+} satisfies ThisType<CommonHost>;
 
 Object.defineProperty(Common, reopenable, {
   /** @noRailsEquivalent PERMANENT */

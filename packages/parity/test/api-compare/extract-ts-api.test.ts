@@ -9126,6 +9126,22 @@ describe("a top-level rbModDefineMethod seat", () => {
     expect(seat.noRailsEquivalent).toMatch(/^PERMANENT/);
   });
 
+  it("records the get half of a descriptor seat as the reader", () => {
+    const info = extractFromFiles("/p", {
+      "warden-compat.ts": `
+        rbModDefineMethod(Common, "request", {
+          get(this: CommonHost) {
+            return build(this.env);
+          },
+        });
+        rbModDefineMethod(Common, "ignored", { value: 1 });
+      `,
+    });
+    const seats = fileFunctionsOf(info, "warden-compat.ts");
+    expect(seats.map((s) => s.name)).toEqual(["request"]);
+    expect(seats[0].callSeq).toEqual(["env", "build"]);
+  });
+
   it("records one seat per name a for-of literal list defines", () => {
     const info = extractFromFiles("/p", {
       "proxy.ts": `

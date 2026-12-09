@@ -54,6 +54,7 @@ export interface ActiveSupportConfig {
   keyGeneratorHashDigestClass?: typeof KeyGenerator.hashDigestClass | null;
   useMessageSerializerForMetadata?: boolean;
   testParallelizationThreshold?: number;
+  cacheFormatVersion?: number;
 }
 
 declare module "../trailtie/configuration.js" {
