@@ -310,8 +310,10 @@
       "dependencies": [
         "@blazetrails/actionpack",
         "@blazetrails/actionview",
+        "@blazetrails/activerecord",
         "@blazetrails/activesupport",
         "@blazetrails/bcrypt",
+        "@blazetrails/date",
         "@blazetrails/orm-adapter",
         "@blazetrails/responders",
         "@blazetrails/ruby-compat",
