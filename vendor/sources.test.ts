@@ -252,6 +252,7 @@ describe("vendor/sources.ts", () => {
       "jbuilder",
       "responders",
       "geared-pagination",
+      "pagy",
       "orm-adapter",
       "devise",
     ]);
@@ -446,6 +447,7 @@ describe("vendor/sources.ts", () => {
         "et-orbi",
         "fugit",
         "geared-pagination",
+        "pagy",
         "orm-adapter",
         "devise",
         "globalid",
@@ -548,6 +550,7 @@ describe("vendor/sources.ts", () => {
         "et-orbi",
         "fugit",
         "geared-pagination",
+        "pagy",
         "orm-adapter",
         "devise",
         "globalid",

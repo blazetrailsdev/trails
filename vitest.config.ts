@@ -499,6 +499,7 @@ const alias = {
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
+  "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
   "@blazetrails/chunky-png/": path.resolve(__dirname, "packages/chunky-png/lib") + "/",
@@ -641,6 +642,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/addressable$/,
     replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
+  },
+  {
+    find: /^@blazetrails\/pagy$/,
+    replacement: path.resolve(__dirname, "packages/pagy/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/geared-pagination$/,
@@ -802,6 +807,7 @@ export default defineConfig({
                   "packages/solid-cable/test/**/*.test.ts",
                   "packages/solid-cache/test/**/*.test.ts",
                   "packages/geared-pagination/test/**/*.test.ts",
+                  "packages/pagy/test/**/*.test.ts",
                   "packages/lexxy/test/**/*.test.ts",
                   "packages/orm-adapter/test/**/*.test.ts",
                   "packages/devise/test/**/*.test.ts",
@@ -926,6 +932,7 @@ export default defineConfig({
             "packages/solid-cable/**",
             "packages/solid-cache/**",
             "packages/geared-pagination/**",
+            "packages/pagy/**",
             "packages/lexxy/**",
             "packages/orm-adapter/**",
             "packages/devise/**",
