@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import { beforeEach, describe, expect, it } from "vitest";
 import { URI } from "../lib/uri.js";
@@ -898,6 +899,25 @@ describe("when a setter raises an error", () => {
   });
 });
 
+describe("when parsed from 'HTTP://www.w3.org/pub/WWW/TheProject.html'", () => {
+  beforeEach(() => {
+    uri = URI.parse("HTTP://www.w3.org/pub/WWW/TheProject.html")!;
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "HTTP",
+      user: null,
+      password: null,
+      host: "www.w3.org",
+      port: null,
+      path: "/pub/WWW/TheProject.html",
+      query: null,
+      fragment: null,
+    });
+  });
+});
+
 describe("when parsing IPv6 addresses", () => {
   it("should not raise an error for 'http://[3ffe:1900:4545:3:200:f8ff:fe21:67cf]/'", () => {
     URI.parse("http://[3ffe:1900:4545:3:200:f8ff:fe21:67cf]/")!;
@@ -1231,6 +1251,95 @@ describe("when parsed from 'http://example.com/'", () => {
     expect(uri.password).toBe(null);
     expect(uri.user).toBe(null);
     expect(uri.toString()).toBe("http://example.com/");
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: null,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
+  });
+});
+
+describe("when parsed from 'http://example.com?#'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com?#")!;
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: null,
+      password: null,
+      host: "example.com",
+      port: null,
+      path: "",
+      query: "",
+      fragment: "",
+    });
+  });
+});
+
+describe("when parsed from 'http://@example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://@example.com/")!;
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: "",
+      password: null,
+      host: "example.com",
+      port: null,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
+  });
+});
+
+describe("when parsed from 'http://:@example.com/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://:@example.com/")!;
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "http",
+      user: "",
+      password: "",
+      host: "example.com",
+      port: null,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
+  });
+});
+
+describe("when parsed from 'HTTP://EXAMPLE.COM/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("HTTP://EXAMPLE.COM/")!;
+  });
+
+  it("should correctly convert to a hash", () => {
+    expect(uri.toHash()).toEqual({
+      scheme: "HTTP",
+      user: null,
+      password: null,
+      host: "EXAMPLE.COM",
+      port: null,
+      path: "/",
+      query: null,
+      fragment: null,
+    });
   });
 });
 
@@ -2939,6 +3048,12 @@ describe("support serialization roundtrip", () => {
   it("is in a working state after being serialized with YAML", () => {
     uri = URI.parse("http://example.com")!;
     const clonedUri = Psych.unsafeLoad(Psych.dump(uri)) as URI;
+    expect(clonedUri.normalizedScheme()).toBe(uri.normalizedScheme());
+  });
+
+  it("is in a working state after being serialized with Marshal", () => {
+    uri = URI.parse("http://example.com")!;
+    const clonedUri = Marshal.load(Marshal.dump(uri)) as URI;
     expect(clonedUri.normalizedScheme()).toBe(uri.normalizedScheme());
   });
 });

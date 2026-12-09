@@ -5,7 +5,6 @@ import {
   isBlank,
   isPresent,
   presence,
-  runLoadHooks,
   truncate,
   withDefaultsBang,
   type Included,
@@ -254,5 +253,3 @@ export class Content {
 delegate.call(Content.prototype, "deconstruct", { to: "fragment" });
 
 ActionText.Content = Content;
-
-runLoadHooks("action_text_content", Content);

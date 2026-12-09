@@ -70,7 +70,7 @@
     <% } %>
 
     <a href="https://once.com" id="app-logo" target="_blank" aria-label="Once software from 37signals home page">
-      <%= imageTag("campfire-icon.png", { alt: "Chat logo", width: 256, height: 216 }) %>
+      <%= imageTag("chat-icon.png", { alt: "Chat logo", width: 256, height: 216 }) %>
     </a>
   </body>
 </html>
