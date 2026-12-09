@@ -28,24 +28,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           out=packages/parity/lib/output
           mkdir -p "$out"
           echo "$GITHUB_SHA" > "$out/build.sha"
+          fetch() {
+            rm -rf "$RUNNER_TEMP/parity"
+            gh run download "$1" --repo "$GITHUB_REPOSITORY" \
+                --name "parity-outputs-$2" --dir "$RUNNER_TEMP/parity" 2>/dev/null &&
+              cp "$RUNNER_TEMP/parity/$out/package-summary.json" "$out/" &&
+              echo "$2" > "$out/package-summary.sha" &&
+              echo "parity summary from run $1 at $2"
+          }
           for _ in $(seq 1 60); do
             id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
               --event push --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-            if [ -n "$id" ]; then
-              gh run download "$id" --repo "$GITHUB_REPOSITORY" \
-                --name "parity-outputs-$GITHUB_SHA" --dir "$RUNNER_TEMP/parity"
-              cp "$RUNNER_TEMP/parity/$out/package-summary.json" "$out/"
-              echo "$GITHUB_SHA" > "$out/package-summary.sha"
-              exit 0
-            fi
+            [ -n "$id" ] && break
             sleep 60
           done
-          echo "::error::no completed CI run for $GITHUB_SHA"
-          exit 1
+          if [ -n "${id:-}" ] && fetch "$id" "$GITHUB_SHA"; then exit 0; fi
+          created=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GITHUB_SHA")
+          while read -r rid sha; do
+            fetch "$rid" "$sha" && exit 0
+          done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
+            --event push --status completed --limit 100 --json databaseId,headSha,createdAt \
+            --jq ".[] | select(.createdAt <= \"$created\") | \"\\(.databaseId) \\(.headSha)\"")
+          echo "::warning::no parity summary for $GITHUB_SHA or earlier; building without figures"
+          true
       - run: pnpm --filter @blazetrails/website exec svelte-kit sync
       - name: Build guides and docs (VitePress, API links point at latest)
         env:

@@ -77,6 +77,11 @@ async function go(version) {
   font-size: 13px;
 }
 .bt-version-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 40;
   padding: 8px 16px;
   text-align: center;
   font-size: 14px;
