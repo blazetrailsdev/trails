@@ -33,7 +33,6 @@ export async function capture<TArgs extends unknown[]>(
   return null;
 }
 
-/** @inventedArm if — PERMANENT */
 export async function contentFor(
   this: CaptureHelperHost,
   name: string,
