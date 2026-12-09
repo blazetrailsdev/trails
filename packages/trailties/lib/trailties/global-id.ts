@@ -1,3 +1,4 @@
+import "../constants.trailties-global-id.generated.js";
 import {
   ArgumentError,
   dasherize,
@@ -69,5 +70,3 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "GlobalID::Railtie" });

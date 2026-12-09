@@ -1,3 +1,4 @@
+import "../constants.test-unit-trailtie.generated.js";
 import { onLoad } from "@blazetrails/activesupport";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -32,6 +33,4 @@ export class TestUnitRailtie extends Trailtie {
     });
   }
 }
-
-Object.defineProperty(TestUnitRailtie, "name", { value: "Trails::TestUnitRailtie" });
 Trails.TestUnitRailtie = TestUnitRailtie;
