@@ -16,7 +16,6 @@ function escapeCharClass(s: string): string {
   return s.replace(/[\]\\^-]/g, "\\$&");
 }
 
-/** @noRailsEquivalent PERMANENT */
 function unicodeFlag(requirements: ReadonlyArray<Requirement | Requirement[] | undefined>): string {
   const flat = requirements.flat();
   if (flat.some((r) => r instanceof RegExp && r.flags.includes("v"))) return "v";
