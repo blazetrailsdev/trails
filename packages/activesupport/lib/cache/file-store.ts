@@ -16,7 +16,6 @@ import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 export const FILENAME_MAX_SIZE = 226;
 const FILEPATH_MAX_SIZE = 900;
 const GITKEEP_FILES = [".gitkeep", ".keep"];
-const LOCK_RETRY_MS = 10;
 
 function dirFormatter(dir: number): string {
   return dir.toString(16).toUpperCase().padStart(3, "0");
@@ -194,9 +193,7 @@ export class FileStore extends Store implements CacheStore {
     if (await File.isExistAsync(fileName)) {
       return await File.openAsync(fileName, "r+", async (f) => {
         try {
-          while ((await f.flockAsync(File.LOCK_EX | File.LOCK_NB)) === false) {
-            await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
-          }
+          await f.flockAsync(File.LOCK_EX);
           return await block();
         } finally {
           await f.flockAsync(File.LOCK_UN);

@@ -34,6 +34,14 @@ export function setTestParallelizationThreshold(value: number): void {
   _testParallelizationThreshold = value;
 }
 
+export function errorReporter(): ErrorReporter {
+  return currentErrorReporter;
+}
+
+export function setErrorReporter(reporter: ErrorReporter): void {
+  _setErrorReporter(reporter);
+}
+
 export function cacheFormatVersion(): number {
   return ActiveSupport.Cache.formatVersion;
 }
@@ -60,14 +68,6 @@ export function setToTimePreservesTimezone(value: boolean | string | null | unde
   }
 
   setPreserveTimezone(value ?? null);
-}
-
-export function errorReporter(): ErrorReporter {
-  return currentErrorReporter;
-}
-
-export function setErrorReporter(reporter: ErrorReporter): void {
-  _setErrorReporter(reporter);
 }
 
 export function utcToLocalReturnsUtcOffsetTimes(): boolean {

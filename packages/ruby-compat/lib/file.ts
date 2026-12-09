@@ -1184,8 +1184,14 @@ export class File extends IO {
   async flockAsync(operation: number): Promise<number | false> {
     const fs = getFs();
     const op = operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex";
-    const locked = fs.flock ? await fs.flock(this.fd, op) : fs.flockSync?.(this.fd, op);
-    if (locked === false) return false;
+    if (fs.flock) {
+      if ((await fs.flock(this.fd, op)) === false) return false;
+      return 0;
+    }
+    if (op !== "ex") return fs.flockSync?.(this.fd, op) === false ? false : 0;
+    while (fs.flockSync?.(this.fd, "exnb") === false) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     return 0;
   }
 

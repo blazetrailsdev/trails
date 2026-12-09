@@ -304,7 +304,7 @@ export namespace Delegation {
           )
             return value;
           if (set || !target) return send(_, []);
-          const first = (...args: unknown[]) => send(_, args);
+          const first = _compileAtCallSite((...args: unknown[]) => send(_, args), file, line);
           iseqLocationSetup(first, file, line);
           return first;
         };

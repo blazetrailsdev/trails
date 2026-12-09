@@ -149,7 +149,10 @@ beforeEach(async (context: TestContext) => {
     return;
   }
   captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
-  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) {
+  const suites = [];
+  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
+  if (!suites.includes(context.task.file)) suites.push(context.task.file);
+  for (const suite of suites) {
     const hooks = getHooks(suite).beforeEach;
     hooks.forEach((hook, i) => {
       if (capturing.has(hook)) return;
@@ -163,6 +166,7 @@ beforeEach(async (context: TestContext) => {
           throw e;
         }
       } as typeof hook;
+      Object.assign(captureHookExceptions, hook);
       capturing.add(captureHookExceptions);
       hooks[i] = captureHookExceptions;
     });
@@ -217,8 +221,13 @@ afterEach(async (context: TestContext) => {
   const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
   (task.result?.errors ?? []).forEach((e, i) => {
     if (i < from || (i >= at && i < at + count)) return;
-    const raisedInHook = raised.get(testCase)?.shift();
-    if (raisedInHook !== undefined) e = raisedInHook;
+    const raisedInHooks = raised.get(testCase) ?? [];
+    const j = raisedInHooks.findIndex(
+      (r) =>
+        (r as Error | null)?.message === (e as Error | null)?.message &&
+        (r as Error | null)?.name === (e as Error | null)?.name,
+    );
+    if (j !== -1) e = raisedInHooks.splice(j, 1)[0];
     testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
   });
   if (task.mode === "skip" || task.mode === "todo" || task.result?.state === "skip") {

@@ -78,13 +78,27 @@ describe("compileJs", () => {
     expect(code).toContain("context.outputBuffer.append( i );");
   });
 
-  it("iterates a code-tag forEach block as for...of so each body is awaited in order", () => {
-    const { code } = compileJs("<% items.forEach((i) => { %><%= render(i) %><% }) %>", {
-      async: true,
-    });
-    expect(code).toContain("for (const i of items) {");
-    expect(code).toContain("_ob.append(await ( render(i) ));");
-    expect(code).not.toContain("})");
+  it("runs each code-tag forEach body in order on an awaited queue, keeping forEach's semantics", () => {
+    const { code } = compileJs(
+      "<% h.forEach(([k, v]) => { %><% if (!k) return; %><%= render(v) %><% }) %>after",
+      { async: true },
+    );
+    expect(code).toContain(
+      "{ let _tseQ0;  h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
+    );
+    expect(code).toContain("_ob.append(await ( render(v) ));");
+    expect(code).toContain("})(); }); await _tseQ0; }");
+    expect(code).toContain('_ob.safeAppend("after");');
+    expect(
+      () =>
+        new Function(`return async function () { ${code.replace(/^export default /, "return ")} }`),
+    ).not.toThrow();
+  });
+
+  it("leaves a code-tag block on a receiver method other than forEach unawaited", () => {
+    const { code } = compileJs("<% items.map((x) => { %><%= x %><% }) %>", { async: true });
+    expect(code).toContain("items.map((x) => {");
+    expect(code).toContain("_ob.append( x );");
   });
 
   it("awaits a code-tag call whose block body awaits its own expressions", () => {

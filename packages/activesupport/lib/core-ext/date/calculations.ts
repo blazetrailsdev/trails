@@ -247,15 +247,17 @@ declare module "@blazetrails/date" {
     beginningOfDay(): TimeWithZone | RubyTime | DateTime;
     midnight(): TimeWithZone | RubyTime | DateTime;
     endOfDay(): TimeWithZone | RubyTime | DateTime;
-    ago(seconds: number): TimeWithZone | RubyTime;
-    since(seconds: number): TimeWithZone | RubyTime;
-    in(seconds: number): TimeWithZone | RubyTime;
-    middleOfDay(): TimeWithZone | RubyTime;
-    midday(): TimeWithZone | RubyTime;
-    noon(): TimeWithZone | RubyTime;
-    atMidday(): TimeWithZone | RubyTime;
-    atNoon(): TimeWithZone | RubyTime;
-    atMiddleOfDay(): TimeWithZone | RubyTime;
+    ago(seconds: number): TimeWithZone | RubyTime | DateTime;
+    since(seconds: number): TimeWithZone | RubyTime | DateTime;
+    in(seconds: number): TimeWithZone | RubyTime | DateTime;
+    middleOfDay(): TimeWithZone | RubyTime | DateTime;
+    midday(): TimeWithZone | RubyTime | DateTime;
+    noon(): TimeWithZone | RubyTime | DateTime;
+    atMidday(): TimeWithZone | RubyTime | DateTime;
+    atNoon(): TimeWithZone | RubyTime | DateTime;
+    atMiddleOfDay(): TimeWithZone | RubyTime | DateTime;
+    plus(other: Duration): Date | TimeWithZone | RubyTime | DateTime;
+    minus(other: Duration): Date | TimeWithZone | RubyTime | DateTime;
     plusWithDuration(other: Duration | number): Date | TimeWithZone | RubyTime;
     plusWithoutDuration(other: number): Date;
     minusWithDuration(other: Duration | number | Date): Date | TimeWithZone | RubyTime | Rational;
@@ -294,7 +296,7 @@ for (const [name, value] of Object.entries({
   },
   plusWithDuration(this: RubyDate, other: Duration | number): RubyDate | TimeWithZone | RubyTime {
     if (other instanceof Duration) {
-      return other.since(this as never) as unknown as RubyDate | TimeWithZone | RubyTime;
+      return other.since(this);
     } else {
       return this.plusWithoutDuration(other);
     }

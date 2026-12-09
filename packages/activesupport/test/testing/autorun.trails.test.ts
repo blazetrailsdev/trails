@@ -208,3 +208,24 @@ describe("autorun locates the test method (tests_without_assertions.rb:13)", () 
     expect(Number(line)).toBe(subject.location!.line);
   });
 });
+
+const fileLevelRaised = new TypeError("file-level boom");
+const fileLevelRan = new Map<string, TestCase>();
+
+beforeEach((context) => {
+  if (context.task.name === "never runs its body after a file-level hook raises") {
+    throw fileLevelRaised;
+  }
+});
+
+afterEach((context) => {
+  fileLevelRan.set(context.task.name, context.testCase);
+});
+
+it.fails("never runs its body after a file-level hook raises", () => {});
+
+it("seats a file-level beforeEach raise as the raised object", () => {
+  const testCase = fileLevelRan.get("never runs its body after a file-level hook raises")!;
+  expect(testCase.failures.length).toBe(1);
+  expect((testCase.failures[0] as UnexpectedError).error).toBe(fileLevelRaised);
+});

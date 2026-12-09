@@ -87,10 +87,10 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
-const FOR_EACH_BLOCK_RE = /^(\s*)(\S.*)\.forEach\(\s*(?:\(\s*([\w$]+)\s*\)|([\w$]+))\s*=>\s*\{$/;
+const FOR_EACH_BLOCK_RE = /\.forEach\(.*=>\s*\{$/;
 
 const AWAITABLE_CALL_RE =
-  /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function)\b)[\w$.]+\(/;
+  /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
 
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
@@ -269,30 +269,34 @@ export function* emitSteps(
   const innerAwaits: boolean[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const forOfDepths: number[] = [];
+  const forEachDepths: number[] = [];
   const trackFunctions = (node: TseNode, awaits: boolean): TseNode => {
     if (node.kind !== "code" || async !== true) return node;
-    const closesForOf =
-      forOfDepths.length > 0 &&
-      braceDepth === forOfDepths[forOfDepths.length - 1] &&
+    const closesForEach =
+      forEachDepths.length > 0 &&
+      braceDepth === forEachDepths[forEachDepths.length - 1] &&
       BLOCK_CLOSE_RE.test(node.value);
     braceDepth += netBraceDepth(node.value);
     while (functionDepths.length > 0 && braceDepth < functionDepths[functionDepths.length - 1]) {
       functionDepths.pop();
     }
-    if (closesForOf) {
-      forOfDepths.pop();
-      return { ...node, value: node.value.replace(/\}\s*\)\s*;?/, "}") };
+    if (closesForEach) {
+      const queue = `_tseQ${forEachDepths.length - 1}`;
+      forEachDepths.pop();
+      return {
+        ...node,
+        value: node.value.replace(/\}\s*\)\s*;?/, `})(); }); await ${queue}; }`),
+      };
     }
     const value = node.value.trimEnd();
     if (!FUNCTION_BLOCK_RE.test(value)) return node;
     if (awaits) {
-      const forEach = FOR_EACH_BLOCK_RE.exec(value);
-      if (forEach !== null) {
-        forOfDepths.push(braceDepth);
+      if (FOR_EACH_BLOCK_RE.test(value) && ARROW_BLOCK_RE.test(value)) {
+        const queue = `_tseQ${forEachDepths.length}`;
+        forEachDepths.push(braceDepth);
         return {
           ...node,
-          value: `${forEach[1]}for (const ${forEach[3] ?? forEach[4]} of ${forEach[2]}) {`,
+          value: `{ let ${queue}; ${value} ${queue} = (async () => { await ${queue};`,
         };
       }
       if (AWAITABLE_CALL_RE.test(value) && ARROW_BLOCK_RE.test(value)) {

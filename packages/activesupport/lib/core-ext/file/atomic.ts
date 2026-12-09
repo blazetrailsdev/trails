@@ -1,4 +1,5 @@
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import type { FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
 import { Tempfile } from "../../tempfile.js";
 
@@ -55,13 +56,13 @@ export async function probeStatIn(dir: string): Promise<FsStatResult | null> {
 
   let fileName: string | null = File.join(dir, basename);
   try {
-    await File.writeAsync(fileName, "");
+    await FileUtils.touchAsync(fileName);
     return await File.statAsync(fileName);
   } catch (error) {
     if ((error as { code?: string }).code !== "ENOENT") throw error;
     fileName = null;
     return null;
   } finally {
-    if (fileName) await File.deleteAsync(fileName).catch(() => 0);
+    if (fileName) await FileUtils.rmFAsync(fileName);
   }
 }
