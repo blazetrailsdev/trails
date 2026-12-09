@@ -1912,8 +1912,7 @@ describe("CI runs every tooling test suite", () => {
       if (lane === undefined) continue;
       for (const step of def.steps ?? []) {
         if (!step.run?.includes("vitest run")) continue;
-        for (const m of step.run.matchAll(/packages\/([a-z0-9-]+)\//g))
-          named.push([job, lane, m[1]]);
+        for (const m of step.run.matchAll(/packages\/([a-z0-9-]+)/g)) named.push([job, lane, m[1]]);
       }
     }
     expect(named.map(([job]) => job)).toContain("actioncable-redis-tests");
