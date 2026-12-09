@@ -17,7 +17,9 @@ import {
   findingId,
   memberId,
 } from "../../../lib/engine/index/facts.js";
-import { readIndex } from "../../../lib/engine/index/from-manifests.js";
+import { indexFromManifests, readIndex } from "../../../lib/engine/index/from-manifests.js";
+import type { TestManifest } from "../../../lib/test-compare/types.js";
+import type { ApiManifest, MethodInfo } from "../../../lib/types.js";
 
 const FIXTURE = path.join(import.meta.dirname, "../../fixtures/parity-config");
 
@@ -32,7 +34,9 @@ describe("FactIndex built by hand", () => {
     name,
     declaration: "class",
     rubyPath: null,
+    reExportedFrom: null,
     superclass: null,
+    superclassFile: null,
     includes: [],
     prepends: [],
     extends: [],
@@ -47,6 +51,7 @@ describe("FactIndex built by hand", () => {
     line: 4,
     id: memberId(ts, "Host", "save", false),
     owner: host.id,
+    hostFile: "host.ts",
     name: "save",
     memberKind: "method",
     static: false,
@@ -129,6 +134,18 @@ describe("FactIndex built by hand", () => {
     expect(index.includers(host)).toEqual([]);
   });
 
+  it("follows an edge only to a name that resolves to one declaration", () => {
+    const pg = klass({ ...ts, file: "pg/statements.ts" }, "Statements", { declaration: "module" });
+    const my = klass({ ...ts, file: "my/statements.ts" }, "Statements", { declaration: "module" });
+    const barrel = klass({ ...ts, file: "index.ts" }, "Mixin", { reExportedFrom: "mixin.ts" });
+    const adapter = klass(ts, "Adapter", { includes: ["Statements", "Mixin"] });
+    const ambiguous = new FactIndex([pg, my, mixin, barrel, adapter]);
+
+    expect(ambiguous.includers(pg)).toEqual([]);
+    expect(ambiguous.includers(my)).toEqual([]);
+    expect(ambiguous.includers(mixin).map((e) => e.from)).toEqual([adapter]);
+  });
+
   it("builds a finding id from gate, package, file, subject and kind", () => {
     const finding = {
       gate: "api:params",
@@ -151,6 +168,114 @@ describe("FactIndex built by hand", () => {
       if (/from "[^"]*\/engine\//.test(source)) importers.push(entry);
     }
     expect(importers).toEqual([]);
+  });
+});
+
+describe("indexFromManifests", () => {
+  const method = (name: string, rest: Partial<MethodInfo>): MethodInfo => ({
+    name,
+    visibility: "public",
+    params: [],
+    file: "base.ts",
+    ...rest,
+  });
+  const manifest = (source: ApiManifest["source"], methods: MethodInfo[]): ApiManifest => ({
+    source,
+    generatedAt: "",
+    packages: {
+      gem: {
+        classes: {
+          "base.ts:Base": {
+            name: "Base",
+            file: "base.ts",
+            includes: [],
+            extends: [],
+            instanceMethods: methods,
+            classMethods: [],
+          },
+        },
+        modules: {},
+      },
+    },
+  });
+  const tests: TestManifest = {
+    source: "ruby",
+    generatedAt: "",
+    packages: {
+      gem: {
+        totalTests: 1,
+        files: [
+          {
+            file: "base_test.rb",
+            className: "BaseTest",
+            testCount: 1,
+            testCases: [
+              {
+                path: "",
+                description: "saves",
+                ancestors: ["BaseTest"],
+                file: "base_test.rb",
+                line: 3,
+                style: "test",
+                assertions: [],
+                assertionCount: 2,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const index = indexFromManifests(
+    {
+      ts: manifest("typescript", [
+        method("hidden", { visibility: "private", internal: true, line: 2 }),
+        method("tagged", { internal: true, line: 3 }),
+        method("mixedIn", { declaredIn: "concern.ts", line: 9 }),
+        method("receipted", { noRailsEquivalent: "CONVERGEABLE base-receipt", line: 4 }),
+        method("armed", { inventedArms: ["fork"], perf: true, line: 5 }),
+      ]),
+      ruby: manifest("ruby", [
+        method("save", { visibility: "private", internal: true, file: "base.rb" }),
+      ]),
+      rubyTests: tests,
+    },
+    (file) => file.replace(/\.rb$/, ".ts"),
+  );
+  const ts = { side: "ts", package: "gem" } as const;
+  const id = (name: string) => memberId({ ...ts, file: "base.ts" }, "Base", name, false);
+
+  it("records @internal only where the manifest's flag is the tag", () => {
+    expect(
+      index
+        .tagsIn("ts", "gem")
+        .filter((t) => t.tag === "internal")
+        .map((t) => t.subject),
+    ).toEqual([id("tagged")]);
+    expect(index.tagsIn("ruby", "gem")).toEqual([]);
+  });
+
+  it("files a mixed-in member under its declaring file and its host's surface", () => {
+    const mixedIn = index.member(id("mixedIn"))!;
+    expect([mixedIn.file, mixedIn.hostFile]).toEqual(["concern.ts", "base.ts"]);
+    expect(index.members({ ...ts, file: "base.ts" }).map((m) => m.name)).not.toContain("mixedIn");
+    expect(index.members({ ...ts, file: "concern.ts" })).toEqual([mixedIn]);
+  });
+
+  it("reads a receipt only from a tag whose reason the manifest keeps", () => {
+    expect(index.receiptsIn("ts", "gem").map((r) => [r.tag, r.token, r.story])).toEqual([
+      ["noRailsEquivalent", "CONVERGEABLE", "base-receipt"],
+    ]);
+    expect(index.tagsIn("ts", "gem", "base.ts").map((t) => t.tag)).toEqual(
+      expect.arrayContaining(["inventedArm", "perf"]),
+    );
+  });
+
+  it("indexes the test manifests", () => {
+    expect(
+      index.testsIn("ruby", "gem", "base_test.rb").map((t) => [t.name, t.line, t.assertionCount]),
+    ).toEqual([["saves", 3, 2]]);
+    expect(index.pair({ side: "ruby", package: "gem", file: "base_test.rb" })).toEqual([]);
   });
 });
 
@@ -217,9 +342,7 @@ describe("FactIndex built from a config root's manifests", () => {
       expect.objectContaining({ name: "repeat", args: ["id:times"], recv: "str:bye", line: 2 }),
     ]);
     expect(index.armsOf(wave).map((a) => a.token)).toEqual(["ref:repeat"]);
-    expect(index.tagsIn("ts", "fixture-gem").map((t) => [t.tag, t.file, t.subject])).toEqual([
-      ["internal", "greeter.ts", memberId(ts("greeter.ts"), "Greeter", "_name", false)],
-    ]);
+    expect(index.tagsIn("ts", "fixture-gem")).toEqual([]);
   });
 
   it("pairs each Ruby file with its TS file under the root's conventions", () => {

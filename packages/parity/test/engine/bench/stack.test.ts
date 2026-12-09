@@ -39,6 +39,7 @@ describe("ciStack", () => {
       "ts-api",
     );
     expect(steps.some((step) => /git fetch/.test(step.run))).toBe(false);
+    expect(steps.find((step) => step.name === "API comparison")!.env).toEqual({});
     expect(steps.find((step) => step.name === "Class-path table gate")!.run).toContain(
       "class-paths.ts --check",
     );
@@ -67,6 +68,21 @@ describe("medians", () => {
       },
     });
     expect(total(scopes.thor.cold!)).toEqual({ wallMs: 210, peakRssKb: 20 });
+  });
+
+  it("leaves a skipped rep out and keeps an earlier failure", () => {
+    const gate = (wallMs: number, exit: number | null) => ({
+      scope: "thor",
+      cache: "warm" as const,
+      loadAverage: 1,
+      gates: [{ id: "lint", wallMs, peakRssKb: wallMs, exit }],
+    });
+    expect(medians([gate(40, 2), gate(0, null), gate(60, 0)]).thor.warm).toEqual({
+      lint: { wallMs: 50, peakRssKb: 50, exit: 2 },
+    });
+    expect(medians([gate(0, null)]).thor.warm).toEqual({
+      lint: { wallMs: 0, peakRssKb: 0, exit: null },
+    });
   });
 
   it("prints old against new per gate", () => {

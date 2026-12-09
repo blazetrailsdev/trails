@@ -1,6 +1,6 @@
 /**
  * Builds a {@link FactIndex} from the manifests the existing extractors write
- * (`ts-api.json` and `rails-api.json`), so
+ * (`ts-api.json`, `rails-api.json`, and optionally test-compare's `ts-tests.json` and `rails-tests.json`), so
  * a gate can be ported onto the index before the new extraction exists.
  *
  * `indexFromManifests` is pure; `readIndex` is the only I/O, and reads each
@@ -9,6 +9,7 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 
+import type { TestManifest } from "../../test-compare/types.js";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../../types.js";
 import { FactIndex, type FilePair } from "./fact-index.js";
 import { type Fact, type FileRef, type Side, type TagName, classId, memberId } from "./facts.js";
@@ -19,6 +20,9 @@ export type RubyFileToTs = (rubyFile: string, pkg: string) => string;
 export interface Manifests {
   ts: ApiManifest;
   ruby: ApiManifest;
+  /** test-compare's `ts-tests.json` and `rails-tests.json`; without them the index has no `test` rows. */
+  tsTests?: TestManifest;
+  rubyTests?: TestManifest;
 }
 
 const RECEIPT = /\b(PERMANENT|CONVERGEABLE)\b(?:\s+([a-z0-9][\w-]*))?/;
@@ -37,7 +41,7 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
     name: TagName,
     subject: string | null,
     value: string | null,
-    reason: string | null = value,
+    reason: string | null = null,
   ) => {
     facts.push({ kind: "tag", ...at, tag: name, subject, value });
     const receipt = reason === null ? null : RECEIPT.exec(reason);
@@ -49,15 +53,20 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
 
   const member = (file: FileRef, owner: ClassFactRef | null, m: MethodInfo, isStatic: boolean) => {
     const line = m.line ?? null;
-    const at = { ...file, file: m.file ?? file.file, line };
-    const id = unique(memberId(at, owner?.name ?? null, m.name, isStatic), line);
+    const hostFile = m.file ?? file.file;
+    const at = { ...file, file: m.declaredIn ?? hostFile, line };
+    const id = unique(
+      memberId({ ...file, file: hostFile }, owner?.name ?? null, m.name, isStatic),
+      line,
+    );
     facts.push({
       kind: "member",
       ...at,
       id,
       owner: owner?.id ?? null,
+      hostFile,
       name: m.name,
-      memberKind: m.reader || m.writer || m.attributeReader ? "accessor" : "method",
+      memberKind: "method",
       static: isStatic,
       visibility: m.visibility,
       params: m.params,
@@ -80,9 +89,11 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
     (m.skeleton ?? []).forEach((token, position) => {
       facts.push({ kind: "arm", ...at, member: id, position, token });
     });
-    if (m.internal) tag(at, "internal", id, null);
+    if (file.side === "ts" && m.internal && m.visibility === "public")
+      tag(at, "internal", id, null);
     if (m.perf) tag(at, "perf", id, null);
-    if (m.noRailsEquivalent !== undefined) tag(at, "noRailsEquivalent", id, m.noRailsEquivalent);
+    if (m.noRailsEquivalent !== undefined)
+      tag(at, "noRailsEquivalent", id, m.noRailsEquivalent, m.noRailsEquivalent);
     for (const call of m.missingRailsCalls ?? []) {
       tag(at, "missingRailsCall", id, call, m.missingRailsCallReasons?.[call] ?? null);
     }
@@ -116,13 +127,16 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
           name: c.name,
           declaration,
           rubyPath,
+          reExportedFrom: c.reExportedFrom ?? null,
           superclass: c.superclass ?? null,
+          superclassFile: c.superclassFile ?? null,
           includes: c.includes,
           prepends: c.prepends ?? [],
           extends: c.extends,
         });
         if (c.noRailsEquivalent !== undefined) {
-          tag({ ...file, line: null }, "noRailsEquivalent", owner.id, c.noRailsEquivalent);
+          const reason = c.noRailsEquivalent;
+          tag({ ...file, line: null }, "noRailsEquivalent", owner.id, reason, reason);
         }
         for (const m of c.instanceMethods) member(file, owner, m, m.isStatic === true);
         for (const m of c.classMethods) member(file, owner, m, true);
@@ -139,6 +153,7 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
             ...at,
             id,
             owner: null,
+            hostFile: name,
             name: constant,
             memberKind: "constant",
             static: false,
@@ -147,23 +162,53 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
             admitsBoolean: null,
             endLine: null,
           });
-          if (info.fileInternalConstants?.[name]?.includes(constant)) tag(at, "internal", id, null);
+          if (side === "ts" && info.fileInternalConstants?.[name]?.includes(constant)) {
+            tag(at, "internal", id, null);
+          }
           const reason = info.fileConstantNoRailsEquivalent?.[name]?.[constant];
-          if (reason !== undefined) tag(at, "noRailsEquivalent", id, reason);
+          if (reason !== undefined) tag(at, "noRailsEquivalent", id, reason, reason);
         }
       }
       for (const [name, reason] of Object.entries(info.fileNoRailsEquivalent ?? {})) {
-        tag({ side, package: pkg, file: name, line: null }, "noRailsEquivalent", null, reason);
+        tag(
+          { side, package: pkg, file: name, line: null },
+          "noRailsEquivalent",
+          null,
+          reason,
+          reason,
+        );
+      }
+    }
+  };
+
+  const tests = (side: Side, manifest: TestManifest | undefined) => {
+    for (const [pkg, info] of Object.entries(manifest?.packages ?? {})) {
+      for (const tc of info.files.flatMap((file) => file.testCases)) {
+        facts.push({
+          kind: "test",
+          side,
+          package: pkg,
+          file: tc.file,
+          line: tc.line,
+          name: tc.description,
+          ancestors: tc.ancestors,
+          gate: tc.gate ?? null,
+          pending: tc.pending === true,
+          assertionCount: tc.assertionCount ?? null,
+          assertionKinds: tc.assertionKinds ?? [],
+        });
       }
     }
   };
 
   api("ts", manifests.ts);
   api("ruby", manifests.ruby);
+  tests("ts", manifests.tsTests);
+  tests("ruby", manifests.rubyTests);
 
   const pairs = new Map<string, FilePair>();
   for (const fact of facts) {
-    if (fact.side !== "ruby" || fact.file === "") continue;
+    if (fact.side !== "ruby" || fact.kind === "test" || fact.file === "") continue;
     const key = `${fact.package}:${fact.file}`;
     if (pairs.has(key)) continue;
     const tsFile = rubyFileToTs(fact.file, fact.package);
@@ -177,13 +222,29 @@ interface ClassFactRef {
   name: string;
 }
 
-/** Reads `ts-api.json` and `rails-api.json` from an api-compare output directory, once each. */
-export async function readIndex(outputDir: string, rubyFileToTs: RubyFileToTs): Promise<FactIndex> {
-  const [ts, ruby] = await Promise.all(
-    ["ts-api.json", "rails-api.json"].map(
-      async (file) =>
-        JSON.parse(await readFile(path.join(outputDir, file), "utf-8")) as ApiManifest,
-    ),
-  );
-  return indexFromManifests({ ts, ruby }, rubyFileToTs);
+async function readJson<T>(file: string): Promise<T> {
+  return JSON.parse(await readFile(file, "utf-8")) as T;
+}
+
+/**
+ * Reads `ts-api.json` and `rails-api.json` from an api-compare output
+ * directory, and `ts-tests.json` and `rails-tests.json` from a test-compare
+ * one when it is given, each once.
+ */
+export async function readIndex(
+  apiOutputDir: string,
+  rubyFileToTs: RubyFileToTs,
+  testOutputDir?: string,
+): Promise<FactIndex> {
+  const [ts, ruby, tsTests, rubyTests] = await Promise.all([
+    readJson<ApiManifest>(path.join(apiOutputDir, "ts-api.json")),
+    readJson<ApiManifest>(path.join(apiOutputDir, "rails-api.json")),
+    testOutputDir === undefined
+      ? undefined
+      : readJson<TestManifest>(path.join(testOutputDir, "ts-tests.json")),
+    testOutputDir === undefined
+      ? undefined
+      : readJson<TestManifest>(path.join(testOutputDir, "rails-tests.json")),
+  ]);
+  return indexFromManifests({ ts, ruby, tsTests, rubyTests }, rubyFileToTs);
 }

@@ -20,6 +20,8 @@ export interface Task {
 export interface Step {
   name: string;
   run: string;
+  /** The step's literal `env:` entries; one set from a `${{ }}` expression is left out. */
+  env: Record<string, string>;
 }
 
 export type Cache = "cold" | "warm";
@@ -79,15 +81,30 @@ export function parseSpec(text: string): Task[] {
 }
 
 interface Workflow {
-  jobs: Record<string, { steps: { name?: string; run?: string }[] } | undefined>;
+  jobs: Record<
+    string,
+    { steps: { name?: string; run?: string; env?: Record<string, string> }[] } | undefined
+  >;
 }
 
 /** Every step of `job` that has a `run:`, in order. An unnamed step is named by its command. */
 export function workflowSteps(workflow: string, job: string): Step[] {
   const steps = (parse(workflow) as Workflow).jobs[job]?.steps;
   if (!steps) throw new Error(`bench: no job ${job} in the workflow`);
-  return steps.flatMap(({ name, run }) =>
-    run === undefined ? [] : [{ name: name ?? run.trimEnd(), run: run.trimEnd() }],
+  return steps.flatMap(({ name, run, env = {} }) =>
+    run === undefined
+      ? []
+      : [
+          {
+            name: name ?? run.trimEnd(),
+            run: run.trimEnd(),
+            env: Object.fromEntries(
+              Object.entries(env)
+                .map(([k, v]) => [k, String(v)])
+                .filter(([, v]) => !v.includes("${{")),
+            ),
+          },
+        ],
   );
 }
 
@@ -110,7 +127,7 @@ export function ciStack(workflow: string): Step[] {
   if (first < 0) throw new Error(`bench: ${CI_JOB} has no step named ${CI_FIRST_STEP}`);
   return steps
     .slice(first)
-    .map((step) => ({ name: step.name, run: step.run.replace(/\bgit fetch\b[^\n]*/g, "true") }))
+    .map((step) => ({ ...step, run: step.run.replace(/\bgit fetch\b[^\n]*/g, "true") }))
     .filter((step) => !step.run.split("\n").every((l) => l.trim() === "" || BG_GATES.test(l)));
 }
 
@@ -124,7 +141,11 @@ export function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Per-gate medians of every (scope, cache) cell, gates in first-seen order. */
+/**
+ * Per-gate medians of every (scope, cache) cell, gates in first-seen order.
+ * A rep that skipped the gate is left out; `exit` is the first non-zero exit
+ * of any rep, and null only where no rep ran the gate.
+ */
 export function medians(runs: RunSample[]): Baseline["scopes"] {
   const scopes: Baseline["scopes"] = {};
   for (const run of runs) {
@@ -134,11 +155,15 @@ export function medians(runs: RunSample[]): Baseline["scopes"] {
       const samples = runs
         .filter((r) => r.scope === run.scope && r.cache === run.cache)
         .flatMap((r) => r.gates.filter((g) => g.id === gate.id));
-      cell[gate.id] = {
-        wallMs: Math.round(median(samples.map((s) => s.wallMs))),
-        peakRssKb: Math.round(median(samples.map((s) => s.peakRssKb))),
-        exit: samples.at(-1)!.exit,
-      };
+      const ran = samples.filter((s) => s.exit !== null);
+      cell[gate.id] =
+        ran.length === 0
+          ? { wallMs: 0, peakRssKb: 0, exit: null }
+          : {
+              wallMs: Math.round(median(ran.map((s) => s.wallMs))),
+              peakRssKb: Math.round(median(ran.map((s) => s.peakRssKb))),
+              exit: ran.find((s) => s.exit !== 0)?.exit ?? 0,
+            };
     }
   }
   return scopes;

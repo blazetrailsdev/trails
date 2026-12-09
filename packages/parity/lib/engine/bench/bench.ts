@@ -93,6 +93,11 @@ export function parseArgs(argv: string[]): Options {
     else if (argv[i] === "--max-load") options.maxLoad = Number(value);
     else throw new Error(`bench: unknown option ${argv[i]}`);
   }
+  if (options.out === null && (options.spec !== null || options.scopes.length > 0)) {
+    throw new Error(
+      "bench: --out is required with --scope or --spec; baseline.json is the whole stack",
+    );
+  }
   if (options.scopes.length === 0) options.scopes = ["full", "activerecord", "thor", "ruby-compat"];
   return options;
 }
@@ -196,6 +201,9 @@ async function captured(dir: string, host: Host): Promise<{ tasks: Task[]; env: 
   return { tasks: parseSpec(await readFile(path.join(dir, "spec"), "utf-8")), env };
 }
 
+/** `scoped-comparison.sh`'s refusal of a package no vendored lib path enrolls. */
+const REFUSED = /^::error::\S+ has no vendored lib path/m;
+
 /** Null where `scoped-comparison.sh` refuses the package, as it does one with no vendored lib path. */
 async function runScoped(
   pkg: string,
@@ -211,7 +219,10 @@ async function runScoped(
     dir,
   );
   if (prelude.exit !== 0) {
-    console.log((await readFile(path.join(dir, "prelude.log"), "utf-8")).trim());
+    const log = await readFile(path.join(dir, "prelude.log"), "utf-8");
+    if (!REFUSED.test(log))
+      throw new Error(`bench: scoped-comparison.sh ${pkg} exited ${prelude.exit}`);
+    console.log(log.trim());
     return null;
   }
   const { tasks, env } = await captured(dir, host);
@@ -229,7 +240,49 @@ async function runFull(cache: Cache, base: Env, dir: string, host: Host): Promis
     RUBY_EXTRACTION_HIT: String(cache === "warm"),
   };
   const shimmed = { ...env, ...(await shim(dir, host)) };
+  const untracked = await gitLines(["ls-files", "--others", "--exclude-standard"], host, dir);
+  if ((await gitLines(["status", "--porcelain", "--untracked-files=no"], host, dir)).length > 0) {
+    throw new Error(
+      "bench: the full stack rewrites tracked files; commit or set aside changes first",
+    );
+  }
   const samples: GateSample[] = [];
+  try {
+    await stepsOf(workflow, samples, env, shimmed, dir, host);
+  } finally {
+    await restore(untracked, host, dir);
+  }
+  return samples;
+}
+
+/** `git` from the repo root; answers its non-empty output lines. */
+async function gitLines(args: string[], host: Host, dir: string): Promise<string[]> {
+  return (await capture("git", args, host.env, dir)).split("\n").filter(Boolean);
+}
+
+/**
+ * Puts the checkout back after a full run: its steps reseed baselines, mark
+ * them intent-to-add and regenerate committed manifests. Tracked files go back
+ * to HEAD (the run starts from a clean tree) and a file the run left untracked
+ * is removed.
+ */
+async function restore(untracked: string[], host: Host, dir: string): Promise<void> {
+  await gitLines(["reset", "-q"], host, dir);
+  await gitLines(["checkout", "-q", "--", "."], host, dir);
+  const before = new Set(untracked);
+  for (const file of await gitLines(["ls-files", "--others", "--exclude-standard"], host, dir)) {
+    if (!before.has(file)) await rm(path.join(ROOT_DIR, file), { force: true });
+  }
+}
+
+async function stepsOf(
+  workflow: string,
+  samples: GateSample[],
+  env: Env,
+  shimmed: Env,
+  dir: string,
+  host: Host,
+): Promise<void> {
   for (const step of ciStack(workflow)) {
     if (isStartStep(step)) {
       const code = await exec(
@@ -243,13 +296,12 @@ async function runFull(cache: Cache, base: Env, dir: string, host: Host): Promis
       samples.push(...(await runTasks(tasks, env, dir)));
       continue;
     }
-    const sample = await measure(step.name, STEP_SHELL, step.run, shimmed, dir);
+    const sample = await measure(step.name, STEP_SHELL, step.run, { ...shimmed, ...step.env }, dir);
     samples.push(sample);
     console.log(
       `  ${step.name}: ${(sample.wallMs / 1000).toFixed(1)}s ${sample.peakRssKb}K exit ${sample.exit}`,
     );
   }
-  return samples;
 }
 
 async function runOnce(
@@ -288,10 +340,10 @@ export async function main(argv: string[], host: Host): Promise<number> {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "parity-bench-"));
   const commit = await capture("git", ["rev-parse", "HEAD"], host.env, scratch);
   const out =
-    options.out ??
-    (options.spec
-      ? path.join(scratch, "measured.json")
-      : path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"));
+    options.out ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json");
+  const old = options.against
+    ? (JSON.parse(await readFile(options.against, "utf-8")) as Baseline)
+    : null;
   const runs: RunSample[] = [];
   let baseline: Baseline | null = null;
   const cells = options.scopes.flatMap((scope) =>
@@ -328,8 +380,7 @@ export async function main(argv: string[], host: Host): Promise<number> {
     };
     await writeFile(out, render(baseline));
   }
-  if (options.against && baseline) {
-    const old = JSON.parse(await readFile(options.against, "utf-8")) as Baseline;
+  if (old && baseline) {
     console.log(`\n${compareTable(old, baseline)}`);
   }
   return 0;

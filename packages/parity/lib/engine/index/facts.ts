@@ -30,19 +30,33 @@ export interface ClassFact extends Row {
   declaration: "class" | "module";
   /** The qualified Ruby path (`ActiveModel::API`), where the source records one. */
   rubyPath: string | null;
+  /** The file a barrel entry re-exports this declaration from; null on the declaration itself. */
+  reExportedFrom: string | null;
   superclass: string | null;
+  /** The file the superclass is declared in, where the source records it. */
+  superclassFile: string | null;
   includes: string[];
   prepends: string[];
   extends: string[];
 }
 
-export type MemberKind = "method" | "accessor" | "constant";
+/**
+ * Today's manifests do not tell a TS getter from a zero-argument method, so an
+ * accessor is a `method` row until the extraction records the difference.
+ */
+export type MemberKind = "method" | "constant";
 
-/** A method, accessor or constant. `owner` is its class's id, or null for a file-level member. */
+/**
+ * A method or constant. `owner` is its class's id, or null for a file-level
+ * member. `file` is where the member is declared; `hostFile` is the file whose
+ * class surface carries it, which differs for a synthesized mixin or a
+ * merged host (`MethodInfo.declaredIn`).
+ */
 export interface MemberFact extends Row {
   kind: "member";
   id: string;
   owner: string | null;
+  hostFile: string;
   name: string;
   memberKind: MemberKind;
   static: boolean;
@@ -80,7 +94,12 @@ export type TagName =
   | "inventedArm"
   | "inlinedFrom";
 
-/** A JSDoc tag. `subject` is the id of the member or class it documents, or null for a file-level tag. */
+/**
+ * A JSDoc tag. `subject` is the id of the member or class it documents, or
+ * null for a file-level tag. Read from today's manifests, `internal` is
+ * recorded only on a public TS member: the manifest's `internal` flag also
+ * marks every private or protected member, tagged or not.
+ */
 export interface TagFact extends Row {
   kind: "tag";
   tag: TagName;
@@ -96,7 +115,12 @@ export interface ArmFact extends Row {
   token: string;
 }
 
-/** A `PERMANENT` / `CONVERGEABLE <story-id>` token and the tag that carries it. */
+/**
+ * A `PERMANENT` / `CONVERGEABLE <story-id>` token and the tag that carries it.
+ * Read from today's manifests, only `noRailsEquivalent`, `missingRailsCall`
+ * and `missingRailsArgs` keep their reason text; a receipt on `inventedArm`,
+ * `missingRailsName` or `perf` is not in the manifest and has no row.
+ */
 export interface ReceiptFact extends Row {
   kind: "receipt";
   tag: TagName;

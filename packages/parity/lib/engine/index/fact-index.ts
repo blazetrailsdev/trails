@@ -1,7 +1,8 @@
 /**
  * The query API gates read (RFC 0285 § 1). Built once from a flat list of
  * facts and the file pairing; every query answers from a map made at
- * construction. Pure: no I/O, no `process`.
+ * construction, or from one made on its first call. Pure: no I/O, no
+ * `process`.
  */
 import type {
   ArmFact,
@@ -35,8 +36,9 @@ export interface IncludeEdge {
 type Of<K extends FactKind> = Extract<Fact, { kind: K }>;
 
 const fileKey = (ref: FileRef) => `${ref.side}:${ref.package}:${ref.file}`;
+const packageKey = (side: Side, pkg: string) => `${side}:${pkg}`;
 
-function group<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
+function group<T>(rows: Iterable<T>, key: (row: T) => string): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const row of rows) {
     const k = key(row);
@@ -54,6 +56,10 @@ export class FactIndex {
   private readonly byPackage = new Map<FactKind, Map<string, Fact[]>>();
   private readonly byMember = new Map<FactKind, Map<string, Fact[]>>();
   private readonly memberById = new Map<string, MemberFact>();
+  private readonly membersByOwner: Map<string, MemberFact[]>;
+  private readonly pairsByFile: Map<string, FileRef[]>;
+  private readonly graphs = new Map<string, IncludeEdge[]>();
+  private readonly includersByClass = new Map<string, Map<string, IncludeEdge[]>>();
 
   constructor(facts: Fact[], pairs: FilePair[] = []) {
     this.facts = facts;
@@ -62,14 +68,36 @@ export class FactIndex {
       this.byFile.set(kind, group(rows, fileKey));
       this.byPackage.set(
         kind,
-        group(rows, (row) => `${row.side}:${row.package}`),
+        group(rows, (row) => packageKey(row.side, row.package)),
       );
       this.byMember.set(
         kind,
         group(rows, (row) => ("member" in row ? row.member : "")),
       );
     }
-    for (const fact of facts) if (fact.kind === "member") this.memberById.set(fact.id, fact);
+    const members = this.byPackageAll("member");
+    for (const member of members) this.memberById.set(member.id, member);
+    this.membersByOwner = group(
+      members.filter((m) => m.owner !== null),
+      (m) => m.owner!,
+    );
+    this.pairsByFile = new Map();
+    for (const p of pairs) {
+      const ruby: FileRef = { side: "ruby", package: p.package, file: p.rubyFile };
+      const ts: FileRef = { side: "ts", package: p.package, file: p.tsFile };
+      for (const [from, to] of [
+        [ts, ruby],
+        [ruby, ts],
+      ] as const) {
+        const bucket = this.pairsByFile.get(fileKey(from));
+        if (bucket) bucket.push(to);
+        else this.pairsByFile.set(fileKey(from), [to]);
+      }
+    }
+  }
+
+  private byPackageAll<K extends FactKind>(kind: K): Of<K>[] {
+    return [...(this.byPackage.get(kind)?.values() ?? [])].flat() as Of<K>[];
   }
 
   private inFile<K extends FactKind>(kind: K, file: FileRef): Of<K>[] {
@@ -77,11 +105,17 @@ export class FactIndex {
   }
 
   private inPackage<K extends FactKind>(kind: K, side: Side, pkg: string): Of<K>[] {
-    return (this.byPackage.get(kind)?.get(`${side}:${pkg}`) ?? []) as Of<K>[];
+    return (this.byPackage.get(kind)?.get(packageKey(side, pkg)) ?? []) as Of<K>[];
   }
 
   private ofMember<K extends "call" | "callArgs" | "arm">(kind: K, member: MemberFact): Of<K>[] {
     return (this.byMember.get(kind)?.get(member.id) ?? []) as Of<K>[];
+  }
+
+  private scoped<K extends FactKind>(kind: K, side: Side, pkg: string, file?: string): Of<K>[] {
+    return file === undefined
+      ? this.inPackage(kind, side, pkg)
+      : this.inFile(kind, { side, package: pkg, file });
   }
 
   /** Every package either side has a fact for, sorted. */
@@ -93,6 +127,7 @@ export class FactIndex {
     return this.inFile("class", file);
   }
 
+  /** The members declared in a file. A member a mixin or merged host carries is under its own file. */
   members(file: FileRef): MemberFact[] {
     return this.inFile("member", file);
   }
@@ -101,8 +136,9 @@ export class FactIndex {
     return this.memberById.get(id) ?? null;
   }
 
+  /** A class's whole recorded surface, synthesized and merged members included. */
   membersOf(owner: ClassFact): MemberFact[] {
-    return this.inPackage("member", owner.side, owner.package).filter((m) => m.owner === owner.id);
+    return this.membersByOwner.get(owner.id) ?? [];
   }
 
   callsOf(member: MemberFact): CallFact[] {
@@ -115,12 +151,6 @@ export class FactIndex {
 
   armsOf(member: MemberFact): ArmFact[] {
     return this.ofMember("arm", member);
-  }
-
-  private scoped<K extends FactKind>(kind: K, side: Side, pkg: string, file?: string): Of<K>[] {
-    return file === undefined
-      ? this.inPackage(kind, side, pkg)
-      : this.inFile(kind, { side, package: pkg, file });
   }
 
   /** Tags in a package, or in one file of it when `file` is given. */
@@ -142,38 +172,58 @@ export class FactIndex {
    * file a Ruby file ports to, whether or not that file exists yet.
    */
   pair(file: FileRef): FileRef[] {
-    return this.pairs
-      .filter(
-        (p) =>
-          p.package === file.package && (file.side === "ts" ? p.tsFile : p.rubyFile) === file.file,
-      )
-      .map((p) =>
-        file.side === "ts"
-          ? { side: "ruby", package: p.package, file: p.rubyFile }
-          : { side: "ts", package: p.package, file: p.tsFile },
-      );
+    return this.pairsByFile.get(fileKey(file)) ?? [];
   }
 
-  /** A package's recorded superclass and mixin edges, in declaration order. */
+  /** A package's recorded edges, per class: its superclass, then includes, prepends and extends. */
   includeGraph(side: Side, pkg: string): IncludeEdge[] {
-    return this.inPackage("class", side, pkg).flatMap((from) => [
-      ...(from.superclass === null
-        ? []
-        : [{ from, kind: "superclass" as const, to: from.superclass }]),
-      ...from.includes.map((to) => ({ from, kind: "include" as const, to })),
-      ...from.prepends.map((to) => ({ from, kind: "prepend" as const, to })),
-      ...from.extends.map((to) => ({ from, kind: "extend" as const, to })),
-    ]);
+    const key = packageKey(side, pkg);
+    let edges = this.graphs.get(key);
+    if (!edges) {
+      edges = this.inPackage("class", side, pkg).flatMap((from) => [
+        ...(from.superclass === null
+          ? []
+          : [{ from, kind: "superclass" as const, to: from.superclass }]),
+        ...from.includes.map((to) => ({ from, kind: "include" as const, to })),
+        ...from.prepends.map((to) => ({ from, kind: "prepend" as const, to })),
+        ...from.extends.map((to) => ({ from, kind: "extend" as const, to })),
+      ]);
+      this.graphs.set(key, edges);
+    }
+    return edges;
   }
 
   /**
-   * The edges that name `target`, by its name or its Ruby path. Package-scoped,
-   * as the recorded-edge walk in `api-compare/include-graph.ts` is: an edge
-   * resolving only in another package never lends a class its members.
+   * The edges that name `target`, by its name or its Ruby path. As the
+   * recorded-edge walk in `api-compare/include-graph.ts` does, an edge is
+   * followed only within the package and only to a name that resolves to
+   * exactly one declaration there; barrel re-export entries do not count.
    */
   includers(target: ClassFact): IncludeEdge[] {
-    return this.includeGraph(target.side, target.package).filter(
-      (edge) => edge.to === target.name || edge.to === target.rubyPath,
-    );
+    const key = packageKey(target.side, target.package);
+    let byTarget = this.includersByClass.get(key);
+    if (!byTarget) {
+      const declarations = this.inPackage("class", target.side, target.package).filter(
+        (c) => c.reExportedFrom === null,
+      );
+      const named = group(
+        declarations.flatMap((c) =>
+          [...new Set([c.name, c.rubyPath ?? c.name])].map((n) => [n, c] as const),
+        ),
+        ([name]) => name,
+      );
+      byTarget = new Map();
+      for (const edge of this.includeGraph(target.side, target.package)) {
+        if (edge.kind === "superclass") continue;
+        const resolved = named.get(edge.to) ?? [];
+        if (resolved.length !== 1) continue;
+        const id = resolved[0][1].id;
+        const bucket = byTarget.get(id);
+        if (bucket) bucket.push(edge);
+        else byTarget.set(id, [edge]);
+      }
+      this.includersByClass.set(key, byTarget);
+    }
+    return byTarget.get(target.id) ?? [];
   }
 }
