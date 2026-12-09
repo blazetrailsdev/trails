@@ -27,7 +27,9 @@ describe("Pagy Keyset", () => {
 
         // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" — the VM's arity check.
         it.skip("raises ArgumentError without arguments", async () => {
-          await expect(Pagy.Keyset.new()).rejects.toThrow(ArgumentError);
+          await expect((Pagy.Keyset.new as () => Promise<unknown>)()).rejects.toThrow(
+            ArgumentError,
+          );
         });
 
         it("raises InternalError without order", async () => {

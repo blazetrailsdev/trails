@@ -1,3 +1,4 @@
+import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -15,7 +16,7 @@ describe("Pagy::Search Specs", () => {
 
   describe("Arguments", () => {
     it("records the chained calls via method_missing", () => {
-      const block = () => {};
+      const block = rbBlock(() => {});
       const args = new Pagy.Search.Arguments("model", ["term"], {}, null) as Chain;
       const chain = args.foo().bar(1, 2, { key: 3 }, block);
 
@@ -61,7 +62,7 @@ describe("Pagy::Search Specs", () => {
 
     it("returns Arguments object populated with arguments", () => {
       const obj = new SearchClass();
-      const block = () => {};
+      const block = rbBlock(() => {});
       const args = obj.pagySearch("term", { a: 1 }, block);
 
       expect(args).toBeInstanceOf(Pagy.Search.Arguments);

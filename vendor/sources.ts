@@ -1643,8 +1643,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ddnexus/pagy.git",
-      // pagy is not in vendor/rails/v8.0.5.2/Gemfile.lock; the pin's
-      // authority is tasks RFC 0283-pagy-kaminari-port (Open question 1).
       ref: "43.8.9",
     },
     packages: [
@@ -1653,7 +1651,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "gem/lib/pagy",
         libEntryFile: "gem/lib/pagy.rb",
         testPath: "test/unit",
-        // `test` itself would pull in the browser suite under `test/e2e`.
         extraTestPaths: ["test/api"],
       },
     ],

@@ -1,3 +1,4 @@
+import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 
 import { Pagy } from "../../../../lib/index.js";
@@ -30,7 +31,12 @@ describe("Pagy::SearchkickPaginator", () => {
       });
 
       it("paginates with options and block", async () => {
-        const args = pagySearch(MockSearchkick.Model, "b", { some: "option" }, () => "block-");
+        const args = pagySearch(
+          MockSearchkick.Model,
+          "b",
+          { some: "option" },
+          block(() => "block-"),
+        );
         const [pagy, results] = (await app().pagy("searchkick", args, { page: 2, limit: 10 })) as [
           Searchkick,
           MockSearchkick.Results,

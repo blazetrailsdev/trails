@@ -15,6 +15,7 @@ export class Collection extends Array<unknown> {
     Object.defineProperty(this, "_collection", { enumerable: false });
   }
 
+  /** @noRailsEquivalent PERMANENT */
   static override get [Symbol.species](): ArrayConstructor {
     return Array;
   }
