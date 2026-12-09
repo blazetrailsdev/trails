@@ -30,13 +30,19 @@ const RECEIPT = /\b(PERMANENT|CONVERGEABLE)\b(?:\s+([a-z0-9][\w-]*))?/;
 /**
  * `ts-tests.json` records a TS test file from the repo root
  * (`test-compare/extract-ts-tests.ts`) and `rails-tests.json` from the gem's
- * test root; `tsTestRoot` is the prefix that makes the TS side
- * package-relative too, the config's `testRoot`.
+ * test root. `tsTestRoot` answers a package's TS test root, the parity
+ * config's `testRoot`; a TS test file under it is made relative to it, and one
+ * outside it (a `testGlobs` match in another directory, or a package with no
+ * `testRoot`) stays repo-relative.
  */
+function packageRelative(file: string, root: string | undefined): string {
+  return root !== undefined && file.startsWith(root) ? file.slice(root.length) : file;
+}
+
 export function indexFromManifests(
   manifests: Manifests,
   rubyFileToTs: RubyFileToTs,
-  tsTestRoot: (pkg: string) => string = (pkg) => `packages/${pkg}/test/`,
+  tsTestRoot: (pkg: string) => string | undefined,
 ): FactIndex {
   const facts: Fact[] = [];
   const ids = new Set<string>();
@@ -198,10 +204,7 @@ export function indexFromManifests(
           kind: "test",
           side,
           package: pkg,
-          file:
-            side === "ts" && tc.file.startsWith(tsTestRoot(pkg))
-              ? tc.file.slice(tsTestRoot(pkg).length)
-              : tc.file,
+          file: side === "ts" ? packageRelative(tc.file, tsTestRoot(pkg)) : tc.file,
           line: tc.line,
           name: tc.description,
           ancestors: tc.ancestors,
@@ -247,6 +250,7 @@ async function readJson<T>(file: string): Promise<T> {
 export async function readIndex(
   apiOutputDir: string,
   rubyFileToTs: RubyFileToTs,
+  tsTestRoot: (pkg: string) => string | undefined,
   testOutputDir?: string,
 ): Promise<FactIndex> {
   const [ts, ruby, tsTests, rubyTests] = await Promise.all([
@@ -259,5 +263,5 @@ export async function readIndex(
       ? undefined
       : readJson<TestManifest>(path.join(testOutputDir, "rails-tests.json")),
   ]);
-  return indexFromManifests({ ts, ruby, tsTests, rubyTests }, rubyFileToTs);
+  return indexFromManifests({ ts, ruby, tsTests, rubyTests }, rubyFileToTs, tsTestRoot);
 }

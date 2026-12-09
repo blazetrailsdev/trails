@@ -267,6 +267,7 @@ describe("indexFromManifests", () => {
       },
     },
     (file) => file.replace(/\.rb$/, ".ts"),
+    (pkg) => `packages/${pkg}/test/`,
   );
   const ts = { side: "ts", package: "gem" } as const;
   const id = (name: string) => memberId({ ...ts, file: "base.ts" }, "Base", name, false);
@@ -321,8 +322,11 @@ describe("FactIndex built from a config root's manifests", () => {
     );
     await parityApi([], root);
     const conventions = compileConventions(await loadParityConfig(root));
-    index = await readIndex(path.join(root, "parity", "output"), (file, pkg) =>
-      rubyFileToTs(file, pkg, true, conventions),
+    const config = await loadParityConfig(root);
+    index = await readIndex(
+      path.join(root, "parity", "output"),
+      (file, pkg) => rubyFileToTs(file, pkg, true, conventions),
+      (pkg) => config.packages.find((p) => p.name === pkg)?.testRoot,
     );
   }, 60_000);
 

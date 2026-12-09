@@ -329,7 +329,8 @@ async function runOnce(
   host: Host,
 ): Promise<RunSample | null> {
   const dir = await mkdtemp(path.join(os.tmpdir(), `parity-bench-${scope}-${cache}-`));
-  while (os.loadavg()[0] > options.maxLoad) await setTimeout(15_000);
+  while (os.loadavg()[0] > options.maxLoad)
+    await setTimeout(15_000, undefined, { signal: host.signal });
   const base: Env = { ...host.env };
   delete base.CI;
   if (cache === "cold") {
@@ -379,6 +380,7 @@ export async function main(argv: string[], host: Host): Promise<number> {
   for (const [scope, cache] of cells) {
     if (refused.has(scope)) continue;
     const run = await runOnce(scope, cache, options, host);
+    host.signal.throwIfAborted();
     if (run === null) {
       refused.add(scope);
       continue;
