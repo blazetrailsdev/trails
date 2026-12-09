@@ -4,7 +4,7 @@ const reason = (line: string): string =>
   `failure_app_test.rb:${line} \`assert_match\` sits in the \`else\` arm of \`Devise::Test.rails71_and_up?\`, the redirect body Rails < 7.1 rendered; trails reports Rails 8, so the arm is never taken and the port asserts the 7.1 arm's \`assert_empty\` only (vitest/no-conditional-in-test)`;
 
 export const devise: Record<string, AssertionReceipt[]> = {
-  "devise:failure_app_test.rb › FailureTest › set up a default message": [
+  "devise:failure_app_test.rb › FailureTest › When redirecting › set up a default message": [
     { kind: "assert_match", value: null, as: null, reason: reason("241") },
     { kind: "assert_match", value: null, as: null, reason: reason("242") },
     { kind: "assert_match", value: null, as: null, reason: reason("243") },
