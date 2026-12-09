@@ -16,7 +16,8 @@ import {
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
 import "./constants.generated.js";
@@ -127,6 +128,9 @@ const IPV6_PIECE = /^[0-9A-Fa-f]{1,4}$/;
 const DEC_OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
 const IPV4_ADDRESS = new RegExp(`^${DEC_OCTET}(?:\\.${DEC_OCTET}){3}$`);
 const IPV_FUTURE = /^[vV][0-9A-Fa-f]+\.[A-Za-z0-9\-._~!$&'()*+,;=:]+$/;
+
+// eslint-disable-next-line no-control-regex
+const REQUEST_TARGET_UNSAFE = /[\x00-\x20\x7F]/g;
 
 const NONE = Object.freeze({});
 type None = typeof NONE;
@@ -716,6 +720,31 @@ export class URI {
     this.validate();
   }
 
+  get site(): string | null {
+    if (this.scheme == null && this.authority == null) return null;
+    if (this._site == null) {
+      let siteString = "";
+      if (this.scheme != null) siteString += `${this.scheme}:`;
+      if (this.authority != null) siteString += `//${this.authority}`;
+      this._site = siteString;
+    }
+    return this._site;
+  }
+
+  set site(newSite: string | null) {
+    if (newSite == null) {
+      this.scheme = null;
+      this.authority = null;
+    } else {
+      if (!rbObjRespondTo(newSite, "toStr")) {
+        throw new TypeError(`Can't convert ${rbObjClassname(newSite)} into String.`);
+      }
+      newSite = typeof newSite === "string" ? newSite : (newSite as { toStr(): string }).toStr();
+      this.scheme = newSite.match(/^(?:([^:/?#]+):)?(?:\/\/(?:[^/?#]*))?$/m)?.[1] ?? null;
+      this.authority = newSite.match(/^(?:(?:[^:/?#]+):)?(?:\/\/([^/?#]*))?$/m)?.[1] ?? null;
+    }
+  }
+
   get path(): string {
     return this._path;
   }
@@ -825,6 +854,42 @@ export class URI {
     this.query = buffer.slice(0, -1);
   }
 
+  /**
+   * @missingRailsCall b — PERMANENT
+   * @missingRailsCall force_encoding — PERMANENT
+   */
+  get requestUri(): string | null {
+    if (this.isAbsolute() && !/^https?$/im.test(this.scheme!)) return null;
+    const target =
+      (this.path !== "" ? this.path : URI.SLASH) +
+      (this.query != null ? `?${this.query}` : EMPTY_STR);
+    if (target.search(REQUEST_TARGET_UNSAFE) === -1) return target;
+    return target.replace(REQUEST_TARGET_UNSAFE, (character) =>
+      sprintf("%%%02X", character.charCodeAt(0)),
+    );
+  }
+
+  set requestUri(newRequestUri: string) {
+    if (!rbObjRespondTo(newRequestUri, "toStr")) {
+      throw new TypeError(`Can't convert ${rbObjClassname(newRequestUri)} into String.`);
+    }
+    if (this.isAbsolute() && !/^https?$/im.test(this.scheme!)) {
+      throw new URI.InvalidURIError("Cannot set an HTTP request URI for a non-HTTP URI.");
+    }
+    newRequestUri =
+      typeof newRequestUri === "string"
+        ? newRequestUri
+        : (newRequestUri as { toStr(): string }).toStr();
+    let pathComponent = newRequestUri.match(/^([^?]*)\??(?:.*)$/m)?.[1] ?? null;
+    const queryComponent = newRequestUri.match(/^(?:[^?]*)\?(.*)$/m)?.[1] ?? null;
+    pathComponent = pathComponent ?? "";
+    pathComponent = pathComponent !== "" ? pathComponent : URI.SLASH;
+    this.path = pathComponent;
+    this.query = queryComponent;
+
+    this.removeCompositeValues();
+  }
+
   get fragment(): string | null {
     return this._fragment;
   }
@@ -846,6 +911,23 @@ export class URI {
       return URI.ipBasedSchemes().includes(this.scheme.trim().toLowerCase());
     }
     return false;
+  }
+
+  isRelative(): boolean {
+    return this.scheme == null;
+  }
+
+  isAbsolute(): boolean {
+    return !this.isRelative();
+  }
+
+  eql(uri: unknown): boolean {
+    if (!(uri instanceof URI)) return false;
+    return this.toString() === uri.toString();
+  }
+
+  hash(): number {
+    return (this._hash ??= rbHash(this.toString()) * -1);
   }
 
   dup(): URI {
@@ -1116,6 +1198,8 @@ export class URI {
   }
 }
 
+constSet(URI, "NONE", NONE);
+
 /** @noRailsEquivalent CONVERGEABLE prepend-seats-accessor-halves */
 const RestoreOnFailure = [
   "scheme",
@@ -1125,9 +1209,11 @@ const RestoreOnFailure = [
   "host",
   "authority",
   "port",
+  "site",
   "path",
   "query",
   "setQueryValues",
+  "requestUri",
   "fragment",
 ];
 

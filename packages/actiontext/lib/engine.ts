@@ -1,5 +1,5 @@
 import "./constants.engine.generated.js";
-import { OrderedOptions, TopLevel, onLoad } from "@blazetrails/activesupport";
+import { OrderedOptions, TopLevel, onLoad, runLoadHooks } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/activerecord";
 import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/active-record";
@@ -172,6 +172,9 @@ export class Engine extends TrailsEngine {
         ContentHelper.sanitizer = new klass.safeListSanitizer();
       }
     });
+
+    /** @inventedArm afterInitialize — PERMANENT */
+    this.config.afterInitialize(() => runLoadHooks("action_text_content", Content));
   }
 }
 
