@@ -523,6 +523,4 @@ QueryCache[included] = function (base: {
     "restartDbTransaction",
     "execInsertAll",
   );
-
-  base.setCallback("checkin", "after", ":unsetQueryCacheBang");
 };

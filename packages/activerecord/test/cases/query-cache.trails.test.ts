@@ -267,13 +267,4 @@ describe("QueryCache.included wires the including adapter class", () => {
       expect(proto[name], name).not.toBe(statements[name]);
     }
   });
-
-  it("unsets the query cache after checkin", () => {
-    const callbacks = (
-      AbstractAdapter as unknown as {
-        _checkinCallbacks: { entries: { kind: string; filter: unknown }[] };
-      }
-    )._checkinCallbacks.entries;
-    expect(callbacks[0]).toMatchObject({ kind: "after", filter: ":unsetQueryCacheBang" });
-  });
 });

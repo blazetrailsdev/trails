@@ -211,6 +211,8 @@ export interface AbstractAdapter
   enableQueryCacheBang(): void;
   uncached<T>(fn: () => T | Promise<T>, options?: { dirties?: boolean }): T | Promise<T>;
   disableQueryCacheBang(): void;
+  /** @internal */
+  unsetQueryCacheBang(): void;
   clearQueryCache(): void;
   columnsForDistinct(columns: string | string[], orders: string[]): string | string[];
   createTable(
@@ -1070,7 +1072,7 @@ export class AbstractAdapter implements Quoting {
     );
   }
 
-  expire(): void {
+  expire(updateIdle = true): void {
     if (this.isInUse()) {
       if (this._owner !== IsolatedExecutionState.context()) {
         throw new ActiveRecordError(
@@ -1081,8 +1083,10 @@ export class AbstractAdapter implements Quoting {
       }
 
       this._runCheckinCallbacks(() => {
-        this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        if (updateIdle) this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
         this._owner = null;
+        this.enableLazyTransactionsBang();
+        this.unsetQueryCacheBang();
       });
     } else {
       throw new ActiveRecordError("Cannot expire connection, it is not currently leased.");
