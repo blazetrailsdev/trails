@@ -1316,7 +1316,7 @@ export class RouteSet {
     methodName: string | null = null,
     reserved: readonly string[] = RouteSet.RESERVED_OPTIONS,
   ): string {
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required, @typescript-eslint/no-unnecessary-type-assertion -- options may be a Hash, which merge converts through to_hash; TS 7 narrows through this cast, which typescript-eslint's TS 6 checker reads as unnecessary
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- options may be a Hash, which merge converts through to_hash; TS 7 narrows through this cast, which typescript-eslint's TS 6 checker reads as unnecessary
     options = merge(this.defaultUrlOptions, options) as Record<string, unknown>;
 
     let user: unknown = null;
@@ -1402,6 +1402,10 @@ export class RouteSet {
     return polymorphicUrlFn.call(this, recordOrHashOrArray, options);
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   recognizePathWithRequest(
     req: AdRequest,
     path: string,
@@ -1418,7 +1422,13 @@ export class RouteSet {
       }
       req.pathParameters = params;
       const app = route.app as Endpoint;
-      if (app.matches(req) && app.dispatcher()) {
+      const matched = app.matches(req);
+      if (typeof matched !== "boolean") {
+        throw new ArgumentError(
+          `recognize_path cannot await the async constraint on ${rbInspect(path)}`,
+        );
+      }
+      if (matched && app.dispatcher()) {
         try {
           req.controllerClass();
         } catch (e) {
@@ -1432,7 +1442,7 @@ export class RouteSet {
 
         pathParameters = req.pathParameters;
         return true;
-      } else if (app.matches(req) && app.engine()) {
+      } else if (matched && app.engine()) {
         const engineParameters = (app.rackApp() as { routes(): RouteSet })
           .routes()
           .recognizePathWithRequest(req, path, extras, { raiseOnMissing: false });

@@ -3,6 +3,7 @@ import { Password } from "@blazetrails/bcrypt";
 import { Config as WardenConfig } from "@blazetrails/warden";
 import { Delegator, Devise } from "../lib/index.js";
 import { swap } from "./support/helpers.js";
+import "./test-helper.js";
 
 function yieldAndRestore(block: () => void): void {
   Devise._wardenConfigured = null;
@@ -39,14 +40,12 @@ describe("DeviseTest", () => {
     });
   });
 
-  // BLOCKED: devise-railtie-and-warden-mount
-  it.skip("stores warden configuration", () => {
+  it("stores warden configuration", () => {
     expect(Devise.wardenConfig!.failureApp).toBeInstanceOf(Delegator);
     expect(Devise.wardenConfig!.defaultScope).toEqual("user");
   });
 
-  // BLOCKED: devise-railtie-and-warden-mount
-  it.skip("warden manager user configuration through a block", () => {
+  it("warden manager user configuration through a block", () => {
     yieldAndRestore(() => {
       let executed = false;
       Devise.warden((config) => {
@@ -59,8 +58,7 @@ describe("DeviseTest", () => {
     });
   });
 
-  // BLOCKED: devise-railtie-and-warden-mount
-  it.skip("warden manager user configuration through multiple blocks", () => {
+  it("warden manager user configuration through multiple blocks", () => {
     yieldAndRestore(() => {
       let executed = 0;
 

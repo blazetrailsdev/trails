@@ -1242,7 +1242,7 @@ export function rbModMethodDefined(
 }
 
 /**
- * `Module#instance_methods` on a plain-object module
+ * `Module#instance_methods` on a plain-object or class module
  * (`rb_class_instance_methods`, `vendor/ruby/v3.3.11/class.c:1889`): its own
  * instance methods, then with `includeSuper` those of the modules it recorded
  * including, leaving out a name it undefines.
@@ -1254,7 +1254,14 @@ export function rbClassInstanceMethods(mod: object, includeSuper = true): string
   if ("instanceMethods" in mod && typeof mod.instanceMethods === "function") {
     return mod.instanceMethods(includeSuper) as string[];
   }
-  const ary = Object.keys(mod).filter((mid) => rbModMethodDefined(mod, mid, false));
+  const table = typeof mod === "function" ? (mod as { prototype: object }).prototype : mod;
+  const ary =
+    table === mod
+      ? Object.keys(mod).filter((mid) => rbModMethodDefined(mod, mid, false))
+      : Object.getOwnPropertyNames(table).filter(
+          (mid) =>
+            mid !== "constructor" && checkDefinition(mod as { prototype: object }, mid, false),
+        );
   if (!includeSuper) return ary;
   const included = (mod as Record<symbol, Set<object> | undefined>)[moduleIncludesKey];
   for (const m of included ?? []) {
@@ -1266,7 +1273,7 @@ export function rbClassInstanceMethods(mod: object, includeSuper = true): string
           )
         : rbClassInstanceMethods(m);
     for (const mid of mids) {
-      if (!ary.includes(mid) && !Object.hasOwn(mod, mid)) ary.push(mid);
+      if (!ary.includes(mid) && !Object.hasOwn(table, mid)) ary.push(mid);
     }
   }
   return ary;
