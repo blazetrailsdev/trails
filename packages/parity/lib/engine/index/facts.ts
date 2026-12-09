@@ -38,6 +38,10 @@ export interface ClassFact extends Row {
   includes: string[];
   prepends: string[];
   extends: string[];
+  /** Ruby only: the ivars, without `@`, the instance side assigns (`ClassInfo.ivars`); empty on the TS side. */
+  ivars: string[];
+  /** Ruby only: the ivars assigned on the class object (`ClassInfo.classIvars`). */
+  classIvars: string[];
 }
 
 /**

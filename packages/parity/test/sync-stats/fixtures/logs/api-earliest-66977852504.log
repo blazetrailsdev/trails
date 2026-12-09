@@ -1,0 +1,138 @@
+# Rails API/Test Comparison job 66977852504, commit a93029145321b3881c0e2e7cd2410b16705e96ba PR #7: the earliest pkg: N% (a/b) api format and the convention-compare.ts entry point. Trimmed from raw_job_logs: the classified steps and one step on each side, keeping each step's ##[ lines and the lines the stats sync parses.
+2026-03-13T15:38:38.9045782Z ##[group]Run cd scripts/test-compare && ruby extract-ruby-tests.rb
+2026-03-13T15:38:38.9074365Z ##[endgroup]
+2026-03-13T15:38:41.2453093Z ##[group]Run pnpm exec tsx scripts/api-compare/extract-ts-api.ts && pnpm exec tsx scripts/api-compare/compare.ts
+2026-03-13T15:38:41.2481916Z shell: /usr/bin/bash -e {0}
+2026-03-13T15:38:41.2482159Z env:
+2026-03-13T15:38:41.2482393Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-03-13T15:38:41.2482670Z ##[endgroup]
+2026-03-13T15:38:44.6649386Z   arel: 113 classes, 0 modules, 495 public methods
+2026-03-13T15:38:44.6650099Z   activemodel: 29 classes, 0 modules, 229 public methods
+2026-03-13T15:38:44.6650642Z   activerecord: 28 classes, 0 modules, 606 public methods
+2026-03-13T15:38:44.6651040Z   actiondispatch: 46 classes, 0 modules, 589 public methods
+2026-03-13T15:38:44.6681433Z 
+2026-03-13T15:38:44.6682015Z Written to /home/runner/work/rails-ts/rails-ts/scripts/api-compare/output/ts-api.json
+2026-03-13T15:38:45.2894821Z 
+2026-03-13T15:38:45.2895453Z ========================================
+2026-03-13T15:38:45.2896012Z   Rails API Comparison Report
+2026-03-13T15:38:45.2896509Z ========================================
+2026-03-13T15:38:45.2896776Z 
+2026-03-13T15:38:45.2896924Z   Total Ruby methods:   431
+2026-03-13T15:38:45.2897430Z   Matched:              430
+2026-03-13T15:38:45.2897767Z   Missing:              0
+2026-03-13T15:38:45.2898133Z   Signature mismatch:   1
+2026-03-13T15:38:45.2898489Z   Extra (TS only):      329
+2026-03-13T15:38:45.2898830Z   Coverage:             99.8%
+2026-03-13T15:38:45.2899042Z 
+2026-03-13T15:38:45.2899802Z   arel: 100% (152/152)
+2026-03-13T15:38:45.2900204Z     Table: 100% (26/26)
+2026-03-13T15:38:45.2900595Z     SelectManager: 100% (53/53)
+2026-03-13T15:38:45.2900983Z     InsertManager: 100% (10/10)
+2026-03-13T15:38:45.2901348Z     UpdateManager: 100% (7/7)
+2026-03-13T15:38:45.2901569Z     DeleteManager: 100% (6/6)
+2026-03-13T15:38:45.2901789Z     Attribute: 100% (50/50)
+2026-03-13T15:38:45.2902010Z   activemodel: 100% (54/54)
+2026-03-13T15:38:45.2902207Z     Model: 100% (33/33)
+2026-03-13T15:38:45.2902474Z     Errors: 100% (21/21)
+2026-03-13T15:38:45.2902766Z   activerecord: 99.6% (224/225)
+2026-03-13T15:38:45.2903073Z     Base: 97.4% (38/39)
+2026-03-13T15:38:45.2903361Z     Relation: 100% (142/142)
+2026-03-13T15:38:45.2903669Z     Migration: 100% (44/44)
+2026-03-13T15:38:45.2903875Z 
+2026-03-13T15:38:45.2904065Z ========================================
+2026-03-13T15:38:45.2904313Z 
+2026-03-13T15:38:45.3151027Z ##[group]Run pnpm exec tsx scripts/test-compare/extract-ts-tests.ts && pnpm exec tsx scripts/test-compare/compare.ts
+2026-03-13T15:38:45.3178981Z shell: /usr/bin/bash -e {0}
+2026-03-13T15:38:45.3179212Z env:
+2026-03-13T15:38:45.3179444Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-03-13T15:38:45.3179728Z ##[endgroup]
+2026-03-13T15:40:53.2550932Z TS Test Extraction Summary:
+2026-03-13T15:40:53.2554145Z   arel: 59 files, 779 tests
+2026-03-13T15:40:53.2556105Z   activemodel: 1 files, 939 tests
+2026-03-13T15:40:53.2556613Z   activerecord: 131 files, 9684 tests
+2026-03-13T15:40:53.2557011Z   activesupport: 36 files, 4183 tests
+2026-03-13T15:40:53.2557469Z   rack: 41 files, 847 tests
+2026-03-13T15:40:53.2557768Z   actiondispatch: 26 files, 1213 tests
+2026-03-13T15:40:53.2558031Z   actioncontroller: 38 files, 1539 tests
+2026-03-13T15:40:53.2558350Z   actionview: 1 files, 71 tests
+2026-03-13T15:40:53.3025081Z 
+2026-03-13T15:40:53.3025955Z Written to /home/runner/work/rails-ts/rails-ts/scripts/test-compare/output/ts-tests.json
+2026-03-13T15:40:58.3587688Z 
+2026-03-13T15:40:58.3588374Z ========================================
+2026-03-13T15:40:58.3588955Z   Rails Test Comparison Report
+2026-03-13T15:40:58.3589370Z ========================================
+2026-03-13T15:40:58.3589629Z 
+2026-03-13T15:40:58.3589760Z   Total Ruby tests:   13897
+2026-03-13T15:40:58.3590132Z   Matched (real):     6666
+2026-03-13T15:40:58.3590500Z   Stub (it.skip):     3563
+2026-03-13T15:40:58.3590821Z   Skipped (nulls):    44
+2026-03-13T15:40:58.3594010Z   Missing:            3624
+2026-03-13T15:40:58.3594546Z   Extra (TS only):    10631
+2026-03-13T15:40:58.3595001Z   Real coverage:      48%
+2026-03-13T15:40:58.3595344Z 
+2026-03-13T15:40:58.3595950Z   arel: 89% real (527 matched, 19 stub / 592 total)
+2026-03-13T15:40:58.3596696Z      79% visitors/to_sql_test.rb (104 pass, 25 miss, 2 null)
+2026-03-13T15:40:58.3597553Z      88% select_manager_test.rb (99 pass, 12 stub, 2 miss)
+2026-03-13T15:40:58.3598546Z       0% attributes/math_test.rb (10 miss) ✗
+2026-03-13T15:40:58.3599201Z      98% attributes/attribute_test.rb (125 pass, 2 stub, 1 miss)
+2026-03-13T15:40:58.3599823Z      88% table_test.rb (22 pass, 1 stub, 2 miss)
+2026-03-13T15:40:58.3600354Z      81% update_manager_test.rb (13 pass, 3 stub)
+2026-03-13T15:40:58.3600883Z      80% delete_manager_test.rb (4 pass, 1 miss)
+2026-03-13T15:40:58.3601349Z      95% insert_manager_test.rb (18 pass, 1 miss)
+2026-03-13T15:40:58.3601897Z      50% nodes/true_test.rb (1 pass, 1 stub)
+2026-03-13T15:40:58.3602444Z     100% attributes_test.rb (3 pass) ✓
+2026-03-13T15:40:58.3602956Z     100% collectors/bind_test.rb (1 pass) ✓
+2026-03-13T15:40:58.4041033Z ##[group]Run pnpm exec tsx scripts/test-compare/convention-compare.ts
+2026-03-13T15:40:58.4068347Z shell: /usr/bin/bash -e {0}
+2026-03-13T15:40:58.4068567Z env:
+2026-03-13T15:40:58.4068795Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-03-13T15:40:58.4069071Z ##[endgroup]
+2026-03-13T15:40:59.1142823Z 
+2026-03-13T15:40:59.1145089Z ==========================================================================================
+2026-03-13T15:40:59.1146199Z   arel  —  693/707 tests (98%)  |  59/59 files  |  0 misplaced
+2026-03-13T15:40:59.1146943Z ==========================================================================================
+2026-03-13T15:40:59.1148233Z 
+2026-03-13T15:40:59.1148718Z   Ruby file                                     Convention TS                                   OK Move Miss  Tot
+2026-03-13T15:40:59.1149765Z   --------------------------------------------- --------------------------------------------- ---- ---- ---- ----
+2026-03-13T15:40:59.1150997Z   attributes/attribute_test.rb                  attributes/attribute.test.ts                   128    0    0  128 ✓
+2026-03-13T15:40:59.1152107Z   visitors/to_sql_test.rb                       visitors/to-sql.test.ts                        127    0    4  131
+2026-03-13T15:40:59.1153255Z   select_manager_test.rb                        select-manager.test.ts                         113    0    0  113 ✓
+2026-03-13T15:40:59.1154473Z   visitors/postgres_test.rb                     visitors/postgres.test.ts                       38    0    0   38 ✓
+2026-03-13T15:40:59.1155957Z   table_test.rb                                 table.test.ts                                   25    0    0   25 ✓
+2026-03-13T15:40:59.1156555Z   visitors/mysql_test.rb                        visitors/mysql.test.ts                          22    0    0   22 ✓
+2026-03-13T15:40:59.1157407Z   insert_manager_test.rb                        insert-manager.test.ts                          19    0    0   19 ✓
+2026-03-13T15:40:59.1158172Z   update_manager_test.rb                        update-manager.test.ts                          16    0    0   16 ✓
+2026-03-13T15:40:59.1158856Z   visitors/dot_test.rb                          visitors/dot.test.ts                            16    0    0   16 ✓
+2026-03-13T15:40:59.1159985Z   factory_methods_test.rb                       factory-methods.test.ts                         11    0    0   11 ✓
+2026-03-13T15:40:59.1161109Z   nodes/sql_literal_test.rb                     nodes/sql-literal.test.ts                       11    0    0   11 ✓
+2026-03-13T15:40:59.1162256Z   visitors/sqlite_test.rb                       visitors/sqlite.test.ts                          8    0    0    8 ✓
+2026-03-13T15:40:59.1163376Z   nodes/ascending_test.rb                       nodes/ascending.test.ts                          7    0    0    7 ✓
+2026-03-13T15:40:59.1164537Z   nodes/descending_test.rb                      nodes/descending.test.ts                         7    0    0    7 ✓
+2026-03-13T15:40:59.1165633Z   nodes/over_test.rb                            nodes/over.test.ts                               7    0    0    7 ✓
+2026-03-13T15:40:59.1166677Z   nodes/case_test.rb                            nodes/case.test.ts                               6    0    0    6 ✓
+2026-03-13T15:40:59.1167833Z   nodes/window_test.rb                          nodes/window.test.ts                             6    0    0    6 ✓
+2026-03-13T15:40:59.1168954Z   delete_manager_test.rb                        delete-manager.test.ts                           5    0    0    5 ✓
+2026-03-13T15:40:59.1170040Z   nodes/as_test.rb                              nodes/as.test.ts                                 5    0    0    5 ✓
+2026-03-13T15:40:59.1171056Z   nodes/bin_test.rb                             nodes/bin.test.ts                                5    0    0    5 ✓
+2026-03-13T15:40:59.1172373Z   nodes/equality_test.rb                        nodes/equality.test.ts                           5    0    0    5 ✓
+2026-03-13T15:40:59.1173497Z   nodes/extract_test.rb                         nodes/extract.test.ts                            5    0    0    5 ✓
+2026-03-13T15:40:59.1174678Z   nodes/infix_operation_test.rb                 nodes/infix-operation.test.ts                    5    0    0    5 ✓
+2026-03-13T15:40:59.1175881Z   nodes/named_function_test.rb                  nodes/named-function.test.ts                     5    0    0    5 ✓
+2026-03-13T15:40:59.1177105Z   nodes/unary_operation_test.rb                 nodes/unary-operation.test.ts                    5    0    0    5 ✓
+2026-03-13T15:40:59.1178338Z   nodes/count_test.rb                           nodes/count.test.ts                              4    0    0    4 ✓
+2026-03-13T15:40:59.1179378Z   nodes/cte_test.rb                             nodes/cte.test.ts                                4    0    0    4 ✓
+2026-03-13T15:40:59.1180461Z   nodes/fragments_test.rb                       nodes/fragments.test.ts                          4    0    0    4 ✓
+2026-03-13T15:40:59.1181590Z   nodes/select_core_test.rb                     nodes/select-core.test.ts                        4    0    0    4 ✓
+2026-03-13T15:40:59.1182684Z   nodes/sum_test.rb                             nodes/sum.test.ts                                4    0    0    4 ✓
+2026-03-13T15:40:59.1218180Z   activemodel  —  0/963 tests (0%)  |  0/56 files  |  661 misplaced
+2026-03-13T15:40:59.1701798Z   activerecord  —  3273/8385 tests (39%)  |  74/342 files  |  3119 misplaced
+2026-03-13T15:40:59.2609290Z   activesupport  —  540/2862 tests (18.9%)  |  17/157 files  |  2189 misplaced
+2026-03-13T15:40:59.2976909Z   rack  —  705/773 tests (91.2%)  |  40/40 files  |  3 misplaced
+2026-03-13T15:40:59.2991214Z   actiondispatch  —  0/1432 tests (0%)  |  0/60 files  |  433 misplaced
+2026-03-13T15:40:59.3074873Z   actioncontroller  —  0/1860 tests (0%)  |  0/91 files  |  236 misplaced
+2026-03-13T15:40:59.3144078Z   Overall: 5211/16982 tests (30.7%)  |  190/805 files  |  6641 misplaced
+2026-03-13T15:40:59.3185831Z Post job cleanup.
+2026-03-13T15:40:59.9963045Z Post job cleanup.
+2026-03-13T15:41:00.1391242Z Post job cleanup.
+2026-03-13T15:41:00.2684749Z ##[warning]The process '/usr/bin/git' failed with exit code 128
+2026-03-13T15:41:00.2960044Z ##[warning]Node.js 20 actions are deprecated. The following actions are running on Node.js 20 and may not work as expected: actions/checkout@v4, actions/setup-node@v4. Actions will be forced to run with Node.js 24 by default starting June 2nd, 2026. Please check if updated versions of these actions are available that support Node.js 24. To opt into Node.js 24 now, set the FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true environment variable on the runner or in your workflow file. Once Node.js 24 becomes the default, you can temporarily opt out by setting ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

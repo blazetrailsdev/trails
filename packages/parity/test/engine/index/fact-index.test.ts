@@ -40,6 +40,8 @@ describe("FactIndex built by hand", () => {
     includes: [],
     prepends: [],
     extends: [],
+    ivars: [],
+    classIvars: [],
     ...rest,
   });
   const host = klass(ts, "Host", { superclass: "Base", includes: ["Mixin"], extends: ["Mixin"] });

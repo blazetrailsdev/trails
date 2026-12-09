@@ -5,11 +5,8 @@ import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { Base } from "@blazetrails/activerecord";
 import type { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
-import { parseTestCompareFromLogs } from "./parse-test-compare.js";
-import { parseApiCompareFromLogs } from "./parse-api-compare.js";
-import { parseCallSummariesFromLogs } from "./parse-call-summaries.js";
-import { parseBumpLedgerSummaries, parseBumpReport } from "./parse-bump-history.js";
-import { classifyCompareStep } from "./classify-compare-step.js";
+import { parseBumpReport } from "./parse-bump-history.js";
+import { parseJobLog } from "./parse-job-log.js";
 import { isTransientGhError, transientGhFailureLine } from "./gh-transient-error.js";
 import { isExpiredJobLogError } from "./expired-job-log.js";
 
@@ -1981,52 +1978,6 @@ async function syncWorkflowRuns(mode: "latest" | "refresh" | "backfill"): Promis
 // CI log parsing
 // ---------------------------------------------------------------------------
 
-function extractStepLogs(rawLog: string): Map<string, string> {
-  const steps = new Map<string, string>();
-
-  // Collect ALL ##[group] positions as step boundaries (not just "Run" groups).
-  // This prevents the last comparison step from including post-job cleanup noise.
-  const allGroups: number[] = [];
-  const groupPattern = /##\[group\]/g;
-  let gm;
-  while ((gm = groupPattern.exec(rawLog)) !== null) {
-    allGroups.push(gm.index);
-  }
-
-  // Find comparison steps by matching "##[group]Run <command>"
-  const runPattern = /##\[group\]Run (.+)/g;
-  let m;
-  while ((m = runPattern.exec(rawLog)) !== null) {
-    const command = m[1].trim();
-    const stepName = classifyCompareStep(command);
-
-    if (!stepName) continue;
-
-    // End boundary is the next ##[group] (any kind), not just the next "Run".
-    // For the last step, fall back to "Post job cleanup." as the boundary.
-    const stepStart = m.index;
-    const nextGroup = allGroups.find((pos) => pos > stepStart);
-    let stepEnd: number;
-    if (nextGroup) {
-      stepEnd = nextGroup;
-    } else {
-      const cleanupIdx = rawLog.indexOf("Post job cleanup.", stepStart);
-      stepEnd = cleanupIdx !== -1 ? cleanupIdx : rawLog.length;
-    }
-    const stepContent = rawLog.slice(stepStart, stepEnd);
-
-    const cleaned = stepContent
-      .split("\n")
-      .map((line) => line.replace(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s?/, ""))
-      .join("\n")
-      .trim();
-
-    steps.set(stepName, cleaned);
-  }
-
-  return steps;
-}
-
 async function syncCheckAnnotations(mode: "latest" | "refresh" | "backfill") {
   const limitClause = mode === "latest" ? "LIMIT 50" : "";
   const jobsToSync = (
@@ -2280,7 +2231,8 @@ async function syncCompareStats(
     if (logRows.length === 0) continue;
     const logs = logRows[0].log_output as string;
 
-    const stepLogs = extractStepLogs(logs);
+    const { stepLogs, testStats, apiStats, apiPrivatesStats, calls, callArgs, ledgerStats } =
+      parseJobLog(logs);
     if (stepLogs.size > 0) {
       await CompareLog.upsertAll(
         [...stepLogs.entries()].map(([stepName, output]) => ({
@@ -2293,7 +2245,6 @@ async function syncCompareStats(
       );
     }
 
-    const testStats = parseTestCompareFromLogs(logs);
     if (testStats.size === 0 && stepLogs.has("test_compare")) {
       zeroParseTestCompare++;
       console.warn(
@@ -2320,12 +2271,6 @@ async function syncCompareStats(
       );
     }
 
-    // Parse the public-API step in isolation so the privates step (same log
-    // format, appended below it) doesn't overwrite entries.
-    const apiStepLog = stepLogs.get("api_compare") ?? "";
-    const apiStats = apiStepLog
-      ? parseApiCompareFromLogs(apiStepLog)
-      : parseApiCompareFromLogs(logs);
     if (apiStats.size > 0) {
       await ApiCompareStat.upsertAll(
         [...apiStats.entries()].map(([pkg, s]) => ({
@@ -2342,10 +2287,6 @@ async function syncCompareStats(
       );
     }
 
-    const apiPrivatesStepLog = stepLogs.get("api_compare_privates") ?? "";
-    const apiPrivatesStats = apiPrivatesStepLog
-      ? parseApiCompareFromLogs(apiPrivatesStepLog)
-      : parseApiCompareFromLogs("");
     if (apiPrivatesStats.size > 0) {
       await ApiComparePrivatesStat.upsertAll(
         [...apiPrivatesStats.entries()].map(([pkg, s]) => ({
@@ -2363,8 +2304,6 @@ async function syncCompareStats(
 
     // Advisory call summaries. Whole-repo totals printed once by the --calls
     // run, so one row each, under package "all".
-    const callsStepLog = stepLogs.get("api_calls") ?? "";
-    const { calls, callArgs } = parseCallSummariesFromLogs(callsStepLog);
     if (calls) {
       await ApiCallsStat.upsertAll(
         [
@@ -2398,7 +2337,6 @@ async function syncCompareStats(
       );
     }
 
-    const ledgerStats = parseBumpLedgerSummaries(logs);
     if (ledgerStats.length > 0) {
       await BumpLedgerStat.upsertAll(
         ledgerStats.map((l) => ({ merge_commit_sha: headSha, pr_number: prNumber, ...l })),
