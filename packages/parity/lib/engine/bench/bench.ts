@@ -75,6 +75,12 @@ export interface Host {
   signal: AbortSignal;
 }
 
+function positive(flag: string, value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`bench: ${flag} takes a positive number`);
+  return n;
+}
+
 export function parseArgs(argv: string[]): Options {
   const options: Options = {
     scopes: [],
@@ -88,11 +94,11 @@ export function parseArgs(argv: string[]): Options {
     const value = argv[i + 1];
     if (value === undefined) throw new Error(`bench: ${argv[i]} takes a value`);
     if (argv[i] === "--scope") options.scopes.push(value);
-    else if (argv[i] === "--reps") options.reps = Number(value);
+    else if (argv[i] === "--reps") options.reps = positive(argv[i], value);
     else if (argv[i] === "--out") options.out = path.resolve(value);
     else if (argv[i] === "--spec") options.spec = path.resolve(value);
     else if (argv[i] === "--against") options.against = path.resolve(value);
-    else if (argv[i] === "--max-load") options.maxLoad = Number(value);
+    else if (argv[i] === "--max-load") options.maxLoad = positive(argv[i], value);
     else throw new Error(`bench: unknown option ${argv[i]}`);
   }
   if (
