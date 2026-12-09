@@ -863,7 +863,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
   it("config mysql database", async () => {
     await t.runGenerator([t.destinationRoot, "-d", "mysql"]);
     await t.assertFile("config/database.ts", /mysql/);
-    await t.assertFile("package.json", /"mysql2": "\^3/);
+    await t.assertFile("package.json", /"mysql2": ">=3/);
   });
 
   it("config database app name with period", async () => {

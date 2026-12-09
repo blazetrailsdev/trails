@@ -8,7 +8,7 @@ const DRIVER_VERSIONS: Record<Driver, Record<string, string>> = {
   "better-sqlite3": { "better-sqlite3": "^13.0.3" },
   "node-sqlite": {},
   pg: { pg: "^8.19.0" },
-  mysql2: { mysql2: "^3.18.2" },
+  mysql2: { mysql2: ">=3.18.2 <3.20.0" },
 };
 
 const DRIVERS: Record<Driver, { adapter: string; devDb: string; testDb: string; prodDb: string }> =
