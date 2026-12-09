@@ -9,35 +9,19 @@ export interface CaptureHelperHost {
   viewFlow: OutputFlow;
 }
 
-export function capture<TArgs extends unknown[]>(
-  this: CaptureHelperHost,
-  block: (...args: TArgs) => PromiseLike<unknown>,
-  ...args: TArgs
-): Promise<SafeBuffer | null>;
-export function capture<TArgs extends unknown[]>(
+export async function capture<TArgs extends unknown[]>(
   this: CaptureHelperHost,
   block: (...args: TArgs) => unknown,
   ...args: TArgs
-): SafeBuffer | null;
-/**
- * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
- * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
- */
-export function capture<TArgs extends unknown[]>(
-  this: CaptureHelperHost,
-  block: (...args: TArgs) => unknown,
-  ...args: TArgs
-): SafeBuffer | null | Promise<SafeBuffer | null> {
+): Promise<SafeBuffer | null> {
   let value: unknown = null;
   if (!this.outputBuffer) this.outputBuffer = new OutputBuffer();
-  const buf = this.outputBuffer;
-  const buffer = buf.capture(() => (value = block(...args)));
-  if (value instanceof Promise) {
-    return value.then((resolved) => capture.call(this, () => resolved));
-  }
+  const buffer = await this.outputBuffer.capture(async () => {
+    value = await block(...args);
+  });
 
   let string: unknown;
-  if (buf === value) {
+  if (this.outputBuffer === value) {
     string = buffer;
   } else {
     string = isPresent(buffer.toString()) ? buffer : value;
@@ -49,17 +33,14 @@ export function capture<TArgs extends unknown[]>(
   return null;
 }
 
-/**
- * @inventedArm if — PERMANENT
- * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
- */
-export function contentFor(
+/** @inventedArm if — PERMANENT */
+export async function contentFor(
   this: CaptureHelperHost,
   name: string,
   content: unknown = null,
   options: { flush?: boolean } = {},
   block?: () => unknown,
-): SafeBuffer | null | Promise<SafeBuffer | null> {
+): Promise<SafeBuffer | null> {
   if (typeof content === "function" && block === undefined) {
     block = content as () => unknown;
     content = null;
@@ -67,10 +48,7 @@ export function contentFor(
   if ((content != null && content !== false) || block) {
     if (block) {
       if (content != null && content !== false) options = content;
-      content = capture.call(this, block);
-      if (content instanceof Promise) {
-        return content.then((content) => contentFor.call(this, name, content, options));
-      }
+      content = await capture.call(this, block);
     }
     if (content != null && content !== false) {
       if (options.flush) {
@@ -81,34 +59,17 @@ export function contentFor(
     }
     return null;
   } else {
-    const stored = this.viewFlow.get(name);
-    return stored instanceof Promise ? stored.then((value) => presence(value)) : presence(stored);
+    return presence(await this.viewFlow.get(name));
   }
 }
 
-export function provide(
-  this: CaptureHelperHost,
-  name: string,
-  content: unknown,
-  block: () => PromiseLike<unknown>,
-): Promise<SafeBuffer | null>;
-export function provide(
+export async function provide(
   this: CaptureHelperHost,
   name: string,
   content?: unknown,
   block?: () => unknown,
-): SafeBuffer | null;
-/** @inventedArm then — CONVERGEABLE helper-async-block-promise-arms */
-export function provide(
-  this: CaptureHelperHost,
-  name: string,
-  content?: unknown,
-  block?: () => unknown,
-): SafeBuffer | null | Promise<SafeBuffer | null> {
-  if (block) content = capture.call(this, block);
-  if (content instanceof Promise) {
-    return content.then((content) => provide.call(this, name, content));
-  }
+): Promise<SafeBuffer | null> {
+  if (block) content = await capture.call(this, block);
   if (content !== undefined && content !== null) {
     this.viewFlow.appendBang(name, content);
     return null;

@@ -29,7 +29,7 @@ export interface CollectionTemplateObject {
     tagValue: unknown,
     options?: Record<string, unknown>,
   ): SafeBuffer;
-  capture(block: (builder: Builder) => unknown, builder: Builder): SafeBuffer;
+  capture(block: (builder: Builder) => unknown, builder: Builder): Promise<SafeBuffer | null>;
   hiddenFieldTag(name: unknown, value?: unknown, options?: Record<string, unknown>): SafeBuffer;
 }
 

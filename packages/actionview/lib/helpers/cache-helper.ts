@@ -7,7 +7,7 @@ import {
   type SafeBuffer,
 } from "@blazetrails/activesupport";
 
-import { OutputBuffer } from "../buffers.js";
+import type { OutputBuffer } from "../buffers.js";
 import { Digestor } from "../digestor.js";
 import type { LookupContext } from "../lookup-context.js";
 import type { Template } from "../template.js";
@@ -43,7 +43,6 @@ export interface CacheFragmentNameOptions {
   digestPath?: string | null;
 }
 
-/** @inventedArm if — CONVERGEABLE helper-async-block-promise-arms */
 export async function cache(
   this: CacheHelperHost,
   name: unknown = {},
@@ -58,8 +57,7 @@ export async function cache(
       );
     });
   } else {
-    const value = await block?.();
-    if (value instanceof OutputBuffer) this.safeConcat(value.toString());
+    await block?.();
   }
 
   return null;
@@ -83,8 +81,7 @@ export async function cacheIf(
   if (condition != null && condition !== false) {
     await cache.call(this, name, options, block);
   } else {
-    const value = await block?.();
-    if (value instanceof OutputBuffer) this.safeConcat(value.toString());
+    await block?.();
   }
 
   return null;
@@ -184,10 +181,7 @@ async function writeFragmentFor(
   options: unknown,
   block: () => unknown,
 ): Promise<unknown> {
-  let value: unknown;
-  let fragment: SafeBuffer = this.outputBuffer.capture(() => (value = block()));
-  const resolved = await value;
-  if (resolved instanceof OutputBuffer) fragment = resolved.toString();
+  const fragment: SafeBuffer = await this.outputBuffer.capture(block);
   return await this.controller.writeFragment(name, fragment, options ?? undefined);
 }
 

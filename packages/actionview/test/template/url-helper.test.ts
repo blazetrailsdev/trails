@@ -727,24 +727,26 @@ describe("UrlHelperTest", () => {
     );
   });
 
-  it("link tag with block", () => {
+  it("link tag with block", async () => {
     assertDomEqual(
       `<a href="/"><span>Example site</span></a>`,
-      view.linkTo("/", null, null, () => view.contentTag("span", "Example site")),
+      await view.linkTo("/", null, null, () => view.contentTag("span", "Example site")),
     );
   });
 
-  it("link tag with block and html options", () => {
+  it("link tag with block and html options", async () => {
     assertDomEqual(
       `<a class="special" href="/"><span>Example site</span></a>`,
-      view.linkTo("/", { class: "special" }, null, () => view.contentTag("span", "Example site")),
+      await view.linkTo("/", { class: "special" }, null, () =>
+        view.contentTag("span", "Example site"),
+      ),
     );
   });
 
-  it("link tag using block and hash", () => {
+  it("link tag using block and hash", async () => {
     assertDomEqual(
       `<a href="/"><span>Example site</span></a>`,
-      view.linkTo(urlHash(), null, null, () => view.contentTag("span", "Example site")),
+      await view.linkTo(urlHash(), null, null, () => view.contentTag("span", "Example site")),
     );
   });
 
@@ -786,20 +788,22 @@ describe("UrlHelperTest", () => {
     assertDomEqual(`<a href="/workshops/1">Workshop 1</a>`, link);
   });
 
-  it("link to unless", () => {
+  it("link to unless", async () => {
     expect(String(view.linkToUnless(true, "Showing", urlHash()))).toBe("Showing");
 
     assertDomEqual(`<a href="/">Listing</a>`, view.linkToUnless(false, "Listing", urlHash()));
 
     expect(
       String(
-        view.linkToUnless(true, "Showing", urlHash(), {}, (name: unknown) =>
+        await view.linkToUnless(true, "Showing", urlHash(), {}, (name: unknown) =>
           raw(`<strong>${name}</strong>`),
         ),
       ),
     ).toBe("<strong>Showing</strong>");
 
-    expect(String(view.linkToUnless(true, "Showing", urlHash(), {}, () => "test"))).toBe("test");
+    expect(String(await view.linkToUnless(true, "Showing", urlHash(), {}, () => "test"))).toBe(
+      "test",
+    );
 
     expect(String(view.linkToUnless(true, "<b>Showing</b>", urlHash()))).toBe(
       "&lt;b&gt;Showing&lt;/b&gt;",
@@ -820,13 +824,13 @@ describe("UrlHelperTest", () => {
     assertDomEqual(`<a href="/">Listing</a>`, view.linkToIf(true, "Listing", urlHash()));
   });
 
-  it("link to if with block", () => {
-    expect(String(view.linkToIf(false, "Showing", urlHash(), {}, () => "Fallback"))).toBe(
+  it("link to if with block", async () => {
+    expect(String(await view.linkToIf(false, "Showing", urlHash(), {}, () => "Fallback"))).toBe(
       "Fallback",
     );
     assertDomEqual(
       `<a href="/">Listing</a>`,
-      view.linkToIf(true, "Listing", urlHash(), {}, () => "Fallback"),
+      await view.linkToIf(true, "Listing", urlHash(), {}, () => "Fallback"),
     );
   });
 
@@ -984,12 +988,12 @@ describe("UrlHelperTest", () => {
     );
   });
 
-  it("link to unless with block", () => {
+  it("link to unless with block", async () => {
     assertDomEqual(
       `<a href="/">Showing</a>`,
-      view.linkToUnless(false, "Showing", urlHash(), {}, () => "Fallback"),
+      await view.linkToUnless(false, "Showing", urlHash(), {}, () => "Fallback"),
     );
-    expect(String(view.linkToUnless(true, "Listing", urlHash(), {}, () => "Fallback"))).toBe(
+    expect(String(await view.linkToUnless(true, "Listing", urlHash(), {}, () => "Fallback"))).toBe(
       "Fallback",
     );
   });
@@ -1070,18 +1074,21 @@ describe("UrlHelperTest", () => {
     assertPredicate(view.mailTo("david@loudthinking.com"), isHtmlSafe);
   });
 
-  it("mail to with block", () => {
+  it("mail to with block", async () => {
     assertDomEqual(
       `<a href="mailto:me@example.com"><span>Email me</span></a>`,
-      view.mailTo("me@example.com", null, {}, () => view.contentTag("span", "Email me")),
+      await view.mailTo("me@example.com", null, {}, () => view.contentTag("span", "Email me")),
     );
   });
 
-  it("mail to with block and options", () => {
+  it("mail to with block and options", async () => {
     assertDomEqual(
       `<a class="special" href="mailto:me@example.com?cc=ccaddress%40example.com"><span>Email me</span></a>`,
-      view.mailTo("me@example.com", { cc: "ccaddress@example.com", class: "special" }, null, () =>
-        view.contentTag("span", "Email me"),
+      await view.mailTo(
+        "me@example.com",
+        { cc: "ccaddress@example.com", class: "special" },
+        null,
+        () => view.contentTag("span", "Email me"),
       ),
     );
   });
@@ -1146,17 +1153,17 @@ describe("UrlHelperTest", () => {
     assertPredicate(view.smsTo("15155555785"), isHtmlSafe);
   });
 
-  it("sms to with block", () => {
+  it("sms to with block", async () => {
     assertDomEqual(
       `<a href="sms:15155555785;"><span>Text me</span></a>`,
-      view.smsTo("15155555785", null, {}, () => view.contentTag("span", "Text me")),
+      await view.smsTo("15155555785", null, {}, () => view.contentTag("span", "Text me")),
     );
   });
 
-  it("sms to with block and options", () => {
+  it("sms to with block and options", async () => {
     assertDomEqual(
       `<a class="special" href="sms:15155555785;?&body=Hello%20from%20Jim"><span>Text me</span></a>`,
-      view.smsTo("15155555785", { body: "Hello from Jim", class: "special" }, null, () =>
+      await view.smsTo("15155555785", { body: "Hello from Jim", class: "special" }, null, () =>
         view.contentTag("span", "Text me"),
       ),
     );
@@ -1215,17 +1222,17 @@ describe("UrlHelperTest", () => {
     assertPredicate(view.phoneTo("1234567890"), isHtmlSafe);
   });
 
-  it("phone to with block", () => {
+  it("phone to with block", async () => {
     assertDomEqual(
       `<a href="tel:1234567890"><span>Phone</span></a>`,
-      view.phoneTo("1234567890", null, {}, () => view.contentTag("span", "Phone")),
+      await view.phoneTo("1234567890", null, {}, () => view.contentTag("span", "Phone")),
     );
   });
 
-  it("phone to with block and options", () => {
+  it("phone to with block and options", async () => {
     assertDomEqual(
       `<a class="special" href="tel:+011234567890"><span>Phone</span></a>`,
-      view.phoneTo("1234567890", { country_code: "01", class: "special" }, null, () =>
+      await view.phoneTo("1234567890", { country_code: "01", class: "special" }, null, () =>
         view.contentTag("span", "Phone"),
       ),
     );

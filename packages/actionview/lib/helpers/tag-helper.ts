@@ -161,7 +161,7 @@ export function contentTag(
   contentOrOptionsWithBlock: unknown,
   options: Record<string, unknown> | Hash<string, unknown> | null | undefined,
   escape: boolean | undefined,
-  block: () => PromiseLike<unknown>,
+  block: () => unknown,
 ): Promise<SafeBuffer>;
 export function contentTag(
   this: TagHelperHost,
@@ -171,10 +171,7 @@ export function contentTag(
   escape?: boolean,
   block?: () => unknown,
 ): SafeBuffer;
-/**
- * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
- * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
- */
+/** @inventedArm then — CONVERGEABLE helper-async-block-promise-arms */
 export function contentTag(
   this: TagHelperHost,
   name: string,
@@ -190,13 +187,9 @@ export function contentTag(
     if (isPlainObject(contentOrOptionsWithBlock) || contentOrOptionsWithBlock instanceof Hash) {
       options = contentOrOptionsWithBlock as Record<string, unknown> | Hash<string, unknown>;
     }
-    const content = capture.call(this, block);
-    if (content instanceof Promise) {
-      return content.then((content) =>
-        contentTag.call(this, name, contentOrOptionsWithBlock, options, escape, () => content),
-      );
-    }
-    return tagBuilder.call(this).contentTagString(name, content, options, escape);
+    return capture
+      .call(this, block)
+      .then((content) => tagBuilder.call(this).contentTagString(name, content, options, escape));
   }
 
   return tagBuilder.call(this).contentTagString(name, contentOrOptionsWithBlock, options, escape);
@@ -603,7 +596,6 @@ export class TagBuilder {
   }
 
   /**
-   * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
    * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
    * @internal
    */
@@ -615,10 +607,9 @@ export class TagBuilder {
   ): SafeBuffer | Promise<SafeBuffer> {
     const escape = opts?.escape !== false;
     if (opts?.block)
-      content = capture.call(this.viewContext, opts.block as (...args: unknown[]) => unknown, this);
-    if (content instanceof Promise) {
-      return content.then((content) => this.tagString(name, content, options, { escape }));
-    }
+      return capture
+        .call(this.viewContext, opts.block as (...args: unknown[]) => unknown, this)
+        .then((content) => this.contentTagString(name, content, options, escape));
     return this.contentTagString(name, content, options, escape);
   }
 

@@ -51,12 +51,7 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number]];
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, bufRef, awaits, suffix } of emitSteps(
-    nodes,
-    "context.outputBuffer",
-    true,
-    "new __OutputBuffer() as unknown as OutputBuffer",
-  )) {
+  for (const { node, bufRef, awaits, suffix } of emitSteps(nodes, "context.outputBuffer", true)) {
     if (node.kind === "blockExpr") {
       lines.push([`  ${bufRef}.append(${awaits ? "await (" : ""}${node.value.trim()}`, node]);
     } else if (suffix !== undefined) {
@@ -159,7 +154,6 @@ function buildPreamble(
   needsNoExtraKeys: boolean,
   withTopLevel: boolean,
   withBlock: boolean,
-  withOwnBuffer: boolean,
 ): string {
   const actionviewImports = needsNoExtraKeys
     ? "TemplateRegistry, TemplateLocals, NoExtraKeys"
@@ -172,9 +166,6 @@ function buildPreamble(
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
           `const ${BLOCK_MARK} = __blockMark as <F extends (...args: any[]) => unknown>(fn: F) => F;`,
         ]
-      : []),
-    ...(withOwnBuffer
-      ? ['import { OutputBuffer as __OutputBuffer } from "@blazetrails/actionview";']
       : []),
     ...(withTopLevel
       ? [
@@ -273,7 +264,6 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
       needsNoExtraKeys,
       scope !== undefined,
       ast.nodes.some((node) => node.kind === "blockExpr"),
-      body.some((line) => line.includes("new __OutputBuffer()")),
     ),
   ];
   if (scope !== undefined) {
@@ -294,7 +284,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
-    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK, "__OutputBuffer"]);
+    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK]);
     const scopes = ast.localsSignature === null ? "[locals, this, TopLevel]" : "[this, TopLevel]";
     header.push(...scopeLines(body, declared, scopes, (key) => `Scope<${key}>`, header));
   }

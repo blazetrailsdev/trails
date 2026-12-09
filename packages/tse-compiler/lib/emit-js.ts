@@ -258,36 +258,23 @@ export function* emitSteps(
   nodes: TseNode[],
   bufvar: string,
   async: boolean | undefined,
-  blockBufval?: string,
 ): Generator<EmitStep> {
   const innerDepths: number[] = [];
   const innerCallExprParens: number[] = [];
   const innerAwaits: boolean[] = [];
-  const innerOwn: boolean[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const functionOwn: boolean[] = [];
-  const ownBuffer = ` const _ob = ${blockBufval};`;
-  const trackFunctions = (node: TseNode): TseNode => {
-    if (node.kind !== "code" || async !== true) return node;
+  const trackFunctions = (node: TseNode): void => {
+    if (node.kind !== "code" || async !== true) return;
     braceDepth += netBraceDepth(node.value);
-    let value = node.value;
     while (functionDepths.length > 0 && braceDepth < functionDepths[functionDepths.length - 1]) {
       functionDepths.pop();
-      if (functionOwn.pop()) value = `return _ob; ${value.trimStart()}`;
     }
-    if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) {
-      const own = blockBufval !== undefined && /(?<![\w$])async(?![\w$])/.test(node.value);
-      functionDepths.push(braceDepth);
-      functionOwn.push(own);
-      if (own) value = `${value.trimEnd()}${ownBuffer}`;
-    }
-    return value === node.value ? node : { ...node, value };
+    if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) functionDepths.push(braceDepth);
   };
   for (const node of nodes) {
     const insideBlock = innerDepths.length > 0;
-    const owned = functionOwn.includes(true) || innerOwn[innerOwn.length - 1] === true;
-    const bufRef = insideBlock && !owned ? bufvar : "_ob";
+    const bufRef = insideBlock ? bufvar : "_ob";
     const awaits = async === true && functionDepths.length === 0 && innerAwaits.every((a) => a);
     if (node.kind === "blockExpr") {
       const trimmed = node.value.trim();
@@ -296,12 +283,9 @@ export function* emitSteps(
           `TSE: block-expr tag must use arrow syntax (e.g. \`(x) => {\`); function/do forms are not supported. Got: \`${trimmed}\``,
         );
       }
-      const own = awaits && blockBufval !== undefined;
       innerDepths.push(0);
       innerAwaits.push(awaits);
-      innerOwn.push(own);
-      const marked = markedBlock(awaits ? asyncArrow(node.value) : node.value);
-      const value = own ? `${marked.trimEnd()}${ownBuffer}` : marked;
+      const value = markedBlock(awaits ? asyncArrow(node.value) : node.value);
       innerCallExprParens.push(netUnclosedParens(value) + (awaits ? 1 : 0));
       yield { node: { ...node, value }, bufRef, awaits };
     } else if (node.kind === "code" && insideBlock) {
@@ -309,18 +293,18 @@ export function* emitSteps(
       if (BLOCK_CLOSE_RE.test(node.value) && innerDepth === 0) {
         innerDepths.pop();
         innerAwaits.pop();
-        const own = innerOwn.pop();
         const callExprParens = innerCallExprParens.pop()!;
         const closingParens = (node.value.match(/\)/g) ?? []).length;
         const suffix = ")".repeat(Math.max(0, 1 + callExprParens - closingParens)) + ";";
-        const closed = own ? { ...node, value: `return _ob; ${node.value.trimStart()}` } : node;
-        yield { node: closed, bufRef, awaits: false, suffix };
+        yield { node, bufRef, awaits: false, suffix };
       } else {
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
-        yield { node: trackFunctions(node), bufRef, awaits };
+        trackFunctions(node);
+        yield { node, bufRef: bufvar, awaits };
       }
     } else {
-      yield { node: trackFunctions(node), bufRef, awaits };
+      trackFunctions(node);
+      yield { node, bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {
