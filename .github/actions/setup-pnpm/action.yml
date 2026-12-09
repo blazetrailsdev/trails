@@ -1,9 +1,6 @@
 name: Setup pnpm
 description: Installs the pinned pnpm and Node with the pnpm store cached.
 
-# Actions are pinned by SHA, not tag, so a retag can't change CI without a PR;
-# Dependabot's github-actions updates bump them.
-
 inputs:
   pnpm-version:
     description: pnpm version.
