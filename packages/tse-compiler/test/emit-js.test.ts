@@ -103,6 +103,33 @@ describe("compileJs", () => {
     expect(code("<% rows.forEach((r) => r.cells.map((c) => { %>x<% })) %>")).not.toContain("_tseQ");
   });
 
+  it("queues a forEach whose receiver chain holds arrows, strings or comparisons", () => {
+    const code = (src: string) => compileJs(src, { async: true }).code;
+    expect(code("<% xs.filter((x) => x.ok).forEach((x) => { %><%= x %><% }) %>")).toContain(
+      "{ let _tseQ0; await xs.filter((x) => x.ok).forEach((x) => {",
+    );
+    expect(code('<% posts.where("a = 1").forEach((p) => { %><%= p %><% }) %>')).toContain(
+      '{ let _tseQ0; await posts.where("a = 1").forEach((p) => {',
+    );
+  });
+
+  it("leaves a forEach opened inside a control-flow statement as emitted JS that parses", () => {
+    for (const src of [
+      "<% if (a) xs.forEach((x) => { %>y<% }) %>",
+      "<% if (a) { xs.forEach((x) => { %>y<% }) } %>",
+      "<% return xs.forEach((x) => { %>y<% }) %>",
+    ]) {
+      const { code } = compileJs(src, { async: true });
+      expect(code).not.toContain("_tseQ");
+      expect(
+        () =>
+          new Function(
+            `return async function () { ${code.replace(/^export default /, "return ")} }`,
+          ),
+      ).not.toThrow();
+    }
+  });
+
   it("leaves a code-tag block on a receiver method other than forEach unawaited", () => {
     const { code } = compileJs("<% items.map((x) => { %><%= x %><% }) %>", { async: true });
     expect(code).toContain("items.map((x) => {");

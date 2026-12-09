@@ -87,8 +87,42 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
-const FOR_EACH_BLOCK_RE =
-  /^\s*(?:(?!=>)[^;=])+\.forEach\(\s*(?:\((?:(?!=>)[^;])*\)|[\w$]+)\s*=>\s*\{$/;
+const FOR_EACH_CALL = ".forEach(";
+
+const STATEMENT_KEYWORD_RE =
+  /^(?:if|else|return|for|while|do|switch|case|const|let|var|await|throw|yield|new|typeof|void|delete|function|class)\b/;
+
+const FOR_EACH_ARROW_RE = /^\s*(?:async\s+)?(?:\([\s\S]*\)|[\w$]+)\s*=>\s*\{$/;
+
+function isLoneForEachStatement(value: string): boolean {
+  const code = value.trim();
+  if (!ARROW_BLOCK_RE.test(code) || code.startsWith("}") || STATEMENT_KEYWORD_RE.test(code)) {
+    return false;
+  }
+  const mask = codeMask(code);
+  let depth = 0;
+  let forEachAt = -1;
+  for (let i = 0; i < code.length; i++) {
+    if (!mask[i]) continue;
+    const ch = code[i];
+    if (depth === 0 && forEachAt === -1) {
+      if (ch === ";") return false;
+      if (ch === "=" && !/[=!<>]/.test(code[i - 1] ?? "") && !/[=>]/.test(code[i + 1] ?? "")) {
+        return false;
+      }
+      if (ch === "=" && code[i + 1] === ">") return false;
+      if (code.startsWith(FOR_EACH_CALL, i)) forEachAt = i;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    if (depth < 0) return false;
+  }
+  return (
+    forEachAt > 0 &&
+    depth === 2 &&
+    FOR_EACH_ARROW_RE.test(code.slice(forEachAt + FOR_EACH_CALL.length))
+  );
+}
 
 const AWAITABLE_CALL_RE =
   /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
@@ -292,7 +326,7 @@ export function* emitSteps(
     const value = node.value.trimEnd();
     if (!FUNCTION_BLOCK_RE.test(value)) return node;
     if (awaits) {
-      if (FOR_EACH_BLOCK_RE.test(value) && ARROW_BLOCK_RE.test(value)) {
+      if (isLoneForEachStatement(value)) {
         const queue = `_tseQ${forEachDepths.length}`;
         forEachDepths.push(braceDepth);
         return {
