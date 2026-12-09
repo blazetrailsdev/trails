@@ -65,7 +65,7 @@ describe("TrackableTest", () => {
 
   it("extract_ip_from should be overridable", () => {
     class UserWithOverride extends User {
-      protected override extractIpFrom(_request: unknown): string {
+      override extractIpFrom(_request: unknown): string {
         return "127.0.0.2";
       }
     }

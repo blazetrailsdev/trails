@@ -1,13 +1,23 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, delegate, extend, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type LockableRecord = Base &
-  Lockable & {
-    constructor: LockableClass;
+  Omit<Lockable, Overridden> & {
     locked_at: Time | null;
     failed_attempts: number | null;
     unlock_token: string | null;
@@ -192,7 +202,10 @@ export class Lockable {
   }
 
   async incrementFailedAttempts(this: LockableRecord): Promise<unknown> {
-    await this.constructor.incrementCounter("failed_attempts", this.id);
+    await (this.constructor as unknown as LockableClass).incrementCounter(
+      "failed_attempts",
+      this.id,
+    );
     return await this.reload();
   }
 
@@ -207,7 +220,7 @@ export class Lockable {
     } else if (
       this.isLockStrategyEnabled("failedAttempts") &&
       this.isLastAttempt() &&
-      this.constructor.lastAttemptWarning
+      (this.constructor as unknown as LockableClass).lastAttemptWarning
     ) {
       return ":last_attempt";
     } else {
@@ -216,26 +229,31 @@ export class Lockable {
   }
 
   /** @internal */
-  protected isAttemptsExceeded(this: LockableRecord): boolean {
-    return this.failed_attempts! >= this.constructor.maximumAttempts;
+  isAttemptsExceeded(this: LockableRecord): boolean {
+    return this.failed_attempts! >= (this.constructor as unknown as LockableClass).maximumAttempts;
   }
 
   /** @internal */
-  protected isLastAttempt(this: LockableRecord): boolean {
-    return this.failed_attempts === this.constructor.maximumAttempts - 1;
+  isLastAttempt(this: LockableRecord): boolean {
+    return (
+      this.failed_attempts === (this.constructor as unknown as LockableClass).maximumAttempts - 1
+    );
   }
 
   /** @internal */
-  protected isLockExpired(this: LockableRecord): boolean {
+  isLockExpired(this: LockableRecord): boolean {
     if (this.isUnlockStrategyEnabled("time")) {
-      return this.locked_at != null && this.locked_at.compare(this.constructor.unlockIn.ago())! < 0;
+      return (
+        this.locked_at != null &&
+        cmp(this.locked_at, (this.constructor as unknown as LockableClass).unlockIn.ago())! < 0
+      );
     } else {
       return false;
     }
   }
 
   /** @internal */
-  protected async ifAccessLocked(this: LockableRecord, block: () => unknown): Promise<unknown> {
+  async ifAccessLocked(this: LockableRecord, block: () => unknown): Promise<unknown> {
     if (this.isAccessLocked()) {
       return await block();
     } else {

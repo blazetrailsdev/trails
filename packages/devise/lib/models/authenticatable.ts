@@ -22,9 +22,19 @@ interface Adapter {
   findFirst(options: unknown): Promise<AuthenticatableRecord | null>;
 }
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type AuthenticatableRecord = Base &
-  Authenticatable & {
-    constructor: AuthenticatableClass;
+  Omit<Authenticatable, Overridden> & {
+    authenticatableSalt(): string | null;
     get(attr: string): unknown;
     set(attr: string, value: unknown): void;
   };
@@ -232,12 +242,12 @@ export class Authenticatable {
   }
 
   /** @internal */
-  protected deviseMailer(): unknown {
+  deviseMailer(): unknown {
     return Devise.mailer;
   }
 
   /** @internal */
-  protected async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void> {
+  async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void> {
     const message = rbFSend(this.deviseMailer(), notification, this, ...args) as {
       deliverNow(): Promise<unknown>;
     };
@@ -245,21 +255,21 @@ export class Authenticatable {
   }
 
   /** @internal */
-  protected downcaseKeys(this: AuthenticatableRecord): void {
-    for (const k of this.constructor.caseInsensitiveKeys) {
+  downcaseKeys(this: AuthenticatableRecord): void {
+    for (const k of (this.constructor as unknown as AuthenticatableClass).caseInsensitiveKeys) {
       this.applyToAttributeOrVariable(k, "downcase");
     }
   }
 
   /** @internal */
-  protected stripWhitespace(this: AuthenticatableRecord): void {
-    for (const k of this.constructor.stripWhitespaceKeys) {
+  stripWhitespace(this: AuthenticatableRecord): void {
+    for (const k of (this.constructor as unknown as AuthenticatableClass).stripWhitespaceKeys) {
       this.applyToAttributeOrVariable(k, "strip");
     }
   }
 
   /** @internal */
-  protected applyToAttributeOrVariable(
+  applyToAttributeOrVariable(
     this: AuthenticatableRecord,
     attr: string,
     method: "downcase" | "strip",

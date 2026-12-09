@@ -5,9 +5,18 @@ import { Devise } from "../namespaces.js";
 
 type Params = Record<string, unknown>;
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type DatabaseAuthenticatableRecord = Base &
-  DatabaseAuthenticatable & {
-    constructor: DatabaseAuthenticatableClass;
+  Omit<DatabaseAuthenticatable, Overridden> & {
     encrypted_password: string | null;
     deviseEmailBeforeLastSave: unknown;
     isDeviseSavedChangeToEmail(): unknown;
@@ -95,7 +104,11 @@ export class DatabaseAuthenticatable {
   }
 
   isValidPassword(this: DatabaseAuthenticatableRecord, password: string | null): boolean {
-    return Devise.Encryptor!.compare(this.constructor, this.encrypted_password, password);
+    return Devise.Encryptor!.compare(
+      this.constructor as unknown as DatabaseAuthenticatableClass,
+      this.encrypted_password,
+      password,
+    );
   }
 
   cleanUpPasswords(): void {
@@ -168,26 +181,27 @@ export class DatabaseAuthenticatable {
   }
 
   /** @internal */
-  protected passwordDigest(password: string): string {
+  passwordDigest(password: string): string {
     return Devise.Encryptor!.digest(
-      (this as unknown as DatabaseAuthenticatableRecord).constructor,
+      this.constructor as unknown as DatabaseAuthenticatableClass,
       password,
     );
   }
 
   /** @internal */
-  protected isSendEmailChangedNotification(this: DatabaseAuthenticatableRecord): unknown {
+  isSendEmailChangedNotification(this: DatabaseAuthenticatableRecord): unknown {
     return (
-      this.constructor.sendEmailChangedNotification &&
+      (this.constructor as unknown as DatabaseAuthenticatableClass).sendEmailChangedNotification &&
       this.isDeviseSavedChangeToEmail() &&
       !this._skipEmailChangedNotification
     );
   }
 
   /** @internal */
-  protected isSendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): unknown {
+  isSendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): unknown {
     return (
-      this.constructor.sendPasswordChangeNotification &&
+      (this.constructor as unknown as DatabaseAuthenticatableClass)
+        .sendPasswordChangeNotification &&
       this.isDeviseSavedChangeToEncryptedPassword() &&
       !this._skipPasswordChangeNotification
     );

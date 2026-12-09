@@ -43,11 +43,10 @@ export class UserWithValidation extends User {
   }
 }
 
-export class UserWithCustomHashing extends User {
-  protected override passwordDigest(password: string): string {
-    return [...password].reverse().join("");
-  }
-}
+export class UserWithCustomHashing extends User {}
+UserWithCustomHashing.prototype.passwordDigest = function (password: string): string {
+  return [...password].reverse().join("");
+};
 
 export class UserWithVirtualAttributes extends User {
   declare emailConfirmation: string | null;

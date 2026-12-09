@@ -16,9 +16,18 @@ import { setupMailer } from "../support/assertions.js";
 
 export interface DeviseModel
   extends
-    Authenticatable,
-    DatabaseAuthenticatable,
-    Confirmable,
+    Omit<
+      Authenticatable,
+      | "isValidForAuthentication"
+      | "serializableHash"
+      | "inspect"
+      | "isActiveForAuthentication"
+      | "inactiveMessage"
+      | "unauthenticatedMessage"
+      | "authenticatableSalt"
+    >,
+    Omit<DatabaseAuthenticatable, "isSendEmailChangedNotification">,
+    Omit<Confirmable, "isActiveForAuthentication" | "inactiveMessage">,
     Lockable,
     Recoverable,
     Rememberable,
@@ -42,6 +51,13 @@ export interface DeviseModel
   unlock_token: string | null;
   locked_at: Time | null;
   rawConfirmationToken(): string | null;
+  deviseEmailBeforeLastSave: unknown;
+  deviseEmailInDatabase: string | null;
+  isDeviseSavedChangeToEmail(): unknown;
+  isDeviseSavedChangeToEncryptedPassword(): unknown;
+  isDeviseWillSaveChangeToEmail(): unknown;
+  deviseUnconfirmedEmailWillChangeBang(): unknown;
+  isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): unknown;
 }
 
 export function useDeviseSchema(): void {

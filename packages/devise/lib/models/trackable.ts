@@ -7,8 +7,18 @@ interface Request {
   remoteIp: string | null;
 }
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type TrackableRecord = Base &
-  Trackable & {
+  Omit<Trackable, Overridden> & {
     current_sign_in_at: Time | null;
     last_sign_in_at: Time | null;
     current_sign_in_ip: string | null;
@@ -51,7 +61,7 @@ export class Trackable {
   }
 
   /** @internal */
-  protected extractIpFrom(request: Request): string | null {
+  extractIpFrom(request: Request): string | null {
     return request.remoteIp;
   }
 }

@@ -83,12 +83,12 @@ export class Validatable {
   }
 
   /** @internal */
-  protected isPasswordRequired(this: ValidatableRecord): boolean {
+  isPasswordRequired(this: ValidatableRecord): boolean {
     return !this.isPersisted() || this.password !== null || this.passwordConfirmation !== null;
   }
 
   /** @internal */
-  protected isEmailRequired(): boolean {
+  isEmailRequired(): boolean {
     return true;
   }
 }

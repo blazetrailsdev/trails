@@ -16,6 +16,15 @@ export interface User extends DeviseModel {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class User extends Base {
   declare static validationsPerformed: boolean | null;
+  declare static findFirstByAuthConditions: (
+    taintedConditions: object,
+    opts?: object,
+  ) => Promise<User | null>;
+  declare static findOrInitializeWithErrors: (
+    requiredAttributes: string[],
+    attributes: unknown,
+    error?: string,
+  ) => Promise<User>;
 
   static {
     include(this, Shim);

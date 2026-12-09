@@ -1,14 +1,24 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, presence, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../namespaces.js";
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type RememberableRecord = Base &
-  Rememberable & {
-    constructor: RememberableClass;
+  Omit<Rememberable, Overridden> & {
     remember_token?: string | null;
     remember_created_at: Time | null;
     authenticatableSalt?(): string | null;
@@ -79,7 +89,9 @@ export class Rememberable {
 
   async rememberMeBang(this: RememberableRecord): Promise<unknown> {
     if (rbObjRespondTo(this, "remember_token")) {
-      this.remember_token ??= await this.constructor.rememberToken();
+      this.remember_token ??= await (
+        this.constructor as unknown as RememberableClass
+      ).rememberToken();
     }
     this.remember_created_at ??= Time.now().utc();
     return this.isChanged ? await this.save({ validate: false }) : null;
@@ -88,16 +100,17 @@ export class Rememberable {
   async forgetMeBang(this: RememberableRecord): Promise<unknown> {
     if (!this.isPersisted()) return null;
     if (rbObjRespondTo(this, "remember_token")) this.remember_token = null;
-    if (this.constructor.expireAllRememberMeOnSignOut) this.remember_created_at = null;
+    if ((this.constructor as unknown as RememberableClass).expireAllRememberMeOnSignOut)
+      this.remember_created_at = null;
     return await this.save({ validate: false });
   }
 
   rememberExpiresAt(this: RememberableRecord): unknown {
-    return this.constructor.rememberFor.fromNow();
+    return (this.constructor as unknown as RememberableClass).rememberFor.fromNow();
   }
 
   extendRememberPeriod(this: RememberableRecord): boolean {
-    return this.constructor.extendRememberPeriod;
+    return (this.constructor as unknown as RememberableClass).extendRememberPeriod;
   }
 
   rememberableValue(this: RememberableRecord): string {
@@ -120,7 +133,7 @@ export class Rememberable {
   }
 
   rememberableOptions(this: RememberableRecord): Record<string, unknown> {
-    return this.constructor.rememberableOptions;
+    return (this.constructor as unknown as RememberableClass).rememberableOptions;
   }
 
   afterRemembered(): void {}
@@ -132,14 +145,14 @@ export class Rememberable {
 
     return (
       generatedAt instanceof Time &&
-      (this.constructor.rememberFor.ago() as Time).compare(generatedAt)! < 0 &&
-      generatedAt.compare((this.remember_created_at ?? Time.now()).utc())! > 0 &&
+      cmp((this.constructor as unknown as RememberableClass).rememberFor.ago(), generatedAt)! < 0 &&
+      cmp(generatedAt, (this.remember_created_at ?? Time.now()).utc())! > 0 &&
       Devise.secureCompare(this.rememberableValue(), token)
     );
   }
 
   /** @internal */
-  private timeFromJson(value: string): Time | null {
+  timeFromJson(value: string): Time | null {
     if (/^\d+\.\d+$(?![\s\S])/.test(value)) {
       return Time.at(parseFloat(value));
     } else {

@@ -1,14 +1,24 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isPresent, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 
 type Attributes = Record<string, unknown>;
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type RecoverableRecord = Base &
-  Recoverable & {
-    constructor: RecoverableClass;
+  Omit<Recoverable, Overridden> & {
     password: string | null;
     passwordConfirmation: string | null;
     reset_password_token: string | null;
@@ -138,20 +148,21 @@ export class Recoverable {
   isResetPasswordPeriodValid(this: RecoverableRecord): unknown {
     return (
       this.reset_password_sent_at &&
-      this.reset_password_sent_at
-        .utc()
-        .compare((this.constructor.resetPasswordWithin.ago() as Time).utc())! >= 0
+      cmp(
+        this.reset_password_sent_at.utc(),
+        ((this.constructor as unknown as RecoverableClass).resetPasswordWithin.ago() as Time).utc(),
+      )! >= 0
     );
   }
 
   /** @internal */
-  protected clearResetPasswordToken(this: RecoverableRecord): void {
+  clearResetPasswordToken(this: RecoverableRecord): void {
     this.reset_password_token = null;
     this.reset_password_sent_at = null;
   }
 
   /** @internal */
-  protected async setResetPasswordToken(this: RecoverableRecord): Promise<string> {
+  async setResetPasswordToken(this: RecoverableRecord): Promise<string> {
     const [raw, enc] = await (Devise.tokenGenerator as TokenGenerator).generate(
       this.constructor,
       "reset_password_token",
@@ -164,18 +175,17 @@ export class Recoverable {
   }
 
   /** @internal */
-  protected sendResetPasswordInstructionsNotification(
-    this: RecoverableRecord,
-    token: string,
-  ): Promise<void> {
+  sendResetPasswordInstructionsNotification(this: RecoverableRecord, token: string): Promise<void> {
     return this.sendDeviseNotification("resetPasswordInstructions", token, {});
   }
 
   /** @internal */
-  protected isClearResetPasswordToken(this: RecoverableRecord): unknown {
+  isClearResetPasswordToken(this: RecoverableRecord): unknown {
     const encryptedPasswordChanged =
       this.isDeviseRespondToAndWillSaveChangeToAttribute("encrypted_password");
-    const authenticationKeysChanged = this.constructor.authenticationKeys.some((attribute) => {
+    const authenticationKeysChanged = (
+      this.constructor as unknown as RecoverableClass
+    ).authenticationKeys.some((attribute) => {
       const changed = this.isDeviseRespondToAndWillSaveChangeToAttribute(attribute);
       return changed != null && changed !== false;
     });

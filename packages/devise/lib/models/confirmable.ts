@@ -8,6 +8,7 @@ import {
   type Duration,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
@@ -15,9 +16,18 @@ import { Devise } from "../namespaces.js";
 type Attributes = Record<string, unknown>;
 type Callback = (callback: string, options: { if: string; on?: string }) => void;
 
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
 type ConfirmableRecord = Base &
-  Confirmable & {
-    constructor: ConfirmableClass;
+  Omit<Confirmable, Overridden> & {
     email: string | null;
     unconfirmed_email: string | null;
     confirmation_token: string | null;
@@ -170,7 +180,9 @@ export class Confirmable {
     return this.pendingAnyConfirmation(async () => {
       if (this.isConfirmationPeriodExpired()) {
         this.errors.add("email", ":confirmation_period_expired", {
-          period: Devise.TimeInflector!.timeAgoInWords(this.constructor.confirmWithin!.ago()),
+          period: Devise.TimeInflector!.timeAgoInWords(
+            (this.constructor as unknown as ConfirmableClass).confirmWithin!.ago(),
+          ),
         });
         return false;
       }
@@ -198,7 +210,10 @@ export class Confirmable {
   }
 
   isPendingReconfirmation(this: ConfirmableRecord): boolean {
-    return this.constructor.reconfirmable && isPresent(this.unconfirmed_email);
+    return (
+      (this.constructor as unknown as ConfirmableClass).reconfirmable &&
+      isPresent(this.unconfirmed_email)
+    );
   }
 
   async sendConfirmationInstructions(this: ConfirmableRecord): Promise<void> {
@@ -250,47 +265,45 @@ export class Confirmable {
   }
 
   /** @internal */
-  protected skipReconfirmationInCallbackBang(): void {
+  skipReconfirmationInCallbackBang(): void {
     this._skipReconfirmationInCallback = true;
   }
 
   /** @internal */
-  protected sendOnCreateConfirmationInstructions(this: ConfirmableRecord): Promise<void> {
+  sendOnCreateConfirmationInstructions(this: ConfirmableRecord): Promise<void> {
     return this.sendConfirmationInstructions();
   }
 
   /** @internal */
-  protected isConfirmationRequired(this: ConfirmableRecord): boolean {
+  isConfirmationRequired(this: ConfirmableRecord): boolean {
     return !this.isConfirmed();
   }
 
   /** @internal */
-  protected isConfirmationPeriodValid(this: ConfirmableRecord): unknown {
-    const allowUnconfirmedAccessFor = this.constructor.allowUnconfirmedAccessFor;
+  isConfirmationPeriodValid(this: ConfirmableRecord): unknown {
+    const allowUnconfirmedAccessFor = (this.constructor as unknown as ConfirmableClass)
+      .allowUnconfirmedAccessFor;
     if (allowUnconfirmedAccessFor == null) return true;
     if (allowUnconfirmedAccessFor.equals(days(0))) return false;
 
     return (
       this.confirmation_sent_at &&
-      this.confirmation_sent_at.utc().compare(allowUnconfirmedAccessFor.ago())! >= 0
+      cmp(this.confirmation_sent_at.utc(), allowUnconfirmedAccessFor.ago())! >= 0
     );
   }
 
   /** @internal */
-  protected isConfirmationPeriodExpired(this: ConfirmableRecord): unknown {
-    const confirmWithin = this.constructor.confirmWithin;
+  isConfirmationPeriodExpired(this: ConfirmableRecord): unknown {
+    const confirmWithin = (this.constructor as unknown as ConfirmableClass).confirmWithin;
     return (
       confirmWithin &&
       this.confirmation_sent_at &&
-      Time.now().utc().compare(confirmWithin.since(this.confirmation_sent_at.utc()))! > 0
+      cmp(Time.now().utc(), confirmWithin.since(this.confirmation_sent_at.utc()))! > 0
     );
   }
 
   /** @internal */
-  protected async pendingAnyConfirmation(
-    this: ConfirmableRecord,
-    block: () => unknown,
-  ): Promise<unknown> {
+  async pendingAnyConfirmation(this: ConfirmableRecord, block: () => unknown): Promise<unknown> {
     if (!this.isConfirmed() || this.isPendingReconfirmation()) {
       return await block();
     } else {
@@ -300,7 +313,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  protected generateConfirmationToken(this: ConfirmableRecord): unknown {
+  generateConfirmationToken(this: ConfirmableRecord): unknown {
     if (this.confirmation_token != null && !this.isConfirmationPeriodExpired()) {
       return (this._rawConfirmationToken = this.confirmation_token);
     } else {
@@ -310,12 +323,12 @@ export class Confirmable {
   }
 
   /** @internal */
-  protected async generateConfirmationTokenBang(this: ConfirmableRecord): Promise<unknown> {
+  async generateConfirmationTokenBang(this: ConfirmableRecord): Promise<unknown> {
     return this.generateConfirmationToken() && (await this.save({ validate: false }));
   }
 
   /** @internal */
-  protected postponeEmailChangeUntilConfirmationAndRegenerateConfirmationToken(
+  postponeEmailChangeUntilConfirmationAndRegenerateConfirmationToken(
     this: ConfirmableRecord,
   ): void {
     this._reconfirmationRequired = true;
@@ -327,9 +340,9 @@ export class Confirmable {
   }
 
   /** @internal */
-  protected isPostponeEmailChange(this: ConfirmableRecord): unknown {
+  isPostponeEmailChange(this: ConfirmableRecord): unknown {
     const postpone =
-      this.constructor.reconfirmable &&
+      (this.constructor as unknown as ConfirmableClass).reconfirmable &&
       this.isDeviseWillSaveChangeToEmail() &&
       !this._bypassConfirmationPostpone &&
       isPresent(this.email) &&
@@ -339,32 +352,35 @@ export class Confirmable {
   }
 
   /** @internal */
-  protected isReconfirmationRequired(this: ConfirmableRecord): unknown {
+  isReconfirmationRequired(this: ConfirmableRecord): unknown {
     return (
-      this.constructor.reconfirmable &&
+      (this.constructor as unknown as ConfirmableClass).reconfirmable &&
       this._reconfirmationRequired &&
       (isPresent(this.email) || isPresent(this.unconfirmed_email))
     );
   }
 
   /** @internal */
-  protected isSendConfirmationNotification(this: ConfirmableRecord): boolean {
+  isSendConfirmationNotification(this: ConfirmableRecord): boolean {
     return (
       this.isConfirmationRequired() && !this._skipConfirmationNotification && isPresent(this.email)
     );
   }
 
   /** @internal */
-  protected isSendEmailChangedNotification(this: ConfirmableRecord): unknown {
-    if (this.constructor.reconfirmable) {
-      return this.constructor.sendEmailChangedNotification && this.isReconfirmationRequired();
+  isSendEmailChangedNotification(this: ConfirmableRecord): unknown {
+    if ((this.constructor as unknown as ConfirmableClass).reconfirmable) {
+      return (
+        (this.constructor as unknown as ConfirmableClass).sendEmailChangedNotification &&
+        this.isReconfirmationRequired()
+      );
     } else {
       return rbCallSuper(this, Confirmable.prototype.isSendEmailChangedNotification);
     }
   }
 
   /** @internal */
-  protected afterConfirmation(): void | Promise<void> {}
+  afterConfirmation(): void | Promise<void> {}
 }
 
 extend(Confirmable, Concern);

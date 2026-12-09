@@ -1,10 +1,7 @@
 import { Concern, extend, type Duration } from "@blazetrails/activesupport";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
-
-interface Comparable {
-  compare(other: unknown): number | null;
-}
 
 export const ClassMethods = {};
 Devise.Models!.config(ClassMethods, "timeoutIn");
@@ -18,8 +15,8 @@ export class Timeoutable {
     return [];
   }
 
-  isTimedout(lastAccess: Comparable | null): unknown {
-    return this.timeoutIn != null && lastAccess && lastAccess.compare(this.timeoutIn.ago())! <= 0;
+  isTimedout(lastAccess: unknown): unknown {
+    return this.timeoutIn != null && lastAccess && cmp(lastAccess, this.timeoutIn.ago())! <= 0;
   }
 
   get timeoutIn(): Duration | null {
