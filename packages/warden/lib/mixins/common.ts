@@ -38,8 +38,10 @@ export const Common = {
   },
 };
 
-/** @noRailsEquivalent PERMANENT */
-Object.defineProperty(Common, reopenable, { value: true });
+Object.defineProperty(Common, reopenable, {
+  /** @noRailsEquivalent PERMANENT */
+  value: true,
+});
 
 export const Mixins = { Common };
 Warden.Mixins = Mixins;
