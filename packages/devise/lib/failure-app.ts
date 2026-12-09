@@ -20,10 +20,10 @@ import {
 } from "@blazetrails/activesupport";
 import { statusCode } from "@blazetrails/rack";
 import { Trails } from "@blazetrails/trailties";
-import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
   rbFSend,
+  rbInspect,
   rbIvarGet,
   rbIvarSet,
   rbObjRespondTo,
@@ -76,7 +76,7 @@ export class FailureApp extends ActionController.Metal {
     include(this, AbstractController.Callbacks);
     (this as unknown as typeof ActionController.Base).aroundAction(
       (failureApp: unknown, action: () => Promise<void>) =>
-        I18n.withLocale((failureApp as FailureApp).i18nLocale() as string, action),
+        I18n.withLocale((failureApp as unknown as { i18nLocale(): string }).i18nLocale(), action),
     );
   }
 
@@ -105,13 +105,7 @@ export class FailureApp extends ActionController.Metal {
   }
 
   static defaultUrlOptions(..._args: unknown[]): Options {
-    let parent: unknown;
-    try {
-      parent = constantize(Devise.parentController);
-    } catch (e) {
-      if (e instanceof NameError) return {};
-      throw e;
-    }
+    const parent = constantize(Devise.parentController);
     return (tryCall(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
   }
 
@@ -130,7 +124,7 @@ export class FailureApp extends ActionController.Metal {
     if (this.isHttpAuthHeader()) {
       this.headers.set(
         "WWW-Authenticate",
-        `Basic realm=${JSON.stringify(Devise.httpAuthenticationRealm)}`,
+        `Basic realm=${rbInspect(Devise.httpAuthenticationRealm)}`,
       );
     }
     this.contentType = this.request.format().toString();
@@ -208,7 +202,9 @@ export class FailureApp extends ActionController.Metal {
       const authKeys = this.scopeClass().authenticationKeys;
       const humanKeys = (Array.isArray(authKeys) ? authKeys : Object.keys(authKeys)).map((key) => {
         const humanKey = this.scopeClass().humanAttributeName(key);
-        return downcaseFirst(humanKey);
+        return rbObjRespondTo(humanKey, "downcaseFirst")
+          ? downcaseFirst(humanKey)
+          : humanKey[0].toLowerCase() + humanKey.slice(1);
       });
       options.authentication_keys = humanKeys.join(
         I18n.t("support.array.words_connector") as string,
@@ -223,7 +219,7 @@ export class FailureApp extends ActionController.Metal {
   }
 
   /** @internal */
-  i18nLocale(): unknown {
+  protected i18nLocale(): unknown {
     return this.wardenOptions().locale;
   }
 
