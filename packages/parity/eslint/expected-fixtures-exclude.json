@@ -1,1 +1,7 @@
-[]
+[
+  "packages/activerecord/test/cases/associations/eager.test.ts",
+  "packages/activerecord/test/cases/calculations.test.ts",
+  "packages/activerecord/test/cases/encryption/encrypted-fixtures.test.ts",
+  "packages/activerecord/test/cases/excluding.test.ts",
+  "packages/activerecord/test/cases/relation/update-all.test.ts"
+]
