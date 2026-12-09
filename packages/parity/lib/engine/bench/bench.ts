@@ -1,0 +1,305 @@
+/**
+ * Measures wall time and peak RSS of each gate in the existing stack
+ * (RFC 0285, `parity-baseline-wall-time-and-memory`).
+ *
+ *   tsx packages/parity/lib/engine/bench/bench.ts [--scope full|<pkg>]... [--reps N] [--out FILE]
+ *   tsx packages/parity/lib/engine/bench/bench.ts --spec FILE --scope <name> --against baseline.json
+ *
+ * `--scope full` runs the `rails-comparison` job's steps and background tasks
+ * from `.github/workflows/ci.yml`; any other scope runs what
+ * `scripts/ci/scoped-comparison.sh <pkg>` hands to `bg-gates.mjs`. Both are
+ * taken from those files as written: the script and the job's steps run with a
+ * `node` on `PATH` that answers `bg-gates.mjs` itself, recording the spec and
+ * environment `start` receives. Each gate then runs alone, in spec order,
+ * under `/usr/bin/time`, so a row is that gate's own cost and not its share of
+ * a parallel run.
+ *
+ * A cold run removes both `output/` directories and sets `API_COMPARE_FORCE=1`
+ * (the shared cross-worktree cache is bypassed, never deleted); a warm run
+ * follows it on the tree the cold run left. `--spec` measures a
+ * `bg-gates.mjs`-format file instead, which is how the new runner is put
+ * beside these numbers; `--against` prints old against new per gate.
+ */
+import { spawn } from "child_process";
+import { chmod, mkdir, mkdtemp, open, readFile, rm, writeFile } from "fs/promises";
+import * as os from "os";
+import * as path from "path";
+import { fileURLToPath } from "url";
+
+import {
+  type Baseline,
+  type Cache,
+  type GateSample,
+  type RunSample,
+  type Task,
+  ciStack,
+  compareTable,
+  isStartStep,
+  medians,
+  parseSpec,
+} from "./stack.js";
+
+export const ROOT_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../../..",
+);
+
+const OUTPUT_DIRS = [
+  "packages/parity/lib/api-compare/output",
+  "packages/parity/lib/test-compare/output",
+];
+
+/** `bg-gates.mjs` runs a task under `bash -eo pipefail -c`; a workflow step's default shell is `bash -e`. */
+const TASK_SHELL = ["-eo", "pipefail"];
+const STEP_SHELL = ["-e"];
+
+type Env = Record<string, string | undefined>;
+
+interface Options {
+  scopes: string[];
+  reps: number;
+  out: string | null;
+  spec: string | null;
+  against: string | null;
+}
+
+export function parseArgs(argv: string[]): Options {
+  const options: Options = {
+    scopes: [],
+    reps: 3,
+    out: null,
+    spec: null,
+    against: null,
+  };
+  for (let i = 0; i < argv.length; i += 2) {
+    const value = argv[i + 1];
+    if (value === undefined) throw new Error(`bench: ${argv[i]} takes a value`);
+    if (argv[i] === "--scope") options.scopes.push(value);
+    else if (argv[i] === "--reps") options.reps = Number(value);
+    else if (argv[i] === "--out") options.out = path.resolve(value);
+    else if (argv[i] === "--spec") options.spec = path.resolve(value);
+    else if (argv[i] === "--against") options.against = path.resolve(value);
+    else throw new Error(`bench: unknown option ${argv[i]}`);
+  }
+  if (options.scopes.length === 0) options.scopes = ["full", "activerecord", "thor", "ruby-compat"];
+  return options;
+}
+
+/** Runs `file` from the repo root with its output in `log`; answers the exit code. */
+async function exec(file: string, args: string[], env: Env, log: string): Promise<number> {
+  const out = await open(log, "w");
+  try {
+    return await new Promise((resolve) => {
+      const child = spawn(file, args, { cwd: ROOT_DIR, env, stdio: ["ignore", out.fd, out.fd] });
+      child.on("error", () => resolve(127));
+      child.on("close", (code) => resolve(code ?? 1));
+    });
+  } finally {
+    await out.close();
+  }
+}
+
+async function capture(file: string, args: string[], dir: string): Promise<string> {
+  const log = path.join(dir, "capture.log");
+  const code = await exec(file, args, process.env, log);
+  if (code !== 0) throw new Error(`bench: ${file} ${args.join(" ")} exited ${code}`);
+  return (await readFile(log, "utf-8")).trim();
+}
+
+/** Runs `command` under `/usr/bin/time`, whose `%M` is the largest RSS any process in the tree reached. */
+async function measure(
+  id: string,
+  shell: string[],
+  command: string,
+  env: Env,
+  dir: string,
+): Promise<GateSample> {
+  const rss = path.join(dir, `${id.replace(/\W+/g, "-")}.rss`);
+  const started = performance.now();
+  const exit = await exec(
+    "/usr/bin/time",
+    ["-f", "%M", "-o", rss, "bash", ...shell, "-c", command],
+    env,
+    rss.replace(/\.rss$/, ".log"),
+  );
+  const wallMs = Math.round(performance.now() - started);
+  const peakRssKb = Number((await readFile(rss, "utf-8")).trim().split("\n").at(-1));
+  return { id, wallMs, peakRssKb, exit };
+}
+
+async function runTasks(tasks: Task[], env: Env, dir: string): Promise<GateSample[]> {
+  const samples: GateSample[] = [];
+  const failed = new Set<string>();
+  for (const task of tasks) {
+    if (task.after.some((dep) => failed.has(dep))) {
+      failed.add(task.id);
+      samples.push({ id: task.id, wallMs: 0, peakRssKb: 0, exit: null });
+      continue;
+    }
+    const sample = await measure(task.id, TASK_SHELL, task.command, env, dir);
+    if (sample.exit !== 0) failed.add(task.id);
+    samples.push(sample);
+    console.log(
+      `  ${task.id}: ${(sample.wallMs / 1000).toFixed(1)}s ${sample.peakRssKb}K exit ${sample.exit}`,
+    );
+  }
+  return samples;
+}
+
+/**
+ * A directory holding a `node` that answers `scripts/ci/bg-gates.mjs` calls
+ * itself (`start` records its stdin and environment, `wait` and `summary`
+ * succeed) and hands every other call to the real binary.
+ */
+async function shim(dir: string): Promise<Env> {
+  const bin = path.join(dir, "bin");
+  await mkdir(bin, { recursive: true });
+  await writeFile(
+    path.join(bin, "node"),
+    [
+      "#!/usr/bin/env bash",
+      'if [ "${1:-}" = scripts/ci/bg-gates.mjs ]; then',
+      '  if [ "${2:-}" = start ]; then cat > "$PARITY_BENCH_DIR/spec"; env -0 > "$PARITY_BENCH_DIR/env"; fi',
+      "  exit 0",
+      "fi",
+      'exec "$PARITY_BENCH_NODE" "$@"',
+      "",
+    ].join("\n"),
+  );
+  await chmod(path.join(bin, "node"), 0o755);
+  return {
+    PARITY_BENCH_DIR: dir,
+    PARITY_BENCH_NODE: process.execPath,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+  };
+}
+
+async function captured(dir: string): Promise<{ tasks: Task[]; env: Env }> {
+  const env: Env = {};
+  for (const entry of (await readFile(path.join(dir, "env"), "utf-8")).split("\0")) {
+    const eq = entry.indexOf("=");
+    if (eq > 0) env[entry.slice(0, eq)] = entry.slice(eq + 1);
+  }
+  env.PATH = process.env.PATH;
+  return { tasks: parseSpec(await readFile(path.join(dir, "spec"), "utf-8")), env };
+}
+
+async function runScoped(pkg: string, base: Env, dir: string): Promise<GateSample[]> {
+  const prelude = await measure(
+    "prelude",
+    STEP_SHELL,
+    `bash scripts/ci/scoped-comparison.sh ${pkg}`,
+    { ...base, ...(await shim(dir)), CI_BG_DIR: dir },
+    dir,
+  );
+  if (prelude.exit !== 0) throw new Error(`bench: scoped-comparison.sh ${pkg} did not start`);
+  const { tasks, env } = await captured(dir);
+  return [prelude, ...(await runTasks(tasks, env, dir))];
+}
+
+async function runFull(cache: Cache, base: Env, dir: string): Promise<GateSample[]> {
+  const workflow = await readFile(path.join(ROOT_DIR, ".github/workflows/ci.yml"), "utf-8");
+  const env: Env = {
+    ...base,
+    CI: "true",
+    RUNNER_TEMP: dir,
+    GITHUB_WORKSPACE: ROOT_DIR,
+    GITHUB_OUTPUT: path.join(dir, "github-output"),
+    RUBY_EXTRACTION_HIT: String(cache === "warm"),
+  };
+  const shimmed = { ...env, ...(await shim(dir)) };
+  const samples: GateSample[] = [];
+  for (const step of ciStack(workflow)) {
+    if (isStartStep(step)) {
+      const code = await exec(
+        "bash",
+        [...STEP_SHELL, "-c", step.run],
+        shimmed,
+        path.join(dir, "start.log"),
+      );
+      if (code !== 0) throw new Error(`bench: "${step.name}" exited ${code}`);
+      const { tasks } = await captured(dir);
+      samples.push(...(await runTasks(tasks, env, dir)));
+      continue;
+    }
+    const sample = await measure(step.name, STEP_SHELL, step.run, shimmed, dir);
+    samples.push(sample);
+    console.log(
+      `  ${step.name}: ${(sample.wallMs / 1000).toFixed(1)}s ${sample.peakRssKb}K exit ${sample.exit}`,
+    );
+  }
+  return samples;
+}
+
+async function runOnce(scope: string, cache: Cache, options: Options): Promise<RunSample> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), `parity-bench-${scope}-${cache}-`));
+  const base: Env = { ...process.env };
+  delete base.CI;
+  if (cache === "cold") {
+    for (const out of OUTPUT_DIRS.map((d) => path.join(ROOT_DIR, d))) {
+      await rm(out, { recursive: true, force: true });
+    }
+    base.API_COMPARE_FORCE = "1";
+  }
+  const loadAverage = os.loadavg()[0];
+  console.log(`${scope} (${cache}), load ${loadAverage.toFixed(2)}, logs in ${dir}`);
+  let gates: GateSample[];
+  if (options.spec)
+    gates = await runTasks(parseSpec(await readFile(options.spec, "utf-8")), base, dir);
+  else if (scope === "full") gates = await runFull(cache, base, dir);
+  else gates = await runScoped(scope, base, dir);
+  return { scope, cache, loadAverage, gates };
+}
+
+/** Pretty-printed, with each gate's three numbers on one line. */
+export function render(baseline: Baseline): string {
+  return `${JSON.stringify(baseline, null, 2).replace(/\{\n\s+("wallMs": \d+),\n\s+("peakRssKb": \d+),\n\s+("exit": \w+)\n\s+\}/g, "{ $1, $2, $3 }")}\n`;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const options = parseArgs(argv);
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "parity-bench-"));
+  const commit = await capture("git", ["rev-parse", "HEAD"], scratch);
+  const out =
+    options.out ??
+    (options.spec
+      ? path.join(scratch, "measured.json")
+      : path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"));
+  const runs: RunSample[] = [];
+  let baseline: Baseline | null = null;
+  for (const scope of options.scopes) {
+    for (let rep = 0; rep < options.reps; rep++) {
+      for (const cache of ["cold", "warm"] as const) {
+        runs.push(await runOnce(scope, cache, options));
+        const loads = runs.map((run) => run.loadAverage);
+        baseline = {
+          stack: options.spec
+            ? path.relative(ROOT_DIR, options.spec)
+            : ".github/workflows/ci.yml rails-comparison, scripts/ci/scoped-comparison.sh",
+          commit,
+          node: process.version,
+          machine: {
+            cpu: os.cpus()[0].model,
+            cores: os.cpus().length,
+            memoryGb: Math.round(os.totalmem() / 2 ** 30),
+            os: `${os.platform()} ${os.release()}`,
+          },
+          date: new Date().toISOString().slice(0, 10),
+          reps: options.reps,
+          loadAverage: { min: Math.min(...loads), max: Math.max(...loads) },
+          scopes: medians(runs),
+        };
+        await writeFile(out, render(baseline));
+      }
+    }
+  }
+  if (options.against && baseline) {
+    const old = JSON.parse(await readFile(options.against, "utf-8")) as Baseline;
+    console.log(`\n${compareTable(old, baseline)}`);
+  }
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(await main(process.argv.slice(2)));
+}
