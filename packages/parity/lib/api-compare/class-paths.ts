@@ -1248,7 +1248,7 @@ async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => 
     if ((PACKAGE_DIR_OVERRIDES[pkg] ?? pkg) !== dir) continue;
     const subDir = path.relative(path.join(packageDirPath(dir), "lib"), packageSrcDir(pkg));
     const tsFile = (rubyFile: string) => path.join(subDir, rubyFileToTs(rubyFile, pkg));
-    const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+    const srcRoot = path.join(packageDirPath(dir), "lib");
     for (const [fqn, info] of Object.entries(rubyPkg.modules ?? {})) {
       if (!info.file) continue;
       const short = renameTokens(fqn).split("::").at(-1)!;
@@ -1332,7 +1332,7 @@ async function holdLedgeredClasses(tables: Map<string, ClassPathEntry[]>): Promi
       rows
         .filter((r) => (PACKAGE_DIR_OVERRIDES[r.package] ?? r.package) === dir)
         .map((r) => {
-          const srcRoot = path.join(ROOT_DIR, "packages", dir, "lib");
+          const srcRoot = path.join(packageDirPath(dir), "lib");
           const subDir = path.relative(srcRoot, packageSrcDir(r.package));
           return `${path.join(subDir, rubyFileToTs(r.rubyFile, r.package))}::${r.rubyName}`;
         }),

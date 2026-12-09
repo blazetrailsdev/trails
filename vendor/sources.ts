@@ -1009,8 +1009,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "campfire",
         libPath: "app",
         testPath: "test",
-        compareTests: false,
-        testsExcludedReason: "The app's test/ tree is not ported yet (RFC 0262).",
       },
     ],
   },

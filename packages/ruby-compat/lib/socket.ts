@@ -488,7 +488,11 @@ export class Addrinfo {
   }
 }
 
-function inetAtonExact(text: string): string | null {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _inetAtonExact(text: string): string | null {
   const parts = text.split(".");
   if (parts.length < 1 || parts.length > 4) return null;
   const values: number[] = [];
@@ -512,7 +516,11 @@ function inetAtonExact(text: string): string | null {
   return [24, 16, 8, 0].map((shift) => Math.floor(addr / 2 ** shift) % 256).join(".");
 }
 
-function inetPton6(text: string): string | null {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _inetPton6(text: string): string | null {
   if (!text.includes(":") || /[^0-9A-Fa-f:.%]/.test(text.replace(/%.*$/, ""))) return null;
   const [addr, zone] = text.split("%", 2);
   try {
@@ -565,11 +573,11 @@ export class Socket extends BasicSocket {
     const port = service == null ? 0 : Number(service);
     const proto = protocol || (socktype === Socket.SOCK_STREAM ? 6 : 0);
     if (family !== Socket.AF_INET6) {
-      const v4 = inetAtonExact(host);
+      const v4 = _inetAtonExact(host);
       if (v4 !== null) return [["AF_INET", port, v4, v4, Socket.AF_INET, socktype, proto]];
     }
     if (family !== Socket.AF_INET) {
-      const v6 = inetPton6(host);
+      const v6 = _inetPton6(host);
       if (v6 !== null) return [["AF_INET6", port, v6, v6, Socket.AF_INET6, socktype, proto]];
     }
     throw new ResolutionError("getaddrinfo: Name or service not known");
