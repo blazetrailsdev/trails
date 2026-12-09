@@ -28,6 +28,7 @@ export default defineConfig({
   description: "Trails API for TypeScript",
   base: `${siteBase}/docs/${versionSegment}`,
   outDir: `../build/docs/${versionSegment}`,
+  srcExclude: docsVersion ? ["api/**"] : [],
   cleanUrls: true,
   metaChunk: true,
   head: [
