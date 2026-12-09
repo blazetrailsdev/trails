@@ -1615,7 +1615,7 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * `vendor/ruby/v3.3.11/re.c:3957`).
  *
  * A port's `klass.new(...)` that a test stubs (`stub_any_instance`,
- * `rails/v8.0.5.2/activesupport/lib/active_support/testing/method_call_assertions.rb:63-65`)
+ * `rails/v8.1.4.1/activesupport/lib/active_support/testing/method_call_assertions.rb:64-66`)
  * is written through this function, since a JS `new` expression dispatches to
  * no method. A `new` assigned onto the class at run time is that stub, and is
  * called in place of the constructor; a class body's own `static new` is
