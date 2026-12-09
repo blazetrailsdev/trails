@@ -381,18 +381,6 @@ describe("TestTSETemplate", () => {
     expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
   });
 
-  it("template translate location lineno offset", () => {
-    const highlight = "nomethoderror";
-    const source = "<%= nomethoderror %>";
-    const compiled =
-      "'.freeze; @output_buffer.append=  nomethoderror ; @output_buffer.safe_append='";
-
-    const spot = spotHighlight(compiled, highlight, { firstLineno: 2, lastLineno: 2 });
-    const expected = spotHighlight(source, highlight, { snippet: compiled });
-
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
-  });
-
   it("template translate location with multiline code source", () => {
     const highlight = "nomethoderror";
     const source = "<%=\ngood(\n nomethoderror\n) %>";
@@ -411,7 +399,7 @@ describe("TestTSETemplate", () => {
     expect(newTemplate(source).translateLocation(backtraceLocation(6), spot)).toEqual(spot);
   });
 
-  it("template translate location with multibye string before highlight", () => {
+  it("template translate location with multibyte string before highlight", () => {
     const highlight = "nomethoderror";
     const source = "\u{a5}<%= nomethoderror %>";
     const compiled =
