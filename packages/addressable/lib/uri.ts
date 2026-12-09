@@ -16,7 +16,7 @@ import {
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
 import "./constants.generated.js";
@@ -1159,6 +1159,8 @@ for (const setter of RestoreOnFailure) {
 
 rbDeclareIvar(URI, "@site", "_site");
 rbDeclareIvar(URI, "@normalized_site", "_normalizedSite");
+constSet(URI, "NONE", NONE);
+
 rbDeclareIvar(URI, "@scheme", "_scheme");
 rbDeclareIvar(URI, "@user", "_user");
 rbDeclareIvar(URI, "@normalized_scheme", "_normalizedScheme");
