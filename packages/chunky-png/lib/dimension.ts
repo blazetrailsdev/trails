@@ -83,7 +83,7 @@ const DimensionFactory = new Proxy(Dimension, {
   apply(_target, _thisArg, args: unknown[]): Dimension {
     switch (args.length) {
       case 2:
-        return new Dimension(args[0], args[1]);
+        return new Dimension(...(args as [unknown, unknown]));
       case 1:
         return buildDimensionFromObject(args[0]);
       default:

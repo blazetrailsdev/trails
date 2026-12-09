@@ -65,7 +65,7 @@ import {
   ATTRIBUTE_MACRO_CLASSES,
 } from "./config.js";
 import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
-import { isExportedAsCallableClass } from "./callable-class.js";
+import { callableClassApplyTrap, isExportedAsCallableClass } from "./callable-class.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -1718,8 +1718,17 @@ export function extractFromProgram(
         if (decl && (decl.getSourceFile() === sourceFile || namedReExport === true)) {
           let params: ParamInfo[] = [];
           let isFunctionLike = false;
+          const applyTrap =
+            ts.isVariableDeclaration(decl) && decl.initializer
+              ? callableClassApplyTrap(decl.initializer)
+              : undefined;
 
-          if (ts.isFunctionDeclaration(decl)) {
+          if (applyTrap) {
+            isFunctionLike = true;
+            params = extractParameters(applyTrap.parameters)
+              .slice(2)
+              .map((param) => ({ ...param, kind: "rest" }));
+          } else if (ts.isFunctionDeclaration(decl)) {
             isFunctionLike = true;
             params = extractParameters(decl.parameters);
           } else if (ts.isVariableDeclaration(decl) && decl.initializer) {
@@ -1744,14 +1753,16 @@ export function extractFromProgram(
           if (isFunctionLike) {
             const line =
               decl.getSourceFile().getLineAndCharacterOfPosition(decl.getStart()).line + 1;
-            const body = ts.isFunctionDeclaration(decl)
-              ? decl.body
-              : ts.isVariableDeclaration(decl) &&
-                  decl.initializer &&
-                  (ts.isArrowFunction(decl.initializer) ||
-                    ts.isFunctionExpression(decl.initializer))
-                ? decl.initializer.body
-                : undefined;
+            const body = applyTrap
+              ? applyTrap.body
+              : ts.isFunctionDeclaration(decl)
+                ? decl.body
+                : ts.isVariableDeclaration(decl) &&
+                    decl.initializer &&
+                    (ts.isArrowFunction(decl.initializer) ||
+                      ts.isFunctionExpression(decl.initializer))
+                  ? decl.initializer.body
+                  : undefined;
             const calls = extractCalls(body, conventions);
             const callSeq = extractCallSeq(body, conventions);
             const callArgs = extractCallArgs(body);
@@ -1775,8 +1786,11 @@ export function extractFromProgram(
                 ? noRailsEquivalentReason(decl)
                 : (noRailsEquivalentReason(renamedSpecifier) ??
                   noRailsEquivalentReason(renamedSpecifier.parent.parent));
-            const exportedMissingRailsCalls =
-              renamedSpecifier === undefined
+            const trapMissingRailsArgs = applyTrap && missingRailsArgsTags(applyTrap);
+            const trapInventedArms = applyTrap && inventedArmTags(applyTrap);
+            const exportedMissingRailsCalls = applyTrap
+              ? missingRailsCallTags(applyTrap)
+              : renamedSpecifier === undefined
                 ? missingRailsCallTags(decl)
                 : (missingRailsCallTags(renamedSpecifier) ??
                   missingRailsCallTags(renamedSpecifier.parent.parent));
@@ -1798,6 +1812,8 @@ export function extractFromProgram(
               ...(exportedMissingRailsCalls !== undefined
                 ? { missingRailsCalls: exportedMissingRailsCalls }
                 : {}),
+              ...(trapMissingRailsArgs ? { missingRailsArgs: trapMissingRailsArgs } : {}),
+              ...(trapInventedArms ? { inventedArms: trapInventedArms } : {}),
             });
           }
         }

@@ -73,7 +73,7 @@ const PointFactory = new Proxy(Point, {
   apply(_target, _thisArg, args: unknown[]): Point {
     switch (args.length) {
       case 2:
-        return new Point(args[0], args[1]);
+        return new Point(...(args as [unknown, unknown]));
       case 1:
         return buildPointFromObject(args[0]);
       default:
