@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { TimeZone, days, years, zone } from "@blazetrails/activesupport";
+import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
 import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 import { Devise } from "../../lib/index.js";
-import { useDeviseSchema } from "../orm/active-record.js";
+import { DEVISE_ORM, useDeviseSchema } from "../orm/active-record.js";
 import {
   assertBlank,
   assertEmailNotSent,
@@ -18,7 +19,10 @@ interface Callback {
   filter: unknown;
 }
 
-type CallbackChains = Record<"_commitCallbacks", { entries: Callback[] }>;
+type CallbackChains = Record<
+  "_commitCallbacks" | "_createCallbacks" | "_updateCallbacks",
+  { entries: Callback[] }
+>;
 
 function timeZone(): TimeZone {
   return zone() || TimeZone.find("UTC")!;
@@ -29,9 +33,20 @@ describe("ConfirmableTest", () => {
 
   it("should set callbacks to send the mail", () => {
     const chains = User as unknown as CallbackChains;
-    const definedCallbacks = chains._commitCallbacks.entries.map((c) => c.filter);
-    expect(definedCallbacks).toContainEqual(":sendOnCreateConfirmationInstructions");
-    expect(definedCallbacks).toContainEqual(":sendReconfirmationInstructions");
+    /* eslint-disable vitest/no-conditional-expect, vitest/no-conditional-in-test */
+    if (DEVISE_ORM === "active_record") {
+      const definedCallbacks = chains._commitCallbacks.entries.map((c) => c.filter);
+      expect(definedCallbacks).toContainEqual(":sendOnCreateConfirmationInstructions");
+      expect(definedCallbacks).toContainEqual(":sendReconfirmationInstructions");
+    } else if (DEVISE_ORM === "mongoid") {
+      expect(chains._createCallbacks.entries.map((c) => c.filter)).toContainEqual(
+        ":sendOnCreateConfirmationInstructions",
+      );
+      expect(chains._updateCallbacks.entries.map((c) => c.filter)).toContainEqual(
+        ":sendReconfirmationInstructions",
+      );
+    }
+    /* eslint-enable vitest/no-conditional-expect, vitest/no-conditional-in-test */
   });
 
   it("should generate confirmation token after creating a record", async () => {
@@ -616,9 +631,13 @@ describe("ReconfirmableTest", () => {
       const admin = await createAdmin();
       const originalEmail = admin.email;
 
-      const before = deliveries.length;
-      expect(await admin.update({ email: "new-email@example.com" })).toBeTruthy();
-      expect(deliveries.length - before).toEqual(2);
+      await assertDifference(
+        () => deliveries.length,
+        2,
+        async () => {
+          expect(await admin.update({ email: "new-email@example.com" })).toBeTruthy();
+        },
+      );
       expect(String(deliveries.at(-2)!.to)).toEqual(originalEmail);
       expect(String(deliveries.at(-1)!.to)).toEqual("new-email@example.com");
 
