@@ -58,7 +58,10 @@ export class DatabaseAuthenticatable {
 
   /** @internal */
   declare _password?: string | null;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare _currentPassword?: string | null;
   /** @internal */
   declare _passwordConfirmation?: string | null;
