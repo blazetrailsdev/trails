@@ -8,6 +8,11 @@ on:
       - "examples/browser-sqlite/**"
       - "packages/trailties/lib/generators/**"
       - "packages/trailties/lib/templates/**"
+      - "packages/activerecord-cli/lib/type-virtualization/**"
+      - "packages/activerecord-cli/lib/tsc-wrapper/schema-ts-parser.ts"
+      - "patches/typescript@*.patch"
+      - "package.json"
+      - "pnpm-lock.yaml"
       - ".github/workflows/playground.yml"
 
 concurrency:
@@ -29,7 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           if files=$(git diff --name-only --no-renames HEAD^1 HEAD) &&
-            ! grep -qE '^(packages/(website|browser-runtime)/|\.github/workflows/playground\.yml$)' <<<"$files"; then
+            ! grep -qE '^(packages/(website|browser-runtime)/|packages/activerecord-cli/lib/(type-virtualization/|tsc-wrapper/schema-ts-parser\.ts$)|patches/typescript@|\.github/workflows/playground\.yml$)' <<<"$files" &&
+            ! git diff -U0 HEAD^1 HEAD -- package.json | grep -qE '^[+-] *"typescript":'; then
             echo 'matrix=["chromium"]' >> "$GITHUB_OUTPUT"
           else
             echo 'matrix=["chromium","firefox","webkit"]' >> "$GITHUB_OUTPUT"
