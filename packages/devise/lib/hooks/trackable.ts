@@ -11,9 +11,9 @@ Manager.afterSetUser(
     if (
       rbObjRespondTo(record, "updateTrackedFieldsBang") &&
       (await warden.isAuthenticated(options.scope)) &&
-      !rtest(warden.request().env["devise.skip_trackable"])
+      !rtest(warden.request.env["devise.skip_trackable"])
     ) {
-      await record!.updateTrackedFieldsBang(warden.request());
+      await record!.updateTrackedFieldsBang(warden.request);
     }
   },
 );

@@ -31,7 +31,7 @@ export class Application extends TrailsApplication {
     }
 
     if (Test.isRails70AndUp()) {
-      (this.config.activeSupport as { cacheFormatVersion?: number }).cacheFormatVersion = 7.0;
+      this.config.activeSupport.cacheFormatVersion = 7.0;
     }
   }
 }

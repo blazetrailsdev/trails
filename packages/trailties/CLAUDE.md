@@ -440,3 +440,21 @@ replace the copy activestorage loads. The two `engine_integration_test.rb`
 tests that stub mini_magick 5.0.1 (`:37`, `:47`) are parked as `it.skip` under
 a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
 2026-12-07.
+
+## A ported gem's Rails-version probe reads the mirrored version (`Trails.RAILS_VERSION`)
+
+`Rails::VERSION` (`vendor/rails/v8.0.5.2/railties/lib/rails/gem_version.rb:9-16`)
+ports as `Trails.VERSION`, trails' own npm version (`0.1.0-alpha…`). A gem that
+probes the Rails version to pick an arm (devise's
+`vendor/devise/v5.0.4/test/rails_app/config/boot.rb:11-21` and
+`lib/generators/active_record/devise_generator.rb:86`) is asking which Rails
+API it runs against, and trails' own version answers every `>= 7` probe
+`false`. So a probe in a ported gem keeps its Rails body and reads
+`Trails.RAILS_VERSION`, the `MAJOR` / `MINOR` / `TINY` / `PRE` / `STRING` of
+the Rails tree trails mirrors: `Rails::VERSION::MAJOR` is
+`Trails.RAILS_VERSION.MAJOR`, `Rails.version` is `Trails.RAILS_VERSION.STRING`
+and `Rails.gem_version` is `new Gem.Version(Trails.RAILS_VERSION.STRING)`.
+`Trails.VERSION`, `Trails.version()` and `Trails.gemVersion()` stay trails' own
+version, for trails' own banners and generated files.
+`packages/trailties/test/version.trails.test.ts` holds the constant to the
+vendored `rails` ref. Ruled by the operator on 2026-12-09.

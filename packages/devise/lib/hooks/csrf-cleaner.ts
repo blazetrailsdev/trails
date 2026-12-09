@@ -8,7 +8,7 @@ Manager.afterAuthentication(async (_record: unknown, warden: Proxy, _options: un
   const cleanUpForWinningStrategy =
     !rbObjRespondTo(winningStrategy, "isCleanUpCsrf") || winningStrategy!.isCleanUpCsrf!();
   if (Devise.cleanUpCsrfTokenOnAuthentication && cleanUpForWinningStrategy) {
-    const request = warden.request() as unknown as {
+    const request = warden.request as unknown as {
       resetCsrfToken?(): Promise<void>;
       session: object;
     };

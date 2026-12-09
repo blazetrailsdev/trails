@@ -10,13 +10,13 @@ export const Test = Devise.Test as typeof Devise.Test & {
 };
 
 Test.isRails71AndUp = function (): boolean {
-  return !Test.isRails70() && Trails.VERSION.MAJOR >= 7;
+  return !Test.isRails70() && Trails.RAILS_VERSION.MAJOR >= 7;
 };
 
 Test.isRails70AndUp = function (): boolean {
-  return Trails.VERSION.MAJOR >= 7;
+  return Trails.RAILS_VERSION.MAJOR >= 7;
 };
 
 Test.isRails70 = function (): boolean {
-  return Trails.version().startsWith("7.0");
+  return Trails.RAILS_VERSION.STRING.startsWith("7.0");
 };

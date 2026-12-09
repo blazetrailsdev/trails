@@ -5146,13 +5146,34 @@ export function concernClassMethodsBlock(
  */
 function defineMethodSeat(
   expr: ts.Expression,
-): { name: ts.StringLiteralLike; body: ts.FunctionExpression | ts.ArrowFunction } | undefined {
+): { name: ts.StringLiteralLike; body: DefineMethodBody } | undefined {
   if (!ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression)) return undefined;
   if (expr.expression.text !== "rbModDefineMethod") return undefined;
-  const [, name, body] = expr.arguments;
-  if (!name || !ts.isStringLiteralLike(name) || !body) return undefined;
-  if (!ts.isFunctionExpression(body) && !ts.isArrowFunction(body)) return undefined;
+  const [, name, arg] = expr.arguments;
+  if (!name || !ts.isStringLiteralLike(name) || !arg) return undefined;
+  const body = defineMethodBody(arg);
+  if (!body) return undefined;
   return { name, body };
+}
+
+type DefineMethodBody = (ts.FunctionExpression | ts.ArrowFunction | ts.MethodDeclaration) & {
+  body: ts.ConciseBody;
+};
+
+/**
+ * The function a `rbModDefineMethod` seat defines: the function argument
+ * itself, or the `get` half of a `{ get() {} }` descriptor, which is how a
+ * zero-arg Ruby reader is seated as an accessor property.
+ */
+function defineMethodBody(arg: ts.Expression): DefineMethodBody | undefined {
+  if (ts.isFunctionExpression(arg) || ts.isArrowFunction(arg)) return arg;
+  if (!ts.isObjectLiteralExpression(arg)) return undefined;
+  for (const prop of arg.properties) {
+    if (!prop.name || !ts.isIdentifier(prop.name) || prop.name.text !== "get") continue;
+    if (ts.isMethodDeclaration(prop) && prop.body) return prop as DefineMethodBody;
+    if (ts.isPropertyAssignment(prop)) return defineMethodBody(prop.initializer);
+  }
+  return undefined;
 }
 
 /**
@@ -5192,9 +5213,7 @@ function harvestDefineMethodSeat(
   name: string = defineMethodSeat(node.expression)!.name.text,
   conventions: Conventions,
 ): MethodInfo {
-  const body = (node.expression as ts.CallExpression).arguments[2] as
-    | ts.FunctionExpression
-    | ts.ArrowFunction;
+  const body = defineMethodBody((node.expression as ts.CallExpression).arguments[2])!;
   const optionKeys = extractOptionKeys(body.parameters, checker);
   const calls = extractCalls(body.body, conventions);
   const callSeq = extractCallSeq(body.body, conventions);

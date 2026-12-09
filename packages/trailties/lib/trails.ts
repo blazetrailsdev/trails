@@ -20,7 +20,7 @@ import type { Server } from "./commands/server.js";
 import { resolveEnv } from "./database.js";
 import type { InitializerGroup } from "./initializable.js";
 import type { ActionMethods } from "./generators/trails/app/app-generator.js";
-import { VERSION, gemVersion } from "./gem-version.js";
+import { RAILS_VERSION, VERSION, gemVersion } from "./gem-version.js";
 import { deprecator } from "./deprecator.js";
 import { version } from "./version.js";
 import type { Info } from "./info.js";
@@ -127,6 +127,8 @@ export class Trails {
   static logger: Logger | null = null;
 
   static VERSION = VERSION;
+  /** @noRailsEquivalent PERMANENT */
+  static RAILS_VERSION = RAILS_VERSION;
   static gemVersion = gemVersion;
   declare static Command?: {
     invoke(fullNamespace: string, args?: string[], config?: Record<string, unknown>): Promise<void>;

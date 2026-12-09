@@ -68,11 +68,9 @@ describe("Devise::Strategies", () => {
   });
 
   it("reads Warden::Mixins::Common#request as an ActionDispatch::Request", () => {
-    expect(new StrategiesBase({}).request()).toBeInstanceOf(ActionDispatch.Request);
+    expect(new StrategiesBase({}).request).toBeInstanceOf(ActionDispatch.Request);
     expect(typeof WardenProxy.prototype.resetSessionBang).toBe("function");
-    expect(typeof (WardenProxy.prototype as unknown as { cookies: unknown }).cookies).toBe(
-      "function",
-    );
+    expect(typeof WardenProxy.prototype.cookies).toBe("function");
   });
 
   it("raises when the scope has no mapping", () => {
@@ -139,7 +137,7 @@ describe("Devise::Hooks::Proxy", () => {
     const session = {};
     const request = { session };
     const jar = {};
-    const proxy = new Proxy({ request: () => request, cookies: () => jar } as never);
+    const proxy = new Proxy({ request, cookies: () => jar } as never);
 
     expect(proxy.request).toBe(request);
     expect(proxy.cookies()).toBe(jar);
@@ -154,7 +152,7 @@ describe("Devise::Hooks::Proxy", () => {
     };
     const calls: string[] = [];
     const proxy = new Proxy({
-      request: () => ({ session }),
+      request: { session },
       user: async () => null,
       logout: async () => void calls.push("logout"),
       clearStrategiesCacheBang: () => void calls.push("clearStrategiesCache"),

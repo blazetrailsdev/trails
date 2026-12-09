@@ -84,7 +84,7 @@ export class Authenticatable extends Base {
   protected isValidForHttpAuth(): boolean {
     return (
       this.isHttpAuthenticatable() &&
-      (this.request() as { authorization?: string }).authorization != null &&
+      (this.request as { authorization?: string }).authorization != null &&
       this.withAuthenticationHash("httpAuth", this.httpAuthHash())
     );
   }
@@ -143,7 +143,7 @@ export class Authenticatable extends Base {
 
   /** @internal */
   protected decodeCredentials(): string[] {
-    const authorization = (this.request() as { authorization?: string }).authorization;
+    const authorization = (this.request as { authorization?: string }).authorization;
     const match = authorization == null ? null : /^Basic (.*)/ims.exec(authorization);
     if (match == null) return [];
     return stringSplit(new TextDecoder().decode(Base64.decode64(match[1])), /:/, 2);
@@ -189,7 +189,7 @@ export class Authenticatable extends Base {
   protected requestValues(): Record<string, unknown> {
     const requestKeys = this.requestKeys();
     const keys = Array.isArray(requestKeys) ? requestKeys : Object.keys(requestKeys);
-    const values = keys.map((k) => rbFSend(this.request(), k));
+    const values = keys.map((k) => rbFSend(this.request, k));
     return Object.fromEntries(keys.map((key, i) => [key, values[i]]));
   }
 

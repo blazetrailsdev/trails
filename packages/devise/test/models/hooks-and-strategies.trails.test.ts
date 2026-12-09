@@ -8,7 +8,7 @@ describe("model modules load their warden hooks and strategies", () => {
     const calls: string[] = [];
     const session: Record<string, unknown> = { last_request_at: 1 };
     const warden = {
-      request: () => ({ env: {}, session: { keys: () => [], delete: () => null } }),
+      request: { env: {}, session: { keys: () => [], delete: () => null } },
       isAuthenticated: async () => true,
       session: async () => session,
       logout: async () => void calls.push("logout"),
