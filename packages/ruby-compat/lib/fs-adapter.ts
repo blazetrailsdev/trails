@@ -27,6 +27,12 @@ export interface FsStatResult {
    * carries no such predicate and the node backend derives it from `mode`.
    */
   isExecutable(): boolean;
+  /**
+   * Ruby's `File::Stat#readable?` (`rb_stat_r`, `vendor/ruby/v3.3.11/file.c:5830-5849`):
+   * true for root, else the owner, group or other read bit that applies to the
+   * effective uid and gid.
+   */
+  isReadable(): boolean;
   size: number;
   atime: Date;
   mtime: Date;
@@ -285,6 +291,9 @@ interface NodeProcess {
   versions?: { node?: string };
   cwd(): string;
   getBuiltinModule?(id: string): unknown;
+  geteuid?(): number;
+  getegid?(): number;
+  getgroups?(): number[];
 }
 
 function nodeProcess(): NodeProcess | undefined {
@@ -406,6 +415,14 @@ function tryAutoRegisterNode(): boolean {
     const withExecutable = (stat: FsStatResult): FsStatResult =>
       Object.assign(stat, {
         isExecutable: () => (stat.mode & 0o111) !== 0,
+        isReadable: () => {
+          if (proc.geteuid?.() === 0) return true;
+          if (stat.uid === proc.geteuid?.()) return (stat.mode & 0o400) !== 0;
+          if (stat.gid === proc.getegid?.() || proc.getgroups?.().includes(stat.gid)) {
+            return (stat.mode & 0o040) !== 0;
+          }
+          return (stat.mode & 0o004) !== 0;
+        },
         mtime: new Date(Math.trunc((stat as FsStatResult & { mtimeMs: number }).mtimeMs)),
       });
     const fs: FsAdapter = Object.assign(syncFs, {

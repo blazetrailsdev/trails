@@ -2,7 +2,7 @@ import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { type FsStatResult, getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import type { FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { Process } from "@blazetrails/ruby-compat/process";
 import { Build, type BuildAttrs } from "./build.js";
@@ -112,7 +112,7 @@ export class Builder {
     file: string,
     previousDigests: Record<string, [Signature, string]>,
   ): Promise<string | null> {
-    const stat = await getFs().stat!(file);
+    const stat = await File.statAsync(file);
     if (stat.isDirectory()) return null;
 
     const signature: Signature = [stat.mtime.getTime(), stat.size];

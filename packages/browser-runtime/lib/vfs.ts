@@ -127,6 +127,7 @@ export class VirtualFs {
       isFile: () => !isDir,
       isSymbolicLink: () => false,
       isExecutable: () => isDir,
+      isReadable: () => true,
       size,
       atime: entry.mtime,
       mtime: entry.mtime,
