@@ -73,10 +73,13 @@ export const Attachment = defineModule(
         }
       } catch (error) {
         const isPreviewError = error instanceof ActiveStorage.PreviewError;
-        const isVipsError = (error as Error)?.constructor?.name === "VipsError";
+        const isVipsError =
+          error instanceof
+          (globalThis as unknown as { WebAssembly: { Exception: typeof Error } }).WebAssembly
+            .Exception;
         if (!isPreviewError && !isVipsError) throw error;
         Trails.logger?.warn(
-          `Posted ${this.attachment.filename} without a preview: ${(error as Error).constructor.name}: ${String((error as Error).message).split("\n")[0]}`,
+          `Posted ${this.attachment.filename} without a preview: ${error.constructor.name}: ${String(error.message).split("\n")[0]}`,
         );
       }
     },
