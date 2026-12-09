@@ -45,7 +45,7 @@ describe("LockableTest", () => {
   it("should read failed_attempts from database when incrementing", async () => {
     const user = await createUser();
     const initialFailedAttempts = user.failed_attempts!;
-    const sameUser = (await User.find(user.id)) as User;
+    const sameUser = await User.find<typeof User>(user.id);
 
     await user.incrementFailedAttempts();
     await sameUser.incrementFailedAttempts();
