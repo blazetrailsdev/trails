@@ -298,8 +298,8 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * (`base.instance_eval { @timezones = [] }`,
  * `tzinfo/format1/timezone_index_definition.rb:18-22`), and with no other
  * entity's. A class also pairs with the ivar each of its `attr_reader`s reads,
- * and with the ivars its subclasses and their mixins set, which Ruby reads
- * through the base's readers (`pagy/43.8.9/gem/lib/pagy.rb:42`, set in
+ * and with an ivar its subclasses or their mixins set when an `attr_reader`
+ * of that name sits in the hierarchy, which is how Ruby reads it from the base (`pagy/43.8.9/gem/lib/pagy.rb:42`, set in
  * `classes/offset/offset.rb`).
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
@@ -411,9 +411,18 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         ...new Set([
           ...paired,
           ...hosts.slice(roots.length).flatMap((fqn) => ancestors(entities, fqn)),
-          ...hosts.flatMap(descendants).flatMap((fqn) => ancestors(entities, fqn)),
         ]),
       ];
+      const below = hosts.flatMap(descendants).flatMap((fqn) => ancestors(entities, fqn));
+      const hierarchy = [...new Set([...withHosts, ...below])];
+      const readers = new Set(
+        hierarchy.flatMap((info) =>
+          info.instanceMethods.filter((m) => m.reader === true).map((m) => m.name),
+        ),
+      );
+      const descendantIvars = below
+        .flatMap((info) => info.ivars ?? [])
+        .filter((ivar) => readers.has(ivar));
       return {
         methods,
         ivars: new Set([
@@ -421,6 +430,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
           ...paired.flatMap((info) =>
             info.instanceMethods.filter((m) => m.reader === true).map((m) => m.name),
           ),
+          ...descendantIvars,
           ...includerIvars,
           ...(extension?.ivars ?? []),
         ]),

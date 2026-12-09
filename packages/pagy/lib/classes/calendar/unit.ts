@@ -1,3 +1,4 @@
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { TimeWithZone } from "@blazetrails/activesupport";
 import { inTimeZone } from "@blazetrails/activesupport/core-ext/date-and-time/zones";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -48,9 +49,9 @@ export class Unit extends Pagy {
   /** @internal */
   declare _ending: Time;
   /** @internal */
-  declare _initial: Time;
+  declare protected _initial: Time;
   /** @internal */
-  declare _final: Time;
+  declare protected _final: Time;
 
   constructor(options: Options = {}) {
     super();
@@ -183,3 +184,5 @@ export class Unit extends Pagy {
 }
 
 Calendar.Unit = Unit;
+rbDeclareIvar(Unit, "@initial", "_initial");
+rbDeclareIvar(Unit, "@final", "_final");

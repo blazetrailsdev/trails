@@ -1,3 +1,4 @@
+import { rbObjIvarGet } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
 
 import { Pagy } from "../../../../lib/index.js";
@@ -15,8 +16,8 @@ describe("Pagy::Calendar::Year Specs", () => {
   describe("variables", () => {
     it("computes variables for page 1 (default)", () => {
       const p = build();
-      expect(p._initial).toEqualRuby(local(2021));
-      expect(p._final).toEqualRuby(local(2024));
+      expect(rbObjIvarGet(p, "@initial")).toEqualRuby(local(2021));
+      expect(rbObjIvarGet(p, "@final")).toEqualRuby(local(2024));
       expect(p.from).toEqualRuby(local(2021));
       expect(p.to).toEqualRuby(local(2022));
       expect(p.last).toBe(3);

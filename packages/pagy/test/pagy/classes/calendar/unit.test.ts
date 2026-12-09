@@ -1,3 +1,4 @@
+import { rbObjIvarGet } from "@blazetrails/ruby-compat/object";
 import { Date as RubyDate, DateTime, Time as RubyTime } from "@blazetrails/date";
 import { raised } from "../../../helpers/raised.js";
 import { describe, expect, it } from "vitest";
@@ -85,7 +86,7 @@ describe("Pagy::Calendar::Unit Specs", () => {
   describe("#assign_empty_page_variables", () => {
     it("sets variables relative to final edge for :asc order", () => {
       const p = build({ page: 10 });
-      const final = p._final;
+      const final = rbObjIvarGet(p, "@final");
 
       expect(p.in).toBe(0);
       expect(p.from).toEqualRuby(final);
@@ -95,7 +96,7 @@ describe("Pagy::Calendar::Unit Specs", () => {
 
     it("sets variables relative to initial edge for :desc order", () => {
       const p = build({ page: 10, order: "desc" });
-      const initial = p._initial;
+      const initial = rbObjIvarGet(p, "@initial");
 
       expect(p.in).toBe(0);
       expect(p.from).toEqualRuby(initial);
