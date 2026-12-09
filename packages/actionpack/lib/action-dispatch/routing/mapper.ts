@@ -2316,7 +2316,6 @@ const VALID_ON_OPTIONS: ReadonlySet<string> = new Set(["new", "collection", "mem
 
 include(Mapper, Redirection);
 
-/** @noRailsEquivalent PERMANENT */
 function deleteWithDefault<T>(hash: Record<string, unknown>, key: string, defaultValue: T): T {
   if (!(key in hash)) return defaultValue;
   const value = hash[key] as T;

@@ -76,7 +76,6 @@ export class BuildCommand extends Base {
     if (check) await this.typecheck(cwd);
   }
 
-  /** @noRailsEquivalent PERMANENT */
   private async typecheck(cwd: string): Promise<number> {
     if (runtime() === "bun") {
       stderr.write(

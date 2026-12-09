@@ -1041,8 +1041,34 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     };
   };
   const windowsConsole = proc.platform === "win32" ? consoleMode() : null;
-  proc.stdout._handle?.setBlocking?.(true);
-  proc.stderr._handle?.setBlocking?.(true);
+  const blockingWrite = (
+    stream: NodeProcessLike["stdout"],
+    fd: number,
+  ): ((chunk: string) => boolean) => {
+    if (stream._handle?.setBlocking !== undefined) {
+      stream._handle.setBlocking(true);
+      return (chunk) => stream.write(chunk);
+    }
+    if (runtime() !== "bun") return (chunk) => stream.write(chunk);
+    const fs = proc.getBuiltinModule?.("node:fs") as
+      | { writeSync(fd: number, buffer: Uint8Array, offset: number): number }
+      | undefined;
+    if (fs === undefined) return (chunk) => stream.write(chunk);
+    return (chunk) => {
+      const bytes = new TextEncoder().encode(chunk);
+      for (let offset = 0; offset < bytes.length; ) {
+        try {
+          offset += fs.writeSync(fd, bytes, offset);
+        } catch (error) {
+          if ((error as { code?: string }).code !== "EAGAIN") throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1);
+        }
+      }
+      return true;
+    };
+  };
+  const stdoutWrite = blockingWrite(proc.stdout, 1);
+  const stderrWrite = blockingWrite(proc.stderr, 2);
   return {
     envSnapshot: () => ({ ...proc.env }),
     argvSnapshot: () => [...proc.argv],
@@ -1166,7 +1192,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       };
     },
     stdout: {
-      write: (chunk) => proc.stdout.write(chunk),
+      write: stdoutWrite,
       get isTTY() {
         return Boolean(proc.stdout.isTTY);
       },
@@ -1178,7 +1204,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       },
     },
     stderr: {
-      write: (chunk) => proc.stderr.write(chunk),
+      write: stderrWrite,
       get isTTY() {
         return Boolean(proc.stderr.isTTY);
       },

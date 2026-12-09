@@ -53,6 +53,23 @@ export interface ChildProcessAdapter {
   ): number;
   spawnSync(cmd: string, args: string[], options?: SpawnSyncOptions): SpawnSyncResult;
   /**
+   * Starts the child without waiting for it and answers its pid, as
+   * `rb_f_spawn` does (`vendor/ruby/v3.3.11/process.c:4808`), once the child is
+   * spawned; it rejects with the `Errno` the one exec attempt failed with
+   * (`rb_syserr_fail_str`), which Node reports only asynchronously; `exit` is called once it
+   * is waited for. `command` and `args` are as {@link system} takes
+   * them. `options.out` / `options.err` is a filename opened truncated
+   * (`process.c:1985`), once where both name it (`run_exec_open`), and `options.pgroup` `true` puts the child in a new
+   * process group of its own (`process.c:2069-2078`).
+   */
+  spawn?(
+    command: string,
+    env: Record<string, string | undefined>,
+    args: string[] | null,
+    options: { out?: string; err?: string; pgroup?: boolean },
+    exit: (status: WaitStatus) => void,
+  ): Promise<number>;
+  /**
    * Runs the child with the parent's stdio and resolves once it is waited for.
    * With no `args`, `command` is a command line for `/bin/sh -c` (`proc_exec_sh`,
    * `vendor/ruby/v3.3.11/process.c:1788`); with `args` it is the program, exec'd
@@ -304,6 +321,48 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       child.on("message", message);
       child.on("exit", (code, signal) => exit({ pid, status: code, signal }));
       return pid;
+    },
+    spawn(command, env, args, options, exit) {
+      const out = options.out != null ? File.open(options.out, "w") : null;
+      let err: File | null = null;
+      let child: NodeChild;
+      const [file, argv] = args == null ? ["/bin/sh", ["-c", command]] : [command, args];
+      const sysFail = (error: Error): Error => {
+        const code = (error as { code?: string }).code ?? "";
+        const errno = (Errno as unknown as Record<string, new (m: string) => Error>)[code];
+        return errno ? new errno(file) : error;
+      };
+      try {
+        err =
+          options.err == null
+            ? null
+            : options.err === options.out
+              ? out
+              : File.open(options.err, "w");
+        try {
+          child = cp.spawn(file, argv, {
+            env,
+            stdio: ["inherit", out?.fileno() ?? "inherit", err?.fileno() ?? "inherit"],
+            detached: options.pgroup === true,
+          });
+        } catch (error) {
+          throw sysFail(error as Error);
+        }
+      } finally {
+        out?.close();
+        if (err !== out) err?.close();
+      }
+      return new Promise<number>((resolve, reject) => {
+        child.on("error", (error) => {
+          if (child.pid !== undefined) return;
+          reject(sysFail(error));
+        });
+        child.on("spawn", () => {
+          const pid = child.pid!;
+          child.on("close", (status, signal) => exit({ pid, status, signal }));
+          resolve(pid);
+        });
+      });
     },
     spawnSync(cmd, args, options) {
       const outFile = options?.out != null ? File.open(options.out, "w") : null;

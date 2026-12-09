@@ -10,7 +10,6 @@ const PARSER_FEATURES = ["typescript/ast", "typescript/sync"] as const;
 let ts: typeof Ast;
 let api: Sync.API | undefined;
 
-/** @noRailsEquivalent PERMANENT */
 function renderedTitles(node: Ast.CallExpression, title: string): string[] | null {
   if (title === "") return null;
   const table = node.expression;
