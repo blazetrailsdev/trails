@@ -27,6 +27,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { Trails } from "@blazetrails/trailties";
 import type { Config as WardenConfig } from "@blazetrails/warden";
+import { Helpers } from "./controllers/helpers.js";
 import { Delegator } from "./delegator.js";
 import "./mapping.js";
 import type { Mapping } from "./mapping.js";
@@ -321,6 +322,7 @@ defineAccessorHalf(Devise, "mappings", { get: mappings });
 mattrReader.call(Devise, "omniauthConfigs", { default: {} });
 
 mattrReader.call(Devise, "helpers", { default: new Set() });
+Devise.helpers.add(Helpers);
 
 mattrAccessor.call(Devise, "wardenConfig");
 Devise.wardenConfig = null;

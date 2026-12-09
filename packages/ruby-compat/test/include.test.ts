@@ -2784,6 +2784,24 @@ describe("include() of a reopenable module", () => {
     expect(rbClassInstanceMethods(mod, false)).toEqual(["greet", "title"]);
   });
 
+  it("lists the instance methods of a class module, with those of a module it includes", () => {
+    const other = defineModule({ wave: () => "wave", greet: () => "other" });
+    class Mod {
+      static readonly [classModule] = true;
+      static build(): void {}
+      greet(): string {
+        return "hi";
+      }
+      get title(): string {
+        return "t";
+      }
+    }
+    include(Mod, other);
+    rbModDefineMethod(Mod, "later", () => "later");
+    expect(rbClassInstanceMethods(Mod, false)).toEqual(["greet", "title", "later"]);
+    expect(rbClassInstanceMethods(Mod)).toEqual(["greet", "title", "later", "wave"]);
+  });
+
   it("does not record a subclass that re-includes it", () => {
     const mod = reopened();
     class Parent {}

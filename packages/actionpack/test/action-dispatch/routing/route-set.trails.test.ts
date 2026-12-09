@@ -80,6 +80,88 @@ describe("ActionDispatch::Routing::Mapper::Mapping#app", () => {
     expect(hashAref(headers, X_CASCADE)).toBe("pass");
   });
 
+  const env = {
+    REQUEST_METHOD: "GET",
+    PATH_INFO: "/posts",
+    HTTP_HOST: "example.org",
+    "rack.url_scheme": "http",
+  };
+  const ok = () => [200, {}, ["ok"]];
+
+  it("awaits an async lambda constraint before dispatching", async () => {
+    for (const [answer, status] of [
+      [true, 200],
+      [false, 404],
+      [null, 404],
+    ] as const) {
+      const routes = new RouteSet();
+      routes.draw(function () {
+        const constraint: () => unknown = async () => answer;
+        this.constraints(constraint, () => {
+          this.get("/posts", { to: ok });
+        });
+      });
+      const [got, headers] = await routes.call({ ...env });
+      expect(got).toBe(status);
+      expect(hashAref(headers, X_CASCADE) ?? null).toBe(status === 404 ? "pass" : null);
+    }
+  });
+
+  it("awaits an async matches constraint and falls to its call arm", async () => {
+    for (const [matched, called, status] of [
+      [true, false, 200],
+      [false, true, 200],
+      [false, false, 404],
+    ] as const) {
+      const routes = new RouteSet();
+      const constraint = new (class {
+        arity = 0;
+        async matches() {
+          return matched;
+        }
+        async call() {
+          return called;
+        }
+      })();
+      routes.draw(function () {
+        this.constraints(constraint, () => {
+          this.get("/posts", { to: ok });
+        });
+      });
+      expect((await routes.call({ ...env }))[0]).toBe(status);
+    }
+  });
+
+  it("stops at the first async constraint that rejects the request", async () => {
+    const seen: string[] = [];
+    const app = new Constraints(
+      ok,
+      [async () => (seen.push("first"), false), () => (seen.push("second"), true)],
+      Constraints.CALL,
+    );
+    expect(await app.matches({ env } as never)).toBe(false);
+    expect(seen).toEqual(["first"]);
+  });
+
+  it("answers matches synchronously when every constraint is synchronous", () => {
+    expect(new Constraints(ok, [() => true, () => 0], Constraints.CALL).matches({} as never)).toBe(
+      true,
+    );
+  });
+
+  it("raises from recognizePath when a constraint is async", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      const constraint: () => unknown = async () => true;
+      this.constraints(constraint, () => {
+        this.get("/posts", { to: "posts#index" });
+      });
+    });
+    expect(() => routes.recognizePath("/posts")).toThrow(
+      'recognize_path cannot await the async constraint on "/posts"',
+    );
+  });
+
   it("wraps resource routes in Constraints(SERVE) under a constraints block", () => {
     const routes = new RouteSet();
     const constraint = () => true;

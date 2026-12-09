@@ -1316,7 +1316,7 @@ export class RouteSet {
     methodName: string | null = null,
     reserved: readonly string[] = RouteSet.RESERVED_OPTIONS,
   ): string {
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required, @typescript-eslint/no-unnecessary-type-assertion -- options may be a Hash, which merge converts through to_hash; TS 7 narrows through this cast, which typescript-eslint's TS 6 checker reads as unnecessary
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- options may be a Hash, which merge converts through to_hash; TS 7 narrows through this cast, which typescript-eslint's TS 6 checker reads as unnecessary
     options = merge(this.defaultUrlOptions, options) as Record<string, unknown>;
 
     let user: unknown = null;
@@ -1409,6 +1409,15 @@ export class RouteSet {
     { raiseOnMissing = true }: { raiseOnMissing?: boolean } = {},
   ): Record<string, unknown> | undefined {
     let pathParameters: Record<string, unknown> | undefined;
+    const matches = (app: Endpoint): boolean => {
+      const matched = app.matches(req);
+      if (matched instanceof Promise) {
+        throw new ArgumentError(
+          `recognize_path cannot await the async constraint on ${rbInspect(path)}`,
+        );
+      }
+      return matched;
+    };
     this.router.recognize(req, (route, params) => {
       Object.assign(params, extras);
       for (const [key, value] of Object.entries(params)) {
@@ -1418,7 +1427,7 @@ export class RouteSet {
       }
       req.pathParameters = params;
       const app = route.app as Endpoint;
-      if (app.matches(req) && app.dispatcher()) {
+      if (matches(app) && app.dispatcher()) {
         try {
           req.controllerClass();
         } catch (e) {
@@ -1432,7 +1441,7 @@ export class RouteSet {
 
         pathParameters = req.pathParameters;
         return true;
-      } else if (app.matches(req) && app.engine()) {
+      } else if (matches(app) && app.engine()) {
         const engineParameters = (app.rackApp() as { routes(): RouteSet })
           .routes()
           .recognizePathWithRequest(req, path, extras, { raiseOnMissing: false });

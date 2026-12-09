@@ -9112,6 +9112,25 @@ describe("a top-level rbModDefineMethod seat", () => {
     expect(seat.noRailsEquivalent).toBeUndefined();
   });
 
+  it("records an alias seat with the params and call set of the method it names", () => {
+    const info = extractFromFiles("/p", {
+      "routes.ts": `
+        rbModDefineMethod(Mapper, "deviseScope", function (this: Mapper, scope: string, blk: Block) {
+          this.constraints(scope, blk);
+        });
+        rbModDefineMethod(Mapper, "as", Mapper.prototype.deviseScope);
+        rbModDefineMethod(Mapper, "unseated", Other.prototype.deviseScope);
+        rbModDefineMethod(Mapper, "missing", Mapper.prototype.absent);
+      `,
+    });
+    const [original, alias, ...rest] = fileFunctionsOf(info, "routes.ts");
+    expect(rest).toEqual([]);
+    expect(alias.name).toBe("as");
+    expect(alias.line).toBe(original.line! + 3);
+    expect(alias.params).toEqual(original.params);
+    expect(alias.callSeq).toEqual(["constraints"]);
+  });
+
   it("carries the @noRailsEquivalent receipt written above the call", () => {
     const info = extractFromFiles("/p", {
       "object.ts": `
