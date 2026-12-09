@@ -82,17 +82,17 @@ export class Fetch {
   }
 
   private async sizeRestrictedBody(response: Response): Promise<string | null> {
-    let oversize = false;
     const body = new StringIO(new Uint8Array(0));
-    await response.readBody(null, (chunk) => {
-      if (oversize) return;
-      if (body.string().length + chunk.length > Fetch.MAX_BODY_SIZE) {
-        oversize = true;
-        return;
-      }
-      body.append(chunk);
-    });
-    if (oversize) return null;
+    const tooLarge = {};
+    try {
+      await response.readBody(null, (chunk) => {
+        if (body.string().length + chunk.length > Fetch.MAX_BODY_SIZE) throw tooLarge;
+        body.append(chunk);
+      });
+    } catch (e) {
+      if (e === tooLarge) return null;
+      throw e;
+    }
     return new TextDecoder().decode(body.string());
   }
 

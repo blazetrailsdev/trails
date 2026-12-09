@@ -31,9 +31,9 @@ export class Webhook extends ApplicationRecord {
       const response = await this.post(await this.payload(message));
       let text: string | null;
       let attachment: unknown;
-      if ((text = this.extractTextFrom(response))) {
+      if ((text = this.extractTextFrom(response)) != null) {
         await this.receiveTextReplyTo(await message.room, { text });
-      } else if ((attachment = await this.extractAttachmentFrom(response))) {
+      } else if ((attachment = await this.extractAttachmentFrom(response)) != null) {
         await this.receiveAttachmentReplyTo(await message.room, { attachment });
       }
       return response;

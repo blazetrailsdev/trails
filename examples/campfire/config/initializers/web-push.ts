@@ -1,6 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
-import { ArgumentError, prepend } from "@blazetrails/ruby-compat";
+import { ArgumentError, atExit, prepend } from "@blazetrails/ruby-compat";
 import { Request } from "@blazetrails/web-push";
 import { Subscription } from "../../app/models/push/subscription.ts";
 import { Pool } from "../../lib/web-push/pool.ts";
@@ -16,7 +16,11 @@ x.webPushPool = new Pool({
   },
 });
 
-process.once("beforeExit", () => void x.webPushPool.shutdown());
+atExit(() => {
+  x.webPushPool.shutdown().catch((e: unknown) => {
+    Trails.logger?.error(`Error shutting down WebPush::Pool: ${(e as Error).message}`);
+  });
+});
 
 type RequestHost = {
   _options: {

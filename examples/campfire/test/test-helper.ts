@@ -206,6 +206,8 @@ type Stub = {
   path: string;
   status: number;
   body: Uint8Array;
+  chunks: Uint8Array[] | null;
+  chunksRead: number;
   headers: Record<string, string>;
   served: StubbedRequest[];
 };
@@ -230,7 +232,12 @@ function stubbedResponse(stub: Stub): unknown {
   for (const [key, value] of Object.entries(stub.headers)) response.addField(key, value);
   Object.assign(response as object, {
     async readBody(_dest: unknown = null, block: ((chunk: Uint8Array) => unknown) | null = null) {
-      if (block) await block(stub.body);
+      if (block) {
+        for (const chunk of stub.chunks ?? [stub.body]) {
+          stub.chunksRead += 1;
+          await block(chunk);
+        }
+      }
       return stub.body;
     },
   });
@@ -249,13 +256,15 @@ export function stubRequest(
   {
     status = 200,
     body = "",
+    chunks = null,
     headers = {},
   }: {
     status?: number;
     body?: string | Uint8Array;
+    chunks?: string[] | null;
     headers?: Record<string, string>;
   } = {},
-): StubbedRequest[] {
+): StubbedRequest[] & { chunksRead(): number } {
   const target = URI.parse(url) as { host: string; path: string };
   const stub: Stub = {
     method: method.toUpperCase(),
@@ -263,6 +272,8 @@ export function stubRequest(
     path: target.path === "" ? "/" : target.path,
     status,
     body: typeof body === "string" ? new TextEncoder().encode(body) : body,
+    chunks: chunks === null ? null : chunks.map((chunk) => new TextEncoder().encode(chunk)),
+    chunksRead: 0,
     headers,
     served: [],
   };
@@ -298,7 +309,7 @@ export function stubRequest(
       return response as never;
     } as never);
   }
-  return stub.served;
+  return Object.assign(stub.served, { chunksRead: () => stub.chunksRead });
 }
 
 const { Trails: TrailsApp } = await import("@blazetrails/trailties");
