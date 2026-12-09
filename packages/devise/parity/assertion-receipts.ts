@@ -5,8 +5,8 @@ const reason = (line: string): string =>
 
 export const devise: Record<string, AssertionReceipt[]> = {
   "devise:failure_app_test.rb › FailureTest › set up a default message": [
-    { kind: "assert_match", value: null, as: null, reason: reason("233") },
-    { kind: "assert_match", value: null, as: null, reason: reason("234") },
-    { kind: "assert_match", value: null, as: null, reason: reason("235") },
+    { kind: "assert_match", value: null, as: null, reason: reason("241") },
+    { kind: "assert_match", value: null, as: null, reason: reason("242") },
+    { kind: "assert_match", value: null, as: null, reason: reason("243") },
   ],
 };
