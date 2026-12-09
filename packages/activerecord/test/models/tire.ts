@@ -9,7 +9,7 @@ export class Tire extends Base {
   declare car_id: number;
 
   static {
-    this.belongsTo("car", { counterCache: "custom_tires_count" });
+    this.belongsTo("car", { counterCache: { active: true, column: "custom_tires_count" } });
   }
 
   static customFind(id: number) {
