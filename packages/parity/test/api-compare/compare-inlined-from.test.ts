@@ -391,6 +391,14 @@ describe("inlinedFromTags on a constructor", () => {
     ).toBe(true);
   });
 
+  it("reads a namespace seat off TopLevel through its optional chain", () => {
+    expect(
+      inlinedFromTags(
+        ctorOf("if (isModuleIncluded(new.target, TopLevel.ActiveModel?.Attributes as never)) {}"),
+      )?.[0].guarded,
+    ).toBe(true);
+  });
+
   it("leaves an unguarded segment, or one guarded on another module, unmarked", () => {
     expect(inlinedFromTags(ctorOf(""))?.[0].guarded).toBeUndefined();
     expect(

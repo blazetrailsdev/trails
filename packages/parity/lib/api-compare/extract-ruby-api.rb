@@ -4536,13 +4536,6 @@ class ApiExtractor
     end
   end
 
-  # The class a `raise` names, as its LAST constant segment
-  # (`ActiveRecord::RecordNotSaved` -> `RecordNotSaved`), matching how
-  # `new:Const` is already spelled. `raise Foo, "m"` and `raise Foo.new("m")`
-  # are the same raise written two ways — the pairing `drop_raised_new` already
-  # takes for the call set — so BOTH answer `Foo`. A bare `raise`, a
-  # `raise "msg"` (RuntimeError) and a `raise e` re-raise name no class and
-  # answer nil, leaving the classless `throw` token.
   def fail_with_symbol?(args)
     args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
     return false unless args.is_a?(Array) && args[0] == :args_add_block
@@ -4550,6 +4543,13 @@ class ApiExtractor
     first.is_a?(Array) && %i[symbol_literal dyna_symbol].include?(first[0])
   end
 
+  # The class a `raise` names, as its LAST constant segment
+  # (`ActiveRecord::RecordNotSaved` -> `RecordNotSaved`), matching how
+  # `new:Const` is already spelled. `raise Foo, "m"` and `raise Foo.new("m")`
+  # are the same raise written two ways — the pairing `drop_raised_new` already
+  # takes for the call set — so BOTH answer `Foo`. A bare `raise`, a
+  # `raise "msg"` (RuntimeError) and a `raise e` re-raise name no class and
+  # answer nil, leaving the classless `throw` token.
   def skeleton_raise_class(args)
     args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
     return nil unless args.is_a?(Array) && args[0] == :args_add_block

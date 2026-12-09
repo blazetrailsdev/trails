@@ -3462,7 +3462,11 @@ function includedGuardsOf(ctor: ts.ConstructorDeclaration): IncludedGuard[] {
     while (ts.isAsExpression(unwrapped) || ts.isNonNullExpression(unwrapped)) {
       unwrapped = unwrapped.expression;
     }
-    const path = unwrapped.getText(sf).split(".");
+    const path = unwrapped
+      .getText(sf)
+      .replace(/^TopLevel\??\./, "")
+      .replace(/\?/g, "")
+      .split(".");
     guards.push({ path, ...importedPackage(sf, path[0]) });
   }
   return guards;

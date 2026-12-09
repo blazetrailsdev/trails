@@ -1314,36 +1314,20 @@ export class Base extends Model {
     }
     super(null);
 
-    const { Devise } = TopLevel;
-    if (
-      !allocating &&
-      Devise !== undefined &&
-      isModuleIncluded(new.target, Devise.Models.Confirmable as never)
-    ) {
-      const confirmable = this as this & {
-        _bypassConfirmationPostpone: boolean;
-        _skipReconfirmationInCallback: boolean;
-        _reconfirmationRequired: boolean;
-        _skipConfirmationNotification: boolean;
-        _rawConfirmationToken: string | null;
-      };
-      confirmable._bypassConfirmationPostpone = false;
-      confirmable._skipReconfirmationInCallback = false;
-      confirmable._reconfirmationRequired = false;
-      confirmable._skipConfirmationNotification = false;
-      confirmable._rawConfirmationToken = null;
+    const ivars = this as unknown as Record<string, unknown>;
+    if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable as never)) {
+      ivars._bypassConfirmationPostpone = false;
+      ivars._skipReconfirmationInCallback = false;
+      ivars._reconfirmationRequired = false;
+      ivars._skipConfirmationNotification = false;
+      ivars._rawConfirmationToken = null;
     }
     if (
       !allocating &&
-      Devise !== undefined &&
-      isModuleIncluded(new.target, Devise.Models.DatabaseAuthenticatable as never)
+      isModuleIncluded(new.target, TopLevel.Devise?.Models.DatabaseAuthenticatable as never)
     ) {
-      const databaseAuthenticatable = this as this & {
-        _skipEmailChangedNotification: boolean;
-        _skipPasswordChangeNotification: boolean;
-      };
-      databaseAuthenticatable._skipEmailChangedNotification = false;
-      databaseAuthenticatable._skipPasswordChangeNotification = false;
+      ivars._skipEmailChangedNotification = false;
+      ivars._skipPasswordChangeNotification = false;
     }
 
     if (!allocating) {
