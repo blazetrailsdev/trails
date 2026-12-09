@@ -738,10 +738,10 @@ preview.addEventListener("load", () => {
   const path = previewLocation();
   $("left-app").hidden = path !== null;
   if (path) {
-    urlInput.value = path;
+    if (!urlEdited) urlInput.value = path;
     keepInApp(preview.contentDocument!);
     if (path.startsWith("/trails/info/routes")) linkSources(preview.contentDocument!);
-  } else urlInput.value = "";
+  } else if (!urlEdited) urlInput.value = "";
   saveHash();
   if (!$("database").hidden) showDatabase();
 });
@@ -797,8 +797,13 @@ function linkSources(doc: Document): void {
     cell.replaceChildren(link);
   }
 }
+// A preview load that lands while an address is being typed must not replace it.
+let urlEdited = false;
+urlInput.addEventListener("input", () => (urlEdited = true));
+urlInput.addEventListener("blur", () => (urlEdited = false));
 $<HTMLFormElement>("address").addEventListener("submit", (e) => {
   e.preventDefault();
+  urlEdited = false;
   navigate(urlInput.value);
 });
 $("reload").onclick = () => preview.contentWindow?.location.reload();

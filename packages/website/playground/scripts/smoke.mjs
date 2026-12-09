@@ -621,10 +621,21 @@ try {
     });
   console.log("the scaffold controller type-checks, its route helpers typed from config/routes.ts");
   await page.locator("#url").fill("/notes/new");
+  await page.evaluate(
+    () =>
+      new Promise((loaded) => {
+        const preview = document.querySelector("#preview");
+        preview.addEventListener("load", loaded, { once: true });
+        preview.contentWindow.location.reload();
+      }),
+  );
+  if ((await page.locator("#url").inputValue()) !== "/notes/new")
+    throw new Error("a preview load replaced the address being typed");
   await page.locator("#url").press("Enter");
   await see("h1", "New note");
   await frame.locator('input[type="number"][name="note[stars]"]').waitFor();
   await frame.locator('input[type="checkbox"][name="note[pinned]"]').waitFor();
+  console.log("a preview load leaves an address being typed alone");
   console.log("the scaffold form renders number and checkbox fields on its first render");
   await frame.locator("body").evaluate((body) => {
     const home = body.ownerDocument.createElement("a");
