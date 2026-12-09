@@ -157,6 +157,7 @@ export default defineConfig(
   {
     ignores: [
       "vendor/**",
+      "**/.svelte-kit/**",
       "examples/homepage/hero/**",
       "**/dist/**",
       "**/*.tt.js",
