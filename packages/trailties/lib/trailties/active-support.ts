@@ -235,5 +235,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActiveSupport::Railtie" });
+ActiveSupport.Railtie = Trailtie;

@@ -1,3 +1,4 @@
+import "../constants.trailties-action-controller.generated.js";
 import "./action-dispatch.js";
 import "./action-view.js";
 import {
@@ -234,5 +235,3 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActionController::Railtie" });

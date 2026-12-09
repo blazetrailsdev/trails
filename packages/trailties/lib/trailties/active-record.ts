@@ -1,3 +1,4 @@
+import "../constants.trailties-active-record.generated.js";
 import "./active-model.js";
 import "./action-controller.js";
 import {
@@ -536,6 +537,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActiveRecord::Railtie" });
 ActiveRecord.ActiveRecord.Railtie = Trailtie;

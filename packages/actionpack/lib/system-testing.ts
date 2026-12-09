@@ -9,6 +9,6 @@ export {
   type BrowserName,
   type DriverOptions,
 } from "./action-dispatch/system-testing/driver.js";
-export { Server } from "./action-dispatch/system-testing/server.js";
+export { Server, vite } from "./action-dispatch/system-testing/server.js";
 
 import "./constants.excluded.generated.js";

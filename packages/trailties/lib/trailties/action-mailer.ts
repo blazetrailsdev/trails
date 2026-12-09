@@ -1,3 +1,4 @@
+import "../constants.trailties-action-mailer.generated.js";
 import { Trails } from "../trails.js";
 import "./active-job.js";
 import { constantize, include, onLoad, OrderedOptions, TopLevel } from "@blazetrails/activesupport";
@@ -161,6 +162,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActionMailer::Railtie" });
 ActionMailer.Railtie = Trailtie;

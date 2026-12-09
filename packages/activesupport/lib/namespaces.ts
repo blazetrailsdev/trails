@@ -49,6 +49,7 @@ export const ActiveSupport = {
   Messages: { name: "ActiveSupport::Messages" },
   Testing: { name: "ActiveSupport::Testing" },
 } as AutoloadModule & {
+  Railtie?: unknown;
   Cache: { name: string } & Partial<typeof import("./cache.js")> & {
       _formatVersion: number;
       formatVersion: number;

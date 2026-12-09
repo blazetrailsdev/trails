@@ -147,5 +147,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActionDispatch::Railtie" });
+ActionDispatch.Railtie = Trailtie;

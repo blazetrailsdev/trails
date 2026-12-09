@@ -1,3 +1,4 @@
+import "../constants.trailties-action-view.generated.js";
 import { onLoad, TopLevel, type CacheStore, type Reloader } from "@blazetrails/activesupport";
 import { UrlFor } from "@blazetrails/actionpack";
 import {
@@ -215,5 +216,3 @@ export class Trailtie extends Engine {
     );
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActionView::Railtie" });

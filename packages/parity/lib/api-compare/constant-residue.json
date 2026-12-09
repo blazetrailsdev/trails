@@ -1638,15 +1638,12 @@
     }
   },
   "trailties": {
-    "rows": 173,
+    "rows": 184,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
       "commands/openapi.ts::OpenapiCommand",
-      "info.ts::PropertyList",
-      "trailties/action-dispatch.ts::Trailtie",
-      "trailties/active-support.ts::Trailtie",
-      "trailties/i18n.ts::Trailtie"
+      "info.ts::PropertyList"
     ],
     "unwalked": [],
     "residue": {
@@ -1817,10 +1814,21 @@
       "source-annotation-extractor.ts::ParserExtractor": "Trails::SourceAnnotationExtractor::ParserExtractor",
       "source-annotation-extractor.ts::PatternExtractor": "Trails::SourceAnnotationExtractor::PatternExtractor",
       "source-annotation-extractor.ts::SourceAnnotationExtractor": "Trails::SourceAnnotationExtractor",
+      "test-unit/trailtie.ts::TestUnitRailtie": "Trails::TestUnitRailtie",
       "trailtie.ts::Trailtie": "Trails::Trailtie",
       "trailtie/configurable.ts::ClassMethods": "Trails::Trailtie::Configurable::ClassMethods",
       "trailtie/configurable.ts::Configurable": "Trails::Trailtie::Configurable",
       "trailtie/configuration.ts::Configuration": "Trails::Trailtie::Configuration",
+      "trailties/action-controller.ts::Trailtie": "ActionController::Railtie",
+      "trailties/action-dispatch.ts::Trailtie": "ActionDispatch::Railtie",
+      "trailties/action-mailer.ts::Trailtie": "ActionMailer::Railtie",
+      "trailties/action-view.ts::Trailtie": "ActionView::Railtie",
+      "trailties/active-job.ts::Trailtie": "ActiveJob::Railtie",
+      "trailties/active-model.ts::Trailtie": "ActiveModel::Railtie",
+      "trailties/active-record.ts::Trailtie": "ActiveRecord::Railtie",
+      "trailties/active-support.ts::Trailtie": "ActiveSupport::Railtie",
+      "trailties/global-id.ts::Trailtie": "GlobalID::Railtie",
+      "trailties/i18n.ts::Trailtie": "I18n::Railtie",
       "welcome-controller.ts::WelcomeController": "Trails::WelcomeController",
       "zeitwerk-checker.ts::ZeitwerkChecker": "Trails::ZeitwerkChecker"
     }
