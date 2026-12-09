@@ -55,11 +55,8 @@ describe("EventedFileUpdateCheckerTest", () => {
       await tick();
     }
 
-    expect(
-      checkerRef.deref(),
-      "EventedFileUpdateChecker was not garbage collected",
-    ).toBeUndefined();
-    expect(listener.isStopped()).toBe(true);
+    expect(checkerRef.deref(), "EventedFileUpdateChecker was not garbage collected").toBeFalsy();
+    expect([listener].filter((l) => !l.isStopped())).toBeEmpty();
   });
 
   it("should detect changes through symlink", async () => {

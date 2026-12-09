@@ -1,12 +1,14 @@
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-import * as m0 from "./unicode-normalization.js";
-import * as m1 from "./uri.js";
+import * as m0 from "./namespaces.js";
+import * as m1 from "./unicode-normalization.js";
+import * as m2 from "./uri.js";
 
 defineConstants([
-  [() => m0, "UnicodeNormalization", "Addressable::UnicodeNormalization"],
-  [() => m1, "URI", "Addressable::URI"],
-  [() => m1, "URI.CharacterClasses", "Addressable::URI::CharacterClasses"],
-  [() => m1, "URI.CharacterClassesRegexps", "Addressable::URI::CharacterClassesRegexps"],
-  [() => m1, "URI.InvalidURIError", "Addressable::URI::InvalidURIError"],
-  [() => m1, "URI.NormalizeCharacterClasses", "Addressable::URI::NormalizeCharacterClasses"],
+  [() => m1, "UnicodeNormalization", "Addressable::UnicodeNormalization"],
+  [() => m2, "URI", "Addressable::URI"],
+  [() => m2, "URI.CharacterClasses", "Addressable::URI::CharacterClasses"],
+  [() => m2, "URI.CharacterClassesRegexps", "Addressable::URI::CharacterClassesRegexps"],
+  [() => m2, "URI.InvalidURIError", "Addressable::URI::InvalidURIError"],
+  [() => m2, "URI.NormalizeCharacterClasses", "Addressable::URI::NormalizeCharacterClasses"],
+  [() => m0, "Addressable", "Namespaces::Addressable"],
 ]);

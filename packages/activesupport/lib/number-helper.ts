@@ -138,4 +138,7 @@ export namespace NumberHelper {
 extend(NumberHelper, Autoload);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => NumberHelper, null, "ActiveSupport::NumberHelper"]]);
+defineConstants([
+  [() => Autoload, "Autoload", "ActiveSupport::Autoload"],
+  [() => NumberHelper, null, "ActiveSupport::NumberHelper"],
+]);

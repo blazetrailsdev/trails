@@ -108,3 +108,6 @@ Object.assign(ActiveSupport, {
 });
 
 export { ActiveSupport };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Autoload, "Autoload", "ActiveSupport::Autoload"]]);

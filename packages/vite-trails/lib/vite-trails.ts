@@ -21,3 +21,6 @@ declare module "@blazetrails/ruby-compat/object" {
     ViteTrails?: typeof ViteTrails;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ViteTrails, null, "ViteRails"]]);

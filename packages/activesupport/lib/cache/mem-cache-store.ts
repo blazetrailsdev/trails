@@ -200,10 +200,7 @@ export class MemCacheStore extends Store implements CacheStore {
     return this.deserializeEntry(await this.readSerializedEntry(key, options), options);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs get — PERMANENT
-   */
+  /** @internal */
   protected async readSerializedEntry(key: string, _options?: StoreOptions): Promise<unknown> {
     return await this.rescueErrorWith(null, () =>
       this._data.with(async (c) => {

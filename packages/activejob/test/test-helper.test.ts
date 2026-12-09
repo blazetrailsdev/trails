@@ -2228,7 +2228,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
     );
 
     await assertRaise([Assertion], {}, () =>
-      t.assertPerformedWith({ job: HelloJob, at: noon(Date.today()) }, () =>
+      t.assertPerformedWith({ job: HelloJob, at: new Date(Date.today()).noon() }, () =>
         HelloJob.set({ waitUntil: Date.tomorrow().noon() }).performLater(),
       ),
     );
@@ -2260,7 +2260,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
     await t.performEnqueuedJobs();
 
     await assertRaise([Assertion], {}, () =>
-      t.assertPerformedWith({ job: HelloJob, at: noon(Date.today()) }),
+      t.assertPerformedWith({ job: HelloJob, at: new Date(Date.today()).noon() }),
     );
   });
 
