@@ -104,7 +104,7 @@ importers:
         version: 17.7.0
       playwright-core:
         specifier: ^1.60.0
-        version: 1.65.2
+        version: 1.60.0
       prettier:
         specifier: 3.8.1
         version: 3.8.1
@@ -616,7 +616,7 @@ importers:
         version: 45.6.1(supports-color@10.2.2)
       playwright:
         specifier: ^1.60.0
-        version: 1.65.2
+        version: 1.60.0
       vite:
         specifier: ^7.0.0
         version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
@@ -980,7 +980,7 @@ importers:
         version: link:../useragent
       playwright:
         specifier: '>=1.40.0'
-        version: 1.65.2
+        version: 1.60.0
       vitest:
         specifier: '>=3.0.0'
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
@@ -1057,7 +1057,7 @@ importers:
         version: 26.6.11
       playwright:
         specifier: ^1.60.0
-        version: 1.65.2
+        version: 1.60.0
       trix:
         specifier: 2.1.20
         version: 2.1.20
@@ -1861,7 +1861,7 @@ importers:
         version: 8.0.200
       playwright:
         specifier: ^1.60.0
-        version: 1.65.2
+        version: 1.60.0
       prettier:
         specifier: 3.8.1
         version: 3.8.1
@@ -2803,7 +2803,7 @@ importers:
         version: 26.6.11
       playwright:
         specifier: ^1.60.0
-        version: 1.65.2
+        version: 1.60.0
       vite:
         specifier: ^7.3.1
         version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
@@ -8568,19 +8568,9 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
-    engines: {node: '>=20'}
-    hasBin: true
-
   playwright@1.60.0:
     resolution: {integrity: sha512-hheHdokM8cdqCb0lcE3s+zT4t4W+vvjpGxsZlDnikarzx8tSzMebh3UiFtgqwFwnTnjYQcsyMF8ei2mCO/tpeA==}
     engines: {node: '>=18'}
-    hasBin: true
-
-  playwright@1.65.2:
-    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
-    engines: {node: '>=20'}
     hasBin: true
 
   plist@3.1.1:
@@ -15590,17 +15580,11 @@ snapshots:
 
   playwright-core@1.60.0: {}
 
-  playwright-core@1.65.2: {}
-
   playwright@1.60.0:
     dependencies:
       playwright-core: 1.60.0
     optionalDependencies:
       fsevents: 2.3.2
-
-  playwright@1.65.2:
-    dependencies:
-      playwright-core: 1.65.2
 
   plist@3.1.1:
     dependencies:
