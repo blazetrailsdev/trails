@@ -1114,8 +1114,7 @@ jobs:
           vendor/fetch.test.ts
       - name: API reference lists every published package
         if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
-        run: |
-          pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
+        run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
       - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
         run: >
           pnpm vitest run
