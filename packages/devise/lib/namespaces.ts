@@ -19,6 +19,7 @@ export interface DeviseNamespace extends AutoloadModule {
   Engine?: typeof import("./trails.js").Engine;
   OmniAuth?: { Config: new (provider: unknown, args: unknown[]) => { strategyName: string } };
   Mapping?: typeof import("./mapping.js").Mapping;
+  SessionsController?: typeof import("./app/controllers/devise/sessions-controller.js").SessionsController;
   Models?: typeof import("./models.js").Models &
     Extended<typeof Autoload> & {
       Authenticatable?: typeof import("./models/authenticatable.js").Authenticatable;

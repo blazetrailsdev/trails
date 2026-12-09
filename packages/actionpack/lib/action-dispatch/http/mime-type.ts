@@ -473,6 +473,9 @@ MimeType.InvalidMimeType.prototype.name = "Mime::Type::InvalidMimeType";
 registerDefaultMimeTypes(MimeType);
 
 export const Mime = {
+  SET: MimeType.SET,
+  EXTENSION_LOOKUP,
+
   get(type: MimeType | string | null): MimeType | undefined {
     if (type instanceof MimeType) return type;
     return MimeType.lookupByExtension(type);

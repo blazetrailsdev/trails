@@ -12,6 +12,8 @@ await import("./trails-app/config/environment.js");
 Trails.logger = new Logger(null);
 setTrailsRoot(TopLevel.Trails!.root()!.toString());
 await import("./orm/active-record.js");
+await import("./trails-app/app/controllers/application-with-fake-engine.js");
+await import("../lib/app/controllers/devise/sessions-controller.js");
 Trails.application!.reloadRoutesUnlessLoaded();
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
@@ -26,6 +28,7 @@ await Base.establishConnection();
 await Base.connectionPool().migrationContext.migrate();
 
 I18n.loadPath().push(...(await Dir.globAsync(`${import.meta.dirname}/support/locale/*.yml`)));
+await I18n.preloadTranslationFiles();
 
 afterAll(async () => {
   await Base.establishConnection(configurations.configsFor({ envName: "arunit", name: "primary" }));
