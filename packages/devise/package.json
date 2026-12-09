@@ -36,8 +36,10 @@
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/bcrypt": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
@@ -45,6 +47,7 @@
     "@blazetrails/warden": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {

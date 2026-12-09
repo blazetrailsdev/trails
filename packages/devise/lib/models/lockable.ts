@@ -1,0 +1,277 @@
+import type { Base } from "@blazetrails/activerecord";
+import { Concern, delegate, extend, type Duration } from "@blazetrails/activesupport";
+import { Time } from "@blazetrails/date";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Devise } from "../namespaces.js";
+import "../modules.js";
+
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
+type LockableRecord = Base &
+  Omit<Lockable, Overridden> & {
+    locked_at: Time | null;
+    failed_attempts: number | null;
+    unlock_token: string | null;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+  };
+
+interface LockableClass {
+  maximumAttempts: number;
+  lockStrategy: string;
+  unlockStrategy: string;
+  unlockIn: Duration;
+  unlockKeys: string[];
+  lastAttemptWarning: boolean;
+  isUnlockStrategyEnabled(strategy: string): boolean;
+  isLockStrategyEnabled(strategy: string): boolean;
+  incrementCounter(counterName: string, id: unknown): Promise<unknown>;
+  findOrInitializeWithErrors(
+    requiredAttributes: string[],
+    attributes: unknown,
+    error?: string,
+  ): Promise<LockableRecord>;
+  findOrInitializeWithErrorBy(
+    attribute: string,
+    value: unknown,
+    error?: string,
+  ): Promise<LockableRecord>;
+}
+
+interface TokenGenerator {
+  digest(klass: unknown, column: string, value: unknown): string | false;
+  generate(klass: unknown, column: string): Promise<[string, string]>;
+}
+
+export const BOTH_STRATEGIES = ["time", "email"];
+
+export const ClassMethods = {
+  async sendUnlockInstructions(
+    this: LockableClass,
+    attributes: unknown = {},
+  ): Promise<LockableRecord> {
+    const lockable = await this.findOrInitializeWithErrors(
+      this.unlockKeys,
+      attributes,
+      ":not_found",
+    );
+    if (lockable.isPersisted()) await lockable.resendUnlockInstructions();
+    return lockable;
+  },
+
+  async unlockAccessByToken(
+    this: LockableClass,
+    unlockToken: string | false,
+  ): Promise<LockableRecord> {
+    const originalToken = unlockToken as string;
+    unlockToken = (Devise.tokenGenerator as TokenGenerator).digest(
+      this,
+      "unlock_token",
+      unlockToken,
+    );
+
+    const lockable = await this.findOrInitializeWithErrorBy("unlock_token", unlockToken);
+    if (lockable.isPersisted()) await lockable.unlockAccessBang();
+    lockable.unlock_token = originalToken;
+    return lockable;
+  },
+
+  isUnlockStrategyEnabled(this: LockableClass, strategy: string): boolean {
+    return (
+      this.unlockStrategy === strategy ||
+      (this.unlockStrategy === "both" && BOTH_STRATEGIES.includes(strategy))
+    );
+  },
+
+  isLockStrategyEnabled(this: LockableClass, strategy: string): boolean {
+    return this.lockStrategy === strategy;
+  },
+};
+Object.defineProperty(ClassMethods, "BOTH_STRATEGIES", { value: BOTH_STRATEGIES });
+Devise.Models!.config(
+  ClassMethods,
+  "maximumAttempts",
+  "lockStrategy",
+  "unlockStrategy",
+  "unlockIn",
+  "unlockKeys",
+  "lastAttemptWarning",
+);
+
+export class Lockable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+  declare static ClassMethods: typeof ClassMethods;
+
+  declare isLockStrategyEnabled: (strategy: string) => boolean;
+  declare isUnlockStrategyEnabled: (strategy: string) => boolean;
+
+  static requiredFields(klass: LockableClass): string[] {
+    const attributes: string[] = [];
+    if (klass.isLockStrategyEnabled("failedAttempts")) attributes.push("failed_attempts");
+    if (klass.isUnlockStrategyEnabled("time")) attributes.push("locked_at");
+    if (klass.isUnlockStrategyEnabled("email")) attributes.push("unlock_token");
+    return attributes;
+  }
+
+  async lockAccessBang(
+    this: LockableRecord,
+    opts: { sendInstructions?: boolean } = {},
+  ): Promise<unknown> {
+    this.locked_at = Time.now().utc();
+
+    if (
+      this.isUnlockStrategyEnabled("email") &&
+      (Object.hasOwn(opts, "sendInstructions") ? opts.sendInstructions : true)
+    ) {
+      return await this.sendUnlockInstructions();
+    } else {
+      return await this.save({ validate: false });
+    }
+  }
+
+  async unlockAccessBang(this: LockableRecord): Promise<unknown> {
+    this.locked_at = null;
+    if (rbObjRespondTo(this, "failed_attempts=")) this.failed_attempts = 0;
+    if (rbObjRespondTo(this, "unlock_token=")) this.unlock_token = null;
+    return await this.save({ validate: false });
+  }
+
+  async resetFailedAttemptsBang(this: LockableRecord): Promise<unknown> {
+    if (rbObjRespondTo(this, "failed_attempts") && Math.trunc(this.failed_attempts ?? 0) !== 0) {
+      this.failed_attempts = 0;
+      return await this.save({ validate: false });
+    }
+    return null;
+  }
+
+  isAccessLocked(this: LockableRecord): boolean {
+    return this.locked_at != null && !this.isLockExpired();
+  }
+
+  /** @missingRailsName class — PERMANENT */
+  async sendUnlockInstructions(this: LockableRecord): Promise<string> {
+    const [raw, enc] = await (Devise.tokenGenerator as TokenGenerator).generate(
+      this.constructor,
+      "unlock_token",
+    );
+    this.unlock_token = enc;
+    await this.save({ validate: false });
+    await this.sendDeviseNotification("unlockInstructions", raw, {});
+    return raw;
+  }
+
+  resendUnlockInstructions(this: LockableRecord): Promise<unknown> {
+    return this.ifAccessLocked(() => this.sendUnlockInstructions());
+  }
+
+  isActiveForAuthentication(this: LockableRecord): unknown {
+    const active = rbCallSuper(this, Lockable.prototype.isActiveForAuthentication);
+    return active != null && active !== false && !this.isAccessLocked();
+  }
+
+  inactiveMessage(this: LockableRecord): string {
+    return this.isAccessLocked()
+      ? ":locked"
+      : (rbCallSuper(this, Lockable.prototype.inactiveMessage) as string);
+  }
+
+  async isValidForAuthentication(this: LockableRecord, block?: () => unknown): Promise<unknown> {
+    if (!(this.isPersisted() && this.isLockStrategyEnabled("failedAttempts"))) {
+      return await rbCallSuper(this, Lockable.prototype.isValidForAuthentication, block);
+    }
+
+    if (this.isLockExpired()) await this.unlockAccessBang();
+
+    const valid = await rbCallSuper(this, Lockable.prototype.isValidForAuthentication, block);
+    if (valid != null && valid !== false && !this.isAccessLocked()) {
+      return true;
+    } else {
+      await this.incrementFailedAttempts();
+      if (this.isAttemptsExceeded()) {
+        if (!this.isAccessLocked()) await this.lockAccessBang();
+      } else {
+        await this.save({ validate: false });
+      }
+      return false;
+    }
+  }
+
+  async incrementFailedAttempts(this: LockableRecord): Promise<unknown> {
+    await (this.constructor as unknown as LockableClass).incrementCounter(
+      "failed_attempts",
+      this.id,
+    );
+    return await this.reload();
+  }
+
+  unauthenticatedMessage(this: LockableRecord): string {
+    if (Devise.paranoid) {
+      return rbCallSuper(this, Lockable.prototype.unauthenticatedMessage) as string;
+    } else if (
+      this.isAccessLocked() ||
+      (this.isLockStrategyEnabled("failedAttempts") && this.isAttemptsExceeded())
+    ) {
+      return ":locked";
+    } else if (
+      this.isLockStrategyEnabled("failedAttempts") &&
+      this.isLastAttempt() &&
+      (this.constructor as unknown as LockableClass).lastAttemptWarning
+    ) {
+      return ":last_attempt";
+    } else {
+      return rbCallSuper(this, Lockable.prototype.unauthenticatedMessage) as string;
+    }
+  }
+
+  /** @internal */
+  isAttemptsExceeded(this: LockableRecord): boolean {
+    return this.failed_attempts! >= (this.constructor as unknown as LockableClass).maximumAttempts;
+  }
+
+  /** @internal */
+  isLastAttempt(this: LockableRecord): boolean {
+    return (
+      this.failed_attempts === (this.constructor as unknown as LockableClass).maximumAttempts - 1
+    );
+  }
+
+  /** @internal */
+  isLockExpired(this: LockableRecord): boolean {
+    if (this.isUnlockStrategyEnabled("time")) {
+      return (
+        this.locked_at != null &&
+        cmp(this.locked_at, (this.constructor as unknown as LockableClass).unlockIn.ago())! < 0
+      );
+    } else {
+      return false;
+    }
+  }
+
+  /** @internal */
+  async ifAccessLocked(this: LockableRecord, block: () => unknown): Promise<unknown> {
+    if (this.isAccessLocked()) {
+      return await block();
+    } else {
+      this.errors.add(Devise.unlockKeys[0], ":not_locked");
+      return false;
+    }
+  }
+}
+
+extend(Lockable, Concern);
+Object.defineProperty(Lockable, "ClassMethods", { value: ClassMethods });
+delegate.call(Lockable.prototype, "isLockStrategyEnabled", "isUnlockStrategyEnabled", {
+  to: "class",
+});
+
+Devise.Models!.Lockable = Lockable;

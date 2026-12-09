@@ -910,11 +910,21 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 13,
+    "rows": 34,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
+      "models/authenticatable.ts::ClassMethods": "Devise::Models::Authenticatable::ClassMethods",
+      "models/confirmable.ts::ClassMethods": "Devise::Models::Confirmable::ClassMethods",
+      "models/database-authenticatable.ts::ClassMethods": "Devise::Models::DatabaseAuthenticatable::ClassMethods",
+      "models/lockable.ts::ClassMethods": "Devise::Models::Lockable::ClassMethods",
+      "models/omniauthable.ts::ClassMethods": "Devise::Models::Omniauthable::ClassMethods",
+      "models/recoverable.ts::ClassMethods": "Devise::Models::Recoverable::ClassMethods",
+      "models/registerable.ts::ClassMethods": "Devise::Models::Registerable::ClassMethods",
+      "models/rememberable.ts::ClassMethods": "Devise::Models::Rememberable::ClassMethods",
+      "models/timeoutable.ts::ClassMethods": "Devise::Models::Timeoutable::ClassMethods",
+      "models/validatable.ts::ClassMethods": "Devise::Models::Validatable::ClassMethods",
       "orm.ts::DirtyTrackingActiveRecordMethods": "Devise::Orm::DirtyTrackingActiveRecordMethods",
       "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods"
     }

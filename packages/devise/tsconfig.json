@@ -11,6 +11,8 @@
     { "path": "../activesupport" },
     { "path": "../actionview" },
     { "path": "../actionpack" },
+    { "path": "../activerecord" },
+    { "path": "../date" },
     { "path": "../bcrypt" },
     { "path": "../warden" },
     { "path": "../responders" },
