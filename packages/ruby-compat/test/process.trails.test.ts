@@ -106,6 +106,10 @@ describe("Process", () => {
     expect(() => rbFSpawn({}, "no-such-cmd-trails", "x")).toThrow(Errno.ENOENT);
   });
 
+  it("spawn raises Errno::EACCES for a directory", () => {
+    expect(() => rbFSpawn({}, Dir.mktmpdir(), "x")).toThrow(Errno.EACCES);
+  });
+
   it("spawn execs a command line with no shell meta character directly", async () => {
     const pid = rbFSpawn({}, "sleep 30");
     Process.kill("TERM", pid);

@@ -196,17 +196,30 @@ function reviveHash(value: unknown, revived: Map<object, unknown>): unknown {
     const val = reviveHash(v, revived);
     if (key === "<<") {
       if (isHash(val)) {
-        Object.assign(hash, val);
+        mergeBang(hash, val);
       } else if (Array.isArray(val) && val.every(isHash)) {
         const h: Record<string, unknown> = {};
-        for (const each of [...val].reverse()) Object.assign(h, each);
-        Object.assign(hash, h);
+        for (const each of [...val].reverse()) mergeBang(h, each);
+        mergeBang(hash, h);
       } else {
-        hash[key] = val;
+        aset(hash, key, val);
       }
     } else {
-      hash[key] = val;
+      aset(hash, key, val);
     }
   }
   return hash;
+}
+
+function aset(hash: Record<string, unknown>, key: string, val: unknown): void {
+  Object.defineProperty(hash, key, {
+    value: val,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+function mergeBang(hash: Record<string, unknown>, other: Record<string, unknown>): void {
+  for (const [key, val] of Object.entries(other)) aset(hash, key, val);
 }

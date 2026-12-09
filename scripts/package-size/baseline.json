@@ -116,7 +116,7 @@
     },
     "entries": {
       "value": 684,
-      "reason": "Singleton (lib/singleton.rb) ported for Mail::Configuration's include Singleton (trails#11313)"
+      "reason": "Singleton (lib/singleton.rb) ported for Mail::Configuration's include Singleton, 4 entries (trails#11313); the other 5 are drift main already carried past the 675 row"
     }
   },
   "bundle:Base": {
