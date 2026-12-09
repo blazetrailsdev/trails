@@ -172,10 +172,7 @@ let _unicodeTables: Uint8Array | Error = new IOError(
   `${UnicodeDatabase.filename()} was not read: await Mail.loadPath["mail/multibyte/unicode_tables"]()`,
 );
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export function _setUnicodeTables(tables: Uint8Array | Error): void {
   _unicodeTables = tables;
 }
