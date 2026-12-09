@@ -16,7 +16,7 @@
         "@lexical/selection@0.44.0",
         "@lexical/table@0.44.0",
         "@lexical/utils@0.44.0",
-        "dompurify@3.4.15",
+        "dompurify@3.4.17",
         "lexical@0.44.0",
         "marked@16.4.2",
         "prismjs@1.30.0"
@@ -32,7 +32,7 @@
         "@blazetrails/rackup",
         "@blazetrails/ruby-compat",
         "@blazetrails/trailties",
-        "websocket-driver@0.7.4"
+        "websocket-driver@0.7.5"
       ],
       "upstreams": [
         "rails@v8.0.5.2"
@@ -215,7 +215,7 @@
         "@blazetrails/ruby-compat",
         "@blazetrails/tse-compiler",
         "@blazetrails/tzinfo",
-        "tinyglobby@0.2.16"
+        "tinyglobby@0.2.17"
       ],
       "upstreams": [
         "rails@v8.0.5.2"
@@ -539,7 +539,7 @@
       "license": "MIT AND (BSD-2-Clause OR Ruby) AND BSD-2-Clause",
       "dependencies": [
         "@blazetrails/ruby-compat",
-        "nodemailer@10.3.0"
+        "nodemailer@10.6.4"
       ],
       "upstreams": [
         "net-smtp@v0.5.1",
@@ -551,7 +551,7 @@
       "dependencies": [
         "@blazetrails/ruby-compat",
         "libxml2-wasm@0.7.2",
-        "parse5@8.0.0"
+        "parse5@8.0.1"
       ],
       "upstreams": [
         "nokogiri@v1.19.7"
@@ -1200,11 +1200,11 @@
       "license": "MIT",
       "dependencies": []
     },
-    "dompurify@3.4.15": {
+    "dompurify@3.4.17": {
       "license": "(MPL-2.0 OR Apache-2.0)",
       "dependencies": []
     },
-    "entities@6.0.1": {
+    "entities@8.1.0": {
       "license": "BSD-2-Clause",
       "dependencies": []
     },
@@ -1267,7 +1267,7 @@
       "license": "MIT",
       "dependencies": []
     },
-    "nodemailer@10.3.0": {
+    "nodemailer@10.6.4": {
       "license": "MIT-0",
       "dependencies": []
     },
@@ -1275,10 +1275,10 @@
       "license": "MIT",
       "dependencies": []
     },
-    "parse5@8.0.0": {
+    "parse5@8.0.1": {
       "license": "MIT",
       "dependencies": [
-        "entities@6.0.1"
+        "entities@8.1.0"
       ]
     },
     "path-scurry@3.0.0": {
@@ -1292,7 +1292,7 @@
       "license": "ISC",
       "dependencies": []
     },
-    "picomatch@4.0.4": {
+    "picomatch@4.0.7": {
       "license": "MIT",
       "dependencies": []
     },
@@ -1326,11 +1326,11 @@
       "license": "BSD-3-Clause",
       "dependencies": []
     },
-    "tinyglobby@0.2.16": {
+    "tinyglobby@0.2.17": {
       "license": "MIT",
       "dependencies": [
         "fdir@6.5.0",
-        "picomatch@4.0.4"
+        "picomatch@4.0.7"
       ]
     },
     "ts-json-schema-generator@2.10.0": {
@@ -1363,21 +1363,21 @@
       "dependencies": [
         "esbuild@0.27.3",
         "fdir@6.5.0",
-        "picomatch@4.0.4",
+        "picomatch@4.0.7",
         "postcss@8.5.33",
         "rollup@4.59.0",
-        "tinyglobby@0.2.16"
+        "tinyglobby@0.2.17"
       ]
     },
-    "websocket-driver@0.7.4": {
+    "websocket-driver@0.7.5": {
       "license": "Apache-2.0",
       "dependencies": [
         "http-parser-js@0.5.10",
         "safe-buffer@5.2.1",
-        "websocket-extensions@0.1.4"
+        "websocket-extensions@0.3.0"
       ]
     },
-    "websocket-extensions@0.1.4": {
+    "websocket-extensions@0.3.0": {
       "license": "Apache-2.0",
       "dependencies": []
     }
