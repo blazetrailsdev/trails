@@ -93,9 +93,13 @@ export class FailureApp extends ActionController.Metal {
   declare private _requestFormat?: unknown;
   declare private _relativeUrlRoot?: string | null;
 
-  /** @inlinedFrom ActionController::UrlFor#initialize rails/v8.1.4.1/actionpack/lib/action_controller/metal/url_for.rb:32-35 */
+  /**
+   * @inlinedFrom ActionController::UrlFor#initialize rails/v8.1.4.1/actionpack/lib/action_controller/metal/url_for.rb:32-35
+   * @inlinedFrom ActionDispatch::Routing::UrlFor#initialize rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/url_for.rb:111-114
+   */
   constructor() {
     super();
+    (this as Record<symbol, unknown>)[ActionController._routesIvar] = null;
     this._urlOptions = null;
   }
 
