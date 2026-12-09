@@ -15,8 +15,6 @@ import { dasherize, type GeneratorConfig, type GeneratorOptions } from "../../ba
 import { Base } from "../../test-unit.js";
 import { ResourceHelpers } from "../../resource-helpers.js";
 
-const __dir__ = import.meta.dirname;
-
 export interface ScaffoldGenerator
   extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {}
 
@@ -70,7 +68,6 @@ export class ScaffoldGenerator extends Base {
   _fixtureName?: string;
 
   static {
-    this.sourceRoot(File.expandPath("templates", __dir__));
     this.checkClassCollision({ suffix: "ControllerTest" });
     this.classOption("api", { type: "boolean", desc: "Generate API functional tests" });
     this.classOption("systemTests", { type: "string", desc: "Skip system test files" });
