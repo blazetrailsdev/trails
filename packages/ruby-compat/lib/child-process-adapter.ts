@@ -327,6 +327,11 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       let err: File | null = null;
       let child: NodeChild;
       const [file, argv] = args == null ? ["/bin/sh", ["-c", command]] : [command, args];
+      const sysFail = (error: Error): Error => {
+        const code = (error as { code?: string }).code ?? "";
+        const errno = (Errno as unknown as Record<string, new (m: string) => Error>)[code];
+        return errno ? new errno(file) : error;
+      };
       try {
         err =
           options.err == null
@@ -334,11 +339,15 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
             : options.err === options.out
               ? out
               : File.open(options.err, "w");
-        child = cp.spawn(file, argv, {
-          env,
-          stdio: ["inherit", out?.fileno() ?? "inherit", err?.fileno() ?? "inherit"],
-          detached: options.pgroup === true,
-        });
+        try {
+          child = cp.spawn(file, argv, {
+            env,
+            stdio: ["inherit", out?.fileno() ?? "inherit", err?.fileno() ?? "inherit"],
+            detached: options.pgroup === true,
+          });
+        } catch (error) {
+          throw sysFail(error as Error);
+        }
       } finally {
         out?.close();
         if (err !== out) err?.close();
@@ -346,9 +355,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       return new Promise<number>((resolve, reject) => {
         child.on("error", (error) => {
           if (child.pid !== undefined) return;
-          const code = (error as { code?: string }).code ?? "";
-          const errno = (Errno as unknown as Record<string, new (m: string) => Error>)[code];
-          reject(errno ? new errno(file) : error);
+          reject(sysFail(error));
         });
         child.on("spawn", () => {
           const pid = child.pid!;
