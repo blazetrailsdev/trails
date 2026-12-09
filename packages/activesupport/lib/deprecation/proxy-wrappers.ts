@@ -2,19 +2,12 @@ import { callerLocations, type CallerLocation, type Deprecation } from "../depre
 import { extend, include, prepend, publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { constantize } from "../inflector.js";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { rbMethodName } from "@blazetrails/ruby-compat/symbol";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ArgumentError } from "../hash-utils.js";
-
-function inspect(value: unknown): string {
-  if (typeof value === "string") return JSON.stringify(value);
-  if (value === null || value === undefined) return "nil";
-  if (Array.isArray(value)) return `[${value.map(inspect).join(", ")}]`;
-  return String(value);
-}
 
 function undefMethodProxy(
   klass: { prototype: object },
@@ -43,7 +36,7 @@ type MethodMissing = (this: unknown, called: string, args: unknown[]) => unknown
 
 export abstract class DeprecationProxy {
   inspect(): string {
-    return inspect(this.target);
+    return rbInspect(this.target);
   }
 
   protected abstract get target(): unknown;
@@ -124,7 +117,7 @@ export class DeprecatedInstanceVariableProxy extends DeprecationProxy {
 
   protected override warn(callstack: CallerLocation[], called: string, args: unknown[]): void {
     this._deprecator.warn(
-      `${this._var} is deprecated! Call ${rbMethodName(this._method)}.${rbMethodName(called)} instead of ${this._var}.${rbMethodName(called)}. Args: ${inspect(args)}`,
+      `${this._var} is deprecated! Call ${rbMethodName(this._method)}.${rbMethodName(called)} instead of ${this._var}.${rbMethodName(called)}. Args: ${rbInspect(args)}`,
       callstack,
     );
   }
@@ -152,7 +145,7 @@ export class DeprecatedConstantProxy {
   }
 
   inspect(): string {
-    return inspect(this.target);
+    return rbInspect(this.target);
   }
 
   instanceMethods(inherit: boolean = true): string[] {

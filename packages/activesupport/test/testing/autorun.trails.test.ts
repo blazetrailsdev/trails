@@ -94,6 +94,11 @@ describe("autorun captures the body's exception (minitest/test.rb:190-198)", () 
       expect(testCase.isError()).toBe(true);
       expect((testCase.failures[0] as UnexpectedError).error.message).toBe("boom");
     });
+
+    it("seats the raised object, not vitest's serialized copy", () => {
+      const testCase = ran.get("never runs its body")!;
+      expect((testCase.failures[0] as UnexpectedError).error).toBe(raised);
+    });
   });
 
   it.fails("raises an array of exceptions", () => {

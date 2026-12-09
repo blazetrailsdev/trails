@@ -47,6 +47,8 @@ defineConstants([
   [() => m17, "Rendering.ClassMethods", "ActionText::Rendering::ClassMethods"],
   [() => m18, "Serialization", "ActionText::Serialization"],
   [() => m1, "TagHelper", "ActionText::TagHelper"],
+  [() => m1, "FormBuilder", "ActionText::TagHelper::FormBuilder"],
+  [() => m1, "FormHelper", "ActionText::TagHelper::FormHelper"],
   [() => m19, "TrixAttachment", "ActionText::TrixAttachment"],
   [() => m14, "VERSION", "ActionText::VERSION"],
   [() => m1, "ActionText", "ActionView::Helpers::Tags::ActionText"],

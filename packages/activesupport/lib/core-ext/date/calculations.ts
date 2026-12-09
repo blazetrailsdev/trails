@@ -235,6 +235,8 @@ declare module "@blazetrails/date" {
   interface Date extends Included<typeof DateAndTimeCalculations> {}
   namespace Date {
     export const DAYS_INTO_WEEK: Record<string, number>;
+    export function yesterday(): RubyDate;
+    export function tomorrow(): RubyDate;
     export function current(): RubyDate;
     export function beginningOfWeek(): string;
     export function setBeginningOfWeek(weekStart: string): void;
@@ -245,10 +247,23 @@ declare module "@blazetrails/date" {
     beginningOfDay(): TimeWithZone | RubyTime | DateTime;
     midnight(): TimeWithZone | RubyTime | DateTime;
     endOfDay(): TimeWithZone | RubyTime | DateTime;
+    ago(seconds: number): TimeWithZone | RubyTime;
+    since(seconds: number): TimeWithZone | RubyTime;
+    in(seconds: number): TimeWithZone | RubyTime;
+    middleOfDay(): TimeWithZone | RubyTime;
+    midday(): TimeWithZone | RubyTime;
+    noon(): TimeWithZone | RubyTime;
+    atMidday(): TimeWithZone | RubyTime;
+    atNoon(): TimeWithZone | RubyTime;
+    atMiddleOfDay(): TimeWithZone | RubyTime;
+    plusWithDuration(other: Duration | number): Date | TimeWithZone | RubyTime;
+    plusWithoutDuration(other: number): Date;
+    minusWithDuration(other: Duration | number | Date): Date | TimeWithZone | RubyTime | Rational;
+    minusWithoutDuration(other: number | Date): Date | Rational;
   }
 }
 
-Object.assign(RubyDate, { current, beginningOfWeek, setBeginningOfWeek });
+Object.assign(RubyDate, { yesterday, tomorrow, current, beginningOfWeek, setBeginningOfWeek });
 
 Object.assign(TEMPORAL_METHOD_TABLE["Temporal.PlainDate"], { change });
 
@@ -268,8 +283,53 @@ for (const [name, value] of Object.entries({
   endOfDay(this: RubyDate): TimeWithZone | RubyTime {
     return endOfDay(this.toDate());
   },
+  ago(this: RubyDate, seconds: number): TimeWithZone | RubyTime {
+    return ago(this.toDate(), seconds);
+  },
+  since(this: RubyDate, seconds: number): TimeWithZone | RubyTime {
+    return since(this.toDate(), seconds);
+  },
+  middleOfDay(this: RubyDate): TimeWithZone | RubyTime {
+    return middleOfDay(this.toDate());
+  },
+  plusWithDuration(this: RubyDate, other: Duration | number): RubyDate | TimeWithZone | RubyTime {
+    if (other instanceof Duration) {
+      return other.since(this as never) as unknown as RubyDate | TimeWithZone | RubyTime;
+    } else {
+      return this.plusWithoutDuration(other);
+    }
+  },
+  minusWithDuration(
+    this: RubyDate,
+    other: Duration | number | RubyDate,
+  ): RubyDate | TimeWithZone | RubyTime | Rational {
+    if (other instanceof Duration) {
+      return this.plusWithDuration(other.negate());
+    } else {
+      return this.minusWithoutDuration(other);
+    }
+  },
 })) {
   Object.defineProperty(RubyDate.prototype, name, { value, writable: true, configurable: true });
+}
+
+for (const [alias, name] of [
+  ["in", "since"],
+  ["midday", "middleOfDay"],
+  ["noon", "middleOfDay"],
+  ["atMidday", "middleOfDay"],
+  ["atNoon", "middleOfDay"],
+  ["atMiddleOfDay", "middleOfDay"],
+  ["plusWithoutDuration", "plus"],
+  ["plus", "plusWithDuration"],
+  ["minusWithoutDuration", "minus"],
+  ["minus", "minusWithDuration"],
+] as const) {
+  Object.defineProperty(RubyDate.prototype, alias, {
+    value: (RubyDate.prototype as unknown as Record<string, unknown>)[name],
+    writable: true,
+    configurable: true,
+  });
 }
 
 Object.defineProperty(RubyDate.prototype, "change", {

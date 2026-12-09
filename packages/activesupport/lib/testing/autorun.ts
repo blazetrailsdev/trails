@@ -1,7 +1,7 @@
 import "vitest";
 import { afterEach, beforeEach, expect } from "vitest";
 import type { TestContext } from "vitest";
-import { getFn, setFn } from "vitest/suite";
+import { getFn, getHooks, setFn } from "vitest/suite";
 import { Time } from "@blazetrails/date";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
@@ -120,6 +120,7 @@ const executions = shared.executions;
 
 const capturing = shared.capturing;
 const captured = shared.captured;
+const raised = new WeakMap<TestCase, unknown[]>();
 
 beforeEach(async (context: TestContext) => {
   _takeAssertions();
@@ -148,6 +149,24 @@ beforeEach(async (context: TestContext) => {
     return;
   }
   captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
+  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) {
+    const hooks = getHooks(suite).beforeEach;
+    hooks.forEach((hook, i) => {
+      if (capturing.has(hook)) return;
+      const captureHookExceptions = async function (this: unknown, ...args: unknown[]) {
+        try {
+          return await (hook as (...a: unknown[]) => unknown).apply(this, args);
+        } catch (e) {
+          const raisedIn = (args[0] as TestContext | undefined)?.testCase;
+          if (raisedIn !== undefined)
+            (raised.get(raisedIn) ?? raised.set(raisedIn, []).get(raisedIn)!).push(e);
+          throw e;
+        }
+      } as typeof hook;
+      capturing.add(captureHookExceptions);
+      hooks[i] = captureHookExceptions;
+    });
+  }
   const run = getFn(context.task);
   if (!capturing.has(run)) {
     const captureExceptions = async (): Promise<void> => {
@@ -198,6 +217,8 @@ afterEach(async (context: TestContext) => {
   const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
   (task.result?.errors ?? []).forEach((e, i) => {
     if (i < from || (i >= at && i < at + count)) return;
+    const raisedInHook = raised.get(testCase)?.shift();
+    if (raisedInHook !== undefined) e = raisedInHook;
     testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
   });
   if (task.mode === "skip" || task.mode === "todo" || task.result?.state === "skip") {

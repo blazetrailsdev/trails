@@ -17,7 +17,7 @@ import {
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { constantize, safeConstantize } from "./inflector.js";
-import { callerLocations, type CallerLocation } from "./deprecation.js";
+import { callerLocations, type CallerLocation } from "./deprecation/reporting.js";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 
 export class DelegationError extends Error {
@@ -168,14 +168,18 @@ export namespace Delegation {
 
       if (/[^\]]=$/.test(method)) {
         const attr = method.slice(0, -1);
-        const set = function (this: Record<string, unknown>, arg: unknown) {
-          const _ = resolve(this);
-          if (_ == null) {
-            if (nilable !== false) return;
-            throw new NoMethodError(`undefined method '${method}' for nil`);
-          }
-          (_ as Record<string, unknown>)[attr] = arg;
-        };
+        const set = _compileAtCallSite(
+          function (this: Record<string, unknown>, arg: unknown) {
+            const _ = resolve(this);
+            if (_ == null) {
+              if (nilable !== false) return;
+              throw new NoMethodError(`undefined method '${method}' for nil`);
+            }
+            (_ as Record<string, unknown>)[attr] = arg;
+          },
+          file,
+          line,
+        );
         iseqLocationSetup(set, file, line);
         const reader = Object.getOwnPropertyDescriptor(owner, methodName.slice(0, -1));
         const readerValue = reader?.value as ((this: unknown) => unknown) | undefined;
@@ -226,9 +230,13 @@ export namespace Delegation {
         return (_ as Record<string, unknown>)[method];
       };
       if (descriptor?.get) {
-        const get = function (this: Record<string, unknown>) {
-          return read.call(this, resolve(this));
-        };
+        const get = _compileAtCallSite(
+          function (this: Record<string, unknown>) {
+            return read.call(this, resolve(this));
+          },
+          file,
+          line,
+        );
         iseqLocationSetup(get, file, line);
         Object.defineProperty(owner, methodName, {
           configurable: true,
@@ -252,9 +260,13 @@ export namespace Delegation {
       iseqLocationSetup(value, file, line);
       const writer = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
       if (typeof to === "string" && receiverClass == null && signature == null) {
-        const get = function (this: Record<string, unknown>) {
-          return read.call(this, resolve(this));
-        };
+        const get = _compileAtCallSite(
+          function (this: Record<string, unknown>) {
+            return read.call(this, resolve(this));
+          },
+          file,
+          line,
+        );
         iseqLocationSetup(get, file, line);
         const decide = function (this: Record<string, unknown>) {
           if (this === owner) return value;
@@ -296,7 +308,8 @@ export namespace Delegation {
           iseqLocationSetup(first, file, line);
           return first;
         };
-        iseqLocationSetup(decide, file, line);
+        const decideAtCallSite = _compileAtCallSite(decide, file, line);
+        iseqLocationSetup(decideAtCallSite, file, line);
         Object.defineProperty(owner, methodName, {
           configurable: true,
           enumerable,
@@ -304,7 +317,7 @@ export namespace Delegation {
             ? function (this: Record<string, unknown>) {
                 return value.call(this);
               }
-            : decide,
+            : decideAtCallSite,
           set: writer,
         });
         continue;

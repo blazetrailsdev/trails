@@ -506,6 +506,18 @@ export class File extends IO {
   }
 
   /**
+   * {@link File.stat} over the backend's async `stat`, falling back to its
+   * `statSync`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File.stat`
+   * (`vendor/ruby/v3.3.11/file.c:1329`).
+   */
+  static async statAsync(fileName: string): Promise<FsStatResult> {
+    const fs = getFs();
+    return fs.stat ? await fs.stat(fileName) : fs.statSync(fileName);
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/file.c:2028` `rb_file_zero_p`, which answers `false`
    * rather than raising when the stat fails.
    *
@@ -949,6 +961,20 @@ export class File extends IO {
   }
 
   /**
+   * {@link File.rename} over the backend's async `rename`, falling back to its
+   * `renameSync`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File.rename`
+   * (`vendor/ruby/v3.3.11/file.c:3231`).
+   */
+  static async renameAsync(from: string, to: string): Promise<number> {
+    const fs = getFs();
+    if (fs.rename) await fs.rename(from, to);
+    else fs.renameSync(from, to);
+    return 0;
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/file.c:2427` `rb_file_s_mtime`, the modification Time of a
    * FOLLOWED symlink — it raises `ENOENT` rather than answering `nil` when the
    * path does not exist.
@@ -1144,6 +1170,21 @@ export class File extends IO {
       this.fd,
       operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex",
     );
+    if (locked === false) return false;
+    return 0;
+  }
+
+  /**
+   * {@link File#flock} over the backend's async `flock`, falling back to its
+   * `flockSync`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
+   * (`vendor/ruby/v3.3.11/file.c:5301`).
+   */
+  async flockAsync(operation: number): Promise<number | false> {
+    const fs = getFs();
+    const op = operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex";
+    const locked = fs.flock ? await fs.flock(this.fd, op) : fs.flockSync?.(this.fd, op);
     if (locked === false) return false;
     return 0;
   }
