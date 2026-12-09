@@ -108,6 +108,9 @@ describe("compileJs", () => {
     expect(code("<% xs.filter((x) => x.ok).forEach((x) => { %><%= x %><% }) %>")).toContain(
       "{ let _tseQ0; await xs.filter((x) => x.ok).forEach((x) => {",
     );
+    expect(code("<% xs\n  .filter((x) => x.ok)\n  .forEach((x) => { %><%= x %><% }) %>")).toContain(
+      "{ let _tseQ0; await xs",
+    );
     expect(code('<% posts.where("a = 1").forEach((p) => { %><%= p %><% }) %>')).toContain(
       '{ let _tseQ0; await posts.where("a = 1").forEach((p) => {',
     );
@@ -118,6 +121,12 @@ describe("compileJs", () => {
       "<% if (a) xs.forEach((x) => { %>y<% }) %>",
       "<% if (a) { xs.forEach((x) => { %>y<% }) } %>",
       "<% return xs.forEach((x) => { %>y<% }) %>",
+      "<% /* c */ if (a) xs.forEach((x) => { %>y<% }) %>",
+      "<% // c\nif (a) xs.forEach((x) => { %>y<% }) %>",
+      "<% a && xs.forEach((x) => { %>y<% }) %>",
+      "<% a ? b : xs.forEach((x) => { %>y<% }) %>",
+      "<% a(), xs.forEach((x) => { %>y<% }) %>",
+      "<% a()\nxs.forEach((x) => { %>y<% }) %>",
     ]) {
       const { code } = compileJs(src, { async: true });
       expect(code).not.toContain("_tseQ");

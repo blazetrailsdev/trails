@@ -96,17 +96,25 @@ const FOR_EACH_ARROW_RE = /^\s*(?:async\s+)?(?:\([\s\S]*\)|[\w$]+)\s*=>\s*\{$/;
 
 function isLoneForEachStatement(value: string): boolean {
   const code = value.trim();
-  if (!ARROW_BLOCK_RE.test(code) || code.startsWith("}") || STATEMENT_KEYWORD_RE.test(code)) {
+  if (!ARROW_BLOCK_RE.test(code)) return false;
+  const mask = codeMask(code);
+  const start = mask.findIndex((m, i) => m && !/\s/.test(code[i]));
+  if (start === -1 || code[start] === "}" || STATEMENT_KEYWORD_RE.test(code.slice(start))) {
     return false;
   }
-  const mask = codeMask(code);
   let depth = 0;
   let forEachAt = -1;
   for (let i = 0; i < code.length; i++) {
     if (!mask[i]) continue;
     const ch = code[i];
     if (depth === 0 && forEachAt === -1) {
-      if (ch === ";") return false;
+      if (ch === ";" || ch === ",") return false;
+      if ((ch === "&" || ch === "|") && code[i + 1] === ch) return false;
+      if (ch === "?" && code[i + 1] !== ".") return false;
+      if (ch === "\n" && i > start) {
+        const next = mask.findIndex((m, j) => j > i && m && !/\s/.test(code[j]));
+        if (next !== -1 && code[next] !== ".") return false;
+      }
       if (ch === "=" && !/[=!<>]/.test(code[i - 1] ?? "") && !/[=>]/.test(code[i + 1] ?? "")) {
         return false;
       }
