@@ -89,29 +89,37 @@ describe("Process", () => {
   });
 
   it("spawn starts a child without waiting, and wait answers once it exits", async () => {
-    const pid = rbFSpawn({}, "exit 3");
+    const pid = await rbFSpawn({}, "exit 3");
     expect(pid).toBeGreaterThan(0);
     expect(await Process.wait(pid)).toBe(pid);
     expect(Process.lastStatus!.exitstatus()).toBe(3);
   });
 
   it("spawn with pgroup: true lets kill signal the child's process group", async () => {
-    const pid = rbFSpawn({}, "sleep", "30", { pgroup: true });
+    const pid = await rbFSpawn({}, "sleep", "30", { pgroup: true });
     expect(Process.kill("-TERM", pid)).toBe(1);
     await Process.wait(pid);
     expect(Process.lastStatus!.termsig()).toBe(15);
   });
 
-  it("spawn raises Errno::ENOENT for a program that cannot be run", () => {
-    expect(() => rbFSpawn({}, "no-such-cmd-trails", "x")).toThrow(Errno.ENOENT);
+  it("spawn raises Errno::ENOENT for a program that cannot be run", async () => {
+    await expect(rbFSpawn({}, "no-such-cmd-trails", "x")).rejects.toThrow(Errno.ENOENT);
   });
 
-  it("spawn raises Errno::EACCES for a directory", () => {
-    expect(() => rbFSpawn({}, Dir.mktmpdir(), "x")).toThrow(Errno.EACCES);
+  it("spawn raises Errno::EACCES for a directory", async () => {
+    await expect(rbFSpawn({}, Dir.mktmpdir(), "x")).rejects.toThrow(Errno.EACCES);
+  });
+
+  it("spawn runs nothing when the child's PATH misses the program", async () => {
+    const dir = Dir.mktmpdir();
+    const marker = File.join(dir, "ran");
+    await expect(rbFSpawn({ PATH: "/nonexistent" }, "touch", marker)).rejects.toThrow(Errno.ENOENT);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await File.isExistAsync(marker)).toBe(false);
   });
 
   it("spawn execs a command line with no shell meta character directly", async () => {
-    const pid = rbFSpawn({}, "sleep 30");
+    const pid = await rbFSpawn({}, "sleep 30");
     Process.kill("TERM", pid);
     await Process.wait(pid);
     expect(Process.lastStatus!.termsig()).toBe(15);
@@ -120,7 +128,7 @@ describe("Process", () => {
   it("spawn opens one descriptor where out: and err: name the same file", async () => {
     const dir = Dir.mktmpdir();
     const log = File.join(dir, "log");
-    const pid = rbFSpawn({}, "echo out; echo err >&2", { out: log, err: log });
+    const pid = await rbFSpawn({}, "echo out; echo err >&2", { out: log, err: log });
     await Process.wait(pid);
     expect(await File.readAsync(log)).toBe("out\nerr\n");
   });
