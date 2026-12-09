@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { tryCall } from "../../../lib/try.js";
 import { assertNotRespondTo } from "../../../lib/testing/assertions.js";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -41,13 +40,13 @@ describe("ObjectTryTest", () => {
   it("nonexisting method", () => {
     const method = "undefinedMethod";
     assertNotRespondTo(string, method);
-    expect(tryCall(str, method)).toBeUndefined();
+    expect(Tryable.try(str, method)).toBeNull();
   });
 
   it("nonexisting method with arguments", () => {
     const method = "undefinedMethod";
     assertNotRespondTo(string, method);
-    expect(tryCall(str, method, "llo", "y")).toBeUndefined();
+    expect(Tryable.try(str, method, "llo", "y")).toBeNull();
   });
 
   it("nonexisting method bang", () => {
@@ -63,24 +62,31 @@ describe("ObjectTryTest", () => {
   });
 
   it("valid method", () => {
-    expect(tryCall(str, "length")).toEqual(5);
+    expect(Tryable.try(str, "length")).toEqual(5);
   });
 
   it("argument forwarding", () => {
-    expect(tryCall(str, "replace", "llo", "y")).toEqual("Hey");
+    expect(Tryable.try(str, "sub", "llo", "y")).toEqual("Hey");
   });
 
   it("block forwarding", () => {
-    expect(tryCall(str, "replace", "llo", (_match: string) => "y")).toEqual("Hey");
+    expect(
+      Tryable.try(
+        str,
+        "sub",
+        "llo",
+        block((_match: string) => "y"),
+      ),
+    ).toEqual("Hey");
   });
 
   it("nil to type", () => {
-    expect(tryCall(null, "toString")).toBeUndefined();
-    expect(tryCall(null, "valueOf")).toBeUndefined();
+    expect(Tryable.try(null, "toString")).toBeNull();
+    expect(Tryable.try(null, "valueOf")).toBeNull();
   });
 
   it("false try", () => {
-    expect(tryCall(false as unknown as object, "toString")).toEqual("false");
+    expect(Tryable.try(false as unknown as object, "toString")).toEqual("false");
   });
 
   it("try only block", () => {
@@ -129,7 +135,7 @@ describe("ObjectTryTest", () => {
   });
 
   it("try with private method", () => {
-    expect(tryCall(new PrivateKlass(), "privateMethod")).toBeUndefined();
+    expect(Tryable.try(new PrivateKlass(), "privateMethod")).toBeNull();
   });
 
   it("try with method on delegator", () => {
