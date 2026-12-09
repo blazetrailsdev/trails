@@ -118,14 +118,18 @@ describe("HelpersTest", () => {
   });
 
   it("require no authentication sets a flash message", async () => {
-    Object.assign(mockWarden, {
-      isAuthenticate: vi.fn(async () => true),
-      user: vi.fn(async () => new User()),
-    });
+    const isAuthenticate = vi.fn(async () => true);
+    const user = vi.fn(async () => new User());
+    Object.assign(mockWarden, { isAuthenticate, user });
     const redirectTo = vi.fn(async () => 302);
     Object.defineProperty(controller, "redirectTo", { value: redirectTo });
     await controller.requireNoAuthentication();
-    expect((await tc.flash()).get("alert")).toBe(I18n.t("devise.failure.already_authenticated"));
+    expect(isAuthenticate).toHaveBeenCalledWith("rememberable", { scope: "user" });
+    expect(user).toHaveBeenCalledWith("user");
+    expect(redirectTo).toHaveBeenCalledWith(rootPath());
+    expect(
+      (await tc.flash()).get("alert") === I18n.t("devise.failure.already_authenticated"),
+    ).toBeTruthy();
   });
 
   it("signed in resource returns signed in resource for current scope", async () => {
@@ -136,13 +140,13 @@ describe("HelpersTest", () => {
   });
 
   it("is a devise controller", () => {
-    expect(controller.isDeviseController()).toBe(true);
+    expect(controller.isDeviseController()).toBeTruthy();
   });
 
   it("does not issue blank flash messages", async () => {
     vi.spyOn(I18n, "t").mockReturnValue("   ");
     await controller.setFlashMessage("notice", "send_instructions");
-    expect((await tc.flash()).get("notice")).toBeUndefined();
+    expect((await tc.flash()).get("notice") == null).toBeTruthy();
   });
 
   it("issues non-blank flash messages normally", async () => {
@@ -176,7 +180,7 @@ describe("HelpersTest", () => {
 
   it("navigational_formats not returning a wild card", async () => {
     await swap(Devise, { navigationalFormats: ["*/*", ":html"] }, () => {
-      expect(controller.navigationalFormats()).not.toContain("*/*");
+      expect(controller.navigationalFormats().includes("*/*")).toBeFalsy();
     });
   });
 });

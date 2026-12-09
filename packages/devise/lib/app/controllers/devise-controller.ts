@@ -21,6 +21,26 @@ type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unk
 
 const ParentController = constantize(Devise.parentController) as typeof ActionController.Base;
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface DeviseController {
+  warden: {
+    authenticate(...args: unknown[]): Promise<unknown>;
+    authenticateBang(...args: unknown[]): Promise<unknown>;
+    isAuthenticate(...args: unknown[]): Promise<boolean>;
+    isAuthenticated(scope?: unknown): Promise<boolean>;
+    user(argument?: unknown): Promise<unknown>;
+  };
+  logger?: { debug(message: string): unknown };
+  isNavigationalFormat(): boolean;
+  isFlashingFormat(): boolean;
+  afterSignInPathFor(resourceOrScope: unknown): Promise<string>;
+  afterSignOutPathFor(resourceOrScope: unknown): string;
+  signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
+  signOut(resourceOrScope?: unknown): Promise<boolean>;
+  deviseParameterSanitizer(): { sanitize(action: string): unknown };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeviseController extends ParentController {
   static {
     include(this, ScopedViews);
@@ -44,17 +64,6 @@ export class DeviseController extends ParentController {
   }
 
   declare static isScopedViews: () => unknown;
-  declare warden: {
-    authenticate(...args: unknown[]): Promise<unknown>;
-    authenticateBang(...args: unknown[]): Promise<unknown>;
-    isAuthenticate(...args: unknown[]): Promise<boolean>;
-    isAuthenticated(scope?: unknown): Promise<boolean>;
-    user(argument?: unknown): Promise<unknown>;
-  };
-  declare logger?: { debug(message: string): unknown };
-  declare isNavigationalFormat: () => boolean;
-  declare isFlashingFormat: () => boolean;
-  declare afterSignInPathFor: (resourceOrScope: unknown) => Promise<string>;
   declare private _devisePrefixes?: string[];
   declare private _deviseMapping?: Mapping | null;
   declare private _navigationalFormats?: unknown[];

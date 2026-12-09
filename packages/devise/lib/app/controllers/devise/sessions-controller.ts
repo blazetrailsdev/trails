@@ -17,11 +17,6 @@ export class SessionsController extends DeviseController {
     });
   }
 
-  declare signIn: (resourceOrScope: unknown, ...args: unknown[]) => Promise<unknown>;
-  declare signOut: (resourceOrScope?: unknown) => Promise<boolean>;
-  declare afterSignOutPathFor: (resourceOrScope: unknown) => string;
-  declare deviseParameterSanitizer: () => { sanitize(action: string): unknown };
-
   async new(block?: Block): Promise<void> {
     this.setResource(
       new (this.resourceClass() as new (attributes: unknown) => unknown)(this.signInParams()),
