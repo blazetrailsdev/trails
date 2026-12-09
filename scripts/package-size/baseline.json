@@ -115,8 +115,8 @@
       "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
-      "value": 675,
-      "reason": "glibc 2.39's s_sin.c, branred.c and sincostab.c ported so sin/cos match MRI bit for bit (trails#11179)"
+      "value": 684,
+      "reason": "Singleton (lib/singleton.rb) ported for Mail::Configuration's include Singleton (trails#11313)"
     }
   },
   "bundle:Base": {

@@ -96,10 +96,15 @@ describe("the Bun stdio writes", () => {
     __INTERNAL_resetProcessAdapter_TEST_ONLY();
   });
 
-  it("writes stdout and stderr with a blocking writeSync where the stream has no setBlocking", () => {
+  it("writes stdout and stderr with a blocking writeSync on Bun, retrying EAGAIN", () => {
     const written: [number, string][] = [];
+    let again = true;
     const fs = {
       writeSync(fd: number, buffer: Uint8Array, offset: number): number {
+        if (again) {
+          again = false;
+          throw Object.assign(new Error("EAGAIN"), { code: "EAGAIN" });
+        }
         const end = Math.min(buffer.length, offset + 3);
         written.push([fd, new TextDecoder().decode(buffer.subarray(offset, end))]);
         return end - offset;
@@ -133,5 +138,26 @@ describe("the Bun stdio writes", () => {
       [2, "oop"],
       [2, "s"],
     ]);
+  });
+
+  it("leaves a Node stream with no setBlocking on its own write", () => {
+    const calls: string[] = [];
+    const stdout = new Proxy(realProcess.stdout, {
+      get: (target, key) =>
+        key === "_handle"
+          ? undefined
+          : key === "write"
+            ? (chunk: string) => calls.push(chunk)
+            : Reflect.get(target, key, target),
+    });
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) => (key === "stdout" ? stdout : Reflect.get(target, key, target)),
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    getProcessAdapter().stdout.write("hi");
+    expect(calls).toEqual(["hi"]);
   });
 });

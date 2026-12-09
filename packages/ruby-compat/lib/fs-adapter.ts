@@ -257,6 +257,7 @@ interface NodeProcess {
   cwd(): string;
   getBuiltinModule?(id: string): unknown;
   geteuid?(): number;
+  getgid?(): number;
   getegid?(): number;
   getgroups?(): number[];
 }
@@ -383,7 +384,11 @@ function tryAutoRegisterNode(): boolean {
         isReadable: () => {
           if (proc.geteuid?.() === 0) return true;
           if (stat.uid === proc.geteuid?.()) return (stat.mode & 0o400) !== 0;
-          if (stat.gid === proc.getegid?.() || proc.getgroups?.().includes(stat.gid)) {
+          if (
+            stat.gid === proc.getgid?.() ||
+            stat.gid === proc.getegid?.() ||
+            proc.getgroups?.().includes(stat.gid)
+          ) {
             return (stat.mode & 0o040) !== 0;
           }
           return (stat.mode & 0o004) !== 0;
