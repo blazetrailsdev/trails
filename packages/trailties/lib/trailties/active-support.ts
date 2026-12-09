@@ -1,3 +1,4 @@
+import "../constants.trailties-active-support.generated.js";
 import "./i18n.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 import {
@@ -235,5 +236,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActiveSupport::Railtie" });
+ActiveSupport.Railtie = Trailtie;

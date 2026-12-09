@@ -3,7 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { en } from "./locale/en.js";
 import { TopLevel } from "./namespaces.js";
 
-const I18n: typeof I18nModule = { ...I18nModule };
+const I18n: typeof I18nModule & { Railtie?: unknown } = { ...I18nModule };
 
 const enPath = File.expandPath(
   "active-support/locale/en.js",

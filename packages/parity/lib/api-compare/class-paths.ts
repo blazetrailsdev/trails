@@ -209,11 +209,25 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
     "engine.ts",
     "generators.ts",
     "health-controller.ts",
+    "test-unit/trailtie.ts",
     "trailtie.ts",
     "trailtie/configuration.ts",
+    "trailties/action-controller.ts",
+    "trailties/action-dispatch.ts",
+    "trailties/action-mailer.ts",
+    "trailties/action-view.ts",
+    "trailties/active-job.ts",
+    "trailties/active-model.ts",
+    "trailties/active-record.ts",
+    "trailties/active-support.ts",
+    "trailties/global-id.ts",
+    "trailties/i18n.ts",
     "zeitwerk-checker.ts",
   ],
 };
+
+/** A directory whose files keep its segment in their table's name, where a basename alone collides with another table's. */
+const KEPT_SEGMENTS: Record<string, string[]> = { trailties: ["test-unit/", "trailties/"] };
 
 /**
  * Of several Ruby classes one file pairs with the same TS class, the one the
@@ -239,7 +253,7 @@ function lazyTable(dir: string, file: string): string {
   );
   const rel = prefix
     ? file.slice(prefix.length)
-    : file.startsWith("testing/")
+    : file.startsWith("testing/") || (KEPT_SEGMENTS[dir] ?? []).some((p) => file.startsWith(p))
       ? file
       : path.basename(file);
   return `constants.${rel.replace(/\.ts$/, "").replaceAll("/", "-")}.generated.ts`;
@@ -609,7 +623,7 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
       }
     }
 
-    for (const [extDir, key, fqn] of GEM_EXT_CLASSES) {
+    for (const [extDir, key, fqn] of [...GEM_EXT_CLASSES, ...HOSTED_CLASSES]) {
       if (extDir !== dir) continue;
       const [file, tsName] = splitKey(key);
       paired.set(key, { file, tsName, fqn });
@@ -947,6 +961,95 @@ export const GEM_EXT_CLASSES: readonly [string, string, string, string][] = [
     "msgpack/v1.8.0/ext/msgpack/unpacker_class.c:417",
   ],
 ];
+
+/**
+ * Classes another gem defines that a package hosts, which the per-package
+ * pairing cannot reach: each row is `[package dir, key, Ruby path, vendored
+ * site]`, the key the walk's `file::tsName` and the site relative to
+ * `vendor/`. trailties hosts each framework's `railtie.rb`.
+ */
+export const HOSTED_CLASSES: readonly [string, string, string, string][] = [
+  [
+    "trailties",
+    "trailties/action-controller.ts::Trailtie",
+    "ActionController::Railtie",
+    "rails/v8.0.5.2/actionpack/lib/action_controller/railtie.rb:13",
+  ],
+  [
+    "trailties",
+    "trailties/action-dispatch.ts::Trailtie",
+    "ActionDispatch::Railtie",
+    "rails/v8.0.5.2/actionpack/lib/action_dispatch/railtie.rb:10",
+  ],
+  [
+    "trailties",
+    "trailties/action-mailer.ts::Trailtie",
+    "ActionMailer::Railtie",
+    "rails/v8.0.5.2/actionmailer/lib/action_mailer/railtie.rb:9",
+  ],
+  [
+    "trailties",
+    "trailties/action-view.ts::Trailtie",
+    "ActionView::Railtie",
+    "rails/v8.0.5.2/actionview/lib/action_view/railtie.rb:8",
+  ],
+  [
+    "trailties",
+    "trailties/active-job.ts::Trailtie",
+    "ActiveJob::Railtie",
+    "rails/v8.0.5.2/activejob/lib/active_job/railtie.rb:8",
+  ],
+  [
+    "trailties",
+    "trailties/active-model.ts::Trailtie",
+    "ActiveModel::Railtie",
+    "rails/v8.0.5.2/activemodel/lib/active_model/railtie.rb:7",
+  ],
+  [
+    "trailties",
+    "trailties/active-record.ts::Trailtie",
+    "ActiveRecord::Railtie",
+    "rails/v8.0.5.2/activerecord/lib/active_record/railtie.rb:16",
+  ],
+  [
+    "trailties",
+    "trailties/active-support.ts::Trailtie",
+    "ActiveSupport::Railtie",
+    "rails/v8.0.5.2/activesupport/lib/active_support/railtie.rb:7",
+  ],
+  [
+    "trailties",
+    "trailties/global-id.ts::Trailtie",
+    "GlobalID::Railtie",
+    "globalid/v1.3.0/lib/global_id/railtie.rb:12",
+  ],
+  [
+    "trailties",
+    "trailties/i18n.ts::Trailtie",
+    "I18n::Railtie",
+    "rails/v8.0.5.2/activesupport/lib/active_support/i18n_railtie.rb:9",
+  ],
+];
+
+/** Reds a `HOSTED_CLASSES` row whose vendored site does not define its class in its module. */
+async function checkHostedSites(): Promise<string[]> {
+  const bad: string[] = [];
+  for (const [, , fqn, site] of HOSTED_CLASSES) {
+    const [file, line] = site.split(":");
+    const source = await fs.readFile(path.join(ROOT_DIR, "vendor", file), "utf8").catch(() => null);
+    const [owner, short] = fqn.split("::");
+    const lines = source?.split("\n") ?? [];
+    if (
+      !lines[Number(line) - 1]?.includes(`class ${short} `) ||
+      !lines
+        .slice(0, Number(line) - 1)
+        .some((l) => l === `module ${owner}` || l === `class ${owner}`)
+    ) {
+      bad.push(`${fqn} ${site}`);
+    }
+  }
+  return bad;
+}
 
 /** Reds a `GEM_EXT_CLASSES` row whose vendored site does not name its constant. */
 async function checkGemExtSites(): Promise<string[]> {
@@ -1481,6 +1584,10 @@ export async function main(argv: string[]): Promise<void> {
     }
     for (const row of await checkGemExtSites()) {
       console.error(`GEM_EXT_CLASSES row's vendored site does not define the constant: ${row}`);
+      process.exitCode = 1;
+    }
+    for (const row of await checkHostedSites()) {
+      console.error(`HOSTED_CLASSES row's vendored site does not define the class: ${row}`);
       process.exitCode = 1;
     }
   }

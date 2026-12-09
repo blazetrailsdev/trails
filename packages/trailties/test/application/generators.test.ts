@@ -261,8 +261,7 @@ describe("GeneratorsTest", { timeout: 120_000 }, () => {
     assertNoMatch(/The name 'Post' is either already used in your application or reserved/, output);
   });
 
-  // BLOCKED: test-unit-scaffold-generator-renders-through-template
-  it.skip("generators with after_generate callback", async () => {
+  it("generators with after_generate callback", async () => {
     const modelFile = File.join(await t.appPath(), "app/models/post.ts");
     await t.addToConfig(`
 const { travelTo } = await import("@blazetrails/activesupport/testing/time-helpers");

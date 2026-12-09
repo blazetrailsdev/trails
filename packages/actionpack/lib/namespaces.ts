@@ -110,6 +110,7 @@ export const ActionDispatch = {
   loadPath,
   testApp: null,
 } as AutoloadModule & {
+  Railtie?: unknown;
   Request: typeof Request;
   ActionableExceptions: typeof ActionableExceptions;
   RemoteIp: typeof RemoteIp;

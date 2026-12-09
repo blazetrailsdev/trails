@@ -1,3 +1,4 @@
+import "../constants.trailties-active-job.generated.js";
 import "./global-id.js";
 import {
   type ClassMethods as CallbacksClassMethods,
@@ -179,6 +180,4 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActiveJob::Railtie" });
 ActiveJob.Railtie = Trailtie;

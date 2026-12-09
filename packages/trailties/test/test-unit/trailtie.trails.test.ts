@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Configuration } from "../../lib/trailtie/configuration.js";
 import { TestUnitRailtie } from "../../lib/test-unit/trailtie.js";
 
 describe("Trails::TestUnitRailtie", () => {
   it("seeds config.app_generators with test_unit as the test framework, integration tool and system tests", () => {
-    expect(TestUnitRailtie.name).toBe("Trails::TestUnitRailtie");
+    expect(rbModName(TestUnitRailtie)).toBe("Trails::TestUnitRailtie");
     const generators = new Configuration().appGenerators();
     expect(generators.options.get("trails")).toMatchObject({
       testFramework: "test_unit",

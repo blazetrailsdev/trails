@@ -1,3 +1,4 @@
+import "../constants.trailties-active-model.generated.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import * as ActiveModel from "@blazetrails/activemodel";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
@@ -36,5 +37,3 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
-
-Object.defineProperty(Trailtie, "name", { value: "ActiveModel::Railtie" });

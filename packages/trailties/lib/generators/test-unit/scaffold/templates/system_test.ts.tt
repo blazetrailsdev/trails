@@ -1,0 +1,83 @@
+<% const className = ActiveSupport.Inflector.pluralize(this.className()); -%>
+<% const testClassName = `${className.split("::").pop()}Test`; -%>
+<% const modelClassName = this.className().split("::").pop(); -%>
+<% const root = "../".repeat(this.classPath().length + 1); -%>
+<% const indexUrl = ActiveSupport.Inflector.camelize(`${this.pluralTableName()}_url`, "lower"); -%>
+<% const showUrl = ActiveSupport.Inflector.camelize(`${this.singularTableName()}_url`, "lower"); -%>
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ApplicationSystemTestCase } from "<%= root %>application-system-test-case<%= this.ext() %>";
+import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...(this.isNamespaced() ? this.namespaceDirs() : []), ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
+
+export class <%= testClassName %> extends ApplicationSystemTestCase {
+  declare "@<%= this.singularTableName() %>": <%= modelClassName %>;
+
+  static {
+    this.setup(async function (this: <%= testClassName %>) {
+      this["@<%= this.singularTableName() %>"] = await this.<%= this.fixtureName() %>("one");
+    });
+  }
+}
+
+describe("<%= className %>Test", () => {
+  let t: <%= testClassName %>;
+
+  beforeEach(() => {
+    t = new <%= testClassName %>(expect.getState().currentTestName!);
+  });
+
+  afterEach(async () => {
+    await t._context?.close();
+  });
+
+  it("visiting the index", async () => {
+    const page = await t.page();
+    await page.goto(t.<%= indexUrl %>());
+    await expect.element(page.locator("h1", { hasText: "<%= ActiveSupport.Inflector.pluralize(this.humanName()) %>" })).toBeInTheDocument();
+  });
+
+  it("should create <%= this.humanName().toLowerCase() %>", async () => {
+    const page = await t.page();
+    await page.goto(t.<%= indexUrl %>());
+    await page.getByText("New <%= this.humanName().toLowerCase() %>").click();
+
+    <%- for (const [attr, value] of Object.entries(this.attributesHash())) { -%>
+    <%- if (this.isBoolean(attr)) { -%>
+    if (<%= value %>) await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").check();
+    <%- } else { -%>
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= value %> ?? "");
+    <%- } -%>
+    <%- } -%>
+    await page.getByText("Create <%= this.humanName() %>").click();
+
+    await expect.element(page.getByText("<%= this.humanName() %> was successfully created")).toBeInTheDocument();
+    await page.getByText("Back").click();
+  });
+
+  it("should update <%= this.humanName() %>", async () => {
+    const page = await t.page();
+    await page.goto(t.<%= showUrl %>(t["@<%= this.singularTableName() %>"]));
+    await page.getByText("Edit this <%= this.humanName().toLowerCase() %>").first().click();
+
+    <%- for (const [attr, value] of Object.entries(this.attributesHash())) { -%>
+    <%- if (this.isBoolean(attr)) { -%>
+    if (<%= value %>) await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").check();
+    <%- } else if (this.isDatetime(attr) || this.isTime(attr)) { -%>
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(String(<%= value %> ?? ""));
+    <%- } else { -%>
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= value %> ?? "");
+    <%- } -%>
+    <%- } -%>
+    await page.getByText("Update <%= this.humanName() %>").click();
+
+    await expect.element(page.getByText("<%= this.humanName() %> was successfully updated")).toBeInTheDocument();
+    await page.getByText("Back").click();
+  });
+
+  it("should destroy <%= this.humanName() %>", async () => {
+    const page = await t.page();
+    await page.goto(t.<%= showUrl %>(t["@<%= this.singularTableName() %>"]));
+    await page.getByText("Destroy this <%= this.humanName().toLowerCase() %>").first().click();
+
+    await expect.element(page.getByText("<%= this.humanName() %> was successfully destroyed")).toBeInTheDocument();
+  });
+});
