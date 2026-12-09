@@ -8,6 +8,7 @@ import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import {
   rbCDate,
+  rbModName,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
 } from "@blazetrails/ruby-compat/object";
@@ -46,11 +47,6 @@ const ABBR_MONTH_NAMES = [
   "Nov",
   "Dec",
 ];
-
-function objClassName(obj: object): string {
-  const klass = obj.constructor as typeof Date;
-  return Object.hasOwn(klass, "_trailsClassName") ? klass._trailsClassName : klass.name;
-}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -4498,8 +4494,6 @@ function deconstructKeys(
 }
 
 export class Date extends rbCDate {
-  static _trailsClassName = "Date";
-
   static Error = DateError;
 
   static ITALY = ITALY;
@@ -5115,7 +5109,9 @@ export class Date extends rbCDate {
 
   initializeCopy(date: Date): this {
     if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${objClassName(this)}: ${this.inspect()}`);
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+      );
     }
     if ((this as Date) === date) return this;
     const bdat = date.dat();
@@ -5661,7 +5657,7 @@ export class Date extends rbCDate {
     const of = this.mOf();
     const sf = this.mSf();
     return (
-      `#<${objClassName(this)}: ${this.toS()} ` +
+      `#<${rbModName(this.constructor)}: ${this.toS()} ` +
       `((${this.mRealJd()}j,${this.mDf()}s,${sf.denominator === 1n ? sf.numerator : sf.inspect()}n),` +
       `${of < 0 ? "" : "+"}${of}s,${
         Number.isFinite(this.start) ? this.start.toFixed(0) : this.start > 0 ? "Inf" : "-Inf"
@@ -5731,7 +5727,9 @@ export class Date extends rbCDate {
 
   marshalLoad(a: unknown[]): this {
     if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${objClassName(this)}: ${this.inspect()}`);
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+      );
     }
     if (!Array.isArray(a)) throw new TypeError("expected an array");
 
@@ -5854,8 +5852,6 @@ const DateWithoutParseStatics: (new (
 
 /** @noRailsEquivalent PERMANENT */
 export class DateTime extends DateWithoutParseStatics {
-  static override _trailsClassName = "DateTime";
-
   /** @internal */
   #jd?: number;
   #df?: number;
@@ -6515,7 +6511,9 @@ export class DateTime extends DateWithoutParseStatics {
 
   override initializeCopy(date: Date): this {
     if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${objClassName(this)}: ${this.inspect()}`);
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+      );
     }
     if ((this as Date) === date) return this;
     const bdat = date.dat();
@@ -6541,7 +6539,9 @@ export class DateTime extends DateWithoutParseStatics {
 
   override marshalLoad(a: unknown[]): this {
     if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${objClassName(this)}: ${this.inspect()}`);
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+      );
     }
     if (!Array.isArray(a)) throw new TypeError("expected an array");
 
