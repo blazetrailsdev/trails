@@ -3,6 +3,7 @@ import { Time } from "@blazetrails/date";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+import "../hooks/trackable.js";
 
 interface Request {
   remoteIp: string | null;

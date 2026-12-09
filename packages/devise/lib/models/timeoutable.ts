@@ -3,6 +3,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+import "../hooks/timeoutable.js";
 
 export const ClassMethods = {};
 Devise.Models!.config(ClassMethods, "timeoutIn");

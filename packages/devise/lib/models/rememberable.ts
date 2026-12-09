@@ -7,6 +7,9 @@ import { rbModName, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-comp
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+import "../strategies/rememberable.js";
+import "../hooks/rememberable.js";
+import "../hooks/forgetable.js";
 
 type Overridden =
   | "isValidForAuthentication"
