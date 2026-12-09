@@ -48,6 +48,7 @@
  * Usage:
  *   tsx body-pins.ts --pin <ruby-file> --package <pkg>  # pin/re-pin all pairs in one Ruby file
  *                                         (--package required when the file is in several packages)
+ *   tsx body-pins.ts --pin <ruby-file> --method <ruby-name> [--method …]  # pin only the named pairs
  *   tsx body-pins.ts --pin-all           # pin/re-pin every matched pair (floor)
  *   tsx body-pins.ts --pin-all --source <name>  # only that vendor source's pairs (a gem floor)
  *   tsx body-pins.ts --prune [--package <pkg>]  # drop pins whose pair no longer matches
@@ -233,13 +234,16 @@ function sortPins(pins: BodyPin[]): BodyPin[] {
 export function pinPairs(
   records: BodyHashRecord[],
   pins: BodyPin[],
-  select: { rubyFile: string; package?: string } | { all: true; packages?: ReadonlySet<string> },
+  select:
+    | { rubyFile: string; package?: string; methods?: ReadonlySet<string> }
+    | { all: true; packages?: ReadonlySet<string> },
 ): BodyPin[] {
   const byKey = new Map<string, BodyPin>(pins.map((p) => [keyOf(p), p]));
   for (const r of records) {
     if ("rubyFile" in select && r.rubyFile !== select.rubyFile) continue;
     if ("rubyFile" in select && select.package !== undefined && r.package !== select.package)
       continue;
+    if ("rubyFile" in select && select.methods && !select.methods.has(r.rubyName)) continue;
     if ("all" in select && select.packages && !select.packages.has(r.package)) continue;
     const key = keyOf(r);
     // Records dedupe to one pin per key (a Ruby method can appear under several
@@ -267,6 +271,21 @@ export function prunePins(records: BodyHashRecord[], pins: BodyPin[], pkg?: stri
   return sortPins(
     pins.filter((p) => (pkg !== undefined && p.package !== pkg) || current.has(keyOf(p))),
   );
+}
+
+/** The `--method` names that are not a matched pair of `rubyFile`. */
+export function unmatchedMethods(
+  records: BodyHashRecord[],
+  rubyFile: string,
+  methods: ReadonlySet<string>,
+  pkg?: string,
+): string[] {
+  const names = new Set(
+    records
+      .filter((r) => r.rubyFile === rubyFile && (pkg === undefined || r.package === pkg))
+      .map((r) => r.rubyName),
+  );
+  return [...methods].filter((m) => !names.has(m));
 }
 
 /**
@@ -402,6 +421,10 @@ export async function main(args: string[]): Promise<number> {
   }
 
   if (args.includes("--prune")) {
+    if (args.includes("--method")) {
+      console.error("body-pins: --method applies only to --pin <ruby-file>");
+      return 1;
+    }
     const next = prunePins(artifact.hashes, pins, packageName);
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
@@ -431,6 +454,21 @@ export async function main(args: string[]): Promise<number> {
     return 1;
   }
 
+  const methods = new Set<string>();
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== "--method") continue;
+    const name = args[i + 1];
+    if (name === undefined || name.startsWith("--")) {
+      console.error("body-pins: --method needs a Ruby method name");
+      return 1;
+    }
+    methods.add(name);
+  }
+  if (methods.size > 0 && (pinAll || pinFile === undefined)) {
+    console.error("body-pins: --method applies only to --pin <ruby-file>");
+    return 1;
+  }
+
   if (packageName !== undefined && (pinAll || pinFile === undefined)) {
     console.error("body-pins: --package applies only to --pin <ruby-file> or --prune");
     return 1;
@@ -451,6 +489,13 @@ export async function main(args: string[]): Promise<number> {
       );
       return 1;
     }
+    const unmatched = unmatchedMethods(artifact.hashes, pinFile, methods, packageName);
+    if (unmatched.length > 0) {
+      console.error(
+        `body-pins: ${unmatched.join(", ")} ${unmatched.length === 1 ? "is not a matched pair" : "are not matched pairs"} of ${pinFile}`,
+      );
+      return 1;
+    }
   }
 
   if (pinAll || pinFile) {
@@ -459,13 +504,17 @@ export async function main(args: string[]): Promise<number> {
           all: true,
           packages: source && new Set(source.packages.map((p) => p.name)),
         })
-      : pinPairs(artifact.hashes, pins, { rubyFile: pinFile!, package: packageName });
+      : pinPairs(artifact.hashes, pins, {
+          rubyFile: pinFile!,
+          package: packageName,
+          methods: methods.size > 0 ? methods : undefined,
+        });
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes, source?.name);
     console.log(
       `Wrote packages/*/parity/body-pins.json: ${next.length} pinned pair(s)` +
         (pinFile
-          ? ` (pinned/re-pinned ${pinFile})`
+          ? ` (pinned/re-pinned ${pinFile}${methods.size > 0 ? ` ${[...methods].join(", ")}` : ""})`
           : source
             ? ` (pinned all matched pairs of ${source.name})`
             : " (pinned all matched pairs)"),

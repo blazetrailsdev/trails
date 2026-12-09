@@ -27,6 +27,8 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   "packages/parity/eslint/ruby-compat-needs-mri-citation.test.mjs":
     "fixtures for the citation rule's resolver",
   "packages/parity/test/api-compare/jsdoc-tag-line.test.ts": "fixtures for the tag-line parser",
+  "packages/parity/test/api-compare/lint-inlined-from.test.ts":
+    "fixtures for the @inlinedFrom gate's stale-version arm",
   "packages/parity/lib/legacy-script-names.ts": "SKIPPED_PATHS is a path prefix, not a citation",
   "packages/parity/lib/vendor-recite.ts": "this codemod",
   "packages/parity/test/vendor-recite.test.ts": "the codemod's input-shape fixtures",
@@ -58,40 +60,39 @@ export async function lockedVersions(root: string): Promise<Record<string, strin
 
 const VERSION_SEGMENT = /^v?\d[\w.-]*$/;
 
-function citationPattern(): RegExp {
-  const names = SOURCES.map((s) => s.name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&"));
-  return new RegExp(`\\bvendor\\/(${names.join("|")})\\/([\\w.+-]+)(\\/?)`, "g");
-}
-
-function inlinedFromPattern(): RegExp {
-  const names = SOURCES.map((s) => s.name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&"));
-  return new RegExp(`(@inlinedFrom[ \\t]+\\S+[ \\t]+)((?:${names.join("|")})\\/\\S+)`, "g");
-}
+const SOURCE_NAMES = SOURCES.map((s) => s.name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|");
+const CITATION = new RegExp(`\\bvendor\\/(${SOURCE_NAMES})\\/([\\w.+-]+)(\\/?)`, "g");
+const INLINED_FROM = new RegExp(
+  `(@inlinedFrom[ \\t]+\\S+[ \\t]+)((?:${SOURCE_NAMES})\\/\\S+)`,
+  "g",
+);
+const BARE_CITATION = new RegExp(`(?<![\\w/.@-])(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*)\\/`, "g");
 
 /**
  * `text` with every citation naming its source's version in `versions`. An
- * `@inlinedFrom` citation is resolved with `vendor/` prepended and written
- * back without it.
+ * `@inlinedFrom` citation, and any bare `<source>/<version>/` one, is resolved
+ * with `vendor/` prepended and written back without it.
  */
 export function reciteText(
   text: string,
   versions: Readonly<Record<string, string>> = activeVersions(),
 ): string {
   const tagged = text.replace(
-    inlinedFromPattern(),
+    INLINED_FROM,
     (_match, head: string, citation: string) =>
       head + reciteText(`vendor/${citation}`, versions).slice("vendor/".length),
   );
-  return tagged.replace(
-    citationPattern(),
-    (_match, name: string, segment: string, slash: string) => {
-      const version = versions[name];
-      if (version === undefined) throw new Error(`no active version for vendor source "${name}"`);
-      if (segment === "bump-ledger") return `vendor/${name}/${segment}${slash}`;
-      if (VERSION_SEGMENT.test(segment)) return `vendor/${name}/${version}${slash}`;
-      return `vendor/${name}/${version}/${segment}${slash}`;
-    },
-  );
+  const bare = tagged.replace(BARE_CITATION, (match, name: string) => {
+    if (versions[name] === undefined) return match;
+    return reciteText(`vendor/${match}`, versions).slice("vendor/".length);
+  });
+  return bare.replace(CITATION, (_match, name: string, segment: string, slash: string) => {
+    const version = versions[name];
+    if (version === undefined) throw new Error(`no active version for vendor source "${name}"`);
+    if (segment === "bump-ledger") return `vendor/${name}/${segment}${slash}`;
+    if (VERSION_SEGMENT.test(segment)) return `vendor/${name}/${version}${slash}`;
+    return `vendor/${name}/${version}/${segment}${slash}`;
+  });
 }
 
 /**

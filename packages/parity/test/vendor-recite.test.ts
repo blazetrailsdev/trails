@@ -68,6 +68,16 @@ describe("vendor:recite", () => {
     expect(reciteText(cited("v8.1.0"), { rails: "v8.1.0" })).toBe(cited("v8.1.0"));
   });
 
+  it("rewrites a bare <source>/<version>/ citation, without adding vendor/", () => {
+    const site = (version: string) =>
+      `  ["I18n::Railtie", "rails/${version}/activesupport/lib/active_support/i18n_railtie.rb:10"],`;
+    expect(reciteText(site("v8.0.5.2"), { rails: "v8.1.4.1" })).toBe(site("v8.1.4.1"));
+    expect(reciteText(site("v8.1.4.1"), { rails: "v8.1.4.1" })).toBe(site("v8.1.4.1"));
+    const notCitations =
+      "@blazetrails/rails/v8.0.5.2/x github.com/rails/v8.0.5.2/x rails/activerecord/";
+    expect(reciteText(notCitations, { rails: "v8.1.4.1" })).toBe(notCitations);
+  });
+
   it("rewrites unversioned and stale citations and leaves versioned ones alone", async () => {
     const root = await fixtureTree();
     try {
