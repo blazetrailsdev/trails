@@ -3,6 +3,7 @@
 import eslint from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import { keepWideningDefaultCasts } from "./eslint/keep-widening-default-casts.mjs";
 import {
   prefilterNoFloatingPromises,
   prefilterNoMisusedPromises,
@@ -138,6 +139,9 @@ const typescriptEslintPlugin = {
       typescriptEslintRules["no-floating-promises"],
     ),
     "no-misused-promises": prefilterNoMisusedPromises(typescriptEslintRules["no-misused-promises"]),
+    "no-unnecessary-type-assertion": keepWideningDefaultCasts(
+      typescriptEslintRules["no-unnecessary-type-assertion"],
+    ),
   },
 };
 const typescriptEslintRecommended = tseslint.configs.recommended.map((config) =>
@@ -1343,18 +1347,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: {
-          // Files not included in any tsconfig.json — let projectService fall
-          // back to an inferred default project so the rule can type-check them.
-          allowDefaultProject: [
-            "packages/actionview/types/tse-modules.d.ts",
-            "packages/trailties/types/all.d.ts",
-            "packages/activerecord/scripts/materialize-model-declares.ts",
-            "packages/activerecord/scripts/materialize-model-declares.test.ts",
-            "packages/website/docs/.vitepress/config.ts",
-            "vitest.config.ts",
-            "vitest.dx-tests.config.ts",
-            "packages/ruby-compat/test-setup/class-paths.ts",
-          ],
+          allowDefaultProject: ["packages/website/docs/.vitepress/config.ts"],
         },
         tsconfigRootDir: import.meta.dirname,
       },

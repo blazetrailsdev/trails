@@ -201,8 +201,10 @@ function associationCalls(info: ClassInfo): AssociationCall[] {
 function superClassNameOf(cls: ts.ClassDeclaration): string | undefined {
   for (const hc of cls.heritageClauses ?? []) {
     if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
-    const expr = hc.types[0]?.expression;
-    if (expr && ts.isIdentifier(expr)) return expr.text;
+    const t = hc.types[0];
+    if (t && ts.isExpressionWithTypeArguments(t) && ts.isIdentifier(t.expression)) {
+      return t.expression.text;
+    }
   }
   return undefined;
 }
@@ -352,6 +354,7 @@ function collectModelClassNodes(sf: ts.SourceFile): Set<ts.ClassDeclaration> {
     for (const hc of cls.heritageClauses ?? []) {
       if (hc.token !== ts.SyntaxKind.ExtendsKeyword) continue;
       for (const t of hc.types) {
+        if (!ts.isExpressionWithTypeArguments(t)) continue;
         const expr = t.expression;
         if (!ts.isIdentifier(expr)) continue;
         const parent = resolveLexicalClass(cls, expr.text);

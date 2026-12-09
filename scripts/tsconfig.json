@@ -8,7 +8,7 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": ["**/*.ts", "**/*.mts"],
+  "include": ["**/*.ts", "**/*.mts", "../vitest.config.ts", "../vitest.dx-tests.config.ts"],
   "exclude": ["standalone-ar-install-smoke/fixture"],
   "references": [
     {
@@ -31,9 +31,6 @@
     },
     {
       "path": "../packages/trails-tsc"
-    },
-    {
-      "path": "../packages/activerecord/tsconfig.test.json"
     },
     {
       "path": "../packages/activerecord/tsconfig.test.json"

@@ -84,7 +84,7 @@ describe("ruby-compat leaf guard", () => {
     expect(runtime.exclude).toBeUndefined();
 
     const tests = JSON.parse(await readFile(path.join(PACKAGE_DIR, "tsconfig.test.json"), "utf-8"));
-    expect(tests.include).toEqual(["test"]);
+    expect(tests.include).toEqual(["test", "test-setup"]);
     expect(tests.references).toEqual([{ path: "./tsconfig.json" }]);
 
     const root = JSON.parse(await readFile(path.join(HERE, "..", "tsconfig.json"), "utf-8"));
