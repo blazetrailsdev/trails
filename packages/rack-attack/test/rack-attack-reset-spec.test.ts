@@ -30,7 +30,7 @@ describe("Rack::Attack.reset!", () => {
     }
   });
 
-  // PERMANENT-SKIP: the redis-store gem (`Redis::Store`) has no npm counterpart and is not ported.
+  // PERMANENT-SKIP: packages/rack-attack/CLAUDE.md, "redis-store is not ported (`Redis::Store`)".
   it.skip("should delete rack attack keys", () => {});
 
   it.runIf(REDIS_URL)("should delete rack attack keys", async () => {
