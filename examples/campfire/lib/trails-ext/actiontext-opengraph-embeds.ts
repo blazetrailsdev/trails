@@ -1,7 +1,7 @@
 import { HTTP } from "@blazetrails/ruby-compat/uri/http";
 import { ActionText } from "@blazetrails/actiontext";
 import { Model } from "@blazetrails/activemodel";
-import { include } from "@blazetrails/ruby-compat";
+import { include, stringSplit } from "@blazetrails/ruby-compat";
 import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { InvalidURIError, URI } from "@blazetrails/ruby-compat/uri";
@@ -93,7 +93,7 @@ export class OpengraphEmbed {
       isPresent(host) &&
       !host!.includes("%") &&
       host!.includes(".") &&
-      this.isDomainEnding(host!.split(".").at(-1)!)
+      this.isDomainEnding(stringSplit(host!, ".").at(-1)!)
     );
   }
 
