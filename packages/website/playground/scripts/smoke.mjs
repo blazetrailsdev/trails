@@ -631,6 +631,10 @@ try {
   );
   if ((await page.locator("#url").inputValue()) !== "/notes/new")
     throw new Error("a preview load replaced the address being typed");
+  await page.locator("#url").blur();
+  if ((await page.locator("#url").inputValue()) === "/notes/new")
+    throw new Error("an abandoned address outlived the preview load it held off");
+  await page.locator("#url").fill("/notes/new");
   await page.locator("#url").press("Enter");
   await see("h1", "New note");
   await frame.locator('input[type="number"][name="note[stars]"]').waitFor();
