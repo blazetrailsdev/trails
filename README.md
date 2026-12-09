@@ -161,7 +161,7 @@ pnpm db:migrate
 == 20261023194933 CreatePosts: migrated (0.0112s) =============================
 ```
 
-The migration subclasses `Migration.get(8.0)`, Rails' `ActiveRecord::Migration[8.0]`,
+The migration subclasses `Migration.get(8.1)`, Rails' `ActiveRecord::Migration[8.1]`,
 and the migrate writes
 `db/schema.ts` from the live database, as Rails writes `schema.rb`:
 
@@ -169,7 +169,7 @@ and the migrate writes
 // db/migrate/20261023194933_create_posts.ts
 import { Migration } from "@blazetrails/activerecord";
 
-export class CreatePosts extends Migration.get(8.0) {
+export class CreatePosts extends Migration.get(8.1) {
   async change(): Promise<void> {
     await this.createTable("posts", (t) => {
       t.string("title");
