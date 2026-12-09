@@ -127,13 +127,12 @@ export const ClassMethods = {
     if (rbObjRespondTo(attributes, "permit")) {
       attributes = (
         attributes as {
-          slice(...keys: string[]): { permitBang(): { toH(): { toHash(): Attributes } } };
+          slice(...keys: string[]): { permitBang(): { toH(): Attributes } };
         }
       )
         .slice(...this.confirmationKeys)
         .permitBang()
-        .toH()
-        .toHash();
+        .toH();
     }
 
     const unconfirmedRequiredAttributes = this.confirmationKeys.map((k) =>
