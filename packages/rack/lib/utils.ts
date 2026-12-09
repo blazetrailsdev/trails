@@ -83,8 +83,12 @@ export function unescape(s: string, encoding: Encoding = Encoding.UTF_8): string
   return URI.decodeWwwFormComponent(s, encoding);
 }
 
-export function parseQuery(qs: string, d?: string): Record<string, string | string[] | null> {
-  return _defaultQueryParser.parseQuery(qs, d);
+export function parseQuery(
+  qs: string,
+  d: string | null = null,
+  unescaper: ((s: string) => string) | null = null,
+): Record<string, string | string[] | null> {
+  return _defaultQueryParser.parseQuery(qs, d, unescaper);
 }
 
 export function parseNestedQuery(qs: string | null | undefined, d?: string): Record<string, any> {

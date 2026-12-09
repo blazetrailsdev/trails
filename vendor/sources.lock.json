@@ -172,6 +172,10 @@
       "ref": "v3.0.0",
       "sha": "f73bcd39b91c19ffa3d059dccc5d6ae62f24340a"
     },
+    "rack-protection": {
+      "ref": "v4.2.2",
+      "sha": "ebcaff20b358ad44948dfb23f7419087e592f0ba"
+    },
     "rack-proxy": {
       "ref": "v2.0.1",
       "sha": "1ca3d3dc9a2aaf730ed25aa9685924d3d12450f3"

@@ -2124,6 +2124,25 @@ importers:
         specifier: 25.3.5
         version: 25.3.5
 
+  packages/rack-protection:
+    dependencies:
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 25.3.5
+        version: 25.3.5
+
   packages/rack-proxy:
     dependencies:
       '@blazetrails/rack':
@@ -3148,6 +3167,9 @@ importers:
       '@blazetrails/rack-cors':
         specifier: workspace:*
         version: link:../../packages/rack-cors
+      '@blazetrails/rack-protection':
+        specifier: workspace:*
+        version: link:../../packages/rack-protection
       '@blazetrails/rack-proxy':
         specifier: workspace:*
         version: link:../../packages/rack-proxy
