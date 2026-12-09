@@ -274,7 +274,9 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * of that file, and with their ancestors. A `…Host` interface also pairs with
  * the Ruby classes that include those entities and their ancestors, since the
  * members it types are its host class's. Its ivars come from those entities
- * only, as Ruby sets them per class.
+ * only, as Ruby sets them per class, and include the class-level ones a module
+ * sets on its includer (`base.instance_eval { @timezones = [] }`,
+ * `tzinfo/format1/timezone_index_definition.rb:18-22`).
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
   const everyEntity = new Map<string, ClassInfo>();
@@ -348,6 +350,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
                 ...fqns,
                 ...fqns.flatMap((fqn) => hostClasses(entities, includers, fqn, rubyClasses)),
               ];
+      const hostInterface = matching.length === 0 && tsName?.endsWith("Host") === true;
       const paired = [...new Set(roots.flatMap((fqn) => ancestors(entities, fqn)))];
       const methods = new Map<string, boolean>();
       for (const info of paired) addMethods(methods, info);
@@ -363,6 +366,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         methods,
         ivars: new Set([
           ...withHosts.flatMap((info) => info.ivars ?? []),
+          ...(hostInterface ? withHosts.flatMap((info) => info.classIvars ?? []) : []),
           ...(file !== undefined ? (EXTENSION_IVARS[`${pkg}/${file}`]?.ivars ?? []) : []),
         ]),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),

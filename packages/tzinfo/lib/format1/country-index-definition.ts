@@ -5,6 +5,7 @@ import { StringDeduper } from "../string-deduper.js";
 import { CountryDefiner } from "./country-definer.js";
 
 export interface CountryIndexDefinitionHost {
+  /** @internal */
   _countries: Record<string, CountryInfo>;
   /** @internal */
   _descriptionDeduper?: StringDeduper | null;

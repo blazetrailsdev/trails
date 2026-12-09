@@ -2,6 +2,7 @@ import { extend, rbModAppendFeatures } from "@blazetrails/ruby-compat/include";
 import { StringDeduper } from "../string-deduper.js";
 
 export interface TimezoneIndexDefinitionHost {
+  /** @internal */
   _timezones: string[];
   /** @internal */
   _dataTimezones: string[];

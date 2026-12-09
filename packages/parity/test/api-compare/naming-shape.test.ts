@@ -377,6 +377,16 @@ describe("labelNamingShapes", () => {
     ).toBe("ivar");
   });
 
+  it("pairs a host interface with the ivars append_features sets on the includer", () => {
+    const definition = klass("timezone_index_definition.rb", []);
+    (definition as { classIvars: string[] }).classIvars = ["timezones"];
+    const ruby = { pkg: { classes: {}, modules: { TimezoneIndexDefinition: definition } } };
+    const label = (tsName: string) =>
+      labelOne(ruby, "timezone-index-definition.ts", tsName, method("_timezones"));
+    expect(label("TimezoneIndexDefinitionHost")).toBe("ivar");
+    expect(label("TimezoneIndexDefinition")).toBe("invented");
+  });
+
   it("pairs a host interface with a host class that includes it from another gem", () => {
     const base = klass("base.rb", []);
     (base as { includes: string[] }).includes = ["ActionView::Rendering", "Rendering"];
