@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
@@ -138,8 +139,7 @@ export const ClassMethods = {
       k === "email" ? "unconfirmed_email" : k,
     );
     const unconfirmedAttributes = { ...(attributes as Attributes) };
-    unconfirmedAttributes.unconfirmed_email = unconfirmedAttributes.email ?? null;
-    delete unconfirmedAttributes.email;
+    unconfirmedAttributes.unconfirmed_email = hashDelete(unconfirmedAttributes, "email");
     return this.findOrInitializeWithErrors(
       unconfirmedRequiredAttributes,
       unconfirmedAttributes,
@@ -325,7 +325,10 @@ export class Confirmable {
 
   /** @internal */
   async generateConfirmationTokenBang(this: ConfirmableRecord): Promise<unknown> {
-    return this.generateConfirmationToken() && (await this.save({ validate: false }));
+    const generated = this.generateConfirmationToken();
+    return generated != null && generated !== false
+      ? await this.save({ validate: false })
+      : generated;
   }
 
   /** @internal */

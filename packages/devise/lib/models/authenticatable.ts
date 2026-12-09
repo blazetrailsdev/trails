@@ -9,6 +9,7 @@ import {
   tryCall,
   withIndifferentAccess,
 } from "@blazetrails/activesupport";
+import { toH } from "@blazetrails/ruby-compat/array";
 import { merge } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -148,14 +149,8 @@ export const ClassMethods = {
     attributes: unknown,
     error = ":invalid",
   ): Promise<AuthenticatableRecord> {
-    if (rbObjRespondTo(attributes, "permitBang")) {
-      (attributes as { permitBang(): unknown }).permitBang();
-    }
-    attributes = withIndifferentAccess(
-      rbObjRespondTo(attributes, "toH")
-        ? (attributes as { toH(): Options }).toH()
-        : (attributes as Options),
-    )
+    tryCall(attributes as object, "permitBang");
+    attributes = withIndifferentAccess(toH(attributes as Options | { toH(): Options }))
       .slice(...requiredAttributes)
       .deleteIf((_key, value) => isBlank(value));
 

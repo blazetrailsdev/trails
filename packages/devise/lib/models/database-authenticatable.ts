@@ -1,5 +1,6 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
+import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -117,8 +118,7 @@ export class DatabaseAuthenticatable {
   }
 
   async updateWithPassword(this: DatabaseAuthenticatableRecord, params: Params): Promise<unknown> {
-    const currentPassword = (params.currentPassword ?? null) as string | null;
-    delete params.currentPassword;
+    const currentPassword = hashDelete(params, "currentPassword") as string | null;
 
     if (isBlank(params.password)) {
       delete params.password;
