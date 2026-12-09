@@ -27,8 +27,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   "packages/parity/eslint/ruby-compat-needs-mri-citation.test.mjs":
     "fixtures for the citation rule's resolver",
   "packages/parity/test/api-compare/jsdoc-tag-line.test.ts": "fixtures for the tag-line parser",
-  "packages/parity/eslint/inlined-from-placement.test.mjs":
-    "fixtures for the @inlinedFrom placement rule's stale-version arm",
   "packages/parity/test/api-compare/lint-inlined-from.test.ts":
     "fixtures for the @inlinedFrom gate's stale-version arm",
   "packages/parity/lib/legacy-script-names.ts": "SKIPPED_PATHS is a path prefix, not a citation",

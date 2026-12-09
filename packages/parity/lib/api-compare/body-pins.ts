@@ -47,8 +47,8 @@
  *
  * Usage:
  *   tsx body-pins.ts --pin <ruby-file> --package <pkg>  # pin/re-pin all pairs in one Ruby file
- *   tsx body-pins.ts --pin <ruby-file> --method <ruby-name> [--method …]  # pin only the named pairs
  *                                         (--package required when the file is in several packages)
+ *   tsx body-pins.ts --pin <ruby-file> --method <ruby-name> [--method …]  # pin only the named pairs
  *   tsx body-pins.ts --pin-all           # pin/re-pin every matched pair (floor)
  *   tsx body-pins.ts --pin-all --source <name>  # only that vendor source's pairs (a gem floor)
  *   tsx body-pins.ts --prune [--package <pkg>]  # drop pins whose pair no longer matches
@@ -273,10 +273,6 @@ export function prunePins(records: BodyHashRecord[], pins: BodyPin[], pkg?: stri
   );
 }
 
-/**
- * The packages whose matched pairs include `rubyFile`. `rubyFile` is
- * package-relative, so a bare `base.rb` names one file in many packages.
- */
 /** The `--method` names that are not a matched pair of `rubyFile`. */
 export function unmatchedMethods(
   records: BodyHashRecord[],
@@ -292,6 +288,10 @@ export function unmatchedMethods(
   return [...methods].filter((m) => !names.has(m));
 }
 
+/**
+ * The packages whose matched pairs include `rubyFile`. `rubyFile` is
+ * package-relative, so a bare `base.rb` names one file in many packages.
+ */
 export function packagesOfRubyFile(records: BodyHashRecord[], rubyFile: string): string[] {
   return [...new Set(records.filter((r) => r.rubyFile === rubyFile).map((r) => r.package))].sort();
 }
@@ -421,6 +421,10 @@ export async function main(args: string[]): Promise<number> {
   }
 
   if (args.includes("--prune")) {
+    if (args.includes("--method")) {
+      console.error("body-pins: --method applies only to --pin <ruby-file>");
+      return 1;
+    }
     const next = prunePins(artifact.hashes, pins, packageName);
     await saveManifest(next);
     await clearLedgerRows(pins, next, artifact.hashes);
@@ -460,7 +464,7 @@ export async function main(args: string[]): Promise<number> {
     }
     methods.add(name);
   }
-  if (methods.size > 0 && pinFile === undefined) {
+  if (methods.size > 0 && (pinAll || pinFile === undefined)) {
     console.error("body-pins: --method applies only to --pin <ruby-file>");
     return 1;
   }

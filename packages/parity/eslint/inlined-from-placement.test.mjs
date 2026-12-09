@@ -2,6 +2,7 @@ import { RuleTester } from "eslint";
 import rule from "./inlined-from-placement.mjs";
 import { activeVersion, SOURCES } from "../../../vendor/sources.ts";
 
+const SOLID_CACHE = `solid_cache/${activeVersion(SOURCES.find((s) => s.name === "solid_cache"))}`;
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails"))}`;
 
 const tester = new RuleTester({
@@ -42,7 +43,7 @@ tester.run("inlined-from-placement", rule, {
     {
       code: onMethod(
         "setupBang",
-        "SolidCache::Store::Connections#setup! solid_cache/v1.0.7/lib/solid_cache/store/connections.rb:42-44",
+        `SolidCache::Store::Connections#setup! ${SOLID_CACHE}/lib/solid_cache/store/connections.rb:42-44`,
       ),
       filename: "/repo/packages/solid-cache/lib/store.ts",
     },
