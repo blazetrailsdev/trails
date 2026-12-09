@@ -33,6 +33,10 @@ describe("vendor citations", () => {
       "packages/a/src/tagged.ts":
         "/**\n * @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84\n" +
         " * @inlinedFrom ActiveRecord::Core#initialize rails/v0.0.0/activerecord/lib/active_record/core.rb:471-482\n */\n",
+      "packages/a/src/bare.ts":
+        'const site = "rails/v8.0.5.2/railties/lib/rails/railtie.rb:1";\n' +
+        'const stale = "rails/v8.0.1/activesupport/lib/active_support/testing/method_call_assertions.rb:63-65";\n' +
+        'const pkg = "@blazetrails/rails/v8.0.1/x";\n',
     };
     try {
       for (const [path, text] of Object.entries(files)) {
@@ -46,6 +50,7 @@ describe("vendor citations", () => {
         "packages/a/src/unversioned.ts:2",
         "docs/stale.md:1",
         "packages/a/src/tagged.ts:3",
+        "packages/a/src/bare.ts:2",
       ]);
     } finally {
       await rm(root, { recursive: true, force: true });

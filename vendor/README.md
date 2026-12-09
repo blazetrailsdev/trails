@@ -5,7 +5,7 @@ schema-parity tooling.
 
 - `sources.ts` — declarative registry. Single source of truth for which
   gems we mirror and at what version.
-- Per-source, per-version subdirs (`rails/v8.0.5.2/`, `rack/v3.2.8/`,
+- Per-source, per-version subdirs (`rails/v8.1.4.1/`, `rack/v3.2.8/`,
   `ruby/v3.3.11/`, …) are gitignored shallow clones of the upstream repo at
   the pinned tag. The version directory is `versionDir(ref)` in `sources.ts`
   — the tag with `_` normalized to `.`, so MRI's `v3_3_11` lands at
@@ -333,7 +333,8 @@ bump inside a line moves only `TINY` / `PRE`.
 7. **Burn down.** Each story re-verifies its ledgered bodies against the new
    tree, fixes the port, and runs
    `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which
-   deletes the rows it clears; `pnpm parity:api:pins` shows what is left. Port
+   deletes the rows it clears (add `--method <ruby-name>`, repeatable, to pin
+   only the methods re-read); `pnpm parity:api:pins` shows what is left. Port
    what is new, delete what is gone, and re-read each recited citation from
    the saved `--check` list: `vendor:recite` rewrites only the version
    segment, so a citation that still resolves can name a line whose code

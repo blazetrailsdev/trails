@@ -12,7 +12,9 @@ import {
   pinPairs,
   prunePins,
   sourceRefOf,
+  unmatchedMethods,
 } from "../../lib/api-compare/body-pins.js";
+import { clearedRows, type LedgerRow } from "../../lib/api-compare/bump-ledger.js";
 import { SOURCES } from "../../../../vendor/sources.js";
 
 function record(over: Partial<BodyHashRecord> = {}): BodyHashRecord {
@@ -200,6 +202,52 @@ describe("packagesOfRubyFile", () => {
     ];
     const next = pinPairs(records, existing, { rubyFile: "base.rb", package: "activerecord" });
     expect(next.map((p) => p.digest)).toEqual(["old2", "new1"]);
+  });
+});
+
+describe("pinPairs with methods", () => {
+  it("pins only the named pairs and leaves the file's other ledger rows in place", () => {
+    const records = [
+      record({ rubyFile: "abstract_adapter.rb", rubyName: "expire", digest: "new1" }),
+      record({ rubyFile: "abstract_adapter.rb", rubyName: "clean!", digest: "new2" }),
+      record({ rubyFile: "abstract_adapter.rb", rubyName: "verify!", digest: "new3" }),
+    ];
+    const existing = [
+      pin({ rubyFile: "abstract_adapter.rb", rubyName: "expire", digest: "old1" }),
+      pin({ rubyFile: "abstract_adapter.rb", rubyName: "clean!", digest: "old2" }),
+      pin({ rubyFile: "abstract_adapter.rb", rubyName: "verify!", digest: "old3" }),
+    ];
+    const next = pinPairs(records, existing, {
+      rubyFile: "abstract_adapter.rb",
+      methods: new Set(["expire", "clean!"]),
+    });
+    expect(next.map((p) => `${p.rubyName}=${p.digest}`)).toEqual([
+      "clean!=new2",
+      "expire=new1",
+      "verify!=old3",
+    ]);
+    const row = (rubyName: string): LedgerRow => ({
+      package: "activerecord",
+      rubyFile: "abstract_adapter.rb",
+      rubyName,
+      kind: "drift",
+      from: "v8.0.5.2",
+      to: "v8.1.4.1",
+    });
+    const cleared = clearedRows(
+      [row("expire"), row("clean!"), row("verify!")],
+      existing,
+      next,
+      currentDigests(records),
+    );
+    expect(cleared.map((r) => r.rubyName)).toEqual(["expire", "clean!"]);
+  });
+
+  it("refuses a name that is not a matched pair of the file", () => {
+    const records = [record({ rubyFile: "abstract_adapter.rb", rubyName: "expire" })];
+    expect(
+      unmatchedMethods(records, "abstract_adapter.rb", new Set(["expire", "save", "nope"])),
+    ).toEqual(["save", "nope"]);
   });
 });
 
