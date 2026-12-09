@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { Process } from "../lib/process.js";
+import { rbFSpawn } from "../lib/kernel-fork.js";
 import { getProcessAdapter } from "../lib/process-adapter.js";
 import { Errno } from "../lib/errno.js";
 
@@ -83,5 +84,19 @@ describe("Process", () => {
 
     expect(Process.kill(0, Process.pid)).toBe(1);
     expect(() => Process.kill(0, 4194305)).toThrow(Errno.ESRCH);
+  });
+
+  it("spawn starts a child without waiting, and wait answers once it exits", async () => {
+    const pid = rbFSpawn({}, "exit 3");
+    expect(pid).toBeGreaterThan(0);
+    expect(await Process.wait(pid)).toBe(pid);
+    expect(Process.lastStatus!.exitstatus()).toBe(3);
+  });
+
+  it("spawn with pgroup: true lets kill signal the child's process group", async () => {
+    const pid = rbFSpawn({}, "sleep", "30", { pgroup: true });
+    expect(Process.kill("-TERM", pid)).toBe(1);
+    await Process.wait(pid);
+    expect(Process.lastStatus!.termsig()).toBe(15);
   });
 });

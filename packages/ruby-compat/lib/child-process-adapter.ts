@@ -53,6 +53,21 @@ export interface ChildProcessAdapter {
   ): number;
   spawnSync(cmd: string, args: string[], options?: SpawnSyncOptions): SpawnSyncResult;
   /**
+   * Starts the child without waiting for it and answers its pid, as
+   * `rb_f_spawn` does (`vendor/ruby/v3.3.11/process.c:4808`); `exit` is called
+   * once it is waited for. `command` and `args` are as {@link system} takes
+   * them. `options.out` / `options.err` is a filename opened truncated
+   * (`process.c:1985`), and `options.pgroup` `true` puts the child in a new
+   * process group of its own (`process.c:2069-2078`).
+   */
+  spawn?(
+    command: string,
+    env: Record<string, string | undefined>,
+    args: string[] | null,
+    options: { out?: string; err?: string; pgroup?: boolean },
+    exit: (status: WaitStatus) => void,
+  ): number;
+  /**
    * Runs the child with the parent's stdio and resolves once it is waited for.
    * With no `args`, `command` is a command line for `/bin/sh -c` (`proc_exec_sh`,
    * `vendor/ruby/v3.3.11/process.c:1788`); with `args` it is the program, exec'd
@@ -304,6 +319,23 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       child.on("message", message);
       child.on("exit", (code, signal) => exit({ pid, status: code, signal }));
       return pid;
+    },
+    spawn(command, env, args, options, exit) {
+      const out = options.out != null ? File.open(options.out, "w") : null;
+      const err = options.err != null ? File.open(options.err, "w") : null;
+      const [file, argv] = args == null ? ["/bin/sh", ["-c", command]] : [command, args];
+      const child = cp.spawn(file, argv, {
+        env,
+        stdio: ["inherit", out?.fileno() ?? "inherit", err?.fileno() ?? "inherit"],
+        detached: options.pgroup === true,
+      });
+      out?.close();
+      err?.close();
+      child.on("error", (error) =>
+        exit({ pid: child.pid ?? null, status: null, signal: null, error }),
+      );
+      child.on("close", (status, signal) => exit({ pid: child.pid ?? null, status, signal }));
+      return child.pid ?? -1;
     },
     spawnSync(cmd, args, options) {
       const outFile = options?.out != null ? File.open(options.out, "w") : null;

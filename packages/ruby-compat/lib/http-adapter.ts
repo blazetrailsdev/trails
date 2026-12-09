@@ -114,7 +114,7 @@ export interface HttpSslOptions {
 }
 
 export interface HttpAdapter {
-  createServer(handler: (req: HttpRequest, res: HttpResponse) => void): HttpServer;
+  createServer(handler?: (req: HttpRequest, res: HttpResponse) => void): HttpServer;
   connect?(options: HttpConnectOptions): Promise<HttpClientSocket>;
   getaddress?(host: string): Promise<string>;
   getaddrinfo?(host: string): Promise<string[]>;
@@ -175,7 +175,7 @@ type NodeSocket = {
 };
 
 type NodeHttp = {
-  createServer: (handler: (req: HttpRequest, res: HttpResponse) => void) => HttpServer;
+  createServer: (handler?: (req: HttpRequest, res: HttpResponse) => void) => HttpServer;
 };
 
 type NodeNet = {

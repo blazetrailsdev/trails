@@ -1,7 +1,9 @@
+import { include } from "@blazetrails/ruby-compat/include";
+import { Singleton } from "@blazetrails/ruby-compat/singleton";
 import { Mail } from "./mail.js";
 
 export class Configuration {
-  private static _instance: Configuration | null = null;
+  declare static instance: () => Configuration;
 
   private _encodeLanguage: string | null = null;
   private _deliveryMethod: unknown;
@@ -10,10 +12,6 @@ export class Configuration {
   constructor() {
     this._deliveryMethod = null;
     this._retrieverMethod = null;
-  }
-
-  static instance(): Configuration {
-    return (Configuration._instance ||= new Configuration());
   }
 
   deliveryMethod(method: unknown = null, settings: Record<string, unknown> = {}): unknown {
@@ -76,3 +74,5 @@ export class Configuration {
     return value != null ? (this._encodeLanguage = value) : (this._encodeLanguage ||= "en");
   }
 }
+
+include(Configuration, Singleton);
