@@ -17,7 +17,7 @@ import {
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { constantize, safeConstantize } from "./inflector.js";
-import { callerLocations, type CallerLocation } from "./deprecation.js";
+import { callerLocations, type CallerLocation } from "./deprecation/reporting.js";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 
 export class DelegationError extends Error {
