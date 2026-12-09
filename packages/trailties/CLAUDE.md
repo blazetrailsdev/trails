@@ -443,7 +443,7 @@ a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
 
 ## A ported gem's Rails-version probe reads the mirrored version (`Trails.RAILS_VERSION`)
 
-`Rails::VERSION` (`vendor/rails/v8.0.5.2/railties/lib/rails/gem_version.rb:9-16`)
+`Rails::VERSION` (`vendor/rails/v8.1.4.1/railties/lib/rails/gem_version.rb:9-16`)
 ports as `Trails.VERSION`, trails' own npm version (`0.1.0-alpha…`). A gem that
 probes the Rails version to pick an arm (devise's
 `vendor/devise/v5.0.4/test/rails_app/config/boot.rb:11-21` and
