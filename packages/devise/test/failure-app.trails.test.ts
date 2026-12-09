@@ -15,4 +15,23 @@ describe("FailureApp.default_url_options", () => {
       ).toEqual({ host: "parent.host" });
     });
   });
+
+  it("writes through the class_attribute writer after the override", () => {
+    class Sub extends FailureApp {}
+    Sub.defaultUrlOptions = { host: "sub.host" };
+    expect(Sub.defaultUrlOptions).toEqual({ host: "sub.host" });
+  });
+});
+
+describe("FailureApp#http_auth_body", () => {
+  it("dumps the Symbol-keyed error hash for a yaml request", () => {
+    const app = new FailureApp() as unknown as {
+      requestFormat(): unknown;
+      i18nMessage(): string;
+      httpAuthBody(): string;
+    };
+    app.requestFormat = () => ":yaml";
+    app.i18nMessage = () => "Denied.";
+    expect(app.httpAuthBody()).toBe("---\n:error: Denied.\n");
+  });
 });

@@ -5,6 +5,7 @@ import { I18n, TopLevel } from "@blazetrails/activesupport";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined } from "@blazetrails/ruby-compat/include";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
@@ -66,6 +67,14 @@ export class Engine extends TrailsEngine {
         if (Object.keys(Devise.omniauthConfigs).length > 0) {
           Devise.includeHelpers(Devise.OmniAuth!);
         }
+      },
+    );
+
+    this.initializer(
+      "devise.failure_app",
+      { after: "load_config_initializers", before: "build_middleware_stack" },
+      async () => {
+        await rbFRequire(Devise.loadPath, "devise/failure_app");
       },
     );
 

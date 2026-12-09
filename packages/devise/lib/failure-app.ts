@@ -50,7 +50,7 @@ type Request = ActionDispatchRequest & {
 };
 
 const HASH_CONVERSIONS: Record<string, (hash: Options) => unknown> = {
-  to_yaml: (hash) => toYaml(hash),
+  to_yaml: (hash) => toYaml({ ":error": hash.error }),
   to_json: (hash) =>
     ToJsonWithActiveSupportEncoder.toJSON.call(
       hash as unknown as ToJsonWithActiveSupportEncoderHost,
@@ -116,6 +116,15 @@ export class FailureApp extends ActionController.Metal {
   static get defaultUrlOptions(): Options {
     const parent = constantize(Devise.parentController);
     return (tryCall(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
+  }
+
+  static set defaultUrlOptions(value: Options) {
+    Object.defineProperty(this, "defaultUrlOptions", {
+      value,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
   }
 
   async respond(): Promise<void> {
