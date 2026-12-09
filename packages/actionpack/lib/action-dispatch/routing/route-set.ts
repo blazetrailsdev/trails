@@ -1402,6 +1402,10 @@ export class RouteSet {
     return polymorphicUrlFn.call(this, recordOrHashOrArray, options);
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   recognizePathWithRequest(
     req: AdRequest,
     path: string,
@@ -1409,15 +1413,6 @@ export class RouteSet {
     { raiseOnMissing = true }: { raiseOnMissing?: boolean } = {},
   ): Record<string, unknown> | undefined {
     let pathParameters: Record<string, unknown> | undefined;
-    const matches = (app: Endpoint): boolean => {
-      const matched = app.matches(req);
-      if (matched instanceof Promise) {
-        throw new ArgumentError(
-          `recognize_path cannot await the async constraint on ${rbInspect(path)}`,
-        );
-      }
-      return matched;
-    };
     this.router.recognize(req, (route, params) => {
       Object.assign(params, extras);
       for (const [key, value] of Object.entries(params)) {
@@ -1427,7 +1422,13 @@ export class RouteSet {
       }
       req.pathParameters = params;
       const app = route.app as Endpoint;
-      if (matches(app) && app.dispatcher()) {
+      const matched = app.matches(req);
+      if (typeof matched !== "boolean") {
+        throw new ArgumentError(
+          `recognize_path cannot await the async constraint on ${rbInspect(path)}`,
+        );
+      }
+      if (matched && app.dispatcher()) {
         try {
           req.controllerClass();
         } catch (e) {
@@ -1441,7 +1442,7 @@ export class RouteSet {
 
         pathParameters = req.pathParameters;
         return true;
-      } else if (matches(app) && app.engine()) {
+      } else if (matched && app.engine()) {
         const engineParameters = (app.rackApp() as { routes(): RouteSet })
           .routes()
           .recognizePathWithRequest(req, path, extras, { raiseOnMissing: false });

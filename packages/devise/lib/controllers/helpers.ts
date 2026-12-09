@@ -137,15 +137,15 @@ export class Helpers {
   /** @internal */
   private _requestFormat?: unknown;
 
-  static defineHelpers(mapping: Mapping | string): void {
-    mapping = (mapping as Mapping).name;
-    const name = camelize(mapping);
+  static defineHelpers(mapping: Mapping): void {
+    const scope = mapping.name;
+    const name = camelize(scope);
 
     rbModDefineMethod(
       this,
       `authenticate${name}Bang`,
       async function (this: Host, opts: Options = {}) {
-        opts.scope = mapping;
+        opts.scope = scope;
         opts.locale = I18n.locale();
         if (!this.isDeviseController() || rtest(hashDelete(opts, "force"))) {
           return await this.warden.authenticateBang(opts);
@@ -159,12 +159,12 @@ export class Helpers {
 
     rbModDefineMethod(this, `current${name}`, async function (this: Host) {
       const self = this as unknown as Options;
-      return (self[`_current${name}`] ??= await this.warden.authenticate({ scope: mapping }));
+      return (self[`_current${name}`] ??= await this.warden.authenticate({ scope: scope }));
     });
 
-    rbModDefineMethod(this, `${camelize(mapping, "lower")}Session`, async function (this: Host) {
+    rbModDefineMethod(this, `${camelize(scope, "lower")}Session`, async function (this: Host) {
       const current = await rbFSend(this, `current${name}`);
-      return rtest(current) ? await this.warden.session(mapping) : current;
+      return rtest(current) ? await this.warden.session(scope) : current;
     });
 
     onLoad("action_controller", function (this: HelpersClass) {
@@ -172,7 +172,7 @@ export class Helpers {
         this.helperMethod(
           `current${name}`,
           `is${name}SignedIn`,
-          `${camelize(mapping, "lower")}Session`,
+          `${camelize(scope, "lower")}Session`,
         );
       }
     });

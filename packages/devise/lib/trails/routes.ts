@@ -13,7 +13,7 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { strSqueeze } from "@blazetrails/ruby-compat/string/tr";
@@ -425,11 +425,11 @@ rbModDefineMethod(
   ): void {
     const constraint: (request: Request) => unknown = async (request) => {
       const warden = request.env["warden"] as WardenProxy;
-      const applied = await rbFSend(warden, methodToApply, { scope: scope });
+      const applied = await warden[methodToApply]({ scope: scope });
       return (
         applied != null &&
         applied !== false &&
-        (block == null || block.call(null, await warden.user(scope)))
+        (block == null || rbProcCall(block, await warden.user(scope)))
       );
     };
 

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RouteSet } from "@blazetrails/actionpack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
@@ -201,6 +203,45 @@ describe("devise_for", () => {
       ).toThrow(
         "Devise.secret_key was not set. Please add the following to your Devise initializer:",
       );
+    });
+  });
+
+  it("warns and skips a resource whose model is not defined", async () => {
+    const mapping = {
+      className: "Ghost",
+      get to(): never {
+        throw new NameError("uninitialized constant Ghost", "Ghost");
+      },
+    };
+    const warned = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      await swap(Devise, { addMapping: () => mapping }, () => {
+        new RouteSet().draw(function () {
+          this.deviseFor("ghosts");
+        });
+      });
+      expect(warned.mock.calls.flat().join("")).toContain(
+        "[WARNING] You provided devise_for :ghosts but there is no model Ghost defined in your application",
+      );
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  it("re-raises a NameError for a class name the resource does not classify to", async () => {
+    const error = new NoMethodError("undefined method 'devise' for nil", "devise");
+    const mapping = {
+      className: "Phantom",
+      get to(): never {
+        throw error;
+      },
+    };
+    await swap(Devise, { addMapping: () => mapping }, () => {
+      expect(() =>
+        new RouteSet().draw(function () {
+          this.deviseFor("ghosts");
+        }),
+      ).toThrow(error);
     });
   });
 

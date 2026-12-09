@@ -362,27 +362,33 @@ export class Constraints extends Endpoint {
     return this._strategy === Constraints.SERVE;
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm then — PERMANENT
+   */
   override matches(req: Request): boolean | Promise<boolean> {
     const constraints = this.constraints as ConstraintLike[];
     const read = (
       value: unknown,
       block: (value: unknown) => boolean | Promise<boolean>,
-    ): boolean | Promise<boolean> => (value instanceof Promise ? value.then(block) : block(value));
+    ): boolean | Promise<boolean> =>
+      value != null && typeof (value as PromiseLike<unknown>).then === "function"
+        ? Promise.resolve(value).then(block)
+        : block(value);
     const all = (index: number): boolean | Promise<boolean> => {
       if (index === constraints.length) return true;
       const constraint = constraints[index];
-      return read(
-        rbObjRespondTo(constraint, "matches") ? constraint.matches!(req) : false,
-        (matched) => {
-          if (matched != null && matched !== false) return all(index + 1);
-          return read(
-            rbObjRespondTo(constraint, "call")
-              ? rbProcCall(constraint, ...this.constraintArgs(constraint, req))
-              : false,
-            (called) => (called != null && called !== false ? all(index + 1) : false),
-          );
-        },
-      );
+      return read(rbObjRespondTo(constraint, "matches") && constraint.matches!(req), (matched) => {
+        if (matched != null && matched !== false) return all(index + 1);
+        return read(
+          rbObjRespondTo(constraint, "call") &&
+            rbProcCall(constraint, ...this.constraintArgs(constraint, req)),
+          (called) => (called != null && called !== false ? all(index + 1) : false),
+        );
+      });
     };
     return all(0);
   }
