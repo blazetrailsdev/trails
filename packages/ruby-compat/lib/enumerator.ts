@@ -4,7 +4,13 @@ import { rbFSend, rbInspect, rbObjRespondTo, rtest } from "./object.js";
 import { ArgumentError } from "./argument-error.js";
 import { rbEql, rbEqq } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
-import { first as enumFirst, isAll, type Each, type Enumerated } from "./enumerable.js";
+import {
+  first as enumFirst,
+  isAll,
+  map as enumMap,
+  type Each,
+  type Enumerated,
+} from "./enumerable.js";
 import {
   numericDiv,
   numericMinus,
@@ -230,6 +236,15 @@ export class Enumerator<T = unknown, E = unknown> {
       return Promise.resolve(each as PromiseLike<unknown>).then(() => ary) as Enumerated<E, T[]>;
     }
     return ary as Enumerated<E, T[]>;
+  }
+
+  /**
+   * `Enumerable#map` (`vendor/ruby/v3.3.11/enum.c:638` `enum_collect`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  map<R>(block: (value: T) => R): Enumerated<E, R[]> {
+    return enumMap(this as Each<T, E>, block) as Enumerated<E, R[]>;
   }
 
   /**
