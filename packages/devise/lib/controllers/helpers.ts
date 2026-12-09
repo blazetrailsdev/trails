@@ -8,6 +8,7 @@ import {
   pluralize,
   tryCall,
 } from "@blazetrails/activesupport";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, include, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
@@ -72,10 +73,8 @@ export const ClassMethods = {
       `authenticate${group}Bang`,
       async function (this: Host, favorite: string | null = null, opts: Options = {}) {
         if (!(await rbFSend(this, `is${group}SignedIn`))) {
-          const mappings = [...contains];
-          if (favorite != null) {
-            mappings.unshift(...mappings.splice(mappings.indexOf(favorite), 1));
-          }
+          const mappings: (string | null)[] = [...contains];
+          if (favorite != null) mappings.unshift(aryDelete(mappings, favorite) ?? null);
           for (const mapping of mappings) {
             opts.scope = mapping;
             opts.locale = I18n.locale();
@@ -98,8 +97,8 @@ export const ClassMethods = {
       this,
       `current${group}`,
       async function (this: Host, favorite: string | null = null) {
-        const mappings = [...contains];
-        if (favorite != null) mappings.unshift(...mappings.splice(mappings.indexOf(favorite), 1));
+        const mappings: (string | null)[] = [...contains];
+        if (favorite != null) mappings.unshift(aryDelete(mappings, favorite) ?? null);
         for (const mapping of mappings) {
           const current = await this.warden.authenticate({ scope: mapping });
           if (rtest(current)) return current;

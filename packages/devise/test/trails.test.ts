@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "@blazetrails/vitest-matchers";
 import { Trails } from "@blazetrails/trailties";
 import "./test-helper.js";
 import { Devise } from "../lib/index.js";
@@ -11,6 +12,6 @@ describe("RailsTest", () => {
   });
 
   it("deprecator is added to application deprecators", () => {
-    expect(Trails.application!.deprecators.get("devise")).not.toBeNull();
+    expect(Trails.application!.deprecators.get("devise")).not.toBeNil();
   });
 });

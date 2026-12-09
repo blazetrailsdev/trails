@@ -371,6 +371,16 @@ describe("Devise::Controllers::Helpers::ClassMethods", () => {
     expect(await group({ authenticate: null }).controller.currentCommenter()).toBeNull();
   });
 
+  it("current_[group] puts nil first for a favorite outside the group", async () => {
+    const { controller, calls } = group({ authenticate: null });
+    expect(await controller.currentCommenter("publisher")).toBeNull();
+    expect(calls).toEqual([
+      ["authenticate", { scope: null }],
+      ["authenticate", { scope: "user" }],
+      ["authenticate", { scope: "admin" }],
+    ]);
+  });
+
   it("proxies current_[plural_group] to authenticate with each scope and compacts", async () => {
     const { controller, calls } = group({
       authenticate: ({ scope }: { scope: string }) => (scope === "admin" ? "admin" : null),
