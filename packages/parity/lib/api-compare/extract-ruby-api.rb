@@ -35,7 +35,8 @@ EXTRACTOR_HASH = Digest::SHA256.hexdigest(File.read(__FILE__))[0, 16]
 # The files a manifest is current against: the lockfile and `sources.ts` beside
 # it (LOCKFILE_PATH, set wherever the config vendors sources), the
 # `parity.config.ts` whose packages fed LIB_PATHS_JSON (PARITY_CONFIG_PATH)
-# with the `packages/*/parity.config.ts` it collects,
+# with the `packages/*/parity.config.ts`, `examples/*/parity.config.ts` and
+# `examples/*/packages/*/parity.config.ts` it collects,
 # and this extractor.
 def ruby_api_inputs
   inputs = []
@@ -44,15 +45,23 @@ def ruby_api_inputs
   end
   if (config = ENV["PARITY_CONFIG_PATH"])
     inputs << config
+    root = File.dirname(config)
     inputs.concat(
-      Dir.glob(File.join(File.dirname(config), "packages/*/parity.config.ts"))
+      Dir.glob(File.join(root, "packages/*/parity.config.ts"))
         .sort_by { |f| File.basename(File.dirname(f)) },
     )
+    Dir.glob(File.join(root, "examples/*/")).sort.each do |app|
+      app = app.chomp("/")
+      inputs.concat(
+        [File.join(app, "parity.config.ts"), *Dir.glob(File.join(app, "packages/*/parity.config.ts")).sort]
+          .select { |f| File.file?(f) },
+      )
+    end
   end
   inputs << __FILE__
 end
 
-# The `packages/*/parity.config.ts` among `ruby_api_inputs`, relative to the
+# The package `parity.config.ts` files among `ruby_api_inputs`, relative to the
 # root config's directory: recorded in the manifest as `packageConfigs`, so a
 # freshness gate sees a config that was deleted, which no mtime can show.
 def ruby_api_package_configs
@@ -5456,6 +5465,9 @@ class ApiExtractor
         # the TS list the port forwards it through. Described against a scratch
         # flag list: the block itself must not flag the call.
         flags << "blockarg=#{describe_arg(node[2], []).sub(/~[a-z]+\z/, "")}"
+      elsif node[2].nil?
+        flags << "blockpass"
+        flags << "blockarg=id:block"
       end
       describe_args(node[1], flags)
     when :args_add_star
