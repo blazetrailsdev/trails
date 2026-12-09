@@ -73,6 +73,7 @@
     "@blazetrails/jbuilder": "workspace:*",
     "@blazetrails/lexxy": "workspace:*",
     "@blazetrails/geared-pagination": "workspace:*",
+    "@blazetrails/pagy": "workspace:*",
     "@blazetrails/addressable": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/devise": "workspace:*",

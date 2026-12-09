@@ -338,6 +338,8 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   to_i: ["parseInt", "Number"],
   /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
   to_h: ["fromEntries"],
+  /** `Object#to_json` on JSON-native data is `JSON.stringify`: `extract_cutoff.to_json` (pagy/classes/keyset/keyset.rb:84). */
+  to_json: ["stringify"],
   to_s: ["toString", "String"],
   tr: ["replace", "replaceAll"],
   unicode_normalize: ["normalize"],

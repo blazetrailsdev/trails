@@ -43,6 +43,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "lexxy" },
       { dir: "jbuilder" },
       { dir: "geared-pagination", includes: ["addressable"] },
+      { dir: "pagy" },
       { dir: "autolink" },
     ],
   },

@@ -1,0 +1,9 @@
+[
+  {
+    "package": "pagy",
+    "tsFile": "classes/keyset/keyset.ts",
+    "rubyName": "initialize",
+    "call": "order:assignOptions,constructor",
+    "reason": "keyset.rb:25-50 def self.new is the first part of the constructor (CLAUDE.md, \"A module's initialize is inlined into the constructor\"), so its allocation and TypeError raise precede initialize's assign_options in the compared body."
+  }
+]

@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
 
 import { OUT_OF_CLOSURE_TEST_FILES } from "./closure-aliases.js";
 import {
@@ -47,7 +47,11 @@ async function railsTestCounts(): Promise<Map<string, number>> {
     process.stderr.write("==> No output/rails-tests.json; running the Ruby test extractor\n");
     await execFileAsync("ruby", [join(DIR, "extract-ruby-tests.rb")], {
       cwd: resolve(DIR, "../../../.."),
-      env: { ...process.env, TEST_PATHS_JSON: JSON.stringify(testPathsManifest()) },
+      env: {
+        ...process.env,
+        TEST_PATHS_JSON: JSON.stringify(testPathsManifest()),
+        TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
+      },
       maxBuffer: 64 * 1024 * 1024,
     });
     raw = await readFile(RAILS_TESTS_JSON, "utf-8");
