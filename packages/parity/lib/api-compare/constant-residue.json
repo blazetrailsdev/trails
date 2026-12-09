@@ -910,7 +910,7 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 34,
+    "rows": 41,
     "excluded": [],
     "unwalked": [],
     "residue": {

@@ -4525,7 +4525,7 @@ class ApiExtractor
   def skeleton_push_name(tokens, name, recv, args = nil)
     return unless name
 
-    if name == "raise" || (name == "fail" && recv.nil? && !@defines_fail)
+    if name == "raise" || (name == "fail" && recv.nil? && !@defines_fail && !fail_with_symbol?(args))
       const = skeleton_raise_class(args)
       tokens << (const ? "throw:#{const}" : "throw")
     elsif name == "new"
@@ -4534,6 +4534,13 @@ class ApiExtractor
     else
       tokens << "ref:#{name}"
     end
+  end
+
+  def fail_with_symbol?(args)
+    args = args[1] if args.is_a?(Array) && args[0] == :arg_paren
+    return false unless args.is_a?(Array) && args[0] == :args_add_block
+    first = args[1].is_a?(Array) ? args[1][0] : nil
+    first.is_a?(Array) && %i[symbol_literal dyna_symbol].include?(first[0])
   end
 
   # The class a `raise` names, as its LAST constant segment
@@ -5168,7 +5175,7 @@ class ApiExtractor
       # Unqualified method call: foo() or foo
       name = ident_name(callee[1])
       name = nil if callee[0] == :vcall && capture_local?(name)
-      name = "raise" if name == "fail" && !@defines_fail
+      name = "raise" if name == "fail" && !@defines_fail && !fail_with_symbol?(args)
     when :call, :command_call
       # Qualified method call: obj.foo
       recv = callee[1]

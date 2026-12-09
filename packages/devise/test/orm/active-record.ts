@@ -20,7 +20,7 @@ import { Devise, TokenGenerator } from "../../lib/index.js";
 import { en } from "../../lib/config/locales/en.js";
 import { setupMailer } from "../support/assertions.js";
 
-export const DEVISE_ORM: string = "active_record";
+export { DEVISE_ORM } from "../trails-app/config/boot.js";
 
 export interface DeviseModel
   extends

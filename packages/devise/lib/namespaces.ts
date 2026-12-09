@@ -31,13 +31,20 @@ export interface DeviseNamespace extends AutoloadModule {
       Omniauthable?: typeof import("./models/omniauthable.js").Omniauthable;
     };
   Controllers: AutoloadModule & {
+    Rememberable?: typeof import("./controllers/rememberable.js").Rememberable;
+    SignInOut?: typeof import("./controllers/sign-in-out.js").SignInOut;
     Helpers?: { defineHelpers(mapping: import("./mapping.js").Mapping): void };
     UrlHelpers?: { removeHelpersBang(): void; generateHelpersBang(): void };
     Responder?: unknown;
   };
-  Hooks: AutoloadModule;
+  Hooks: AutoloadModule & { Proxy?: typeof import("./hooks/proxy.js").Proxy };
   Mailers: AutoloadModule;
-  Strategies: AutoloadModule;
+  Strategies: AutoloadModule & {
+    Base?: typeof import("./strategies/base.js").Base;
+    Authenticatable?: typeof import("./strategies/authenticatable.js").Authenticatable;
+    DatabaseAuthenticatable?: typeof import("./strategies/database-authenticatable.js").DatabaseAuthenticatable;
+    Rememberable?: typeof import("./strategies/rememberable.js").Rememberable;
+  };
   Test: AutoloadModule;
 }
 
@@ -62,9 +69,3 @@ Devise.Strategies = constSet(
   extend({ name: "Devise::Strategies", loadPath: {} }, Autoload),
 );
 Devise.Test = constSet(Devise, "Test", extend({ name: "Devise::Test", loadPath: {} }, Autoload));
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    Devise?: typeof Devise;
-  }
-}

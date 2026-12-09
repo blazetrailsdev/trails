@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { Base } from "@blazetrails/activerecord";
+import { I18n } from "@blazetrails/activesupport";
+import { Trails } from "@blazetrails/trailties";
+import "../test-helper.js";
+import { Devise } from "../../lib/index.js";
+import { Admin } from "./app/active-record/admin.js";
+import { User } from "./app/active-record/user.js";
+import { TrailsApp } from "./config/application.js";
+
+describe("trails app boot", () => {
+  it("initializes the application and its devise initializer", () => {
+    expect(Trails.application).toBeInstanceOf(TrailsApp.Application);
+    expect(Trails.application!.initialized()).toBe(true);
+    expect(Devise.mailerSender).toBe("please-change-me@config-initializers-devise.com");
+    expect(Devise.parentController).toBe("ApplicationWithFakeEngine");
+    expect(Devise.stretches).toBe(1);
+  });
+
+  it("migrates the users and admins tables", async () => {
+    const connection = await Base.leaseConnection();
+    const names = async (table: string | null) =>
+      (await connection.columns(table!)).map((c) => c.name);
+    expect(await names(User.tableName)).toContain("unlock_token");
+    expect(await names(Admin.tableName)).toContain("unconfirmed_email");
+  });
+
+  it("loads the support locales", async () => {
+    await I18n.reloadBang();
+    expect(I18n.t("activerecord.attributes.user.email", { locale: "de" })).toBe("E-Mail");
+  });
+
+  it("runs the devise modules' initialize on a new record", () => {
+    const user = new User() as unknown as Record<string, unknown>;
+    expect(user._skipConfirmationNotification).toBe(false);
+    expect(user._rawConfirmationToken).toBeNull();
+    expect(user._skipPasswordChangeNotification).toBe(false);
+  });
+});
