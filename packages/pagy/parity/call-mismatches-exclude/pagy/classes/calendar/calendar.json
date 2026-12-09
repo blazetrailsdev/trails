@@ -1,0 +1,9 @@
+[
+  {
+    "package": "pagy",
+    "tsFile": "classes/calendar/calendar.ts",
+    "rubyName": "localize_with_rails_i18n_gem",
+    "call": "order:localize,constructor",
+    "reason": "calendar.rb:27 builds the prepended module with Module.new, which is a plain object literal in trails (CLAUDE.md, \"A Ruby module is a JS object or a JS class\"), so the first constructor the gate sees is the later Pathname.new, after localize."
+  }
+]

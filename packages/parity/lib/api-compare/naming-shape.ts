@@ -297,7 +297,10 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * class-level ivars its own file's modules set on their includer
  * (`base.instance_eval { @timezones = [] }`,
  * `tzinfo/format1/timezone_index_definition.rb:18-22`), and with no other
- * entity's.
+ * entity's. A class also pairs with the ivar each of its `attr_reader`s reads,
+ * and with the ivars its subclasses and their mixins set, which Ruby reads
+ * through the base's readers (`pagy/43.8.9/gem/lib/pagy.rb:42`, set in
+ * `classes/offset/offset.rb`).
  */
 export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
   const everyEntity = new Map<string, ClassInfo>();
@@ -336,6 +339,27 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         includers.set(resolved, list);
       }
     }
+    const subclasses = new Map<string, string[]>();
+    for (const [fqn, info] of entities) {
+      if (info.superclass == null) continue;
+      const resolved = resolveConst(entities, fqn, info.superclass.replace(/^::/, ""));
+      if (resolved === undefined) continue;
+      const list = subclasses.get(resolved) ?? [];
+      list.push(fqn);
+      subclasses.set(resolved, list);
+    }
+    const descendants = (fqn: string): string[] => {
+      const out: string[] = [];
+      const walk = (at: string): void => {
+        for (const sub of subclasses.get(at) ?? []) {
+          if (out.includes(sub)) continue;
+          out.push(sub);
+          walk(sub);
+        }
+      };
+      walk(fqn);
+      return out;
+    };
     const byTsFile = new Map<string, string[]>();
     for (const [fqn, info] of own) {
       const files = new Set(
@@ -379,18 +403,24 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
       const extension = file === undefined ? undefined : EXTENSION_IVARS[`${pkg}/${file}`];
       const methods = new Map<string, boolean>(Object.entries(extension?.methods ?? {}));
       for (const info of paired) addMethods(methods, info);
+      const hosts = [
+        ...roots,
+        ...roots.flatMap((fqn) => hostClasses(entities, includers, fqn, rubyClasses)),
+      ];
       const withHosts = [
         ...new Set([
           ...paired,
-          ...roots
-            .flatMap((fqn) => hostClasses(entities, includers, fqn, rubyClasses))
-            .flatMap((fqn) => ancestors(entities, fqn)),
+          ...hosts.slice(roots.length).flatMap((fqn) => ancestors(entities, fqn)),
+          ...hosts.flatMap(descendants).flatMap((fqn) => ancestors(entities, fqn)),
         ]),
       ];
       return {
         methods,
         ivars: new Set([
           ...withHosts.flatMap((info) => info.ivars ?? []),
+          ...paired.flatMap((info) =>
+            info.instanceMethods.filter((m) => m.reader === true).map((m) => m.name),
+          ),
           ...includerIvars,
           ...(extension?.ivars ?? []),
         ]),
