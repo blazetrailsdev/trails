@@ -14,6 +14,9 @@ export interface DeviseNamespace extends AutoloadModule {
   ParameterSanitizer?: typeof import("./parameter-sanitizer.js").ParameterSanitizer;
   TokenGenerator?: typeof import("./token-generator.js").TokenGenerator;
   FailureApp?: unknown;
+  MissingWarden?: typeof import("./controllers/helpers.js").MissingWarden;
+  RouteSet?: typeof import("./trails/routes.js").RouteSet;
+  Engine?: typeof import("./trails.js").Engine;
   OmniAuth?: { Config: new (provider: unknown, args: unknown[]) => { strategyName: string } };
   Mapping?: typeof import("./mapping.js").Mapping;
   Models?: typeof import("./models.js").Models &
@@ -33,9 +36,11 @@ export interface DeviseNamespace extends AutoloadModule {
   Controllers: AutoloadModule & {
     Rememberable?: typeof import("./controllers/rememberable.js").Rememberable;
     SignInOut?: typeof import("./controllers/sign-in-out.js").SignInOut;
-    Helpers?: { defineHelpers(mapping: import("./mapping.js").Mapping): void };
-    UrlHelpers?: { removeHelpersBang(): void; generateHelpersBang(): void };
-    Responder?: unknown;
+    Helpers?: typeof import("./controllers/helpers.js").Helpers;
+    StoreLocation?: typeof import("./controllers/store-location.js").StoreLocation;
+    ScopedViews?: typeof import("./controllers/scoped-views.js").ScopedViews;
+    Responder?: typeof import("./controllers/responder.js").Responder;
+    UrlHelpers?: typeof import("./controllers/url-helpers.js").UrlHelpers;
   };
   Hooks: AutoloadModule & { Proxy?: typeof import("./hooks/proxy.js").Proxy };
   Mailers: AutoloadModule;

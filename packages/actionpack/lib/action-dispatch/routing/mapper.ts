@@ -362,22 +362,33 @@ export class Constraints extends Endpoint {
     return this._strategy === Constraints.SERVE;
   }
 
-  override matches(req: Request): boolean {
-    return (this.constraints as ConstraintLike[]).every((constraint) => {
-      if (rbObjRespondTo(constraint, "matches")) {
-        const matched = constraint.matches!(req);
-        if (matched != null && matched !== false) return true;
-      }
-      if (rbObjRespondTo(constraint, "call")) {
-        const called = rbProcCall(constraint, ...this.constraintArgs(constraint, req));
-        if (called != null && called !== false) return true;
-      }
-      return false;
-    });
+  override matches(req: Request): boolean | Promise<boolean> {
+    const constraints = this.constraints as ConstraintLike[];
+    const read = (
+      value: unknown,
+      block: (value: unknown) => boolean | Promise<boolean>,
+    ): boolean | Promise<boolean> => (value instanceof Promise ? value.then(block) : block(value));
+    const all = (index: number): boolean | Promise<boolean> => {
+      if (index === constraints.length) return true;
+      const constraint = constraints[index];
+      return read(
+        rbObjRespondTo(constraint, "matches") ? constraint.matches!(req) : false,
+        (matched) => {
+          if (matched != null && matched !== false) return all(index + 1);
+          return read(
+            rbObjRespondTo(constraint, "call")
+              ? rbProcCall(constraint, ...this.constraintArgs(constraint, req))
+              : false,
+            (called) => (called != null && called !== false ? all(index + 1) : false),
+          );
+        },
+      );
+    };
+    return all(0);
   }
 
-  serve(req: ConstraintsRequest): unknown {
-    if (!this.matches(req as unknown as Request)) {
+  async serve(req: ConstraintsRequest): Promise<unknown> {
+    if (!(await this.matches(req as unknown as Request))) {
       return [404, { [X_CASCADE]: "pass" }, []];
     }
 
