@@ -803,6 +803,7 @@ function linkSources(doc: Document): void {
 }
 urlInput.addEventListener("input", () => (urlEdited = true));
 urlInput.addEventListener("blur", () => {
+  if (document.activeElement === urlInput) return;
   if (urlStale) urlInput.value = previewLocation() ?? "";
   urlEdited = urlStale = false;
 });
