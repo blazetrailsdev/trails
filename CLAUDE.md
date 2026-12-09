@@ -1535,6 +1535,33 @@ ratified here so no port re-derives them.
 A test that depends on one of these ports the assertions that do not, and parks
 the rest as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
 
+## A class and a method of one name are a callable class (`ChunkyPNG.Dimension`)
+
+Ruby keeps constants and methods in separate tables, so a module can hold a
+class and a module method of the same name: `ChunkyPNG::Dimension` and
+`ChunkyPNG.Dimension(*args)`
+(`vendor/chunky_png/v1.4.0/lib/chunky_png/dimension.rb:31-38`, `:68`), as
+`Kernel#Integer` sits beside `Integer`. JS has one binding per name, and a
+class cannot be called without `new`. So the class is declared unexported and
+exported under its own name through a `Proxy` whose `apply` trap is the module
+method's body:
+
+```ts
+class Dimension { … }
+const DimensionFactory = new Proxy(Dimension, { apply(_target, _thisArg, args) { … } });
+Dimension.prototype.constructor = DimensionFactory;
+export { DimensionFactory as Dimension };
+```
+
+`new Dimension(2, 3)` and `ChunkyPNG.Dimension("2x3")` are then both spelled
+as Ruby spells them, `instanceof` and `obj.constructor` answer the exported
+value, and the class's Ruby path is unchanged. `parity:api` and
+`parity:class-paths` read the shape through `isExportedAsCallableClass`
+(`packages/parity/lib/api-compare/callable-class.ts`). Both names have Ruby
+counterparts, so the shape takes no `@noRailsEquivalent` tag; this section is
+its receipt. It is for a Ruby class and method that share one name, and
+nothing else. Ruled by the operator on 2026-12-08 (trails#11275).
+
 ## RubyGems is not ported (`Gem::Deprecate`)
 
 RubyGems is Ruby's package manager; trails ships through npm, so a gem body's

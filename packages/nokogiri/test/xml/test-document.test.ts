@@ -1178,8 +1178,7 @@ describe("TestDocument", () => {
       expect(d.toHtml()).toMatch(/&#8217;/);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("pp", async () => {
+    it("pp", async () => {
       const out = new StringIO("");
       await PP.pp(xml(), out);
       expect(out.string().length).toBeGreaterThan(0);

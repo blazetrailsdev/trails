@@ -1,4 +1,5 @@
 import type { XmlNode as LibXmlNode } from "libxml2-wasm";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
 
@@ -10,4 +11,4 @@ export class Comment extends CharacterData {
   }
 }
 
-XML.Comment = Comment;
+constSet(XML, "Comment", Comment);

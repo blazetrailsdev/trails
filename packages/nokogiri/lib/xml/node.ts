@@ -9,7 +9,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
@@ -22,6 +22,7 @@ import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
 import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
+import { Node as PPNode } from "./pp/node.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
 import { ClassResolver } from "../class-resolver.js";
@@ -69,6 +70,9 @@ export class Node {
    */
   readonly _node!: XmlTreeNode | LibXmlNode | DefaultTreeAdapterMap["node"] | Token.Attribute;
   document: unknown;
+
+  declare inspect: Included<typeof PPNode>["inspect"];
+  declare prettyPrint: Included<typeof PPNode>["prettyPrint"];
 
   constructor(
     name: string | Node["_node"],
@@ -1050,6 +1054,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
   );
 }
 
+include(Node, PPNode);
 include(Node, Searchable);
 include(Node, ClassResolver);
 XML.Node = Node;

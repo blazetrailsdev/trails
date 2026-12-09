@@ -1,3 +1,6 @@
+import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
+import { PP } from "@blazetrails/ruby-compat/pp";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
@@ -124,6 +127,63 @@ describe("Nokogiri::XML::Document#dispose", () => {
       expect(addChild.mock.calls).toEqual([[docPtr, a.pointerId]]);
     } finally {
       addChild.mockRestore();
+    }
+  });
+});
+
+describe("Nokogiri::XML::PP::Node", () => {
+  const source =
+    '<root xmlns="http://tenderlovemaking.com/" xmlns:foo="bar"><awesome a="1"/></root>';
+
+  it("inspects a node by its non-empty inspect attributes", () => {
+    const doc = Document.parse(source);
+    try {
+      const awesome = doc.root!.children.first()!;
+      const id = /0x[0-9a-f]+/.source;
+      expect(awesome.inspect()).toMatch(
+        new RegExp(
+          `^#<Nokogiri::XML::Element:${id} name="awesome" ` +
+            `namespace=#<Nokogiri::XML::Namespace:${id} href="http://tenderlovemaking.com/"> ` +
+            `attributeNodes=\\[#<Nokogiri::XML::Attr:${id} name="a" value="1">\\]>$`,
+        ),
+      );
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("inspects a namespace by its prefix and href", () => {
+    const doc = Document.parse(source);
+    try {
+      const ns = doc.root!.namespace!;
+      expect(ns.inspect()).toBe(
+        `#<Nokogiri::XML::Namespace:0x${rbObjId(ns).toString(16)} href=${rbInspect(ns.href)}>`,
+      );
+      const foo = doc.root!.namespaceDefinitions.find((n) => n.prefix === "foo")!;
+      expect(foo.inspect()).toMatch(/ prefix="foo" href="bar">$/);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("pretty prints a node as a group of its inspect attributes", async () => {
+    const doc = Document.parse(source);
+    try {
+      const out = new StringIO("");
+      await PP.pp(doc.root!.children.first(), out, 79);
+      expect(out.string()).toMatch(
+        new RegExp(
+          [
+            "^#\\(Element:0x[0-9a-f]+ \\{",
+            '  name = "awesome",',
+            '  namespace = #\\(Namespace:0x[0-9a-f]+ \\{ href = "http://tenderlovemaking.com/" \\}\\),',
+            '  attributeNodes = \\[ #\\(Attr:0x[0-9a-f]+ \\{ name = "a", value = "1" \\}\\)\\]',
+            "  \\}\\)\n$",
+          ].join("\n"),
+        ),
+      );
+    } finally {
+      doc.dispose();
     }
   });
 });

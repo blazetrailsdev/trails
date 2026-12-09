@@ -18,6 +18,7 @@ import {
   TS_CLASS_RENAMES,
   rubyFileToTs,
 } from "../conventions.js";
+import { isExportedAsCallableClass } from "./callable-class.js";
 import { DIR_TO_PACKAGES, packageDirPath } from "./config.js";
 
 /** The `TS_CLASS_RENAMES` a Ruby path keeps: `Rails::Railtie` is `Rails::Trailtie`. */
@@ -257,7 +258,9 @@ export async function walkConstants(dir: string): Promise<Map<string, string>> {
         const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
         const exported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
         const ambient = modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
-        if (!exported || ambient) continue;
+        const callable =
+          ts.isClassDeclaration(statement) && isExportedAsCallableClass(statement, parsed);
+        if ((!exported && !callable) || ambient) continue;
         for (const tsName of seatedNames(statement)) {
           const fqn = await derivedConstantPath(dir, file, tsName);
           if (fqn !== null) rows.set(`${file}::${tsName}`, fqn);

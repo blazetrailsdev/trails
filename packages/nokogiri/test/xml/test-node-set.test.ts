@@ -101,6 +101,14 @@ describe("TestNodeSet", () => {
       });
     });
 
+    it("#inspect", () => {
+      const { xml } = setup();
+      const employees = xml.search("//employee");
+      const inspected = employees.inspect();
+
+      expect(inspected).toBe(`[${employees.map((node) => node.inspect()).join(", ")}]`);
+    });
+
     it("to_ary", () => {
       const { xml } = setup();
       const nodeSet = xml.search("//employee");
