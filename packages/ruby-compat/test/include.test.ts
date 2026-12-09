@@ -63,6 +63,22 @@ type DynProps = Record<string, unknown>;
 type DynSymbols = Record<symbol, unknown>;
 
 describe("prepend", () => {
+  it("seats the accessor halves a prepended module shadows", () => {
+    class Host {
+      get value(): string {
+        return "host";
+      }
+    }
+    const mod = {
+      get value(): string {
+        return `mod+${rbCallSuper(this, getter) as string}`;
+      },
+    };
+    const getter = Object.getOwnPropertyDescriptor(mod, "value")!.get!;
+    prepend(Host, mod);
+    expect(new Host().value).toBe("mod+host");
+  });
+
   it("does not re-copy an already-prepended module's members", () => {
     class Klass {
       greet(): string {

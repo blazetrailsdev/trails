@@ -1,0 +1,98 @@
+{
+  "name": "@blazetrails/pagy",
+  "version": "0.1.0-alpha0.10",
+  "description": "Pagination for Trails, mirroring the pagy gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/pagy"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/pagy#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./client/pagy.ts",
+      "default": "./client/pagy.ts"
+    },
+    "./javascripts/*": "./javascripts/*",
+    "./stylesheets/*": "./stylesheets/*",
+    "./locales/*": "./locales/*",
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "client",
+    "config",
+    "javascripts",
+    "locales",
+    "stylesheets",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/rake": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actionpack": {
+      "optional": true
+    },
+    "@blazetrails/activerecord": {
+      "optional": true
+    },
+    "@blazetrails/arel": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.11",
+    "jsdom": "29.0.1"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "pagy",
+      "ref": "43.8.9",
+      "sha": "17f05f65a80d8de0748c63c4b2d3190d9e7bcf01"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

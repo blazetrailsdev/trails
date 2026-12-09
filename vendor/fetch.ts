@@ -262,6 +262,9 @@ async function verifyPackages(source: UpstreamSource, root: string): Promise<voi
     if (pkg.testPath && !(await exists(join(root, pkg.testPath)))) {
       missing.push(`${pkg.name}: ${pkg.testPath}`);
     }
+    for (const extra of pkg.extraTestPaths ?? []) {
+      if (!(await exists(join(root, extra)))) missing.push(`${pkg.name}: ${extra}`);
+    }
   }
   if (missing.length > 0) {
     throw new Error(

@@ -37,7 +37,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { runFetch } from "../../../../vendor/fetch.js";
-import { testPathsManifest } from "../../../../vendor/sources.js";
+import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
 import { main as extractTsTests } from "./extract-ts-tests.js";
 import { main as runCompare } from "./compare.js";
 import {
@@ -74,6 +74,7 @@ async function runRubyExtract(): Promise<void> {
     env: {
       ...process.env,
       TEST_PATHS_JSON: JSON.stringify(testPathsManifest()),
+      TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
     },
     maxBuffer: 64 * 1024 * 1024,
   });
