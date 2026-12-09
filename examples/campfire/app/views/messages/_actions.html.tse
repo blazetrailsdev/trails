@@ -1,0 +1,59 @@
+<%# Be sure to check/update messages/_template.html.tse when changing this file %>
+<% const room = await message.room; %>
+
+<div class="message__actions" data-controller="soft-keyboard">
+  <%= tag().details({ class: "position-relative",
+      data: { controller: "popup", action: "keydown.esc->popup#close toggle->popup#toggle click@document->popup#closeOnClickOutside", popupOrientationTopClass: "popup-orientation-top" } }, async () => { %>
+    <summary class="btn message__action-btn message__options-btn">
+      <%= imageTag("menu-dots-horizontal.svg", { size: 20, class: "colorize--black", aria: { hidden: "true" } }) %>
+      <span class="for-screen-reader">Message options</span>
+    </summary>
+
+    <div class="message__actions-menu border shadow" data-popup-target="menu">
+      <div class="quick-boosts">
+        <% for (const [character, title] of Object.entries(EmojiHelper.REACTIONS)) { %>
+          <%= await formWith({ model: [message, new Boost()], data: { turboFrame: domId(message, "boosting"), action: "popup#close" } }, async (form) => { %>
+            <%= hiddenFieldTag("boost[content]", character) %>
+            <%= await form.button({ type: "submit", title, class: "btn message__action-btn", data: { emoji: character } }, () => { %>
+              <figure class="margin-none boost-character"><%= character %></figure>
+              <span class="for-screen-reader"><%= title %></span>
+            <% }) %>
+          <% }) %>
+        <% } %>
+
+        <%= linkTo(newMessageBoostPath(message), {
+              class: "btn message__action-btn message__boost-btn",
+              data: { turboFrame: domId(message, "new_boost"), action: "soft-keyboard#open popup#close" } }, null, () => { %>
+          <%= imageTag("boost.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+          <span class="for-screen-reader">New boost</span>
+        <% }) %>
+      </div>
+
+      <div class="flex flex-wrap border-top margin-block-start-half pad-block-start-half message__actions-grid">
+        <% if ((await message.contentType()).isAttachment()) { %>
+          <%= linkTo(trailsBlobPath(message.attachment, { disposition: "attachment", onlyPath: true }), { class: "btn message__action-btn center full-width hide-in-ios-pwa", title: "Download", aria: { label: "Download" } }, null, () => { %>
+            <%= imageTag("download.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+          <% }) %>
+
+          <%= tag().button({ class: "btn message__action-btn center full-width",
+              data: { controller: "web-share", action: "web-share#share", webShareFilesValue: trailsBlobPath(message.attachment, { onlyPath: true }), webShareTitleValue: String(message.attachment.filename) }, title: "Share", aria: { label: "Share" } }, () => { %>
+            <%= imageTag("share.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+          <% }) %>
+        <% } else { %>
+          <%= tag().button({ class: "btn message__action-btn center full-width", data: { action: "reply#reply" }, title: "Reply", aria: { label: "Reply" } }, () => { %>
+            <%= imageTag("reply.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+          <% }) %>
+        <% } %>
+
+        <%= tag().button({ class: "btn message__action-btn center full-width", title: "Copy link", aria: { label: "Copy link" }, data: { controller: "copy-to-clipboard", action: "copy-to-clipboard#copy", copyToClipboardSuccessClass: "btn--success", copyToClipboardContentValue: url } }, () => { %>
+          <%= imageTag("link.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+        <% }) %>
+
+        <%= linkTo(editRoomMessagePath(room, message), { class: "btn message__action-btn center full-width message__edit-btn",
+              data: { turboFrame: domId(message, "edit") }, title: "Edit", aria: { label: "Edit" } }, null, () => { %>
+          <%= imageTag("pencil.svg", { class: "colorize--black", size: 20, aria: { hidden: "true" } }) %>
+        <% }) %>
+      </div>
+    </div>
+  <% }) %>
+</div>

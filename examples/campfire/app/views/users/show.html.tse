@@ -1,0 +1,69 @@
+<% this.pageTitle = this.user.name; %>
+
+<% contentFor("nav", () => { %>
+  <div class="flex-item-justify-start">
+    <%= linkBack() %>
+  </div>
+
+  <div class="flex align-center gap flex-item-justify-end">
+    <% if (Current.user!.id === this.user.id) { %>
+      <%= linkTo(userProfilePath(), { class: "btn" }, null, () => { %>
+        <%= imageTag("pencil.svg", { aria: { hidden: "true" } }) %>
+        <span class="for-screen-reader">Edit my profile</span>
+      <% }) %>
+    <% } %>
+  </div>
+<% }) %>
+
+<section class="panel txt-align-center">
+  <div class="flex flex-column gap <%= this.user.isBanned() ? "banned" : "" %>">
+    <div class="avatar txt-xx-large center" style="background: white">
+      <%= imageTag(freshUserAvatarPath(this.user), { alt: "Profile avatar", class: "avatar" }) %>
+    </div>
+
+    <% if (this.user.isBot()) { %>
+      <div class="pad-double--inline push--inline push--block-start">
+        <% if (this.user.isActive()) { %>
+          <%= await buttonToDirectRoomWith(this.user) %>
+        <% } else { %>
+          <div><%= this.user.name %> is no longer on this account</div>
+        <% } %>
+      </div>
+    <% } else { %>
+      <% if (!this.user.isDeactivated()) { %>
+        <div class="flex flex-column gap" style="--row-gap: calc(var(--block-space) / 3)">
+          <h1 class="txt-x-large txt-tight-lines margin-none"><%= this.user.name %></h1>
+          <% if (Current.user!.isCanAdminister()) { %>
+            <div><%= mailTo(this.user.email_address) %></div>
+          <% } %>
+          <div><%= this.user.bio %></div>
+        </div>
+
+        <% if (this.user.isActive()) { %>
+          <div class="pad-inline-double margin-inline margin-block-start">
+            <%= await buttonTo(roomsDirectsPath({ user_ids: [this.user.id] }), { class: "btn btn--reversed full-width txt-large" }, null, () => { %>
+              <%= imageTag("messages.svg", { aria: { hidden: "true", label: `Ping ${this.user.name}` } }) %>
+            <% }) %>
+          </div>
+
+          <% if (Current.user!.isCanAdminister()) { %>
+            <hr class="margin-block-start borderless">
+
+            <%= await render("users/profiles/transfer", { user: this.user }) %>
+          <% } %>
+        <% } %>
+
+        <% if (Current.user!.isCanAdminister() && Current.user!.id !== this.user.id) { %>
+          <div class="margin-block-start">
+            <%= await render("users/ban-button", { user: this.user }) %>
+          </div>
+        <% } %>
+      <% } else { %>
+        <div>
+          <h1 class="txt-x-large margin-none"><%= this.user.name %></h1>
+          <div><%= this.user.name %> is no longer on this account</div>
+        </div>
+      <% } %>
+    <% } %>
+  </div>
+</section>

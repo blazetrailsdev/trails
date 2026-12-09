@@ -1,0 +1,13 @@
+<% this.pageTitle = "No rooms yet"; %>
+<% this.bodyClass = "sidebar"; %>
+
+<% contentFor("sidebar", sidebarTurboFrameTag({ src: userSidebarPath() })); %>
+
+<div id="message-area" class="message-area">
+  <div class="message-area--empty min-width center">
+    <figure class="center pad">
+      <%= imageTag("messages-empty.svg", { aria: { hidden: "true" }, class: "colorize--black translucent" }) %>
+      <span class="for-screen-reader"><%= Current.user!.name %></span>
+    </figure>
+  </div>
+</div>

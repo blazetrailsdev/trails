@@ -107,12 +107,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1117928,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249)"
+      "value": 1118228,
+      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "unpacked": {
-      "value": 5475808,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249)"
+      "value": 5528808,
+      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
       "value": 675,
@@ -122,11 +122,11 @@
   "bundle:Base": {
     "minified": {
       "value": 4707236,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175)"
+      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "gzip": {
       "value": 1354835,
-      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254)"
+      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     }
   }
 }
