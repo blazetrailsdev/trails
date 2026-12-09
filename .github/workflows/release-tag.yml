@@ -41,3 +41,4 @@ jobs:
           git push origin "refs/tags/$tag"
           gh workflow run release.yml --ref "$tag"
           gh workflow run release-perf.yml --ref "$tag" -f new_ref="$tag"
+          gh workflow run docs-archive.yml --ref "$tag"

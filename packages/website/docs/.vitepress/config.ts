@@ -5,6 +5,10 @@ import { publishedPackages } from "../../src/lib/parity.js";
 const siteBase = process.env.SITE_BASE ?? "";
 const siteRoot = process.env.SITE_ROOT || `https://blazetrails.dev${siteBase}/`;
 const packages = await publishedPackages();
+// Set to a release tag (`v0.1.0-alpha0.11`) by docs-archive.yml to build a
+// frozen copy served at /docs/<tag>/; unset, this is the main build at /docs/.
+const docsVersion = process.env.DOCS_VERSION ?? "";
+const versionSegment = docsVersion ? `${docsVersion}/` : "";
 
 const railsGuideSections = [
   "Start Here",
@@ -21,8 +25,8 @@ const railsGuideSections = [
 export default defineConfig({
   title: "BlazeTrails",
   description: "Trails API for TypeScript",
-  base: `${siteBase}/docs/`,
-  outDir: "../build/docs",
+  base: `${siteBase}/docs/${versionSegment}`,
+  outDir: `../build/docs/${versionSegment}`,
   cleanUrls: true,
   metaChunk: true,
   head: [
@@ -30,6 +34,12 @@ export default defineConfig({
     ["link", { rel: "apple-touch-icon", href: `${siteBase}/apple-touch-icon.png` }],
   ],
   appearance: "force-auto",
+  vite: {
+    define: {
+      __DOCS_VERSION__: JSON.stringify(docsVersion),
+      __DOCS_ROOT__: JSON.stringify(`${siteBase}/docs/`),
+    },
+  },
   markdown: { theme: "github-dark" },
 
   themeConfig: {

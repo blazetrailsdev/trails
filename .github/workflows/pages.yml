@@ -68,6 +68,25 @@ jobs:
         run: pnpm --filter @blazetrails/website exec vite build
       - name: Build docs (typedoc + VitePress)
         run: pnpm --filter @blazetrails/website run docs:build
+      - name: Add archived docs versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=packages/website/build/docs
+          url="https://github.com/${GITHUB_REPOSITORY}.git"
+          versions="[]"
+          if git ls-remote --exit-code --heads "$url" docs-archive >/dev/null; then
+            git clone --depth 1 --branch docs-archive "$url" "$RUNNER_TEMP/archive"
+            for dir in "$RUNNER_TEMP"/archive/v*/; do
+              [ -d "$dir" ] || continue
+              cp -R "$dir" "$out/$(basename "$dir")"
+            done
+            versions=$(find "$RUNNER_TEMP/archive" -mindepth 1 -maxdepth 1 -type d -name 'v*' -printf '%f\n' |
+              sort -rV | jq -R . | jq -sc .)
+          fi
+          echo "$versions" > "$out/versions.json"
+          echo "archived versions: $versions"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: packages/website/build

@@ -1,0 +1,63 @@
+name: Docs archive
+
+# Builds the docs for one release tag and stores them on the `docs-archive`
+# branch under `<tag>/`; pages.yml serves each stored copy at /docs/<tag>/.
+# release-tag.yml dispatches this with `--ref <tag>`; a tag pushed by
+# GITHUB_TOKEN triggers no `push` workflow.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docs-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Build and store versioned docs
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm --filter @blazetrails/website exec svelte-kit sync
+      - name: Build docs (typedoc + VitePress)
+        env:
+          DOCS_VERSION: ${{ github.ref_name }}
+        run: pnpm --filter @blazetrails/website run docs:build
+      - name: Store on the docs-archive branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          src="$PWD/packages/website/build/docs/$TAG"
+          test -f "$src/index.html"
+          dest="$RUNNER_TEMP/archive"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$url" docs-archive >/dev/null; then
+            git clone --depth 1 --branch docs-archive "$url" "$dest"
+          else
+            git init -b docs-archive "$dest"
+            git -C "$dest" remote add origin "$url"
+          fi
+          rm -rf "${dest:?}/$TAG"
+          cp -R "$src" "$dest/$TAG"
+          cd "$dest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "docs: archive $TAG" || { echo "no change"; exit 0; }
+          git push origin docs-archive
+      - name: Redeploy Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
