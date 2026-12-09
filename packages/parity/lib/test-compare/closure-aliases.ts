@@ -13,7 +13,7 @@
  */
 
 export interface ClosureAlias {
-  /** Path under `vendor/rails/v8.0.5.2/activesupport/test/`. */
+  /** Path under `vendor/rails/v8.1.4.1/activesupport/test/`. */
   testFile: string;
   /** The closure file it covers, relative to `activesupport/lib`. */
   closureFile: string;
@@ -70,6 +70,7 @@ export const CLOSURE_ALIASES: ClosureAlias[] = [
  * counts every file here.
  */
 export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
+  "array_inquirer_test.rb",
   "backtrace_cleaner_test.rb",
   "benchmark_test.rb",
   "cache/cache_coder_test.rb",
@@ -89,6 +90,8 @@ export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
   "callbacks_test.rb",
   "clean_logger_test.rb",
   "configurable_test.rb",
+  "continuous_integration_test.rb",
+  "core_ext/array/grouping_test.rb",
   "core_ext/bigdecimal_test.rb",
   "core_ext/date_and_time_compatibility_test.rb",
   "core_ext/duration_test.rb",
@@ -98,6 +101,7 @@ export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
   "core_ext/kernel_test.rb",
   "core_ext/load_error_test.rb",
   "core_ext/module/attribute_aliasing_test.rb",
+  "core_ext/module/concerning_test.rb",
   "core_ext/name_error_test.rb",
   "core_ext/object/json_cherry_pick_test.rb",
   "core_ext/object/json_gem_encoding_test.rb",
@@ -109,9 +113,11 @@ export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
   "core_ext/symbol_ext_test.rb",
   "current_attributes_test.rb",
   "digest_test.rb",
+  "editor_test.rb",
   "encrypted_configuration_test.rb",
   "encrypted_file_test.rb",
   "error_reporter_test.rb",
+  "event_reporter_test.rb",
   "evented_file_update_checker_test.rb",
   "execution_context_test.rb",
   "executor_test.rb",
@@ -136,6 +142,7 @@ export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
   "multibyte_chars_test.rb",
   "notifications/evented_notification_test.rb",
   "number_helper_i18n_test.rb",
+  "number_helper_test.rb",
   "option_merger_test.rb",
   "ordered_hash_test.rb",
   "parallelization_test.rb",
@@ -151,8 +158,10 @@ export const OUT_OF_CLOSURE_TEST_FILES: string[] = [
   "testing/after_teardown_assertion_test.rb",
   "testing/after_teardown_test.rb",
   "testing/constant_lookup_test.rb",
+  "testing/event_reporter_assertions_test.rb",
   "testing/file_fixtures_test.rb",
   "testing/method_call_assertions_test.rb",
+  "testing/notification_assertions_test.rb",
   "testing/test_without_assertions_test.rb",
   "time_travel_test.rb",
   "xml_mini/jdom_engine_test.rb",

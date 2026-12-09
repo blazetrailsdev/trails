@@ -41,7 +41,7 @@ import { Bird } from "../models/bird.js";
 import { BrokenCar, Car, CoolCar, FastCar } from "../models/car.js";
 import "../models/wheel.js";
 import { Engine } from "../models/engine.js";
-import { Tyre } from "../models/tyre.js";
+import { Tire } from "../models/tire.js";
 import { Minivan } from "../models/minivan.js";
 import { AuditLog, Developer, DeveloperCalledDavid } from "../models/developer.js";
 import { Project } from "../models/project.js";
@@ -113,7 +113,7 @@ describe("RelationTest", () => {
     constSet(TopLevel, "CoolCar", CoolCar);
     constSet(TopLevel, "FastCar", FastCar);
     constSet(TopLevel, "Engine", Engine);
-    constSet(TopLevel, "Tyre", Tyre);
+    constSet(TopLevel, "Tire", Tire);
     constSet(TopLevel, "Minivan", Minivan);
     constSet(TopLevel, "Developer", Developer);
     constSet(TopLevel, "DeveloperCalledDavid", DeveloperCalledDavid);
@@ -155,13 +155,13 @@ describe("RelationTest", () => {
   });
 
   it("two scopes with includes should not drop any include", async () => {
-    let car = (await (Car.inclEngines() as any).inclTyres().first())!;
-    await car.tyres;
+    let car = (await (Car.inclEngines() as any).inclTires().first())!;
+    await car.tires;
     await car.engines;
 
-    car = (await (Car.inclEngines() as any).inclTyres().first())!;
+    car = (await (Car.inclEngines() as any).inclTires().first())!;
     await assertNoQueries(async () => {
-      await car.tyres;
+      await car.tires;
     });
     await assertNoQueries(async () => {
       await car.engines;

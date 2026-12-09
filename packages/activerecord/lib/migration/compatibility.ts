@@ -33,7 +33,9 @@ export function find(version: string | number): unknown {
   return (Compatibility as Record<string, unknown>)[name];
 }
 
-export const V8_0 = Current;
+export const V8_1 = Current;
+
+export class V8_0 extends V8_1 {}
 
 export class V7_2 extends V8_0 {}
 

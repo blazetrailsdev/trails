@@ -9,7 +9,7 @@ import type { FailedBulb } from "./bulb.js";
 import type { FunkyBulb } from "./bulb.js";
 import type { Person } from "./person.js";
 import type { PriceEstimate } from "./price-estimate.js";
-import type { Tyre } from "./tyre.js";
+import type { Tire } from "./tire.js";
 import type { Wheel } from "./wheel.js";
 import { Base } from "../../lib/base.js";
 import { Rollback } from "../../lib/errors.js";
@@ -27,17 +27,17 @@ export class Car extends Base {
   declare failedBulbs: AssociationProxy<FailedBulb>;
   declare fooBulbs: AssociationProxy<Bulb>;
   declare awesomeBulbs: AssociationProxy<Bulb>;
-  declare tyres: AssociationProxy<Tyre>;
+  declare tires: AssociationProxy<Tire>;
   declare engines: AssociationProxy<Engine>;
   declare wheels: AssociationProxy<Wheel>;
   declare priceEstimates: AssociationProxy<PriceEstimate>;
-  declare static inclTyres: () => Relation<Car>;
+  declare static inclTires: () => Relation<Car>;
   declare static inclEngines: () => Relation<Car>;
   declare static orderUsingNewStyle: () => Relation<Car>;
   declare wheels_owned_at: RubyTime | Temporal.PlainDateTime;
   declare bulbs_count: number;
   declare created_at: RubyTime | Temporal.PlainDateTime;
-  declare custom_tyres_count: number;
+  declare custom_tires_count: number;
   declare engines_count: number;
   declare lock_version: number;
   declare name: string;
@@ -97,14 +97,14 @@ export class Car extends Base {
 
     this.hasOne("bulb");
 
-    this.hasMany("tyres", { counterCache: "custom_tyres_count" });
+    this.hasMany("tires", { counterCache: "custom_tires_count" });
     this.hasMany("engines", { dependent: "destroy", inverseOf: "myCar" });
     this.hasMany("wheels", { as: "wheelable", dependent: "destroy" });
 
     this.hasMany("priceEstimates", { as: "estimateOf" });
 
-    this.scope("inclTyres", function () {
-      return this.includes(":tyres");
+    this.scope("inclTires", function () {
+      return this.includes(":tires");
     });
     this.scope("inclEngines", function () {
       return this.includes(":engines");

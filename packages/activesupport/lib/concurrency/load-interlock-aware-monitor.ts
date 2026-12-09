@@ -15,6 +15,7 @@ interface LoadInterlockAwareMonitorHost {
 const EXCEPTION_NEVER = Object.freeze({ Exception: ":never" });
 const EXCEPTION_IMMEDIATE = Object.freeze({ Exception: ":immediate" });
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const LoadInterlockAwareMonitorMixin = {
   monEnter(this: LoadInterlockAwareMonitorHost): unknown {
     return (
@@ -62,6 +63,7 @@ export class LoadInterlockAwareMonitor extends Monitor {}
 
 include(LoadInterlockAwareMonitor, LoadInterlockAwareMonitorMixin);
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export class ThreadLoadInterlockAwareMonitor {
   private owner: Fiber | null;
   private count: number;
@@ -111,7 +113,6 @@ prepend(ThreadLoadInterlockAwareMonitor, LoadInterlockAwareMonitorMixin);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
-  [() => LoadInterlockAwareMonitor, null, "ActiveSupport::Concurrency::LoadInterlockAwareMonitor"],
   [
     () => LoadInterlockAwareMonitorMixin,
     null,

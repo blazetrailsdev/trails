@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, vi } from "vitest";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
 import { Car } from "../../models/car.js";
-import { Tyre } from "../../models/tyre.js";
+import { Tire } from "../../models/tire.js";
 import { Person } from "../../models/person.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -37,7 +37,7 @@ describe("CollectionAssociation reset / insert_record block / empty?", () => {
     constSet(TopLevel, "Author", Author);
     constSet(TopLevel, "Post", Post);
     constSet(TopLevel, "Car", Car);
-    constSet(TopLevel, "Tyre", Tyre);
+    constSet(TopLevel, "Tire", Tire);
     constSet(TopLevel, "Person", Person);
   });
 
@@ -90,10 +90,10 @@ describe("CollectionAssociation reset / insert_record block / empty?", () => {
     const car = await Car.create({ name: "honda" });
     const assoc = (
       car as unknown as { association(name: string): CollectionAssociationLike }
-    ).association("tyres");
+    ).association("tires");
     const reflection = (
       Car as unknown as { _reflectOnAssociation(n: string): unknown }
-    )._reflectOnAssociation("tyres") as { hasActiveCachedCounter(): boolean };
+    )._reflectOnAssociation("tires") as { hasActiveCachedCounter(): boolean };
     const spy = vi.spyOn(reflection, "hasActiveCachedCounter");
 
     await assoc.isEmpty();

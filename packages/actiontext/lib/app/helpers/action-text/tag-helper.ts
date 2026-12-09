@@ -95,7 +95,7 @@ export class ActionText extends Base {
 
   /**
    * @inlinedFrom Lexxy::ActionTextTag#initialize lexxy/v0.9.24/lib/lexxy/action_text_tag.rb:3-7
-   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.0.5.2/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
+   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.1.4.1/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
    * @inventedArm if — PERMANENT
    */
   constructor(

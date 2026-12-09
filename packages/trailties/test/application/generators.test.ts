@@ -222,7 +222,9 @@ describe("GeneratorsTest", { timeout: 120_000 }, () => {
     );
     DescendantsTracker.registerSubclass(GeneratorsBase, CheckArgvGenerator);
 
-    await quietly(() => commandInvoke("generate", ["check-argv", "expected"]));
+    await quietly(() =>
+      assertNothingRaised(() => commandInvoke("generate", ["check-argv", "expected"])),
+    );
   });
 
   it("help does not show hidden namespaces and hidden commands", async () => {

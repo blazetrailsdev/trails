@@ -248,7 +248,7 @@ export class ServerCommand extends Base {
     });
   }
 
-  /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.0.5.2/railties/lib/rails/command/environment_argument.rb:16-26 */
+  /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */
   constructor(...args: ConstructorParameters<typeof Base>) {
     super(...args);
 
