@@ -9,6 +9,7 @@ interface TimezonesClass {
   aroundPerform(...filters: unknown[]): void;
 }
 
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
 export const Timezones = {};
 extend(Timezones, Concern);
 

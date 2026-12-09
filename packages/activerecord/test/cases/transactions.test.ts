@@ -1621,11 +1621,12 @@ describe("TransactionTest", () => {
   });
 
   it("checking in connection reenables lazy transactions", async () => {
-    const connection = await (Topic as any).leaseConnection();
+    const connection = await Topic.connectionPool().checkout();
     await connection.rawConnection();
-    connection._runCheckinCallbacks(() => {});
+    Topic.connectionPool().checkin(connection);
+
     await assertNoQueries(async () => {
-      await Topic.transaction(async () => {});
+      await connection.transaction(async () => {});
     });
   });
 

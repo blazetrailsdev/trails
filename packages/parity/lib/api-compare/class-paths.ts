@@ -495,7 +495,8 @@ export async function walkedClassPaths(
   const rows = await walkConstants(dir);
   const answered = await rubyAnswered(dir);
   for (const [key, fqn] of rows) if (answered(key, fqn)) rows.delete(key);
-  for (const key of record.excluded) rows.delete(key);
+  for (const key of record.excluded) if (!Object.hasOwn(record.kept ?? {}, key)) rows.delete(key);
+  for (const [key, fqn] of Object.entries(record.kept ?? {})) rows.set(key, fqn);
   for (const key of record.unwalked) {
     const [file, tsName] = splitKey(key);
     const fqn = await derivedConstantPath(dir, file, tsName);
@@ -979,49 +980,49 @@ export const HOSTED_CLASSES: readonly [string, string, string, string][] = [
     "trailties",
     "trailties/action-controller.ts::Trailtie",
     "ActionController::Railtie",
-    "rails/v8.0.5.2/actionpack/lib/action_controller/railtie.rb:13",
+    "rails/v8.1.4.1/actionpack/lib/action_controller/railtie.rb:13",
   ],
   [
     "trailties",
     "trailties/action-dispatch.ts::Trailtie",
     "ActionDispatch::Railtie",
-    "rails/v8.0.5.2/actionpack/lib/action_dispatch/railtie.rb:10",
+    "rails/v8.1.4.1/actionpack/lib/action_dispatch/railtie.rb:12",
   ],
   [
     "trailties",
     "trailties/action-mailer.ts::Trailtie",
     "ActionMailer::Railtie",
-    "rails/v8.0.5.2/actionmailer/lib/action_mailer/railtie.rb:9",
+    "rails/v8.1.4.1/actionmailer/lib/action_mailer/railtie.rb:9",
   ],
   [
     "trailties",
     "trailties/action-view.ts::Trailtie",
     "ActionView::Railtie",
-    "rails/v8.0.5.2/actionview/lib/action_view/railtie.rb:8",
+    "rails/v8.1.4.1/actionview/lib/action_view/railtie.rb:8",
   ],
   [
     "trailties",
     "trailties/active-job.ts::Trailtie",
     "ActiveJob::Railtie",
-    "rails/v8.0.5.2/activejob/lib/active_job/railtie.rb:8",
+    "rails/v8.1.4.1/activejob/lib/active_job/railtie.rb:9",
   ],
   [
     "trailties",
     "trailties/active-model.ts::Trailtie",
     "ActiveModel::Railtie",
-    "rails/v8.0.5.2/activemodel/lib/active_model/railtie.rb:7",
+    "rails/v8.1.4.1/activemodel/lib/active_model/railtie.rb:7",
   ],
   [
     "trailties",
     "trailties/active-record.ts::Trailtie",
     "ActiveRecord::Railtie",
-    "rails/v8.0.5.2/activerecord/lib/active_record/railtie.rb:16",
+    "rails/v8.1.4.1/activerecord/lib/active_record/railtie.rb:16",
   ],
   [
     "trailties",
     "trailties/active-support.ts::Trailtie",
     "ActiveSupport::Railtie",
-    "rails/v8.0.5.2/activesupport/lib/active_support/railtie.rb:7",
+    "rails/v8.1.4.1/activesupport/lib/active_support/railtie.rb:7",
   ],
   [
     "trailties",
@@ -1033,7 +1034,7 @@ export const HOSTED_CLASSES: readonly [string, string, string, string][] = [
     "trailties",
     "trailties/i18n.ts::Trailtie",
     "I18n::Railtie",
-    "rails/v8.0.5.2/activesupport/lib/active_support/i18n_railtie.rb:9",
+    "rails/v8.1.4.1/activesupport/lib/active_support/i18n_railtie.rb:10",
   ],
 ];
 
@@ -1222,6 +1223,8 @@ export interface ConstantResidue {
   excluded: string[];
   unwalked: string[];
   residue: Record<string, string>;
+  /** Receipted `excluded` keys whose Ruby counterpart a bump removed: still seated at their derived path. */
+  kept?: Record<string, string>;
 }
 
 export async function constantResidue(
@@ -1297,6 +1300,46 @@ export function isReceipted(source: string, tsName: string): boolean {
   return /@noRailsEquivalent\s+(?:PERMANENT\b|CONVERGEABLE\s+[a-z0-9][a-z0-9-]*)/.test(
     jsdoc?.[1] ?? "",
   );
+}
+
+/**
+ * A walked export no Ruby constant answers, kept in its table at its derived path because its
+ * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
+ */
+async function baseTablePaths(dir: string): Promise<Map<string, string>> {
+  const revs = await resolveRevisions(git, "origin/main");
+  if ("error" in revs) throw new Error(revs.error);
+  const lib = `packages/${dir}/lib`;
+  const { stdout: listing } = await run("git", ["ls-tree", "-r", "--name-only", revs.fork, lib], {
+    cwd: ROOT_DIR,
+    maxBuffer: 1 << 26,
+  });
+  const out = new Map<string, string>();
+  for (const at of listing.split("\n").filter((f) => f.endsWith(".ts"))) {
+    const { stdout: text } = await run("git", ["show", `${revs.fork}:${at}`], {
+      cwd: ROOT_DIR,
+      maxBuffer: 1 << 26,
+    });
+    if (!text.includes("defineConstants(")) continue;
+    const self = path.relative(lib, at);
+    const modules = new Map<string, string>();
+    for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
+      modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));
+    }
+    for (const m of text.matchAll(/\[\s*\(\) => (\w+),\s*(?:"(\w+)"|null),\s*"([^"]+)",?\s*\]/g)) {
+      const file = modules.get(m[1]) ?? self;
+      out.set(`${file}::${m[2] ?? m[1]}`, m[3]);
+    }
+  }
+  return out;
+}
+
+async function isReceiptedKey(dir: string, key: string): Promise<boolean> {
+  const [file, tsName] = splitKey(key);
+  const source = await fs
+    .readFile(path.join(ROOT_DIR, "packages", dir, "lib", file), "utf8")
+    .catch(() => "");
+  return isReceipted(source, tsName);
 }
 
 function renamedKey(key: string): string {
@@ -1487,7 +1530,17 @@ async function checkConstantResidue(
       delete record[dir];
       continue;
     }
+    const prior = record[dir]?.kept ?? {};
     record[dir] = await constantResidue(dir, entries);
+    const baseExcluded = new Set(base[dir]?.excluded ?? []);
+    const basePaths = await baseTablePaths(dir);
+    const kept: Record<string, string> = {};
+    for (const key of record[dir].excluded) {
+      const fqn = prior[key] ?? basePaths.get(key);
+      if (fqn === undefined || baseExcluded.has(key)) continue;
+      if (Object.hasOwn(prior, key) || (await isReceiptedKey(dir, key))) kept[key] = fqn;
+    }
+    if (Object.keys(kept).length > 0) record[dir].kept = kept;
     for (const key of await unreceiptedExclusions(dir, record[dir], base)) {
       console.error(
         `${dir}: ${key} is a new walked export with no Ruby counterpart: receipt it with @noRailsEquivalent, or remove it`,
@@ -1497,7 +1550,10 @@ async function checkConstantResidue(
     const walked = new Set((await walkedClassPaths(dir, record[dir])).map(entryKey));
     const paired = new Set(entries.map(entryKey));
     const misses = [...paired].filter((row) => !walked.has(row));
-    const invents = [...walked].filter((row) => !paired.has(row));
+    const keptKeys = new Set(Object.keys(record[dir].kept ?? {}));
+    const invents = [...walked].filter(
+      (row) => !paired.has(row) && !keptKeys.has(`${JSON.parse(row)[0]}::${JSON.parse(row)[1]}`),
+    );
     for (const row of misses) console.error(`${dir}: walk misses ${row}`);
     for (const row of invents) console.error(`${dir}: walk invents ${row}`);
     if (misses.length + invents.length > 0) process.exitCode = 1;
@@ -1541,9 +1597,10 @@ export async function main(argv: string[]): Promise<void> {
   const at = argv.indexOf("--package");
   const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
-  const tables = check ? await collectClassPaths(only) : await walkedTables(only);
-  if (check) await holdLedgeredClasses(tables);
-  if (check) await checkConstantResidue(tables, argv.includes("--record"), stale, only);
+  const paired = check ? await collectClassPaths(only) : await walkedTables(only);
+  if (check) await holdLedgeredClasses(paired);
+  if (check) await checkConstantResidue(paired, argv.includes("--record"), stale, only);
+  const tables = check ? await walkedTables(only) : paired;
   const targets = (
     await Promise.all(
       [...tables]

@@ -25,7 +25,10 @@ export class RoutesReloader {
   externalRoutes: Array<string | Pathname>;
   eagerLoad: boolean;
   loaded: boolean;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   */
   runAfterLoadPaths: () => void = () => {};
   private _updater?: FileUpdateChecker<void>;
   /** @internal */

@@ -12,7 +12,7 @@ export class ContentAttachment {
   declare static validatesFormatOf: typeof Model.validatesFormatOf;
   declare static validatesPresenceOf: typeof Model.validatesPresenceOf;
 
-  /** @inlinedFrom ActiveModel::API#initialize rails/v8.0.5.2/activemodel/lib/active_model/api.rb:80-84 */
+  /** @inlinedFrom ActiveModel::API#initialize rails/v8.1.4.1/activemodel/lib/active_model/api.rb:80-84 */
   constructor(attributes: Record<string, unknown> | null = {}) {
     if (attributes != null) this.assignAttributes(attributes);
   }

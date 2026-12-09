@@ -23,6 +23,7 @@ import {
   NotImplementedError,
 } from "../errors.js";
 import {
+  ActiveSupport,
   IsolatedExecutionState,
   kernelArray,
   presence,
@@ -31,6 +32,7 @@ import {
   NullLock,
   ThreadLoadInterlockAwareMonitor,
 } from "@blazetrails/activesupport";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Process } from "@blazetrails/ruby-compat/process";
@@ -211,6 +213,8 @@ export interface AbstractAdapter
   enableQueryCacheBang(): void;
   uncached<T>(fn: () => T | Promise<T>, options?: { dirties?: boolean }): T | Promise<T>;
   disableQueryCacheBang(): void;
+  /** @internal */
+  unsetQueryCacheBang(): void;
   clearQueryCache(): void;
   columnsForDistinct(columns: string | string[], orders: string[]): string | string[];
   createTable(
@@ -754,6 +758,7 @@ export interface AbstractAdapter
 
   explain(arel: unknown, binds?: unknown[], options?: ExplainOption[]): Promise<string>;
 
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
   dumpSchemaInformation?(): Promise<string | null>;
 
   /** @internal */
@@ -805,7 +810,7 @@ export class AbstractAdapter implements Quoting {
   private _schemaCache: BoundSchemaReflection | null = null;
   private _idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
   protected _lastActivity = 0;
-  protected _verified = false;
+  protected _verified: boolean | null = false;
   protected _unconfiguredConnection: unknown = null;
   /** @internal */
   protected _connectionParameters: unknown = null;
@@ -899,8 +904,8 @@ export class AbstractAdapter implements Quoting {
   }
 
   /**
-   * @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache#initialize rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:194-197
-   * @inlinedFrom ActiveRecord::ConnectionAdapters::DatabaseStatements#initialize rails/v8.0.5.2/activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:6-9
+   * @inlinedFrom ActiveRecord::ConnectionAdapters::QueryCache#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/query_cache.rb:210-213
+   * @inlinedFrom ActiveRecord::ConnectionAdapters::DatabaseStatements#initialize rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:6-9
    */
   constructor(
     configOrDeprecatedConnection: unknown,
@@ -973,12 +978,6 @@ export class AbstractAdapter implements Quoting {
         : lockThread instanceof Fiber
           ? new LoadInterlockAwareMonitor()
           : NullLock;
-  }
-
-  checkIfWriteQuery(sql: string | null): void {
-    if (this.isPreventingWrites() && this.isWriteQuery(sql)) {
-      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
-    }
   }
 
   isReplica(): boolean {
@@ -1075,7 +1074,7 @@ export class AbstractAdapter implements Quoting {
     );
   }
 
-  expire(): void {
+  expire(updateIdle = true): void {
     if (this.isInUse()) {
       if (this._owner !== IsolatedExecutionState.context()) {
         throw new ActiveRecordError(
@@ -1085,8 +1084,18 @@ export class AbstractAdapter implements Quoting {
         );
       }
 
-      this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
-      this._owner = null;
+      const ran = this._runCheckinCallbacks(() => {
+        if (updateIdle) this._idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
+        this._owner = null;
+        this.enableLazyTransactionsBang();
+        this.unsetQueryCacheBang();
+      });
+      if (ran instanceof Promise) {
+        ran.catch((reason: Error) => {
+          ActiveSupport.errorReporter.report(reason, { handled: true });
+        });
+        throw new RuntimeError("Async :checkin callback on a synchronous connection checkin");
+      }
     } else {
       throw new ActiveRecordError("Cannot expire connection, it is not currently leased.");
     }
@@ -1496,9 +1505,13 @@ export class AbstractAdapter implements Quoting {
     return this;
   }
 
-  cleanBang(): void {
-    this._rawConnectionDirty = false;
-    this._verified = false;
+  cleanBang(): this | Promise<this> {
+    const ran = this._runCheckoutCallbacks(() => {
+      this._rawConnectionDirty = false;
+      this._verified = null;
+    });
+    if (ran instanceof Promise) return ran.then(() => this);
+    return this;
   }
 
   async rawConnection<Self extends AbstractAdapter>(this: Self): Promise<RawConnectionOf<Self>> {
@@ -1955,6 +1968,12 @@ export class AbstractAdapter implements Quoting {
     );
   }
 
+  checkIfWriteQuery(sql: string | null): void {
+    if (this.isPreventingWrites() && this.isWriteQuery(sql)) {
+      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
+    }
+  }
+
   quote(value: unknown): string {
     return abstractQuote.call(this, value);
   }
@@ -2083,7 +2102,6 @@ export class AbstractAdapter implements Quoting {
     return this._rawConnection;
   }
 
-  /** @internal */
   lookupCastType(sqlType: string | null): ValueType {
     return abstractLookupCastType.call(this as unknown as { typeMap: TypeMap }, sqlType);
   }
@@ -2104,7 +2122,6 @@ include(AbstractAdapter, DatabaseStatements);
 include(AbstractAdapter, SchemaStatements);
 include(AbstractAdapter, QuotingMixin);
 include(AbstractAdapter, QueryCacheMixin);
-AbstractAdapter.setCallback("checkin", "after", ":enableLazyTransactionsBang");
 include(AbstractAdapter, SavepointsMixin);
 include(AbstractAdapter, {
   maxIdentifierLength,
