@@ -161,8 +161,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/activerecord-cli
       playwright:
-        specifier: 1.65.2
-        version: 1.65.2
+        specifier: 1.60.0
+        version: 1.60.0
       vite:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
