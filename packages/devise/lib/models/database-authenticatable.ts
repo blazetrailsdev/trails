@@ -1,0 +1,221 @@
+import type { Base } from "@blazetrails/activerecord";
+import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
+import { classModule } from "@blazetrails/ruby-compat/include";
+import { Devise } from "../namespaces.js";
+import "../modules.js";
+
+type Params = Record<string, unknown>;
+
+type Overridden =
+  | "isValidForAuthentication"
+  | "isActiveForAuthentication"
+  | "inactiveMessage"
+  | "unauthenticatedMessage"
+  | "authenticatableSalt"
+  | "serializableHash"
+  | "inspect"
+  | "isSendEmailChangedNotification";
+
+type DatabaseAuthenticatableRecord = Base &
+  Omit<DatabaseAuthenticatable, Overridden> & {
+    encrypted_password: string | null;
+    deviseEmailBeforeLastSave: unknown;
+    isDeviseSavedChangeToEmail(): unknown;
+    isDeviseSavedChangeToEncryptedPassword(): unknown;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+  };
+
+interface DatabaseAuthenticatableClass {
+  pepper: string | null;
+  stretches: number;
+  sendEmailChangedNotification: boolean;
+  sendPasswordChangeNotification: boolean;
+  authenticationKeys: string[];
+  afterUpdate(callback: string, options: { if: string }): void;
+  findForAuthentication(conditions: unknown): Promise<unknown>;
+}
+
+export const ClassMethods = {
+  findForDatabaseAuthentication(
+    this: DatabaseAuthenticatableClass,
+    conditions: unknown,
+  ): Promise<unknown> {
+    return this.findForAuthentication(conditions);
+  },
+};
+Devise.Models!.config(
+  ClassMethods,
+  "pepper",
+  "stretches",
+  "sendEmailChangedNotification",
+  "sendPasswordChangeNotification",
+);
+
+export class DatabaseAuthenticatable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+  declare static ClassMethods: typeof ClassMethods;
+
+  /** @internal */
+  declare _password?: string | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  declare _currentPassword?: string | null;
+  /** @internal */
+  declare _passwordConfirmation?: string | null;
+  /** @internal */
+  declare _skipEmailChangedNotification?: boolean;
+  /** @internal */
+  declare _skipPasswordChangeNotification?: boolean;
+
+  get currentPassword(): string | null {
+    return this._currentPassword ?? null;
+  }
+
+  get passwordConfirmation(): string | null {
+    return this._passwordConfirmation ?? null;
+  }
+
+  set passwordConfirmation(value: string | null) {
+    this._passwordConfirmation = value;
+  }
+
+  skipEmailChangedNotificationBang(): void {
+    this._skipEmailChangedNotification = true;
+  }
+
+  skipPasswordChangeNotificationBang(): void {
+    this._skipPasswordChangeNotification = true;
+  }
+
+  static requiredFields(klass: DatabaseAuthenticatableClass): string[] {
+    return ["encrypted_password", ...klass.authenticationKeys];
+  }
+
+  get password(): string | null {
+    return this._password ?? null;
+  }
+
+  set password(newPassword: string | null) {
+    this._password = newPassword;
+    if (isPresent(this._password)) {
+      (this as unknown as DatabaseAuthenticatableRecord).encrypted_password = this.passwordDigest(
+        this._password!,
+      );
+    }
+  }
+
+  /** @missingRailsName class — PERMANENT */
+  isValidPassword(this: DatabaseAuthenticatableRecord, password: string | null): boolean {
+    return Devise.Encryptor!.compare(this.constructor as never, this.encrypted_password, password);
+  }
+
+  cleanUpPasswords(): void {
+    this.password = this.passwordConfirmation = null;
+  }
+
+  async updateWithPassword(this: DatabaseAuthenticatableRecord, params: Params): Promise<unknown> {
+    const currentPassword = (params.currentPassword ?? null) as string | null;
+    delete params.currentPassword;
+
+    if (isBlank(params.password)) {
+      delete params.password;
+      if (isBlank(params.passwordConfirmation)) delete params.passwordConfirmation;
+    }
+
+    let result;
+    if (this.isValidPassword(currentPassword)) {
+      result = await this.update(params);
+    } else {
+      this.assignAttributes(params);
+      await this.isValid();
+      this.errors.add("currentPassword", isBlank(currentPassword) ? ":blank" : ":invalid");
+      result = false;
+    }
+
+    this.cleanUpPasswords();
+    return result;
+  }
+
+  async updateWithoutPassword(
+    this: DatabaseAuthenticatableRecord,
+    params: Params,
+  ): Promise<unknown> {
+    delete params.password;
+    delete params.passwordConfirmation;
+
+    const result = await this.update(params);
+    this.cleanUpPasswords();
+    return result;
+  }
+
+  async destroyWithPassword(
+    this: DatabaseAuthenticatableRecord,
+    currentPassword: string | null,
+  ): Promise<unknown> {
+    let result;
+    if (this.isValidPassword(currentPassword)) {
+      result = await this.destroy();
+    } else {
+      await this.isValid();
+      this.errors.add("currentPassword", isBlank(currentPassword) ? ":blank" : ":invalid");
+      result = false;
+    }
+
+    return result;
+  }
+
+  afterDatabaseAuthentication(): void {}
+
+  authenticatableSalt(this: DatabaseAuthenticatableRecord): string | null {
+    return this.encrypted_password != null ? this.encrypted_password.slice(0, 29) : null;
+  }
+
+  sendEmailChangedNotification(this: DatabaseAuthenticatableRecord): Promise<void> {
+    return this.sendDeviseNotification("emailChanged", { to: this.deviseEmailBeforeLastSave });
+  }
+
+  sendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): Promise<void> {
+    return this.sendDeviseNotification("passwordChange");
+  }
+
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
+  passwordDigest(password: string): string {
+    return Devise.Encryptor!.digest(this.constructor as never, password);
+  }
+
+  /** @internal */
+  isSendEmailChangedNotification(this: DatabaseAuthenticatableRecord): unknown {
+    return (
+      (this.constructor as unknown as DatabaseAuthenticatableClass).sendEmailChangedNotification &&
+      this.isDeviseSavedChangeToEmail() &&
+      !this._skipEmailChangedNotification
+    );
+  }
+
+  /** @internal */
+  isSendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): unknown {
+    return (
+      (this.constructor as unknown as DatabaseAuthenticatableClass)
+        .sendPasswordChangeNotification &&
+      this.isDeviseSavedChangeToEncryptedPassword() &&
+      !this._skipPasswordChangeNotification
+    );
+  }
+}
+
+extend(DatabaseAuthenticatable, Concern);
+Object.defineProperty(DatabaseAuthenticatable, "ClassMethods", { value: ClassMethods });
+Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAuthenticatableClass) {
+  this.afterUpdate(":sendEmailChangedNotification", { if: ":isSendEmailChangedNotification" });
+  this.afterUpdate(":sendPasswordChangeNotification", {
+    if: ":isSendPasswordChangeNotification",
+  });
+});
+
+Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;
