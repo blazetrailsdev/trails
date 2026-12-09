@@ -22,8 +22,7 @@ export const Common = {
   },
 
   get request(): Request {
-    const host = this as unknown as CommonHost;
-    return (host._request ??= new Request(host.env));
+    return (this._request ??= new Request(this.env));
   },
 
   wardenCookies(this: CommonHost): Record<string, unknown> {
@@ -38,7 +37,7 @@ export const Common = {
   async resetSessionBang(this: CommonHost & { rawSession(): object }): Promise<unknown> {
     return await hashClear(this.rawSession());
   },
-};
+} satisfies object & ThisType<CommonHost>;
 
 Object.defineProperty(Common, reopenable, {
   /** @noRailsEquivalent PERMANENT */

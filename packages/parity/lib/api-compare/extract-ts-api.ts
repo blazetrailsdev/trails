@@ -5160,11 +5160,6 @@ type DefineMethodBody = (ts.FunctionExpression | ts.ArrowFunction | ts.MethodDec
   body: ts.ConciseBody;
 };
 
-/**
- * The function a `rbModDefineMethod` seat defines: the function argument
- * itself, or the `get` half of a `{ get() {} }` descriptor, which is how a
- * zero-arg Ruby reader is seated as an accessor property.
- */
 function defineMethodBody(arg: ts.Expression): DefineMethodBody | undefined {
   if (ts.isFunctionExpression(arg) || ts.isArrowFunction(arg)) return arg;
   if (!ts.isObjectLiteralExpression(arg)) return undefined;
