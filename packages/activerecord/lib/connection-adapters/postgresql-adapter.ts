@@ -1512,10 +1512,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     return pgTypeCast.call(this, value);
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
-   */
   override lookupCastType(sqlType: string | null): ValueType {
     return pgLookupCastType.call(this, sqlType);
   }

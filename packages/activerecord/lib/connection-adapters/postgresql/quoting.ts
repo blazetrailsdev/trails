@@ -189,10 +189,8 @@ export function typeCast(this: QuotingDispatchHost, value: unknown): unknown {
 }
 
 /**
- * @internal
  * @missingRailsCall query_value — PERMANENT
  * @missingRailsCall quote — PERMANENT
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
  */
 export function lookupCastType(this: RegtypeOidHost, sqlType: string | null): ValueType {
   return abstractLookupCastType.call(this as never, regtypeOid.call(this, sqlType));

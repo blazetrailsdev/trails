@@ -239,10 +239,6 @@ export function sanitizeAsSqlComment(value: unknown): string {
   return comment;
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
- */
 export function lookupCastType(
   this: { typeMap: TypeMap },
   sqlType: string | number | null,
