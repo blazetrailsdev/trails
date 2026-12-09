@@ -1,3 +1,4 @@
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { KeyError as RubyKeyError } from "@blazetrails/ruby-compat/key-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
@@ -97,7 +98,10 @@ export const I18n: I18n = {
     const p11n = hashDelete(pagy, "p11n") as keyof typeof P11n | null;
     if (p11n == null) throw new KeyError(`missing 'p11n' key in ${rbInspect(locale)} locale`);
 
-    return (I18n.locales()[locale] = [I18n.dotifyKeys(dictionary), P11n[p11n]]);
+    return (I18n.locales()[locale] = [
+      I18n.dotifyKeys(dictionary),
+      constGet(P11n, p11n) as (typeof P11n)[keyof typeof P11n],
+    ]);
   },
 
   /** @internal */

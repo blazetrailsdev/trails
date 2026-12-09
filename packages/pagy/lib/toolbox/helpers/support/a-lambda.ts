@@ -24,6 +24,7 @@ interface CalendarHost {
 export function pageLabel(this: Pagy, page: unknown, options: Options = {}): string {
   if (!this.isCalendar()) return String(page);
 
+  options = { ...options };
   options.format ??= this._options.format;
   const unit = this as unknown as CalendarHost;
   return unit.localize(unit.startingTimeFor(toI(page) as number), options);

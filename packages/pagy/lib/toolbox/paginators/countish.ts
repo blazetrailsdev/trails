@@ -36,7 +36,10 @@ export const CountishPaginator = {
   ): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
     const ttl = options.ttl as number | null | undefined;
-    const ongoing = ttl == null || (epoch != null && epoch <= now && now < epoch + ttl);
+    const ongoing =
+      ttl == null ||
+      (ttl as unknown) === false ||
+      (epoch != null && epoch <= now && now < epoch + ttl);
 
     if (
       (options.count == null || (options.count as unknown) === false) &&
@@ -44,10 +47,10 @@ export const CountishPaginator = {
       ongoing
     ) {
       options.count = count;
-      if (ttl != null) options.epoch = epoch;
+      if (ttl != null && (ttl as unknown) !== false) options.epoch = epoch;
     } else {
       options.count ??= await Countable.getCount(collection, options);
-      if (ttl != null) options.epoch = now;
+      if (ttl != null && (ttl as unknown) !== false) options.epoch = now;
     }
   },
 };
