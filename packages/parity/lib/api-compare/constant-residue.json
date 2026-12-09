@@ -334,6 +334,10 @@
       "arguments.ts::SerializationError": "ActiveJob::SerializationError",
       "enqueuing.ts::EnqueueError": "ActiveJob::EnqueueError",
       "test-helper.ts::ClassMethods": "ActiveJob::TestHelper::TestQueueAdapter::ClassMethods"
+    },
+    "kept": {
+      "timezones.ts::Timezones": "ActiveJob::Timezones",
+      "translation.ts::Translation": "ActiveJob::Translation"
     }
   },
   "activemodel": {
@@ -669,6 +673,13 @@
       "trailties/controller-runtime.ts::ClassMethods": "ActiveRecord::Trailties::ControllerRuntime::ClassMethods",
       "type/adapter-specific-registry.ts::TypeConflictError": "ActiveRecord::TypeConflictError",
       "type/time.ts::Value": "ActiveRecord::Type::Time::Value"
+    },
+    "kept": {
+      "connection-adapters/abstract/connection-pool.ts::AbstractPool": "ActiveRecord::ConnectionAdapters::AbstractPool",
+      "explain-subscriber.ts::ExplainSubscriber": "ActiveRecord::ExplainSubscriber",
+      "normalization.ts::ClassMethods": "ActiveRecord::Normalization::ClassMethods",
+      "normalization.ts::Normalization": "ActiveRecord::Normalization",
+      "normalization.ts::NormalizedValueType": "ActiveRecord::Normalization::NormalizedValueType"
     }
   },
   "activestorage": {
@@ -692,6 +703,9 @@
       "service/gcs-service.ts::MetadataServerNotFoundError": "ActiveStorage::Service::GCSService::MetadataServerNotFoundError",
       "transformers/image-processing-transformer.ts::UnsupportedImageProcessingArgument": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingArgument",
       "transformers/image-processing-transformer.ts::UnsupportedImageProcessingMethod": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingMethod"
+    },
+    "kept": {
+      "service/azure-storage-service.ts::AzureStorageService": "ActiveStorage::Service::AzureStorageService"
     }
   },
   "activesupport": {
@@ -823,6 +837,10 @@
       "notifications/instrumenter.ts::Event": "ActiveSupport::Notifications::Event",
       "notifications/instrumenter.ts::Wrapper": "ActiveSupport::Notifications::Instrumenter::LegacyHandle::Wrapper",
       "ordered-options.ts::InheritableOptions": "ActiveSupport::InheritableOptions"
+    },
+    "kept": {
+      "concurrency/load-interlock-aware-monitor.ts::LoadInterlockAwareMonitorMixin": "ActiveSupport::Concurrency::LoadInterlockAwareMonitorMixin",
+      "concurrency/load-interlock-aware-monitor.ts::ThreadLoadInterlockAwareMonitor": "ActiveSupport::Concurrency::ThreadLoadInterlockAwareMonitor"
     }
   },
   "addressable": {
@@ -1860,6 +1878,9 @@
       "trailties/i18n.ts::Trailtie": "I18n::Railtie",
       "welcome-controller.ts::WelcomeController": "Trails::WelcomeController",
       "zeitwerk-checker.ts::ZeitwerkChecker": "Trails::ZeitwerkChecker"
+    },
+    "kept": {
+      "generators/test-unit/plugin/plugin-generator.ts::PluginGenerator": "TestUnit::Generators::PluginGenerator"
     }
   },
   "turbo": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
