@@ -687,6 +687,16 @@ describe("isModuleIncluded", () => {
     expect(isModuleIncluded(Post, mod)).toBe(false);
   });
 
+  it("answers false for an unseated module, on a class and on a plain module", () => {
+    const mod = { greet: () => "hello" };
+    class User {}
+    include(User, mod);
+    const Host = { host: () => "host" };
+    include(Host, mod);
+    expect(isModuleIncluded(User, undefined)).toBe(false);
+    expect(isModuleIncluded(Host, undefined)).toBe(false);
+  });
+
   it("answers Module#< through the modules a class module included", () => {
     const inner = { greet: () => "hello" };
     const outer = { wave: () => "hi" };
