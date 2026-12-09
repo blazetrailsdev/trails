@@ -48,19 +48,22 @@ export class Fetch {
       http.ipaddr = ip;
       http.useSsl = url.scheme === "https";
       Object.assign(http, this.timeouts());
-      let redirected = false;
-      let result: unknown;
-      await http.start(async (http) => {
-        await http.request(new requestClass(url), null, async (response) => {
-          if (response instanceof Net.HTTPRedirection) {
-            [url, ip] = await this.resolveRedirect(response.get("location")!);
-            redirected = true;
-          } else {
-            result = await block(response);
-          }
+      const returned: { value?: unknown } = {};
+      try {
+        await http.start(async (http) => {
+          await http.request(new requestClass(url), null, async (response) => {
+            if (response instanceof Net.HTTPRedirection) {
+              [url, ip] = await this.resolveRedirect(response.get("location")!);
+            } else {
+              returned.value = await block(response);
+              throw returned;
+            }
+          });
         });
-      });
-      if (!redirected) return result;
+      } catch (e) {
+        if (e === returned) return returned.value;
+        throw e;
+      }
     }
 
     throw new TooManyRedirectsError();

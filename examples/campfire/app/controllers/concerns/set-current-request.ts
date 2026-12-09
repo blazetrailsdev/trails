@@ -6,7 +6,7 @@ import { Current } from "../../models/current.ts";
 export const SetCurrentRequest = defineModule(
   {
     [included](base: typeof ActionController.Base): void {
-      /** @inventedArm account — PERMANENT: `fresh_account_logo`'s `direct` block is synchronous, so the request's account is loaded before the layout reads it */
+      /** @inventedArm account — PERMANENT */
       base.beforeAction(async function (this: ActionController.Base) {
         Current.request = this.request;
         await Current.account();
