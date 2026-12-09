@@ -153,10 +153,6 @@ interface QuoteTableNameHost {
   quoteTableName(tableName: unknown): string;
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
- */
 export function defaultInsertValue(column: {
   defaultFunction?: string | null;
   default?: unknown;

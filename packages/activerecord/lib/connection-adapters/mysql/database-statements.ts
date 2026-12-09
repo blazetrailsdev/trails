@@ -85,10 +85,6 @@ export async function buildExplainClause(
   }
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
- */
 export function defaultInsertValue(column: AutoIncrementColumnHost): Nodes.SqlLiteral | null {
   if (column.isAutoIncrement?.()) return null;
   return abstractDefaultInsertValue(column);
