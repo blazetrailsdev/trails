@@ -9,8 +9,9 @@ PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
 
 SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
+actioncable:rack-attack:dependencies,peerDependencies,devDependencies
 compat:website:dependencies,peerDependencies,devDependencies'
-ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | tr '\n' ' ' | sed 's/ $//')
+ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
 COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo tse-compiler activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
@@ -55,7 +56,8 @@ sat_lanes() {
       out="$out $name"
     fi
   done <<<"$SATELLITES"
-  echo "${out# }"
+  out=$(tr ' ' '\n' <<<"${out# }" | awk '!seen[$0]++' | tr '\n' ' ')
+  echo "${out% }"
 }
 
 comparison_scope() {
@@ -77,6 +79,11 @@ scope() {
 
 if [ "${1:-}" = --print-comparison-full-packages ]; then
   echo "$COMPARISON_FULL_PKGS"
+  exit 0
+fi
+
+if [ "${1:-}" = --files ]; then
+  scope "$2"
   exit 0
 fi
 
@@ -104,6 +111,8 @@ if [ "${1:-}" = --self-test ]; then
   expect "packages/actioncable/lib/server.ts" sat_lanes "actioncable"
   expect "packages/tsc-core/lib/a.ts" sat_lanes ""
   expect "packages/pg/lib/a.ts" sat_lanes "actioncable"
+  expect "packages/rack-attack/lib/a.ts" sat_lanes "actioncable"
+  expect $'packages/actioncable/lib/a.ts\npackages/rack-attack/lib/a.ts' sat_lanes "actioncable"
   expect "packages/image-processing/lib/a.ts" sat_lanes "activestorage"
   expect "packages/browser-runtime/lib/a.ts" sat_lanes "compat"
   expect "packages/ruby-compat/lib/object.ts" sat_lanes "$ALL_SAT_LANES"

@@ -541,7 +541,9 @@ function gateRegex(yml: string, name: string): RegExp {
  *    playground's second (no regex modifier groups) pass. Each runs when its
  *    own package or a workspace package its package.json names (dependencies,
  *    peerDependencies, devDependencies) changed, read from package.json at
- *    run time, and ANDs with the job's existing gate. Lockfile, workspace,
+ *    run time, and ANDs with the job's existing gate. A second package whose
+ *    tests a lane's job runs (rack-attack's store tests in the Redis job) is
+ *    a second row for that lane. Lockfile, workspace,
  *    root package.json and .github/ changes reach all. The standalone
  *    install and generated-app smoke pack their whole closure, so they are
  *    not narrowed.
@@ -1856,9 +1858,11 @@ describe("CI runs every tooling test suite", () => {
     expect(step.if).toBe("github.event_name == 'pull_request'");
     expect(step.run).toContain('scripts/ci/pr-scope.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"');
     const driver = await readFile(path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"), "utf8");
-    const lanes = [...driver.matchAll(/^(?:SATELLITES=')?([a-z]+):[a-z-]+:[a-zA-Z,]+'?$/gm)].map(
-      (m) => m[1],
-    );
+    const lanes = [
+      ...new Set(
+        [...driver.matchAll(/^(?:SATELLITES=')?([a-z]+):[a-z-]+:[a-zA-Z,]+'?$/gm)].map((m) => m[1]),
+      ),
+    ];
     expect(lanes).toContain("compat");
     expect(wf.jobs.changes.outputs.sat_lanes).toBe(
       "${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && " +
@@ -1894,6 +1898,37 @@ describe("CI runs every tooling test suite", () => {
       undefined,
       "contains(needs.changes.outputs.sat_lanes, 'compat')",
     ]);
+  });
+
+  it("reaches a satellite job's lane from every package its vitest steps name", async () => {
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const named: [string, string, string][] = [];
+    for (const [job, def] of Object.entries(
+      wf.jobs as Record<string, { if?: string; steps?: { run?: string }[] }>,
+    )) {
+      const lane = /contains\(needs\.changes\.outputs\.sat_lanes, '([a-z]+)'\)/.exec(
+        def.if ?? "",
+      )?.[1];
+      if (lane === undefined) continue;
+      for (const step of def.steps ?? []) {
+        if (!step.run?.includes("vitest run")) continue;
+        for (const m of step.run.matchAll(/packages\/([a-z0-9-]+)\//g))
+          named.push([job, lane, m[1]]);
+      }
+    }
+    expect(named.map(([job]) => job)).toContain("actioncable-redis-tests");
+    const reached = new Map<string, string[]>();
+    for (const pkg of new Set(named.map(([, , pkg]) => pkg))) {
+      const { stdout } = await execFileAsync("bash", [
+        path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"),
+        "--files",
+        `packages/${pkg}/lib/a.ts`,
+      ]);
+      reached.set(pkg, (/^sat_lanes=(.*)$/m.exec(stdout)?.[1] ?? "").split(" "));
+    }
+    for (const [job, lane, pkg] of named) {
+      expect(reached.get(pkg), `${job} runs packages/${pkg} tests`).toContain(lane);
+    }
   });
 
   it("starts only the lint and promise-count shards that have work", async () => {
