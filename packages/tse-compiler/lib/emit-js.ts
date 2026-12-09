@@ -87,8 +87,6 @@ export function unmarkBlocks(snippet: string, column: number): [string, number] 
   return [unmarked + snippet.slice(from), shifted];
 }
 
-const FOR_EACH_CALL = ".forEach(";
-
 const STATEMENT_KEYWORD_RE =
   /^(?:if|else|return|for|while|do|switch|case|const|let|var|await|throw|yield|new|typeof|void|delete|function|class)\b/;
 
@@ -104,6 +102,7 @@ function isLoneForEachStatement(value: string): boolean {
   }
   let depth = 0;
   let forEachAt = -1;
+  let forEachLength = 0;
   for (let i = 0; i < code.length; i++) {
     if (!mask[i]) continue;
     const ch = code[i];
@@ -122,21 +121,40 @@ function isLoneForEachStatement(value: string): boolean {
         return false;
       }
       if (ch === "=" && code[i + 1] === ">") return false;
-      if (code.startsWith(FOR_EACH_CALL, i)) forEachAt = i;
+      const forEach = ch === "." ? /^\.\s*forEach\(/.exec(code.slice(i)) : null;
+      if (forEach !== null) {
+        forEachAt = i;
+        forEachLength = forEach[0].length;
+      }
     }
     if (ch === "(" || ch === "[" || ch === "{") depth++;
     else if (ch === ")" || ch === "]" || ch === "}") depth--;
     if (depth < 0) return false;
   }
   return (
-    forEachAt > 0 &&
-    depth === 2 &&
-    FOR_EACH_ARROW_RE.test(code.slice(forEachAt + FOR_EACH_CALL.length))
+    forEachAt > 0 && depth === 2 && FOR_EACH_ARROW_RE.test(code.slice(forEachAt + forEachLength))
   );
 }
 
 const AWAITABLE_CALL_RE =
-  /^\s*(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
+  /^(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
+
+function isLoneCallWithBlock(value: string): boolean {
+  const code = value.trim();
+  if (!ARROW_BLOCK_RE.test(code) || !AWAITABLE_CALL_RE.test(code)) return false;
+  const mask = codeMask(code);
+  const lastArrow = code.lastIndexOf("=>");
+  let depth = 0;
+  for (let i = 0; i < code.length; i++) {
+    if (!mask[i]) continue;
+    const ch = code[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    if (depth <= 0 && i >= code.indexOf("(")) return false;
+    if (i === lastArrow && depth !== 1) return false;
+  }
+  return depth === 2;
+}
 
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
@@ -345,7 +363,7 @@ export function* emitSteps(
           value: `{ let ${queue}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
         };
       }
-      if (AWAITABLE_CALL_RE.test(value) && ARROW_BLOCK_RE.test(value)) {
+      if (isLoneCallWithBlock(value)) {
         const leading = /^\s*/.exec(node.value)![0];
         return { ...node, value: `${leading}await ${asyncArrow(value.slice(leading.length))}` };
       }

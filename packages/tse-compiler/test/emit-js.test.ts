@@ -145,6 +145,21 @@ describe("compileJs", () => {
     }
   });
 
+  it("awaits a code-tag helper call only when the block is that call's own argument", () => {
+    const code = (src: string) => compileJs(src, { async: true }).code;
+    expect(code("<% a(); xs.forEach((p) => { %><%= p %><% }) %>END")).not.toContain("await a()");
+    expect(code("<% formWith(m, (f) => { f.x(); xs.forEach((p) => { %>y<% }) }) %>")).not.toContain(
+      "await formWith",
+    );
+    expect(code("<% range(2).map((p) => { %>y<% }) %>")).not.toContain("await range");
+    expect(code('<% contentFor("x", { a: (1) }, () => { %>y<% }) %>')).toContain(
+      'await contentFor("x", { a: (1) }, async () => {',
+    );
+    expect(code("<% posts.published().\n  forEach((p) => { %>y<% }) %>")).toContain(
+      "{ let _tseQ0; await posts.published().",
+    );
+  });
+
   it("leaves a code-tag block on a receiver method other than forEach unawaited", () => {
     const { code } = compileJs("<% items.map((x) => { %><%= x %><% }) %>", { async: true });
     expect(code).toContain("items.map((x) => {");

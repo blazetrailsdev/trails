@@ -81,6 +81,8 @@ describe("Base#render: a block body inside a template", () => {
       "test/_for_each_promise.html.tse":
         "<% const rel = { forEach(f) { return Promise.resolve().then(() => [1, 2].forEach(f)); } } %>" +
         '<% rel.forEach((i) => { %><%= render({ partial: "test/p" }) %><%= i %><% }) %>after',
+      "test/_call_then_for_each.html.tse":
+        "<% const a = () => null %><% a(); [1, 2].forEach((p) => { %><%= p %><% }) %>END",
       "test/_content_for_code.html.tse":
         '<% contentFor("x", () => { %><%= render({ partial: "test/p" }) %><% }) %><%= contentFor("x") %>',
     });
@@ -117,6 +119,10 @@ describe("Base#render: a block body inside a template", () => {
     expect(String(await view.render({ partial: "test/for_each_promise" }))).toBe(
       "<b>p</b>1<b>p</b>2after",
     );
+  });
+
+  it("keeps a forEach after another statement in render order", async () => {
+    expect(String(await view.render({ partial: "test/call_then_for_each" }))).toBe("12END");
   });
 
   it("awaits a render nested inside a code-tag contentFor block", async () => {
