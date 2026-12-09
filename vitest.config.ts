@@ -644,6 +644,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/addressable/lib/uri.ts"),
   },
   {
+    find: /^@blazetrails\/pagy\/client$/,
+    replacement: path.resolve(__dirname, "packages/pagy/client/pagy.ts"),
+  },
+  {
     find: /^@blazetrails\/pagy$/,
     replacement: path.resolve(__dirname, "packages/pagy/lib/index.ts"),
   },

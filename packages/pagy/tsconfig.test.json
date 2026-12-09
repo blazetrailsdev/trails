@@ -5,7 +5,7 @@
     "rootDir": ".",
     "types": ["node", "@blazetrails/vitest-matchers"]
   },
-  "include": ["test"],
+  "include": ["test", "client"],
   "references": [
     {
       "path": "./tsconfig.json"

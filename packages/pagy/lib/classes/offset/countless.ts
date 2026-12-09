@@ -19,7 +19,10 @@ export class Countless extends Offset {
   /** @internal */
   declare uptoMaxPages: (value: number | null) => number | null;
 
-  /** @inlinedFrom Pagy::Deprecated::Countless#initialize pagy/43.8.9/gem/lib/pagy/deprecated.rb:43-47 */
+  /**
+   * @inlinedFrom Pagy::Deprecated::Countless#initialize pagy/43.8.9/gem/lib/pagy/deprecated.rb:43-47
+   * @inventedArm if — PERMANENT
+   */
   constructor(options: Options = {}) {
     super(options);
     this.assignOptions(options);

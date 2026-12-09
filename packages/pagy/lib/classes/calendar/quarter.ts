@@ -15,7 +15,7 @@ export class Quarter extends Unit {
   /** @internal */
   override pageLabel(page: unknown, options: Options = {}): string {
     const startingTime = this.startingTimeFor(toI(page) as number);
-    options.format = ((options.format || this._options.format) as string).replaceAll("%q", () =>
+    options.format = ((options.format ?? this._options.format) as string).replaceAll("%q", () =>
       String(Math.ceil(startingTime.month / 3.0)),
     );
     return this.localize(startingTime, options);

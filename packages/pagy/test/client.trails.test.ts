@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { Pagy } from "../lib/index.js";
@@ -26,9 +23,7 @@ beforeAll(() => {
 
 describe("@blazetrails/pagy/client", () => {
   it("Pagy.init() builds a series_nav_js nav", async () => {
-    const { default: client } = (await import(
-      pathToFileURL(resolve(import.meta.dirname, "../client/pagy.ts")).href
-    )) as { default: Client };
+    const { default: client } = (await import("@blazetrails/pagy/client")) as { default: Client };
     const pagy = new Pagy.Offset({
       count: 100,
       page: 3,
