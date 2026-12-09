@@ -16,7 +16,8 @@
  *
  * A cold run removes both `output/` directories and sets `API_COMPARE_FORCE=1`
  * (the shared cross-worktree cache is bypassed, never deleted); a warm run
- * follows it on the tree the cold run left. `--spec` measures a
+ * follows it on the tree the cold run left. `--max-load N` holds each run
+ * until the 1-minute load average is at or below N. `--spec` measures a
  * `bg-gates.mjs`-format file instead, which is how the new runner is put
  * beside these numbers; `--against` prints old against new per gate.
  */
@@ -24,6 +25,7 @@ import { spawn } from "child_process";
 import { chmod, mkdir, mkdtemp, open, readFile, rm, writeFile } from "fs/promises";
 import * as os from "os";
 import * as path from "path";
+import { setTimeout } from "timers/promises";
 import { fileURLToPath } from "url";
 
 import {
@@ -61,6 +63,14 @@ interface Options {
   out: string | null;
   spec: string | null;
   against: string | null;
+  maxLoad: number;
+}
+
+/** The caller's process: its environment and the `node` it runs on. */
+export interface Host {
+  env: Env;
+  execPath: string;
+  version: string;
 }
 
 export function parseArgs(argv: string[]): Options {
@@ -70,6 +80,7 @@ export function parseArgs(argv: string[]): Options {
     out: null,
     spec: null,
     against: null,
+    maxLoad: Infinity,
   };
   for (let i = 0; i < argv.length; i += 2) {
     const value = argv[i + 1];
@@ -79,6 +90,7 @@ export function parseArgs(argv: string[]): Options {
     else if (argv[i] === "--out") options.out = path.resolve(value);
     else if (argv[i] === "--spec") options.spec = path.resolve(value);
     else if (argv[i] === "--against") options.against = path.resolve(value);
+    else if (argv[i] === "--max-load") options.maxLoad = Number(value);
     else throw new Error(`bench: unknown option ${argv[i]}`);
   }
   if (options.scopes.length === 0) options.scopes = ["full", "activerecord", "thor", "ruby-compat"];
@@ -99,9 +111,9 @@ async function exec(file: string, args: string[], env: Env, log: string): Promis
   }
 }
 
-async function capture(file: string, args: string[], dir: string): Promise<string> {
+async function capture(file: string, args: string[], env: Env, dir: string): Promise<string> {
   const log = path.join(dir, "capture.log");
-  const code = await exec(file, args, process.env, log);
+  const code = await exec(file, args, env, log);
   if (code !== 0) throw new Error(`bench: ${file} ${args.join(" ")} exited ${code}`);
   return (await readFile(log, "utf-8")).trim();
 }
@@ -151,7 +163,7 @@ async function runTasks(tasks: Task[], env: Env, dir: string): Promise<GateSampl
  * itself (`start` records its stdin and environment, `wait` and `summary`
  * succeed) and hands every other call to the real binary.
  */
-async function shim(dir: string): Promise<Env> {
+async function shim(dir: string, host: Host): Promise<Env> {
   const bin = path.join(dir, "bin");
   await mkdir(bin, { recursive: true });
   await writeFile(
@@ -169,35 +181,44 @@ async function shim(dir: string): Promise<Env> {
   await chmod(path.join(bin, "node"), 0o755);
   return {
     PARITY_BENCH_DIR: dir,
-    PARITY_BENCH_NODE: process.execPath,
-    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    PARITY_BENCH_NODE: host.execPath,
+    PATH: `${bin}${path.delimiter}${host.env.PATH}`,
   };
 }
 
-async function captured(dir: string): Promise<{ tasks: Task[]; env: Env }> {
+async function captured(dir: string, host: Host): Promise<{ tasks: Task[]; env: Env }> {
   const env: Env = {};
   for (const entry of (await readFile(path.join(dir, "env"), "utf-8")).split("\0")) {
     const eq = entry.indexOf("=");
     if (eq > 0) env[entry.slice(0, eq)] = entry.slice(eq + 1);
   }
-  env.PATH = process.env.PATH;
+  env.PATH = host.env.PATH;
   return { tasks: parseSpec(await readFile(path.join(dir, "spec"), "utf-8")), env };
 }
 
-async function runScoped(pkg: string, base: Env, dir: string): Promise<GateSample[]> {
+/** Null where `scoped-comparison.sh` refuses the package, as it does one with no vendored lib path. */
+async function runScoped(
+  pkg: string,
+  base: Env,
+  dir: string,
+  host: Host,
+): Promise<GateSample[] | null> {
   const prelude = await measure(
     "prelude",
     STEP_SHELL,
     `bash scripts/ci/scoped-comparison.sh ${pkg}`,
-    { ...base, ...(await shim(dir)), CI_BG_DIR: dir },
+    { ...base, ...(await shim(dir, host)), CI_BG_DIR: dir },
     dir,
   );
-  if (prelude.exit !== 0) throw new Error(`bench: scoped-comparison.sh ${pkg} did not start`);
-  const { tasks, env } = await captured(dir);
+  if (prelude.exit !== 0) {
+    console.log((await readFile(path.join(dir, "prelude.log"), "utf-8")).trim());
+    return null;
+  }
+  const { tasks, env } = await captured(dir, host);
   return [prelude, ...(await runTasks(tasks, env, dir))];
 }
 
-async function runFull(cache: Cache, base: Env, dir: string): Promise<GateSample[]> {
+async function runFull(cache: Cache, base: Env, dir: string, host: Host): Promise<GateSample[]> {
   const workflow = await readFile(path.join(ROOT_DIR, ".github/workflows/ci.yml"), "utf-8");
   const env: Env = {
     ...base,
@@ -207,7 +228,7 @@ async function runFull(cache: Cache, base: Env, dir: string): Promise<GateSample
     GITHUB_OUTPUT: path.join(dir, "github-output"),
     RUBY_EXTRACTION_HIT: String(cache === "warm"),
   };
-  const shimmed = { ...env, ...(await shim(dir)) };
+  const shimmed = { ...env, ...(await shim(dir, host)) };
   const samples: GateSample[] = [];
   for (const step of ciStack(workflow)) {
     if (isStartStep(step)) {
@@ -218,7 +239,7 @@ async function runFull(cache: Cache, base: Env, dir: string): Promise<GateSample
         path.join(dir, "start.log"),
       );
       if (code !== 0) throw new Error(`bench: "${step.name}" exited ${code}`);
-      const { tasks } = await captured(dir);
+      const { tasks } = await captured(dir, host);
       samples.push(...(await runTasks(tasks, env, dir)));
       continue;
     }
@@ -231,9 +252,15 @@ async function runFull(cache: Cache, base: Env, dir: string): Promise<GateSample
   return samples;
 }
 
-async function runOnce(scope: string, cache: Cache, options: Options): Promise<RunSample> {
+async function runOnce(
+  scope: string,
+  cache: Cache,
+  options: Options,
+  host: Host,
+): Promise<RunSample | null> {
   const dir = await mkdtemp(path.join(os.tmpdir(), `parity-bench-${scope}-${cache}-`));
-  const base: Env = { ...process.env };
+  while (os.loadavg()[0] > options.maxLoad) await setTimeout(15_000);
+  const base: Env = { ...host.env };
   delete base.CI;
   if (cache === "cold") {
     for (const out of OUTPUT_DIRS.map((d) => path.join(ROOT_DIR, d))) {
@@ -243,12 +270,12 @@ async function runOnce(scope: string, cache: Cache, options: Options): Promise<R
   }
   const loadAverage = os.loadavg()[0];
   console.log(`${scope} (${cache}), load ${loadAverage.toFixed(2)}, logs in ${dir}`);
-  let gates: GateSample[];
+  let gates: GateSample[] | null;
   if (options.spec)
     gates = await runTasks(parseSpec(await readFile(options.spec, "utf-8")), base, dir);
-  else if (scope === "full") gates = await runFull(cache, base, dir);
-  else gates = await runScoped(scope, base, dir);
-  return { scope, cache, loadAverage, gates };
+  else if (scope === "full") gates = await runFull(cache, base, dir, host);
+  else gates = await runScoped(scope, base, dir, host);
+  return gates && { scope, cache, loadAverage, gates };
 }
 
 /** Pretty-printed, with each gate's three numbers on one line. */
@@ -256,10 +283,10 @@ export function render(baseline: Baseline): string {
   return `${JSON.stringify(baseline, null, 2).replace(/\{\n\s+("wallMs": \d+),\n\s+("peakRssKb": \d+),\n\s+("exit": \w+)\n\s+\}/g, "{ $1, $2, $3 }")}\n`;
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], host: Host): Promise<number> {
   const options = parseArgs(argv);
   const scratch = await mkdtemp(path.join(os.tmpdir(), "parity-bench-"));
-  const commit = await capture("git", ["rev-parse", "HEAD"], scratch);
+  const commit = await capture("git", ["rev-parse", "HEAD"], host.env, scratch);
   const out =
     options.out ??
     (options.spec
@@ -267,31 +294,39 @@ export async function main(argv: string[]): Promise<number> {
       : path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"));
   const runs: RunSample[] = [];
   let baseline: Baseline | null = null;
-  for (const scope of options.scopes) {
-    for (let rep = 0; rep < options.reps; rep++) {
-      for (const cache of ["cold", "warm"] as const) {
-        runs.push(await runOnce(scope, cache, options));
-        const loads = runs.map((run) => run.loadAverage);
-        baseline = {
-          stack: options.spec
-            ? path.relative(ROOT_DIR, options.spec)
-            : ".github/workflows/ci.yml rails-comparison, scripts/ci/scoped-comparison.sh",
-          commit,
-          node: process.version,
-          machine: {
-            cpu: os.cpus()[0].model,
-            cores: os.cpus().length,
-            memoryGb: Math.round(os.totalmem() / 2 ** 30),
-            os: `${os.platform()} ${os.release()}`,
-          },
-          date: new Date().toISOString().slice(0, 10),
-          reps: options.reps,
-          loadAverage: { min: Math.min(...loads), max: Math.max(...loads) },
-          scopes: medians(runs),
-        };
-        await writeFile(out, render(baseline));
-      }
+  const cells = options.scopes.flatMap((scope) =>
+    Array.from({ length: options.reps }, () =>
+      (["cold", "warm"] as const).map((c) => [scope, c] as const),
+    ).flat(),
+  );
+  const refused = new Set<string>();
+  for (const [scope, cache] of cells) {
+    if (refused.has(scope)) continue;
+    const run = await runOnce(scope, cache, options, host);
+    if (run === null) {
+      refused.add(scope);
+      continue;
     }
+    runs.push(run);
+    const loads = runs.map((run) => run.loadAverage);
+    baseline = {
+      stack: options.spec
+        ? path.relative(ROOT_DIR, options.spec)
+        : ".github/workflows/ci.yml rails-comparison, scripts/ci/scoped-comparison.sh",
+      commit,
+      node: host.version,
+      machine: {
+        cpu: os.cpus()[0].model,
+        cores: os.cpus().length,
+        memoryGb: Math.round(os.totalmem() / 2 ** 30),
+        os: `${os.platform()} ${os.release()}`,
+      },
+      date: new Date().toISOString().slice(0, 10),
+      reps: options.reps,
+      loadAverage: { min: Math.min(...loads), max: Math.max(...loads) },
+      scopes: medians(runs),
+    };
+    await writeFile(out, render(baseline));
   }
   if (options.against && baseline) {
     const old = JSON.parse(await readFile(options.against, "utf-8")) as Baseline;
@@ -301,5 +336,11 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(await main(process.argv.slice(2)));
+  process.exit(
+    await main(process.argv.slice(2), {
+      env: process.env,
+      execPath: process.execPath,
+      version: process.version,
+    }),
+  );
 }

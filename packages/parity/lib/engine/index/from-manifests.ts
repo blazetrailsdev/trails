@@ -1,6 +1,6 @@
 /**
  * Builds a {@link FactIndex} from the manifests the existing extractors write
- * (`ts-api.json`, `rails-api.json`, and optionally the two test manifests), so
+ * (`ts-api.json` and `rails-api.json`), so
  * a gate can be ported onto the index before the new extraction exists.
  *
  * `indexFromManifests` is pure; `readIndex` is the only I/O, and reads each
@@ -9,7 +9,6 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 
-import type { TestManifest } from "../../test-compare/types.js";
 import type { ApiManifest, ClassInfo, MethodInfo } from "../../types.js";
 import { FactIndex, type FilePair } from "./fact-index.js";
 import { type Fact, type FileRef, type Side, type TagName, classId, memberId } from "./facts.js";
@@ -20,8 +19,6 @@ export type RubyFileToTs = (rubyFile: string, pkg: string) => string;
 export interface Manifests {
   ts: ApiManifest;
   ruby: ApiManifest;
-  tsTests?: TestManifest;
-  rubyTests?: TestManifest;
 }
 
 const RECEIPT = /\b(PERMANENT|CONVERGEABLE)\b(?:\s+([a-z0-9][\w-]*))?/;
@@ -161,34 +158,12 @@ export function indexFromManifests(manifests: Manifests, rubyFileToTs: RubyFileT
     }
   };
 
-  const tests = (side: Side, manifest: TestManifest | undefined) => {
-    for (const [pkg, info] of Object.entries(manifest?.packages ?? {})) {
-      for (const tc of info.files.flatMap((file) => file.testCases)) {
-        facts.push({
-          kind: "test",
-          side,
-          package: pkg,
-          file: tc.file,
-          line: tc.line,
-          name: tc.description,
-          ancestors: tc.ancestors,
-          gate: tc.gate ?? null,
-          pending: tc.pending === true,
-          assertionCount: tc.assertionCount ?? null,
-          assertionKinds: tc.assertionKinds ?? [],
-        });
-      }
-    }
-  };
-
   api("ts", manifests.ts);
   api("ruby", manifests.ruby);
-  tests("ts", manifests.tsTests);
-  tests("ruby", manifests.rubyTests);
 
   const pairs = new Map<string, FilePair>();
   for (const fact of facts) {
-    if (fact.side !== "ruby" || fact.kind === "test" || fact.file === "") continue;
+    if (fact.side !== "ruby" || fact.file === "") continue;
     const key = `${fact.package}:${fact.file}`;
     if (pairs.has(key)) continue;
     const tsFile = rubyFileToTs(fact.file, fact.package);
