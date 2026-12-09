@@ -206,7 +206,7 @@ export class Directory {
     scriptName: string,
   ): Promise<[number, Record<string, any>, any]> {
     let stat: FsStatResult | null;
-    if ((stat = this.stat(path)) && File.isReadable(path)) {
+    if ((stat = this.stat(path)) && stat.isReadable()) {
       if (stat.isFile()) return this.app.call(env);
       if (stat.isDirectory()) return this.listDirectory(pathInfo, path, scriptName);
     }

@@ -5,7 +5,6 @@ import { toS } from "@blazetrails/ruby-compat/object";
 import { Engine, h, type EngineProperties } from "./erubi.js";
 
 export class Buffer {
-  /** @noRailsEquivalent PERMANENT */
   protected value = "";
 
   append(v: unknown): this {

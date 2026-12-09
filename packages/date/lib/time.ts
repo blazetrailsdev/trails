@@ -20,6 +20,7 @@ import {
   timeToDf,
 } from "./date.js";
 import { Rational } from "@blazetrails/ruby-compat/rational";
+import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import {
   TEMPORAL_METHOD_TABLE,
   rbCTime,
@@ -31,6 +32,7 @@ import {
   rbCheckFuncall,
   rbObjClassname,
   TopLevel,
+  rbModName,
 } from "@blazetrails/ruby-compat/object";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { isRubyTzUptodate, setRubyTzUptodate } from "@blazetrails/ruby-compat/process-adapter";
@@ -690,10 +692,11 @@ export class Time extends rbCTime {
     zone: string | number | object | null = null,
     tzmodeUtc?: boolean,
     subnano: Rational = NO_SUBNANO,
+    klass: typeof Time = Time,
   ): Time {
     if (zone instanceof Timezone) zone = zone.identifier;
     if (maybeTzobjP(zone))
-      return Time.#zoneLocaltime(zone, Time.#atInstant(at, "UTC", false, subnano))!;
+      return Time.#zoneLocaltime(zone, Time.#atInstant(at, "UTC", false, subnano, klass))!;
     const instant = typeof at === "bigint" ? null : at;
     const epochNs = typeof at === "bigint" ? at : null;
     if (typeof zone === "number") {
@@ -707,7 +710,7 @@ export class Time extends rbCTime {
         localZone: false,
         subnano,
       };
-      return new Time(0);
+      return new klass(0);
     }
     const timeZoneId = zone == null ? nowTimeZoneId() : zone;
     seatedTime = {
@@ -720,7 +723,7 @@ export class Time extends rbCTime {
       localZone: zone == null,
       subnano,
     };
-    return new Time(0);
+    return new klass(0);
   }
 
   static #zoneLocaltime(zone: object, time: Time): Time | null {
@@ -736,13 +739,14 @@ export class Time extends rbCTime {
       s - time.toI(),
       false,
       time.#subnano,
+      rbObjClass(time) as typeof Time,
     );
     t.#zoneObject = zone;
     Time.#zoneSetDst(zone, t, time);
     return t;
   }
 
-  static #timeNewTimew(timew: Rational): Time {
+  static #timeNewTimew(klass: typeof Time, timew: Rational): Time {
     const nanoseconds =
       timew.numerator / timew.denominator - (timew.numerator % timew.denominator < 0n ? 1n : 0n);
     return Time.#atInstant(
@@ -750,6 +754,7 @@ export class Time extends rbCTime {
       null,
       undefined,
       timew.add(-nanoseconds),
+      klass,
     );
   }
 
@@ -774,17 +779,18 @@ export class Time extends rbCTime {
       const timew = numExact(time)
         .mul(1_000_000_000)
         .add(numExact(subsec).mul(1_000_000_000).quo(scale));
-      t = Time.#timeNewTimew(timew);
+      t = Time.#timeNewTimew(this, timew);
     } else if (time instanceof Time) {
       t = Time.#atInstant(
         time.#epochNsMemo ?? time.#instantMemo!,
         time.#zoneArgument(),
         time.#tzmodeUtc,
         time.#subnano,
+        this,
       );
     } else {
       const timew = numExact(time).mul(1_000_000_000);
-      t = Time.#timeNewTimew(timew);
+      t = Time.#timeNewTimew(this, timew);
     }
     if (zone != null) {
       t = t.getlocal(zone);
@@ -1866,6 +1872,32 @@ export class Time extends rbCTime {
     );
   }
 
+  /** `time_to_a` (`vendor/ruby/v3.3.11/time.c:5083`). */
+  toA(): [number, number, number, number, number, number, number, number, boolean, unknown] {
+    return [
+      this.sec,
+      this.min,
+      this.hour,
+      this.mday,
+      this.mon,
+      this.year,
+      this.wday,
+      this.yday,
+      this.isdst,
+      this.zone,
+    ];
+  }
+
+  /** `time_round` (`vendor/ruby/v3.3.11/time.c:4549`). */
+  round(ndigits: number | null = null): Time {
+    const den = ndigits == null ? 1 : ndigitsDenominator(ndigits);
+    let v = this.toR();
+    v = v.mod(den);
+    const half = (den instanceof Rational ? den : new Rational(den, 1)).quo(2);
+    if (v.cmp(half) < 0) return this.#timeAdd(v, -1);
+    return this.#timeAdd((den instanceof Rational ? den : new Rational(den, 1)).add(v.mul(-1)), 1);
+  }
+
   /** `time_floor` (`vendor/ruby/v3.3.11/time.c:4595`). */
   floor(ndigits: number | null = null): Time {
     const den = ndigits == null ? 1 : ndigitsDenominator(ndigits);
@@ -1890,6 +1922,7 @@ export class Time extends rbCTime {
     if (this.#tzmodeUtc) {
       return this;
     }
+    this.#timeModify();
 
     if (this.#utcOffsetMemo !== 0) this.#vtmMemo = null;
     this.#utcOffsetMemo = null;
@@ -1903,35 +1936,73 @@ export class Time extends rbCTime {
     return this;
   }
 
+  /** `time_gmtime` (`vendor/ruby/v3.3.11/time.c:4169`), the body `utc` shares. */
+  gmtime(): Time {
+    return this.utc();
+  }
+
   /** `time_getgmtime` (`vendor/ruby/v3.3.11/time.c:4291`). */
   getutc(): Time {
     return timeDup(this).utc();
   }
 
-  getlocal(utcOffset: number | string | object | null = null): Time {
+  /**
+   * `time_localtime_m` (`vendor/ruby/v3.3.11/time.c:4210`): converts the
+   * receiver in place to local time, or to `utcOffset`.
+   */
+  localtime(utcOffset: number | string | object | null = null): this {
+    if (utcOffset == null) {
+      if (this.#localZone) return this;
+      this.#timeModify();
+      const zone = this.#zoneObject;
+      if (zone !== null && maybeTzobjP(zone)) {
+        const t = Time.#zoneLocaltime(zone, this);
+        if (t) return this.initializeCopy(t);
+      }
+      return this.initializeCopy(
+        Time.#atInstant(this.#epochNsMemo ?? this.#instantMemo!, null, undefined, this.#subnano),
+      );
+    }
+    this.#timeModify();
     if (utcOffset instanceof Timezone) utcOffset = utcOffset.identifier;
     const zone = utcOffset;
     if (maybeTzobjP(zone)) {
       const t = Time.#zoneLocaltime(zone, this);
-      if (t) return t;
+      if (t) return this.initializeCopy(t);
     }
     if (
       (typeof utcOffset === "string" && !isZoneIdentifier(utcOffset)) ||
       (typeof utcOffset === "object" && utcOffset !== null)
     ) {
-      return Time.#atInstant(
-        this.#epochNsMemo ?? this.#instantMemo!,
-        utcOffsetArgument(typeof utcOffset === "string" ? utcOffset : numExact(utcOffset)),
-        undefined,
-        this.#subnano,
+      return this.initializeCopy(
+        Time.#atInstant(
+          this.#epochNsMemo ?? this.#instantMemo!,
+          utcOffsetArgument(typeof utcOffset === "string" ? utcOffset : numExact(utcOffset)),
+          undefined,
+          this.#subnano,
+        ),
       );
     }
-    return Time.#atInstant(
-      this.#epochNsMemo ?? this.#instantMemo!,
-      utcOffset,
-      undefined,
-      this.#subnano,
+    return this.initializeCopy(
+      Time.#atInstant(this.#epochNsMemo ?? this.#instantMemo!, utcOffset, undefined, this.#subnano),
     );
+  }
+
+  /** `time_modify` (`vendor/ruby/v3.3.11/time.c:1942`): `rb_check_frozen`. */
+  #timeModify(): void {
+    if (Object.isFrozen(this)) {
+      throw new FrozenError(
+        `can't modify frozen ${rbModName(this.constructor)}: ${this.inspect()}`,
+        {
+          receiver: this,
+        },
+      );
+    }
+  }
+
+  /** `time_getlocaltime` (`vendor/ruby/v3.3.11/time.c:4280`): `localtime` on a dup. */
+  getlocal(utcOffset: number | string | object | null = null): Time {
+    return timeDup(this).localtime(utcOffset);
   }
 
   toS(): string {

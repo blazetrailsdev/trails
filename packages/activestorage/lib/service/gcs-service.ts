@@ -387,10 +387,7 @@ export class GCSService extends Service {
     return this._client;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   private iamBucket({
     issuer,
     signer,

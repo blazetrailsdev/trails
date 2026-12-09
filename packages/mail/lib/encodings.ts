@@ -194,13 +194,13 @@ export const Encodings = {
     if (isAsciiOnly(string instanceof Uint8Array ? string : String(string ?? ""))) {
       return string;
     } else {
-      return [...(Encodings.eachBase64ChunkByterange(string, 60) as Enumerator<string>)]
-        .map((chunk) => {
+      return (
+        (Encodings.eachBase64ChunkByterange(string, 60) as Enumerator<string>).map((chunk) => {
           const [str, chunkEncoding] = Utilities.bValueEncode(chunk, encoding);
           encoding = chunkEncoding;
           return `=?${encoding}?B?${chomp(str)}?=`;
-        })
-        .join(" ");
+        }) as string[]
+      ).join(" ");
     }
   },
 
