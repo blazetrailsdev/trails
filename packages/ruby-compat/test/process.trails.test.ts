@@ -3,7 +3,8 @@ import { ArgumentError } from "../lib/argument-error.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { Process } from "../lib/process.js";
 import { rbFSpawn } from "../lib/kernel-fork.js";
-import { getProcessAdapter } from "../lib/process-adapter.js";
+import { env, getProcessAdapter, setEnv } from "../lib/process-adapter.js";
+import { chmod, writeFile } from "node:fs/promises";
 import { Errno } from "../lib/errno.js";
 import { Dir } from "../lib/dir.js";
 import { File } from "../lib/file.js";
@@ -106,6 +107,10 @@ describe("Process", () => {
     await expect(rbFSpawn({}, "no-such-cmd-trails", "x")).rejects.toThrow(Errno.ENOENT);
   });
 
+  it("spawn raises Errno::ENOTDIR for a path through a file", async () => {
+    await expect(rbFSpawn({}, "/etc/passwd/x", "a")).rejects.toThrow(Errno.ENOTDIR);
+  });
+
   it("spawn raises Errno::EACCES for a directory", async () => {
     await expect(rbFSpawn({}, Dir.mktmpdir(), "x")).rejects.toThrow(Errno.EACCES);
   });
@@ -113,8 +118,18 @@ describe("Process", () => {
   it("spawn runs nothing when the child's PATH misses the program", async () => {
     const dir = Dir.mktmpdir();
     const marker = File.join(dir, "ran");
-    await expect(rbFSpawn({ PATH: "/nonexistent" }, "touch", marker)).rejects.toThrow(Errno.ENOENT);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const probe = File.join(dir, "trails-spawn-probe");
+    await writeFile(probe, `#!/bin/sh\ntouch ${marker}\n`);
+    await chmod(probe, 0o755);
+    const path = env.PATH;
+    setEnv("PATH", `${dir}:${path}`);
+    try {
+      await expect(rbFSpawn({ PATH: "/nonexistent" }, "trails-spawn-probe", "x")).rejects.toThrow(
+        Errno.ENOENT,
+      );
+    } finally {
+      setEnv("PATH", path);
+    }
     expect(await File.isExistAsync(marker)).toBe(false);
   });
 
