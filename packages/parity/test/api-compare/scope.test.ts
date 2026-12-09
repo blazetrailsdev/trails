@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process";
 import { readFile } from "fs/promises";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
@@ -58,10 +59,20 @@ describe("scopedMarks", () => {
 });
 
 describe("the gates scripts/ci/scoped-comparison.sh skips", () => {
-  it("judge populations thor and actioncable are outside of", () => {
-    for (const pkg of ["thor", "actioncable"]) {
-      expect([...GATE_ENFORCED_PACKAGES]).not.toContain(pkg);
-      expect(DEP_RULES.map((rule) => rule.package)).not.toContain(pkg);
+  it("judge populations every scoped package is outside of", () => {
+    const full = execFileSync(
+      "bash",
+      [
+        path.join(__dirname, "../../../../scripts/ci/pr-scope.sh"),
+        "--print-comparison-full-packages",
+      ],
+      { encoding: "utf8" },
+    )
+      .trim()
+      .split(" ");
+    for (const pkg of ["thor", "actioncable"]) expect(full).not.toContain(pkg);
+    for (const pkg of [...GATE_ENFORCED_PACKAGES, ...DEP_RULES.map((rule) => rule.package)]) {
+      expect(full).toContain(pkg);
     }
     expect(PARAM_NAME_GATED).not.toContain("thor");
   });
