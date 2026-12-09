@@ -81,7 +81,7 @@ declare module "@blazetrails/actionpack" {
   }
 }
 
-function finalizeBang(this: RouteSetHost): unknown {
+export function finalizeBang(this: RouteSetHost): unknown {
   const result = rbCallSuper(this, finalizeBang);
   this._deviseFinalized ||= (() => {
     if (

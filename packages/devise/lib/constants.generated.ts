@@ -33,13 +33,15 @@ import * as m30 from "./strategies/rememberable.js";
 import * as m31 from "./time-inflector.js";
 import * as m32 from "./token-generator.js";
 import * as m33 from "./trails.js";
+import * as m34 from "./trails/routes.js";
 
 defineConstants([
   [() => m0, "Helpers", "Devise::Controllers::Helpers"],
-  [() => m0, "MissingWarden", "Devise::Controllers::MissingWarden"],
+  [() => m0, "ClassMethods", "Devise::Controllers::Helpers::ClassMethods"],
   [() => m1, "Rememberable", "Devise::Controllers::Rememberable"],
   [() => m2, "Responder", "Devise::Controllers::Responder"],
   [() => m3, "ScopedViews", "Devise::Controllers::ScopedViews"],
+  [() => m3, "ClassMethods", "Devise::Controllers::ScopedViews::ClassMethods"],
   [() => m4, "SignInOut", "Devise::Controllers::SignInOut"],
   [() => m5, "StoreLocation", "Devise::Controllers::StoreLocation"],
   [() => m6, "UrlHelpers", "Devise::Controllers::UrlHelpers"],
@@ -49,6 +51,7 @@ defineConstants([
   [() => m8, "Getter", "Devise::Getter"],
   [() => m10, "Proxy", "Devise::Hooks::Proxy"],
   [() => m11, "Mapping", "Devise::Mapping"],
+  [() => m0, "MissingWarden", "Devise::MissingWarden"],
   [() => m12, "Models", "Devise::Models"],
   [() => m13, "Authenticatable", "Devise::Models::Authenticatable"],
   [() => m13, "ClassMethods", "Devise::Models::Authenticatable::ClassMethods"],
@@ -77,6 +80,7 @@ defineConstants([
   [() => m24, "DirtyTrackingMongoidMethods", "Devise::Orm::DirtyTrackingMongoidMethods"],
   [() => m25, "ParameterFilter", "Devise::ParameterFilter"],
   [() => m26, "ParameterSanitizer", "Devise::ParameterSanitizer"],
+  [() => m34, "RouteSet", "Devise::RouteSet"],
   [() => m27, "Authenticatable", "Devise::Strategies::Authenticatable"],
   [() => m28, "Base", "Devise::Strategies::Base"],
   [() => m29, "DatabaseAuthenticatable", "Devise::Strategies::DatabaseAuthenticatable"],

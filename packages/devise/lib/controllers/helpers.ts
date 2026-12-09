@@ -56,7 +56,7 @@ export class MissingWarden extends StandardError {
   }
 }
 
-function logProcessAction(this: object, payload: Options): unknown {
+export function logProcessAction(this: object, payload: Options): unknown {
   if (!rtest(payload.exception)) payload.status ??= 401;
   return rbCallSuper(this, logProcessAction, payload);
 }
