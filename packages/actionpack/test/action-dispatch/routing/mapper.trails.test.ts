@@ -29,11 +29,11 @@ function fakeRequest(): ConstraintsRequest & Request {
 }
 
 describe("ActionDispatch::Routing::Mapper::Constraints", () => {
-  it("CALL dispatches an app's own call member with the env", () => {
+  it("CALL dispatches an app's own call member with the env", async () => {
     const req = fakeRequest();
     const app = { call: (env: unknown) => ["called", env] };
     const c = new Constraints(app, [], Constraints.CALL);
-    expect(c.serve(req)).toEqual(["called", req.env]);
+    expect(await c.serve(req)).toEqual(["called", req.env]);
   });
 
   it("hands each constraint the arguments its arity asks for", () => {
@@ -42,7 +42,7 @@ describe("ActionDispatch::Routing::Mapper::Constraints", () => {
     const zero = () => (seen.push([]), true);
     const one = (r: unknown) => (seen.push([r]), true);
     const two = (params: unknown, r: unknown) => (seen.push([params, r]), true);
-    new Constraints({}, [zero, one, two], Constraints.SERVE).matches(req);
+    expect(new Constraints({}, [zero, one, two], Constraints.SERVE).matches(req)).toBe(true);
     expect(seen).toEqual([[], [req], [req.pathParameters, req]]);
   });
 
@@ -55,7 +55,7 @@ describe("ActionDispatch::Routing::Mapper::Constraints", () => {
         return true;
       },
     };
-    new Constraints({}, [constraint], Constraints.SERVE).matches(req);
+    expect(new Constraints({}, [constraint], Constraints.SERVE).matches(req)).toBe(true);
     expect(args).toEqual([req.pathParameters, req]);
   });
 
@@ -63,7 +63,7 @@ describe("ActionDispatch::Routing::Mapper::Constraints", () => {
     const req = fakeRequest();
     let args: unknown[] = [];
     const constraint = Object.assign((...a: unknown[]) => ((args = a), true), { arity: 1 });
-    new Constraints({}, [constraint], Constraints.SERVE).matches(req);
+    expect(new Constraints({}, [constraint], Constraints.SERVE).matches(req)).toBe(true);
     expect(args).toEqual([req]);
   });
 
@@ -72,27 +72,27 @@ describe("ActionDispatch::Routing::Mapper::Constraints", () => {
     expect(new Constraints({}, [constraint], Constraints.SERVE).matches(fakeRequest())).toBe(true);
   });
 
-  it("CALL invokes a function app and a call-answering app with env", () => {
+  it("CALL invokes a function app and a call-answering app with env", async () => {
     const req = fakeRequest();
     const fn = (env: unknown) => ["fn", env];
     const obj = { call: (env: unknown) => ["obj", env] };
-    expect(new Constraints(fn, [], Constraints.CALL).serve(req)).toEqual(["fn", req.env]);
-    expect(new Constraints(obj, [], Constraints.CALL).serve(req)).toEqual(["obj", req.env]);
+    expect(await new Constraints(fn, [], Constraints.CALL).serve(req)).toEqual(["fn", req.env]);
+    expect(await new Constraints(obj, [], Constraints.CALL).serve(req)).toEqual(["obj", req.env]);
   });
 
-  it("SERVE hands the request to the app's serve and is a dispatcher", () => {
+  it("SERVE hands the request to the app's serve and is a dispatcher", async () => {
     const req = fakeRequest();
     const app = { serve: (r: unknown) => ["served", r] };
     const serve = new Constraints(app, [], Constraints.SERVE);
-    expect(serve.serve(req)).toEqual(["served", req]);
+    expect(await serve.serve(req)).toEqual(["served", req]);
     expect(serve.dispatcher()).toBe(true);
     expect(new Constraints(app, [], Constraints.CALL).dispatcher()).toBe(false);
   });
 
-  it("cascades with X-Cascade: pass when a constraint rejects the request", () => {
+  it("cascades with X-Cascade: pass when a constraint rejects the request", async () => {
     const app = { serve: () => ["served"] };
     const c = new Constraints(app, [() => false], Constraints.SERVE);
-    expect(c.serve(fakeRequest())).toEqual([404, { [X_CASCADE]: "pass" }, []]);
+    expect(await c.serve(fakeRequest())).toEqual([404, { [X_CASCADE]: "pass" }, []]);
   });
 
   it("unwraps a Constraints app, appending its constraints", () => {

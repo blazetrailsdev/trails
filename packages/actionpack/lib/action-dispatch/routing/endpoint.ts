@@ -11,7 +11,7 @@ export class Endpoint {
     return false;
   }
 
-  matches(_req: Request): boolean {
+  matches(_req: Request): boolean | Promise<boolean> {
     return true;
   }
 

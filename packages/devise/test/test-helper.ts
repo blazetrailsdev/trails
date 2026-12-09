@@ -12,6 +12,7 @@ await import("./trails-app/config/environment.js");
 Trails.logger = new Logger(null);
 setTrailsRoot(TopLevel.Trails!.root()!.toString());
 await import("./orm/active-record.js");
+Trails.application!.reloadRoutesUnlessLoaded();
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
 await DatabaseTasks.purge(

@@ -910,10 +910,13 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 41,
+    "rows": 51,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "controllers/helpers.ts::ClassMethods": "Devise::Controllers::Helpers::ClassMethods",
+      "controllers/helpers.ts::MissingWarden": "Devise::MissingWarden",
+      "controllers/scoped-views.ts::ClassMethods": "Devise::Controllers::ScopedViews::ClassMethods",
       "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
       "models/authenticatable.ts::ClassMethods": "Devise::Models::Authenticatable::ClassMethods",
       "models/confirmable.ts::ClassMethods": "Devise::Models::Confirmable::ClassMethods",
@@ -926,7 +929,8 @@
       "models/timeoutable.ts::ClassMethods": "Devise::Models::Timeoutable::ClassMethods",
       "models/validatable.ts::ClassMethods": "Devise::Models::Validatable::ClassMethods",
       "orm.ts::DirtyTrackingActiveRecordMethods": "Devise::Orm::DirtyTrackingActiveRecordMethods",
-      "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods"
+      "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods",
+      "trails/routes.ts::RouteSet": "Devise::RouteSet"
     }
   },
   "did-you-mean": {
