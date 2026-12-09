@@ -69,7 +69,7 @@ export class MySQL2 extends Database {
   readonly name: string = "mysql";
   readonly template: string = "config/databases/mysql.yml";
   gem(): [string, string] {
-    return ["mysql2", "^3.18.2"];
+    return ["mysql2", ">=3.18.2 <3.20.0"];
   }
   override readonly basePackage: string | undefined = "default-mysql-client";
   override readonly buildPackage: string | undefined = "default-libmysqlclient-dev";

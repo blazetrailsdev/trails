@@ -104,7 +104,7 @@ describe("ChangeGeneratorTest", () => {
     });
 
     await t.assertFile("package.json", (content) => {
-      expect(content).toMatch(`"mysql2": "^3.18.2"`);
+      expect(content).toMatch(`"mysql2": ">=3.18.2 <3.20.0"`);
     });
 
     await t.assertFile("Dockerfile", (content) => {
@@ -202,7 +202,7 @@ describe("ChangeGeneratorTest", () => {
     });
 
     await t.assertFile("package.json", (content) => {
-      expect(content).toMatch(`"mysql2": "^3.18.2"`);
+      expect(content).toMatch(`"mysql2": ">=3.18.2 <3.20.0"`);
     });
   });
 
