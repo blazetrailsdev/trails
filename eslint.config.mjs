@@ -157,6 +157,7 @@ export default defineConfig(
   {
     ignores: [
       "vendor/**",
+      "**/.svelte-kit/**",
       "examples/homepage/hero/**",
       "**/dist/**",
       "**/*.tt.js",
@@ -1346,9 +1347,7 @@ export default defineConfig(
     files: ["**/*.ts"],
     languageOptions: {
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ["packages/website/docs/.vitepress/config.ts"],
-        },
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },
