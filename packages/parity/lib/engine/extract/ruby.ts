@@ -71,10 +71,12 @@ export async function extractRubyFacts(
   try {
     const apiPath = path.join(out, "rails-api.json");
     const withTests = Object.keys(testPaths).length > 0;
-    await Promise.all([
+    for (const result of await Promise.allSettled([
       runRubyExtract(configRoot, apiPath),
       withTests ? runRubyTestsExtract(testPaths, out, configRoot) : undefined,
-    ]);
+    ])) {
+      if (result.status === "rejected") throw result.reason;
+    }
     const api = JSON.parse(await readFile(apiPath, "utf-8")) as ApiManifest;
     const tests = withTests
       ? (JSON.parse(await readFile(path.join(out, "rails-tests.json"), "utf-8")) as TestManifest)
