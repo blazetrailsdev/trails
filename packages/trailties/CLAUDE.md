@@ -156,6 +156,14 @@ Reading a constant under a `do_not_eager_load` path raises `NameError` until
 (`finisher.rb:83-87`), so a reload eager loads whatever that setting says
 (RFC 0213 § "Reload").
 
+The forced eager load stays, ruled by the operator on 2026-12-09 (RFC 0286
+open question 2, option (a)). Measured, it is about 50 ms of a twitter-clone
+test file's boot and about 0.4 s of trailmap's (RFC 0286 § "`config.eager_load`"),
+and loading at awaited lookups or along association edges would still raise
+`NameError` for a name built at run time. A Rails test that needs a non-eager
+boot to load on first reference is parked as `it.skip` under a
+`PERMANENT-SKIP:` line citing this section.
+
 **File layout is a contract.** A file's path names its constant, and the file
 exports that constant by name: `app/models/admin/user.ts` exports `User`, seated
 as `Admin::User`. A default export has no constant name to check, and a file that
