@@ -1296,6 +1296,24 @@ describe("CI runs every tooling test suite", () => {
     expect(covering.length).toBeGreaterThan(0);
   });
 
+  it("passes the plan step every changes output plan.mjs reads", async () => {
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const template = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan").env.CHANGES;
+    const pairs = [...template.matchAll(/"(\w+)": "\$\{\{ needs\.changes\.outputs\.(\w+) \}\}"/g)];
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const [, key, output] of pairs) {
+      expect(output, key).toBe(key);
+      expect(Object.keys(wf.jobs.changes.outputs), key).toContain(key);
+    }
+    const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
+    const reads = new Set([
+      ...Object.values(LANES).map((l) => l.gate),
+      ...[...src.matchAll(/\b(?:c\.out|changes)\.(\w+)/g)].map((m) => m[1]),
+    ]);
+    const passed = pairs.map(([, key]) => key);
+    expect([...reads].filter((r) => !passed.includes(r))).toEqual([]);
+  });
+
   it("keeps the draft deferral, its two jobs and the ci aggregate in agreement", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
 
