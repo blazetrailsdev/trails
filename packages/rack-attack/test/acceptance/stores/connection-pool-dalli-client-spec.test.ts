@@ -1,7 +1,7 @@
 import "../../spec-helper.js";
 import { itWorksForCacheBackedFeatures } from "../../support/cache-store-helper.js";
 import { createPool, type Pool } from "generic-pool";
-import { Client } from "memjs";
+import { Client } from "@blazetrails/dalli";
 import { afterEach, beforeEach, describe } from "vitest";
 
 import { Attack } from "../../../lib/index.js";
@@ -13,7 +13,7 @@ describe.runIf(MEMCACHE_SERVERS)("ConnectionPool with Dalli::Client as a cache b
       await Attack.cache()
     ).setStore(
       createPool<Client>({
-        create: async () => Client.create(),
+        create: async () => new Client(),
         destroy: async (client) => client.close(),
       }),
     );
@@ -28,7 +28,7 @@ describe.runIf(MEMCACHE_SERVERS)("ConnectionPool with Dalli::Client as a cache b
   itWorksForCacheBackedFeatures({
     fetchFromStore: async (key) =>
       await ((await Attack.cache()).store as unknown as Pool<Client>).use(
-        async (client) => (await client.get(key)).value,
+        async (client) => await client.get(key),
       ),
   });
 });
