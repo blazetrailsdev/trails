@@ -26,6 +26,18 @@ export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null):
   importer = fn;
 }
 
+/**
+ * The import {@link setLoadImporter} set, else this package's own `import()`:
+ * the read `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`) makes of a
+ * file by URL, which Zeitwerk shares for a file its table does not hold.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function loadImport(url: string): Promise<unknown> {
+  return importer !== null ? importer(url) : import(url);
+}
+
 let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | null = null;
 
 /**
@@ -218,10 +230,7 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
       if (pathToFileURL === undefined) throw new LoadError(`cannot load such file -- ${fname}`);
       const path = pathToFileURL(fname);
       if (fresh) path.search = `?${(loads += 1)}`;
-      exports = (await (importer !== null ? importer(path.href) : import(path.href))) as Record<
-        string,
-        unknown
-      >;
+      exports = (await loadImport(path.href)) as Record<string, unknown>;
     }
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code !== "ERR_MODULE_NOT_FOUND") throw e;

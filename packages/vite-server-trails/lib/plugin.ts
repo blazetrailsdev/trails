@@ -18,8 +18,6 @@ const SKIPPED = [
   "log",
   "storage",
   "public",
-  "vendor",
-  "test",
   "config/environment.*",
 ];
 
@@ -48,7 +46,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin {
         ...SKIPPED.map((dir) => `!../${dir.includes("*") ? dir : `${dir}/**`}`),
       ];
       return [
-        'import { registerCompiledFiles } from "@blazetrails/ruby-compat/load";',
+        'import { registerCompiledFiles, setLoadImporter } from "@blazetrails/ruby-compat/load";',
+        "setLoadImporter((url) => import(/* @vite-ignore */ url));",
         `registerCompiledFiles(${JSON.stringify(id.slice(0, id.lastIndexOf("/")))}, import.meta.glob(${JSON.stringify(patterns)}));`,
         "",
       ].join("\n");
@@ -57,7 +56,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin {
     transform(code, id) {
       const file = id.replace(/\?.*$/, "");
       if (!ENVIRONMENT.test(file) || file.includes("/node_modules/")) return null;
-      return { code: `import ${JSON.stringify(AUTOLOAD)};\n${code}`, map: null };
+      return { code: `import ${JSON.stringify(AUTOLOAD)};${code}`, map: null };
     },
 
     async configureServer(server: ViteDevServer) {
