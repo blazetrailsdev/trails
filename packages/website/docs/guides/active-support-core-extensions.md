@@ -74,12 +74,14 @@ const copy = deepDup(original);
 copy.tags.push("b"); // original.tags is still ["a"]
 ```
 
-### `tryCall`
+### `Tryable.try`
 
-`tryCall(obj, "name", ...args)` calls a method only when the receiver is not
-`null` and answers it, and answers `undefined` otherwise. Ruby's `try` is
-spelled `tryCall` because `try` is a JavaScript keyword. For a known method,
-optional chaining (`obj?.name()`) is the direct form.
+`Tryable.try(obj, "name", ...args)` is Ruby's `obj.try(:name, *args)`: it
+answers `null` when the receiver is `null` or does not respond to the method,
+and otherwise calls it. `Tryable.tryBang` raises `NoMethodError` instead of
+answering `null` for a method the receiver lacks. Both take a block in place
+of a method name, called with the receiver. For a known method, optional
+chaining (`obj?.name()`) is the direct form.
 
 ### `toParam` and `toQuery`
 

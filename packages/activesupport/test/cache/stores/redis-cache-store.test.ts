@@ -89,24 +89,28 @@ describe("InitializationTest", () => {
   it("omitted URL uses Redis client with default settings", () => {
     redisNew.mockClear();
     build();
+    expect(redisNew).toHaveBeenCalledTimes(1);
     expect(redisNew).toHaveBeenCalledWith(defaults);
   });
 
   it("no URLs uses Redis client with default settings", () => {
     redisNew.mockClear();
     build({ url: [] });
+    expect(redisNew).toHaveBeenCalledTimes(1);
     expect(redisNew).toHaveBeenCalledWith(defaults);
   });
 
   it("singular URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: REDIS_URL });
+    expect(redisNew).toHaveBeenCalledTimes(1);
     expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
   });
 
   it("one URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: [REDIS_URL] });
+    expect(redisNew).toHaveBeenCalledTimes(1);
     expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
   });
 

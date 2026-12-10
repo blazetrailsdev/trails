@@ -524,6 +524,26 @@ export class Data {
   }
 
   /**
+   * `rb_data_eql` (`vendor/ruby/v3.3.11/struct.c:2229`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(other: unknown): boolean {
+    if (this === other) return true;
+    if (!(other instanceof Data) || other.constructor !== this.constructor) return false;
+    return this.members().every((k) => rbEql(this[k], other[k]));
+  }
+
+  /**
+   * `rb_data_hash` (`vendor/ruby/v3.3.11/struct.c:2230`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    return rbHash([this.constructor, ...this.members().map((k) => this[k])]);
+  }
+
+  /**
    * `rb_data_inspect` (`vendor/ruby/v3.3.11/struct.c:1887`).
    *
    * @noRailsEquivalent PERMANENT

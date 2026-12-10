@@ -127,6 +127,12 @@ export class Enumerable {
   }
 }
 
+export class IO {
+  static asJson(value: RubyIO, _options: EncodeOptions | null = null): string {
+    return toS(value);
+  }
+}
+
 export class Range {
   static asJson(value: RangeValue<unknown>, options: EncodeOptions | null = null): string {
     return value.toS();
@@ -328,12 +334,6 @@ export class Data {
 export class Struct {
   static asJson(value: StructInstance, options: EncodeOptions | null = null): unknown {
     return Hash.asJson(value.toH(), options);
-  }
-}
-
-export class IO {
-  static asJson(value: RubyIO, _options: EncodeOptions | null = null): string {
-    return toS(value);
   }
 }
 

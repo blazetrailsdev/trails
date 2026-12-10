@@ -49,7 +49,7 @@ export interface MemCacheStore extends Pick<
 > {}
 
 type MemjsResponse = {
-  header: { opcode: number; opaque: number };
+  header: { opcode: number; opaque: number; status: number };
   key: Uint8Array;
   val: Uint8Array;
   extras: Uint8Array;
@@ -65,6 +65,12 @@ type MemjsClient = {
   seq: number;
   incrSeq(): void;
   server(key: string): MemjsServer | undefined;
+  perform(
+    key: string,
+    request: Uint8Array,
+    seq: number,
+    callback: (error: Error | null, response: MemjsResponse | null) => void,
+  ): void;
   serializer: {
     deserialize(opcode: number, value: Uint8Array, extras: Uint8Array): { value: unknown };
   };
@@ -100,12 +106,12 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
   await Promise.all(
     [...byServer].map(
       ([serv, serverKeys]) =>
-        new Promise<void>((resolve, reject) => {
+        new Promise<void>((resolve) => {
           const seqs: number[] = [];
           const buffers: Uint8Array[] = [];
           const onHit = Object.assign(
             (response: MemjsResponse) => {
-              if (response.header.opcode !== GETKQ) return;
+              if (response.header.opcode !== GETKQ || response.header.status !== 0) return;
               values.set(
                 String(response.key),
                 c.serializer.deserialize(response.header.opcode, response.val, response.extras)
@@ -122,24 +128,16 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
           }
           c.incrSeq();
           const noopSeq = c.seq;
-          const cleanup = () => {
+          buffers.push(makeRequestBuffer(NOOP, "", "", "", noopSeq));
+          const request = new Uint8Array(buffers.reduce((n, buf) => n + buf.length, 0));
+          buffers.reduce((offset, buf) => (request.set(buf, offset), offset + buf.length), 0);
+          c.perform(serverKeys[0], request, noopSeq, () => {
             for (const seq of seqs) {
               delete serv.responseCallbacks[seq];
               delete serv.errorCallbacks[seq];
             }
-          };
-          serv.onResponse(noopSeq, () => {
-            cleanup();
             resolve();
           });
-          serv.onError(noopSeq, (error) => {
-            cleanup();
-            reject(error);
-          });
-          buffers.push(makeRequestBuffer(NOOP, "", "", "", noopSeq));
-          const request = new Uint8Array(buffers.reduce((n, buf) => n + buf.length, 0));
-          buffers.reduce((offset, buf) => (request.set(buf, offset), offset + buf.length), 0);
-          serv.write(request);
         }),
     ),
   );
