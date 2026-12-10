@@ -110,4 +110,11 @@ describe("Client against a scripted server", () => {
     expect(reply).toBeInstanceOf(Error);
     expect(connections).toBe(1);
   });
+
+  it("reconnects after a read timeout on a plain command", async () => {
+    const port = await serve(() => (connections === 1 ? null : "$1\r\n1\r\n"));
+    const r = client(port);
+    expect(await r.get("a")).toBe("1");
+    expect(connections).toBe(2);
+  });
 });

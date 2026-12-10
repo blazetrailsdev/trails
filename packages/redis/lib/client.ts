@@ -114,6 +114,15 @@ function _generate(args: unknown[]): (string | Buffer)[] {
 }
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+async function _close(raw: IORedis): Promise<void> {
+  if (raw.status === "end" || raw.status === "wait") return;
+  const ended = once(raw, "end");
+  raw.disconnect();
+  (raw as unknown as { stream?: { destroy(): void } }).stream?.destroy();
+  await ended;
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 function _decode(reply: unknown, command: unknown[] | null): unknown {
   if (Buffer.isBuffer(reply)) return strNew(reply);
   if (Array.isArray(reply)) return reply.map((element) => _decode(element, command));
@@ -578,12 +587,11 @@ export class Client {
         if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
         return await block();
       } catch (error) {
-        if (
-          !(error instanceof RedisClientError) ||
-          !CONNECTION_ERRORS.has(error.klass) ||
-          this._disableReconnection ||
-          attempt >= this.config.reconnectAttempts.length
-        ) {
+        if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
+          throw error;
+        }
+        await _close(this._raw);
+        if (this._disableReconnection || attempt >= this.config.reconnectAttempts.length) {
           throw error;
         }
         const sleep = this.config.reconnectAttempts[attempt];
@@ -659,12 +667,7 @@ export class Client {
         ]);
         clearTimeout(timer);
         if (!replied) {
-          if (this._raw.status !== "end") {
-            const ended = once(this._raw, "end");
-            this._raw.disconnect();
-            (this._raw as unknown as { stream?: { destroy(): void } }).stream?.destroy();
-            await ended;
-          }
+          await _close(this._raw);
           throw new Error("Command timed out");
         }
       }
