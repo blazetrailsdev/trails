@@ -920,6 +920,19 @@
       "point.ts::Point": "ChunkyPNG::Point"
     }
   },
+  "connection-pool": {
+    "rows": 5,
+    "excluded": ["connection-pool.ts::ConnectionPool"],
+    "unwalked": [
+      "connection-pool.ts::ConnectionPool.Error",
+      "connection-pool.ts::ConnectionPool.PoolShuttingDownError",
+      "connection-pool.ts::ConnectionPool.TimeoutError"
+    ],
+    "residue": {
+      "timed-stack.ts::TimedStack": "ConnectionPool::TimedStack",
+      "wrapper.ts::Wrapper": "ConnectionPool::Wrapper"
+    }
+  },
   "date": {
     "rows": 1,
     "excluded": [
