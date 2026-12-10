@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { Command, Redis as IORedis, ReplyError, type RedisOptions } from "ioredis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -72,6 +73,7 @@ function _redisClientError(error: unknown, command: unknown[] | null): RedisClie
   }
   if (
     error.name === "MaxRetriesPerRequestError" ||
+    error.name === "AbortError" ||
     error.message === "Connection is closed." ||
     (typeof (error as { code?: unknown }).code === "string" &&
       typeof (error as { syscall?: unknown }).syscall === "string")
@@ -615,40 +617,63 @@ export class Client {
     const raw = (transaction ? this._raw.multi() : this._raw.pipeline()) as ReturnType<
       IORedis["pipeline"]
     > & { sendCommand(command: Command): unknown };
-    for (const [command, , timeout] of pipeline._calls) {
+    const cmds: Command[] = [];
+    for (const [command] of pipeline._calls) {
       const [name, ...args] = _generate(command);
       const cmd = new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null });
-      if (timeout !== 0) {
-        cmd.setTimeout(Math.ceil(((timeout ?? 0) + this.config.readTimeout) * 1000));
-      }
+      cmds.push(cmd);
       raw.sendCommand(cmd);
     }
-    const timeouts = pipeline._calls.map(([, , timeout]) => timeout);
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = (timeouts: (number | null)[]) =>
+      timeouts.includes(0)
+        ? null
+        : (Math.max(0, ...timeouts.map((timeout) => timeout ?? 0)) + this.config.readTimeout) *
+          1000;
+    const exec = raw.exec();
+    const reads = transaction
+      ? [
+          {
+            promise: exec,
+            timeoutMs: deadline(pipeline._calls.map(([, , timeout]) => timeout)),
+          },
+        ]
+      : cmds.map((cmd, i) => ({
+          promise: cmd.promise,
+          timeoutMs: deadline([pipeline._calls[i][2]]),
+        }));
+    const watchdog = async () => {
+      for (const read of reads) {
+        if (read.timeoutMs == null) {
+          await read.promise.catch(() => null);
+          continue;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const replied = await Promise.race([
+          (async () => {
+            await read.promise.catch(() => null);
+            return true;
+          })(),
+          new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), Math.ceil(read.timeoutMs!));
+          }),
+        ]);
+        clearTimeout(timer);
+        if (!replied) {
+          if (this._raw.status !== "end") {
+            const ended = once(this._raw, "end");
+            this._raw.disconnect();
+            await ended;
+          }
+          throw new Error("Command timed out");
+        }
+      }
+    };
     let replies: Awaited<ReturnType<typeof raw.exec>>;
     try {
-      replies = await (transaction && !timeouts.includes(0)
-        ? Promise.race([
-            raw.exec(),
-            new Promise<never>((_, reject) => {
-              timer = setTimeout(
-                () => {
-                  this._raw.disconnect();
-                  reject(new Error("Command timed out"));
-                },
-                Math.ceil(
-                  (Math.max(0, ...timeouts.map((timeout) => timeout ?? 0)) +
-                    this.config.readTimeout) *
-                    1000,
-                ),
-              );
-            }),
-          ])
-        : raw.exec());
+      [replies] = await Promise.all([exec, watchdog()]);
     } catch (error) {
-      throw _redisClientError(error, null) ?? error;
-    } finally {
-      clearTimeout(timer);
+      const previous = (error as { previousErrors?: unknown[] }).previousErrors?.[0];
+      throw _redisClientError(previous ?? error, null) ?? error;
     }
     if (replies == null) return null;
     const results: unknown[] = [];
@@ -656,7 +681,7 @@ export class Client {
       const [command, block] = pipeline._calls[i];
       let result = error != null ? _decode(error, command) : _decode(reply, command);
       if (result instanceof RedisClientError) {
-        if (exception) throw result;
+        if (exception || result instanceof RedisClientConnectionError) throw result;
         const redisError = Client.ERROR_MAPPING.get(result.klass) ?? CommandError;
         result = new redisError(result.message);
       }
