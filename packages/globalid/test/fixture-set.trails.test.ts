@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { extend } from "@blazetrails/activesupport";
 import { FixtureSet, type FixtureSetHost } from "../lib/fixture-set.js";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
-import { SignedGlobalID, _resetSignedGlobalIDClassConfig } from "../lib/signed-global-id.js";
+import { SignedGlobalID } from "../lib/signed-global-id.js";
 
 class TestFixtureSet {
   static identify(label: string, columnType: string = ":integer"): number | string {
@@ -19,7 +19,8 @@ const host = TestFixtureSet as unknown as FixtureSetHost & typeof FixtureSet;
 describe("GlobalID::FixtureSet", () => {
   afterEach(() => {
     GlobalID["_app"] = undefined;
-    _resetSignedGlobalIDClassConfig();
+    SignedGlobalID.verifier = undefined;
+    SignedGlobalID.expiresIn = undefined;
   });
 
   it("global_id builds a GID from the fixture set's model name and identifier", () => {

@@ -7,7 +7,7 @@ import {
   assertEqual,
 } from "@blazetrails/activesupport/testing/assertions";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
-import { SignedGlobalID, _resetSignedGlobalIDClassConfig } from "../lib/signed-global-id.js";
+import { SignedGlobalID } from "../lib/signed-global-id.js";
 import { resetConstants, TopLevel, constSet } from "@blazetrails/ruby-compat";
 
 function makeVerifier(secret = "test-secret"): MessageVerifier {
@@ -174,7 +174,8 @@ describe("SignedGlobalIDExpirationTest", () => {
       assertNotNil(SignedGlobalID.parse(sgid.toString(), { verifier }));
     } finally {
       travelBack();
-      _resetSignedGlobalIDClassConfig();
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
     }
   });
 
@@ -204,7 +205,8 @@ describe("SignedGlobalIDExpirationTest", () => {
       assertNotNil(SignedGlobalID.parse(sgid.toString(), { verifier }));
     } finally {
       travelBack();
-      _resetSignedGlobalIDClassConfig();
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
     }
   });
 
@@ -237,7 +239,8 @@ describe("SignedGlobalIDExpirationTest", () => {
       assertNil(SignedGlobalID.parse(sgid.toString(), { verifier }));
     } finally {
       travelBack();
-      _resetSignedGlobalIDClassConfig();
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
     }
   });
 
@@ -253,7 +256,8 @@ describe("SignedGlobalIDExpirationTest", () => {
       assertNil(SignedGlobalID.parse(sgid.toString(), { verifier }));
     } finally {
       travelBack();
-      _resetSignedGlobalIDClassConfig();
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
     }
   });
 
@@ -270,7 +274,8 @@ describe("SignedGlobalIDExpirationTest", () => {
       assertNotNil(SignedGlobalID.parse(sgid.toString(), { verifier }));
     } finally {
       travelBack();
-      _resetSignedGlobalIDClassConfig();
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
     }
   });
 });

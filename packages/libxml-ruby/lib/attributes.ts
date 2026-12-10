@@ -2,10 +2,6 @@ import { Attr } from "./attr.js";
 import type { XmlElement } from "libxml2-wasm";
 
 export class Attributes {
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
-   */
   private readonly _xnode: XmlElement | null;
 
   constructor(xnode: XmlElement | null) {

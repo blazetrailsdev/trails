@@ -97,6 +97,10 @@ function readLocaleModule(filename: string): unknown {
   return localeModules.get(filename);
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function _readFile(filename: string): string {
   const contents = fileContents.get(filename);
   if (contents === undefined) {
