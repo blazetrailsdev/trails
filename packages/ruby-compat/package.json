@@ -165,6 +165,7 @@
     "./dist/thread-pool-executor.js",
     "./dist/thread.js",
     "./dist/timeout.js",
+    "./dist/tsort.js",
     "./dist/type-error.js",
     "./dist/uri/common.js",
     "./dist/uri/file.js",

@@ -71,10 +71,10 @@ describe("RailtieTest", () => {
   });
 
   it("registers the deprecator before load_environment_config", () => {
-    const collection = new Collection(
+    const collection = new Collection([
       new Initializer<unknown>("load_environment_config", null, {}, () => undefined),
       ...Trailtie.initializers,
-    );
+    ]);
     const names = collection.tsort().map((i) => i.name);
     expect(names.indexOf("active_support.deprecator")).toBeLessThan(
       names.indexOf("load_environment_config"),
