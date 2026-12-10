@@ -9,6 +9,7 @@
       "@blazetrails/ruby-compat/*": ["../../ruby-compat/lib/*.ts"],
       "@blazetrails/ruby-compat": ["../../ruby-compat/lib/index.ts"],
       "@blazetrails/connection-pool": ["../../connection-pool/lib/index.ts"],
+      "@blazetrails/redis": ["../../redis/lib/index.ts"],
       "@blazetrails/date": ["../../date/lib/index.ts"]
     }
   },

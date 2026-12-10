@@ -1,0 +1,68 @@
+import { CannotDistribute, CommandError, Distributed, Redis } from "@blazetrails/redis";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NODES, PORT } from "../helper.js";
+
+describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
+  const opened: Distributed[] = [];
+  const build = () => {
+    const redis = new Distributed([...NODES, `redis://127.0.0.1:${PORT}/14`]);
+    opened.push(redis);
+    return redis;
+  };
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const redis of opened.splice(0)) await redis.close();
+  });
+
+  it("fans himport_prepare, himport_discard and himport_discard_all out to each node", async () => {
+    const r = build();
+    const outcomes = [];
+    for (const call of [
+      () => r.himportPrepare("fs", ["f1"]),
+      () => r.himportDiscard("fs"),
+      () => r.himportDiscardAll(),
+    ]) {
+      outcomes.push(await call().catch((error: unknown) => error));
+    }
+    expect(
+      outcomes.every(
+        (outcome) =>
+          outcome instanceof CommandError || (Array.isArray(outcome) && outcome.length === 2),
+      ),
+    ).toBe(true);
+  });
+
+  it("names FCALL_RO when it cannot distribute", async () => {
+    const r = build();
+    const keys = r.nodes.map(
+      (node) =>
+        Array.from({ length: 101 }, (_, i) => `fcall:${i}`).find(
+          (k) => r.nodeFor(k).id === node.id,
+        )!,
+    );
+    await expect(r.fcallRo("f", keys, [])).rejects.toThrow(
+      new CannotDistribute("fcall_ro").message,
+    );
+  });
+
+  it("replays registered fieldsets on a node before add_node puts it on the ring", async () => {
+    const r = build();
+    const prepared: [number, string, unknown[]][] = [];
+    vi.spyOn(Redis.prototype, "himportPrepare").mockImplementation(async function (
+      this: Redis,
+      name: string,
+      ...fields: unknown[]
+    ) {
+      prepared.push([r.nodes.length, name, fields.flat(1)]);
+      return "OK";
+    });
+    await r.himportPrepare("fs", ["f1", "f2"]);
+    prepared.length = 0;
+
+    await r.addNode(`redis://127.0.0.1:${PORT}/13`);
+
+    expect(prepared).toEqual([[2, "fs", ["f1", "f2"]]]);
+    expect(r.nodes.length).toBe(3);
+  });
+});

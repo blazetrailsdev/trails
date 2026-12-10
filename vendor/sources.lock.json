@@ -224,6 +224,10 @@
       "ref": "v13.3.0",
       "sha": "0fdacef47aa9a4140e472b0ce302a2dd09423a75"
     },
+    "redis": {
+      "ref": "v6.1.1",
+      "sha": "5cf9fedae0c9592628f48f079730fe3852c8d6e0"
+    },
     "responders": {
       "ref": "v3.2.1",
       "sha": "615011b9354f7e3ccaeb8b94e15c58828d980fbe"

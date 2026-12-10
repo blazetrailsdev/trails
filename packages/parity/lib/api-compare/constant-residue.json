@@ -1617,6 +1617,43 @@
       "win32.ts::Win32HomeError": "Rake::Win32::Win32HomeError"
     }
   },
+  "redis": {
+    "rows": 39,
+    "excluded": [
+      "client.ts::Config",
+      "client.ts::Pipeline",
+      "client.ts::PubSub",
+      "client.ts::RedisClientConnectionError",
+      "client.ts::RedisClientError",
+      "redis.ts::Redis"
+    ],
+    "unwalked": [],
+    "residue": {
+      "errors.ts::BaseConnectionError": "Redis::BaseConnectionError",
+      "errors.ts::BaseError": "Redis::BaseError",
+      "errors.ts::CannotConnectError": "Redis::CannotConnectError",
+      "errors.ts::CommandError": "Redis::CommandError",
+      "errors.ts::ConnectionError": "Redis::ConnectionError",
+      "errors.ts::InheritedError": "Redis::InheritedError",
+      "errors.ts::InvalidClientOptionError": "Redis::InvalidClientOptionError",
+      "errors.ts::NoScriptError": "Redis::NoScriptError",
+      "errors.ts::OutOfMemoryError": "Redis::OutOfMemoryError",
+      "errors.ts::PermissionError": "Redis::PermissionError",
+      "errors.ts::ProtocolError": "Redis::ProtocolError",
+      "errors.ts::ReadOnlyError": "Redis::ReadOnlyError",
+      "errors.ts::SubscriptionError": "Redis::SubscriptionError",
+      "errors.ts::TimeoutError": "Redis::TimeoutError",
+      "errors.ts::WrongTypeError": "Redis::WrongTypeError",
+      "pipeline.ts::Future": "Redis::Future",
+      "pipeline.ts::FutureNotReady": "Redis::FutureNotReady",
+      "pipeline.ts::MultiConnection": "Redis::MultiConnection",
+      "pipeline.ts::MultiFuture": "Redis::MultiFuture",
+      "pipeline.ts::PipelinedConnection": "Redis::PipelinedConnection",
+      "redis.ts::Deprecated": "Redis::Deprecated",
+      "subscribe.ts::SubscribedClient": "Redis::SubscribedClient",
+      "subscribe.ts::Subscription": "Redis::Subscription"
+    }
+  },
   "responders": {
     "rows": 7,
     "excluded": [],
