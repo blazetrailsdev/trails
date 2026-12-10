@@ -2195,7 +2195,7 @@ jobs:
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
-      - run: pnpm vitest run packages/redis
+      - run: pnpm vitest run --no-file-parallelism packages/redis
         env:
           REDIS_URL: redis://localhost:6381/15
       - run: pnpm vitest run packages/actioncable/test/subscription-adapter/redis.test.ts
