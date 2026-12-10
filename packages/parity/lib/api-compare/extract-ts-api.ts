@@ -10295,7 +10295,10 @@ if (
     await main(TS_EXTRACT_PACKAGES);
   } else {
     const { blazetrailsDepKeys } = await import("./compare.js");
-    await main([scope, ...blazetrailsDepKeys(scope)]);
+    await main([
+      scope,
+      ...blazetrailsDepKeys(scope).filter((dep) => TS_EXTRACT_PACKAGES.includes(dep)),
+    ]);
     const outPath = path.join(OUTPUT_DIR, "ts-api.json");
     const written = JSON.parse(await fsp.readFile(outPath, "utf-8")) as ApiManifest;
     const { [scope]: own, ...depPackages } = written.packages;
