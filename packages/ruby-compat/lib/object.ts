@@ -11,6 +11,7 @@ import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/me
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { rbEql, rbEqual } from "./rb-equal.js";
+import { Thread } from "./thread.js";
 import { TypeError } from "./type-error.js";
 import { NameError } from "./name-error.js";
 import { FrozenError } from "./frozen-error.js";
@@ -1989,7 +1990,7 @@ export function rbObjRespondTo(obj: unknown, mid: string): boolean {
     /** @inventedArm if — PERMANENT */
     if (result instanceof Promise) {
       throw new TypeError(`respond_to? answered a promise for #${mid}: await isRespondTo`, {
-        cause: result,
+        cause: new Thread(() => result),
       });
     }
     return result != null && result !== false;
