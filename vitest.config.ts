@@ -844,6 +844,7 @@ export default defineConfig({
             "./packages/actionmailbox/test/support/local-secret.ts",
           ],
           setupFiles: [
+            "./packages/activerecord/test/support/zz-heap-watch.ts",
             "./packages/activerecord/test/support/test-setup-worker-db.ts",
             "./packages/vitest-matchers/lib/setup.ts",
             // `ActiveSupport::TestCase`'s include list (test_case.rb:144-153),
