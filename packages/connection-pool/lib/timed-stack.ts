@@ -111,7 +111,7 @@ export class TimedStack<C = unknown> {
     block?: (conn: C) => unknown,
   ): Promise<void> {
     if (!block) throw new ArgumentError("reap must receive a block");
-    if (!rbObjIsKindOf(idleSeconds, rbCNumeric)) {
+    if (!(rbObjIsKindOf(idleSeconds, rbCNumeric) || idleSeconds instanceof rbCNumeric)) {
       throw new ArgumentError("idle_seconds must be a number");
     }
     if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
