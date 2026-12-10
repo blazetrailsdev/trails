@@ -116,7 +116,7 @@
     },
     "entries": {
       "value": 684,
-      "reason": "Ruby's stdlib TSort ported for Rails::Initializable::Collection and AppBase#deduce_implied_options (trails#11326)"
+      "reason": "Ruby's stdlib TSort ported for Rails::Initializable::Collection and AppBase#deduce_implied_options (trails#11326, about 3 packed files); mostly drift already on main"
     }
   },
   "bundle:Base": {
