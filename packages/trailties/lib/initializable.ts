@@ -133,7 +133,7 @@ export class Collection extends Array<Initializer> {
     return this;
   }
 
-  isHas(name: string | undefined): boolean {
+  has(name: string | undefined): boolean {
     return this._resolve.has(name as string);
   }
 }
@@ -196,7 +196,7 @@ export const ClassMethods = {
       throw new ArgumentError("A block must be passed when defining an initializer");
     }
     opts = { ...opts };
-    if (!this.initializers.isHas(opts.before)) opts.after ??= this.initializers.at(-1)?.name;
+    if (!this.initializers.has(opts.before)) opts.after ??= this.initializers.at(-1)?.name;
     this.initializers.push(new Initializer<C>(name, null, opts, blk) as Initializer);
   },
 };
