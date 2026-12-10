@@ -75,7 +75,7 @@
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"permissions_policy","digest":"cd918b0f8bdabaad","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"reloading_enabled?","digest":"e9639a19432fff1b","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"secret_key_base","digest":"92a65d391636f574","ref":"v8.0.2"},
-{"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"secret_key_base=","digest":"28d69551fe4c2940","ref":"v8.0.2"},
+{"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"secret_key_base=","digest":"3f535c366c0642f9","ref":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"session_store","digest":"ed63ba3989e62fe8","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"session_store?","digest":"a5ab9f8ace4fb4d9","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"application/default_middleware_stack.rb","rubyName":"build_stack","digest":"5bd8cfc8bcdc0d18","ref":"v8.0.2"},

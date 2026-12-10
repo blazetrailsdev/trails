@@ -513,7 +513,7 @@ export class Configuration extends EngineConfiguration {
       this._secretKeyBase = newSecretKeyBase;
     } else if (newSecretKeyBase != null && newSecretKeyBase !== false) {
       throw new ArgumentError(
-        `\`secret_key_base\` for ${Trails.env} environment must be a type of String\``,
+        `\`secret_key_base\` for ${Trails.env} environment must be a type of String, got: ${rbInspect(newSecretKeyBase)}\``,
       );
     } else {
       throw new ArgumentError(
