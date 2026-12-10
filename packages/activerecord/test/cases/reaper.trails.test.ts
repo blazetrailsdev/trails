@@ -113,4 +113,22 @@ describe("Reaper", () => {
         .map((ref) => ref.deref()),
     ).toEqual([pool]);
   });
+
+  it("a killed reaper thread stops reaping", async () => {
+    let reaps = 0;
+    const pool: ReapablePool = {
+      reap: async () => {
+        reaps++;
+      },
+      flush: async () => {},
+      isDiscarded: () => false,
+    };
+    new Reaper(pool, FREQUENCY).run();
+    const thread = reaperInternals().threads.get(FREQUENCY)!;
+    expect(thread.holdsProcess).toBe(false);
+    thread.kill();
+
+    await vi.advanceTimersByTimeAsync(2 * (FREQUENCY * 1000 + 1));
+    expect(reaps).toBe(0);
+  });
 });
