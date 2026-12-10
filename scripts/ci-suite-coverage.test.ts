@@ -1690,7 +1690,7 @@ describe("CI runs every tooling test suite", () => {
   );
 
   it("scopes by the same suites every database lane's shard queue runs", async () => {
-    const { SUITES } = (await import("./ci/sql-lanes.mjs")) as { SUITES: string[] };
+    const { SUITES } = await import("./ci/sql-lanes.mjs");
     const queues = (await readFile(CI_YML, "utf8"))
       .split("\n")
       .filter((l) => l.includes("node scripts/ci/ar-shard-queue.mts"));
