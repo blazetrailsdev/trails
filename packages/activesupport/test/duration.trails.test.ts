@@ -4,6 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
 import { rbCInteger, rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
+import { TimedStack } from "@blazetrails/connection-pool";
 import { Duration, Scalar, days, hours, months, seconds } from "../lib/duration.js";
 
 describe("Scalar", () => {
@@ -200,5 +201,19 @@ describe("Duration#sum over a JS Date receiver", () => {
 describe("ISO8601Parser::ParsingError", () => {
   it("is an ArgumentError, as iso8601_parser.rb:13 subclasses ::ArgumentError", () => {
     expect(() => Duration.parse("")).toThrow(ArgumentError);
+  });
+});
+
+describe("Duration as a Numeric idle_seconds", () => {
+  it("TimedStack#reap accepts a Duration and compares it by seconds", async () => {
+    const reaped: unknown[] = [];
+    const stack = new TimedStack({ size: 1 }, () => ({}));
+    await stack.push((await stack.pop())!);
+
+    await stack.reap({ idleSeconds: seconds(30) }, (conn) => reaped.push(conn));
+    expect(reaped).toHaveLength(0);
+
+    await stack.reap({ idleSeconds: seconds(0) }, (conn) => reaped.push(conn));
+    expect(reaped).toHaveLength(1);
   });
 });

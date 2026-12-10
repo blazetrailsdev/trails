@@ -576,6 +576,7 @@ export default defineConfig(
       "packages/trailties/lib/**/*.ts",
       "packages/thor/{lib,test}/**/*.ts",
       "packages/useragent/lib/**/*.ts",
+      "packages/connection-pool/lib/**/*.ts",
     ],
     ignores: ["**/*.test.ts"],
     rules: {
@@ -607,6 +608,7 @@ export default defineConfig(
       // receipt pairing is mandatory package-wide there (RFC 0129).
       "packages/ruby-compat/{lib,test}/**/*.ts",
       "packages/useragent/lib/**/*.ts",
+      "packages/connection-pool/lib/**/*.ts",
     ],
     // test-helpers/ mirrors Rails' test/ code, which the Ruby extractor never
     // reads, so the manifest cannot back an `@internal` there by construction

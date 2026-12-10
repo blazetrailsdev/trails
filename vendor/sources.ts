@@ -1444,6 +1444,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "connection_pool",
+    origin: {
+      type: "git",
+      url: "https://github.com/mperham/connection_pool.git",
+      ref: "v3.0.3",
+    },
+    packages: [
+      {
+        name: "connection-pool",
+        libPath: "lib/connection_pool",
+        libEntryFile: "lib/connection_pool.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "useragent",
     origin: {
       type: "git",

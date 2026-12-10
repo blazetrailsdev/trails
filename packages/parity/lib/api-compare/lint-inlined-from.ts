@@ -71,6 +71,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "responders",
   "devise",
   "useragent",
+  "connection-pool",
 ];
 
 export interface InlinedFromFinding {

@@ -1,0 +1,6 @@
+{
+  "connection-pool": {
+    "total": 0,
+    "byFile": {}
+  }
+}
