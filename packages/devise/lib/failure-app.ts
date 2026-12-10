@@ -2,7 +2,7 @@ import {
   AbstractController,
   ActionController,
   type Request as ActionDispatchRequest,
-  Response as ActionDispatchResponse,
+  Response,
 } from "@blazetrails/actionpack";
 import {
   I18n,
@@ -184,8 +184,7 @@ export class FailureApp extends ActionController.Metal {
     const status =
       response[0] >= 300 && response[0] <= 399 ? responder.redirectStatus : responder.errorStatus;
     response[0] =
-      (Tryable.try(ActionDispatchResponse, "rackStatusCode", status) as number | undefined) ??
-      statusCode(status);
+      (Tryable.try(Response, "rackStatusCode", status) as number | undefined) ?? statusCode(status);
     this.response = response as Parameters<typeof this.setResponseBang>[0];
   }
 
