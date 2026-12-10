@@ -123,6 +123,15 @@ export interface SQLite3Config extends TrailsAdapterOptions {
 }
 
 export interface MysqlAdapterOptions extends TrailsAdapterOptions {
+  [key: string]: unknown;
+  host?: string;
+  port?: number;
+  socket?: string;
+  user?: string;
+  username?: string;
+  password?: string;
+  database?: string;
+  uri?: string;
   flags?: number | string[];
   strict?: boolean | ":default";
   waitTimeout?: number | string;
