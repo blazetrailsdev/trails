@@ -1972,8 +1972,9 @@ dependencies, not ports.
 - Both packages handle only the app's browser assets, and remain ports of
   their gems. `@blazetrails/vite-server-trails` is the one package that hosts
   a trails application in Vite; it may import both, and no framework package
-  imports it. This repo's own vitest config and the website build import none
-  of the three; a generated app's vite config imports `vite-server-trails`. An
+  imports it. The website build imports none of the three. A generated app's vite
+  config, and this repo's own vitest config for the trailties project,
+  import `vite-server-trails` and neither of the other two. An
   ESLint `no-restricted-imports` boundary enforces this.
 - `@blazetrails/turbo` and `@blazetrails/stimulus` (the turbo-rails and
   stimulus-rails ports) stay Vite-free. Their `turbo:install` and

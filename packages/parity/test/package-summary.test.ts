@@ -296,6 +296,7 @@ describe("package-summary", () => {
       "trails",
       "trails-tsc",
       "tsc-core",
+      "vite-server-trails",
       "vitest-matchers",
       "website",
     ];

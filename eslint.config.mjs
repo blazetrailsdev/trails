@@ -1480,6 +1480,31 @@ export default defineConfig(
     },
   },
   {
+    files: ["vitest.config.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@blazetrails/vite-assets",
+                "@blazetrails/vite-assets/*",
+                "@blazetrails/vite-trails",
+                "@blazetrails/vite-trails/*",
+                "**/vite-assets/lib/**",
+                "**/vite-trails/lib/**",
+                "**/vite-assets/dist/**",
+                "**/vite-trails/dist/**",
+              ],
+              message: VITE_APP_ASSETS_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: [
       "packages/vite-assets/**/*.{ts,mts,js,mjs}",
       "packages/vite-trails/**/*.{ts,mts,js,mjs}",

@@ -3396,6 +3396,9 @@ importers:
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../../packages/vite-trails

@@ -7,6 +7,7 @@
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/vite-server-trails"
   },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/vite-server-trails#readme",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -18,6 +19,7 @@
   },
   "files": [
     "dist",
+    "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
