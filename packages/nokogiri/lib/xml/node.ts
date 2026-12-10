@@ -512,18 +512,15 @@ export class Node {
   }
 
   isElement(): boolean {
-    if (isParse5Node(this._node)) return this.type === Node.ELEMENT_NODE;
-    return this._node instanceof Nokogiri.LibXml2!.XmlElement;
+    return this.type === Node.ELEMENT_NODE;
   }
 
   isText(): boolean {
-    if (isParse5Node(this._node)) return this.type === Node.TEXT_NODE;
-    return this._node instanceof Nokogiri.LibXml2!.XmlText;
+    return this.type === Node.TEXT_NODE;
   }
 
   isCdata(): boolean {
-    if (isParse5Node(this._node)) return this.type === Node.CDATA_SECTION_NODE;
-    return this._node instanceof Nokogiri.LibXml2!.XmlCData;
+    return this.type === Node.CDATA_SECTION_NODE;
   }
 
   isBlank(): boolean {
