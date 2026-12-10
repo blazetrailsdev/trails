@@ -6,7 +6,7 @@ description: Building model-like objects without a database in Trails — the AP
 # Active Model Basics
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [activemodel package](/packages/activemodel) ·
+> [activemodel package](/api/@blazetrails/activemodel/README) ·
 > [Active Record Basics](./active-record-basics.md) ·
 > [Active Record Callbacks](./active-record-callbacks.md)
 
@@ -26,7 +26,7 @@ Not every model is a table. A contact form, a search query or an object read
 from an external API still benefits from validations and from fitting into
 controllers and views the same way a record does. Active Model gives you those
 pieces one module at a time. Each one is mixed in with `include()` from
-[activesupport](/packages/activesupport), the trails spelling of Ruby's
+[activesupport](/api/@blazetrails/activesupport/README), the trails spelling of Ruby's
 `include`, as
 [`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#module-mixins-ruby-include--typescript)
 explains.
@@ -171,7 +171,7 @@ A callback may be an object whose method is named after the event, such as
 #### Aborting Callbacks
 
 A `before` callback stops the chain by calling `kernelThrow(":abort")` from
-[ruby-compat](/packages/ruby-compat), the port of Ruby's `throw :abort`.
+[ruby-compat](/api/@blazetrails/ruby-compat/README), the port of Ruby's `throw :abort`.
 `runCallbacks` then skips the block and returns `false`.
 
 ### Conversion
@@ -269,7 +269,7 @@ generated names, by having the namespace answer `isUseRelativeModelNaming()`.
 `hasSecurePassword` stores a password as a bcrypt digest in a
 `password_digest` attribute, adds `password` and `passwordConfirmation`
 writers, and an `authenticate` method. It relies on
-[bcrypt](/packages/bcrypt). The model needs `Attributes` so the digest has
+[bcrypt](/api/@blazetrails/bcrypt/README). The model needs `Attributes` so the digest has
 somewhere to live; the activemodel test model `User` shows the full
 declaration.
 
@@ -322,7 +322,7 @@ The JSON serializer, exported as `JSONSerializer`, adds `asJson` and
 
 ### Translation
 
-`Translation` connects a model to [i18n](/packages/i18n).
+`Translation` connects a model to [i18n](/api/@blazetrails/i18n/README).
 `humanAttributeName("email")` looks up the attribute's display name under the
 model's `i18nScope`, falling back to a humanized form of the name:
 

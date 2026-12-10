@@ -6,7 +6,7 @@ description: What happens between typing `trails server` and the first request �
 # The Trails Initialization Process
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [trailties package](/packages/trailties) ·
+> [trailties package](/api/@blazetrails/trailties/README) ·
 > [Configuring Trails Applications](./configuring.md) ·
 > [Autoloading and Reloading](./autoloading-and-reloading-constants.md)
 

@@ -7,8 +7,8 @@ description: Attaching files to Active Record models in Trails — configuring s
 
 > **See also:** [Guides index](./index.md) ·
 > [Action Text Overview](./action-text-overview.md) ·
-> [activestorage package](/packages/activestorage) ·
-> [image-processing package](/packages/image-processing)
+> [activestorage package](/api/@blazetrails/activestorage/README) ·
+> [image-processing package](/api/@blazetrails/image-processing/README)
 
 Active Storage stores uploaded files in a storage service and attaches them to
 records. This guide covers:
@@ -29,7 +29,7 @@ attachment by name, and reading it answers an `Attached::One` or
 ### Requirements
 
 Image transformations run through the
-[image-processing package](/packages/image-processing), which drives libvips
+[image-processing package](/api/@blazetrails/image-processing/README), which drives libvips
 through the `wasm-vips` npm package or ImageMagick through the shelled
 `mini-magick` port. PDF previews need `pdftoppm` (Poppler) or `mutool`
 (MuPDF), and video previews and analysis need `ffmpeg` / `ffprobe` on the
@@ -77,7 +77,7 @@ export default {
 ```
 
 The S3, Azure and Google Cloud Storage services are not ported yet; the
-[activestorage package page](/packages/activestorage) tracks what is.
+[activestorage package page](/api/@blazetrails/activestorage/README) tracks what is.
 
 ### Public access
 
@@ -90,7 +90,7 @@ Every other service serves them through signed URLs that expire.
 
 `hasOneAttached` declares a single attachment. Active Storage installs it on
 Active Record models when it loads, so TypeScript sees it through a typed view
-of the class, as the [activestorage package page](/packages/activestorage)
+of the class, as the [activestorage package page](/api/@blazetrails/activestorage/README)
 explains:
 
 ```ts
@@ -258,7 +258,7 @@ anything previewable, so one call covers both.
 Direct uploads send the file from the browser to the service, skipping the
 application server. `DirectUploadsController` creates the blob and answers the
 signed upload URL. The browser half, Rails' `activestorage.js`, is not
-ported yet; the [activestorage package page](/packages/activestorage) tracks
+ported yet; the [activestorage package page](/api/@blazetrails/activestorage/README) tracks
 it.
 
 ## Testing

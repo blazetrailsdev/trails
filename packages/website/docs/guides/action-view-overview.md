@@ -6,7 +6,7 @@ description: How a Trails application renders HTML — TSE templates, Builder, t
 # Action View Overview
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [actionview package](/packages/actionview) ·
+> [actionview package](/api/@blazetrails/actionview/README) ·
 > [Action View Helpers](./action-view-helpers.md) ·
 > [Action Controller Overview](./action-controller-overview.md)
 

@@ -7,7 +7,7 @@ description: Encrypting attributes at the application level in Trails — config
 
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
-> [activerecord package](/packages/activerecord)
+> [activerecord package](/api/@blazetrails/activerecord/README)
 
 Active Record can encrypt chosen attributes before they are written and decrypt
 them when they are read. Your code works with plain values; the database, its
