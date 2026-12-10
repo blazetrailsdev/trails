@@ -331,7 +331,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/redis/redis-rb.git",
-      // v6.1.1 is the latest release on rubygems.org; Rails 8.1.4.1's Gemfile.lock pins 6.0.0.
       ref: "v6.1.1",
     },
     packages: [
