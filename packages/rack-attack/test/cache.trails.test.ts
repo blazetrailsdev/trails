@@ -27,13 +27,13 @@ describe("Rack::Attack::Cache", () => {
     await expect((await Attack.cache()).count("key", 0)).rejects.toThrow(ZeroDivisionError);
   });
 
-  it("wraps a memjs client set before the dalli entry was awaited", async () => {
-    const { Client } = await import("memjs");
+  it("wraps a dalli client set before the dalli entry was awaited", async () => {
+    const { Client } = await import("@blazetrails/dalli");
     const Dalli = DalliProxy._Dalli;
     DalliProxy._Dalli = undefined;
     try {
       const cache = await Attack.cache();
-      await cache.setStore(Client.create("127.0.0.1:1"));
+      await cache.setStore(new Client("127.0.0.1:1"));
 
       expect(cache.store).toBeInstanceOf(DalliProxy);
     } finally {

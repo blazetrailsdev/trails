@@ -11,6 +11,9 @@ import { ArgumentError } from "./argument-error.js";
 
 class ZError extends StandardError {}
 
+/** `cBufError` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4652`). */
+class BufError extends ZError {}
+
 /** `cGzError` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4828`). */
 class GzError extends ZError {}
 
@@ -576,8 +579,11 @@ const OS_CODE = 0x03;
  */
 class Inflate {
   private readonly z: ZStream;
+  private readonly windowBits: number;
+  private readonly fed: Uint8Array[] = [];
 
   constructor(windowBits = 15) {
+    this.windowBits = windowBits;
     this.z = getZlib().inflateZStream(windowBits);
   }
 
@@ -594,6 +600,7 @@ class Inflate {
   /** `rb_inflate_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2145`). */
   inflate(string: string | Uint8Array): Uint8Array {
     const bytes = typeof string === "string" ? binaryBytes(string) : string;
+    this.fed.push(bytes);
     try {
       this.z.run(bytes, Zlib.SYNC_FLUSH);
       return this.z.detachBuffer();
@@ -605,6 +612,35 @@ class Inflate {
   /** `rb_zstream_total_in` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1505`). */
   totalIn(): number {
     return this.z.totalIn;
+  }
+
+  /**
+   * `rb_zstream_finished_p` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1533`).
+   * Node reports no `Z_STREAM_END`, and a `Z_FINISH` probe on a stream that
+   * has not ended destroys it, so a zlib-format stream whose input ran out is
+   * asked by inflating everything fed so far in one step.
+   */
+  isFinished(): boolean {
+    if (this.z.isFinished()) return true;
+    if (this.windowBits !== Zlib.MAX_WBITS) return this.z.isFinished(true);
+
+    try {
+      const all = new Uint8Array(this.fed.reduce((n, b) => n + b.length, 0));
+      let at = 0;
+      for (const b of this.fed) {
+        all.set(b, at);
+        at += b.length;
+      }
+      getZlib().inflate(all);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** `rb_zstream_end` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1382`). */
+  close(): null {
+    return null;
   }
 
   /** `rb_zstream_total_out` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1514`). */
@@ -719,6 +755,13 @@ export const Zlib = {
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::Error`.
    */
   Error: ZError,
+
+  /**
+   * `Zlib::BufError` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4652` `cBufError`).
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::BufError`.
+   */
+  BufError,
 
   /**
    * `Zlib::Deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4713`), whose one-shot

@@ -8,7 +8,7 @@ import {
   MEMCACHED,
   removeEntrySecure,
 } from "./support/test-helper.js";
-import type { Client } from "memjs";
+import type { Client } from "@blazetrails/dalli";
 import { MetaStore } from "../lib/meta-store.js";
 
 const HAVE_DALLI = await haveDalli();
@@ -269,11 +269,17 @@ describe("Rack::Cache::EntityStore", () => {
     });
 
     it("passes options from uri", () => {
-      expect(dalliMetastore.cache.options.showBacktraces).toBe(true);
+      expect(
+        (dalliMetastore.cache as unknown as { _options: Record<string, unknown> })._options
+          .showBacktraces,
+      ).toBe(true);
     });
 
     it("takes namespace into account", () => {
-      expect(dalliMetastore.cache.options.namespace).toBe("obj_ns1");
+      expect(
+        (dalliMetastore.cache as unknown as { _options: Record<string, unknown> })._options
+          .namespace,
+      ).toBe("obj_ns1");
     });
   });
 
