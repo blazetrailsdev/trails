@@ -1,4 +1,3 @@
-/* global fetch */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "vite";
@@ -78,7 +77,7 @@ try {
   result.bootMs = Math.round(performance.now() - started);
   spike.handler = new (await Handler.get("node"))(Trails.application);
   const { port } = server.httpServer.address();
-  const response = await fetch(`http://127.0.0.1:${port}/setting`);
+  const response = await globalThis.fetch(`http://127.0.0.1:${port}/setting`);
   result.request = { status: response.status, body: await response.text() };
 
   result.identity = {
