@@ -52,6 +52,7 @@
     "@blazetrails/stimulus": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/tzinfo": "workspace:*",
+    "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/useragent": "workspace:*",
     "@blazetrails/did-you-mean": "workspace:*",
     "@blazetrails/globalid": "workspace:*",

@@ -103,5 +103,5 @@
       "@blazetrails/rackup": ["../../rackup/lib/index.ts"]
     }
   },
-  "include": [".", "../../activesupport/lib/types/generic-pool-errors.d.ts"]
+  "include": ["."]
 }

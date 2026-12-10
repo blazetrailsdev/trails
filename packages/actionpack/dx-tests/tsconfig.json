@@ -47,5 +47,5 @@
       "@blazetrails/actionview/tse-modules": ["../../actionview/types/tse-modules.d.ts"]
     }
   },
-  "include": ["./**/*.test-d.ts", "../../activesupport/lib/types/generic-pool-errors.d.ts"]
+  "include": ["./**/*.test-d.ts"]
 }

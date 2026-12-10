@@ -524,6 +524,7 @@ const alias = {
   "@blazetrails/tzinfo": path.resolve(__dirname, "packages/tzinfo/lib/index.ts"),
   "@blazetrails/et-orbi": path.resolve(__dirname, "packages/et-orbi/lib/et-orbi.ts"),
   "@blazetrails/raabro": path.resolve(__dirname, "packages/raabro/lib/raabro.ts"),
+  "@blazetrails/connection-pool/": path.resolve(__dirname, "packages/connection-pool/lib") + "/",
   "@blazetrails/zeitwerk": path.resolve(__dirname, "packages/zeitwerk/lib/zeitwerk.ts"),
   "@blazetrails/vite-assets/": path.resolve(__dirname, "packages/vite-assets/lib") + "/",
   "@blazetrails/vite-assets": path.resolve(__dirname, "packages/vite-assets/lib/index.ts"),
@@ -622,6 +623,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/jbuilder$/,
     replacement: path.resolve(__dirname, "packages/jbuilder/lib/jbuilder.ts"),
+  },
+  {
+    find: /^@blazetrails\/connection-pool$/,
+    replacement: path.resolve(__dirname, "packages/connection-pool/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/useragent$/,
@@ -950,6 +955,7 @@ export default defineConfig({
             "packages/thor/**",
             "packages/et-orbi/**",
             "packages/raabro/**",
+            "packages/connection-pool/**",
             "packages/zeitwerk/**",
             "packages/vite-assets/**",
             "packages/vite-trails/**",
@@ -1141,6 +1147,19 @@ export default defineConfig({
           setupFiles: [
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/nokogiri/test/support/setup-extension.ts",
+          ],
+        },
+      },
+      {
+        resolve: otherResolve,
+        test: {
+          name: "connection-pool",
+          globals: true,
+          include: ["packages/connection-pool/test/**/*.test.ts"],
+          exclude: SHARED_EXCLUDE,
+          setupFiles: [
+            "./packages/ruby-compat/test-setup/class-paths.ts",
+            "./packages/vitest-matchers/lib/setup.ts",
           ],
         },
       },

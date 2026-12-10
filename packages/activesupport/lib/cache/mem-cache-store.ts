@@ -1,6 +1,5 @@
 import "../constants.mem-cache-store.generated.js";
-import { createPool, type Pool } from "generic-pool";
-import { TimeoutError } from "generic-pool/lib/errors.js";
+import { ConnectionPool } from "@blazetrails/connection-pool";
 import * as memjs from "memjs";
 import { Client } from "memjs";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -18,20 +17,38 @@ import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
-type MemCacheClient = (Client | Pool<Client>) & {
-  with<T>(block: (c: Client) => T | Promise<T>): Promise<T>;
-};
+type MemCacheClient =
+  | (Client & { with<T>(block: (c: Client) => T | Promise<T>): Promise<T> })
+  | ConnectionPool<Client>;
 /** @noRailsEquivalent PERMANENT */
 class DalliError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
+function _dalliClient(client: Client): Client & {
+  with<T>(block: (c: Client) => T | Promise<T>): Promise<T>;
+} {
+  return Object.assign(client, {
+    with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => {
+      try {
+        return await block(client);
+      } catch (error) {
+        _raiseDalliError(error);
+      }
+    },
+  });
+}
+
+type DalliClient = ReturnType<typeof _dalliClient>;
+
+/** @noRailsEquivalent PERMANENT */
+function _with<T>(data: MemCacheClient, block: (c: Client) => T | Promise<T>): Promise<T> {
+  if (data instanceof ConnectionPool) return data.with((c) => (c as DalliClient).with(block));
+  return data.with(block);
+}
+
+/** @noRailsEquivalent PERMANENT */
 function _raiseDalliError(error: unknown): never {
-  if (
-    error instanceof Error &&
-    (error.constructor === Error ||
-      error instanceof AggregateError ||
-      error instanceof TimeoutError)
-  ) {
+  if (error instanceof Error && (error.constructor === Error || error instanceof AggregateError)) {
     throw new DalliError(error.message, { cause: error });
   }
   throw error;
@@ -178,31 +195,11 @@ export class MemCacheStore extends Store implements CacheStore {
     const poolOptions = this.retrievePoolOptions(options);
 
     if (poolOptions) {
-      const pool = createPool(
-        {
-          create: async () => Client.create(servers, { ...options, threadsafe: false }),
-          destroy: async (c) => c.close(),
-        },
-        {
-          max: poolOptions.size as number,
-          acquireTimeoutMillis: (poolOptions.timeout as number) * 1000,
-        },
+      return new ConnectionPool(poolOptions, () =>
+        _dalliClient(Client.create(servers, { ...options, threadsafe: false })),
       );
-      return Object.assign(pool, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> =>
-          await pool.use(block).catch(_raiseDalliError),
-      });
     } else {
-      const client = Client.create(servers, options);
-      return Object.assign(client, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => {
-          try {
-            return await block(client);
-          } catch (error) {
-            _raiseDalliError(error);
-          }
-        },
-      });
+      return _dalliClient(Client.create(servers, options));
     }
   }
 
@@ -253,7 +250,8 @@ export class MemCacheStore extends Store implements CacheStore {
 
     return await this.instrument("increment", key, { amount }, async () => {
       return await this.rescueErrorWith(null, () =>
-        this._data.with(
+        _with(
+          this._data,
           async (c) =>
             (
               await c.increment(key, amount, {
@@ -276,7 +274,8 @@ export class MemCacheStore extends Store implements CacheStore {
 
     return await this.instrument("decrement", key, { amount }, async () => {
       return await this.rescueErrorWith(null, () =>
-        this._data.with(
+        _with(
+          this._data,
           async (c) =>
             (
               await c.decrement(key, amount, {
@@ -290,11 +289,12 @@ export class MemCacheStore extends Store implements CacheStore {
   }
 
   override async clear(_options?: StoreOptions): Promise<unknown> {
-    return await this.rescueErrorWith(null, () => this._data.with((c) => c.flush()));
+    return await this.rescueErrorWith(null, () => _with(this._data, (c) => c.flush()));
   }
 
   async stats(): Promise<Record<string, Record<string, string> | null>> {
-    return await this._data.with(
+    return await _with(
+      this._data,
       (c) =>
         new Promise((resolve) => {
           const ss: Record<string, Record<string, string> | null> = {};
@@ -315,7 +315,7 @@ export class MemCacheStore extends Store implements CacheStore {
   /** @internal */
   protected async readSerializedEntry(key: string, _options?: StoreOptions): Promise<unknown> {
     return await this.rescueErrorWith(null, () =>
-      this._data.with(async (c) => {
+      _with(this._data, async (c) => {
         const { value } = await c.get(key);
         return value && new Uint8Array(value.buffer, value.byteOffset, value.length);
       }),
@@ -340,7 +340,8 @@ export class MemCacheStore extends Store implements CacheStore {
     return (await this.rescueErrorWith(null, () => {
       delete options.compress;
       const value = payload instanceof Uint8Array ? Buffer.from(payload) : (payload as string);
-      return this._data.with(
+      return _with(
+        this._data,
         async (c) =>
           !!(await (options.unlessExist
             ? c.add(key, value, { ...options, expires: expiresIn })
@@ -358,7 +359,7 @@ export class MemCacheStore extends Store implements CacheStore {
     for (const name of names) keysToNames.set(await this.normalizeKey(name, options), name);
 
     return await this.rescueErrorWith(new Map<unknown, unknown>(), async () => {
-      const rawValues = await this._data.with((c) => getMulti(c, [...keysToNames.keys()]));
+      const rawValues = await _with(this._data, (c) => getMulti(c, [...keysToNames.keys()]));
 
       const values = new Map<unknown, unknown>();
 
@@ -386,7 +387,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
   /** @internal */
   protected async deleteEntry(key: string, _options: StoreOptions): Promise<boolean> {
-    return await this.rescueErrorWith(false, () => this._data.with((c) => c.delete(key)));
+    return await this.rescueErrorWith(false, () => _with(this._data, (c) => c.delete(key)));
   }
 
   /** @internal */
@@ -435,7 +436,14 @@ export class MemCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (!(error instanceof DalliError)) throw error;
+      if (
+        !(
+          error instanceof DalliError ||
+          error instanceof ConnectionPool.Error ||
+          error instanceof ConnectionPool.TimeoutError
+        )
+      )
+        throw error;
       const logger = this.logger;
       if (logger) logger.error?.(`DalliError (${error.message}): ${error.message}`);
       currentErrorReporter.report(error, {

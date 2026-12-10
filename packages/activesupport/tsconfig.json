@@ -9,6 +9,7 @@
   "references": [
     { "path": "../vitest-matchers" },
     { "path": "../ruby-compat" },
+    { "path": "../connection-pool" },
     { "path": "../date" },
     { "path": "../tzinfo" },
     { "path": "../i18n" },

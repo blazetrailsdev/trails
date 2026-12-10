@@ -30,6 +30,7 @@
   "mysql2",
   "net-smtp",
   "raabro",
+  "connection-pool",
   "rack",
   "rack-attack",
   "rack-cache",
