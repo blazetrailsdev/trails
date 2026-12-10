@@ -1,7 +1,7 @@
 /**
  * The one reader of `packages/parity/lib/output/package-summary.json` for the site
- * (RFC 0247 § Design 3). The VitePress data loader, the `/packages/` dynamic
- * route and the SvelteKit landing load all call {@link loadParity}, so every
+ * (RFC 0247 § Design 3). The VitePress config, which renders each package's
+ * `/api/` page, and the SvelteKit landing load both call {@link loadParity}, so every
  * figure on the site comes from the same file and carries the commit it was
  * measured at.
  *
@@ -369,8 +369,14 @@ export function packagePage(data: ParityData, pkg: string, typedoc: string | nul
     head = typedoc.slice(0, at + title.length);
     body = typedoc.slice(at + title.length).replace(/^\n+/, "");
   } else {
-    head = typedoc ?? title;
-    body = fig?.description ? `${fig.description}\n` : "";
+    const description = fig?.description ? `${fig.description}\n` : "";
+    const crumb =
+      typedoc === null
+        ? null
+        : new RegExp(`^\\[Documentation\\]\\(.*\\) / @blazetrails/${pkg}$`, "m").exec(typedoc);
+    const split = crumb ? crumb.index + crumb[0].length : 0;
+    head = `${typedoc?.slice(0, split) ?? ""}${crumb ? "\n\n" : ""}${title}`;
+    body = `${description}\n${typedoc?.slice(split).replace(/^\n+/, "") ?? ""}`;
   }
   const lines = [head, "", ...statsLines(data, fig, files)];
   lines.push(
