@@ -738,7 +738,6 @@ const AR_ISOLATED_CASES = [
   // Asserts `active_support/message_pack` was never loaded: needs a fresh module graph.
   "packages/activerecord/test/cases/encryption/message-pack-message-serializer.trails.test.ts",
   "packages/activerecord/test/cases/support/drop-all-tables.trails.test.ts",
-  "packages/activerecord/test/cases/reaper.test.ts",
 ];
 
 export default defineConfig({
