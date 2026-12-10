@@ -1,7 +1,9 @@
 import { classModule } from "./class-module.js";
+import { classpaths, TopLevel } from "./classpath.js";
 import type { Enumerator } from "./enumerator.js";
 import { toEnum } from "./enumerator.js";
 import { rbObjMethod } from "./method.js";
+import { Hash } from "./hash.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbInspect, rbProcCall } from "./object.js";
 import { StandardError } from "./standard-error.js";
@@ -96,10 +98,10 @@ export class TSort<N = unknown> {
       return toEnum<N[]>(TSort, "eachStronglyConnectedComponent", eachNode, eachChild);
     }
 
-    const idMap = new Map<N, number | null>();
+    const idMap = new Hash<N, number | null>();
     const stack: N[] = [];
     rbProcCall(eachNode, (node: N) => {
-      if (!idMap.has(node)) {
+      if (!idMap.isInclude(node)) {
         TSort.eachStronglyConnectedComponentFrom<N>(node, eachChild, idMap, stack, (c) => {
           block(c);
         });
@@ -111,7 +113,7 @@ export class TSort<N = unknown> {
   /** `TSort#each_strongly_connected_component_from` (`vendor/ruby/v3.3.11/lib/tsort.rb:386-388`). */
   eachStronglyConnectedComponentFrom(
     node: N,
-    idMap: Map<N, number | null> | Block<N[]> = new Map(),
+    idMap: Hash<N, number | null> | Block<N[]> = new Hash(),
     stack: N[] = [],
     block?: Block<N[]>,
   ): unknown {
@@ -133,13 +135,13 @@ export class TSort<N = unknown> {
   static eachStronglyConnectedComponentFrom<N>(
     node: N,
     eachChild: unknown,
-    idMap: Map<N, number | null> | Block<N[]> = new Map(),
+    idMap: Hash<N, number | null> | Block<N[]> = new Hash(),
     stack: N[] = [],
     block?: Block<N[]>,
   ): unknown {
     if (typeof idMap === "function") {
       block = idMap;
-      idMap = new Map();
+      idMap = new Hash();
     }
     if (!block) {
       return toEnum<N[]>(
@@ -159,7 +161,7 @@ export class TSort<N = unknown> {
     const stackLength = stack.length;
     stack.push(node);
     rbProcCall(eachChild, node, (child: N) => {
-      if (ids.has(child)) {
+      if (ids.isInclude(child)) {
         const childId = ids.get(child);
         if (childId != null && childId < minimumId) minimumId = childId;
       } else {
@@ -194,3 +196,7 @@ export class TSort<N = unknown> {
     throw new NotImplementedError();
   }
 }
+
+classpaths.set(TSort, { path: "TSort", permanent: true });
+classpaths.set(Cyclic, { path: "TSort::Cyclic", permanent: true });
+TopLevel.TSort = TSort;
