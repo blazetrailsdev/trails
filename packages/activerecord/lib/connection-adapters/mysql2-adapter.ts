@@ -1,6 +1,5 @@
 import "../constants.mysql2-adapter.generated.js";
 import { ConnectionAdapters } from "../namespaces.js";
-import mysql from "mysql2/promise";
 import type { AbstractAdapter as DatabaseAdapter } from "./abstract-adapter.js";
 import type { MysqlAdapterOptions } from "./pool-config.js";
 import type { DatabaseConfigOptions } from "../database-configurations/database-config.js";
@@ -46,23 +45,18 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   static readonly ER_CONN_HOST_ERROR = 2003;
   static readonly ER_UNKNOWN_HOST_ERROR = 2005;
 
-  static async newClient(
-    config: Omit<mysql.PoolOptions, "flags"> & MysqlAdapterOptions,
-  ): Promise<Mysql2Client> {
+  static async newClient(config: MysqlAdapterOptions): Promise<Mysql2Client> {
     try {
       return await Mysql2.Client.new(config);
     } catch (err) {
       if (!(err instanceof Mysql2.Error)) throw err;
       switch ((err as { errno?: number }).errno) {
         case Mysql2Adapter.ER_BAD_DB_ERROR:
-          throw NoDatabaseError.dbError((config as { database?: string }).database ?? "unknown");
+          throw NoDatabaseError.dbError(config.database ?? "unknown");
         case Mysql2Adapter.ER_DBACCESS_DENIED_ERROR:
         case Mysql2Adapter.ER_ACCESS_DENIED_ERROR:
           throw DatabaseConnectionError.usernameError(
-            (config as { username?: string }).username ??
-              config.user ??
-              parseUriField(config, "username") ??
-              "unknown",
+            config.username ?? config.user ?? parseUriField(config, "username") ?? "unknown",
           );
         case Mysql2Adapter.ER_CONN_HOST_ERROR:
         case Mysql2Adapter.ER_UNKNOWN_HOST_ERROR:
@@ -86,9 +80,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
     m.registerType(/^set/i, Type.lookup("string", { adapter: "mysql2" }));
   }
 
-  constructor(
-    config: (Omit<mysql.PoolOptions, "flags"> & MysqlAdapterOptions) | DatabaseConfigOptions,
-  );
+  constructor(config: MysqlAdapterOptions | DatabaseConfigOptions);
   /** @deprecated */
   constructor(
     rawConnection: Mysql2Client,
@@ -277,9 +269,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
     if (this._rawConnection) return this._rawConnection;
     let conn: Mysql2Client;
     try {
-      conn = await Mysql2Adapter.newClient(
-        this._connectionParameters as Omit<mysql.PoolOptions, "flags"> & MysqlAdapterOptions,
-      );
+      conn = await Mysql2Adapter.newClient(this._connectionParameters as MysqlAdapterOptions);
     } catch (err) {
       const translated = err instanceof Error ? err : new ConnectionNotEstablished(String(err));
       if (translated instanceof ConnectionNotEstablished) {
@@ -304,10 +294,10 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
 
 /** @internal */
 function parseUriField(
-  config: Omit<mysql.PoolOptions, "flags"> & MysqlAdapterOptions,
+  config: MysqlAdapterOptions,
   field: "username" | "hostname",
 ): string | undefined {
-  const uri = (config as { uri?: string }).uri;
+  const uri = config.uri;
   if (!uri) return undefined;
   try {
     const val = new URL(uri)[field];
