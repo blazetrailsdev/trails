@@ -1,6 +1,5 @@
 import "../constants.mem-cache-store.generated.js";
-import { createPool, type Pool } from "generic-pool";
-import { TimeoutError } from "generic-pool/lib/errors.js";
+import { ConnectionPool } from "@blazetrails/connection-pool";
 import * as memjs from "memjs";
 import { Client } from "memjs";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -18,23 +17,23 @@ import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
-type MemCacheClient = (Client | Pool<Client>) & {
-  with<T>(block: (c: Client) => T | Promise<T>): Promise<T>;
-};
+type DalliClient = Client & { with<T>(block: (c: Client) => T | Promise<T>): Promise<T> };
+type MemCacheClient = DalliClient | ConnectionPool<Client>;
 /** @noRailsEquivalent PERMANENT */
-class DalliError extends Error {}
+class DalliError extends Error {
+  /** @noRailsEquivalent PERMANENT */
+  static [Symbol.hasInstance](error: unknown): boolean {
+    return (
+      error instanceof Error && (error.constructor === Error || error instanceof AggregateError)
+    );
+  }
+}
 
 /** @noRailsEquivalent PERMANENT */
-function _raiseDalliError(error: unknown): never {
-  if (
-    error instanceof Error &&
-    (error.constructor === Error ||
-      error instanceof AggregateError ||
-      error instanceof TimeoutError)
-  ) {
-    throw new DalliError(error.message, { cause: error });
-  }
-  throw error;
+function _dalliClient(client: Client): DalliClient {
+  return Object.assign(client, {
+    with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => await block(client),
+  });
 }
 
 export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
@@ -169,7 +168,6 @@ export class MemCacheStore extends Store implements CacheStore {
     prepend(this, LocalCache);
   }
 
-  /** @missingRailsCall new — PERMANENT */
   static buildMemCache(...addresses: unknown[]): MemCacheClient {
     addresses = addresses.flat();
     const options = extractOptionsBang(addresses) as StoreOptions;
@@ -178,31 +176,11 @@ export class MemCacheStore extends Store implements CacheStore {
     const poolOptions = this.retrievePoolOptions(options);
 
     if (poolOptions) {
-      const pool = createPool(
-        {
-          create: async () => Client.create(servers, { ...options, threadsafe: false }),
-          destroy: async (c) => c.close(),
-        },
-        {
-          max: poolOptions.size as number,
-          acquireTimeoutMillis: (poolOptions.timeout as number) * 1000,
-        },
+      return new ConnectionPool(poolOptions, () =>
+        Client.create(servers, { ...options, threadsafe: false }),
       );
-      return Object.assign(pool, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> =>
-          await pool.use(block).catch(_raiseDalliError),
-      });
     } else {
-      const client = Client.create(servers, options);
-      return Object.assign(client, {
-        with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => {
-          try {
-            return await block(client);
-          } catch (error) {
-            _raiseDalliError(error);
-          }
-        },
-      });
+      return _dalliClient(Client.create(servers, options));
     }
   }
 
@@ -435,7 +413,14 @@ export class MemCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (!(error instanceof DalliError)) throw error;
+      if (
+        !(
+          error instanceof DalliError ||
+          error instanceof ConnectionPool.Error ||
+          error instanceof ConnectionPool.TimeoutError
+        )
+      )
+        throw error;
       const logger = this.logger;
       if (logger) logger.error?.(`DalliError (${error.message}): ${error.message}`);
       currentErrorReporter.report(error, {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Fiber } from "../lib/fiber.js";
-import { Mutex } from "../lib/mutex.js";
+import { ConditionVariable, Mutex } from "../lib/mutex.js";
+import { Thread } from "../lib/thread.js";
 
 describe("Mutex", () => {
   it("queues distinct flows so only one holds the lock at a time", async () => {
@@ -149,5 +150,35 @@ describe("Mutex", () => {
 
     expect(() => mutex.synchronize(() => answer)).toThrow("boom");
     expect(mutex.synchronize(() => "ok")).toBe("ok");
+  });
+
+  it("a condition variable wait gives the mutex up and keeps the synchronize hold", async () => {
+    const mutex = new Mutex();
+    const resource = new ConditionVariable();
+    const order: string[] = [];
+    const waiter = new Thread(() =>
+      mutex.synchronize(async () => {
+        order.push("wait");
+        await resource.wait(mutex);
+        order.push("woken");
+      }),
+    );
+    while (waiter.status === "run") await Thread.pass();
+    await mutex.synchronize(() => {
+      order.push("signal");
+      resource.signal();
+    });
+    await waiter.join();
+    expect(order).toEqual(["wait", "signal", "woken"]);
+    expect(mutex.tryLock()).toBe(true);
+    mutex.unlock();
+  });
+
+  it("a condition variable wait answers after its timeout", async () => {
+    const mutex = new Mutex();
+    const resource = new ConditionVariable();
+    await mutex.synchronize(() => resource.wait(mutex, 0.01));
+    expect(mutex.tryLock()).toBe(true);
+    mutex.unlock();
   });
 });

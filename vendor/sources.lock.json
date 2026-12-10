@@ -24,6 +24,10 @@
       "ref": "v1.4.0",
       "sha": "d4e26463290a5e7824840517b1c664b9b8742da5"
     },
+    "connection_pool": {
+      "ref": "v3.0.3",
+      "sha": "fef7eab683a861f4d3d2a09644e6c6af1344f86f"
+    },
     "crass": {
       "ref": "v1.0.6",
       "sha": "87f642e80670dc1093eddf4d3a93cbd40a9551c6"

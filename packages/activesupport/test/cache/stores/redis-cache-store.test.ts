@@ -1,6 +1,6 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Pool } from "generic-pool";
+import { ConnectionPool } from "@blazetrails/connection-pool";
 import { Redis, ReplyError, type ChainableCommander } from "ioredis";
 import PipelineModule from "ioredis/built/Pipeline.js";
 
@@ -62,7 +62,8 @@ const sockets: Store[] = [];
 async function disconnect(cache: Store): Promise<void> {
   const redis = (cache as RedisCacheStore).redis;
   if (redis instanceof Redis) redis.disconnect();
-  else await redis.drain().then(() => redis.clear());
+  else if ("poolShutdown" in redis) await redis.poolShutdown((c: Redis) => c.disconnect());
+  else await redis.shutdown((c: Redis) => c.disconnect());
 }
 
 afterEach(async () => {
@@ -339,25 +340,45 @@ describe.skipIf(!REDIS_UP)("ConnectionPoolBehaviorTest", () => {
       pool: { size: 2, timeout: 1 },
     }) as RedisCacheStore;
     sockets.push(cache);
-    const pool = cache.redis as unknown as {
-      max: number;
-      _config: { acquireTimeoutMillis: number };
-    };
-    expect(pool).toBeInstanceOf(Pool);
-    expect(pool.max).toBe(2);
-    expect(pool._config.acquireTimeoutMillis / 1000).toBe(1);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(2);
+    expect(pool._timeout).toBe(1);
   });
 
   it("connection pooling by default", async () => {
     const cache = cacheLookupStore(":redis_cache_store", { url: REDIS_URL }) as RedisCacheStore;
     sockets.push(cache);
-    const pool = cache.redis as unknown as {
-      max: number;
-      _config: { acquireTimeoutMillis: number };
-    };
-    expect(pool).toBeInstanceOf(Pool);
-    expect(pool.max).toBe(5);
-    expect(pool._config.acquireTimeoutMillis / 1000).toBe(5);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(5);
+    expect(pool._timeout).toBe(5);
+  });
+
+  it("no connection pooling by default when already a pool", async () => {
+    const redis = new ConnectionPool({ size: 10, timeout: 2.5 }, () => new Redis(REDIS_URL));
+    const cache = cacheLookupStore(":redis_cache_store", { redis }) as RedisCacheStore;
+    sockets.push(cache);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool).toBe(redis);
+    expect(pool.size).toBe(10);
+    expect(pool._timeout).toBe(2.5);
+  });
+
+  it("no connection pooling by default when already wrapped in a pool", async () => {
+    const redis = new ConnectionPool.Wrapper(
+      { size: 10, timeout: 2.5 },
+      () => new Redis(REDIS_URL),
+    );
+    const cache = cacheLookupStore(":redis_cache_store", { redis }) as RedisCacheStore;
+    sockets.push(cache);
+    const wrappedRedis = cache.redis as unknown as typeof redis;
+    expect(wrappedRedis).toBe(redis);
+    const pool = wrappedRedis.wrappedPool() as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(10);
+    expect(pool._timeout).toBe(2.5);
   });
 });
 
