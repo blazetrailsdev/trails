@@ -29,13 +29,17 @@ export function npmDependencies(pkg: PackageJsonDeps): NpmDependency[] {
     deps: Record<string, string> | undefined,
     kind: (n: string) => NpmDependencyKind,
   ) => {
-    for (const [name, range] of Object.entries(deps ?? {})) {
-      if (isWorkspace(name, range) || out.has(name)) continue;
-      out.set(name, { name, range, kind: kind(name) });
+    for (const [key, spec] of Object.entries(deps ?? {})) {
+      if (isWorkspace(key, spec) || out.has(key)) continue;
+      const alias = /^npm:(.+)@([^@]*)$/.exec(spec);
+      const name = alias ? alias[1] : key;
+      const range = alias ? alias[2] : spec;
+      if (isWorkspace(name, range)) continue;
+      out.set(key, { name, range, kind: kind(key) });
     }
   };
-  add(pkg.dependencies, () => "dependency");
   add(pkg.optionalDependencies, () => "optional");
+  add(pkg.dependencies, () => "dependency");
   add(pkg.peerDependencies, (n) =>
     pkg.peerDependenciesMeta?.[n]?.optional === true ? "optional peer" : "peer",
   );
