@@ -569,6 +569,19 @@
         "orm_adapter@v0.5.0"
       ]
     },
+    "@blazetrails/pagy": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/i18n",
+        "@blazetrails/rake",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "pagy@43.8.9"
+      ]
+    },
     "@blazetrails/pg": {
       "license": "MIT AND (BSD-2-Clause OR Ruby)",
       "dependencies": [

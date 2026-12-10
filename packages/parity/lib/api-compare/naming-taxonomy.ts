@@ -339,6 +339,8 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   /** ruby-compat's `@nativeForm` for `Array#to_h` (ruby-compat/lib/array.ts). */
   to_h: ["fromEntries"],
   to_s: ["toString", "String"],
+  /** `Object#to_json` with ActiveSupport loaded is `ActiveSupport::JSON.encode(self, options)`: rails/v8.1.4.1/activesupport/lib/active_support/core_ext/object/json.rb:36-44. */
+  to_json: ["encode"],
   tr: ["replace", "replaceAll"],
   unicode_normalize: ["normalize"],
   upcase: ["toUpperCase"],
