@@ -181,6 +181,7 @@ export class Base {
         e instanceof ValueOverMaxSize
       ) {
         if (e instanceof MarshalError) this.logMarshalErr(args[0], e);
+        this._connectionManager.abortRequestBang();
         requestCompleted = true;
         throw e;
       }

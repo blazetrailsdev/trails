@@ -1,7 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "../../lib/client.js";
-import { NetworkError } from "../../lib/dalli.js";
+import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
 
 const INCREMENT = 0x05;
@@ -87,6 +87,26 @@ describe("Dalli::Protocol::Base", () => {
     expect(await dc.get("a")).toBeNull();
     expect(await dc.get("b")).toBeNull();
     expect(stats.connections).toBe(2);
+    await dc.close();
+  });
+
+  it("keeps the connection after a value fails to marshal", async () => {
+    const { address, stats } = await fakeMemcached((socket, opcode, header) => {
+      const reply = Buffer.alloc(24);
+      reply[0] = 0x81;
+      reply[1] = opcode;
+      reply.writeUInt16BE(0x0001, 6);
+      header.copy(reply, 12, 12, 16);
+      socket.write(reply);
+    });
+    const dc = new Client([address], { socketFailureDelay: 0 });
+
+    expect(await dc.get("a")).toBeNull();
+    await expect(dc.set("b", "x".repeat(2 * 1024 * 1024), 0, { raw: true })).rejects.toThrow(
+      ValueOverMaxSize,
+    );
+    expect(await dc.get("a")).toBeNull();
+    expect(stats.connections).toBe(1);
     await dc.close();
   });
 
