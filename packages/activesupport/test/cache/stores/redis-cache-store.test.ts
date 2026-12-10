@@ -1,22 +1,20 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "generic-pool";
-import { Redis, ReplyError, type ChainableCommander } from "ioredis";
-import PipelineModule from "ioredis/built/Pipeline.js";
+import { BaseConnectionError, Client, CommandError, Distributed, Redis } from "@blazetrails/redis";
 
 const redisNew = vi.hoisted(() => vi.fn());
-vi.mock("ioredis", async (importOriginal) => {
-  const ioredis = await importOriginal<typeof import("ioredis")>();
-  class Redis extends ioredis.Redis {
-    constructor(...args: unknown[]) {
+vi.mock("@blazetrails/redis/redis.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@blazetrails/redis/redis.js")>();
+  class Redis extends actual.Redis {
+    constructor(...args: ConstructorParameters<typeof actual.Redis>) {
       redisNew(...args);
-      super(...(args as []));
+      super(...args);
     }
   }
-  return { ...ioredis, Redis, default: Redis };
+  return { ...actual, Redis };
 });
 
-const Pipeline = PipelineModule as unknown as { prototype: ChainableCommander };
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
@@ -42,18 +40,23 @@ import { failureRaisingBehavior } from "../behaviors/failure-raising-behavior.js
 import { failureSafetyBehavior } from "../behaviors/failure-safety-behavior.js";
 
 const REDIS_URL = getEnv("REDIS_URL") ?? "redis://localhost:6379/0";
+const REDIS_URLS = getEnv("REDIS_URLS")?.split(",") ?? [
+  "redis://localhost:6379/0",
+  "redis://localhost:6379/1",
+];
 
 let REDIS_UP: boolean;
 {
-  const redis = new Redis(REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 0 });
+  const redis = new Redis({ url: REDIS_URL });
   try {
-    await redis.connect();
     await redis.ping();
+
     REDIS_UP = true;
-  } catch {
+  } catch (error) {
+    if (!(error instanceof BaseConnectionError)) throw error;
     REDIS_UP = false;
   } finally {
-    redis.disconnect();
+    redis.close();
   }
 }
 
@@ -61,7 +64,7 @@ const sockets: Store[] = [];
 
 async function disconnect(cache: Store): Promise<void> {
   const redis = (cache as RedisCacheStore).redis;
-  if (redis instanceof Redis) redis.disconnect();
+  if (redis instanceof Redis || redis instanceof Distributed) await redis.close();
   else await redis.drain().then(() => redis.clear());
 }
 
@@ -84,7 +87,7 @@ describe("InitializationTest", () => {
     return cache;
   };
 
-  const defaults = { connectTimeout: 1000, commandTimeout: 1000, lazyConnect: true };
+  const defaults = { connectTimeout: 1, readTimeout: 1, writeTimeout: 1 };
 
   it("omitted URL uses Redis client with default settings", () => {
     redisNew.mockClear();
@@ -101,26 +104,34 @@ describe("InitializationTest", () => {
   it("singular URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: REDIS_URL });
-    expect(redisNew).toHaveBeenCalledExactlyOnceWith(REDIS_URL, defaults);
+    expect(redisNew).toHaveBeenCalledExactlyOnceWith({ url: REDIS_URL, ...defaults });
   });
 
   it("one URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: [REDIS_URL] });
-    expect(redisNew).toHaveBeenCalledExactlyOnceWith(REDIS_URL, defaults);
+    expect(redisNew).toHaveBeenCalledExactlyOnceWith({ url: REDIS_URL, ...defaults });
   });
 
-  it.skip("multiple URLs uses Redis::Distributed client");
+  it("multiple URLs uses Redis::Distributed client", () => {
+    redisNew.mockClear();
+    const cache = build({ url: REDIS_URLS });
+    expect(cache.redis).toBeInstanceOf(Distributed);
+
+    expect(redisNew).toHaveBeenNthCalledWith(1, { url: REDIS_URLS[0], ...defaults });
+    expect(redisNew).toHaveBeenNthCalledWith(2, { url: REDIS_URLS.at(-1), ...defaults });
+    expect(redisNew).toHaveBeenCalledTimes(2);
+  });
 
   it("block argument uses yielded client", () => {
-    const redis = new Redis(REDIS_URL, { lazyConnect: true });
+    const redis = new Redis({ url: REDIS_URL });
     const block = vi.fn(() => redis);
     build({ redis: block });
     expect(block).toHaveBeenCalledOnce();
   });
 
   it("instance of Redis uses given instance", () => {
-    const redisInstance = new Redis(REDIS_URL, { lazyConnect: true });
+    const redisInstance = new Redis({ url: REDIS_URL });
     const cache = build({ redis: redisInstance });
     expect(cache.redis).toBe(redisInstance);
   });
@@ -134,7 +145,7 @@ describe("InitializationTest", () => {
   });
 
   it("instantiating the store doesn't connect to Redis", () => {
-    expect(() => build({ url: "redis://localhost:1", lazyConnect: true })).not.toThrow();
+    expect(() => build({ url: "redis://localhost:1" })).not.toThrow();
   });
 });
 
@@ -207,13 +218,13 @@ describe.skipIf(!REDIS_UP)("RedisCacheStoreCommonBehaviorTest", () => {
   encodedKeyCacheBehavior(host);
 
   it("fetch multi uses redis mget", async () => {
-    const mget = vi.spyOn(await redisBackend(t.cache()), "mgetBuffer");
+    const mget = vi.spyOn(await redisBackend(t.cache()), "mget");
     await t.cache().fetchMulti("a", "b", "c", (key: unknown) => String(key).repeat(2));
     expect(mget).toHaveBeenCalledOnce();
   });
 
   it("fetch multi with namespace", async () => {
-    const mget = vi.spyOn(await redisBackend(t.cache()), "mgetBuffer");
+    const mget = vi.spyOn(await redisBackend(t.cache()), "mget");
     await t
       .cache()
       .fetchMulti("a", "b", "c", { namespace: "custom-namespace" }, (key: unknown) =>
@@ -368,17 +379,19 @@ function emulatingUnavailability(
 ): (block: (cache: Store) => Promise<unknown>) => Promise<void> {
   return async (block) => {
     if (client === "maxClientsReached") {
-      const error = new ReplyError("ERR max number of clients reached");
-      vi.spyOn(Redis.prototype, "sendCommand").mockRejectedValue(error);
-      vi.spyOn(Pipeline.prototype, "exec").mockRejectedValue(error);
+      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+        new CommandError("ERR max number of clients reached"),
+      );
+    } else {
+      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+        new BaseConnectionError(),
+      );
     }
     try {
       const cache = new RedisCacheStore({
         namespace: namespace(),
-        url: client === "unavailable" ? "redis://localhost:1" : REDIS_URL,
+        url: REDIS_URL,
         pool: false,
-        maxRetriesPerRequest: 0,
-        retryStrategy: () => null,
         ...options,
       });
       sockets.push(cache);
@@ -416,7 +429,7 @@ describe.skipIf(!REDIS_UP)("FailureRaisingFromUnavailableClientTest", () => {
   failureRaisingBehavior({
     lookupStore: t.lookupStore,
     emulatingUnavailability: emulatingUnavailability(t.namespace, "unavailable", raiseException),
-    unavailableError: Error,
+    unavailableError: BaseConnectionError,
   });
 });
 
@@ -429,7 +442,7 @@ describe.skipIf(!REDIS_UP)("FailureRaisingFromMaxClientsReachedErrorTest", () =>
       "maxClientsReached",
       raiseException,
     ),
-    unavailableError: ReplyError,
+    unavailableError: CommandError,
   });
 });
 
@@ -480,7 +493,21 @@ describe.skipIf(!REDIS_UP)("ClearTest", () => {
     await redis.del(otherKey);
   });
 
-  it.skip("clear all cache key with Redis::Distributed");
+  it("clear all cache key with Redis::Distributed", async () => {
+    const cache = new RedisCacheStore({
+      url: REDIS_URLS,
+      timeout: 0.1,
+      namespace: t.namespace(),
+      expiresIn: 60,
+      pool: false,
+    });
+    sockets.push(cache);
+    await cache.write("foo", "bar");
+    await cache.write("fu", "baz");
+    await cache.clear();
+    expect(await cache.isExist("foo")).toBeFalsy();
+    expect(await cache.isExist("fu")).toBeFalsy();
+  });
 });
 
 describe.skipIf(!REDIS_UP)("RawTest", () => {

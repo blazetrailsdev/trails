@@ -33,6 +33,7 @@
   "rack",
   "rack-attack",
   "rack-cache",
+  "redis",
   "rack-cors",
   "rack-protection",
   "rack-proxy",

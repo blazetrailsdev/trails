@@ -348,6 +348,8 @@ const alias = {
   "@blazetrails/activerecord": path.resolve(__dirname, "packages/activerecord/lib/index.ts"),
   "@blazetrails/rack-cache/": path.resolve(__dirname, "packages/rack-cache/lib") + "/",
   "@blazetrails/rack-cache": path.resolve(__dirname, "packages/rack-cache/lib/index.ts"),
+  "@blazetrails/redis/": path.resolve(__dirname, "packages/redis/lib") + "/",
+  "@blazetrails/redis": path.resolve(__dirname, "packages/redis/lib/index.ts"),
   "@blazetrails/rack-attack/": path.resolve(__dirname, "packages/rack-attack/lib") + "/",
   "@blazetrails/rack-attack": path.resolve(__dirname, "packages/rack-attack/lib/index.ts"),
   "@blazetrails/rack-cors/": path.resolve(__dirname, "packages/rack-cors/lib") + "/",
@@ -967,6 +969,7 @@ export default defineConfig({
                   "packages/actioncable/test/subscription-adapter/redis.test.ts",
                   "packages/activesupport/test/cache/stores/redis-cache-store.test.ts",
                   "packages/activesupport/test/cache/stores/redis-cache-store.trails.test.ts",
+                  "packages/redis/test/**",
                 ]),
             ...(process.env.MEMCACHE_SERVERS
               ? []
