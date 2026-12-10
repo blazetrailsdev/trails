@@ -5,6 +5,7 @@ import Ajv from "ajv";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SOURCES } from "../../../vendor/sources.js";
 import { TS_ONLY_PACKAGES } from "../lib/api-compare/config.js";
+import parityConfig from "../../../parity.config.js";
 import {
   ROOT_DIR,
   apiExcludedReasonOf,
@@ -19,6 +20,9 @@ import {
 } from "../lib/package-summary.js";
 
 let root: string;
+const marks = parityConfig.marks as Record<string, readonly string[]>;
+const AR_REGISTER_DIR = "packages/activerecord/parity";
+const arMarks = marks[AR_REGISTER_DIR]!;
 
 async function write(rel: string, text: string): Promise<void> {
   const p = path.join(root, rel);
@@ -87,6 +91,7 @@ const TEST = [
 ].join("\n");
 
 beforeEach(async () => {
+  marks[AR_REGISTER_DIR] = [...arMarks, "extra-surface"];
   root = await fs.mkdtemp(path.join(os.tmpdir(), "package-summary-"));
   await write("CLAUDE.md", ROOT_CLAUDE);
   await write("packages/activerecord/package.json", JSON.stringify({ description: "ORM layer" }));
@@ -221,6 +226,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  marks[AR_REGISTER_DIR] = arMarks;
   await fs.rm(root, { recursive: true, force: true });
 });
 
