@@ -1,3 +1,5 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
@@ -89,9 +91,7 @@ export const Lists = {
 
   blmpop(this: CommandHost, timeout: number, ...keysAndOptions: unknown[]): Promise<unknown> {
     const { modifier = "LEFT", count = null } = (
-      typeof keysAndOptions.at(-1) === "object" && !Array.isArray(keysAndOptions.at(-1))
-        ? keysAndOptions.pop()
-        : {}
+      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
     ) as { modifier?: string; count?: number | null };
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
@@ -106,9 +106,7 @@ export const Lists = {
 
   lmpop(this: CommandHost, ...keysAndOptions: unknown[]): Promise<unknown> {
     const { modifier = "LEFT", count = null } = (
-      typeof keysAndOptions.at(-1) === "object" && !Array.isArray(keysAndOptions.at(-1))
-        ? keysAndOptions.pop()
-        : {}
+      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
     ) as { modifier?: string; count?: number | null };
     const keys = keysAndOptions;
     if (!(modifier === "LEFT" || modifier === "RIGHT")) {
@@ -155,12 +153,7 @@ export const Lists = {
   _bpop(this: CommandHost, cmd: string, args: unknown[], blk?: Block): Promise<unknown> {
     let timeout: unknown = null;
     const last = args.at(-1);
-    if (
-      last !== null &&
-      typeof last === "object" &&
-      !Array.isArray(last) &&
-      !(last instanceof Uint8Array)
-    ) {
+    if (rbObjIsKindOf(last, Hash)) {
       const options = args.pop() as { timeout?: unknown };
       timeout = options.timeout;
     }

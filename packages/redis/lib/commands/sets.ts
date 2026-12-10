@@ -1,5 +1,6 @@
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import { Boolify, type CommandHost, type Key } from "../commands.js";
+import type { CommandHost, Key } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";
 
 type SetsHost = CommandHost & {
@@ -18,7 +19,7 @@ export const Sets = {
 
   isSadd(this: CommandHost, key: Key, ...members: unknown[]): Promise<boolean> {
     members = members.flat(1);
-    return this.sendCommand(["sadd", key, ...members], Boolify);
+    return this.sendCommand(["sadd", key, ...members], TopLevel.Redis!.Commands.Boolify);
   },
 
   srem(this: CommandHost, key: Key, ...members: unknown[]): Promise<number> {
@@ -28,7 +29,7 @@ export const Sets = {
 
   isSrem(this: CommandHost, key: Key, ...members: unknown[]): Promise<boolean> {
     members = members.flat(1);
-    return this.sendCommand(["srem", key, ...members], Boolify);
+    return this.sendCommand(["srem", key, ...members], TopLevel.Redis!.Commands.Boolify);
   },
 
   spop(this: CommandHost, key: Key, count: unknown = null): Promise<unknown> {
@@ -48,17 +49,20 @@ export const Sets = {
   },
 
   smove(this: CommandHost, source: Key, destination: Key, member: unknown): Promise<boolean> {
-    return this.sendCommand(["smove", source, destination, member], Boolify);
+    return this.sendCommand(
+      ["smove", source, destination, member],
+      TopLevel.Redis!.Commands.Boolify,
+    );
   },
 
   sismember(this: CommandHost, key: Key, member: unknown): Promise<boolean> {
-    return this.sendCommand(["sismember", key, member], Boolify);
+    return this.sendCommand(["sismember", key, member], TopLevel.Redis!.Commands.Boolify);
   },
 
   smismember(this: CommandHost, key: Key, ...members: unknown[]): Promise<boolean[]> {
     members = members.flat(1);
     return this.sendCommand(["smismember", key, ...members], (reply) =>
-      (reply as unknown[]).map(Boolify),
+      (reply as unknown[]).map(TopLevel.Redis!.Commands.Boolify),
     );
   },
 

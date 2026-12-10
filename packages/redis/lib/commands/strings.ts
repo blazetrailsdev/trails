@@ -5,7 +5,8 @@ import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import type { Block } from "../client.js";
-import { Boolify, BoolifySet, Floatify, Hashify, type CommandHost, type Key } from "../commands.js";
+import type { CommandHost, Key } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 type StringsHost = CommandHost & {
   mset(...args: unknown[]): Promise<unknown>;
@@ -31,7 +32,10 @@ export const Strings = {
   },
 
   incrbyfloat(this: CommandHost, key: Key, increment: unknown): Promise<number> {
-    return this.sendCommand(["incrbyfloat", key, kernelFloat(increment)], Floatify);
+    return this.sendCommand(
+      ["incrbyfloat", key, kernelFloat(increment)],
+      TopLevel.Redis!.Commands.Floatify,
+    );
   },
 
   increx(
@@ -97,7 +101,7 @@ export const Strings = {
 
     if (floatMode) {
       return this.sendCommand(args, (reply) =>
-        Array.isArray(reply) ? reply.map(Floatify) : reply,
+        Array.isArray(reply) ? reply.map(TopLevel.Redis!.Commands.Floatify) : reply,
       );
     } else {
       return this.sendCommand(args);
@@ -163,7 +167,7 @@ export const Strings = {
     if (get) args.push("GET");
 
     if (!get && activeConditions.some((active) => active)) {
-      return this.sendCommand(args, BoolifySet);
+      return this.sendCommand(args, TopLevel.Redis!.Commands.BoolifySet);
     } else {
       return this.sendCommand(args);
     }
@@ -201,7 +205,7 @@ export const Strings = {
   },
 
   setnx(this: CommandHost, key: Key, value: unknown): Promise<boolean> {
-    return this.sendCommand(["setnx", key, toS(value)], Boolify);
+    return this.sendCommand(["setnx", key, toS(value)], TopLevel.Redis!.Commands.Boolify);
   },
 
   mset(this: CommandHost, ...args: unknown[]): Promise<string> {
@@ -213,7 +217,7 @@ export const Strings = {
   },
 
   msetnx(this: CommandHost, ...args: unknown[]): Promise<boolean> {
-    return this.sendCommand(["msetnx", ...args], Boolify);
+    return this.sendCommand(["msetnx", ...args], TopLevel.Redis!.Commands.Boolify);
   },
 
   mappedMsetnx(this: StringsHost, hash: Record<string, unknown>): Promise<boolean> {
@@ -321,7 +325,7 @@ export const Strings = {
     if (withmatchlen) args.push("WITHMATCHLEN");
 
     if (idx) {
-      return this.sendCommand(args, Hashify);
+      return this.sendCommand(args, TopLevel.Redis!.Commands.Hashify);
     } else {
       return this.sendCommand(args);
     }

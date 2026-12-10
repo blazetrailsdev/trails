@@ -500,7 +500,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (error instanceof RedisGem.BaseError || error instanceof TimeoutError) {
+      if (FAILSAFE_ERRORS.some((klass) => error instanceof klass)) {
         this._errorHandler?.({ method, exception: error, returning });
         return returning;
       }
@@ -508,5 +508,11 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 }
+
+const FAILSAFE_ERRORS: readonly (abstract new (...args: never[]) => Error)[] = Object.freeze([
+  RedisGem.BaseError,
+  TimeoutError,
+  RedisGem.RedisClientError,
+]);
 
 ActiveSupport.Cache.RedisCacheStore = RedisCacheStore;

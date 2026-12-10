@@ -5,7 +5,8 @@ import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import type { Block } from "../client.js";
-import { Boolify, Floatify, Hashify, Pairify, type CommandHost, type Key } from "../commands.js";
+import type { CommandHost, Key } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";
 
 type TtlOptions = {
@@ -42,7 +43,7 @@ export const Hashes = {
   },
 
   hsetnx(this: CommandHost, key: Key, field: unknown, value: unknown): Promise<boolean> {
-    return this.sendCommand(["hsetnx", key, field, value], Boolify);
+    return this.sendCommand(["hsetnx", key, field, value], TopLevel.Redis!.Commands.Boolify);
   },
 
   hmset(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<string> {
@@ -95,7 +96,7 @@ export const Hashes = {
     if (count != null) args.push(count);
     if (withValues) args.push("WITHVALUES");
 
-    const parser = withValues ? Pairify : undefined;
+    const parser = withValues ? TopLevel.Redis!.Commands.Pairify : undefined;
     return this.sendCommand(args, parser);
   },
 
@@ -110,7 +111,7 @@ export const Hashes = {
   },
 
   hexists(this: CommandHost, key: Key, field: unknown): Promise<boolean> {
-    return this.sendCommand(["hexists", key, field], Boolify);
+    return this.sendCommand(["hexists", key, field], TopLevel.Redis!.Commands.Boolify);
   },
 
   hincrby(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
@@ -118,7 +119,10 @@ export const Hashes = {
   },
 
   hincrbyfloat(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
-    return this.sendCommand(["hincrbyfloat", key, field, kernelFloat(increment)], Floatify);
+    return this.sendCommand(
+      ["hincrbyfloat", key, field, kernelFloat(increment)],
+      TopLevel.Redis!.Commands.Floatify,
+    );
   },
 
   hkeys(this: CommandHost, key: Key): Promise<string[]> {
@@ -130,7 +134,7 @@ export const Hashes = {
   },
 
   hgetall(this: CommandHost, key: Key): Promise<Record<string, string>> {
-    return this.sendCommand(["hgetall", key], Hashify);
+    return this.sendCommand(["hgetall", key], TopLevel.Redis!.Commands.Hashify);
   },
 
   hscan(

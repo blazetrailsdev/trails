@@ -1,5 +1,5 @@
 export { Redis, Deprecated, type RedisOptions } from "./redis.js";
-export { Client, Config, RedisClientError } from "./client.js";
+export { Client, Config, RedisClientConnectionError, RedisClientError } from "./client.js";
 export { Commands } from "./commands.js";
 export { Distributed, CannotDistribute } from "./distributed.js";
 export {

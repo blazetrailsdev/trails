@@ -1,7 +1,8 @@
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block } from "../client.js";
-import { Boolify, type CommandHost, type Key } from "../commands.js";
+import type { CommandHost, Key } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 /** @noRailsEquivalent PERMANENT */
 export type ScanOptions = {
@@ -18,7 +19,7 @@ type ExpireOptions = {
   lt?: boolean | null;
 };
 
-type SortOptions = {
+export type SortOptions = {
   by?: string | null;
   limit?: [number, number] | null;
   get?: string | string[] | null;
@@ -51,7 +52,7 @@ export const Keys = {
   },
 
   persist(this: CommandHost, key: Key): Promise<boolean> {
-    return this.sendCommand(["persist", key], Boolify);
+    return this.sendCommand(["persist", key], TopLevel.Redis!.Commands.Boolify);
   },
 
   expire(
@@ -66,7 +67,7 @@ export const Keys = {
     if (gt) args.push("GT");
     if (lt) args.push("LT");
 
-    return this.sendCommand(args, Boolify);
+    return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
   expireat(
@@ -81,7 +82,7 @@ export const Keys = {
     if (gt) args.push("GT");
     if (lt) args.push("LT");
 
-    return this.sendCommand(args, Boolify);
+    return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
   expiretime(this: CommandHost, key: Key): Promise<number> {
@@ -104,7 +105,7 @@ export const Keys = {
     if (gt) args.push("GT");
     if (lt) args.push("LT");
 
-    return this.sendCommand(args, Boolify);
+    return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
   pexpireat(
@@ -119,7 +120,7 @@ export const Keys = {
     if (gt) args.push("GT");
     if (lt) args.push("LT");
 
-    return this.sendCommand(args, Boolify);
+    return this.sendCommand(args, TopLevel.Redis!.Commands.Boolify);
   },
 
   pexpiretime(this: CommandHost, key: Key): Promise<number> {
@@ -215,7 +216,7 @@ export const Keys = {
   },
 
   move(this: CommandHost, key: Key, db: number): Promise<boolean> {
-    return this.sendCommand(["move", key, db], Boolify);
+    return this.sendCommand(["move", key, db], TopLevel.Redis!.Commands.Boolify);
   },
 
   copy(
@@ -228,7 +229,7 @@ export const Keys = {
     if (db != null) command.push("DB", db);
     if (replace) command.push("REPLACE");
 
-    return this.sendCommand(command, Boolify);
+    return this.sendCommand(command, TopLevel.Redis!.Commands.Boolify);
   },
 
   object(this: CommandHost, ...args: unknown[]): Promise<unknown> {
@@ -244,7 +245,7 @@ export const Keys = {
   },
 
   renamenx(this: CommandHost, oldName: Key, newName: Key): Promise<boolean> {
-    return this.sendCommand(["renamenx", oldName, newName], Boolify);
+    return this.sendCommand(["renamenx", oldName, newName], TopLevel.Redis!.Commands.Boolify);
   },
 
   sort(this: CommandHost, key: Key, options: SortOptions = {}): Promise<unknown> {
