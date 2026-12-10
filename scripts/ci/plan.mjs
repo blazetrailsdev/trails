@@ -28,7 +28,7 @@ const FULL = [1, 2, 3];
 export const LANES = {
   "sqlite-tests": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && c.ar,
+    run: (c) => !c.docs && c.ar && dbAdaptersOptIn(c),
     shards: (c) => (c.arScope ? [1] : FULL),
   },
   "sqlite-mem-tests": {
@@ -80,13 +80,14 @@ export const LANES = {
   },
 };
 
-/** A draft PR defers the adapter lanes unless an adapter path, a label or a release opts it in. */
+/** A draft PR defers the SQL lanes unless an adapter path, a label or a release opts it in. */
 function dbAdaptersOptIn(c) {
   return (
     !c.pr ||
     c.draft === false ||
     c.out.db_adapter_affected === "true" ||
     c.label("run-db-adapters") ||
+    c.label("run-full-ci") ||
     c.release
   );
 }

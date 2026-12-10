@@ -1355,16 +1355,61 @@ describe("CI runs every tooling test suite", () => {
         { event: "pull_request", draft: true, changes: { ...changes, release: "true" } },
         true,
       ],
+      [
+        "draft + run-full-ci",
+        { event: "pull_request", draft: true, labels: ["run-full-ci"], changes },
+        true,
+      ],
     ];
     for (const [label, input, runs] of cases) {
       const { lanes } = plan(input);
       expect([lanes["postgres-tests"].run, lanes["maria-tests"].run], label).toEqual([runs, runs]);
+    }
+    for (const [label, input, runs] of [
+      ["draft", { event: "pull_request", draft: true, changes }, false],
+      [
+        "draft + run-full-ci",
+        { event: "pull_request", draft: true, labels: ["run-full-ci"], changes },
+        true,
+      ],
+      [
+        "draft + release",
+        { event: "pull_request", draft: true, changes: { ...changes, release: "true" } },
+        true,
+      ],
+      ["ready", { event: "pull_request", draft: false, changes }, true],
+      ["push", { event: "push", changes }, true],
+    ] as [string, Parameters<typeof plan>[0], boolean][]) {
+      expect(plan(input).lanes["sqlite-tests"].run, label).toBe(runs);
     }
 
     const ci = wf.jobs.ci;
     expect(ci.needs).toContain("plan");
     expect(ci.steps[0].env.PLAN_LANES).toBe("${{ needs.plan.outputs.lanes }}");
     expect(ci.steps[0].run).toContain(".[$j].run == false");
+  });
+
+  it("keeps the sharded-suite draft deferral and the ci aggregate allow-list in agreement", async () => {
+    const text = await readFile(CI_YML, "utf8");
+    const wf = parseYaml(text);
+    const clause =
+      "github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci')";
+    const gated = Object.entries(wf.jobs as Record<string, { if?: unknown }>)
+      .filter(
+        ([, job]) => typeof job.if === "string" && job.if.replace(/\s+/g, " ").includes(clause),
+      )
+      .map(([name]) => name)
+      .sort();
+    const allowed = /^ {16}([a-z|-]+)\)\n {18}if \[ "\$SUITES_DRAFT_DEFERRED" = "true" \]/m
+      .exec(text)![1]
+      .split("|")
+      .sort();
+    expect(gated.length).toBeGreaterThan(0);
+    expect(allowed).toEqual(gated);
+    expect(wf.jobs.ci.name).toContain(
+      wf.jobs.ci.steps[0].env.SUITES_DRAFT_DEFERRED.replace(/^\$\{\{ | \}\}$/g, ""),
+    );
+    expect(wf.jobs.ci.name).toContain("'CI (draft)'");
   });
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
