@@ -35,7 +35,7 @@ function _dalliClient(client: Client): DalliClient {
   const dalli = new Proxy(client, {
     get(target, name) {
       const value: unknown = Reflect.get(target, name, target);
-      if (typeof value !== "function") return value;
+      if (typeof value !== "function" || name === "with" || name === "constructor") return value;
       return (...args: unknown[]): unknown => {
         try {
           const result: unknown = Reflect.apply(value, target, args);

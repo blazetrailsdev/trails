@@ -143,23 +143,20 @@ export class ConnectionPool<C = unknown> {
       block = kwargs;
       kwargs = {};
     }
+    const body = block!;
     /** @inventedArm fork — PERMANENT */
-    return await _fork(this, this._key, () => this._withBody(kwargs as Kwargs, block!));
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private async _withBody<T>(kwargs: Kwargs, block: Block<C, T>): Promise<T> {
-    return await Thread.handleInterrupt(ConnectionPool.DEFER_INTERRUPTS, async () => {
-      const conn = await this.checkout(kwargs);
-      try {
-        return await Thread.handleInterrupt(ConnectionPool.IMMEDIATE_INTERRUPTS, () => block(conn));
-      } finally {
-        await this.checkin();
-      }
-    });
+    return await _fork(this, this._key, () =>
+      Thread.handleInterrupt(ConnectionPool.DEFER_INTERRUPTS, async () => {
+        const conn = await this.checkout(kwargs as Kwargs);
+        try {
+          return await Thread.handleInterrupt(ConnectionPool.IMMEDIATE_INTERRUPTS, () =>
+            body(conn),
+          );
+        } finally {
+          await this.checkin();
+        }
+      }),
+    );
   }
 
   discardCurrentConnection(block?: (conn: C) => unknown): unknown {
