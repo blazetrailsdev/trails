@@ -910,7 +910,6 @@
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"database_configuration","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"initialize","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"load_defaults","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
-{"package":"trailties","rubyFile":"application/configuration.rb","rubyName":"secret_key_base=","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/default_middleware_stack.rb","rubyName":"build_stack","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/routes_reloader.rb","rubyName":"execute","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"application/routes_reloader.rb","rubyName":"execute_unless_loaded","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
