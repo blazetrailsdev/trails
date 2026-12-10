@@ -5,7 +5,6 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { block } from "@blazetrails/ruby-compat/hash";
-import { Listen } from "@blazetrails/listen";
 import { Registry, writeArtifacts } from "@blazetrails/zeitwerk";
 import { buildViews } from "./build-views.js";
 
@@ -129,6 +128,7 @@ export async function watchAutoload(
   const loaders = [...Registry.loaders];
   const dirs = loaders.flatMap((loader) => Object.keys(loader.roots));
   if (dirs.length === 0) return { close: async () => {} };
+  const { Listen } = await import("@blazetrails/listen");
   const listener = Listen.to(
     ...dirs,
     { ignoreBang: [] },

@@ -860,6 +860,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/activesupport",
+        "@blazetrails/listen",
         "@blazetrails/rack",
         "@blazetrails/ruby-compat",
         "@blazetrails/tsc-core",
