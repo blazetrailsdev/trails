@@ -208,7 +208,7 @@ describe("Duration as a Numeric idle_seconds", () => {
   it("TimedStack#reap accepts a Duration and compares it by seconds", async () => {
     const reaped: unknown[] = [];
     const stack = new TimedStack({ size: 1 }, () => ({}));
-    await stack.push(await stack.pop());
+    await stack.push((await stack.pop())!);
 
     await stack.reap({ idleSeconds: seconds(30) }, (conn) => reaped.push(conn));
     expect(reaped).toHaveLength(0);
