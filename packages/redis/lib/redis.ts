@@ -66,7 +66,7 @@ export class Redis {
   /** @internal */
   private _himportAutoPrepare: boolean;
   /** @internal */
-  private _himportFieldsets: Record<string, readonly unknown[]>;
+  _himportFieldsets: Record<string, readonly unknown[]>;
   /** @internal */
   _subscriptionClient: SubscribedClient | null;
   /** @internal */

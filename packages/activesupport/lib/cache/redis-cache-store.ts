@@ -103,20 +103,13 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 
-  /**
-   * @internal
-   * @inventedArm if — PERMANENT
-   * @inventedArm throw — PERMANENT
-   */
+  /** @internal */
   private static buildRedisDistributedClient({
     urls,
     ...redisOptions
   }: { urls: string[] } & RedisOptions): Distributed {
     const dist = new Distributed([], { ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
-    for (const u of urls) {
-      if (dist.addNode({ url: u }) instanceof Promise)
-        throw new TypeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
-    }
+    for (const u of urls) dist.addNode({ url: u });
     return dist;
   }
 

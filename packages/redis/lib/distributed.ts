@@ -84,19 +84,14 @@ export class Distributed {
     return this.ring.nodes;
   }
 
-  /** @inventedArm if — PERMANENT */
-  addNode(options: string | RedisOptions): void | Promise<void> {
+  addNode(options: string | RedisOptions): void {
     if (typeof options === "string") options = { url: options };
     options = { ...this._defaultOptions, ...options } as DistributedOptions;
     delete (options as DistributedOptions).tag;
     delete (options as DistributedOptions).ring;
     const node = new Redis(options);
-    const fieldsets = Object.entries(this._himportFieldsets);
-    if (fieldsets.length === 0) return this.ring.addNode(node);
-    return (async () => {
-      for (const [name, fields] of fieldsets) await node.himportPrepare(name, fields);
-      this.ring.addNode(node);
-    })();
+    Object.assign(node._himportFieldsets, this._himportFieldsets);
+    this.ring.addNode(node);
   }
 
   select(db: number): Promise<unknown[]> {
