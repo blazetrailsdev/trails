@@ -34,3 +34,12 @@ if (rbObjRespondTo(Process, "fork")) {
     return null;
   };
 }
+
+declare module "./connection-pool.js" {
+  namespace ConnectionPool {
+    /** @internal */
+    let afterFork: () => null | Promise<null>;
+    /** @internal */
+    let INSTANCES: InstanceType<typeof ObjectSpace.WeakMap<ConnectionPool, ConnectionPool>> | null;
+  }
+}

@@ -1,13 +1,12 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import type { ObjectSpace } from "@blazetrails/ruby-compat/object-space";
-import { rbObjId, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbObjId, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import type { TimedStack } from "./timed-stack.js";
-import { VERSION } from "./version.js";
 import type { Wrapper } from "./wrapper.js";
 
 type Kwargs = Record<string, unknown>;
@@ -25,14 +24,8 @@ export class ConnectionPool<C = unknown> {
 
   static readonly IMMEDIATE_INTERRUPTS = Object.freeze({ Exception: "immediate" });
 
-  static readonly VERSION = VERSION;
-
   static TimedStack: typeof TimedStack;
   static Wrapper: typeof Wrapper;
-
-  static INSTANCES: InstanceType<typeof ObjectSpace.WeakMap<ConnectionPool, ConnectionPool>> | null;
-
-  static afterFork: () => null | Promise<null>;
 
   static wrap<C>(kwargs: Kwargs | (() => C), block?: () => C): Wrapper<C> {
     return new ConnectionPool.Wrapper(kwargs, block);
@@ -197,3 +190,11 @@ export class ConnectionPool<C = unknown> {
 }
 
 ConnectionPool.prototype.then = ConnectionPool.prototype.with;
+
+constSet(TopLevel, "ConnectionPool", ConnectionPool);
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    ConnectionPool?: typeof ConnectionPool;
+  }
+}
