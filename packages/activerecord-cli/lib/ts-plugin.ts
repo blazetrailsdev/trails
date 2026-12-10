@@ -3,7 +3,11 @@ import { remapLine, type LineDelta, type TscPlugin } from "@blazetrails/tsc-core
 import { createArModelsPlugin } from "./tsc-wrapper/ar-models-plugin.js";
 import { parseSchemaTs } from "./tsc-wrapper/schema-ts-parser.js";
 import { tsParser, withTypeScript } from "./type-virtualization/ts-ast.js";
-import { readConstantTable, type ConstantTableRows } from "./type-virtualization/constant-table.js";
+import {
+  CONSTANT_TABLE,
+  readConstantTable,
+  type ConstantTableRows,
+} from "./type-virtualization/constant-table.js";
 import {
   collectImportedBaseDescendants,
   type ModuleCache,
@@ -28,8 +32,6 @@ const SCRIPT = /\.[cm]?tsx?$/u;
 function isSource(p: string): boolean {
   return SCRIPT.test(p) && !p.endsWith(".d.ts") && !p.includes("/node_modules/");
 }
-
-const CONSTANT_TABLE = /\/\.trails\/autoload\/[^/]+\/constants\.generated\.d\.ts$/u;
 
 function isInput(p: string): boolean {
   return isSource(p) || CONSTANT_TABLE.test(p);

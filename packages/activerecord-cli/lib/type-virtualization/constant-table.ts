@@ -7,6 +7,9 @@ import type { ClassInfo } from "./walker.js";
 /** @noRailsEquivalent PERMANENT */
 export type ConstantTableRows = Map<string, { fileName: string; exportName: string } | null>;
 
+/** @noRailsEquivalent PERMANENT */
+export const CONSTANT_TABLE = /\/\.trails\/autoload\/[^/]+\/constants\.generated\.d\.ts$/u;
+
 const TABLE_MODULE = "@blazetrails/ruby-compat/object";
 
 /** @noRailsEquivalent PERMANENT */
@@ -14,7 +17,7 @@ export function readConstantTable(
   sf: ts.SourceFile,
   rows: ConstantTableRows | undefined,
 ): ConstantTableRows | undefined {
-  if (!/\/\.trails\/autoload\/[^/]+\/constants\.generated\.d\.ts$/.test(sf.fileName)) return rows;
+  if (!CONSTANT_TABLE.test(sf.fileName)) return rows;
   const dir = File.dirname(sf.fileName);
   const out = rows ?? new Map();
   for (const stmt of sf.statements) {
