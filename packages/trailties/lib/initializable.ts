@@ -75,8 +75,19 @@ export class Collection extends Array<Initializer> {
   declare tsort: TSort<Initializer>["tsort"];
   declare tsortEach: TSort<Initializer>["tsortEach"];
 
-  plus(other: Initializer[]): Collection {
-    return new Collection(...this, ...other);
+  /** @noRailsEquivalent PERMANENT */
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  /** @internal */
+  private _order = new Map<string, Set<string>>();
+  /** @internal */
+  private _resolve = new Map<string, Set<Initializer>>();
+
+  constructor(...initializers: Initializer[]) {
+    super();
+    this.push(...initializers);
   }
 
   each(block: (initializer: Initializer) => void): void {
@@ -88,9 +99,32 @@ export class Collection extends Array<Initializer> {
   }
 
   tsortEachChild(initializer: Initializer, block: (initializer: Initializer) => unknown): void {
-    this.filter((i) => i.before === initializer.name || i.name === initializer.after).forEach((i) =>
-      block(i),
-    );
+    this._order.get(initializer.name)?.forEach((name) => {
+      this._resolve.get(name)?.forEach((i) => block(i));
+    });
+  }
+
+  plus(other: Initializer[]): Collection {
+    return new Collection(...this, ...other);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  override push(...initializers: Initializer[]): number {
+    for (const initializer of initializers) {
+      super.push(initializer);
+      const { before, after, name } = initializer;
+      if (before) {
+        if (!this._order.has(before)) this._order.set(before, new Set());
+        this._order.get(before)!.add(name);
+      }
+      if (after) {
+        if (!this._order.has(name)) this._order.set(name, new Set());
+        this._order.get(name)!.add(after);
+      }
+      if (!this._resolve.has(name)) this._resolve.set(name, new Set());
+      this._resolve.get(name)!.add(initializer);
+    }
+    return this.length;
   }
 }
 include(Collection, TSort);
