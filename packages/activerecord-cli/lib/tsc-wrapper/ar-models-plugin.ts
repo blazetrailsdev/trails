@@ -6,7 +6,13 @@ import {
 } from "../type-virtualization/virtualize.js";
 import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
 import type { WalkOptions } from "../type-virtualization/walker.js";
-import { resolveAutoImports } from "../type-virtualization/auto-import.js";
+import { computeRelativeImport, resolveAutoImports } from "../type-virtualization/auto-import.js";
+import {
+  constantTableTargets,
+  type ConstantTableRows,
+} from "../type-virtualization/constant-table.js";
+import * as ts from "../type-virtualization/ts-ast.js";
+import { walk } from "../type-virtualization/walker.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
 const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
@@ -24,6 +30,7 @@ export interface ArModelsPluginOptions {
   modelSuperKeys?: ReadonlyMap<string, string>;
   onModel?: (missing: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
+  constantTable?: ConstantTableRows;
 }
 
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
@@ -37,6 +44,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     modelSuperKeys,
     onModel,
     timeZoneAwareAttributes,
+    constantTable,
   } = opts;
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
@@ -59,12 +67,23 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       if (!shouldVirtualize(filePath, source)) return null;
       const isModelClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
+      let associationTargets: Map<string, string> | undefined;
+      if (constantTable !== undefined) {
+        using retained = ts.tsParser().createSourceFile(filePath, source);
+        associationTargets = constantTableTargets(
+          constantTable,
+          filePath,
+          walk(retained.sourceFile, { isModelClass }),
+          computeRelativeImport,
+        );
+      }
       const prependImports = resolveAutoImports(
         source,
         filePath,
         modelRegistry,
         { isModelClass },
         defaultModels,
+        associationTargets,
       );
       const result = virtualize(source, filePath, {
         isModelClass,
@@ -74,6 +93,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         modelSuperKeys,
         onModel,
         timeZoneAwareAttributes,
+        associationTargets,
       });
       return { ts: result.text, deltas: result.deltas };
     },

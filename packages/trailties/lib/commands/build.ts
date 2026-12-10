@@ -44,7 +44,7 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async perform(): Promise<void> {
-    const { buildAutoload, watchViews } = await import("@blazetrails/trails-tsc");
+    const { buildAutoload, watchAutoload, watchViews } = await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
     const check = this.options?.check !== false;
     if (this.options?.watch !== true) {
@@ -68,11 +68,15 @@ export class BuildCommand extends Base {
       },
       onError: report,
     });
+    await buildAutoload({ cwd });
+    const autoload = await watchAutoload(report);
     trap("INT", () => {
       handle.close();
-      exit();
+      new Thread(async () => {
+        await autoload.close();
+        exit();
+      });
     });
-    await buildAutoload({ cwd });
     if (check) await this.typecheck(cwd);
   }
 

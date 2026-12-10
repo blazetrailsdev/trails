@@ -132,6 +132,13 @@ function _specifier(from: string, abspath: string): string {
 }
 
 /** @noRailsEquivalent PERMANENT */
+async function _writeIfChanged(path: string, text: string): Promise<void> {
+  const fs = getFs();
+  if ((await File.isExistAsync(path)) && (await fs.readFile(path, "utf8")) === text) return;
+  await fs.writeFile!(path, text);
+}
+
+/** @noRailsEquivalent PERMANENT */
 export async function writeArtifacts(
   loader: Loader,
   outDir: string = ".trails/autoload",
@@ -155,12 +162,12 @@ export async function writeArtifacts(
   }
 
   await fs.mkdir!(dir, { recursive: true });
-  await fs.writeFile!(File.join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  await fs.writeFile!(
+  await _writeIfChanged(File.join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  await _writeIfChanged(
     File.join(dir, "imports.generated.js"),
     `export const imports = {\n${imports.join("\n")}\n};\n`,
   );
-  await fs.writeFile!(
+  await _writeIfChanged(
     File.join(dir, "constants.generated.d.ts"),
     `declare module "@blazetrails/ruby-compat/object" {\n  interface ConstantTable {\n${types.join("\n")}\n  }\n}\n\nexport {};\n`,
   );

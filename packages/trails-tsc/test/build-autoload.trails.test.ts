@@ -9,7 +9,7 @@ import {
 import { Loader, Registry } from "@blazetrails/zeitwerk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Template } from "@blazetrails/actionview";
-import { buildAutoload } from "../lib/build-autoload.js";
+import { buildAutoload, watchAutoload } from "../lib/build-autoload.js";
 import { buildViews } from "../lib/build-views.js";
 
 describe("buildAutoload", () => {
@@ -569,6 +569,47 @@ describe("buildAutoload", () => {
       Dir.chdir(pwd);
       FileUtils.rmRf(tmp);
       FileUtils.rmRf(elsewhere);
+    }
+  });
+
+  it("rewrites the constant table when a file under a root is added or removed", async () => {
+    const tmp = Dir.mktmpdir("build-autoload");
+    Dir.chdir(tmp);
+    try {
+      FileUtils.mkdirP("app/models/admin");
+      File.write("app/models/post.ts", "export class Post {}");
+      File.write("app/models/admin/user.ts", "export class User {}");
+      const main = new Loader();
+      main.tag = "main";
+      await main.pushDir(File.join(Dir.pwd(), "app/models"));
+      const [dir] = await buildAutoload();
+      const table = File.join(dir, "constants.generated.d.ts");
+      expect(File.read(table)).toContain(
+        '"Post": typeof import("../../../app/models/post.js").Post;',
+      );
+      expect(File.read(table)).toContain('"Admin": object;');
+
+      const past = new Date(2000, 0, 1);
+      await File.utimeAsync(past, past, table);
+      await buildAutoload();
+      expect(File.mtime(table).getTime()).toBe(past.getTime());
+
+      const watcher = await watchAutoload();
+      try {
+        File.write("app/models/comment.ts", "export class Comment {}");
+        await vi.waitFor(() => expect(File.read(table)).toContain('"Comment": typeof import('), {
+          timeout: 5000,
+        });
+        File.delete("app/models/post.ts");
+        await vi.waitFor(() => expect(File.read(table)).not.toContain('"Post"'), {
+          timeout: 5000,
+        });
+      } finally {
+        await watcher.close();
+      }
+    } finally {
+      Dir.chdir(pwd);
+      FileUtils.rmRf(tmp);
     }
   });
 });
