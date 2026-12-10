@@ -18,6 +18,7 @@ const UNPORTED_SOURCE: [string, string][] = [
 ];
 
 export default {
+  sources: [{ name: "chunky_png", version: "v1.4.0" }],
   units: [{ name: "chunky-png", tsRoot: "packages/chunky-png/lib", testRoot: "packages/chunky-png/test/" }],
   unportedFiles: [
     ...UNPORTED_SOURCE.map(([pattern, testFile]) => ({

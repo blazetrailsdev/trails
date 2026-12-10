@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "i18n", version: "v1.14.8" }],
+  marks: ["arm-throw", "extra-surface", "extra-surface-internal", "unexported"],
   units: [{ name: "i18n", tsRoot: "packages/i18n/lib", testRoot: "packages/i18n/test/", privates: true }],
   unportedFiles: [
     {

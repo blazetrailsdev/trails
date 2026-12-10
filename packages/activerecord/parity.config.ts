@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
+  marks: ["arm-throw", "block-param", "extra-surface-internal", "param-name", "promise-count"],
   units: [
     { name: "activerecord", tsRoot: "packages/activerecord/lib", testRoot: "packages/activerecord/test/cases/", testGlobs: ["packages/activerecord/test/**/*.test.ts", "packages/activerecord/test/**/behaviors/*-behavior.ts"], privates: true },
     { name: "activerecord-test-support", tsRoot: "packages/activerecord/test/support" },
@@ -47,4 +49,13 @@ export default {
       reason: "Rails' rake/minitest test-runner plumbing: prepends adapter globbing onto " + "Rails::TestUnit::Runner and invokes it with ARGV. vitest fills that role in " + "trails — no port intended.",
     },
   ],
+  conventions: {
+    arityOverrideGroups: [
+      {
+        reason: "`build_having_clause` is `alias :build_having_clause :build_where_clause` " + "(query_methods.rb:1654), so the Ruby extractor records the alias with zero " + "positional params while the TS port spells the real `(opts, rest)` signature " + "it forwards to build_where_clause.",
+        names: ["build_having_clause"],
+        rubyFiles: ["relation/query_methods.rb", "relation.rb"],
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

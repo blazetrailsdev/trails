@@ -1,6 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "solid_queue", version: "v1.7.2" }],
   units: [{ name: "solid-queue", tsRoot: "packages/solid-queue/lib", testRoot: "packages/solid-queue/test/" }],
   unportedFiles: [
     {

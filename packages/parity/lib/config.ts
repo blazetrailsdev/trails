@@ -191,6 +191,11 @@ export interface ParityConfig {
   conventions: ParityConventions;
   enrollment: ParityEnrollment;
   /**
+   * Register directory → the mark gates whose `<gate>-mark.json` it holds, as
+   * each package config's `marks` declares them ({@link packageMarks}).
+   */
+  marks: Readonly<Record<string, readonly string[]>>;
+  /**
    * Repo-relative directory the parity ESLint rules read their generated
    * manifests from, and the manifest builders write them to.
    */
@@ -204,10 +209,65 @@ export interface ParityConfig {
  * `validatePackageParityConfig` checks it when it is loaded.
  */
 export interface PackageParityConfig {
+  /** The vendored Ruby trees this package ports, each at its active version. */
+  sources?: readonly PackageSource[];
+  /** The gates whose `<gate>-mark.json` sits in this package's register directory. */
+  marks?: readonly string[];
   units: readonly ParityPackage[];
   unportedFiles?: readonly UnportedFile[];
   /** The convention rows about this package, merged after the root's. */
   conventions?: PackageConventions;
+}
+
+/** A vendored source a package config names: `vendor/<name>/<version>/`. */
+export interface PackageSource {
+  name: string;
+  version: string;
+}
+
+/**
+ * The root `marks` table: each package config's `marks`, keyed by the
+ * register directory of its units.
+ */
+export function packageMarks(
+  configs: readonly PackageParityConfig[],
+): Record<string, readonly string[]> {
+  const out: Record<string, readonly string[]> = {};
+  for (const c of configs)
+    for (const dir of new Set(c.units.map((u) => packageRegisterDir(u))))
+      out[dir] = [...(out[dir] ?? []), ...(c.marks ?? [])];
+  return out;
+}
+
+/**
+ * Throws unless the root `sources` agree with the package configs: each
+ * source a package config names is in `sources` at its active version, and
+ * each source holding a unit a package config declares is named by that config.
+ */
+export function checkPackageSources(
+  sources: readonly UpstreamSource[],
+  configs: readonly PackageParityConfig[],
+): void {
+  const problems: string[] = [];
+  for (const c of configs) {
+    const where = c.units[0]!.name;
+    for (const named of c.sources ?? []) {
+      const source = sources.find((s) => s.name === named.name);
+      if (source === undefined) problems.push(`${where}: source ${named.name} is not vendored`);
+      else if (activeVersion(source) !== named.version)
+        problems.push(
+          `${where}: source ${named.name} is at ${activeVersion(source)}, not ${named.version}`,
+        );
+    }
+    for (const unit of c.units)
+      for (const source of sources)
+        if (
+          source.packages.some((p) => p.name === unit.name) &&
+          !(c.sources ?? []).some((named) => named.name === source.name)
+        )
+          problems.push(`${where}: unit ${unit.name} is in source ${source.name}, not named`);
+  }
+  if (problems.length > 0) throw new Error(`package parity configs:\n  ${problems.join("\n  ")}`);
 }
 
 /**
@@ -308,8 +368,26 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
   const problems: string[] = [];
   if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
   for (const key of Object.keys(value))
-    if (key !== "units" && key !== "unportedFiles" && key !== "conventions")
+    if (!["units", "unportedFiles", "conventions", "sources", "marks"].includes(key))
       problems.push(`unknown key \`${key}\``);
+  if (
+    value.marks !== undefined &&
+    (!Array.isArray(value.marks) || value.marks.some((m) => typeof m !== "string"))
+  )
+    problems.push("`marks` must be an array of strings");
+  if (value.sources !== undefined) {
+    if (!Array.isArray(value.sources)) problems.push("`sources` must be an array");
+    else
+      value.sources.forEach((entry: unknown, i) => {
+        if (
+          !isPlainObject(entry) ||
+          typeof entry.name !== "string" ||
+          typeof entry.version !== "string" ||
+          Object.keys(entry).length !== 2
+        )
+          problems.push(`sources[${i}]: expected { name, version }`);
+      });
+  }
   if (!Array.isArray(value.units) || value.units.length === 0)
     problems.push("`units` must be a non-empty array");
   else
