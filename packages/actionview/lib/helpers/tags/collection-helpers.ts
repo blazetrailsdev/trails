@@ -203,16 +203,26 @@ export const CollectionHelpers = defineModule(
         defaultHtmlOptions: Record<string, unknown>,
       ) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const rendered = globalThis.Array.from(this._collection, (item) => {
+      const render = (item: unknown): unknown => {
         const value = this.valueForCollection(item, this._valueMethod);
         const text = this.valueForCollection(item, this._textMethod);
         const defaultHtmlOptions = this.defaultHtmlOptionsForCollection(item, value);
         const additionalHtmlOptions = this.optionHtmlAttributes(item);
 
         return block(item, value, text, { ...defaultHtmlOptions, ...additionalHtmlOptions });
-      });
-      if (rendered.some((part) => part instanceof Promise)) {
-        return Promise.all(rendered).then((parts) => htmlSafe(parts.join("")));
+      };
+      const items = globalThis.Array.from(this._collection);
+      const rendered: unknown[] = [];
+      for (let i = 0; i < items.length; i++) {
+        const part = render(items[i]);
+        if (part instanceof Promise) {
+          return part.then(async (first) => {
+            rendered.push(first);
+            for (const item of items.slice(i + 1)) rendered.push(await render(item));
+            return htmlSafe(rendered.join(""));
+          });
+        }
+        rendered.push(part);
       }
       return htmlSafe(rendered.join(""));
     },

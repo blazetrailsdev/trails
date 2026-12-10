@@ -203,7 +203,7 @@ export function buttonTag(
   contentOrOptions: unknown = null,
   options: Record<string, unknown> | (() => unknown) | null = null,
   block?: () => unknown,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (typeof contentOrOptions === "function") {
     [contentOrOptions, block] = [null, contentOrOptions as () => unknown];
   }
@@ -217,7 +217,7 @@ export function buttonTag(
   options = Object.assign({ name: "button", type: "submit" }, stringifyKeys(options));
 
   if (block !== undefined) {
-    return contentTag.call(this, "button", options, null, undefined, block);
+    return this.contentTag("button", options, null, undefined, block);
   } else {
     return contentTag.call(
       this,

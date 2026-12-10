@@ -166,7 +166,11 @@ export class RawOutputBuffer {
 }
 
 export class StreamingBuffer {
-  private _block: (value: string) => void;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _threadBlock!: (value: string) => void;
 
   constructor(block: (value: string) => void) {
     this._block = block;
@@ -198,18 +202,35 @@ export class StreamingBuffer {
     return this.safeAppend(value);
   }
 
-  async capture(fn: () => unknown): Promise<SafeBuffer> {
-    let buffer = "";
-    const oldBlock = this._block;
-    this._block = (value: string) => {
-      buffer += value;
-    };
-    try {
-      await fn();
-      return htmlSafe(buffer);
-    } finally {
-      this._block = oldBlock;
-    }
+  /** @internal */
+  private get _block(): (value: string) => void {
+    return IsolatedExecutionState.isKey(this)
+      ? IsolatedExecutionState.get<(value: string) => void>(this)!
+      : this._threadBlock;
+  }
+
+  /** @internal */
+  private set _block(value: (value: string) => void) {
+    if (IsolatedExecutionState.isKey(this)) IsolatedExecutionState.set(this, value);
+    else this._threadBlock = value;
+  }
+
+  /** @inventedArm fork — PERMANENT */
+  capture(fn: () => unknown): Promise<SafeBuffer> {
+    return IsolatedExecutionState.fork(this, async () => {
+      IsolatedExecutionState.set(this, this._block);
+      let buffer = "";
+      const oldBlock = this._block;
+      this._block = (value: string) => {
+        buffer += value;
+      };
+      try {
+        await fn();
+        return htmlSafe(buffer);
+      } finally {
+        this._block = oldBlock;
+      }
+    });
   }
 
   get htmlSafe(): true {

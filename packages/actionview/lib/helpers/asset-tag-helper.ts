@@ -65,6 +65,7 @@ interface PreloadHeaderHost {
 export type AssetTagHelperHost = AssetUrlHelperHost &
   TagHelperHost &
   PreloadHeaderHost & {
+    contentTag: typeof contentTag;
     contentSecurityPolicyNonce?(): string | null;
     polymorphicUrl?(record: unknown): string;
     urlFor(options: unknown): string;
@@ -325,7 +326,7 @@ export async function pictureTag(
   const imageOptions = (image != null && image !== false ? image : {}) as Record<string, unknown>;
   const skipPipeline = deleteKey(options, "skipPipeline") as boolean | undefined;
 
-  return await contentTag.call(this, "picture", options, null, undefined, async () => {
+  return await this.contentTag("picture", options, null, undefined, async () => {
     if (isPresent(block)) {
       return htmlSafe((await capture.call(this, block!))!.toString());
     } else if (sources.length <= 1) {
@@ -385,7 +386,7 @@ export function multipleSourcesTagBuilder(
   if (block) block(options);
 
   if (sources.length > 1) {
-    return contentTag.call(this, type, options, null, undefined, () =>
+    return this.contentTag(type, options, null, undefined, () =>
       safeJoin(
         sources.map((source) =>
           tag.call(this, "source", {

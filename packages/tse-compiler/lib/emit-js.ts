@@ -254,6 +254,16 @@ export interface EmitStep {
   suffix?: string;
 }
 
+const BLOCK_CALL_RE =
+  /^(\s*)(?!(?:if|for|while|switch|catch|function|const|let|var|return|await|else|do|try|yield|new|typeof|void)\b)[\w$.]+\s*\(/;
+
+function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
+  if (node.kind !== "code" || !awaits || !FUNCTION_BLOCK_RE.test(node.value.trimEnd())) return node;
+  const m = BLOCK_CALL_RE.exec(node.value);
+  if (m === null) return node;
+  return { ...node, value: `${m[1]}await ${node.value.slice(m[1].length)}` };
+}
+
 export function* emitSteps(
   nodes: TseNode[],
   bufvar: string,
@@ -300,11 +310,11 @@ export function* emitSteps(
       } else {
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
         trackFunctions(node);
-        yield { node, bufRef: bufvar, awaits };
+        yield { node: awaitedBlockCall(node, awaits), bufRef: bufvar, awaits };
       }
     } else {
       trackFunctions(node);
-      yield { node, bufRef, awaits };
+      yield { node: awaitedBlockCall(node, awaits), bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {

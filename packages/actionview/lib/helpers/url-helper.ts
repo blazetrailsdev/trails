@@ -114,7 +114,7 @@ export function linkTo(
   options: unknown = null,
   htmlOptions: HtmlOptions | null = null,
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (block) [htmlOptions, options, name] = [options as HtmlOptions | null, name, block];
   if (!rtest(options)) options = {};
 
@@ -255,7 +255,7 @@ export function mailTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
@@ -320,7 +320,7 @@ export function smsTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
@@ -342,7 +342,7 @@ export function phoneTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 

@@ -65,7 +65,7 @@ import {
   type AssetTagHelperHost,
 } from "../../lib/helpers/asset-tag-helper.js";
 import type { CaptureHelperHost } from "../../lib/helpers/capture-helper.js";
-import { tag } from "../../lib/helpers/tag-helper.js";
+import { contentTag, tag } from "../../lib/helpers/tag-helper.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
 
 Template.mimeTypesImplementation = Mime;
@@ -87,6 +87,7 @@ const request = {
 };
 const response = { headers: new Map<string, string>(), isSending: false };
 const host = {
+  contentTag,
   computeAssetPath,
   publicComputeAssetPath,
   request,

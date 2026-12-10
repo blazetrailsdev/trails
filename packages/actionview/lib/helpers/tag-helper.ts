@@ -166,10 +166,18 @@ export function contentTag(
 export function contentTag(
   this: TagHelperHost,
   name: string,
+  contentOrOptionsWithBlock: unknown,
+  options: Record<string, unknown> | Hash<string, unknown> | null | undefined,
+  escape: boolean | undefined,
+  block: (() => unknown) | undefined,
+): SafeBuffer | Promise<SafeBuffer>;
+export function contentTag(
+  this: TagHelperHost,
+  name: string,
   contentOrOptionsWithBlock?: unknown,
   options?: Record<string, unknown> | Hash<string, unknown> | null,
   escape?: boolean,
-  block?: () => unknown,
+  block?: undefined,
 ): SafeBuffer;
 /** @inventedArm then — CONVERGEABLE helper-async-block-promise-arms */
 export function contentTag(

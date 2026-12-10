@@ -29,7 +29,16 @@ import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-asser
 
 const view = new (Base.withEmptyTemplateCache())(null, {}, null);
 const tag = _tag.bind(view);
-const contentTag = _contentTag.bind(view);
+const contentTag: {
+  (
+    name: string,
+    content: unknown,
+    options: unknown,
+    escape: unknown,
+    block: () => unknown,
+  ): Promise<SafeBuffer>;
+  (name: string, content?: unknown, options?: unknown, escape?: boolean): SafeBuffer;
+} = (...args: unknown[]) => (_contentTag as (...a: unknown[]) => never).apply(view, args);
 
 const renderTse = async (string: string): Promise<string> => {
   const template = new Template(

@@ -252,6 +252,18 @@ describe("RawOutputBuffer", () => {
 });
 
 describe("StreamingBuffer", () => {
+  it("restores the page sink after concurrent captures", async () => {
+    const chunks: string[] = [];
+    const buf = new StreamingBuffer((v) => chunks.push(v));
+    const [one, two] = await Promise.all([
+      buf.capture(() => buf.safeAppend("1")),
+      buf.capture(() => buf.safeAppend("2")),
+    ]);
+    buf.safeAppend("after");
+    expect([one.toString(), two.toString()]).toEqual(["1", "2"]);
+    expect(chunks).toEqual(["after"]);
+  });
+
   it("streams concat through the block, escaping unsafe values", () => {
     const chunks: string[] = [];
     const buf = new StreamingBuffer((v) => chunks.push(v));
