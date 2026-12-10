@@ -146,8 +146,6 @@ function ghJson<T>(args: string): T {
 
 await Base.establishConnection({ adapter: "sqlite3", database: DB_PATH });
 
-// Its models resolve their attribute types through the connection as they are
-// defined, so the module is loaded only once the connection exists.
 const {
   ApiComparePrivatesStat,
   ApiCompareStat,
