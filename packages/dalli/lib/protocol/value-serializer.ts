@@ -1,4 +1,5 @@
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, MarshalError, UnmarshalError } from "../dalli.js";
 import { Flags } from "../flags.js";
 
@@ -69,6 +70,7 @@ export class ValueSerializer {
       const dumped = this.serializer().dump(value);
       return typeof dumped === "string" ? encoder.encode(dumped) : (dumped as Bytes);
     } catch (e) {
+      if (e instanceof Timeout.Error) throw e;
       if (!(e instanceof Error)) throw e;
       const exc = new MarshalError(e.message);
       exc.stack = e.stack;
