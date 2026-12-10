@@ -1,3 +1,4 @@
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
@@ -346,3 +347,12 @@ export class Redis {
 }
 
 include(Redis, Commands);
+import "./constants.generated.js";
+
+TopLevel.Redis = Redis;
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Redis?: typeof Redis;
+  }
+}
