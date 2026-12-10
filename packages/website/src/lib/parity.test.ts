@@ -68,6 +68,21 @@ describe("loadParity", () => {
     expect(page).not.toContain("SQL AST");
   });
 
+  it("titles a TypeDoc page that has no title after its breadcrumb", async () => {
+    const data = await loadParity(root);
+    const typedoc = "[Documentation](../../README.md) / @blazetrails/arel\n\n## Classes\n";
+    const page = packagePage(data, "arel", typedoc);
+    expect(
+      page.startsWith(
+        "[Documentation](../../README.md) / @blazetrails/arel\n\n# @blazetrails/arel\n\n| Measure | Value |",
+      ),
+    ).toBe(true);
+    const order = ["## npm dependencies", "SQL AST", "## Classes", "## Port status"].map((t) =>
+      page.indexOf(t),
+    );
+    expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+  });
+
   it("lists every package's figures in the index's port status table", async () => {
     const table = portStatusTable(await loadParity(root));
     expect(table).toContain("| [arel](@blazetrails/arel/README.md) | — | — | — |");

@@ -179,7 +179,7 @@ case.
 ## Behavioral deviations from Rails
 
 Every ratified deviation is on the
-[activerecord package page](https://blazetrails.dev/docs/packages/activerecord), generated from
+[Port status section of its API page](https://blazetrails.dev/docs/api/@blazetrails/activerecord/README#port-status), generated from
 [CLAUDE.md](CLAUDE.md) and the root `CLAUDE.md` sections this package cites.
 These are the ones people coming from Rails hit first.
 
