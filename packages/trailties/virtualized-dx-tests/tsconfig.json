@@ -28,6 +28,7 @@
       "@blazetrails/msgpack": ["../../msgpack/lib/index.ts"],
       "@blazetrails/connection-pool": ["../../connection-pool/lib/index.ts"],
       "@blazetrails/redis": ["../../redis/lib/index.ts"],
+      "@blazetrails/dalli": ["../../dalli/lib/index.ts"],
       "@blazetrails/date": ["../../date/lib/index.ts"],
       "@blazetrails/tzinfo": ["../../tzinfo/lib/index.ts"],
       "@blazetrails/activesupport/message-verifier": [
