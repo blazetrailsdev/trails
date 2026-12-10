@@ -170,12 +170,6 @@ function pickExpiration(
   return currentTimeInstant().add({ milliseconds: ms });
 }
 
-/** @internal */
-export function _resetSignedGlobalIDClassConfig(): void {
-  _classVerifier = undefined;
-  _classExpiresIn = undefined;
-}
-
 TopLevel.SignedGlobalID = SignedGlobalID;
 
 declare module "@blazetrails/ruby-compat/object" {

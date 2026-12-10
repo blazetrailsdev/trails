@@ -16,7 +16,7 @@ import {
 } from "@blazetrails/activesupport";
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { GlobalID } from "@blazetrails/globalid";
-import { SignedGlobalID, _resetSignedGlobalIDClassConfig } from "@blazetrails/globalid";
+import { SignedGlobalID } from "@blazetrails/globalid";
 import { Trailtie } from "../../lib/trailties/global-id.js";
 import type { Configuration } from "../../lib/trailtie/configuration.js";
 
@@ -42,7 +42,8 @@ describe("GlobalID::Railtie class body", () => {
 describe("GlobalID::Railtie verifier derivation", () => {
   afterEach(() => {
     GlobalID["_app"] = undefined;
-    _resetSignedGlobalIDClassConfig();
+    SignedGlobalID.verifier = undefined;
+    SignedGlobalID.expiresIn = undefined;
     resetLoadHooks();
   });
 
@@ -87,7 +88,8 @@ describe("GlobalID::Railtie verifier derivation", () => {
 describe("GlobalID::Railtie against a real Application", () => {
   afterEach(() => {
     GlobalID["_app"] = undefined;
-    _resetSignedGlobalIDClassConfig();
+    SignedGlobalID.verifier = undefined;
+    SignedGlobalID.expiresIn = undefined;
     resetLoadHooks();
   });
 
