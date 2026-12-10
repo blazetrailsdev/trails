@@ -12,6 +12,7 @@ export interface DatabaseConfigOptions {
   encoding?: string;
   pool?: number | string;
   minThreads?: number | string;
+  minConnections?: number | string;
   maxThreads?: number | string;
   checkoutTimeout?: number | string;
   idleTimeout?: number | string | null;
@@ -81,6 +82,11 @@ export class DatabaseConfig {
   }
 
   get pool(): number {
+    // @nie disposition=TODO
+    throw new NotImplementedError();
+  }
+
+  get minConnections(): number {
     // @nie disposition=TODO
     throw new NotImplementedError();
   }
