@@ -25,6 +25,16 @@ describe("classifyCompareStep", () => {
     ).toBe("api_calls");
   });
 
+  it("classifies no --package run as a full-run step", () => {
+    for (const command of [
+      "pnpm exec tsx packages/parity/lib/api-compare/compare.ts --calls --package devise",
+      "pnpm exec tsx packages/parity/lib/api-compare/compare.ts --package=devise",
+      "pnpm exec tsx packages/parity/lib/test-compare/compare.ts --package devise --gates",
+    ]) {
+      expect(classifyCompareStep(command)).toBeNull();
+    }
+  });
+
   it("maps the current and historic test-compare entry points", () => {
     for (const cmd of [
       "pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates",
