@@ -1,5 +1,5 @@
 import { createServer, type Server, type Socket } from "node:net";
-import { ConnectionError, OutOfMemoryError, Redis } from "@blazetrails/redis";
+import { ConnectionError, OutOfMemoryError, Redis, TimeoutError } from "@blazetrails/redis";
 import { afterEach, describe, expect, it } from "vitest";
 
 type Handler = (command: string[], socket: Socket) => string | null;
@@ -116,5 +116,16 @@ describe("Client against a scripted server", () => {
     const r = client(port);
     expect(await r.get("a")).toBe("1");
     expect(connections).toBe(2);
+  });
+
+  it("does not resend a blocking command after a read timeout", async () => {
+    let blpops = 0;
+    const port = await serve((command) => {
+      if (command[0].toLowerCase() === "blpop") blpops++;
+      return null;
+    });
+    const r = client(port);
+    await expect(r.blpop("a", { timeout: 0.1 })).rejects.toBeInstanceOf(TimeoutError);
+    expect(blpops).toBe(1);
   });
 });
