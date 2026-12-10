@@ -1212,6 +1212,7 @@ jobs:
           packages/nokogiri
           packages/raabro
           packages/connection-pool
+          packages/redis
           packages/rake
           packages/ruby-compat
           packages/stimulus
