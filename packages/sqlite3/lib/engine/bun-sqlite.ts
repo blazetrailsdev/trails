@@ -101,10 +101,7 @@ function open(file: string, mode: number): BunDatabase {
     : new Database(file, { readwrite: true, create: (mode & Open.CREATE) !== 0 });
 }
 
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE sqlite3-engine-module-surface-ruling
- */
+/** @internal */
 function castRealPlaceholders(sql: string, reals: ReadonlySet<number>): string {
   let cast = sql;
   for (const [offset, token, index] of bindParameterTokens(sql).reverse()) {

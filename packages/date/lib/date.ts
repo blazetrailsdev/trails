@@ -255,10 +255,7 @@ export class ERANGE extends Error {
   }
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 function dateStrftime(
   subject: StrftimeSubject,
   format: string,
@@ -6473,7 +6470,7 @@ export class DateTime extends DateWithoutParseStatics {
 
   newOffset(offset: number | bigint | Rational | string = 0): this {
     const rof = val2off(offset);
-    return new DateTime(
+    return new (this.constructor as typeof DateTime)(
       SEAT,
       this.nth,
       this.#getCJd(),

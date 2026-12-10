@@ -128,7 +128,6 @@ const MY_CNF_KEYS: Record<string, string> = {
 
 const MY_CNF_SSL_KEYS = ["ca", "cert", "key", "cipher"];
 
-/** @noRailsEquivalent PERMANENT */
 async function myLoadDefaults(file: string, groups: string[]): Promise<Options> {
   const defaults: Options = {};
   let group: string | null = null;
@@ -285,7 +284,6 @@ const SERVER_QUERY_WAS_SLOW = 2048;
 const SERVER_STATUS_NO_BACKSLASH_ESCAPES = 512;
 const SERVER_SESSION_STATE_CHANGED = 1 << 14;
 
-/** @noRailsEquivalent PERMANENT */
 function readOkEx(packet: EofPacket, encoding: string): Array<[number, string]> | null {
   const start = packet.offset;
   try {

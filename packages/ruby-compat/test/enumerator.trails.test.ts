@@ -268,3 +268,10 @@ describe("Enumerator::Chain", () => {
     expect(toEnum([1]).plus([2]).toA()).toEqual([1, 2]);
   });
 });
+
+describe("Enumerator#map", () => {
+  it("collects each yielded value through the block", () => {
+    const enumerator = toEnum([1, 2, 3], "each");
+    expect(enumerator.map((x) => (x as number) * 2)).toEqual([2, 4, 6]);
+  });
+});
