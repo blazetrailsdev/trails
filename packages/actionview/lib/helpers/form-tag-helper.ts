@@ -479,7 +479,6 @@ export function submitTag(
   options: Record<string, unknown> | Hash<string, unknown> = {},
 ): SafeBuffer {
   options = deepStringifyKeys(options) as Record<string, unknown> | Hash<string, unknown>;
-
   const tagOptions = update<unknown>({ type: "submit", name: "commit", value: value }, options);
   setDefaultDisableWith(value, tagOptions);
   return tag.call(this, "input", tagOptions) as SafeBuffer;

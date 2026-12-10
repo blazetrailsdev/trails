@@ -254,24 +254,44 @@ export interface EmitStep {
   suffix?: string;
 }
 
+const STATEMENT_CALL_RE =
+  /^(\s*)(await\s+)?(?!(?:if|for|while|switch|catch|function|return|else|do|try|yield|new|typeof|void|delete|throw)\b)((?:[\w$]+\.)*([\w$]+))\s*\(/;
 const ASYNC_BLOCK_HELPER_RE =
-  /^(\s*)(await\s+)?(?:context\.|this\.)?(?:contentFor|provide|cache|cacheIf|cacheUnless|capture)\s*\(/;
+  /^(?:(?:context|this)\.)?(?:contentFor|provide|cache|cacheIf|cacheUnless|capture)$/;
 
-function opensOwnBlock(value: string, openParen: number): boolean {
+function closingParen(value: string, mask: boolean[], openParen: number): number {
   let depth = 0;
   for (let i = openParen; i < value.length; i++) {
+    if (!mask[i]) continue;
     if (value[i] === "(") depth++;
-    else if (value[i] === ")" && --depth === 0) return false;
+    else if (value[i] === ")" && --depth === 0) return i;
   }
-  return depth > 0;
+  return -1;
+}
+
+function asyncBlock(value: string): string {
+  if (ARROW_BLOCK_RE.test(value.trimEnd())) return asyncArrow(value);
+  return value.replace(
+    /(?<![\w$])function(?![\w$])(?![\s\S]*(?<![\w$])function(?![\w$]))/,
+    "async function",
+  );
 }
 
 function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
-  if (node.kind !== "code" || !awaits || !ARROW_BLOCK_RE.test(node.value.trimEnd())) return node;
-  const m = ASYNC_BLOCK_HELPER_RE.exec(node.value);
-  if (m === null || !opensOwnBlock(node.value, m[0].length - 1)) return node;
-  const value = m[2] === undefined ? `${m[1]}await ${node.value.slice(m[1].length)}` : node.value;
-  return { ...node, value: asyncArrow(value) };
+  if (node.kind !== "code" || !awaits) return node;
+  const m = STATEMENT_CALL_RE.exec(node.value);
+  if (m === null) return node;
+  const mask = codeMask(node.value);
+  const close = closingParen(node.value, mask, m[0].length - 1);
+  const awaited = m[2] === undefined ? `${m[1]}await ${node.value.slice(m[1].length)}` : node.value;
+  if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) {
+    if (close !== -1 || !ASYNC_BLOCK_HELPER_RE.test(m[3])) return node;
+    return { ...node, value: asyncBlock(awaited) };
+  }
+  if (m[2] !== undefined || close === -1 || !/^\s*;?\s*$/.test(node.value.slice(close + 1))) {
+    return node;
+  }
+  return { ...node, value: awaited };
 }
 
 export function* emitSteps(
