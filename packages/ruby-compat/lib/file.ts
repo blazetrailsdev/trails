@@ -980,7 +980,8 @@ export class File extends IO {
    * @noRailsEquivalent PERMANENT — Ruby core `File.realpath`
    * (`vendor/ruby/v3.3.11/file.c:4559`).
    */
-  static realpath(pathname: string): string {
+  static realpath(pathname: string, dirString: string | null = null): string {
+    if (dirString != null) pathname = File.expandPath(pathname, dirString);
     const fs = getFs();
     if (fs.realpathSync) return fs.realpathSync(pathname);
     return File.expandPath(pathname);

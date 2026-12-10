@@ -1,4 +1,4 @@
-import { tryCall, type SafeBuffer } from "@blazetrails/activesupport";
+import { Tryable, type SafeBuffer } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 
@@ -35,6 +35,6 @@ export class Renderable {
   }
 
   get format(): unknown {
-    return tryCall(this.renderable as object, "format");
+    return Tryable.try(this.renderable as object, "format");
   }
 }

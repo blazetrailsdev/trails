@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { tryCall } from "../../lib/try.js";
+import { Tryable } from "../../lib/core-ext/object/try.js";
 import "../../lib/core-ext/enumerable.js";
 
 describe("Enumerable#maximum through send and try", () => {
@@ -18,10 +18,10 @@ describe("Enumerable#maximum through send and try", () => {
 
   it("is not defined on a receiver that does not include Enumerable", () => {
     expect(rbObjRespondTo(payments[0], "maximum")).toBe(false);
-    expect(tryCall(payments[0], "maximum", "price")).toBeUndefined();
+    expect(Tryable.try(payments[0], "maximum", "price")).toBeNull();
   });
 
   it("try reaches it on an Array of records", () => {
-    expect(tryCall(payments, "maximum", "price")).toBe(15);
+    expect(Tryable.try(payments, "maximum", "price")).toBe(15);
   });
 });

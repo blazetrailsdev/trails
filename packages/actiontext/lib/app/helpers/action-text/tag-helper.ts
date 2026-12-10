@@ -3,7 +3,7 @@ import {
   humanize,
   mattrAccessor,
   stringifyKeys,
-  tryCall,
+  Tryable,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
 import {
@@ -70,7 +70,7 @@ export class TagHelper {
     }
 
     const editorTag = this.contentTag("trix-editor", "", options);
-    const trixHtml = await tryCall(value as object, "toTrixHtml");
+    const trixHtml = await Tryable.try(value as object, "toTrixHtml");
     const inputTag = this.hiddenFieldTag(
       name,
       trixHtml != null && trixHtml !== false ? trixHtml : value,

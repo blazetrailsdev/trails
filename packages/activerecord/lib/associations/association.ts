@@ -5,7 +5,7 @@ import type { AssociationDefinition, AssociationOptions } from "../associations.
 import { AssociationScope } from "./association-scope.js";
 import { DisableJoinsAssociationScope } from "./disable-joins-association-scope.js";
 import type { AssociationReflection, ThroughReflection } from "../reflection.js";
-import { kernelArray, safeConstantize, tryCall } from "@blazetrails/activesupport";
+import { kernelArray, safeConstantize, Tryable } from "@blazetrails/activesupport";
 import { except, keys } from "@blazetrails/ruby-compat/hash";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -116,7 +116,10 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
     let scope: any;
     if (this.disableJoins) {
       return DisableJoinsAssociationScope.create().scope(this);
-    } else if ((scope = this.klass.currentScope()) && tryCall(scope, "proxyAssociation") === this) {
+    } else if (
+      (scope = this.klass.currentScope()) &&
+      Tryable.try(scope, "proxyAssociation") === this
+    ) {
       return scope.spawn();
     } else if ((scope = this.klass.globalCurrentScope())) {
       return this.targetScope().mergeBang(this.associationScope()).mergeBang(scope);

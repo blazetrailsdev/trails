@@ -5,7 +5,7 @@ import { File } from "./file.js";
 import { FileUtils } from "./file-utils.js";
 import { getFs } from "./fs-adapter.js";
 import { rbBlockGivenP } from "./hash.js";
-import { rbInspect } from "./object.js";
+import { rbInspect, rbObjClassname } from "./object.js";
 import { stringValue } from "./string/support.js";
 
 const SEPARATOR_PAT = /\//;
@@ -72,6 +72,23 @@ export class Pathname {
         ? File.expandPath(this._path)
         : File.expandPath(this._path, dname.toString());
     return new (this.constructor as typeof Pathname)(str);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:295` `path_realpath` */
+  realpath(basedir: string | Pathname | null = null): Pathname {
+    return new (this.constructor as typeof Pathname)(
+      File.realpath(this._path, basedir == null ? null : basedir.toString()),
+    );
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:222` `path_inspect` */
+  inspect(): string {
+    return `#<${rbObjClassname(this)}:${this._path}>`;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:791` `path_extname` */
+  extname(): string {
+    return File.extname(this._path);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:778` `path_dirname` */

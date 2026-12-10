@@ -1,6 +1,7 @@
 import "../constants.mem-cache-store.generated.js";
 import { createPool, type Pool } from "generic-pool";
 import { TimeoutError } from "generic-pool/lib/errors.js";
+import * as memjs from "memjs";
 import { Client } from "memjs";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
@@ -46,6 +47,102 @@ export interface MemCacheStore extends Pick<
   Included<typeof LocalCache>,
   "withLocalCache" | "middleware"
 > {}
+
+type MemjsResponse = {
+  header: { opcode: number; opaque: number; status: number };
+  key: Uint8Array;
+  val: Uint8Array;
+  extras: Uint8Array;
+};
+type MemjsServer = {
+  onResponse(seq: number, func: (response: MemjsResponse) => void): void;
+  onError(seq: number, func: (error: Error) => void): void;
+  write(request: Uint8Array): void;
+  responseCallbacks: Record<number, unknown>;
+  errorCallbacks: Record<number, unknown>;
+};
+type MemjsClient = {
+  seq: number;
+  incrSeq(): void;
+  server(key: string): MemjsServer | undefined;
+  perform(
+    key: string,
+    request: Uint8Array,
+    seq: number,
+    callback: (error: Error | null, response: MemjsResponse | null) => void,
+  ): void;
+  serializer: {
+    deserialize(opcode: number, value: Uint8Array, extras: Uint8Array): { value: unknown };
+  };
+};
+
+const { makeRequestBuffer } = (
+  memjs as unknown as {
+    Utils: {
+      makeRequestBuffer(
+        opcode: number,
+        key: string,
+        extras: string,
+        value: string,
+        seq: number,
+      ): Uint8Array;
+    };
+  }
+).Utils;
+const GETKQ = 0x0d;
+const NOOP = 0x0a;
+
+/** @noRailsEquivalent PERMANENT */
+async function getMulti(client: Client, keys: string[]): Promise<Map<string, unknown>> {
+  const c = client as unknown as MemjsClient;
+  const byServer = new Map<MemjsServer, string[]>();
+  for (const key of keys) {
+    const serv = c.server(key);
+    if (!serv) throw new Error("No servers available");
+    byServer.set(serv, [...(byServer.get(serv) ?? []), key]);
+  }
+
+  const values = new Map<string, unknown>();
+  await Promise.all(
+    [...byServer].map(
+      ([serv, serverKeys]) =>
+        new Promise<void>((resolve) => {
+          const seqs: number[] = [];
+          const buffers: Uint8Array[] = [];
+          const onHit = Object.assign(
+            (response: MemjsResponse) => {
+              if (response.header.opcode !== GETKQ || response.header.status !== 0) return;
+              values.set(
+                String(response.key),
+                c.serializer.deserialize(response.header.opcode, response.val, response.extras)
+                  .value,
+              );
+            },
+            { quiet: true },
+          );
+          for (const key of serverKeys) {
+            c.incrSeq();
+            seqs.push(c.seq);
+            serv.onResponse(c.seq, onHit);
+            buffers.push(makeRequestBuffer(GETKQ, key, "", "", c.seq));
+          }
+          c.incrSeq();
+          const noopSeq = c.seq;
+          buffers.push(makeRequestBuffer(NOOP, "", "", "", noopSeq));
+          const request = new Uint8Array(buffers.reduce((n, buf) => n + buf.length, 0));
+          buffers.reduce((offset, buf) => (request.set(buf, offset), offset + buf.length), 0);
+          c.perform(serverKeys[0], request, noopSeq, () => {
+            for (const seq of seqs) {
+              delete serv.responseCallbacks[seq];
+              delete serv.errorCallbacks[seq];
+            }
+            resolve();
+          });
+        }),
+    ),
+  );
+  return values;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MemCacheStore extends Store implements CacheStore {
@@ -246,14 +343,11 @@ export class MemCacheStore extends Store implements CacheStore {
     for (const name of names) keysToNames.set(await this.normalizeKey(name, options), name);
 
     return await this.rescueErrorWith(new Map<unknown, unknown>(), async () => {
-      const rawValues = await this._data.with((c) =>
-        Promise.all([...keysToNames.keys()].map(async (key) => [key, await c.get(key)] as const)),
-      );
+      const rawValues = await this._data.with((c) => getMulti(c, [...keysToNames.keys()]));
 
       const values = new Map<unknown, unknown>();
 
-      for (const [key, { value }] of rawValues) {
-        if (value == null) continue;
+      for (const [key, value] of rawValues) {
         const entry = this.deserializeEntry(value, { raw: options.raw });
 
         if (

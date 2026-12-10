@@ -108,7 +108,24 @@ describe("MemCacheStoreTest", () => {
       new RegExp(`${regexpEscape(ns ?? "")}${ns != null ? ":" : ""}${regexpEscape(key)}`),
   });
   encodedKeyCacheBehavior(host);
-  connectionPoolBehavior();
+  connectionPoolBehavior({
+    store: [":mem_cache_store", MEMCACHE_SERVERS],
+    emulatingLatency: async (block) => {
+      const get = Client.prototype.get;
+      vi.spyOn(Client.prototype, "get").mockImplementation(async function (
+        this: Client,
+        ...args: Parameters<Client["get"]>
+      ) {
+        if (/latency/.test(String(args[0]))) await new Promise((r) => setTimeout(r, 200));
+        return get.apply(this, args);
+      });
+      try {
+        await block();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+  });
   failureSafetyBehavior({
     ...host,
     emulatingUnavailability: (block) =>
