@@ -33,32 +33,26 @@ export function isParse5Node(node: unknown): node is Parse5Node {
   return typeof (node as { nodeName?: unknown }).nodeName === "string";
 }
 
-const ELEMENT_NODE = 1;
-const TEXT_NODE = 3;
-const CDATA_SECTION_NODE = 4;
-const DOCUMENT_FRAG_NODE = 11;
-const HTML_DOCUMENT_NODE = 13;
-
-function p5(node: XmlNode): Parse5Node {
+function _p5(node: XmlNode): Parse5Node {
   return node._node as Parse5Node;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function type(this: XmlNode): number {
-  const node = p5(this);
-  if (node.nodeName === "#text") return TEXT_NODE;
-  if (node.nodeName === "#comment") return 8;
-  if (node.nodeName === "#cdata-section") return CDATA_SECTION_NODE;
-  if ("tagName" in node) return ELEMENT_NODE;
+  const node = _p5(this);
+  if (node.nodeName === "#text") return XML.Node.TEXT_NODE;
+  if (node.nodeName === "#comment") return XML.Node.COMMENT_NODE;
+  if (node.nodeName === "#cdata-section") return XML.Node.CDATA_SECTION_NODE;
+  if ("tagName" in node) return XML.Node.ELEMENT_NODE;
   const nodeName: string = node.nodeName;
-  if (nodeName === "#document") return HTML_DOCUMENT_NODE;
-  if (nodeName === "#document-fragment") return DOCUMENT_FRAG_NODE;
+  if (nodeName === "#document") return XML.Node.HTML_DOCUMENT_NODE;
+  if (nodeName === "#document-fragment") return XML.Node.DOCUMENT_FRAG_NODE;
   return 0;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function name(this: XmlNode): string {
-  const node = p5(this);
+  const node = _p5(this);
   if (node.nodeName === "#text") return "text";
   if (node.nodeName === "#comment") return "comment";
   return node.nodeName;
@@ -66,7 +60,7 @@ export function name(this: XmlNode): string {
 
 /** @noRailsEquivalent PERMANENT */
 export function content(this: XmlNode): string {
-  const node = p5(this);
+  const node = _p5(this);
   if (node.nodeName === "#text") return (node as unknown as { value: string }).value;
   if (node.nodeName === "#comment") return (node as { data: string }).data;
   if (node.nodeName === "#cdata-section") return (node as unknown as { value: string }).value;
@@ -79,7 +73,7 @@ export function content(this: XmlNode): string {
 
 /** @noRailsEquivalent PERMANENT */
 export function nativeContent(this: XmlNode, content: string): void {
-  const node = p5(this);
+  const node = _p5(this);
   const string = content.replace(/&(amp|lt|gt|quot|#13);/g, (_m, e: string) =>
     e === "amp" ? "&" : e === "lt" ? "<" : e === "gt" ? ">" : e === "quot" ? '"' : "\r",
   );
@@ -95,25 +89,25 @@ export function nativeContent(this: XmlNode, content: string): void {
 
 /** @noRailsEquivalent PERMANENT */
 export function children(this: XmlNode): NodeSet {
-  const node = p5(this);
+  const node = _p5(this);
   if (!("childNodes" in node)) return new NodeSet(this.document);
   return new NodeSet(this.document, childNodes(node, this.document));
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function dup(this: XmlNode, level: number, newParentDoc: unknown): Html5Node {
-  return new HTML5.Node(_cloneNode(p5(this), level), newParentDoc);
+  return new HTML5.Node(_cloneNode(_p5(this), level), newParentDoc);
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function get(this: XmlNode, name: string): string | null {
-  const attrs = (p5(this) as { attrs?: Parse5Attr[] }).attrs ?? [];
+  const attrs = (_p5(this) as { attrs?: Parse5Attr[] }).attrs ?? [];
   return attrs.find((attr) => attr.name === name)?.value ?? null;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function set(this: XmlNode, name: unknown, value: unknown): void {
-  const attrs = (p5(this) as { attrs: Parse5Attr[] }).attrs;
+  const attrs = (_p5(this) as { attrs: Parse5Attr[] }).attrs;
   const attr = attrs.find((a) => a.name === String(name));
   if (attr) attr.value = String(value);
   else attrs.push({ name: String(name), value: String(value) });
@@ -186,7 +180,7 @@ export function nativeWriteTo(
     if (indent) out += indentString.repeat(level);
     return `${out}</${n.tagName}>`;
   };
-  io.write(dump(p5(this), 0));
+  io.write(dump(_p5(this), 0));
   return io;
 }
 
@@ -197,7 +191,7 @@ export function htmlStandardSerialize(
   parseNoscriptContentAsText: boolean | null,
 ): string {
   return _outputNode(
-    p5(this) as unknown as _OutputNode,
+    _p5(this) as unknown as _OutputNode,
     preserveNewline,
     parseNoscriptContentAsText === true,
   );
@@ -205,14 +199,14 @@ export function htmlStandardSerialize(
 
 /** @noRailsEquivalent PERMANENT */
 export function attributeNodes(this: XmlNode): Attr[] {
-  const node = p5(this);
+  const node = _p5(this);
   const attrs = (node as { attrs?: Parse5Attr[] }).attrs ?? [];
   return attrs.map((attr) => new XML.Attr(attr, this.document, node as { attrs: Parse5Attr[] }));
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function namespace(this: XmlNode): Namespace | null {
-  const n = p5(this) as { tagName?: string; namespaceURI?: string; ns?: Namespace };
+  const n = _p5(this) as { tagName?: string; namespaceURI?: string; ns?: Namespace };
   if (n.ns !== undefined) return n.ns;
   if (n.namespaceURI === undefined || n.namespaceURI === "") return null;
   const colon = n.tagName?.indexOf(":") ?? -1;
@@ -226,7 +220,7 @@ export function namespace(this: XmlNode): Namespace | null {
 
 /** @noRailsEquivalent PERMANENT */
 export function setNamespace(this: XmlNode, namespace: Namespace | null): void {
-  (p5(this) as { namespaceURI: string }).namespaceURI = namespace?.href ?? "";
+  (_p5(this) as { namespaceURI: string }).namespaceURI = namespace?.href ?? "";
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -246,7 +240,7 @@ export function addNamespaceDefinition(
 
 /** @noRailsEquivalent PERMANENT */
 export function namespaceDefinitions(this: XmlNode): Namespace[] {
-  const node = p5(this);
+  const node = _p5(this);
   const attrs = (node as { attrs?: Parse5Attr[] }).attrs ?? [];
   const nsDef = (node as { nsDef?: Namespace[] }).nsDef ?? [];
   return nsDef.concat(
@@ -266,42 +260,42 @@ export function namespaceDefinitions(this: XmlNode): Namespace[] {
 
 /** @noRailsEquivalent PERMANENT */
 export function nextSibling(this: XmlNode): Html5Node | null {
-  const node = p5(this);
+  const node = _p5(this);
   const sibling = node.parentNode ? _nextSibling(node) : null;
   return sibling ? new HTML5.Node(sibling, this.document) : null;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function parent(this: XmlNode): Html5Node | null {
-  const parent = p5(this).parentNode;
+  const parent = _p5(this).parentNode;
   return parent ? new HTML5.Node(parent as unknown as Parse5Node, this.document) : null;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function addChildNode(this: XmlNode, node: XmlNode): void {
-  defaultTreeAdapter.detachNode(p5(node));
-  defaultTreeAdapter.appendChild(p5(this) as unknown as Parse5Parent, p5(node));
+  defaultTreeAdapter.detachNode(_p5(node));
+  defaultTreeAdapter.appendChild(_p5(this) as unknown as Parse5Parent, _p5(node));
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function addNextSiblingNode(this: XmlNode, node: XmlNode): void {
-  defaultTreeAdapter.detachNode(p5(node));
+  defaultTreeAdapter.detachNode(_p5(node));
   defaultTreeAdapter.insertBefore(
-    p5(this).parentNode as Parse5Parent,
-    p5(node),
-    _nextSibling(p5(this)) as Parse5Node,
+    _p5(this).parentNode as Parse5Parent,
+    _p5(node),
+    _nextSibling(_p5(this)) as Parse5Node,
   );
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function addPreviousSiblingNode(this: XmlNode, node: XmlNode): void {
-  defaultTreeAdapter.detachNode(p5(node));
-  defaultTreeAdapter.insertBefore(p5(this).parentNode as Parse5Parent, p5(node), p5(this));
+  defaultTreeAdapter.detachNode(_p5(node));
+  defaultTreeAdapter.insertBefore(_p5(this).parentNode as Parse5Parent, _p5(node), _p5(this));
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function unlink(this: XmlNode): void {
-  defaultTreeAdapter.detachNode(p5(this));
+  defaultTreeAdapter.detachNode(_p5(this));
 }
 
 const _VOID_ELEMENTS = new Set([
