@@ -1,10 +1,3 @@
-/**
- * The npm dependencies a package page lists: every entry of a package's
- * `dependencies`, `optionalDependencies` and `peerDependencies` that is not a
- * trails workspace package. Read from `packages/<pkg>/package.json` at build
- * time, so the list is never hand-maintained.
- */
-
 export type NpmDependencyKind = "dependency" | "optional" | "peer" | "optional peer";
 
 export interface NpmDependency {
@@ -24,6 +17,12 @@ function isWorkspace(name: string, range: string): boolean {
   return range.startsWith("workspace:") || name.startsWith("@blazetrails/");
 }
 
+/**
+ * The npm dependencies a package page lists: every entry of a package's
+ * `dependencies`, `optionalDependencies` and `peerDependencies` that is not a
+ * trails workspace package. Read from `packages/<pkg>/package.json` at build
+ * time, so the list is never hand-maintained.
+ */
 export function npmDependencies(pkg: PackageJsonDeps): NpmDependency[] {
   const out = new Map<string, NpmDependency>();
   const add = (
