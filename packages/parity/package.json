@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Rails-parity tooling: comparers, ratchet gates and their registers, the parity lint rules, the stats sync and the vendor citation tools",
   "bin": {
-    "parity": "./bin/parity.js"
+    "parity": "./bin/parity.js",
+    "parity-next": "./bin/parity-next.js"
   },
   "exports": {
     "./config": "./lib/config.ts",

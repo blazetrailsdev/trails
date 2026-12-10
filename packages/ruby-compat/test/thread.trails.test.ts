@@ -84,4 +84,41 @@ describe("Thread (trails)", () => {
       write.mockRestore();
     }
   });
+
+  describe("rbFSleep and the process", () => {
+    const threadModule = new URL("../lib/thread.ts", import.meta.url).pathname;
+    const run = async (body: string) =>
+      (await import("node:child_process")).execFileSync(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "--no-warnings",
+          "--input-type=module",
+          "-e",
+          `import { Thread, rbFSleep } from ${JSON.stringify(threadModule)};\n${body}`,
+        ],
+        { encoding: "utf8", timeout: 20_000 },
+      );
+
+    it("a joined thread's sleep keeps the process alive until it wakes", async () => {
+      expect(
+        await run(
+          `const t = new Thread(async () => { await rbFSleep(0.2); return 1; });\nawait t.join();\nconsole.log("joined");`,
+        ),
+      ).toBe("joined\n");
+    });
+
+    it("a main-thread sleep keeps the process alive until it wakes", async () => {
+      expect(await run(`await rbFSleep(0.2);\nconsole.log("woke");`)).toBe("woke\n");
+    });
+
+    it("a thread with holdsProcess false does not keep the process alive", async () => {
+      const start = Date.now();
+      await run(
+        `new Thread(async () => { Thread.current().holdsProcess = false; await rbFSleep(60); });\nconsole.log("main done");`,
+      );
+      expect(Date.now() - start).toBeLessThan(15_000);
+    });
+  });
 });

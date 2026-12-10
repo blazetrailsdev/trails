@@ -1,6 +1,6 @@
 import { selectBang } from "@blazetrails/activesupport";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
-import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 
 export interface ReapablePool {
   reap(): Promise<void>;
@@ -48,11 +48,10 @@ export class Reaper {
     return new Thread(frequency, async (t: number) => {
       Thread.current().threadVariableSet("fork_safe", true);
       Thread.current().name = "AR Pool Reaper";
+      Thread.current().holdsProcess = false;
       let running = true;
       while (running) {
-        await new Promise((resolve) =>
-          (setTimeout(resolve, t * 1000) as { unref?(): unknown }).unref?.(),
-        );
+        await rbFSleep(t);
         await Reaper.mutex.synchronize(async () => {
           selectBang(Reaper.pools.get(frequency)!, (ref) => {
             const pool = ref.deref();

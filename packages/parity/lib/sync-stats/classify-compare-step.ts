@@ -12,6 +12,7 @@
  * forever, not just until the next backfill.
  */
 export function classifyCompareStep(command: string): string | null {
+  if (/(?:^|\s)--package(?:[\s=]|$)/.test(command)) return null;
   if (command.includes("api-compare/compare.ts")) {
     if (command.includes("--privates")) return "api_compare_privates";
     // `--wide-calls` is the pre-rename flag for the same run (CI step "API

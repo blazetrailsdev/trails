@@ -19,5 +19,7 @@ describe("sync-stats connection order", () => {
     expect(establishedAt).toBeGreaterThan(-1);
     expect(firstModelAt).toBeGreaterThan(-1);
     expect(establishedAt).toBeLessThan(firstModelAt);
+    expect(establishedAt).toBeLessThan(source.indexOf('await import("./compare-stats.js")'));
+    expect(source).not.toMatch(/^import [^;]*"\.\/compare-stats\.js";/m);
   });
 });
