@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Redis } from "ioredis";
+import { Redis } from "@blazetrails/redis";
 import { getEnv } from "../../../lib/environment.js";
 import { RedisCacheStore } from "../../../lib/cache/redis-cache-store.js";
 
@@ -7,22 +7,21 @@ const REDIS_URL = getEnv("REDIS_URL") ?? "redis://localhost:6379/0";
 
 let REDIS_UP: boolean;
 {
-  const redis = new Redis(REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 0 });
+  const redis = new Redis({ url: REDIS_URL });
   try {
-    await redis.connect();
     await redis.ping();
     REDIS_UP = true;
   } catch {
     REDIS_UP = false;
   } finally {
-    redis.disconnect();
+    redis.close();
   }
 }
 
 const stores: RedisCacheStore[] = [];
 afterEach(() => {
   for (const store of stores.splice(0)) {
-    if (store.redis instanceof Redis) store.redis.disconnect();
+    if (store.redis instanceof Redis) store.redis.close();
   }
 });
 

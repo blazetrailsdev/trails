@@ -1,6 +1,6 @@
 import { Logger, getEnv } from "@blazetrails/activesupport";
 import { Process, StringIO, URI, except } from "@blazetrails/ruby-compat";
-import { Redis as IORedis, type RedisOptions } from "ioredis";
+import { Redis, type RedisOptions } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../lib/index.js";
 import { Base as Server } from "../../lib/server/base.js";
@@ -14,40 +14,28 @@ import { channelPrefixTest } from "../support/subscription-adapter/channel-prefi
 const redisNew = vi.hoisted(() => vi.fn());
 const stubRedisNew = vi.hoisted(() => ({ value: false }));
 
-vi.mock("ioredis", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("ioredis")>();
+vi.mock("@blazetrails/redis", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@blazetrails/redis")>();
   return {
     ...actual,
     Redis: class {
-      constructor(url: string, options: RedisOptions) {
-        redisNew(url, options);
-        if (!stubRedisNew.value) return new actual.Redis(url, options) as never;
-      }
-
-      on(): this {
-        return this;
-      }
-
-      async subscribe(): Promise<number> {
-        return 0;
-      }
-
-      async unsubscribe(): Promise<number> {
-        return 0;
+      constructor(options: RedisOptions) {
+        redisNew(options);
+        if (!stubRedisNew.value) return new actual.Redis(options) as never;
       }
     },
   };
 });
 
 interface RedisAdapterTestHost extends CommonSubscriptionAdapterTestHost {
-  redisConn?: IORedis;
+  redisConn?: Redis;
 }
 
 function redisAdapterTest(cableConfig: () => Record<string, unknown>): RedisAdapterTestHost {
   const host = { cableConfig } as RedisAdapterTestHost;
 
   afterEach(() => {
-    host.redisConn?.disconnect();
+    host.redisConn?.close();
     host.redisConn = undefined;
   });
 
@@ -84,23 +72,23 @@ async function testReconnections(host: RedisAdapterTestHost): Promise<void> {
   });
 }
 
-function redisConn(host: RedisAdapterTestHost): IORedis {
+function redisConn(host: RedisAdapterTestHost): Redis {
   const config = except(host.cableConfig(), "adapter");
-  return (host.redisConn ??= new IORedis(config.url as string, config));
+  return (host.redisConn ??= new Redis(config));
 }
 
 async function dropPubsubConnections(host: RedisAdapterTestHost): Promise<void> {
-  await redisConn(host).call("CLIENT", "KILL", "TYPE", "pubsub");
+  await redisConn(host).client("kill", "type", "pubsub");
 }
 
 async function waitPubsubConnection(
-  redisConn: IORedis,
+  redisConn: Redis,
   channel: string,
   { timeout = 5 }: { timeout?: number } = {},
 ): Promise<void> {
   let wait = timeout;
   for (;;) {
-    if (((await redisConn.pubsub("NUMSUB", channel)) as number[]).at(-1)! > 0) break;
+    if (((await redisConn.pubsub("numsub", channel)) as number[]).at(-1)! > 0) break;
 
     await new Promise((resolve) => setTimeout(resolve, 100));
     wait -= 0.1;
@@ -176,7 +164,7 @@ function connectorTests(host: ConnectorHost): () => object {
 
 function testSetsConnectionIdForConnection(host: ConnectorHost, adapter: object): void {
   redisConnection(adapter);
-  expect(redisNew).toHaveBeenCalledWith(host.expectedConnection().url, host.expectedConnection());
+  expect(redisNew).toHaveBeenCalledWith(host.expectedConnection());
 }
 
 describe("RedisAdapterTest::AlternateConfiguration", () => {
@@ -268,6 +256,6 @@ describe("RedisAdapterTest::SentinelConfigAsHash", () => {
 
   it("sets sentinels as array of hashes with keyword arguments", () => {
     redisConnection(adapter);
-    expect(redisNew).toHaveBeenCalledWith(host.expectedConnection().url, host.expectedConnection());
+    expect(redisNew).toHaveBeenCalledWith(host.expectedConnection());
   });
 });

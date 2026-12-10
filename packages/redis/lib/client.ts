@@ -1,0 +1,601 @@
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { Command, Redis as IORedis, ReplyError, type RedisOptions } from "ioredis";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { Queue } from "@blazetrails/ruby-compat/queue";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import {
+  type BaseError,
+  CannotConnectError,
+  CommandError,
+  ConnectionError,
+  NoScriptError,
+  OutOfMemoryError,
+  PermissionError,
+  ProtocolError,
+  ReadOnlyError,
+  TimeoutError,
+  WrongTypeError,
+} from "./errors.js";
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export type Block = ((reply: unknown) => unknown) | null | undefined;
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class RedisClientError extends Error {
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  constructor(
+    /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+    readonly klass: string,
+    message: string,
+    /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+    readonly command: unknown[] | null = null,
+  ) {
+    super(message);
+  }
+}
+
+const COMMAND_ERRORS: Record<string, string> = {
+  WRONGPASS: "RedisClient::AuthenticationError",
+  NOPERM: "RedisClient::PermissionError",
+  READONLY: "RedisClient::ReadOnlyError",
+  MASTERDOWN: "RedisClient::ConnectionError",
+  WRONGTYPE: "RedisClient::WrongTypeError",
+  OOM: "RedisClient::OutOfMemoryError",
+  NOSCRIPT: "RedisClient::NoScriptError",
+};
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+function _redisClientError(error: unknown, command: unknown[] | null): RedisClientError | null {
+  if (error instanceof RedisClientError) return error;
+  if (!(error instanceof Error)) return null;
+  if (error instanceof ReplyError) {
+    const code = error.message.split(" ", 1)[0];
+    return new RedisClientError(
+      COMMAND_ERRORS[code] ?? "RedisClient::CommandError",
+      error.message,
+      command,
+    );
+  }
+  if (error.message === "Command timed out") {
+    return new RedisClientError("RedisClient::ReadTimeoutError", error.message, command);
+  }
+  if (
+    error.name === "MaxRetriesPerRequestError" ||
+    error.message === "Connection is closed." ||
+    typeof (error as { code?: unknown }).code === "string"
+  ) {
+    return new RedisClientError("RedisClient::ConnectionError", error.message, command);
+  }
+  return null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+function _generate(args: unknown[]): (string | Buffer)[] {
+  const command = args.flatMap((element) =>
+    element instanceof Map
+      ? [...element].flat()
+      : Array.isArray(element)
+        ? element
+        : element !== null &&
+            typeof element === "object" &&
+            Object.getPrototypeOf(element) === Object.prototype
+          ? Object.entries(element).flat()
+          : [element],
+  );
+  const generated = command.map((element) => {
+    if (typeof element === "string") {
+      return /\p{Cs}/u.test(element) ? Buffer.from(b(element)) : element;
+    } else if (element instanceof Uint8Array) {
+      return Buffer.from(element.buffer, element.byteOffset, element.length);
+    } else if (typeof element === "number" || typeof element === "bigint") {
+      return String(element);
+    } else {
+      throw new TypeError(
+        `Unsupported command argument type: ${rbModName(rbObjClass(element)) as string}`,
+      );
+    }
+  });
+  if (generated.length === 0) throw new ArgumentError("can't issue an empty redis command");
+  return generated;
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+function _decode(reply: unknown, command: unknown[] | null): unknown {
+  if (Buffer.isBuffer(reply)) return strNew(reply);
+  if (Array.isArray(reply)) return reply.map((element) => _decode(element, command));
+  if (reply instanceof Error) return _redisClientError(reply, command) ?? reply;
+  return reply;
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+class _RawCommand extends Command {
+  override transformReply(result: Buffer | Buffer[]): Buffer | Buffer[] {
+    return result;
+  }
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class Config {
+  readonly id: string | null;
+  readonly host: string;
+  readonly port: number;
+  readonly path: string | null;
+  readonly db: number;
+  readonly username: string | null;
+  readonly password: string | null;
+  readonly protocol: number;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly connectTimeout: number;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly readTimeout: number;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly writeTimeout: number;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly reconnectAttempts: number[];
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly sentinels: { host?: string; port?: number }[] | null;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly name: string | null;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly ssl: boolean;
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  constructor(options: Record<string, unknown> = {}) {
+    let host = (options.host as string | undefined) ?? "localhost";
+    let port = Number(options.port ?? 6379);
+    let path = (options.path as string | undefined) ?? null;
+    let db = Number(options.db ?? 0);
+    let username = (options.username as string | undefined) ?? null;
+    let password = (options.password as string | undefined) ?? null;
+    let ssl = Boolean(options.ssl);
+    const url = options.url as string | undefined;
+    if (url != null) {
+      const uri = new URL(url);
+      if (uri.protocol === "unix:") {
+        path = uri.pathname;
+      } else if (uri.protocol === "redis:" || uri.protocol === "rediss:") {
+        ssl = uri.protocol === "rediss:";
+        if (uri.hostname) host = uri.hostname.replace(/^\[|\]$/g, "");
+        if (uri.port) port = Number(uri.port);
+        if (uri.username) username = decodeURIComponent(uri.username);
+        if (uri.password) password = decodeURIComponent(uri.password);
+        const dbPath = uri.pathname.replace(/^\//, "");
+        if (dbPath) db = Number(dbPath);
+      } else {
+        throw new ArgumentError(`Invalid URL: ${JSON.stringify(url)}`);
+      }
+    }
+    const timeout = Number(options.timeout ?? 1.0);
+    this.id = (options.id as string | undefined) ?? null;
+    this.host = host;
+    this.port = port;
+    this.path = path;
+    this.db = db;
+    this.username = username;
+    this.password = password;
+    this.ssl = ssl;
+    this.protocol = Number(options.protocol ?? 3);
+    this.connectTimeout = Number(options.connectTimeout ?? timeout);
+    this.readTimeout = Number(options.readTimeout ?? timeout);
+    this.writeTimeout = Number(options.writeTimeout ?? timeout);
+    const reconnectAttempts = options.reconnectAttempts ?? 0;
+    this.reconnectAttempts =
+      typeof reconnectAttempts === "number"
+        ? new Array<number>(reconnectAttempts).fill(0)
+        : (reconnectAttempts as number[]);
+    this.sentinels = (options.sentinels as Config["sentinels"]) ?? null;
+    this.name = (options.name as string | undefined) ?? null;
+  }
+
+  get serverUrl(): string {
+    if (this.path != null) return `unix://${this.path}?db=${this.db}`;
+    const host = this.host.includes(":") ? `[${this.host}]` : this.host;
+    return `${this.ssl ? "rediss" : "redis"}://${host}:${this.port}${this.db === 0 ? "" : `/${this.db}`}`;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  newClient(): Client {
+    return new Client(this);
+  }
+
+  /** @internal */
+  ioredisOptions(): RedisOptions {
+    return {
+      ...(this.sentinels
+        ? { sentinels: this.sentinels, name: this.name ?? undefined }
+        : this.path != null
+          ? { path: this.path }
+          : { host: this.host, port: this.port }),
+      db: this.db,
+      username: this.username ?? undefined,
+      password: this.password ?? undefined,
+      connectionName: this.id ?? undefined,
+      protocol: this.protocol === 2 ? 2 : 3,
+      tls: this.ssl ? {} : undefined,
+      connectTimeout: Math.ceil(this.connectTimeout * 1000),
+      lazyConnect: true,
+      retryStrategy: () => null,
+      maxRetriesPerRequest: 0,
+      enableOfflineQueue: true,
+    };
+  }
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class Pipeline {
+  /** @internal */
+  readonly _calls: [command: unknown[], block: Block, timeout: number | null][] = [];
+
+  callV(command: unknown[], block?: Block): void {
+    this._calls.push([command, block, null]);
+  }
+
+  blockingCallV(timeout: number | null, command: unknown[], block?: Block): void {
+    this._calls.push([command, block, timeout]);
+  }
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class PubSub {
+  /** @internal */
+  private _raw: IORedis;
+  /** @internal */
+  private _events = new Queue<unknown[] | RedisClientError>();
+  /** @internal */
+  private _channels: Record<string, Set<string>> = {
+    subscribe: new Set(),
+    psubscribe: new Set(),
+    ssubscribe: new Set(),
+  };
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  constructor(raw: IORedis) {
+    this._raw = raw;
+    raw.on("message", (channel: string, message: string) =>
+      this._events.push(["message", channel, message]),
+    );
+    raw.on("pmessage", (pattern: string, channel: string, message: string) =>
+      this._events.push(["pmessage", pattern, channel, message]),
+    );
+    raw.on("smessage", (channel: string, message: string) =>
+      this._events.push(["smessage", channel, message]),
+    );
+    raw.on("end", () =>
+      this._events.push(new RedisClientError("RedisClient::ConnectionError", "Connection lost")),
+    );
+  }
+
+  async callV(command: unknown[]): Promise<void> {
+    const [name, ...channels] = _generate(command).map(String);
+    const type = name.toLowerCase();
+    const set = this._channels[type.replace(/^(p|s)?un/, "$1")];
+    try {
+      if (this._raw.status === "wait") await this._raw.connect();
+      await this._raw.call(type, ...channels);
+    } catch (error) {
+      throw _redisClientError(error, command) ?? error;
+    }
+    if (type.includes("unsubscribe")) {
+      const targets = channels.length === 0 ? [...set] : channels;
+      if (targets.length === 0) this._events.push([type, null, set.size]);
+      for (const channel of targets) {
+        set.delete(channel);
+        this._events.push([type, channel, set.size]);
+      }
+    } else {
+      for (const channel of channels) {
+        set.add(channel);
+        this._events.push([type, channel, set.size]);
+      }
+    }
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async nextEvent(timeout: number | null = null): Promise<unknown[] | null> {
+    const event =
+      timeout != null && timeout > 0
+        ? await this._events.pop(false, { timeout })
+        : await this._events.pop();
+    if (event instanceof RedisClientError) throw event;
+    return event;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  close(): void {
+    this._raw.disconnect();
+  }
+}
+
+export class Client {
+  static readonly ERROR_MAPPING: Map<string, typeof BaseError> = new Map([
+    ["RedisClient::ConnectionError", ConnectionError],
+    ["RedisClient::CommandError", CommandError],
+    ["RedisClient::ReadTimeoutError", TimeoutError],
+    ["RedisClient::CannotConnectError", CannotConnectError],
+    ["RedisClient::AuthenticationError", CannotConnectError],
+    ["RedisClient::FailoverError", CannotConnectError],
+    ["RedisClient::PermissionError", PermissionError],
+    ["RedisClient::WrongTypeError", WrongTypeError],
+    ["RedisClient::ReadOnlyError", ReadOnlyError],
+    ["RedisClient::ProtocolError", ProtocolError as unknown as typeof BaseError],
+    ["RedisClient::OutOfMemoryError", OutOfMemoryError],
+    ["RedisClient::NoScriptError", NoScriptError],
+  ]);
+
+  static config({ protocol = 3, ...kwargs }: Record<string, unknown> = {}): Config {
+    return new Config({ protocol, ...kwargs });
+  }
+
+  static sentinel({ protocol = 3, ...kwargs }: Record<string, unknown> = {}): Config {
+    return new Config({ protocol, ...kwargs });
+  }
+
+  /** @missingRailsName class — PERMANENT */
+  static translateErrorBang(
+    error: RedisClientError,
+    { mapping = Client.ERROR_MAPPING }: { mapping?: Map<string, typeof BaseError> } = {},
+  ): never {
+    const redisError = this.translateErrorClass(error.klass, { mapping });
+    const translated = new redisError(error.message);
+    translated.stack = error.stack;
+    throw translated;
+  }
+
+  static isResp3Unsupported(error: RedisClientError): boolean {
+    if (error.klass === "RedisClient::UnsupportedServer") return true;
+    if (error.klass === "RedisClient::CommandError") {
+      return (
+        String(error.command?.[0] ?? "").toUpperCase() === "HELLO" &&
+        /^NOPROTO(?: |$)/.test(error.message)
+      );
+    }
+    return false;
+  }
+
+  /** @internal */
+  private static translateErrorClass(
+    errorClass: string,
+    { mapping = Client.ERROR_MAPPING }: { mapping?: Map<string, typeof BaseError> } = {},
+  ): typeof BaseError {
+    const redisError = mapping.get(errorClass);
+    if (redisError === undefined) throw new KeyError(`key not found: ${errorClass}`);
+    return redisError;
+  }
+
+  readonly config: Config;
+  /** @internal */
+  private _raw: IORedis;
+  /** @internal */
+  private _inheritSocket = false;
+  /** @internal */
+  private _disableReconnection = false;
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  constructor(config: Config) {
+    this.config = config;
+    this._raw = new IORedis(config.ioredisOptions());
+    this._raw.on("error", () => {});
+  }
+
+  get id(): string | null {
+    return this.config.id;
+  }
+
+  get serverUrl(): string {
+    return this.config.serverUrl;
+  }
+
+  get timeout(): number {
+    return this.config.readTimeout;
+  }
+
+  get db(): number {
+    return this.config.db;
+  }
+
+  get protocol(): number {
+    return this.config.protocol;
+  }
+
+  get host(): string | null {
+    return this.config.path == null ? this.config.host : null;
+  }
+
+  get port(): number | null {
+    return this.config.path == null ? this.config.port : null;
+  }
+
+  get path(): string | null {
+    return this.config.path;
+  }
+
+  get username(): string | null {
+    return this.config.username;
+  }
+
+  get password(): string | null {
+    return this.config.password;
+  }
+
+  async callV(command: unknown[], block?: Block): Promise<unknown> {
+    try {
+      const reply = await this.ensureConnected(() =>
+        this.send(command, Math.ceil(this.config.readTimeout * 1000)),
+      );
+      return block ? block(reply) : reply;
+    } catch (rawError) {
+      const error = _redisClientError(rawError, command);
+      if (error == null) throw rawError;
+      if (Client.isResp3Unsupported(error)) throw error;
+
+      Client.translateErrorBang(error);
+    }
+  }
+
+  async blockingCallV(timeout: number | null, command: unknown[], block?: Block): Promise<unknown> {
+    if (timeout != null && timeout > 0) {
+      timeout += this.config.readTimeout;
+    }
+
+    try {
+      const reply = await this.ensureConnected(() =>
+        this.send(command, timeout == null || timeout === 0 ? null : Math.ceil(timeout * 1000)),
+      );
+      return block ? block(reply) : reply;
+    } catch (rawError) {
+      const error = _redisClientError(rawError, command);
+      if (error == null) throw rawError;
+      if (Client.isResp3Unsupported(error)) throw error;
+
+      Client.translateErrorBang(error);
+    }
+  }
+
+  async pipelined(
+    { exception = true }: { exception?: boolean } = {},
+    block: (pipeline: Pipeline) => unknown,
+  ): Promise<unknown[] | null> {
+    try {
+      const pipeline = new Pipeline();
+      await block(pipeline);
+      return await this.ensureConnected(() => this.execPipeline(pipeline, exception, false));
+    } catch (rawError) {
+      const error = _redisClientError(rawError, null);
+      if (error == null) throw rawError;
+      if (Client.isResp3Unsupported(error)) throw error;
+
+      Client.translateErrorBang(error);
+    }
+  }
+
+  async multi(
+    { watch = null }: { watch?: unknown[] | null } = {},
+    block: (transaction: Pipeline) => unknown,
+  ): Promise<unknown[] | null> {
+    try {
+      if (watch != null && watch.length > 0) await this.callV(["watch", ...watch]);
+      const transaction = new Pipeline();
+      await block(transaction);
+      if (transaction._calls.length === 0) return [];
+      return await this.ensureConnected(() => this.execPipeline(transaction, true, true));
+    } catch (rawError) {
+      const error = _redisClientError(rawError, null);
+      if (error == null) throw rawError;
+      if (Client.isResp3Unsupported(error)) throw error;
+
+      Client.translateErrorBang(error);
+    }
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async disableReconnection<T>(block: () => T | Promise<T>): Promise<T> {
+    const previous = this._disableReconnection;
+    this._disableReconnection = true;
+    try {
+      if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
+      return await block();
+    } finally {
+      this._disableReconnection = previous;
+    }
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  isConnected(): boolean {
+    return this._raw.status === "ready";
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async pubsub(): Promise<PubSub> {
+    const raw = this._raw.duplicate();
+    raw.on("error", () => {});
+    try {
+      await raw.connect();
+    } catch (error) {
+      raw.disconnect();
+      throw new RedisClientError("RedisClient::CannotConnectError", (error as Error).message);
+    }
+    return new PubSub(raw);
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  close(): void {
+    if (this._raw.status !== "wait" && this._raw.status !== "end") this._raw.disconnect();
+  }
+
+  inheritSocketBang(): void {
+    this._inheritSocket = true;
+  }
+
+  /** @internal */
+  private async connect(): Promise<void> {
+    try {
+      await this._raw.connect();
+    } catch (error) {
+      if (this._raw.status !== "end") this._raw.disconnect();
+      throw new RedisClientError("RedisClient::CannotConnectError", (error as Error).message);
+    }
+  }
+
+  /** @internal */
+  private async ensureConnected<T>(block: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
+      try {
+        return await block();
+      } catch (error) {
+        const redisClientError = _redisClientError(error, null);
+        if (
+          redisClientError?.klass !== "RedisClient::ConnectionError" ||
+          this._disableReconnection ||
+          attempt >= this.config.reconnectAttempts.length
+        ) {
+          throw error;
+        }
+        const sleep = this.config.reconnectAttempts[attempt];
+        if (sleep > 0) await new Promise((resolve) => setTimeout(resolve, sleep * 1000));
+      }
+    }
+  }
+
+  /** @internal */
+  private async send(command: unknown[], timeoutMs: number | null): Promise<unknown> {
+    const [name, ...args] = _generate(command);
+    const cmd = new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null });
+    if (timeoutMs != null) cmd.setTimeout(timeoutMs);
+    this._raw.sendCommand(cmd);
+    return _decode(await cmd.promise, command);
+  }
+
+  /** @internal */
+  private async execPipeline(
+    pipeline: Pipeline,
+    exception: boolean,
+    transaction: boolean,
+  ): Promise<unknown[] | null> {
+    if (pipeline._calls.length === 0) return [];
+    const raw = (transaction ? this._raw.multi() : this._raw.pipeline()) as ReturnType<
+      IORedis["pipeline"]
+    > & { sendCommand(command: Command): unknown };
+    for (const [command] of pipeline._calls) {
+      const [name, ...args] = _generate(command);
+      raw.sendCommand(new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null }));
+    }
+    const replies = await raw.exec();
+    if (replies == null) return null;
+    const results: unknown[] = [];
+    for (const [i, [error, reply]] of replies.entries()) {
+      const [command, block] = pipeline._calls[i];
+      let result = error != null ? _decode(error, command) : _decode(reply, command);
+      if (result instanceof RedisClientError) {
+        if (exception) throw result;
+        const redisError = Client.ERROR_MAPPING.get(result.klass) ?? CommandError;
+        result = new redisError(result.message);
+      }
+      results.push(block ? block(result) : result);
+    }
+    return results;
+  }
+}
