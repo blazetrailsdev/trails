@@ -132,7 +132,11 @@ describe("MemCacheStoreTest", () => {
   failureSafetyBehavior({
     ...host,
     emulatingUnavailability: async (block) => {
-      vi.spyOn(Base.prototype, "isAlive").mockReturnValue(false);
+      vi.spyOn(Base.prototype, "isAlive").mockResolvedValue(false);
+      vi.spyOn(
+        Base.prototype as unknown as { ensureConnectedBang(): Promise<boolean> },
+        "ensureConnectedBang",
+      ).mockResolvedValue(false);
       try {
         return await block(lookupStore());
       } finally {

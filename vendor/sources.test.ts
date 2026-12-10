@@ -544,6 +544,7 @@ describe("vendor/sources.ts", () => {
         "platform-agent",
         "surfguard",
         "crass",
+        "dalli",
         "date",
         "did-you-mean",
         "erubi",

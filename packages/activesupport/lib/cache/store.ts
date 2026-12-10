@@ -409,12 +409,20 @@ export abstract class Store {
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support delete_matched`);
   }
 
-  async increment(_name: string, _amount = 1, _options?: StoreOptions): Promise<number | null> {
+  async increment(
+    _name: string,
+    _amount = 1,
+    _options?: StoreOptions,
+  ): Promise<number | bigint | null> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support increment`);
   }
 
-  async decrement(_name: string, _amount = 1, _options?: StoreOptions): Promise<number | null> {
+  async decrement(
+    _name: string,
+    _amount = 1,
+    _options?: StoreOptions,
+  ): Promise<number | bigint | null> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support decrement`);
   }

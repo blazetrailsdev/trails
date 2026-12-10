@@ -1,53 +1,30 @@
 import memjs from "memjs";
 import {
   DalliError,
-  NetworkError,
+  MarshalError,
   NOT_FOUND,
+  NetworkError,
   RetryableNetworkError,
-  RingError,
   ServerError,
+  UnmarshalError,
   ValueOverMaxSize,
   Dalli,
 } from "../dalli.js";
+import {
+  ConnectionManager,
+  nextOpaque,
+  type MemjsResponse,
+  type ResponseHandler,
+} from "./connection-manager.js";
+import { ServerConfigParser } from "./server-config-parser.js";
+import { StringMarshaller } from "./string-marshaller.js";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
 import type { RequestOptions } from "./value-serializer.js";
 
 type Bytes = Uint8Array;
-
-export interface MemjsResponse {
-  header: { opcode: number; opaque: number; status: number; totalBodyLength: number; cas: Buffer };
-  key: Buffer;
-  val: Buffer;
-  extras: Buffer;
-}
-type ResponseHandler = ((response: MemjsResponse) => void) & { quiet?: boolean };
-
-export interface MemjsServer {
-  host: string;
-  port: number;
-  wakeupAt?: number;
-  responseCallbacks: Record<number, unknown>;
-  errorCallbacks: Record<number, unknown>;
-  onResponse(seq: number, func: ResponseHandler): void;
-  onError(seq: number, func: (error: Error) => void): void;
-  write(request: Buffer): void;
-  close(): void;
-}
-
-export interface MemjsClient {
-  servers: MemjsServer[];
-  options: Record<string, unknown>;
-  seq: number;
-  server(key: string): MemjsServer | null;
-  incrSeq(): void;
-  perform(
-    key: string,
-    request: Buffer,
-    seq: number,
-    callback: (err: Error | null, response: MemjsResponse | null) => void,
-  ): void;
-}
 
 const GET = 0x00;
 const SET = 0x01;
@@ -69,16 +46,15 @@ const KEY_EXISTS = 0x02;
 const VALUE_TOO_LARGE = 0x03;
 const ITEM_NOT_STORED = 0x05;
 
+/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
 function frame(
-  client: MemjsClient,
   opcode: number,
   key: string,
   extras: Buffer | string,
   value: Bytes | string,
-  cas: number | null = null,
+  cas: number | bigint | null = null,
 ): [Buffer, number] {
-  client.incrSeq();
-  const seq = client.seq;
+  const seq = nextOpaque();
   const request = memjs.Utils.makeRequestBuffer(
     opcode,
     key,
@@ -90,148 +66,286 @@ function frame(
   return [request, seq];
 }
 
+function integer(value: bigint): number | bigint {
+  return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value;
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
 function bytes(buf: Buffer): Bytes {
   return new Uint8Array(buf.buffer, buf.byteOffset, buf.length);
 }
 
-function casOf(response: MemjsResponse): number {
-  return Number(response.header.cas.readBigUInt64BE(0));
+/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+function casOf(response: MemjsResponse): number | bigint {
+  return integer(response.header.cas.readBigUInt64BE(0));
 }
 
 export class Base {
-  readonly server: MemjsServer;
-  /** @internal */
-  private _client: MemjsClient;
-  /** @internal */
-  private _valueMarshaller: ValueMarshaller;
-  /** @internal */
-  private _options: { [key: string]: unknown };
-  /** @internal */
-  private _failCount = 0;
+  static readonly RESEND_SAFE_OPS = Object.freeze([
+    "get",
+    "gat",
+    "touch",
+    "cas",
+    "version",
+    "stats",
+    "resetStats",
+    "noop",
+    "flush",
+    "readMultiReq",
+    "readMultiWithMetadataReq",
+    "pipelinedGet",
+    "pipelinedGetInterleaved",
+    "writeMultiReq",
+    "pipelinedSet",
+    "deleteMultiReq",
+    "pipelinedDelete",
+    "finishPipelinedDelete",
+  ]);
 
-  constructor(client: MemjsClient, server: MemjsServer, options: { [key: string]: unknown } = {}) {
-    this._client = client;
-    this.server = server;
-    this._options = options;
-    this._valueMarshaller = new ValueMarshaller(options);
-  }
+  weight: number;
+  options: { [key: string]: unknown };
+  /** @internal */
+  private _rawMode: boolean;
+  /** @internal */
+  private _valueMarshaller: ValueMarshaller | StringMarshaller;
+  /** @internal */
+  private _connectionManager: ConnectionManager;
 
-  get hostname(): string {
-    return this.server.host;
-  }
-
-  get port(): number {
-    return this.server.port;
+  /** @missingRailsCall max_response_bytes — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  constructor(attribs: string, clientOptions: { [key: string]: unknown } = {}) {
+    const [hostname, port, socketType, weight, userCreds] = ServerConfigParser.parse(attribs);
+    this.weight = weight;
+    this.warnUriCredentials(userCreds);
+    this.options = clientOptions;
+    this._rawMode = !!clientOptions.raw;
+    this._valueMarshaller = this._rawMode
+      ? new StringMarshaller(this.options)
+      : new ValueMarshaller(this.options);
+    this._connectionManager = new ConnectionManager(hostname, port, socketType, this.options);
   }
 
   get name(): string {
-    return `${this.hostname}:${this.port}`;
+    return this._connectionManager.name;
   }
 
-  async request(opkey: string, ...args: unknown[]): Promise<unknown> {
-    this.verifyState(opkey);
+  get hostname(): string {
+    return this._connectionManager.hostname;
+  }
 
+  get port(): number | null {
+    return this._connectionManager.port;
+  }
+
+  get socketType(): string {
+    return this._connectionManager.socketType;
+  }
+
+  get socketTimeout(): number {
+    return this._connectionManager.socketTimeout;
+  }
+
+  close(): void {
+    this._connectionManager.close();
+  }
+
+  isConnected(): boolean {
+    return this._connectionManager.isConnected();
+  }
+
+  isRawMode(): boolean {
+    return this._rawMode;
+  }
+
+  isRawRequest(options: RequestOptions): boolean {
+    return this.isRawMode() || (options != null && typeof options === "object" && !!options.raw);
+  }
+
+  /**
+   * @missingRailsCall check_deadline! — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @missingRailsCall drain_pending_quiet_responses — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @missingRailsCall start_request! — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
+  async request(opkey: string, ...args: unknown[]): Promise<unknown> {
+    await this.verifyState(opkey);
+
+    let requestCompleted = false;
     try {
       const response = await (
         this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
       )[opkey](...args);
-      this._failCount = 0;
+      this.finishRequest(opkey);
+      requestCompleted = true;
       return response;
     } catch (e) {
+      if (e instanceof RetryableNetworkError) {
+        this.raiseUnlessResendSafe(e, opkey, args);
+        throw e;
+      }
+      if (
+        e instanceof MarshalError ||
+        e instanceof UnmarshalError ||
+        e instanceof ValueOverMaxSize
+      ) {
+        if (e instanceof MarshalError) this.logMarshalErr(args[0], e);
+        requestCompleted = true;
+        throw e;
+      }
       if (e instanceof DalliError) throw e;
-      if (!(e instanceof Error)) throw e;
-      throw this.errorOnRequest(e);
+      if (e instanceof Error) {
+        this.logUnexpectedErr(e);
+        this.close();
+      }
+      throw e;
+    } finally {
+      if (!requestCompleted) this.close();
     }
   }
 
-  /** @internal */
-  private verifyState(_opkey: string): void {
-    if (!this.isAlive()) throw new NetworkError(`${this.name} is down`);
-  }
-
-  /** @internal */
-  private errorOnRequest(error: Error): NetworkError {
-    this._failCount += 1;
-    const maxAllowedFailures = (this._options.socketMaxFailures as number | undefined) ?? 2;
-    if (this._failCount < maxAllowedFailures) {
-      return new RetryableNetworkError(`${this.name} failed: ${error.message}`);
-    }
-
-    this._failCount = 0;
-    const downRetryDelay = (this._options.downRetryDelay as number | undefined) ?? 30;
-    this.server.wakeupAt = Date.now() + downRetryDelay * 1000;
-    return new NetworkError(`${this.name} is down: ${error.message}`, { cause: error });
-  }
-
-  isAlive(): boolean {
-    return !(this.server.wakeupAt != null && this.server.wakeupAt > Date.now());
-  }
-
-  close(): void {
-    this.server.close();
-  }
-
-  isRawMode(): boolean {
-    return !!this._options.raw;
-  }
-
-  /** @internal */
-  private perform(key: string, [request, seq]: [Buffer, number]): Promise<MemjsResponse> {
-    return new Promise((resolve, reject) => {
-      this._client.perform(key, request, seq, (err, response) => {
-        if (err) {
-          reject(
-            err.message === "No servers available" ? new RingError("No server available") : err,
+  async isAlive(): Promise<boolean> {
+    for (;;) {
+      try {
+        return await this.ensureConnectedBang();
+      } catch (e) {
+        if (e instanceof RetryableNetworkError) {
+          Dalli.logger().debug(rbInspect(e));
+          Dalli.logger().debug(
+            `retrying connection attempt to ${this.name} because of network error`,
           );
-        } else {
-          resolve(response!);
+          continue;
         }
-      });
-    });
+        if (e instanceof NetworkError) return false;
+        throw e;
+      }
+    }
   }
 
   /** @internal */
-  private write([request, seq]: [Buffer, number], handler: ResponseHandler): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.server.onResponse(
-        seq,
-        Object.assign(
-          (response: MemjsResponse) => {
-            try {
-              handler(response);
-              if (!handler.quiet || response.header.totalBodyLength === 0) resolve();
-            } catch (e) {
-              reject(e);
-            }
-          },
-          { quiet: handler.quiet },
-        ),
-      );
-      this.server.onError(seq, (error) =>
-        setTimeout(() => reject(error), 1000 * (Number(this._client.options.retry_delay) || 0)),
-      );
-      this.server.write(request);
-    });
+  private warnUriCredentials(userCreds: {
+    username?: string | null;
+    password?: string | null;
+  }): void {
+    if (userCreds.username == null && userCreds.password == null) return;
+
+    Dalli.logger().warn(ServersArgNormalizer.URI_CREDENTIAL_WARNING);
   }
 
   /** @internal */
+  private raiseUnlessResendSafe(err: RetryableNetworkError, opkey: string, args: unknown[]): void {
+    if (!err.isRequestSent()) return;
+    if (this.isResendSafe(opkey, args)) return;
+
+    throw new NetworkError(
+      `${this.name}: ${opkey} failed after it was sent, so it may have been applied; ` +
+        `not retrying it. ${err.message}`,
+    );
+  }
+
+  /** @internal */
+  private isResendSafe(opkey: string, args: unknown[]): boolean {
+    switch (opkey) {
+      case "set":
+      case "replace":
+        return this.isNoCas(args[3]);
+      case "delete":
+        return this.isNoCas(args[1]);
+      default:
+        return Base.RESEND_SAFE_OPS.includes(opkey);
+    }
+  }
+
+  /** @internal */
+  private isNoCas(cas: unknown): boolean {
+    return cas == null || Number(cas) === 0;
+  }
+
+  /** @internal */
+  private finishRequest(_opkey: string): void {
+    this._connectionManager.finishRequestBang();
+  }
+
+  /** @internal */
+  private async verifyState(_opkey: string): Promise<void> {
+    if (!(await this.ensureConnectedBang())) this._connectionManager.raiseDownError();
+  }
+
+  /** @internal */
+  private async ensureConnectedBang(): Promise<boolean> {
+    if (this.isConnected()) return true;
+    if (!this._connectionManager.isReconnectDownServer()) return false;
+
+    await this.connect();
+    return this.isConnected();
+  }
+
+  /**
+   * @internal
+   * @missingRailsCall within_connect_deadline — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
+  private async connect(): Promise<void> {
+    await this._connectionManager.establishConnection();
+    this._connectionManager.upBang();
+  }
+
+  /** @internal */
+  private logMarshalErr(key: unknown, err: Error): void {
+    Dalli.logger().error(`Marshalling error for key '${String(key)}': ${err.message}`);
+    Dalli.logger().error(
+      "You are trying to cache a Ruby object which cannot be serialized to memcached.",
+    );
+  }
+
+  /** @internal */
+  private logUnexpectedErr(err: Error): void {
+    Dalli.logger().error(
+      `Unexpected exception during Dalli request: ${err.constructor.name}: ${err.message}`,
+    );
+    Dalli.logger().error(err.stack ?? "");
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
+  private write(frameAndOpaque: [Buffer, number], handler: ResponseHandler): Promise<void> {
+    return this._connectionManager.write(frameAndOpaque, handler);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
+  private async perform(_key: string, frameAndOpaque: [Buffer, number]): Promise<MemjsResponse> {
+    let response: MemjsResponse | null = null;
+    await this.write(frameAndOpaque, (r) => {
+      response = r;
+    });
+    return response!;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
   private raiseUnexpected(response: MemjsResponse): never {
     const message = response.val.toString() || `status ${response.header.status}`;
     if (response.header.status === VALUE_TOO_LARGE) throw new ValueOverMaxSize(message);
     throw new ServerError(message);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
   private retrieve(response: MemjsResponse, raw: boolean): unknown {
     const bitflags = raw ? 0 : response.extras.length >= 4 ? response.extras.readUInt32BE(0) : 0;
     return this._valueMarshaller.retrieve(bytes(response.val), bitflags);
   }
 
   async get(key: string, options: RequestOptions = null): Promise<unknown> {
-    const response = await this.perform(key, frame(this._client, GET, key, "", ""));
+    const response = await this.perform(key, frame(GET, key, "", ""));
     switch (response.header.status) {
       case SUCCESS:
-        return this.retrieve(response, this.isRawMode() || !!options?.raw);
+        return this.retrieve(response, this.isRawRequest(options));
       case KEY_NOT_FOUND:
         return options?.cacheNils ? NOT_FOUND : null;
       default:
@@ -242,27 +356,27 @@ export class Base {
   async touch(key: string, ttl: unknown): Promise<true | null> {
     const extras = Buffer.alloc(4);
     extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
-    const response = await this.perform(key, frame(this._client, TOUCH, key, extras, ""));
+    const response = await this.perform(key, frame(TOUCH, key, extras, ""));
     if (response.header.status === SUCCESS) return true;
     if (response.header.status === KEY_NOT_FOUND) return null;
     this.raiseUnexpected(response);
   }
 
-  async cas(key: string, options: RequestOptions = null): Promise<[unknown, number]> {
-    const response = await this.perform(key, frame(this._client, GET, key, "", ""));
+  async cas(key: string, options: RequestOptions = null): Promise<[unknown, number | bigint]> {
+    const response = await this.perform(key, frame(GET, key, "", ""));
     if (response.header.status === KEY_NOT_FOUND) return [null, 0];
     if (response.header.status !== SUCCESS) this.raiseUnexpected(response);
 
-    return [this.retrieve(response, this.isRawMode() || !!options?.raw), casOf(response)];
+    return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
   async set(
     key: string,
     value: unknown,
     ttl: unknown,
-    cas: number | null,
+    cas: number | bigint | null,
     options: RequestOptions,
-  ): Promise<number | false> {
+  ): Promise<number | bigint | false> {
     return await this.writeStorageReq(SET, key, value, ttl, cas, options);
   }
 
@@ -271,7 +385,7 @@ export class Base {
     value: unknown,
     ttl: unknown,
     options: RequestOptions,
-  ): Promise<number | false> {
+  ): Promise<number | bigint | false> {
     return await this.writeStorageReq(ADD, key, value, ttl, null, options);
   }
 
@@ -279,9 +393,9 @@ export class Base {
     key: string,
     value: unknown,
     ttl: unknown,
-    cas: number | null,
+    cas: number | bigint | null,
     options: RequestOptions,
-  ): Promise<number | false> {
+  ): Promise<number | bigint | false> {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
@@ -290,18 +404,14 @@ export class Base {
     key: string,
     rawValue: unknown,
     ttl: unknown = null,
-    cas: number | null = null,
+    cas: number | bigint | null = null,
     options: RequestOptions = {},
-  ): Promise<number | false> {
-    const [value, bitflags] = this._valueMarshaller.store(
-      key,
-      rawValue,
-      this.isRawMode() ? { ...options, raw: true } : options,
-    );
+  ): Promise<number | bigint | false> {
+    const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
     const extras = Buffer.alloc(8);
     extras.writeUInt32BE(bitflags, 0);
     extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
-    const response = await this.perform(key, frame(this._client, mode, key, extras, value, cas));
+    const response = await this.perform(key, frame(mode, key, extras, value, cas));
     switch (response.header.status) {
       case SUCCESS:
         return casOf(response);
@@ -314,8 +424,12 @@ export class Base {
     }
   }
 
-  async delete(key: string, cas: number | null, _options: RequestOptions = null): Promise<boolean> {
-    const response = await this.perform(key, frame(this._client, DELETE, key, "", "", cas));
+  async delete(
+    key: string,
+    cas: number | bigint | null,
+    _options: RequestOptions = null,
+  ): Promise<boolean> {
+    const response = await this.perform(key, frame(DELETE, key, "", "", cas));
     switch (response.header.status) {
       case SUCCESS:
         return true;
@@ -329,44 +443,41 @@ export class Base {
 
   async decr(
     key: string,
-    count: number,
+    count: number | bigint,
     ttl: unknown,
-    initial: number | null,
+    initial: number | bigint | null,
     options: RequestOptions = null,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     return await this.decrIncr(false, key, count, ttl, initial, options);
   }
 
   async incr(
     key: string,
-    count: number,
+    count: number | bigint,
     ttl: unknown,
-    initial: number | null,
+    initial: number | bigint | null,
     options: RequestOptions = null,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     return await this.decrIncr(true, key, count, ttl, initial, options);
   }
 
   async decrIncr(
     incr: boolean,
     key: string,
-    delta: number,
+    delta: number | bigint,
     ttl: unknown,
-    initial: number | null,
+    initial: number | bigint | null,
     _options: RequestOptions = null,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     const extras = Buffer.alloc(20);
     extras.writeBigUInt64BE(BigInt(delta), 0);
     extras.writeBigUInt64BE(BigInt(initial ?? 0), 8);
     if (initial == null) extras.writeUInt32BE(0xffffffff, 16);
     else extras.writeInt32BE(TtlSanitizer.sanitize(ttl), 16);
-    const response = await this.perform(
-      key,
-      frame(this._client, incr ? INCREMENT : DECREMENT, key, extras, ""),
-    );
+    const response = await this.perform(key, frame(incr ? INCREMENT : DECREMENT, key, extras, ""));
     switch (response.header.status) {
       case SUCCESS:
-        return Number(response.val.readBigUInt64BE(0));
+        return integer(response.val.readBigUInt64BE(0));
       case KEY_NOT_FOUND:
         return null;
       default:
@@ -378,7 +489,7 @@ export class Base {
     const extras = Buffer.alloc(4);
     extras.writeUInt32BE(delay);
     let status = SUCCESS;
-    await this.write(frame(this._client, FLUSH, "", extras, ""), (response) => {
+    await this.write(frame(FLUSH, "", extras, ""), (response) => {
       status = response.header.status;
     });
     if (status !== SUCCESS) throw new ServerError(`flush failed: status ${status}`);
@@ -388,7 +499,7 @@ export class Base {
   async stats(info: string | null = null): Promise<Record<string, string>> {
     const values: Record<string, string> = {};
     await this.write(
-      frame(this._client, STAT, info ?? "", "", ""),
+      frame(STAT, info ?? "", "", ""),
       Object.assign(
         (response: MemjsResponse) => {
           if (response.header.totalBodyLength === 0) return;
@@ -407,7 +518,7 @@ export class Base {
 
   async version(): Promise<string> {
     let version = "";
-    await this.write(frame(this._client, VERSION, "", "", ""), (response) => {
+    await this.write(frame(VERSION, "", "", ""), (response) => {
       version = response.val.toString();
     });
     return version;
@@ -419,29 +530,36 @@ export class Base {
   ): Promise<Map<string, unknown>> {
     const results = new Map<string, unknown>();
     let error: unknown = null;
-    const raw = this.isRawMode() || !!options?.raw;
+    const raw = this.isRawRequest(options);
     const seqs: number[] = [];
     const buffers: Buffer[] = [];
+    const sock = this._connectionManager.sock!;
     for (const key of keys) {
-      const [request, seq] = frame(this._client, GETKQ, key, "", "");
+      const [request, seq] = frame(GETKQ, key, "", "");
       seqs.push(seq);
       buffers.push(request);
-      this.server.onResponse(seq, (response) => {
-        if (response.header.status !== SUCCESS) return;
-        try {
-          results.set(response.key.toString(), this.retrieve(response, raw));
-        } catch (e) {
-          error ??= e;
-        }
-      });
+      sock.onResponse(
+        seq,
+        Object.assign(
+          (response: MemjsResponse) => {
+            if (response.header.status !== SUCCESS) return;
+            try {
+              results.set(response.key.toString(), this.retrieve(response, raw));
+            } catch (e) {
+              error ??= e;
+            }
+          },
+          { quiet: true },
+        ),
+      );
     }
-    const [noop, noopSeq] = frame(this._client, NOOP, "", "", "");
+    const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
       await this.write([Buffer.concat([...buffers, noop]), noopSeq], () => undefined);
     } finally {
       for (const seq of seqs) {
-        delete this.server.responseCallbacks[seq];
-        delete this.server.errorCallbacks[seq];
+        delete sock.responseCallbacks[seq];
+        delete sock.errorCallbacks[seq];
       }
     }
     if (error !== null) throw error;

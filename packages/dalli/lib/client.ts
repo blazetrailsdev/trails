@@ -1,6 +1,12 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { Dalli, NOT_FOUND, RetryableNetworkError } from "./dalli.js";
+import {
+  Dalli,
+  NOT_FOUND,
+  NetworkError,
+  RetryableNetworkError,
+  UnexpectedReplyKeyError,
+} from "./dalli.js";
 import { KeyManager } from "./key-manager.js";
 import type { Base } from "./protocol/base.js";
 import { TtlSanitizer } from "./protocol/ttl-sanitizer.js";
@@ -99,19 +105,21 @@ export class Client {
 
   async cas(
     key: string,
-    ttl: unknown,
-    reqOptions: RequestOptions,
-    block: (value: unknown) => unknown,
+    ttl: unknown = null,
+    reqOptions: RequestOptions | CasBlock = null,
+    block?: CasBlock,
   ): Promise<number | false | null> {
+    [ttl, reqOptions, block] = casArgs(ttl, reqOptions, block);
     return await this.casCore(key, false, ttl, reqOptions, block);
   }
 
   async casBang(
     key: string,
-    ttl: unknown,
-    reqOptions: RequestOptions,
-    block: (value: unknown) => unknown,
+    ttl: unknown = null,
+    reqOptions: RequestOptions | CasBlock = null,
+    block?: CasBlock,
   ): Promise<number | false | null> {
+    [ttl, reqOptions, block] = casArgs(ttl, reqOptions, block);
     return await this.casCore(key, true, ttl, reqOptions, block);
   }
 
@@ -196,12 +204,13 @@ export class Client {
     ttl: unknown = null,
     default_: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     const amount = this.validateUint64("amt", amt);
     const dflt = this.validateUint64("default", default_);
 
     return (await this.perform("incr", key, amount, this.ttlOrDefault(ttl), dflt, reqOptions)) as
       | number
+      | bigint
       | null;
   }
 
@@ -211,12 +220,13 @@ export class Client {
     ttl: unknown = null,
     default_: unknown = null,
     reqOptions: RequestOptions = null,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     const amount = this.validateUint64("amt", amt);
     const dflt = this.validateUint64("default", default_);
 
     return (await this.perform("decr", key, amount, this.ttlOrDefault(ttl), dflt, reqOptions)) as
       | number
+      | bigint
       | null;
   }
 
@@ -226,7 +236,7 @@ export class Client {
     const results: (true | null)[] = [];
     for (const s of this.ring().servers) {
       try {
-        results.push((await s.request("flush", d)) as true);
+        results.push((await s.request("flush", Number(d))) as true);
       } catch (e) {
         if (!(e instanceof Error)) throw e;
         firstError ??= e;
@@ -246,7 +256,7 @@ export class Client {
     if (!(type != null && Client.ALLOWED_STAT_KEYS.includes(type))) type = null;
     const values: Record<string, Record<string, string> | null> = {};
     for (const server of this.ring().servers) {
-      values[server.name] = server.isAlive()
+      values[server.name] = (await server.isAlive())
         ? ((await server.request("stats", type ?? "")) as Record<string, string>)
         : null;
     }
@@ -256,7 +266,9 @@ export class Client {
   async resetStats(): Promise<(true | null)[]> {
     const results: (true | null)[] = [];
     for (const server of this.ring().servers) {
-      results.push(server.isAlive() ? ((await server.request("resetStats")) as true) : null);
+      results.push(
+        (await server.isAlive()) ? ((await server.request("resetStats")) as true) : null,
+      );
     }
     return results;
   }
@@ -264,13 +276,15 @@ export class Client {
   async version(): Promise<Record<string, string | null>> {
     const values: Record<string, string | null> = {};
     for (const server of this.ring().servers) {
-      values[server.name] = server.isAlive() ? ((await server.request("version")) as string) : null;
+      values[server.name] = (await server.isAlive())
+        ? ((await server.request("version")) as string)
+        : null;
     }
     return values;
   }
 
-  aliveBang(): Base {
-    return this.ring().serverForKey("");
+  async aliveBang(): Promise<Base> {
+    return await this.ring().serverForKey("");
   }
 
   close(): void {
@@ -294,39 +308,98 @@ export class Client {
     return await block(this);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall pipelined_getter — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   */
   private async getMultiHash(
     keys: string[],
     reqOptions: RequestOptions = null,
   ): Promise<Map<string, unknown>> {
+    if (this.ring().servers.length === 1) return await this.singleServerGetMulti(keys, reqOptions);
+
     const callerKeys = this._keyManager.callerKeysByWireKey(keys);
     const hash = new Map<string, unknown>();
-    for (const [server, wireKeys] of this.ring().keysGroupedByServer([...callerKeys.keys()])) {
+    const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
+    for (const [server, wireKeys] of grouped) {
       if (server === null) continue;
-      let results: Map<string, unknown>;
-      for (;;) {
-        try {
-          results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
-            string,
-            unknown
-          >;
-          break;
-        } catch (e) {
-          if (!(e instanceof RetryableNetworkError)) throw e;
-          Dalli.logger().debug(rbInspect(e));
-          Dalli.logger().debug("retrying single-server get_multi because of network error");
-        }
-      }
-      for (const [key, value] of results) {
-        const callerKey = this._keyManager.callerKey(callerKeys, key);
-        if (callerKey !== undefined) hash.set(callerKey, value);
+      const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
+        string,
+        unknown
+      >;
+      for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
+        hash.set(key, value);
       }
     }
     return hash;
   }
 
   /** @internal */
-  private validateUint64(name: string, value: unknown): number | null {
+  private async singleServer({
+    retried = false,
+  }: { retried?: boolean } = {}): Promise<Base | null> {
+    const server = this.ring().servers[0];
+    if (server && (await server.isAlive())) return server;
+    if (retried && !this.ring().isFailover()) {
+      throw new NetworkError(`${server?.name} failed during this request and is still unreachable`);
+    }
+
+    return null;
+  }
+
+  /**
+   * @internal
+   * @missingRailsArgs debug — PERMANENT
+   */
+  private async singleServerGetMulti(
+    keys: string[],
+    reqOptions: RequestOptions = null,
+  ): Promise<Map<string, unknown>> {
+    let retried = false;
+    for (;;) {
+      try {
+        const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+        const server = await this.singleServer({ retried });
+        if (!server) return new Map();
+
+        return this.resultsForCallerKeys(
+          (await server.request("readMultiReq", [...callerKeys.keys()], reqOptions)) as Map<
+            string,
+            unknown
+          >,
+          callerKeys,
+        );
+      } catch (e) {
+        if (e instanceof RetryableNetworkError) {
+          Dalli.logger().debug(rbInspect(e));
+          Dalli.logger().debug("retrying single-server get_multi because of network error");
+          retried = true;
+          continue;
+        }
+        if (e instanceof UnexpectedReplyKeyError) {
+          Dalli.logger().warn(e.message);
+          return new Map();
+        }
+        throw e;
+      }
+    }
+  }
+
+  /** @internal */
+  private resultsForCallerKeys(
+    results: Map<string, unknown>,
+    callerKeys: Map<string, string>,
+  ): Map<string, unknown> {
+    const hash = new Map<string, unknown>();
+    for (const [key, value] of results) {
+      const callerKey = this._keyManager.callerKey(callerKeys, key);
+      if (callerKey !== undefined) hash.set(callerKey, value);
+    }
+    return hash;
+  }
+
+  /** @internal */
+  private validateUint64(name: string, value: unknown): bigint | null {
     if (value == null) return null;
 
     let int: bigint | null = null;
@@ -334,7 +407,7 @@ export class Client {
     else if (typeof value === "bigint") int = value;
     else if (typeof value === "string" && /^[+-]?\d+(_\d+)*$/.test(value))
       int = BigInt(value.replace(/_/g, ""));
-    if (int !== null && int >= 0n && int <= MAX_UINT64) return Number(int);
+    if (int !== null && int >= 0n && int <= MAX_UINT64) return int;
 
     throw new ArgumentError(
       `${name} must be an Integer between 0 and ${MAX_UINT64}, got ${rbInspect(value)}`,
@@ -434,7 +507,7 @@ export class Client {
       const validatedKey = this._keyManager.validateKey(String(key));
 
       try {
-        const server = this.ring().serverForKey(validatedKey);
+        const server = await this.ring().serverForKey(validatedKey);
         return await server.request(op, validatedKey, ...args);
       } catch (e) {
         if (!(e instanceof RetryableNetworkError)) throw e;
@@ -464,3 +537,15 @@ export class Client {
 }
 
 Dalli.Client = Client;
+
+type CasBlock = (value: unknown) => unknown;
+
+function casArgs(
+  ttl: unknown,
+  reqOptions: RequestOptions | CasBlock,
+  block: CasBlock | undefined,
+): [unknown, RequestOptions, CasBlock] {
+  if (typeof ttl === "function") return [null, null, ttl as CasBlock];
+  if (typeof reqOptions === "function") return [ttl, null, reqOptions];
+  return [ttl, reqOptions, block!];
+}

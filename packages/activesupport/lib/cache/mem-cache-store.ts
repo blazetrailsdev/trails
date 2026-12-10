@@ -108,7 +108,7 @@ export class MemCacheStore extends Store implements CacheStore {
     name: string,
     amount = 1,
     options?: StoreOptions,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
 
@@ -123,7 +123,7 @@ export class MemCacheStore extends Store implements CacheStore {
     name: string,
     amount = 1,
     options?: StoreOptions,
-  ): Promise<number | null> {
+  ): Promise<number | bigint | null> {
     options = this.mergedOptions(options);
     const key = await this.normalizeKey(name, options);
 
@@ -268,7 +268,10 @@ export class MemCacheStore extends Store implements CacheStore {
         !(
           error instanceof DalliError ||
           error instanceof TimeoutError ||
-          (error instanceof Error && error.constructor === Error)
+          (error instanceof Error &&
+            error.constructor === Error &&
+            (error.message === "pool is draining and cannot accept work" ||
+              error.message === "max waitingClients count exceeded"))
         )
       ) {
         throw error;

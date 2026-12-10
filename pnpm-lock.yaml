@@ -3191,6 +3191,9 @@ importers:
       '@blazetrails/chunky-png':
         specifier: workspace:*
         version: link:../../packages/chunky-png
+      '@blazetrails/dalli':
+        specifier: workspace:*
+        version: link:../../packages/dalli
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date
