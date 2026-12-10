@@ -73,6 +73,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/tzinfo", "../tzinfo/lib/index.ts"],
   ["@blazetrails/et-orbi", "../et-orbi/lib/et-orbi.ts"],
   ["@blazetrails/raabro", "../raabro/lib/raabro.ts"],
+  ["@blazetrails/connection-pool", "../connection-pool/lib/index.ts"],
   ["@blazetrails/msgpack", "../msgpack/lib/index.ts"],
   ["@blazetrails/sqlite3/engine/better-sqlite3", "../sqlite3/lib/engine/better-sqlite3.ts"],
   ["@blazetrails/sqlite3/engine/libsql", "../sqlite3/lib/engine/libsql.ts"],

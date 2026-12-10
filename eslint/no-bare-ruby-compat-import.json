@@ -15,6 +15,7 @@
   "builder",
   "chronic",
   "chunky-png",
+  "connection-pool",
   "et-orbi",
   "fugit",
   "html-sanitizer",

@@ -82,6 +82,12 @@ class WeakMap<K extends object, V = unknown> {
     return keys;
   }
 
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/weakmap.c:342 `wmap_each_value` */
+  async eachValue(block: (value: V) => unknown): Promise<this> {
+    for (const key of this.keys()) await block(this.get(key) as V);
+    return this;
+  }
+
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/weakmap.c:315 */
   async eachKey(block: (key: K) => unknown): Promise<this> {
     for (const entry of this.#entries) {

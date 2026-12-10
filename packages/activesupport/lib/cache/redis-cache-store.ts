@@ -1,6 +1,5 @@
 import "../constants.redis-cache-store.generated.js";
-import { createPool, type Pool } from "generic-pool";
-import { TimeoutError } from "generic-pool/lib/errors.js";
+import { ConnectionPool, type Wrapper } from "@blazetrails/connection-pool";
 import { Redis, ReplyError, type ChainableCommander, type RedisOptions } from "ioredis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
@@ -8,7 +7,7 @@ import { Gem } from "@blazetrails/ruby-compat/gem";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
 import { ActiveSupport } from "../namespaces.js";
@@ -23,7 +22,7 @@ import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
-type RedisClient = Redis | Pool<Redis>;
+type RedisClient = Redis | ConnectionPool<Redis> | Wrapper<Redis>;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
@@ -71,13 +70,12 @@ function _parseInfo(info: string): Record<string, string> {
 async function _then<T>(redis: RedisClient, block: (c: Redis) => T | Promise<T>): Promise<T> {
   try {
     if (redis instanceof Redis) return await block(redis);
-    return await redis.use(block);
+    if (redis instanceof ConnectionPool) return await redis.then(block);
+    return await redis.with(block);
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.constructor === Error ||
-        error instanceof AggregateError ||
-        error instanceof TimeoutError)
+      (error.constructor === Error || error instanceof AggregateError)
     ) {
       throw new BaseError(error.message, { cause: error });
     }
@@ -106,9 +104,9 @@ export class RedisCacheStore extends Store implements CacheStore {
     url = null,
     ...redisOptions
   }: {
-    redis?: Redis | (() => Redis) | null;
+    redis?: RedisClient | (() => Redis) | null;
     url?: string | string[] | null;
-  } & RedisOptions = {}): Redis {
+  } & RedisOptions = {}): RedisClient {
     const urls = url == null ? [] : Array.isArray(url) ? url : [url];
 
     if (typeof redis === "function") {
@@ -157,22 +155,24 @@ export class RedisCacheStore extends Store implements CacheStore {
       }
     }
     super(universalOptions);
-    const poolOptions = (this.constructor as typeof RedisCacheStore).retrievePoolOptions(
-      redisOptions,
-    );
-    if (poolOptions) {
-      this.redis = createPool(
-        {
-          create: async () => RedisCacheStore.buildRedis(redisOptions),
-          destroy: async (c) => void (await c.quit()),
-        },
-        {
-          max: poolOptions.size as number,
-          acquireTimeoutMillis: (poolOptions.timeout as number) * 1000,
-        },
+    const redis = (redisOptions as { redis?: unknown }).redis;
+
+    const alreadyPool =
+      (redis != null && (redis as object).constructor === ConnectionPool) ||
+      (rbObjRespondTo(redis, "wrappedPool") &&
+        (redis as Wrapper).wrappedPool().constructor === ConnectionPool);
+
+    let poolOptions;
+    if (
+      !alreadyPool &&
+      (poolOptions = (this.constructor as typeof RedisCacheStore).retrievePoolOptions(redisOptions))
+    ) {
+      this.redis = new ConnectionPool<Redis>(
+        poolOptions,
+        () => (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions) as Redis,
       );
     } else {
-      this.redis = RedisCacheStore.buildRedis(redisOptions);
+      this.redis = (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions);
     }
     this.maxKeyBytesize = MAX_KEY_BYTESIZE;
     this._errorHandler = errorHandler;
@@ -533,7 +533,12 @@ export class RedisCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (error instanceof RedisError || error instanceof BaseError) {
+      if (
+        error instanceof RedisError ||
+        error instanceof BaseError ||
+        error instanceof ConnectionPool.Error ||
+        error instanceof ConnectionPool.TimeoutError
+      ) {
         this._errorHandler?.({ method, exception: error, returning });
         return returning;
       }
