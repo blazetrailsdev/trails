@@ -254,15 +254,24 @@ export interface EmitStep {
   suffix?: string;
 }
 
-const BLOCK_CALL_RE =
-  /^(\s*)(?!(?:if|for|while|switch|catch|function|const|let|var|return|await|else|do|try|yield|new|typeof|void)\b)[\w$]+\s*\(/;
+const ASYNC_BLOCK_HELPER_RE =
+  /^(\s*)(await\s+)?(?:context\.|this\.)?(?:contentFor|provide|cache|cacheIf|cacheUnless|capture)\s*\(/;
+
+function opensOwnBlock(value: string, openParen: number): boolean {
+  let depth = 0;
+  for (let i = openParen; i < value.length; i++) {
+    if (value[i] === "(") depth++;
+    else if (value[i] === ")" && --depth === 0) return false;
+  }
+  return depth > 0;
+}
 
 function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
-  if (node.kind !== "code" || !awaits || !FUNCTION_BLOCK_RE.test(node.value.trimEnd())) return node;
-  if (/^\s*await\s+[\w$]+\s*\(/.test(node.value)) return { ...node, value: asyncArrow(node.value) };
-  const m = BLOCK_CALL_RE.exec(node.value);
-  if (m === null) return node;
-  return { ...node, value: asyncArrow(`${m[1]}await ${node.value.slice(m[1].length)}`) };
+  if (node.kind !== "code" || !awaits || !ARROW_BLOCK_RE.test(node.value.trimEnd())) return node;
+  const m = ASYNC_BLOCK_HELPER_RE.exec(node.value);
+  if (m === null || !opensOwnBlock(node.value, m[0].length - 1)) return node;
+  const value = m[2] === undefined ? `${m[1]}await ${node.value.slice(m[1].length)}` : node.value;
+  return { ...node, value: asyncArrow(value) };
 }
 
 export function* emitSteps(
