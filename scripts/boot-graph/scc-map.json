@@ -1586,6 +1586,10 @@
       "module": "thread.js",
       "scc": 0
     },
+    "rbFSpawn": {
+      "module": "kernel-fork.js",
+      "scc": null
+    },
     "rbFSystem": {
       "module": "kernel-system.js",
       "scc": null
@@ -2140,6 +2144,10 @@
     },
     "SimpleDelegator": {
       "module": "delegate.js",
+      "scc": null
+    },
+    "Singleton": {
+      "module": "singleton.js",
       "scc": null
     },
     "size": {
