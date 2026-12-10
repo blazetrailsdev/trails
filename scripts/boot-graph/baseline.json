@@ -3,7 +3,7 @@
   "total": 1772,
   "packages": {
     "activerecord": 347,
-    "ruby-compat": 203,
+    "ruby-compat": 204,
     "activesupport": 195,
     "actionpack": 140,
     "actionview": 118,
@@ -36,8 +36,8 @@
     "tse-compiler": 7,
     "entities": 5
   },
-  "rubyCompatTarget": 203,
-  "rubyCompatTargetWithWholeBarrelImports": 203,
+  "rubyCompatTarget": 204,
+  "rubyCompatTargetWithWholeBarrelImports": 204,
   "wholeBarrelImports": [],
   "appTarget": 1772,
   "rubyCompatMarks": {
