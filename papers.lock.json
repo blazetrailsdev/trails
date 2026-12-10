@@ -295,6 +295,16 @@
         "chunky_png@v1.4.0"
       ]
     },
+    "@blazetrails/dalli": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat",
+        "memjs@1.3.2"
+      ],
+      "upstreams": [
+        "dalli@v5.5.0"
+      ]
+    },
     "@blazetrails/date": {
       "license": "MIT AND (BSD-2-Clause OR Ruby)",
       "dependencies": [
@@ -1264,6 +1274,10 @@
       "dependencies": []
     },
     "marked@16.4.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "memjs@1.3.2": {
       "license": "MIT",
       "dependencies": []
     },

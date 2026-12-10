@@ -10,7 +10,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { Generic } from "@blazetrails/ruby-compat/uri";
 import { Utils } from "@blazetrails/rack";
-import type { Client as DalliClient } from "memjs";
+import type { Client as DalliClient } from "@blazetrails/dalli";
 
 type Part = string | Uint8Array;
 type RackBody = (Iterable<Part> | { each(block: (part: Part) => unknown): unknown }) & {
@@ -260,12 +260,6 @@ EntityStore.FILE = Disk;
 export class MemCacheBase extends EntityStore {
   cache!: DalliClient;
 
-  /** @noRailsEquivalent PERMANENT */
-  keyWithNamespace(key: string): string {
-    const namespace = this.cache.options.namespace;
-    return namespace == null ? key : `${String(namespace)}:${key}`;
-  }
-
   async open(key: string): Promise<Part[] | null> {
     const data = await (this as unknown as Dalli).read(key);
     return data != null ? [data] : null;
@@ -295,7 +289,6 @@ export class MemCacheBase extends EntityStore {
 extend(MemCacheBase, Utils);
 
 export class Dalli extends MemCacheBase {
-  /** @missingRailsCall new — PERMANENT */
   protected constructor(
     _server: unknown = "localhost:11211",
     _options: Record<string, unknown> = {},
@@ -311,32 +304,28 @@ export class Dalli extends MemCacheBase {
     const store = rbClassNewInstance(this, server, options) as Dalli;
     store.cache = rbObjRespondTo(server, "stats")
       ? (server as DalliClient)
-      : (await import("memjs")).Client.create(server as string, options);
+      : new (await import("@blazetrails/dalli")).Client(server, options);
     return store;
   }
 
   async isExist(key: string): Promise<boolean> {
-    return (await this.cache.get(this.keyWithNamespace(key))).value != null;
+    return (await this.cache.get(key)) != null;
   }
 
   async read(key: string): Promise<Part | null> {
-    let { value: data } = await this.cache.get(this.keyWithNamespace(key));
-    if (data instanceof Uint8Array)
-      data = new Uint8Array(data.buffer, data.byteOffset, data.length);
-    return data;
+    const data = await this.cache.get(key);
+    return data as Part | null;
   }
 
-  /** @missingRailsArgs set — PERMANENT */
   async write(body: RackBody, ttl: number | null = null): Promise<[string, number] | null> {
     const buf = new StringIO(new Uint8Array(0));
     const [key, size] = await this.slurp(body, (part) => buf.write(part));
-    if (await this.cache.set(this.keyWithNamespace(key), buf.string(), { expires: ttl }))
-      return [key, size];
+    if (await this.cache.set(key, buf.string(), ttl)) return [key, size];
     return null;
   }
 
   async purge(key: string): Promise<null> {
-    await this.cache.delete(this.keyWithNamespace(key));
+    await this.cache.delete(key);
     return null;
   }
 }

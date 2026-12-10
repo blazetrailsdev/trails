@@ -3,7 +3,7 @@ import { itWorksForCacheBackedFeatures } from "../../support/cache-store-helper.
 import { MemCacheStore } from "@blazetrails/activesupport/cache/mem-cache-store";
 import { SimpleDelegator } from "@blazetrails/ruby-compat";
 import type { Pool } from "generic-pool";
-import { Client } from "memjs";
+import { Client } from "@blazetrails/dalli";
 import { afterEach, beforeEach, describe } from "vitest";
 
 import { Attack } from "../../../lib/index.js";
@@ -22,7 +22,7 @@ describe.runIf(MEMCACHE_SERVERS)(
       ).__getobj__() as MemCacheStore;
       await store.clear();
       const data = (store as unknown as { _data: Client | Pool<Client> })._data;
-      if (data instanceof Client) data.close();
+      if (data instanceof Client) await data.close();
       else await data.drain().then(() => data.clear());
     });
 

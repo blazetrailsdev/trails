@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "generic-pool";
 import { Time as RubyTime } from "@blazetrails/date";
-import { Client } from "memjs";
+import { Client, DalliError } from "@blazetrails/dalli";
+import { Base } from "@blazetrails/dalli/protocol/base";
+import { TimeoutError } from "generic-pool/lib/errors.js";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
-import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { minutes } from "../../../lib/duration.js";
 import { Entry } from "../../../lib/cache/entry.js";
 import { deflate, inflate } from "../../../lib/gzip.js";
@@ -41,18 +42,20 @@ function client(cache: MemCacheStore): Client {
   return (cache as unknown as Private)._data as Client;
 }
 
-function withMemcacheServersEnvironmentVariable(value: string, block: () => void) {
+function withMemcacheServersEnvironmentVariable(value: string | null, block: () => void) {
   const originalValue = process.env.MEMCACHE_SERVERS;
-  process.env.MEMCACHE_SERVERS = value;
+  if (value == null) delete process.env.MEMCACHE_SERVERS;
+  else process.env.MEMCACHE_SERVERS = value;
   try {
     block();
   } finally {
-    process.env.MEMCACHE_SERVERS = originalValue ?? "";
+    if (originalValue === undefined) delete process.env.MEMCACHE_SERVERS;
+    else process.env.MEMCACHE_SERVERS = originalValue;
   }
 }
 
 function servers(cache: MemCacheStore): string[] {
-  return client(cache).servers.map((server) => `${server.host}:${server.port}`);
+  return (client(cache) as unknown as { _normalizedServers: string[] })._normalizedServers;
 }
 
 describe("MemCacheStoreTest", () => {
@@ -87,7 +90,7 @@ describe("MemCacheStoreTest", () => {
     await cache.clear();
     for (const store of stores) {
       const data = (store as unknown as Private)._data;
-      if (data instanceof Client) data.close();
+      if (data instanceof Client) await data.close();
       else await data.drain().then(() => data.clear());
     }
     stores = [];
@@ -128,8 +131,18 @@ describe("MemCacheStoreTest", () => {
   });
   failureSafetyBehavior({
     ...host,
-    emulatingUnavailability: (block) =>
-      block(lookupStore("localhost:1", { retries: 0, timeout: 0.05 })),
+    emulatingUnavailability: async (block) => {
+      vi.spyOn(Base.prototype, "isAlive").mockResolvedValue(false);
+      vi.spyOn(
+        Base.prototype as unknown as { ensureConnectedBang(): Promise<boolean> },
+        "ensureConnectedBang",
+      ).mockResolvedValue(false);
+      try {
+        return await block(lookupStore());
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
   });
 
   it("validate pool arguments", () => {
@@ -234,7 +247,8 @@ describe("MemCacheStoreTest", () => {
     expect(set).toHaveBeenCalledWith(
       "key_with_expires_at",
       "bar",
-      expect.objectContaining({ expires: 30 * 60 }),
+      30 * 60,
+      expect.objectContaining({ namespace: null, pool: false, raw: true, expiresIn: 1800 }),
     );
   });
 
@@ -245,9 +259,9 @@ describe("MemCacheStoreTest", () => {
 
   it("increment expires in", async () => {
     const cache = lookupStore({ raw: true, namespace: null });
-    const incr = vi.spyOn(client(cache), "increment");
+    const incr = vi.spyOn(client(cache), "incr");
     await cache.increment("foo", 1, { expiresIn: 60 });
-    expect(incr).toHaveBeenCalledWith("foo", 1, { expires: 60, initial: 1 });
+    expect(incr).toHaveBeenCalledWith("foo", 1, 60, 1);
   });
 
   it("decrement unset key", async () => {
@@ -257,9 +271,9 @@ describe("MemCacheStoreTest", () => {
 
   it("decrement expires in", async () => {
     const cache = lookupStore({ raw: true, namespace: null });
-    const decr = vi.spyOn(client(cache), "decrement");
+    const decr = vi.spyOn(client(cache), "decr");
     await cache.decrement("foo", 1, { expiresIn: 60 });
-    expect(decr).toHaveBeenCalledWith("foo", 1, { expires: 60, initial: 0 });
+    expect(decr).toHaveBeenCalledWith("foo", 1, 60, 0);
   });
 
   it("dalli cache nils", async () => {
@@ -304,31 +318,32 @@ describe("MemCacheStoreTest", () => {
     expect(add).toHaveBeenCalledWith(
       "foo",
       expect.anything(),
-      expect.objectContaining({ expires: 1, expiresIn: 1, unlessExist: true }),
+      1,
+      expect.objectContaining({ namespace: null, pool: false, expiresIn: 1, unlessExist: true }),
     );
   });
 
   it("forwards string addresses if present", () => {
-    const expectedAddresses = ["first:11211", "second:11211"];
-    const cache = lookupStore(["first", "second"], {});
+    const expectedAddresses = ["first", "second"];
+    const cache = lookupStore(expectedAddresses, {});
 
     expect(servers(cache)).toEqual(expectedAddresses);
   });
 
   it("falls back to localhost if no address provided and memcache servers undefined", () => {
-    withMemcacheServersEnvironmentVariable("", () => {
+    withMemcacheServersEnvironmentVariable(null, () => {
       const cache = cacheLookupStore(":mem_cache_store", { pool: false }) as MemCacheStore;
       stores.push(cache);
 
-      expect(servers(cache)).toEqual(["localhost:11211"]);
+      expect(servers(cache)).toEqual(["127.0.0.1:11211"]);
     });
   });
 
   it("falls back to localhost if address provided as nil", () => {
-    withMemcacheServersEnvironmentVariable("", () => {
+    withMemcacheServersEnvironmentVariable(null, () => {
       const cache = lookupStore(null, {});
 
-      expect(servers(cache)).toEqual(["localhost:11211"]);
+      expect(servers(cache)).toEqual(["127.0.0.1:11211"]);
     });
   });
 
@@ -337,16 +352,16 @@ describe("MemCacheStoreTest", () => {
       const cache = cacheLookupStore(":mem_cache_store", { pool: false }) as MemCacheStore;
       stores.push(cache);
 
-      expect(servers(cache)).toEqual(["custom_host:11211"]);
+      expect(servers(cache)).toEqual(["custom_host"]);
     });
   });
 
   it("can load raw values from dalli store", async () => {
     const key = "test-with-value-the-way-the-dalli-store-did";
 
-    await client(cache).set(await normalizeKey(key), "value", {
-      expires: 0,
-    });
+    await client(cache).with(async (c) =>
+      c.set(await normalizeKey(key), "value", 0, { compress: false }),
+    );
     expect(await cache.read(key)).toBeNull();
     expect(await cache.fetch(key, () => "value")).toEqual("value");
   });
@@ -354,9 +369,9 @@ describe("MemCacheStoreTest", () => {
   it("can load raw falsey values from dalli store", async () => {
     const key = "test-with-false-value-the-way-the-dalli-store-did";
 
-    await client(cache).set(await normalizeKey(key), Marshal.dump(false), {
-      expires: 0,
-    });
+    await client(cache).with(async (c) =>
+      c.set(await normalizeKey(key), false, 0, { compress: false }),
+    );
     expect(await cache.read(key)).toBeNull();
     expect(await cache.fetch(key, () => false)).toEqual(false);
   });
@@ -364,9 +379,9 @@ describe("MemCacheStoreTest", () => {
   it("can load raw values from dalli store with local cache", async () => {
     const key = "test-with-value-the-way-the-dalli-store-did-with-local-cache";
 
-    await client(cache).set(await normalizeKey(key), "value", {
-      expires: 0,
-    });
+    await client(cache).with(async (c) =>
+      c.set(await normalizeKey(key), "value", 0, { compress: false }),
+    );
     await cache.withLocalCache(async () => {
       expect(await cache.read(key)).toBeNull();
       expect(await cache.fetch(key, () => "value")).toEqual("value");
@@ -376,9 +391,9 @@ describe("MemCacheStoreTest", () => {
   it("can load raw falsey values from dalli store with local cache", async () => {
     const key = "test-with-false-value-the-way-the-dalli-store-did-with-local-cache";
 
-    await client(cache).set(await normalizeKey(key), Marshal.dump(false), {
-      expires: 0,
-    });
+    await client(cache).with(async (c) =>
+      c.set(await normalizeKey(key), false, 0, { compress: false }),
+    );
     await cache.withLocalCache(async () => {
       expect(await cache.read(key)).toBeNull();
       expect(await cache.fetch(key, () => false)).toEqual(false);
@@ -388,28 +403,27 @@ describe("MemCacheStoreTest", () => {
   it("can read multi entries raw values from dalli store", async () => {
     const key = "test-with-nil-value-the-way-the-dalli-store-did";
 
-    await client(cache).set(await normalizeKey(key), Marshal.dump(null), {
-      expires: 0,
-    });
+    await client(cache).with(async (c) =>
+      c.set(await normalizeKey(key), null, 0, { compress: false }),
+    );
     expect(await (cache as unknown as Private).readMultiEntries([key], {})).toEqual(new Map());
   });
 
   it("falls back to default value when client raises dalli error", async () => {
     const cache = lookupStore();
-    vi.spyOn(client(cache), "get").mockRejectedValue(new Error("MemJS GET: test error"));
+    vi.spyOn(client(cache), "getMulti").mockRejectedValue(new DalliError("test error"));
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
   it("falls back to default value when client raises connection pool timeout error", async () => {
     const cache = lookupStore();
-    const timeoutError = Object.assign(new Error("test error"), { name: "TimeoutError" });
-    vi.spyOn(client(cache), "get").mockRejectedValue(timeoutError);
+    vi.spyOn(client(cache), "getMulti").mockRejectedValue(new TimeoutError("test error"));
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
   it("falls back to default value when client raises connection pool error", async () => {
     const cache = lookupStore();
-    vi.spyOn(client(cache), "get").mockRejectedValue(
+    vi.spyOn(client(cache), "getMulti").mockRejectedValue(
       new Error("pool is draining and cannot accept work"),
     );
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
