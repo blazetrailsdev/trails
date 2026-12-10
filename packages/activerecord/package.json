@@ -74,8 +74,7 @@
     "@blazetrails/sqlite3": "workspace:*",
     "better-sqlite3": "^13.0.3",
     "expo-sqlite": "^15.0.0 || ^16.0.0 || ^58.0.0",
-    "libsql": "^0.5.29",
-    "mysql2": ">=3.18.2 <3.20.0"
+    "libsql": "^0.5.29"
   },
   "peerDependenciesMeta": {
     "@blazetrails/activejob": {
@@ -100,9 +99,6 @@
       "optional": true
     },
     "libsql": {
-      "optional": true
-    },
-    "mysql2": {
       "optional": true
     }
   },
@@ -428,6 +424,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
+    "mysql2": ">=3.18.2 <3.20.0",
     "pg": "^8.19.0",
     "typescript": "7.1.1-rc"
   },
