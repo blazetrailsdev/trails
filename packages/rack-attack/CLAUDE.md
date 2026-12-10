@@ -21,7 +21,7 @@ section. Ruled by the operator on 2026-12-08 (trails#11282).
 
 The store proxies ask whether an optional gem is loaded
 (`vendor/rack-attack/v6.8.0/lib/rack/attack/store_proxy/dalli_proxy.rb:10-15`,
-`redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). memjs, ioredis and
+`redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). memjs, `@blazetrails/redis` and
 generic-pool are optional peers, and ESM has no synchronous load, so this is
 root CLAUDE.md § "An adapter file is loaded by an awaited step":
 `Rack::Attack.loadPath` holds one entry per gem (`dalli`, `redis`,

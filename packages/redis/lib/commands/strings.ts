@@ -1,0 +1,337 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import type { Block } from "../client.js";
+import { Boolify, BoolifySet, Floatify, Hashify, type CommandHost, type Key } from "../commands.js";
+
+type StringsHost = CommandHost & {
+  mset(...args: unknown[]): Promise<unknown>;
+  msetnx(...args: unknown[]): Promise<boolean>;
+  mget(...keys: unknown[]): Promise<unknown>;
+};
+
+export const Strings = {
+  decr(this: CommandHost, key: Key): Promise<number> {
+    return this.sendCommand(["decr", key]);
+  },
+
+  decrby(this: CommandHost, key: Key, decrement: unknown): Promise<number> {
+    return this.sendCommand(["decrby", key, kernelInteger(decrement)]);
+  },
+
+  incr(this: CommandHost, key: Key): Promise<number> {
+    return this.sendCommand(["incr", key]);
+  },
+
+  incrby(this: CommandHost, key: Key, increment: unknown): Promise<number> {
+    return this.sendCommand(["incrby", key, kernelInteger(increment)]);
+  },
+
+  incrbyfloat(this: CommandHost, key: Key, increment: unknown): Promise<number> {
+    return this.sendCommand(["incrbyfloat", key, kernelFloat(increment)], Floatify);
+  },
+
+  increx(
+    this: CommandHost,
+    key: Key,
+    {
+      by = null,
+      lbound = null,
+      ubound = null,
+      saturate = null,
+      ex = null,
+      px = null,
+      exat = null,
+      pxat = null,
+      persist = null,
+      enx = null,
+    }: {
+      by?: number | null;
+      lbound?: number | null;
+      ubound?: number | null;
+      saturate?: boolean | null;
+      ex?: number | null;
+      px?: number | null;
+      exat?: number | null;
+      pxat?: number | null;
+      persist?: boolean | null;
+      enx?: boolean | null;
+    } = {},
+  ): Promise<unknown> {
+    if (
+      [ex, px, exat, pxat, persist].filter((option) => option != null && option !== false).length >
+      1
+    ) {
+      throw new ArgumentError("ex, px, exat, pxat and persist are mutually exclusive");
+    }
+    if (enx && persist) throw new ArgumentError("enx is incompatible with persist");
+    if (enx && !(ex != null || px != null || exat != null || pxat != null)) {
+      throw new ArgumentError("enx requires one of ex, px, exat or pxat");
+    }
+
+    let floatMode: boolean;
+    if (by == null || Number.isInteger(by)) {
+      floatMode = false;
+    } else if (typeof by === "number") {
+      floatMode = true;
+    } else {
+      throw new TypeError(
+        `by must be an Integer (BYINT) or a Float (BYFLOAT), got ${rbModName(rbObjClass(by)) as string}`,
+      );
+    }
+
+    const args: unknown[] = ["increx", key];
+    if (by != null) args.push(floatMode ? "BYFLOAT" : "BYINT", by);
+    if (lbound != null) args.push("LBOUND", Strings.increxBound("lbound", lbound, floatMode));
+    if (ubound != null) args.push("UBOUND", Strings.increxBound("ubound", ubound, floatMode));
+    if (saturate) args.push("SATURATE");
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (persist) args.push("PERSIST");
+    if (enx) args.push("ENX");
+
+    if (floatMode) {
+      return this.sendCommand(args, (reply) =>
+        Array.isArray(reply) ? reply.map(Floatify) : reply,
+      );
+    } else {
+      return this.sendCommand(args);
+    }
+  },
+
+  set(
+    this: CommandHost,
+    key: Key,
+    value: unknown,
+    {
+      ex = null,
+      px = null,
+      exat = null,
+      pxat = null,
+      nx = null,
+      xx = null,
+      ifeq = null,
+      ifne = null,
+      ifdeq = null,
+      ifdne = null,
+      keepttl = null,
+      get = null,
+    }: {
+      ex?: number | null;
+      px?: number | null;
+      exat?: number | null;
+      pxat?: number | null;
+      nx?: boolean | null;
+      xx?: boolean | null;
+      ifeq?: unknown;
+      ifne?: unknown;
+      ifdeq?: unknown;
+      ifdne?: unknown;
+      keepttl?: boolean | null;
+      get?: boolean | null;
+    } = {},
+  ): Promise<unknown> {
+    const activeConditions = [
+      Boolean(nx),
+      Boolean(xx),
+      ifeq != null,
+      ifne != null,
+      ifdeq != null,
+      ifdne != null,
+    ];
+    if (activeConditions.filter((active) => active).length > 1) {
+      throw new ArgumentError("nx, xx, ifeq, ifne, ifdeq, and ifdne are mutually exclusive");
+    }
+
+    const args: unknown[] = ["set", key, toS(value)];
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (nx) args.push("NX");
+    if (xx) args.push("XX");
+    if (ifeq != null) args.push("IFEQ", toS(ifeq));
+    if (ifne != null) args.push("IFNE", toS(ifne));
+    if (ifdeq != null) args.push("IFDEQ", toS(ifdeq));
+    if (ifdne != null) args.push("IFDNE", toS(ifdne));
+    if (keepttl) args.push("KEEPTTL");
+    if (get) args.push("GET");
+
+    if (!get && activeConditions.some((active) => active)) {
+      return this.sendCommand(args, BoolifySet);
+    } else {
+      return this.sendCommand(args);
+    }
+  },
+
+  delex(
+    this: CommandHost,
+    key: Key,
+    {
+      ifeq = null,
+      ifne = null,
+      ifdeq = null,
+      ifdne = null,
+    }: { ifeq?: unknown; ifne?: unknown; ifdeq?: unknown; ifdne?: unknown } = {},
+  ): Promise<number> {
+    if ([ifeq, ifne, ifdeq, ifdne].filter((option) => option != null).length > 1) {
+      throw new ArgumentError("ifeq, ifne, ifdeq, and ifdne are mutually exclusive");
+    }
+
+    const args: unknown[] = ["delex", key];
+    if (ifeq != null) args.push("IFEQ", toS(ifeq));
+    if (ifne != null) args.push("IFNE", toS(ifne));
+    if (ifdeq != null) args.push("IFDEQ", toS(ifdeq));
+    if (ifdne != null) args.push("IFDNE", toS(ifdne));
+
+    return this.sendCommand(args);
+  },
+
+  setex(this: CommandHost, key: Key, ttl: unknown, value: unknown): Promise<string> {
+    return this.sendCommand(["setex", key, kernelInteger(ttl), toS(value)]);
+  },
+
+  psetex(this: CommandHost, key: Key, ttl: unknown, value: unknown): Promise<string> {
+    return this.sendCommand(["psetex", key, kernelInteger(ttl), toS(value)]);
+  },
+
+  setnx(this: CommandHost, key: Key, value: unknown): Promise<boolean> {
+    return this.sendCommand(["setnx", key, toS(value)], Boolify);
+  },
+
+  mset(this: CommandHost, ...args: unknown[]): Promise<string> {
+    return this.sendCommand(["mset", ...args]);
+  },
+
+  mappedMset(this: StringsHost, hash: Record<string, unknown>): Promise<unknown> {
+    return this.mset(Object.entries(hash).flat());
+  },
+
+  msetnx(this: CommandHost, ...args: unknown[]): Promise<boolean> {
+    return this.sendCommand(["msetnx", ...args], Boolify);
+  },
+
+  mappedMsetnx(this: StringsHost, hash: Record<string, unknown>): Promise<boolean> {
+    return this.msetnx(Object.entries(hash).flat());
+  },
+
+  get(this: CommandHost, key: Key): Promise<string | null> {
+    return this.sendCommand(["get", key]);
+  },
+
+  mget(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
+    const blk = typeof keys.at(-1) === "function" ? (keys.pop() as Block) : undefined;
+    keys = keys.flat(1);
+    return this.sendCommand(["mget", ...keys], blk);
+  },
+
+  mappedMget(this: StringsHost, ...keys: Key[]): Promise<unknown> {
+    return this.mget(...keys, (reply: unknown) => {
+      if (Array.isArray(reply)) {
+        return Object.fromEntries(keys.map((key, i) => [key, reply[i]]));
+      } else {
+        return reply;
+      }
+    });
+  },
+
+  setrange(this: CommandHost, key: Key, offset: unknown, value: unknown): Promise<number> {
+    return this.sendCommand(["setrange", key, kernelInteger(offset), toS(value)]);
+  },
+
+  getrange(this: CommandHost, key: Key, start: unknown, stop: unknown): Promise<string> {
+    return this.sendCommand(["getrange", key, kernelInteger(start), kernelInteger(stop)]);
+  },
+
+  append(this: CommandHost, key: Key, value: unknown): Promise<number> {
+    return this.sendCommand(["append", key, value]);
+  },
+
+  getset(this: CommandHost, key: Key, value: unknown): Promise<string | null> {
+    return this.sendCommand(["getset", key, toS(value)]);
+  },
+
+  getdel(this: CommandHost, key: Key): Promise<string | null> {
+    return this.sendCommand(["getdel", key]);
+  },
+
+  getex(
+    this: CommandHost,
+    key: Key,
+    {
+      ex = null,
+      px = null,
+      exat = null,
+      pxat = null,
+      persist = false,
+    }: {
+      ex?: number | null;
+      px?: number | null;
+      exat?: number | null;
+      pxat?: number | null;
+      persist?: boolean;
+    } = {},
+  ): Promise<string | null> {
+    const args: unknown[] = ["getex", key];
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (persist) args.push("PERSIST");
+
+    return this.sendCommand(args);
+  },
+
+  digest(this: CommandHost, key: Key): Promise<string | null> {
+    return this.sendCommand(["digest", key]);
+  },
+
+  strlen(this: CommandHost, key: Key): Promise<number> {
+    return this.sendCommand(["strlen", key]);
+  },
+
+  lcs(
+    this: CommandHost,
+    key1: Key,
+    key2: Key,
+    {
+      len = false,
+      idx = false,
+      minmatchlen = null,
+      withmatchlen = false,
+    }: {
+      len?: boolean;
+      idx?: boolean;
+      minmatchlen?: number | null;
+      withmatchlen?: boolean;
+    } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["lcs", key1, key2];
+    if (len) args.push("LEN");
+    if (idx) args.push("IDX");
+    if (minmatchlen != null) args.push("MINMATCHLEN", kernelInteger(minmatchlen));
+    if (withmatchlen) args.push("WITHMATCHLEN");
+
+    if (idx) {
+      return this.sendCommand(args, Hashify);
+    } else {
+      return this.sendCommand(args);
+    }
+  },
+
+  /** @internal */
+  increxBound(name: string, value: number, floatMode: boolean): number {
+    if (floatMode) return kernelFloat(value);
+    if (!Number.isInteger(value)) {
+      throw new TypeError(
+        `${name} must be an Integer in integer mode, got ${rbModName(rbObjClass(value)) as string}`,
+      );
+    }
+
+    return value;
+  },
+};

@@ -2,10 +2,8 @@ import { cattrAccessor } from "@blazetrails/activesupport";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { except } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
-import { Queue } from "@blazetrails/ruby-compat/queue";
-import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { Redis as IORedis } from "ioredis";
+import * as RedisGem from "@blazetrails/redis";
 import type { StreamEventLoop } from "../connection/stream-event-loop.js";
 import { SubscriptionAdapter } from "../namespaces.js";
 import { Base } from "./base.js";
@@ -15,24 +13,15 @@ import { SubscriberMap } from "./subscriber-map.js";
 
 type Callback = (message: unknown) => unknown;
 
-interface RedisConnection {
-  publish(channel: string, payload: string): Promise<unknown>;
-  subscribe(...channels: string[]): Promise<unknown>;
-  unsubscribe(...channels: string[]): Promise<unknown>;
-  on(event: string, listener: (...args: never[]) => unknown): unknown;
-  emit(event: string, ...args: unknown[]): boolean;
-  options: { retryStrategy?: (times: number) => number | void | null };
-}
-
 export interface RedisServer extends InlineServer {
   eventLoop: StreamEventLoop;
 }
 
 export class Redis extends Base {
-  declare static redisConnector: (config: Record<string, unknown>) => RedisConnection;
+  declare static redisConnector: (config: Record<string, unknown>) => RedisGem.Redis;
 
   private _listener: Listener | null;
-  private _redisConnectionForBroadcasts: RedisConnection | null;
+  private _redisConnectionForBroadcasts: RedisGem.Redis | null;
   private _configOptions?: Record<string, unknown>;
 
   constructor(server: RedisServer) {
@@ -61,7 +50,7 @@ export class Redis extends Base {
     if (this._listener) return await this._listener.shutdown();
   }
 
-  redisConnectionForSubscriptions(): RedisConnection {
+  redisConnectionForSubscriptions(): RedisGem.Redis {
     return this.redisConnection();
   }
 
@@ -81,7 +70,7 @@ export class Redis extends Base {
   }
 
   /** @internal */
-  private async redisConnectionForBroadcasts(): Promise<RedisConnection> {
+  private async redisConnectionForBroadcasts(): Promise<RedisGem.Redis> {
     return (
       this._redisConnectionForBroadcasts ||
       (await (this.server as RedisServer).mutex.synchronize(
@@ -91,7 +80,7 @@ export class Redis extends Base {
   }
 
   /** @internal */
-  private redisConnection(): RedisConnection {
+  private redisConnection(): RedisGem.Redis {
     return (this.constructor as typeof Redis).redisConnector(this.configOptions());
   }
 
@@ -102,31 +91,9 @@ export class Redis extends Base {
 }
 prepend(Redis, ChannelPrefix);
 cattrAccessor.call(Redis, "redisConnector", {
-  default: (config: Record<string, unknown>) => {
-    const options = except(config, "adapter", "channelPrefix");
-    const conn = new IORedis(options.url as string, options);
-    const confirmations = new Queue<[string, string, unknown] | null>();
-    new Thread(async () => {
-      for (let event; (event = await confirmations.pop()) !== null; ) conn.emit(...event);
-    });
-    conn.on("end", () => confirmations.push(null));
-    for (const command of ["subscribe", "unsubscribe"] as const) {
-      const send = conn[command].bind(conn) as (...channel: string[]) => Promise<unknown>;
-      conn[command] = (async (...channel: string[]) => {
-        const count = await send(...channel);
-        for (const chan of channel.length === 0 ? [""] : channel) {
-          await confirmations.push([command, chan, count]);
-        }
-        return count;
-      }) as never;
-    }
-    return conn;
-  },
+  default: (config: Record<string, unknown>) =>
+    new RedisGem.Redis(except(config, "adapter", "channelPrefix")),
 });
-
-class BaseConnectionError extends StandardError {}
-
-class RedisClientConnectionError extends StandardError {}
 
 export class Listener extends SubscriberMap {
   private _adapter: Redis;
@@ -135,7 +102,7 @@ export class Listener extends SubscriberMap {
   private _subscriptionLock: Mutex;
   private _reconnectAttempt: number;
   private _reconnectAttempts: number[];
-  private _subscribedClient: RedisConnection | null;
+  private _subscribedClient: RedisGem.Redis | null;
   private _whenConnected: (() => unknown)[];
   private _thread: Thread<Promise<unknown>> | null;
 
@@ -164,14 +131,12 @@ export class Listener extends SubscriberMap {
     this._thread = null;
   }
 
-  listen(conn: RedisConnection): Promise<void> {
-    const retryStrategy = conn.options.retryStrategy;
-    conn.options.retryStrategy = () => null;
-    const originalClient = this.extractSubscribedClient(conn);
+  async listen(conn: RedisGem.Redis): Promise<void> {
+    await conn.withoutReconnect(async () => {
+      const originalClient = this.extractSubscribedClient(conn);
 
-    return new Promise<void>((resolve, reject) => {
-      conn.on("subscribe", async (chan: string, count: number) => {
-        try {
+      await conn.subscribe("_action_cable_internal", (on: RedisGem.Subscription) => {
+        on.subscribe(async (chan, count) => {
           await this._subscriptionLock.synchronize(async () => {
             if (count === 1) {
               this._reconnectAttempt = 0;
@@ -182,40 +147,27 @@ export class Listener extends SubscriberMap {
               }
             }
 
-            const callbacks = this._subscribeCallbacks.get(chan);
+            const callbacks = this._subscribeCallbacks.get(chan as string);
             if (callbacks) {
               const nextCallback = callbacks.shift();
               if (nextCallback) this._eventLoop.post(null, nextCallback);
-              if (callbacks.length === 0) this._subscribeCallbacks.delete(chan);
+              if (callbacks.length === 0) this._subscribeCallbacks.delete(chan as string);
             }
           });
-        } catch (error) {
-          reject(error);
-        }
-      });
+        });
 
-      conn.on("message", (chan: string, message: string) => {
-        this.broadcast(chan, message);
-      });
+        on.message((chan, message) => {
+          this.broadcast(chan as string, message);
+        });
 
-      conn.on("unsubscribe", async (_chan: string, count: number) => {
-        if (count === 0) {
-          try {
+        on.unsubscribe(async (_chan, count) => {
+          if (count === 0) {
             await this._subscriptionLock.synchronize(() => {
               this._subscribedClient = null;
             });
-          } catch (error) {
-            return reject(error);
           }
-          resolve();
-        }
+        });
       });
-
-      conn.on("end", () => reject(new BaseConnectionError("Connection lost")));
-      conn.on("error", (error: Error) => reject(new RedisClientConnectionError(error.message)));
-      originalClient.subscribe("_action_cable_internal").catch(reject);
-    }).finally(() => {
-      conn.options.retryStrategy = retryStrategy;
     });
   }
 
@@ -310,13 +262,11 @@ export class Listener extends SubscriberMap {
     });
   }
 
-  static readonly CONNECTION_ERRORS: readonly (typeof StandardError)[] = Object.freeze([
-    BaseConnectionError,
-    RedisClientConnectionError,
-  ]);
+  static readonly CONNECTION_ERRORS: readonly (abstract new (...args: never[]) => Error)[] =
+    Object.freeze([RedisGem.BaseConnectionError]);
 
   /** @internal */
-  private extractSubscribedClient(conn: RedisConnection): RedisConnection {
+  private extractSubscribedClient(conn: RedisGem.Redis): RedisGem.Redis {
     return conn;
   }
 }

@@ -1,0 +1,437 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import {
+  Boolify,
+  Floatify,
+  FloatifyPair,
+  FloatifyPairs,
+  type CommandHost,
+  type Key,
+} from "../commands.js";
+import { Keys, type ScanOptions } from "./keys.js";
+import { Lists } from "./lists.js";
+
+type RangeOptions = {
+  byscore?: boolean;
+  byScore?: boolean;
+  bylex?: boolean;
+  byLex?: boolean;
+  rev?: boolean;
+  limit?: [unknown, unknown] | null;
+  withscores?: boolean;
+  withScores?: boolean;
+};
+
+type ZsetsOperationOptions = {
+  weights?: unknown[] | null;
+  aggregate?: string | null;
+  withScores?: boolean;
+};
+
+export const SortedSets = {
+  zcard(this: CommandHost, key: Key): Promise<number> {
+    return this.sendCommand(["zcard", key]);
+  },
+
+  zadd(this: CommandHost, key: Key, ...argsAndOptions: unknown[]): Promise<unknown> {
+    const last = argsAndOptions.at(-1);
+    const {
+      nx = null,
+      xx = null,
+      lt = null,
+      gt = null,
+      ch = null,
+      incr = null,
+    } = (
+      argsAndOptions.length > 1 && last !== null && typeof last === "object" && !Array.isArray(last)
+        ? argsAndOptions.pop()
+        : {}
+    ) as Record<string, boolean | null | undefined>;
+    const args = argsAndOptions;
+    const command: unknown[] = ["zadd", key];
+    if (nx) command.push("NX");
+    if (xx) command.push("XX");
+    if (lt) command.push("LT");
+    if (gt) command.push("GT");
+    if (ch) command.push("CH");
+    if (incr) command.push("INCR");
+
+    if (args.length === 1 && Array.isArray(args[0])) {
+      const membersToAdd = args[0] as unknown[];
+      if (membersToAdd.length === 0) return Promise.resolve(0);
+
+      return this.sendCommand([...command, ...membersToAdd], incr ? Floatify : null);
+    } else if (args.length === 2) {
+      return this.sendCommand([...command, ...args], incr ? Floatify : Boolify);
+    } else {
+      throw new ArgumentError("wrong number of arguments");
+    }
+  },
+
+  zincrby(this: CommandHost, key: Key, increment: unknown, member: unknown): Promise<number> {
+    return this.sendCommand(["zincrby", key, increment, member], Floatify);
+  },
+
+  zrem(this: CommandHost, key: Key, member: unknown): Promise<unknown> {
+    if (Array.isArray(member)) {
+      const membersToRemove = member;
+      if (membersToRemove.length === 0) return Promise.resolve(0);
+    }
+
+    return this.sendCommand(["zrem", key, member], (reply) => {
+      if (Array.isArray(member)) {
+        return reply;
+      } else {
+        return Boolify(reply);
+      }
+    });
+  },
+
+  zpopmax(this: CommandHost, key: Key, count: unknown = null): Promise<unknown> {
+    const command: unknown[] = ["zpopmax", key];
+    if (count != null) command.push(kernelInteger(count));
+    return this.sendCommand(command, (members) => {
+      members = FloatifyPairs(members);
+      return Math.trunc(Number(count ?? 0)) > 1 ? members : ((members as unknown[])[0] ?? null);
+    });
+  },
+
+  zpopmin(this: CommandHost, key: Key, count: unknown = null): Promise<unknown> {
+    const command: unknown[] = ["zpopmin", key];
+    if (count != null) command.push(kernelInteger(count));
+    return this.sendCommand(command, (members) => {
+      members = FloatifyPairs(members);
+      return Math.trunc(Number(count ?? 0)) > 1 ? members : ((members as unknown[])[0] ?? null);
+    });
+  },
+
+  bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return Lists._bpop.call(this, "bzpopmax", args, (reply) =>
+      Array.isArray(reply) ? [reply[0], reply[1], Floatify(reply[2])] : reply,
+    );
+  },
+
+  bzpopmin(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return Lists._bpop.call(this, "bzpopmin", args, (reply) =>
+      Array.isArray(reply) ? [reply[0], reply[1], Floatify(reply[2])] : reply,
+    );
+  },
+
+  zscore(this: CommandHost, key: Key, member: unknown): Promise<number | null> {
+    return this.sendCommand(["zscore", key, member], Floatify);
+  },
+
+  zmscore(this: CommandHost, key: Key, ...members: unknown[]): Promise<(number | null)[]> {
+    return this.sendCommand(["zmscore", key, ...members], (reply) =>
+      (reply as unknown[]).map(Floatify),
+    );
+  },
+
+  zrange(
+    this: CommandHost,
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    {
+      byscore = false,
+      byScore = byscore,
+      bylex = false,
+      byLex = bylex,
+      rev = false,
+      limit = null,
+      withscores = false,
+      withScores = withscores,
+    }: RangeOptions = {},
+  ): Promise<unknown> {
+    if (byScore && byLex) {
+      throw new ArgumentError("only one of :by_score or :by_lex can be specified");
+    }
+
+    const args: unknown[] = ["zrange", key, start, stop];
+
+    if (byScore) {
+      args.push("BYSCORE");
+    } else if (byLex) {
+      args.push("BYLEX");
+    }
+
+    if (rev) args.push("REV");
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    let block;
+    if (withScores) {
+      args.push("WITHSCORES");
+      block = FloatifyPairs;
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zrevrange(
+    this: CommandHost,
+    key: Key,
+    start: unknown,
+    stop: unknown,
+    {
+      withscores = false,
+      withScores = withscores,
+    }: { withscores?: boolean; withScores?: boolean } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["zrevrange", key, kernelInteger(start), kernelInteger(stop)];
+
+    let block;
+    if (withScores) {
+      args.push("WITHSCORES");
+      block = FloatifyPairs;
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zrank(
+    this: CommandHost,
+    key: Key,
+    member: unknown,
+    { withscore = false, withScore = withscore }: { withscore?: boolean; withScore?: boolean } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["zrank", key, member];
+
+    let block;
+    if (withScore) {
+      args.push("WITHSCORE");
+      block = FloatifyPair;
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zrevrank(
+    this: CommandHost,
+    key: Key,
+    member: unknown,
+    { withscore = false, withScore = withscore }: { withscore?: boolean; withScore?: boolean } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["zrevrank", key, member];
+
+    let block;
+    if (withScore) {
+      args.push("WITHSCORE");
+      block = FloatifyPair;
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zremrangebyrank(this: CommandHost, key: Key, start: unknown, stop: unknown): Promise<number> {
+    return this.sendCommand(["zremrangebyrank", key, start, stop]);
+  },
+
+  zlexcount(this: CommandHost, key: Key, min: unknown, max: unknown): Promise<number> {
+    return this.sendCommand(["zlexcount", key, min, max]);
+  },
+
+  zrangebylex(
+    this: CommandHost,
+    key: Key,
+    min: unknown,
+    max: unknown,
+    { limit = null }: { limit?: [unknown, unknown] | null } = {},
+  ): Promise<string[]> {
+    const args: unknown[] = ["zrangebylex", key, min, max];
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    return this.sendCommand(args);
+  },
+
+  zrevrangebylex(
+    this: CommandHost,
+    key: Key,
+    max: unknown,
+    min: unknown,
+    { limit = null }: { limit?: [unknown, unknown] | null } = {},
+  ): Promise<string[]> {
+    const args: unknown[] = ["zrevrangebylex", key, max, min];
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    return this.sendCommand(args);
+  },
+
+  zrangebyscore(
+    this: CommandHost,
+    key: Key,
+    min: unknown,
+    max: unknown,
+    {
+      withscores = false,
+      withScores = withscores,
+      limit = null,
+    }: { withscores?: boolean; withScores?: boolean; limit?: [unknown, unknown] | null } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["zrangebyscore", key, min, max];
+
+    let block;
+    if (withScores) {
+      args.push("WITHSCORES");
+      block = FloatifyPairs;
+    }
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zrevrangebyscore(
+    this: CommandHost,
+    key: Key,
+    max: unknown,
+    min: unknown,
+    {
+      withscores = false,
+      withScores = withscores,
+      limit = null,
+    }: { withscores?: boolean; withScores?: boolean; limit?: [unknown, unknown] | null } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["zrevrangebyscore", key, max, min];
+
+    let block;
+    if (withScores) {
+      args.push("WITHSCORES");
+      block = FloatifyPairs;
+    }
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    return this.sendCommand(args, block);
+  },
+
+  zremrangebyscore(this: CommandHost, key: Key, min: unknown, max: unknown): Promise<number> {
+    return this.sendCommand(["zremrangebyscore", key, min, max]);
+  },
+
+  zcount(this: CommandHost, key: Key, min: unknown, max: unknown): Promise<number> {
+    return this.sendCommand(["zcount", key, min, max]);
+  },
+
+  zinter(
+    this: CommandHost,
+    keys: unknown[],
+    options: ZsetsOperationOptions = {},
+  ): Promise<unknown> {
+    return SortedSets._zsetsOperation.call(this, "zinter", keys, options);
+  },
+
+  zinterstore(
+    this: CommandHost,
+    destination: Key,
+    keys: unknown[],
+    options: Omit<ZsetsOperationOptions, "withScores"> = {},
+  ): Promise<number> {
+    return SortedSets._zsetsOperationStore.call(this, "zinterstore", destination, keys, options);
+  },
+
+  zunion(
+    this: CommandHost,
+    keys: unknown[],
+    options: ZsetsOperationOptions = {},
+  ): Promise<unknown> {
+    return SortedSets._zsetsOperation.call(this, "zunion", keys, options);
+  },
+
+  zunionstore(
+    this: CommandHost,
+    destination: Key,
+    keys: unknown[],
+    options: Omit<ZsetsOperationOptions, "withScores"> = {},
+  ): Promise<number> {
+    return SortedSets._zsetsOperationStore.call(this, "zunionstore", destination, keys, options);
+  },
+
+  zdiff(
+    this: CommandHost,
+    keys: unknown[],
+    { withScores = false }: { withScores?: boolean } = {},
+  ): Promise<unknown> {
+    return SortedSets._zsetsOperation.call(this, "zdiff", keys, { withScores });
+  },
+
+  zdiffstore(this: CommandHost, destination: Key, keys: unknown[]): Promise<number> {
+    return SortedSets._zsetsOperationStore.call(this, "zdiffstore", destination, keys, {});
+  },
+
+  zscan(
+    this: CommandHost,
+    key: Key,
+    cursor: unknown,
+    options: ScanOptions = {},
+  ): Promise<[string, unknown[]]> {
+    return Keys._scan.call(this, "zscan", cursor, [key], options, (reply) => {
+      const [next, values] = reply as [string, unknown[]];
+      return [next, FloatifyPairs(values)];
+    }) as Promise<[string, unknown[]]>;
+  },
+
+  /** @internal */
+  _zsetsOperation(
+    this: CommandHost,
+    cmd: string,
+    keys: unknown[],
+    { weights = null, aggregate = null, withScores = false }: ZsetsOperationOptions,
+  ): Promise<unknown> {
+    keys = keys.flat(1);
+    const command: unknown[] = [cmd, keys.length, ...keys];
+
+    if (weights != null) {
+      command.push("WEIGHTS");
+      command.push(...weights);
+    }
+
+    if (aggregate != null) command.push("AGGREGATE", aggregate);
+
+    let block;
+    if (withScores) {
+      command.push("WITHSCORES");
+      block = FloatifyPairs;
+    }
+
+    return this.sendCommand(command, block);
+  },
+
+  /** @internal */
+  _zsetsOperationStore(
+    this: CommandHost,
+    cmd: string,
+    destination: Key,
+    keys: unknown[],
+    { weights = null, aggregate = null }: Omit<ZsetsOperationOptions, "withScores">,
+  ): Promise<number> {
+    keys = keys.flat(1);
+    const command: unknown[] = [cmd, destination, keys.length, ...keys];
+
+    if (weights != null) {
+      command.push("WEIGHTS");
+      command.push(...weights);
+    }
+
+    if (aggregate != null) command.push("AGGREGATE", aggregate);
+
+    return this.sendCommand(command);
+  },
+};
