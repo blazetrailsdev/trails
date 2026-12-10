@@ -16,6 +16,9 @@
       "path": "../activesupport"
     },
     {
+      "path": "../connection-pool"
+    },
+    {
       "path": "../actionpack"
     },
     {

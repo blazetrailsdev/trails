@@ -1,7 +1,7 @@
 import "../spec-helper.js";
 import { MemCacheStore } from "@blazetrails/activesupport/cache/mem-cache-store";
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
-import type { Pool } from "generic-pool";
+import type { ConnectionPool } from "@blazetrails/connection-pool";
 import { Redis } from "ioredis";
 import { Client } from "memjs";
 import { afterEach, beforeEach, describe, it } from "vitest";
@@ -41,7 +41,8 @@ describe("when Redis is offline", () => {
   afterEach(async () => {
     const redis = store.redis;
     if (redis instanceof Redis) redis.disconnect();
-    else await redis.drain().then(() => redis.clear());
+    else if ("poolShutdown" in redis) await redis.poolShutdown((c: Redis) => c.disconnect());
+    else await redis.shutdown((c: Redis) => c.disconnect());
   });
 });
 
@@ -75,9 +76,9 @@ describe("when Memcached is offline", () => {
   });
 
   afterEach(async () => {
-    const data = (store as unknown as { _data: Client | Pool<Client> })._data;
+    const data = (store as unknown as { _data: Client | ConnectionPool<Client> })._data;
     if (data instanceof Client) data.close();
-    else await data.drain().then(() => data.clear());
+    else await data.shutdown((c: Client) => c.close());
   });
 });
 

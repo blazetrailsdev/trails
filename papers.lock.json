@@ -210,6 +210,7 @@
     "@blazetrails/activesupport": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/connection-pool",
         "@blazetrails/date",
         "@blazetrails/i18n",
         "@blazetrails/ruby-compat",
@@ -293,6 +294,15 @@
       ],
       "upstreams": [
         "chunky_png@v1.4.0"
+      ]
+    },
+    "@blazetrails/connection-pool": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "connection_pool@v3.0.3"
       ]
     },
     "@blazetrails/date": {
