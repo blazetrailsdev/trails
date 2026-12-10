@@ -404,7 +404,7 @@ export class Node {
       parents.push(ctxParent);
     }
 
-    if (!selector) return new NodeSet(this.document, parents as Html5Node[]);
+    if (selector == null) return new NodeSet(this.document, parents as Html5Node[]);
 
     const root = parents.at(-1)!;
     const searchResults = root.search(selector);
@@ -862,7 +862,10 @@ export class Node {
     return first != null && first.isText() && first.content.startsWith("\n");
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree
+   */
   protected coerce(data: unknown): Node | NodeSet {
     if (data instanceof NodeSet) {
       return data;
@@ -872,7 +875,8 @@ export class Node {
       return this.fragment(data).children;
     } else if (
       !(data instanceof XML.Document || data instanceof XML.Attr) &&
-      data instanceof Node
+      data instanceof Node &&
+      isParse5Node(data._node) === isParse5Node(this._node)
     ) {
       return data;
     }
