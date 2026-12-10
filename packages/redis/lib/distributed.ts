@@ -1,0 +1,1087 @@
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbBlockGivenP, Hash } from "@blazetrails/ruby-compat/hash";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { rbFSend, toS } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { uniq } from "@blazetrails/ruby-compat/array";
+import { groupBy } from "@blazetrails/ruby-compat/enumerable";
+import type { Key } from "./commands.js";
+import type { SortOptions } from "./commands/keys.js";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { BaseConnectionError, ConnectionError, SubscriptionError } from "./errors.js";
+import { HashRing } from "./hash-ring.js";
+import { Redis, type RedisOptions } from "./redis.js";
+import type { Subscription } from "./subscribe.js";
+import { VERSION } from "./version.js";
+
+type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
+
+export class CannotDistribute extends RuntimeError {
+  /** @internal */
+  private _command: string;
+
+  constructor(command: string) {
+    super();
+    this._command = command;
+  }
+
+  override get message(): string {
+    return (
+      `${this._command.toUpperCase()} cannot be used in Redis::Distributed because the keys involved need ` +
+      "to be on the same server or because we cannot guarantee that the operation will be atomic."
+    );
+  }
+}
+
+export class Distributed {
+  static readonly CannotDistribute = CannotDistribute;
+
+  readonly ring: HashRing<Redis>;
+  /** @internal */
+  private _tag: RegExp;
+  /** @internal */
+  private _nodeConfigs: (string | RedisOptions)[];
+  /** @internal */
+  private _defaultOptions: DistributedOptions;
+  /** @internal */
+  private _subscribedNode: Redis | null;
+  /** @internal */
+  private _watchKey: string | null;
+  /** @internal */
+  private _releasedWatchKey: string | null = null;
+  /** @internal */
+  private _himportFieldsets: Record<string, unknown[]>;
+
+  constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
+    this._tag = options.tag ?? /^\{(.+?)\}/;
+    this.ring = options.ring ?? new HashRing<Redis>();
+    this._nodeConfigs = nodeConfigs.map((config) =>
+      typeof config === "string" ? config : { ...config },
+    );
+    this._defaultOptions = { ...options };
+    this._himportFieldsets = {};
+    for (const nodeConfig of nodeConfigs) this.addNode(nodeConfig);
+    this._subscribedNode = null;
+    this._watchKey = null;
+  }
+
+  nodeFor(key: unknown): Redis {
+    key = this.keyTag(toS(key)) ?? toS(key);
+    if (this._watchKey != null && !rbEqual(this._watchKey, key))
+      throw new CannotDistribute("watch");
+
+    return this.ring.getNode(key as string);
+  }
+
+  get nodes(): Redis[] {
+    return this.ring.nodes;
+  }
+
+  /** @inventedArm if — PERMANENT */
+  addNode(options: string | RedisOptions): void | Promise<void> {
+    if (typeof options === "string") options = { url: options };
+    options = { ...this._defaultOptions, ...options } as DistributedOptions;
+    delete (options as DistributedOptions).tag;
+    delete (options as DistributedOptions).ring;
+    const node = new Redis(options);
+    const fieldsets = Object.entries(this._himportFieldsets);
+    if (fieldsets.length === 0) return this.ring.addNode(node);
+    return (async () => {
+      for (const [name, fields] of fieldsets) await node.himportPrepare(name, fields);
+      this.ring.addNode(node);
+    })();
+  }
+
+  select(db: number): Promise<unknown[]> {
+    return this.onEachNode("select", db);
+  }
+
+  ping(): Promise<unknown[]> {
+    return this.onEachNode("ping");
+  }
+
+  echo(value: unknown): Promise<unknown[]> {
+    return this.onEachNode("echo", value);
+  }
+
+  quit(): Promise<unknown[]> {
+    return this.onEachNode("quit");
+  }
+
+  close(): Promise<unknown[]> {
+    return this.onEachNode("close");
+  }
+
+  dbsize(): Promise<unknown[]> {
+    return this.onEachNode("dbsize");
+  }
+
+  flushall(): Promise<unknown[]> {
+    return this.onEachNode("flushall");
+  }
+
+  flushdb(): Promise<unknown[]> {
+    return this.onEachNode("flushdb");
+  }
+
+  info(...sections: unknown[]): Promise<unknown[]> {
+    return this.onEachNode("info", ...sections);
+  }
+
+  lastsave(): Promise<unknown[]> {
+    return this.onEachNode("lastsave");
+  }
+
+  monitor(): never {
+    throw new NotImplementedError();
+  }
+
+  save(): Promise<unknown[]> {
+    return this.onEachNode("save");
+  }
+
+  time(): Promise<unknown[]> {
+    return this.onEachNode("time");
+  }
+
+  persist(...args: Parameters<Redis["persist"]>): ReturnType<Redis["persist"]> {
+    return this.nodeFor(args[0]).persist(...args) as ReturnType<Redis["persist"]>;
+  }
+
+  expire(...args: Parameters<Redis["expire"]>): ReturnType<Redis["expire"]> {
+    return this.nodeFor(args[0]).expire(...args) as ReturnType<Redis["expire"]>;
+  }
+
+  expireat(...args: Parameters<Redis["expireat"]>): ReturnType<Redis["expireat"]> {
+    return this.nodeFor(args[0]).expireat(...args) as ReturnType<Redis["expireat"]>;
+  }
+
+  expiretime(...args: Parameters<Redis["expiretime"]>): ReturnType<Redis["expiretime"]> {
+    return this.nodeFor(args[0]).expiretime(...args) as ReturnType<Redis["expiretime"]>;
+  }
+
+  ttl(...args: Parameters<Redis["ttl"]>): ReturnType<Redis["ttl"]> {
+    return this.nodeFor(args[0]).ttl(...args) as ReturnType<Redis["ttl"]>;
+  }
+
+  pexpire(...args: Parameters<Redis["pexpire"]>): ReturnType<Redis["pexpire"]> {
+    return this.nodeFor(args[0]).pexpire(...args) as ReturnType<Redis["pexpire"]>;
+  }
+
+  pexpireat(...args: Parameters<Redis["pexpireat"]>): ReturnType<Redis["pexpireat"]> {
+    return this.nodeFor(args[0]).pexpireat(...args) as ReturnType<Redis["pexpireat"]>;
+  }
+
+  pexpiretime(...args: Parameters<Redis["pexpiretime"]>): ReturnType<Redis["pexpiretime"]> {
+    return this.nodeFor(args[0]).pexpiretime(...args) as ReturnType<Redis["pexpiretime"]>;
+  }
+
+  pttl(...args: Parameters<Redis["pttl"]>): ReturnType<Redis["pttl"]> {
+    return this.nodeFor(args[0]).pttl(...args) as ReturnType<Redis["pttl"]>;
+  }
+
+  dump(...args: Parameters<Redis["dump"]>): ReturnType<Redis["dump"]> {
+    return this.nodeFor(args[0]).dump(...args) as ReturnType<Redis["dump"]>;
+  }
+
+  restore(...args: Parameters<Redis["restore"]>): ReturnType<Redis["restore"]> {
+    return this.nodeFor(args[0]).restore(...args) as ReturnType<Redis["restore"]>;
+  }
+
+  migrate(_key: unknown, _options: unknown): never {
+    throw new CannotDistribute("migrate");
+  }
+
+  async del(...args: unknown[]): Promise<number> {
+    args = args.flat(1);
+    const keysPerNode = groupBy(args, (key) => this.nodeFor(key));
+    let sum = 0;
+    for (const [node, keys] of keysPerNode) sum += await node.del(...(keys as Key[]));
+    return sum;
+  }
+
+  async unlink(...args: unknown[]): Promise<number> {
+    args = args.flat(1);
+    const keysPerNode = groupBy(args, (key) => this.nodeFor(key));
+    let sum = 0;
+    for (const [node, keys] of keysPerNode) sum += await node.unlink(...(keys as Key[]));
+    return sum;
+  }
+
+  async exists(...args: unknown[]): Promise<number> {
+    args = args.flat(1);
+    const keysPerNode = groupBy(args, (key) => this.nodeFor(key));
+    let sum = 0;
+    for (const [node, keys] of keysPerNode) sum += await node.exists(...(keys as Key[]));
+    return sum;
+  }
+
+  async isExists(...args: unknown[]): Promise<boolean> {
+    args = args.flat(1);
+    const keysPerNode = groupBy(args, (key) => this.nodeFor(key));
+    for (const [node, keys] of keysPerNode) {
+      if (await node.isExists(...(keys as Key[]))) return true;
+    }
+    return false;
+  }
+
+  async keys(glob: string = "*"): Promise<string[]> {
+    return (await this.onEachNode("keys", glob)).flat(Infinity) as string[];
+  }
+
+  move(...args: Parameters<Redis["move"]>): ReturnType<Redis["move"]> {
+    return this.nodeFor(args[0]).move(...args) as ReturnType<Redis["move"]>;
+  }
+
+  copy(...args: Parameters<Redis["copy"]>): ReturnType<Redis["copy"]> {
+    return this.ensureSameNode("copy", [args[0], args[1]], (node) =>
+      node.copy(...args),
+    ) as ReturnType<Redis["copy"]>;
+  }
+
+  randomkey(): never {
+    throw new CannotDistribute("randomkey");
+  }
+
+  rename(...args: Parameters<Redis["rename"]>): ReturnType<Redis["rename"]> {
+    return this.ensureSameNode("rename", [args[0], args[1]], (node) =>
+      node.rename(...args),
+    ) as ReturnType<Redis["rename"]>;
+  }
+
+  renamenx(...args: Parameters<Redis["renamenx"]>): ReturnType<Redis["renamenx"]> {
+    return this.ensureSameNode("renamenx", [args[0], args[1]], (node) =>
+      node.renamenx(...args),
+    ) as ReturnType<Redis["renamenx"]>;
+  }
+
+  sort(key: Key, options: SortOptions = {}): Promise<unknown> {
+    return this.ensureSameNode("sort", this.sortKeys(key, options), (node) =>
+      node.sort(key, options),
+    );
+  }
+
+  sortRo(key: Key, options: Omit<SortOptions, "store"> = {}): Promise<unknown> {
+    return this.ensureSameNode("sort_ro", this.sortKeys(key, options), (node) =>
+      node.sortRo(key, options),
+    );
+  }
+
+  type(...args: Parameters<Redis["type"]>): ReturnType<Redis["type"]> {
+    return this.nodeFor(args[0]).type(...args) as ReturnType<Redis["type"]>;
+  }
+
+  decr(...args: Parameters<Redis["decr"]>): ReturnType<Redis["decr"]> {
+    return this.nodeFor(args[0]).decr(...args) as ReturnType<Redis["decr"]>;
+  }
+
+  decrby(...args: Parameters<Redis["decrby"]>): ReturnType<Redis["decrby"]> {
+    return this.nodeFor(args[0]).decrby(...args) as ReturnType<Redis["decrby"]>;
+  }
+
+  incr(...args: Parameters<Redis["incr"]>): ReturnType<Redis["incr"]> {
+    return this.nodeFor(args[0]).incr(...args) as ReturnType<Redis["incr"]>;
+  }
+
+  incrby(...args: Parameters<Redis["incrby"]>): ReturnType<Redis["incrby"]> {
+    return this.nodeFor(args[0]).incrby(...args) as ReturnType<Redis["incrby"]>;
+  }
+
+  incrbyfloat(...args: Parameters<Redis["incrbyfloat"]>): ReturnType<Redis["incrbyfloat"]> {
+    return this.nodeFor(args[0]).incrbyfloat(...args) as ReturnType<Redis["incrbyfloat"]>;
+  }
+
+  increx(...args: Parameters<Redis["increx"]>): ReturnType<Redis["increx"]> {
+    return this.nodeFor(args[0]).increx(...args) as ReturnType<Redis["increx"]>;
+  }
+
+  set(...args: Parameters<Redis["set"]>): ReturnType<Redis["set"]> {
+    return this.nodeFor(args[0]).set(...args) as ReturnType<Redis["set"]>;
+  }
+
+  setex(...args: Parameters<Redis["setex"]>): ReturnType<Redis["setex"]> {
+    return this.nodeFor(args[0]).setex(...args) as ReturnType<Redis["setex"]>;
+  }
+
+  psetex(...args: Parameters<Redis["psetex"]>): ReturnType<Redis["psetex"]> {
+    return this.nodeFor(args[0]).psetex(...args) as ReturnType<Redis["psetex"]>;
+  }
+
+  setnx(...args: Parameters<Redis["setnx"]>): ReturnType<Redis["setnx"]> {
+    return this.nodeFor(args[0]).setnx(...args) as ReturnType<Redis["setnx"]>;
+  }
+
+  mset(..._args: unknown[]): never {
+    throw new CannotDistribute("mset");
+  }
+
+  mappedMset(_hash: unknown): never {
+    throw new CannotDistribute("mapped_mset");
+  }
+
+  msetnx(..._args: unknown[]): never {
+    throw new CannotDistribute("msetnx");
+  }
+
+  mappedMsetnx(_hash: unknown): never {
+    throw new CannotDistribute("mapped_msetnx");
+  }
+
+  get(...args: Parameters<Redis["get"]>): ReturnType<Redis["get"]> {
+    return this.nodeFor(args[0]).get(...args) as ReturnType<Redis["get"]>;
+  }
+
+  getdel(...args: Parameters<Redis["getdel"]>): ReturnType<Redis["getdel"]> {
+    return this.nodeFor(args[0]).getdel(...args) as ReturnType<Redis["getdel"]>;
+  }
+
+  getex(...args: Parameters<Redis["getex"]>): ReturnType<Redis["getex"]> {
+    return this.nodeFor(args[0]).getex(...args) as ReturnType<Redis["getex"]>;
+  }
+
+  delex(...args: Parameters<Redis["delex"]>): ReturnType<Redis["delex"]> {
+    return this.nodeFor(args[0]).delex(...args) as ReturnType<Redis["delex"]>;
+  }
+
+  digest(...args: Parameters<Redis["digest"]>): ReturnType<Redis["digest"]> {
+    return this.nodeFor(args[0]).digest(...args) as ReturnType<Redis["digest"]>;
+  }
+
+  async mget(...keys: unknown[]): Promise<unknown[]> {
+    keys = keys.flat(1);
+    const mapped = await this.mappedMget(...keys);
+    return keys.map((key) => mapped[key as string] ?? null);
+  }
+
+  async mappedMget(...keys: unknown[]): Promise<Record<string, unknown>> {
+    keys = keys.flat(1);
+    let results: Record<string, unknown> = {};
+    for (const [node, subkeys] of groupBy(keys, (k) => this.nodeFor(k))) {
+      results = Object.assign(results, await node.mappedMget(...(subkeys as Key[])));
+    }
+    return results;
+  }
+
+  setrange(...args: Parameters<Redis["setrange"]>): ReturnType<Redis["setrange"]> {
+    return this.nodeFor(args[0]).setrange(...args) as ReturnType<Redis["setrange"]>;
+  }
+
+  getrange(...args: Parameters<Redis["getrange"]>): ReturnType<Redis["getrange"]> {
+    return this.nodeFor(args[0]).getrange(...args) as ReturnType<Redis["getrange"]>;
+  }
+
+  append(...args: Parameters<Redis["append"]>): ReturnType<Redis["append"]> {
+    return this.nodeFor(args[0]).append(...args) as ReturnType<Redis["append"]>;
+  }
+
+  getset(...args: Parameters<Redis["getset"]>): ReturnType<Redis["getset"]> {
+    return this.nodeFor(args[0]).getset(...args) as ReturnType<Redis["getset"]>;
+  }
+
+  strlen(...args: Parameters<Redis["strlen"]>): ReturnType<Redis["strlen"]> {
+    return this.nodeFor(args[0]).strlen(...args) as ReturnType<Redis["strlen"]>;
+  }
+
+  lcs(...args: Parameters<Redis["lcs"]>): ReturnType<Redis["lcs"]> {
+    return this.ensureSameNode("lcs", [args[0], args[1]], (node) =>
+      node.lcs(...args),
+    ) as ReturnType<Redis["lcs"]>;
+  }
+
+  llen(...args: Parameters<Redis["llen"]>): ReturnType<Redis["llen"]> {
+    return this.nodeFor(args[0]).llen(...args) as ReturnType<Redis["llen"]>;
+  }
+
+  lmove(...args: Parameters<Redis["lmove"]>): ReturnType<Redis["lmove"]> {
+    return this.ensureSameNode("lmove", [args[0], args[1]], (node) =>
+      node.lmove(...args),
+    ) as ReturnType<Redis["lmove"]>;
+  }
+
+  blmove(
+    source: Key,
+    destination: Key,
+    whereSource: Parameters<Redis["blmove"]>[2],
+    whereDestination: Parameters<Redis["blmove"]>[3],
+    { timeout = 0 }: { timeout?: number } = {},
+  ): Promise<string | null> {
+    return this.ensureSameNode("lmove", [source, destination], (node) =>
+      node.blmove(source, destination, whereSource, whereDestination, { timeout }),
+    );
+  }
+
+  lpush(...args: Parameters<Redis["lpush"]>): ReturnType<Redis["lpush"]> {
+    return this.nodeFor(args[0]).lpush(...args) as ReturnType<Redis["lpush"]>;
+  }
+
+  lpushx(...args: Parameters<Redis["lpushx"]>): ReturnType<Redis["lpushx"]> {
+    return this.nodeFor(args[0]).lpushx(...args) as ReturnType<Redis["lpushx"]>;
+  }
+
+  rpush(...args: Parameters<Redis["rpush"]>): ReturnType<Redis["rpush"]> {
+    return this.nodeFor(args[0]).rpush(...args) as ReturnType<Redis["rpush"]>;
+  }
+
+  rpushx(...args: Parameters<Redis["rpushx"]>): ReturnType<Redis["rpushx"]> {
+    return this.nodeFor(args[0]).rpushx(...args) as ReturnType<Redis["rpushx"]>;
+  }
+
+  lpop(...args: Parameters<Redis["lpop"]>): ReturnType<Redis["lpop"]> {
+    return this.nodeFor(args[0]).lpop(...args) as ReturnType<Redis["lpop"]>;
+  }
+
+  rpop(...args: Parameters<Redis["rpop"]>): ReturnType<Redis["rpop"]> {
+    return this.nodeFor(args[0]).rpop(...args) as ReturnType<Redis["rpop"]>;
+  }
+
+  rpoplpush(...args: Parameters<Redis["rpoplpush"]>): ReturnType<Redis["rpoplpush"]> {
+    return this.ensureSameNode("rpoplpush", [args[0], args[1]], (node) =>
+      node.rpoplpush(...args),
+    ) as ReturnType<Redis["rpoplpush"]>;
+  }
+
+  /** @internal */
+  protected async _bpop(
+    cmd: "blpop" | "brpop" | "bzpopmax" | "bzpopmin",
+    args: unknown[],
+  ): Promise<unknown> {
+    let timeout: unknown = null;
+    const last = args.at(-1);
+    if (rbObjIsKindOf(last, Hash)) {
+      const options = args.pop() as { timeout?: unknown };
+      timeout = options.timeout;
+    }
+
+    args = args.flat(1);
+
+    return await this.ensureSameNode(cmd, args, (node) => {
+      if (timeout != null) {
+        return node[cmd](args, { timeout });
+      } else {
+        return node[cmd](args);
+      }
+    });
+  }
+
+  async blpop(...args: unknown[]): Promise<unknown> {
+    return await this._bpop("blpop", args);
+  }
+
+  /** @missingRailsCall call — PERMANENT */
+  bzpopmax(...args: unknown[]): Promise<unknown> {
+    return this._bpop("bzpopmax", args);
+  }
+
+  /** @missingRailsCall call — PERMANENT */
+  bzpopmin(...args: unknown[]): Promise<unknown> {
+    return this._bpop("bzpopmin", args);
+  }
+
+  async brpop(...args: unknown[]): Promise<unknown> {
+    return await this._bpop("brpop", args);
+  }
+
+  brpoplpush(source: Key, destination: Key, options: { timeout?: number } = {}): Promise<unknown> {
+    return this.ensureSameNode("brpoplpush", [source, destination], (node) =>
+      node.brpoplpush(source, destination, options),
+    );
+  }
+
+  lindex(...args: Parameters<Redis["lindex"]>): ReturnType<Redis["lindex"]> {
+    return this.nodeFor(args[0]).lindex(...args) as ReturnType<Redis["lindex"]>;
+  }
+
+  linsert(...args: Parameters<Redis["linsert"]>): ReturnType<Redis["linsert"]> {
+    return this.nodeFor(args[0]).linsert(...args) as ReturnType<Redis["linsert"]>;
+  }
+
+  lrange(...args: Parameters<Redis["lrange"]>): ReturnType<Redis["lrange"]> {
+    return this.nodeFor(args[0]).lrange(...args) as ReturnType<Redis["lrange"]>;
+  }
+
+  lrem(...args: Parameters<Redis["lrem"]>): ReturnType<Redis["lrem"]> {
+    return this.nodeFor(args[0]).lrem(...args) as ReturnType<Redis["lrem"]>;
+  }
+
+  lset(...args: Parameters<Redis["lset"]>): ReturnType<Redis["lset"]> {
+    return this.nodeFor(args[0]).lset(...args) as ReturnType<Redis["lset"]>;
+  }
+
+  ltrim(...args: Parameters<Redis["ltrim"]>): ReturnType<Redis["ltrim"]> {
+    return this.nodeFor(args[0]).ltrim(...args) as ReturnType<Redis["ltrim"]>;
+  }
+
+  blmpop(timeout: number, ...keysAndOptions: unknown[]): Promise<unknown> {
+    const { modifier = "LEFT", count = null } = (
+      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
+    ) as { modifier?: string; count?: number | null };
+    const keys = keysAndOptions;
+    return this.ensureSameNode("blmpop", keys, (node) =>
+      node.blmpop(timeout, ...keys, { modifier, count }),
+    );
+  }
+
+  lmpop(...keysAndOptions: unknown[]): Promise<unknown> {
+    const { modifier = "LEFT", count = null } = (
+      rbObjIsKindOf(keysAndOptions.at(-1), Hash) ? keysAndOptions.pop() : {}
+    ) as { modifier?: string; count?: number | null };
+    const keys = keysAndOptions;
+    return this.ensureSameNode("lmpop", keys, (node) => node.lmpop(...keys, { modifier, count }));
+  }
+
+  scard(...args: Parameters<Redis["scard"]>): ReturnType<Redis["scard"]> {
+    return this.nodeFor(args[0]).scard(...args) as ReturnType<Redis["scard"]>;
+  }
+
+  sadd(...args: Parameters<Redis["sadd"]>): ReturnType<Redis["sadd"]> {
+    return this.nodeFor(args[0]).sadd(...args) as ReturnType<Redis["sadd"]>;
+  }
+
+  isSadd(...args: Parameters<Redis["isSadd"]>): ReturnType<Redis["isSadd"]> {
+    return this.nodeFor(args[0]).isSadd(...args) as ReturnType<Redis["isSadd"]>;
+  }
+
+  srem(...args: Parameters<Redis["srem"]>): ReturnType<Redis["srem"]> {
+    return this.nodeFor(args[0]).srem(...args) as ReturnType<Redis["srem"]>;
+  }
+
+  isSrem(...args: Parameters<Redis["isSrem"]>): ReturnType<Redis["isSrem"]> {
+    return this.nodeFor(args[0]).isSrem(...args) as ReturnType<Redis["isSrem"]>;
+  }
+
+  spop(...args: Parameters<Redis["spop"]>): ReturnType<Redis["spop"]> {
+    return this.nodeFor(args[0]).spop(...args) as ReturnType<Redis["spop"]>;
+  }
+
+  srandmember(...args: Parameters<Redis["srandmember"]>): ReturnType<Redis["srandmember"]> {
+    return this.nodeFor(args[0]).srandmember(...args) as ReturnType<Redis["srandmember"]>;
+  }
+
+  smove(...args: Parameters<Redis["smove"]>): ReturnType<Redis["smove"]> {
+    return this.ensureSameNode("smove", [args[0], args[1]], (node) =>
+      node.smove(...args),
+    ) as ReturnType<Redis["smove"]>;
+  }
+
+  sismember(...args: Parameters<Redis["sismember"]>): ReturnType<Redis["sismember"]> {
+    return this.nodeFor(args[0]).sismember(...args) as ReturnType<Redis["sismember"]>;
+  }
+
+  smismember(...args: Parameters<Redis["smismember"]>): ReturnType<Redis["smismember"]> {
+    return this.nodeFor(args[0]).smismember(...args) as ReturnType<Redis["smismember"]>;
+  }
+
+  smembers(...args: Parameters<Redis["smembers"]>): ReturnType<Redis["smembers"]> {
+    return this.nodeFor(args[0]).smembers(...args) as ReturnType<Redis["smembers"]>;
+  }
+
+  sscan(...args: Parameters<Redis["sscan"]>): ReturnType<Redis["sscan"]> {
+    return this.nodeFor(args[0]).sscan(...args) as ReturnType<Redis["sscan"]>;
+  }
+
+  sscanEach(...args: Parameters<Redis["sscanEach"]>): ReturnType<Redis["sscanEach"]> {
+    return this.nodeFor(args[0]).sscanEach(...args) as ReturnType<Redis["sscanEach"]>;
+  }
+
+  sdiff(...keys: unknown[]): Promise<string[]> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sdiff", keys, (node) => node.sdiff(keys));
+  }
+
+  sdiffstore(destination: string, ...keys: unknown[]): Promise<number> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sdiffstore", [destination, ...keys], (node) =>
+      node.sdiffstore(destination, keys),
+    );
+  }
+
+  sinter(...keys: unknown[]): Promise<string[]> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sinter", keys, (node) => node.sinter(keys));
+  }
+
+  sintercard(...keysAndOptions: unknown[]): Promise<number> {
+    const last = keysAndOptions.at(-1);
+    const { limit = null } = (rbObjIsKindOf(last, Hash) ? keysAndOptions.pop() : {}) as {
+      limit?: number | null;
+    };
+    const keys = keysAndOptions.flat(1);
+    return this.ensureSameNode("sintercard", keys, (node) => node.sintercard(keys, { limit }));
+  }
+
+  sinterstore(destination: string, ...keys: unknown[]): Promise<number> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sinterstore", [destination, ...keys], (node) =>
+      node.sinterstore(destination, keys),
+    );
+  }
+
+  sunion(...keys: unknown[]): Promise<string[]> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sunion", keys, (node) => node.sunion(keys));
+  }
+
+  sunionstore(destination: string, ...keys: unknown[]): Promise<number> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("sunionstore", [destination, ...keys], (node) =>
+      node.sunionstore(destination, keys),
+    );
+  }
+
+  zcard(...args: Parameters<Redis["zcard"]>): ReturnType<Redis["zcard"]> {
+    return this.nodeFor(args[0]).zcard(...args) as ReturnType<Redis["zcard"]>;
+  }
+
+  zadd(...args: Parameters<Redis["zadd"]>): ReturnType<Redis["zadd"]> {
+    return this.nodeFor(args[0]).zadd(...args) as ReturnType<Redis["zadd"]>;
+  }
+
+  zincrby(...args: Parameters<Redis["zincrby"]>): ReturnType<Redis["zincrby"]> {
+    return this.nodeFor(args[0]).zincrby(...args) as ReturnType<Redis["zincrby"]>;
+  }
+
+  zrem(...args: Parameters<Redis["zrem"]>): ReturnType<Redis["zrem"]> {
+    return this.nodeFor(args[0]).zrem(...args) as ReturnType<Redis["zrem"]>;
+  }
+
+  zscore(...args: Parameters<Redis["zscore"]>): ReturnType<Redis["zscore"]> {
+    return this.nodeFor(args[0]).zscore(...args) as ReturnType<Redis["zscore"]>;
+  }
+
+  zmscore(...args: Parameters<Redis["zmscore"]>): ReturnType<Redis["zmscore"]> {
+    return this.nodeFor(args[0]).zmscore(...args) as ReturnType<Redis["zmscore"]>;
+  }
+
+  zrange(...args: Parameters<Redis["zrange"]>): ReturnType<Redis["zrange"]> {
+    return this.nodeFor(args[0]).zrange(...args) as ReturnType<Redis["zrange"]>;
+  }
+
+  zrevrange(...args: Parameters<Redis["zrevrange"]>): ReturnType<Redis["zrevrange"]> {
+    return this.nodeFor(args[0]).zrevrange(...args) as ReturnType<Redis["zrevrange"]>;
+  }
+
+  zrank(...args: Parameters<Redis["zrank"]>): ReturnType<Redis["zrank"]> {
+    return this.nodeFor(args[0]).zrank(...args) as ReturnType<Redis["zrank"]>;
+  }
+
+  zrevrank(...args: Parameters<Redis["zrevrank"]>): ReturnType<Redis["zrevrank"]> {
+    return this.nodeFor(args[0]).zrevrank(...args) as ReturnType<Redis["zrevrank"]>;
+  }
+
+  zremrangebyrank(
+    ...args: Parameters<Redis["zremrangebyrank"]>
+  ): ReturnType<Redis["zremrangebyrank"]> {
+    return this.nodeFor(args[0]).zremrangebyrank(...args) as ReturnType<Redis["zremrangebyrank"]>;
+  }
+
+  zrangebyscore(...args: Parameters<Redis["zrangebyscore"]>): ReturnType<Redis["zrangebyscore"]> {
+    return this.nodeFor(args[0]).zrangebyscore(...args) as ReturnType<Redis["zrangebyscore"]>;
+  }
+
+  zrevrangebyscore(
+    ...args: Parameters<Redis["zrevrangebyscore"]>
+  ): ReturnType<Redis["zrevrangebyscore"]> {
+    return this.nodeFor(args[0]).zrevrangebyscore(...args) as ReturnType<Redis["zrevrangebyscore"]>;
+  }
+
+  zremrangebyscore(
+    ...args: Parameters<Redis["zremrangebyscore"]>
+  ): ReturnType<Redis["zremrangebyscore"]> {
+    return this.nodeFor(args[0]).zremrangebyscore(...args) as ReturnType<Redis["zremrangebyscore"]>;
+  }
+
+  zcount(...args: Parameters<Redis["zcount"]>): ReturnType<Redis["zcount"]> {
+    return this.nodeFor(args[0]).zcount(...args) as ReturnType<Redis["zcount"]>;
+  }
+
+  zinter(...args: Parameters<Redis["zinter"]>): ReturnType<Redis["zinter"]> {
+    const keys = args[0].flat(1);
+    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, args[1])) as ReturnType<
+      Redis["zinter"]
+    >;
+  }
+
+  zinterstore(...args: Parameters<Redis["zinterstore"]>): ReturnType<Redis["zinterstore"]> {
+    const [destination, keys, options] = args;
+    return this.ensureSameNode("zinterstore", [destination, ...keys.flat(1)], (node) =>
+      node.zinterstore(destination, keys, options),
+    ) as ReturnType<Redis["zinterstore"]>;
+  }
+
+  zunion(...args: Parameters<Redis["zunion"]>): ReturnType<Redis["zunion"]> {
+    const keys = args[0].flat(1);
+    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, args[1])) as ReturnType<
+      Redis["zunion"]
+    >;
+  }
+
+  zunionstore(...args: Parameters<Redis["zunionstore"]>): ReturnType<Redis["zunionstore"]> {
+    const [destination, keys, options] = args;
+    return this.ensureSameNode("zunionstore", [destination, ...keys.flat(1)], (node) =>
+      node.zunionstore(destination, keys, options),
+    ) as ReturnType<Redis["zunionstore"]>;
+  }
+
+  zdiff(...args: Parameters<Redis["zdiff"]>): ReturnType<Redis["zdiff"]> {
+    const keys = args[0].flat(1);
+    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, args[1])) as ReturnType<
+      Redis["zdiff"]
+    >;
+  }
+
+  zdiffstore(destination: string, keys: unknown[]): Promise<number> {
+    return this.ensureSameNode("zdiffstore", [destination, ...keys.flat(1)], (node) =>
+      node.zdiffstore(destination, keys),
+    );
+  }
+
+  hlen(...args: Parameters<Redis["hlen"]>): ReturnType<Redis["hlen"]> {
+    return this.nodeFor(args[0]).hlen(...args) as ReturnType<Redis["hlen"]>;
+  }
+
+  hset(...args: Parameters<Redis["hset"]>): ReturnType<Redis["hset"]> {
+    return this.nodeFor(args[0]).hset(...args) as ReturnType<Redis["hset"]>;
+  }
+
+  hsetnx(...args: Parameters<Redis["hsetnx"]>): ReturnType<Redis["hsetnx"]> {
+    return this.nodeFor(args[0]).hsetnx(...args) as ReturnType<Redis["hsetnx"]>;
+  }
+
+  hmset(...args: Parameters<Redis["hmset"]>): ReturnType<Redis["hmset"]> {
+    return this.nodeFor(args[0]).hmset(...args) as ReturnType<Redis["hmset"]>;
+  }
+
+  mappedHmset(...args: Parameters<Redis["mappedHmset"]>): ReturnType<Redis["mappedHmset"]> {
+    return this.nodeFor(args[0]).mappedHmset(...args) as ReturnType<Redis["mappedHmset"]>;
+  }
+
+  hget(...args: Parameters<Redis["hget"]>): ReturnType<Redis["hget"]> {
+    return this.nodeFor(args[0]).hget(...args) as ReturnType<Redis["hget"]>;
+  }
+
+  hmget(...args: Parameters<Redis["hmget"]>): ReturnType<Redis["hmget"]> {
+    return this.nodeFor(args[0]).hmget(...args) as ReturnType<Redis["hmget"]>;
+  }
+
+  mappedHmget(...args: Parameters<Redis["mappedHmget"]>): ReturnType<Redis["mappedHmget"]> {
+    return this.nodeFor(args[0]).mappedHmget(...args) as ReturnType<Redis["mappedHmget"]>;
+  }
+
+  hrandfield(...args: Parameters<Redis["hrandfield"]>): ReturnType<Redis["hrandfield"]> {
+    return this.nodeFor(args[0]).hrandfield(...args) as ReturnType<Redis["hrandfield"]>;
+  }
+
+  hdel(...args: Parameters<Redis["hdel"]>): ReturnType<Redis["hdel"]> {
+    return this.nodeFor(args[0]).hdel(...args) as ReturnType<Redis["hdel"]>;
+  }
+
+  hgetdel(...args: Parameters<Redis["hgetdel"]>): ReturnType<Redis["hgetdel"]> {
+    return this.nodeFor(args[0]).hgetdel(...args) as ReturnType<Redis["hgetdel"]>;
+  }
+
+  hgetex(...args: Parameters<Redis["hgetex"]>): ReturnType<Redis["hgetex"]> {
+    return this.nodeFor(args[0]).hgetex(...args) as ReturnType<Redis["hgetex"]>;
+  }
+
+  hexists(...args: Parameters<Redis["hexists"]>): ReturnType<Redis["hexists"]> {
+    return this.nodeFor(args[0]).hexists(...args) as ReturnType<Redis["hexists"]>;
+  }
+
+  hincrby(...args: Parameters<Redis["hincrby"]>): ReturnType<Redis["hincrby"]> {
+    return this.nodeFor(args[0]).hincrby(...args) as ReturnType<Redis["hincrby"]>;
+  }
+
+  hincrbyfloat(...args: Parameters<Redis["hincrbyfloat"]>): ReturnType<Redis["hincrbyfloat"]> {
+    return this.nodeFor(args[0]).hincrbyfloat(...args) as ReturnType<Redis["hincrbyfloat"]>;
+  }
+
+  hkeys(...args: Parameters<Redis["hkeys"]>): ReturnType<Redis["hkeys"]> {
+    return this.nodeFor(args[0]).hkeys(...args) as ReturnType<Redis["hkeys"]>;
+  }
+
+  hvals(...args: Parameters<Redis["hvals"]>): ReturnType<Redis["hvals"]> {
+    return this.nodeFor(args[0]).hvals(...args) as ReturnType<Redis["hvals"]>;
+  }
+
+  hgetall(...args: Parameters<Redis["hgetall"]>): ReturnType<Redis["hgetall"]> {
+    return this.nodeFor(args[0]).hgetall(...args) as ReturnType<Redis["hgetall"]>;
+  }
+
+  hexpire(...args: Parameters<Redis["hexpire"]>): ReturnType<Redis["hexpire"]> {
+    return this.nodeFor(args[0]).hexpire(...args) as ReturnType<Redis["hexpire"]>;
+  }
+
+  httl(...args: Parameters<Redis["httl"]>): ReturnType<Redis["httl"]> {
+    return this.nodeFor(args[0]).httl(...args) as ReturnType<Redis["httl"]>;
+  }
+
+  hscan(...args: Parameters<Redis["hscan"]>): ReturnType<Redis["hscan"]> {
+    return this.nodeFor(args[0]).hscan(...args) as ReturnType<Redis["hscan"]>;
+  }
+
+  hscanEach(...args: Parameters<Redis["hscanEach"]>): ReturnType<Redis["hscanEach"]> {
+    return this.nodeFor(args[0]).hscanEach(...args) as ReturnType<Redis["hscanEach"]>;
+  }
+
+  hpexpire(...args: Parameters<Redis["hpexpire"]>): ReturnType<Redis["hpexpire"]> {
+    return this.nodeFor(args[0]).hpexpire(...args) as ReturnType<Redis["hpexpire"]>;
+  }
+
+  hpttl(...args: Parameters<Redis["hpttl"]>): ReturnType<Redis["hpttl"]> {
+    return this.nodeFor(args[0]).hpttl(...args) as ReturnType<Redis["hpttl"]>;
+  }
+
+  hpersist(...args: Parameters<Redis["hpersist"]>): ReturnType<Redis["hpersist"]> {
+    return this.nodeFor(args[0]).hpersist(...args) as ReturnType<Redis["hpersist"]>;
+  }
+
+  async himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<unknown[]> {
+    fields = fields.flat(1);
+    fields = fields.map((field) => Object.freeze(field));
+    const results = await this.onEachNode("himport_prepare", fieldsetName, fields);
+    this._himportFieldsets[String(fieldsetName)] = Object.freeze(fields) as unknown[];
+    return results;
+  }
+
+  himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<unknown> {
+    values = values.flat(1);
+    return this.nodeFor(key).himportSet(key, fieldsetName, values);
+  }
+
+  async himportDiscard(fieldsetName: string): Promise<unknown[]> {
+    const results = await this.onEachNode("himport_discard", fieldsetName);
+    delete this._himportFieldsets[String(fieldsetName)];
+    return results;
+  }
+
+  async himportDiscardAll(): Promise<unknown[]> {
+    const results = await this.onEachNode("himport_discard_all");
+    this._himportFieldsets = {};
+    return results;
+  }
+
+  publish(channel: string, message: unknown): Promise<number> {
+    return this.nodeFor(channel).publish(channel, message);
+  }
+
+  isSubscribed(): boolean {
+    return this._subscribedNode != null;
+  }
+
+  async subscribe(channel: string, ...channelsAndBlock: unknown[]): Promise<unknown> {
+    const block = (rbBlockGivenP(channelsAndBlock.at(-1)) ? channelsAndBlock.pop() : undefined) as (
+      on: Subscription,
+    ) => unknown;
+    const channels = channelsAndBlock as string[];
+    if (channels.length === 0) {
+      this._subscribedNode = this.nodeFor(channel);
+      return await this._subscribedNode.subscribe(channel, block);
+    } else {
+      return await this.ensureSameNode("subscribe", [channel, ...channels], (node) => {
+        this._subscribedNode = node;
+        return node.subscribe(channel, ...channels, block);
+      });
+    }
+  }
+
+  async unsubscribe(...channels: string[]): Promise<unknown> {
+    if (!this.isSubscribed()) throw new SubscriptionError("Can't unsubscribe if not subscribed.");
+
+    return await this._subscribedNode!.unsubscribe(...channels);
+  }
+
+  psubscribe(..._channels: unknown[]): never {
+    throw new NotImplementedError();
+  }
+
+  punsubscribe(..._channels: unknown[]): never {
+    throw new NotImplementedError();
+  }
+
+  async watch(...keysAndBlock: unknown[]): Promise<unknown> {
+    const keys = keysAndBlock.filter((k) => typeof k !== "function");
+    return await this.ensureSameNode("watch", keys, async (node) => {
+      const watchKey = (this._watchKey = this.keyTag(keys[0]) ?? toS(keys[0]));
+      this._releasedWatchKey = null;
+
+      try {
+        return await node.watch(...keysAndBlock);
+      } catch (error) {
+        const current = this._watchKey;
+        this._watchKey = this._releasedWatchKey = null;
+        if (current && (current !== watchKey || error instanceof ConnectionError)) {
+          await this.unwatchAfterError(current);
+        }
+        throw error;
+      }
+    });
+  }
+
+  async unwatch(): Promise<unknown> {
+    const key = this.transactionKey();
+    if (!key) throw new CannotDistribute("unwatch");
+
+    const result = await this.nodeFor(key).unwatch();
+    this._watchKey = this._releasedWatchKey = null;
+    return result;
+  }
+
+  pipelined(..._args: unknown[]): never {
+    throw new CannotDistribute("pipelined");
+  }
+
+  async multi(block: Parameters<Redis["multi"]>[0]): Promise<unknown> {
+    const key = this.transactionKey();
+    if (!key) throw new CannotDistribute("multi");
+
+    const node = this.nodeFor(key);
+    let result: unknown;
+    try {
+      result = await node.multi(block);
+    } catch (error) {
+      try {
+        await this.unwatchAfterError(key);
+      } finally {
+        this.releaseWatchKey(key);
+      }
+      throw error;
+    }
+
+    try {
+      if (Array.isArray(result) && result.length === 0) await node.unwatch();
+    } finally {
+      this.releaseWatchKey(key);
+    }
+    return result;
+  }
+
+  async exec(): Promise<unknown> {
+    const key = this.transactionKey();
+    if (!key) throw new CannotDistribute("exec");
+
+    const result = await this.nodeFor(key).exec();
+    this._watchKey = this._releasedWatchKey = null;
+    return result;
+  }
+
+  async discard(): Promise<unknown> {
+    const key = this.transactionKey();
+    if (!key) throw new CannotDistribute("discard");
+
+    const result = await this.nodeFor(key).discard();
+    this._watchKey = this._releasedWatchKey = null;
+    return result;
+  }
+
+  script(subcommand: string, ...args: unknown[]): Promise<unknown[]> {
+    return this.onEachNode("script", subcommand, ...args);
+  }
+
+  /** @internal */
+  protected async _eval(
+    cmd: "eval" | "evalsha" | "fcall" | "fcallRo",
+    args: unknown[],
+  ): Promise<unknown> {
+    const script = args.shift();
+    const last = args.at(-1);
+    let options: { keys?: unknown[]; argv?: unknown[] } | undefined;
+    if (rbObjIsKindOf(last, Hash)) {
+      options = args.pop() as typeof options;
+    }
+    options ??= {};
+
+    const keys = (args.shift() ?? options.keys ?? []) as unknown[];
+    const argv = (args.shift() ?? options.argv ?? []) as unknown[];
+
+    return await this.ensureSameNode(cmd, keys, (node) => node[cmd](script, keys, argv));
+  }
+
+  eval(...args: unknown[]): Promise<unknown> {
+    return this._eval("eval", args);
+  }
+
+  evalsha(...args: unknown[]): Promise<unknown> {
+    return this._eval("evalsha", args);
+  }
+
+  fcall(...args: unknown[]): Promise<unknown> {
+    return this._eval("fcall", args);
+  }
+
+  fcallRo(...args: unknown[]): Promise<unknown> {
+    return this._eval("fcallRo", args);
+  }
+
+  inspect(): string {
+    return `#<Redis client v${VERSION} for ${this.nodes.map((node) => node.id).join(", ")}>`;
+  }
+
+  dup(): Distributed {
+    return new (this.constructor as typeof Distributed)(this._nodeConfigs, this._defaultOptions);
+  }
+
+  /** @internal */
+  protected async onEachNode(command: string, ...args: unknown[]): Promise<unknown[]> {
+    const results: unknown[] = [];
+    for (const node of this.nodes) results.push(await rbFSend(node, command, ...args));
+    return results;
+  }
+
+  /** @internal */
+  protected nodeIndexFor(key: unknown): number {
+    return this.nodes.indexOf(this.nodeFor(key));
+  }
+
+  /** @internal */
+  protected keyTag(key: unknown): string | null {
+    const string = toS(key);
+    if (this._tag.test(string)) return this._tag.exec(string)![1];
+    return null;
+  }
+
+  /** @internal */
+  protected transactionKey(): string | null {
+    return this._watchKey ?? this._releasedWatchKey;
+  }
+
+  /** @internal */
+  protected releaseWatchKey(key: string): void {
+    this._releasedWatchKey = key;
+    this._watchKey = null;
+  }
+
+  /** @internal */
+  protected async unwatchAfterError(key: string): Promise<unknown> {
+    try {
+      return await this.nodeFor(key).unwatch();
+    } catch (error) {
+      if (!(error instanceof BaseConnectionError)) throw error;
+      return null;
+    }
+  }
+
+  /** @internal */
+  protected sortKeys(key: Key, options: SortOptions): unknown[] {
+    const patterns = [options.by, ...[options.get ?? []].flat()]
+      .filter((pattern) => pattern != null)
+      .filter((pattern) => toS(pattern).includes("*"));
+    return [key, options.store, ...patterns].filter((k) => k != null);
+  }
+
+  /** @internal */
+  protected ensureSameNode<T>(command: string, keys: unknown[], block: (node: Redis) => T): T {
+    let all = true;
+
+    const tags = keys.map((key) => {
+      const tag = this.keyTag(key);
+      if (!tag) all = false;
+      return tag;
+    });
+
+    if ((all && new Set(tags).size !== 1) || (!all && uniq(keys).length !== 1)) {
+      throw new CannotDistribute(command);
+    }
+
+    return block(this.nodeFor(keys[0]));
+  }
+}

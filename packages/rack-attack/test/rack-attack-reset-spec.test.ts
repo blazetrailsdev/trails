@@ -1,7 +1,7 @@
 import "./spec-helper.js";
 import { MemoryStore } from "@blazetrails/activesupport";
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
-import { Redis } from "ioredis";
+import { Redis } from "@blazetrails/redis";
 import { describe, expect, it } from "vitest";
 
 import { Attack, IncompatibleStoreError } from "../lib/index.js";
@@ -15,7 +15,7 @@ describe("Rack::Attack.reset!", () => {
   });
 
   it.runIf(REDIS_URL)("should delete rack attack keys", async () => {
-    const redis = new Redis(REDIS_URL!);
+    const redis = new Redis({ url: REDIS_URL! });
     try {
       const prefix = (await Attack.cache()).prefix;
       await redis.set("key", "value");
@@ -26,7 +26,7 @@ describe("Rack::Attack.reset!", () => {
       expect(await redis.get("key")).toEqual("value");
       expect(await redis.get(`${prefix}::key`)).toBeNull();
     } finally {
-      redis.disconnect();
+      redis.close();
     }
   });
 

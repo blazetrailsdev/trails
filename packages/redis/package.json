@@ -1,0 +1,57 @@
+{
+  "name": "@blazetrails/redis",
+  "version": "0.1.0-alpha0.10",
+  "description": "A Redis client for Trails, mirroring Ruby's redis gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/redis"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/redis#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*",
+    "ioredis": "^6.0.0"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.11"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "redis",
+      "ref": "v6.1.1",
+      "sha": "5cf9fedae0c9592628f48f079730fe3852c8d6e0"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

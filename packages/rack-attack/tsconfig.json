@@ -10,6 +10,7 @@
   "references": [
     { "path": "../rack" },
     { "path": "../ruby-compat" },
+    { "path": "../redis" },
     { "path": "../date" },
     { "path": "../trailties" }
   ]
