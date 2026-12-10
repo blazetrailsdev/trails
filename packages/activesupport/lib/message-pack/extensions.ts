@@ -247,7 +247,7 @@ export const Extensions = {
   },
 
   readTime(unpacker: Unpacker): Time {
-    return atWithoutCoercion(unpacker.read(), unpacker.read(), "nanosecond", {
+    return atWithoutCoercion.call(Time, unpacker.read(), unpacker.read(), "nanosecond", {
       in: unpacker.read() as number,
     });
   },

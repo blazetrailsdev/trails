@@ -119,6 +119,13 @@ export function yaml(): PsychAdapter {
  * `vendor/ruby/v3.3.11/ext/psych/psych_parser.c:271`), so a source held as its
  * bytes is decoded here. Malformed bytes or a malformed document raise
  * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
+ * A `<<` key merges as Psych's `revive_hash` does on every load: its `<<`
+ * arm (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:344-380`)
+ * runs over the backend's mapping, whose keys keep source order. A mapping is
+ * `merge!`d at the key's position, a sequence of mappings is merged in
+ * reverse, and any other value, or a sequence holding a non-mapping (the
+ * `TypeError` rescue), stays under the `"<<"` key. A `!!str`-tagged `<<` is
+ * read as the backend leaves it, a merge.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -131,8 +138,49 @@ export function parse(src: string | Uint8Array, ...options: unknown[]): unknown 
       throw new SyntaxError(null, 0, 0, 0, "invalid leading UTF-8 octet", null);
     }
   }
+  const isHash = (value: unknown): value is Record<string, unknown> => {
+    if (typeof value !== "object" || value === null) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  };
+  const aset = (hash: Record<string, unknown>, key: string, val: unknown): void => {
+    Object.defineProperty(hash, key, {
+      value: val,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  };
+  const revived = new Map<object, unknown>();
+  const reviveHash = (value: unknown): unknown => {
+    if (typeof value !== "object" || value === null) return value;
+    if (revived.has(value)) return revived.get(value);
+    if (Array.isArray(value)) {
+      const ary: unknown[] = [];
+      revived.set(value, ary);
+      for (const v of value) ary.push(reviveHash(v));
+      return ary;
+    }
+    if (!isHash(value)) return value;
+    const hash: Record<string, unknown> = {};
+    revived.set(value, hash);
+    for (const [key, v] of Object.entries(value)) {
+      const val = reviveHash(v);
+      if (key === "<<" && isHash(val)) {
+        for (const [k, x] of Object.entries(val)) aset(hash, k, x);
+      } else if (key === "<<" && Array.isArray(val) && val.every(isHash)) {
+        const h: Record<string, unknown> = {};
+        for (const each of [...val].reverse())
+          for (const [k, x] of Object.entries(each)) aset(h, k, x);
+        for (const [k, x] of Object.entries(h)) aset(hash, k, x);
+      } else {
+        aset(hash, key, val);
+      }
+    }
+    return hash;
+  };
   try {
-    return resolve().parse(src, ...options);
+    return reviveHash(resolve().parse(src, ...options));
   } catch (error) {
     const e = error as {
       message?: string;
