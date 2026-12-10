@@ -8,19 +8,19 @@ interface ReaperThread {
 }
 
 interface ReaperRegistries {
-  pools: Map<number, unknown[]>;
+  _pools: Map<number, unknown[]>;
   threads: Map<number, ReaperThread>;
 }
 
 export function snapshotReaperState(): () => Promise<void> {
   const reaper = Reaper as unknown as ReaperRegistries;
-  const lengthsBefore = new Map([...reaper.pools].map(([f, pools]) => [f, pools.length]));
+  const lengthsBefore = new Map([...reaper._pools].map(([f, pools]) => [f, pools.length]));
   const threadsBefore = new Map(reaper.threads);
   reaper.threads.clear();
 
   return async () => {
     for (const [frequency, thread] of [...reaper.threads]) {
-      const pools = reaper.pools.get(frequency);
+      const pools = reaper._pools.get(frequency);
       if (lengthsBefore.has(frequency) || !thread.isAlive()) {
         thread.kill();
         continue;
@@ -31,10 +31,10 @@ export function snapshotReaperState(): () => Promise<void> {
       await thread.join();
     }
     reaper.threads.clear();
-    for (const frequency of [...reaper.pools.keys()]) {
-      if (!lengthsBefore.has(frequency)) reaper.pools.delete(frequency);
+    for (const frequency of [...reaper._pools.keys()]) {
+      if (!lengthsBefore.has(frequency)) reaper._pools.delete(frequency);
     }
-    for (const [frequency, length] of lengthsBefore) reaper.pools.get(frequency)?.splice(length);
+    for (const [frequency, length] of lengthsBefore) reaper._pools.get(frequency)?.splice(length);
     for (const [frequency, thread] of threadsBefore) reaper.threads.set(frequency, thread);
   };
 }

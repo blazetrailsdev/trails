@@ -1394,6 +1394,8 @@ describe("execution context at Rails thread-spawn sites", () => {
       },
       flush: async () => {},
       isDiscarded: () => stopped,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     }));
     await Reaper.registerPool(pools[0], 0.01);
     await Reaper.registerPool(pools[1], 0.02);
