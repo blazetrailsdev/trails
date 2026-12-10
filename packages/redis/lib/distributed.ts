@@ -1,5 +1,5 @@
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbFSend, toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { BaseConnectionError, ConnectionError, SubscriptionError } from "./errors.js";
 import { HashRing } from "./hash-ring.js";
@@ -68,51 +68,51 @@ export class Distributed {
 
   addNode(options: string | RedisOptions): void {
     if (typeof options === "string") options = { url: options };
-    const merged: DistributedOptions = { ...this._defaultOptions, ...options };
-    delete merged.tag;
-    delete merged.ring;
-    const node = new Redis(merged);
+    options = { ...this._defaultOptions, ...options } as DistributedOptions;
+    delete (options as DistributedOptions).tag;
+    delete (options as DistributedOptions).ring;
+    const node = new Redis(options);
     this.ring.addNode(node);
   }
 
   select(db: number): Promise<unknown[]> {
-    return this.onEachNode((node) => node.select(db));
+    return this.onEachNode("select", db);
   }
 
   ping(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.ping());
+    return this.onEachNode("ping");
   }
 
   echo(value: unknown): Promise<unknown[]> {
-    return this.onEachNode((node) => node.echo(value));
+    return this.onEachNode("echo", value);
   }
 
   quit(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.quit());
+    return this.onEachNode("quit");
   }
 
   close(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.close());
+    return this.onEachNode("close");
   }
 
   dbsize(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.dbsize());
+    return this.onEachNode("dbsize");
   }
 
   flushall(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.flushall());
+    return this.onEachNode("flushall");
   }
 
   flushdb(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.flushdb());
+    return this.onEachNode("flushdb");
   }
 
   info(...sections: unknown[]): Promise<unknown[]> {
-    return this.onEachNode((node) => node.info(...sections));
+    return this.onEachNode("info", ...sections);
   }
 
   lastsave(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.lastsave());
+    return this.onEachNode("lastsave");
   }
 
   monitor(): never {
@@ -120,11 +120,11 @@ export class Distributed {
   }
 
   save(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.save());
+    return this.onEachNode("save");
   }
 
   time(): Promise<unknown[]> {
-    return this.onEachNode((node) => node.time());
+    return this.onEachNode("time");
   }
 
   migrate(_key: unknown, _options: unknown): never {
@@ -161,7 +161,7 @@ export class Distributed {
   }
 
   async keys(glob: string = "*"): Promise<string[]> {
-    return (await this.onEachNode((node) => node.keys(glob))).flat(Infinity) as string[];
+    return (await this.onEachNode("keys", glob)).flat(Infinity) as string[];
   }
 
   randomkey(): never {
@@ -320,7 +320,7 @@ export class Distributed {
   }
 
   script(subcommand: string, ...args: unknown[]): Promise<unknown[]> {
-    return this.onEachNode((node) => node.script(subcommand, ...args));
+    return this.onEachNode("script", subcommand, ...args);
   }
 
   eval(...args: unknown[]): Promise<unknown> {
@@ -376,9 +376,9 @@ export class Distributed {
   }
 
   /** @internal */
-  protected async onEachNode<T>(block: (node: Redis) => T | Promise<T>): Promise<Awaited<T>[]> {
-    const results: Awaited<T>[] = [];
-    for (const node of this.nodes) results.push(await block(node));
+  protected async onEachNode(command: string, ...args: unknown[]): Promise<unknown[]> {
+    const results: unknown[] = [];
+    for (const node of this.nodes) results.push(await rbFSend(node, command, ...args));
     return results;
   }
 
@@ -812,20 +812,6 @@ export class Distributed {
     return this.nodeFor(args[0]).zremrangebyrank(...args) as ReturnType<Redis["zremrangebyrank"]>;
   }
 
-  zlexcount(...args: Parameters<Redis["zlexcount"]>): ReturnType<Redis["zlexcount"]> {
-    return this.nodeFor(args[0]).zlexcount(...args) as ReturnType<Redis["zlexcount"]>;
-  }
-
-  zrangebylex(...args: Parameters<Redis["zrangebylex"]>): ReturnType<Redis["zrangebylex"]> {
-    return this.nodeFor(args[0]).zrangebylex(...args) as ReturnType<Redis["zrangebylex"]>;
-  }
-
-  zrevrangebylex(
-    ...args: Parameters<Redis["zrevrangebylex"]>
-  ): ReturnType<Redis["zrevrangebylex"]> {
-    return this.nodeFor(args[0]).zrevrangebylex(...args) as ReturnType<Redis["zrevrangebylex"]>;
-  }
-
   zrangebyscore(...args: Parameters<Redis["zrangebyscore"]>): ReturnType<Redis["zrangebyscore"]> {
     return this.nodeFor(args[0]).zrangebyscore(...args) as ReturnType<Redis["zrangebyscore"]>;
   }
@@ -844,10 +830,6 @@ export class Distributed {
 
   zcount(...args: Parameters<Redis["zcount"]>): ReturnType<Redis["zcount"]> {
     return this.nodeFor(args[0]).zcount(...args) as ReturnType<Redis["zcount"]>;
-  }
-
-  zscan(...args: Parameters<Redis["zscan"]>): ReturnType<Redis["zscan"]> {
-    return this.nodeFor(args[0]).zscan(...args) as ReturnType<Redis["zscan"]>;
   }
 
   hlen(...args: Parameters<Redis["hlen"]>): ReturnType<Redis["hlen"]> {

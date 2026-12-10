@@ -318,10 +318,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     });
   }
 
-  /**
-   * @internal
-   * @inventedArm from — PERMANENT
-   */
+  /** @internal */
   protected async writeSerializedEntry(
     key: Buffer,
     payload: unknown,

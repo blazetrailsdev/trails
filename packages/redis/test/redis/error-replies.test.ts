@@ -31,7 +31,7 @@ describe.runIf(process.env.REDIS_URL)("TestErrorReplies", () => {
         ex = error as Error;
       }
     });
-    expect(ex!.message).toMatch(/unknown command/i);
+    expect(/unknown command/i.test(ex!.message)).toBeTruthy();
   });
 
   it("raise first error reply in pipeline", async () => {
@@ -47,6 +47,6 @@ describe.runIf(process.env.REDIS_URL)("TestErrorReplies", () => {
         ex = error as Error;
       }
     });
-    expect(ex!.message).toMatch(/not an integer/i);
+    expect(/not an integer/i.test(ex!.message)).toBeTruthy();
   });
 });
