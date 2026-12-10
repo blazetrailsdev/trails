@@ -59,9 +59,11 @@ describe("FormHelperActiveRecordTest", () => {
     const first = await (
       developer as unknown as { projects: { first(): Promise<Project> } }
     ).projects.first();
-    await formFor(developer, {}, (f: FormBuilder) =>
+    await formFor(developer, {}, async (f: FormBuilder) =>
       concat(
-        f.fieldsFor("projects", first, { childIndex: "abc" }, (cf) => concat(cf.textField("name"))),
+        await f.fieldsFor("projects", first, { childIndex: "abc" }, (cf) =>
+          concat(cf.textField("name")),
+        ),
       ),
     );
 
