@@ -200,6 +200,56 @@ describe("labelNamingShapes", () => {
     expect(core.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
   });
 
+  it("pairs the ivar a class's attr_reader reads", () => {
+    const ruby = {
+      packages: {
+        pagy: {
+          classes: { Pagy: klass("pagy.rb", [method("limit", { reader: true })]) },
+          modules: {},
+        },
+      },
+    } as unknown as ApiManifest;
+    const pagy = klass("pagy.ts", [method("_limit"), method("_other")]);
+    const ts = {
+      packages: { pagy: { classes: { Pagy: pagy }, modules: {} } },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, ruby);
+    expect(pagy.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "invented"]);
+  });
+
+  it("pairs a subclass or mixin ivar only where a reader of that name sits in the hierarchy", () => {
+    const offset = klass(
+      "pagy/classes/offset/offset.rb",
+      [method("count", { reader: true })],
+      ["count", "unread"],
+    );
+    (offset as { superclass?: string; includes: string[] }).superclass = "Pagy";
+    (offset as { includes: string[] }).includes = ["Pagy::Shiftable"];
+    const ruby = {
+      packages: {
+        pagy: {
+          classes: {
+            Pagy: klass("pagy.rb", []),
+            "Pagy::Offset": offset,
+          },
+          modules: {
+            "Pagy::Shiftable": klass(
+              "pagy/modules/abilities/shiftable.rb",
+              [method("previous", { reader: true })],
+              ["previous"],
+            ),
+          },
+        },
+      },
+    } as unknown as ApiManifest;
+    const pagy = klass("pagy.ts", [method("_count"), method("_previous"), method("_unread")]);
+    const ts = {
+      packages: { pagy: { classes: { Pagy: pagy }, modules: {} } },
+    } as unknown as ApiManifest;
+    labelNamingShapes(ts, ruby);
+    expect(pagy.instanceMethods.map((m) => m.shape)).toEqual(["ivar", "ivar", "invented"]);
+  });
+
   it("pairs a C extension's methods and Hash keys from EXTENSION_IVARS", () => {
     const parts = klass("date.ts", [method("_comp", { bodyless: true }), method("_other")]);
     const date = klass("date.ts", []);

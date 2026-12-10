@@ -411,6 +411,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // job_runtime_test.rb tests railties/job_runtime.rb, so it sits beside trailties/job-runtime.ts.
     if (rubyFile === "job_runtime_test.rb") return "trailties/job-runtime.test.ts";
   }
+  if (rubyFile.startsWith("../")) rubyFile = rubyFile.slice("../".length);
 
   if (pkg === "activejob" && rubyFile.startsWith("cases/")) {
     rubyFile = rubyFile.slice("cases/".length);

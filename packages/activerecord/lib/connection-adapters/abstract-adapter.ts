@@ -27,7 +27,7 @@ import {
   IsolatedExecutionState,
   kernelArray,
   presence,
-  LoadInterlockAwareMonitor,
+  Monitor,
   Notifications,
   NullLock,
   ThreadLoadInterlockAwareMonitor,
@@ -820,8 +820,7 @@ export class AbstractAdapter implements Quoting {
   protected _advisoryLocksEnabled: unknown = true;
   pool: ConnectionPool | NullPool = new NullPool();
   logger: unknown = null;
-  lock: ThreadLoadInterlockAwareMonitor | LoadInterlockAwareMonitor | NullLock =
-    new LoadInterlockAwareMonitor();
+  lock: ThreadLoadInterlockAwareMonitor | Monitor | NullLock = new Monitor();
 
   get owner(): Thread | Fiber | null {
     return this._owner;
@@ -976,7 +975,7 @@ export class AbstractAdapter implements Quoting {
       lockThread instanceof Thread
         ? new ThreadLoadInterlockAwareMonitor()
         : lockThread instanceof Fiber
-          ? new LoadInterlockAwareMonitor()
+          ? new Monitor()
           : NullLock;
   }
 
