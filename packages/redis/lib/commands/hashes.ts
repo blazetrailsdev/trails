@@ -1,3 +1,5 @@
+import { block, Hash, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
@@ -26,23 +28,14 @@ type HashesHost = CommandHost & {
   hscan(key: Key, cursor: unknown, options?: ScanOptions): Promise<[string, unknown[]]>;
 };
 
-/** @noRailsEquivalent PERMANENT */
-function _isHash(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    !(value instanceof Uint8Array)
-  );
-}
-
 export const Hashes = {
   hlen(this: CommandHost, key: Key): Promise<number> {
     return this.sendCommand(["hlen", key]);
   },
 
   hset(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<number> {
-    if (attrs.length === 1 && _isHash(attrs[0])) attrs = Object.entries(attrs[0]).flat();
+    if (attrs.length === 1 && rbObjIsKindOf(attrs[0], Hash))
+      attrs = Object.entries(attrs[0] as object).flat();
     if (attrs.length === 0) return Promise.resolve(0);
 
     return this.sendCommand(["hset", key, ...attrs]);
@@ -65,20 +58,24 @@ export const Hashes = {
   },
 
   hmget(this: CommandHost, key: Key, ...fields: unknown[]): Promise<unknown> {
-    const blk = typeof fields.at(-1) === "function" ? (fields.pop() as Block) : undefined;
+    const blk = rbBlockGivenP(fields.at(-1)) ? (fields.pop() as Block) : undefined;
     fields = fields.flat(1);
     return this.sendCommand(["hmget", key, ...fields], blk);
   },
 
   mappedHmget(this: HashesHost, key: Key, ...fields: unknown[]): Promise<unknown> {
     fields = fields.flat(1);
-    return this.hmget(key, fields, (reply: unknown) => {
-      if (Array.isArray(reply)) {
-        return Object.fromEntries(fields.map((field, i) => [field, reply[i]]));
-      } else {
-        return reply;
-      }
-    });
+    return this.hmget(
+      key,
+      fields,
+      block((reply: unknown) => {
+        if (Array.isArray(reply)) {
+          return Object.fromEntries(fields.map((field, i) => [field, reply[i]]));
+        } else {
+          return reply;
+        }
+      }),
+    );
   },
 
   hrandfield(
@@ -174,7 +171,9 @@ export const Hashes = {
       exat = null,
       pxat = null,
       persist = false,
-    } = (_isHash(fieldsAndOptions.at(-1)) ? fieldsAndOptions.pop() : {}) as TtlOptions & {
+    } = (
+      rbObjIsKindOf(fieldsAndOptions.at(-1), Hash) ? fieldsAndOptions.pop() : {}
+    ) as TtlOptions & {
       persist?: boolean;
     };
     if (

@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import type { CommandHost } from "../commands.js";
 
 type SubscriptionBlock = (on: import("../subscribe.js").Subscription) => unknown;
@@ -12,13 +13,6 @@ type PubsubHost = CommandHost & {
   ): Promise<unknown>;
 };
 
-/** @noRailsEquivalent PERMANENT */
-function _splitBlock(channels: unknown[]): [string[], SubscriptionBlock | null] {
-  const block =
-    typeof channels.at(-1) === "function" ? (channels.pop() as SubscriptionBlock) : null;
-  return [channels as string[], block];
-}
-
 export const Pubsub = {
   publish(this: CommandHost, channel: string, message: unknown): Promise<number> {
     return this.sendCommand(["publish", channel, message]);
@@ -29,8 +23,8 @@ export const Pubsub = {
   },
 
   subscribe(this: PubsubHost, ...channels: unknown[]): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("subscribe", 0, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("subscribe", 0, channels as string[], block);
   },
 
   subscribeWithTimeout(
@@ -38,8 +32,8 @@ export const Pubsub = {
     timeout: number,
     ...channels: unknown[]
   ): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("subscribe_with_timeout", timeout, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("subscribe_with_timeout", timeout, channels as string[], block);
   },
 
   unsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {
@@ -47,8 +41,8 @@ export const Pubsub = {
   },
 
   psubscribe(this: PubsubHost, ...channels: unknown[]): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("psubscribe", 0, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("psubscribe", 0, channels as string[], block);
   },
 
   psubscribeWithTimeout(
@@ -56,8 +50,8 @@ export const Pubsub = {
     timeout: number,
     ...channels: unknown[]
   ): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("psubscribe_with_timeout", timeout, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("psubscribe_with_timeout", timeout, channels as string[], block);
   },
 
   punsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {
@@ -73,8 +67,8 @@ export const Pubsub = {
   },
 
   ssubscribe(this: PubsubHost, ...channels: unknown[]): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("ssubscribe", 0, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("ssubscribe", 0, channels as string[], block);
   },
 
   ssubscribeWithTimeout(
@@ -82,8 +76,8 @@ export const Pubsub = {
     timeout: number,
     ...channels: unknown[]
   ): Promise<unknown> {
-    const [names, block] = _splitBlock(channels);
-    return this._subscription("ssubscribe_with_timeout", timeout, names, block);
+    const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
+    return this._subscription("ssubscribe_with_timeout", timeout, channels as string[], block);
   },
 
   sunsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {

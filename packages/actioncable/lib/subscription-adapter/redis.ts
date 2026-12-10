@@ -1,6 +1,6 @@
 import { cattrAccessor } from "@blazetrails/activesupport";
 import { prepend } from "@blazetrails/ruby-compat/include";
-import { except } from "@blazetrails/ruby-compat/hash";
+import { block, except } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as RedisGem from "@blazetrails/redis";
@@ -135,39 +135,42 @@ export class Listener extends SubscriberMap {
     await conn.withoutReconnect(async () => {
       const originalClient = this.extractSubscribedClient(conn);
 
-      await conn.subscribe("_action_cable_internal", (on: RedisGem.Subscription) => {
-        on.subscribe(async (chan, count) => {
-          await this._subscriptionLock.synchronize(async () => {
-            if (count === 1) {
-              this._reconnectAttempt = 0;
-              this._subscribedClient = originalClient;
+      await conn.subscribe(
+        "_action_cable_internal",
+        block((on: RedisGem.Subscription) => {
+          on.subscribe(async (chan, count) => {
+            await this._subscriptionLock.synchronize(async () => {
+              if (count === 1) {
+                this._reconnectAttempt = 0;
+                this._subscribedClient = originalClient;
 
-              while (this._whenConnected.length !== 0) {
-                await this._whenConnected.shift()!();
+                while (this._whenConnected.length !== 0) {
+                  await this._whenConnected.shift()!();
+                }
               }
-            }
 
-            const callbacks = this._subscribeCallbacks.get(chan as string);
-            if (callbacks) {
-              const nextCallback = callbacks.shift();
-              if (nextCallback) this._eventLoop.post(null, nextCallback);
-              if (callbacks.length === 0) this._subscribeCallbacks.delete(chan as string);
+              const callbacks = this._subscribeCallbacks.get(chan as string);
+              if (callbacks) {
+                const nextCallback = callbacks.shift();
+                if (nextCallback) this._eventLoop.post(null, nextCallback);
+                if (callbacks.length === 0) this._subscribeCallbacks.delete(chan as string);
+              }
+            });
+          });
+
+          on.message((chan, message) => {
+            this.broadcast(chan as string, message);
+          });
+
+          on.unsubscribe(async (_chan, count) => {
+            if (count === 0) {
+              await this._subscriptionLock.synchronize(() => {
+                this._subscribedClient = null;
+              });
             }
           });
-        });
-
-        on.message((chan, message) => {
-          this.broadcast(chan as string, message);
-        });
-
-        on.unsubscribe(async (_chan, count) => {
-          if (count === 0) {
-            await this._subscriptionLock.synchronize(() => {
-              this._subscribedClient = null;
-            });
-          }
-        });
-      });
+        }),
+      );
     });
   }
 

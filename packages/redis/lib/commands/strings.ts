@@ -1,3 +1,4 @@
+import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
@@ -224,19 +225,22 @@ export const Strings = {
   },
 
   mget(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
-    const blk = typeof keys.at(-1) === "function" ? (keys.pop() as Block) : undefined;
+    const blk = rbBlockGivenP(keys.at(-1)) ? (keys.pop() as Block) : undefined;
     keys = keys.flat(1);
     return this.sendCommand(["mget", ...keys], blk);
   },
 
   mappedMget(this: StringsHost, ...keys: Key[]): Promise<unknown> {
-    return this.mget(...keys, (reply: unknown) => {
-      if (Array.isArray(reply)) {
-        return Object.fromEntries(keys.map((key, i) => [key, reply[i]]));
-      } else {
-        return reply;
-      }
-    });
+    return this.mget(
+      ...keys,
+      block((reply: unknown) => {
+        if (Array.isArray(reply)) {
+          return Object.fromEntries(keys.map((key, i) => [key, reply[i]]));
+        } else {
+          return reply;
+        }
+      }),
+    );
   },
 
   setrange(this: CommandHost, key: Key, offset: unknown, value: unknown): Promise<number> {

@@ -154,7 +154,6 @@ export class Redis {
     };
   }
 
-  /** @missingRailsCall send_command — PERMANENT */
   himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<string> {
     fields = fields.flat(1);
     fields = fields.map((field) => Object.freeze(field));
@@ -170,7 +169,6 @@ export class Redis {
     }) as Promise<string>;
   }
 
-  /** @missingRailsCall send_command — PERMANENT */
   himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<number> {
     return this._monitor.synchronize(async () => {
       try {
@@ -200,7 +198,6 @@ export class Redis {
     }) as Promise<number>;
   }
 
-  /** @missingRailsCall send_command — PERMANENT */
   himportDiscard(fieldsetName: string): Promise<number> {
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(
@@ -213,7 +210,6 @@ export class Redis {
     }) as Promise<number>;
   }
 
-  /** @missingRailsCall send_command — PERMANENT */
   himportDiscardAll(): Promise<number> {
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(this, Redis.prototype.himportDiscardAll) as Promise<number>);
