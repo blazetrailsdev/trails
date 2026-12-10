@@ -37,10 +37,10 @@ export class TimedStack<C = unknown> {
   }
 
   async push(obj: C, kwargs: Kwargs = {}): Promise<this> {
-    await this._mutex.synchronize(() => {
+    await this._mutex.synchronize(async () => {
       if (this._shutdownBlock) {
         if (this._created !== 0) this._created -= 1;
-        rbProcCall(this._shutdownBlock, obj);
+        await rbProcCall(this._shutdownBlock, obj);
       } else {
         this.storeConnection(obj, kwargs);
       }
@@ -68,7 +68,7 @@ export class TimedStack<C = unknown> {
           return conn;
         }
 
-        const connection = this.tryCreate(kwargs);
+        const connection = await this.tryCreate(kwargs);
         if (connection != null && connection !== false) return connection;
 
         const toWait = deadline - this.currentTime();
@@ -95,11 +95,11 @@ export class TimedStack<C = unknown> {
     const { reload = false } = kwargs;
     if (!block) throw new ArgumentError("shutdown must receive a block");
 
-    await this._mutex.synchronize(() => {
+    await this._mutex.synchronize(async () => {
       this._shutdownBlock = block;
       this._resource.broadcast();
 
-      this.shutdownConnections();
+      await this.shutdownConnections();
       if (reload) this._shutdownBlock = null;
     });
   }
@@ -165,11 +165,11 @@ export class TimedStack<C = unknown> {
   }
 
   /** @internal */
-  protected shutdownConnections(kwargs: Kwargs = {}): void {
+  protected async shutdownConnections(kwargs: Kwargs = {}): Promise<void> {
     let conn;
     while ((conn = this.tryFetchConnection(kwargs)) != null && conn !== false) {
       if (this._created !== 0) this._created -= 1;
-      rbProcCall(this._shutdownBlock, conn);
+      await rbProcCall(this._shutdownBlock, conn);
     }
   }
 
@@ -195,9 +195,9 @@ export class TimedStack<C = unknown> {
   }
 
   /** @internal */
-  protected tryCreate(_kwargs: Kwargs = {}): C | null {
+  protected async tryCreate(_kwargs: Kwargs = {}): Promise<C | null> {
     if (this._created !== this.max) {
-      const object = rbProcCall(this._createBlock) as C;
+      const object = (await rbProcCall(this._createBlock)) as C;
       this._created += 1;
       return object;
     }
