@@ -12,7 +12,12 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbModName, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import {
+  rbModName,
+  rbObjClass,
+  rbObjClassname,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -387,28 +392,26 @@ export class Node {
   }
 
   ancestors(selector: string | null = null): NodeSet {
-    if (!("parent" in (this as object))) return new NodeSet(this.document);
+    if (!rbObjRespondTo(this, "parent")) return new NodeSet(this.document);
     if (!this.parent) return new NodeSet(this.document);
 
     const parents: Node[] = [this.parent];
 
-    while ("parent" in parents.at(-1)!) {
+    while (rbObjRespondTo(parents.at(-1), "parent")) {
       const ctxParent = parents.at(-1)!.parent;
       if (!ctxParent) break;
 
       parents.push(ctxParent);
     }
 
-    if (selector === null) return new NodeSet(this.document, parents as Html5Node[]);
+    if (!selector) return new NodeSet(this.document, parents as Html5Node[]);
 
     const root = parents.at(-1)!;
     const searchResults = root.search(selector);
 
     return new NodeSet(
       this.document,
-      parents.filter((parent) =>
-        searchResults.toA().some((result) => (result as Node).equals(parent)),
-      ) as Html5Node[],
+      parents.filter((parent) => searchResults.isInclude(parent as Html5Node)) as Html5Node[],
     );
   }
 
@@ -545,6 +548,10 @@ export class Node {
   }
 
   set content(string: unknown) {
+    if (isParse5Node(this._node) && (this.isText() || this.isCdata())) {
+      this.nativeContent = String(string);
+      return;
+    }
     this.nativeContent = this.encodeSpecialChars(String(string));
   }
 
@@ -863,7 +870,10 @@ export class Node {
       return data.children;
     } else if (typeof data === "string") {
       return this.fragment(data).children;
-    } else if (!(data instanceof XML.Document) && data instanceof Node) {
+    } else if (
+      !(data instanceof XML.Document || data instanceof XML.Attr) &&
+      data instanceof Node
+    ) {
       return data;
     }
 
