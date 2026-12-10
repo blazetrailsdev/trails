@@ -90,7 +90,7 @@ describe("MemCacheStoreTest", () => {
     await cache.clear();
     for (const store of stores) {
       const data = (store as unknown as Private)._data;
-      if (data instanceof Client) data.close();
+      if (data instanceof Client) await data.close();
       else await data.drain().then(() => data.clear());
     }
     stores = [];

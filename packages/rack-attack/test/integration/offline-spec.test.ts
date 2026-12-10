@@ -57,8 +57,8 @@ describe("when Memcached is offline", () => {
     await cache.setStore(client);
   });
 
-  afterEach(() => {
-    client.close();
+  afterEach(async () => {
+    await client.close();
   });
 });
 
@@ -76,7 +76,7 @@ describe("when Memcached is offline", () => {
 
   afterEach(async () => {
     const data = (store as unknown as { _data: Client | Pool<Client> })._data;
-    if (data instanceof Client) data.close();
+    if (data instanceof Client) await data.close();
     else await data.drain().then(() => data.clear());
   });
 });

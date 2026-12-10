@@ -22,7 +22,7 @@ describe.runIf(MEMCACHE_SERVERS)(
       ).__getobj__() as MemCacheStore;
       await store.clear();
       const data = (store as unknown as { _data: Client | Pool<Client> })._data;
-      if (data instanceof Client) data.close();
+      if (data instanceof Client) await data.close();
       else await data.drain().then(() => data.clear());
     });
 

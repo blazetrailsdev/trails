@@ -162,7 +162,6 @@ export class ConnectionManager {
   async write([request, opaque]: [Buffer, number], handler: ResponseHandler): Promise<void> {
     const sock = this.sock!;
     if (closed.has(sock)) {
-      this.sock = null;
       await this.errorOnRequestBang(new EOFError("end of file reached"));
     }
     try {
@@ -187,7 +186,6 @@ export class ConnectionManager {
       });
     } catch (e) {
       if (!(e instanceof SocketError)) throw e;
-      if (this.sock === sock) this.sock = null;
       await this.errorOnRequestBang(e.cause as Error);
     }
   }
