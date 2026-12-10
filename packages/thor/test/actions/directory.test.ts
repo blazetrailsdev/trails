@@ -61,13 +61,13 @@ describe("Thor::Actions::Directory", () => {
     return capture(":stdout", () => revoker().directory(...args));
   }
 
-  function isExistsAndIdentical(sourcePath: string, destinationPath: string): void {
+  async function isExistsAndIdentical(sourcePath: string, destinationPath: string): Promise<void> {
     for (const file of ["config.rb", "README"]) {
       const source = File.join(sourceRoot(), sourcePath, file);
       const destination = File.join(destinationRoot(), destinationPath, file);
 
       expect(File.isExist(destination)).toBe(true);
-      expect(File.read(destination)).toBe(File.read(source));
+      expect(await FileUtils.isIdenticalAsync(source, destination)).toBe(true);
     }
   }
 
@@ -85,12 +85,12 @@ describe("Thor::Actions::Directory", () => {
 
     it("copies the whole directory recursively to the default destination", async () => {
       await invokeBang("doc");
-      isExistsAndIdentical("doc", "doc");
+      await isExistsAndIdentical("doc", "doc");
     });
 
     it("copies the whole directory recursively to the specified destination", async () => {
       await invokeBang("doc", "docs");
-      isExistsAndIdentical("doc", "docs");
+      await isExistsAndIdentical("doc", "docs");
     });
 
     it("copies only the first level files if recursive", async () => {
@@ -123,7 +123,7 @@ describe("Thor::Actions::Directory", () => {
       await invoker().inside("doc", {}, async () => {
         await invokeBang(".");
       });
-      isExistsAndIdentical("doc", "doc");
+      await isExistsAndIdentical("doc", "doc");
     });
 
     it("copies and evaluates templates", async () => {

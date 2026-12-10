@@ -557,10 +557,7 @@ ${requireStatements.join("\n")}`;
     );
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   protected trailsPackages(): string[] {
     return TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => name);
   }

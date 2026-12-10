@@ -44,7 +44,6 @@ vips.operationBlock = (name: string, state: boolean) => {
   if (MAGICKLOAD_CLASS_HIERARCHY.has(name)) magickloadBlocked = state;
 };
 
-/** @noRailsEquivalent PERMANENT */
 function atLeastLibvips(x: number, y: number): boolean {
   const major = Number(vips.version(0));
   const minor = Number(vips.version(1));
@@ -57,7 +56,6 @@ if (!atLeastLibvips(8, 6)) {
 
 const MAX_COORD = 10_000_000;
 
-/** @noRailsEquivalent PERMANENT */
 function addAlpha(image: Image): Image {
   const maxAlpha =
     image.interpretation === "grey16" || image.interpretation === "rgb16" ? 65535 : 255;
@@ -128,7 +126,6 @@ const SAVER_SUFFIXES: Record<string, string> = {
   ".webp": "webpsave",
 };
 
-/** @noRailsEquivalent PERMANENT */
 function isVipsForeignLoadUnknown(error: unknown): boolean {
   return (
     error instanceof WebAssembly.Exception &&
@@ -136,7 +133,6 @@ function isVipsForeignLoadUnknown(error: unknown): boolean {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
 function vipsForeignLoadMagick(
   filename: string,
   { page = 0, n = 1, density = null }: Options = {},
@@ -180,7 +176,6 @@ function vipsForeignLoadMagick(
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function vipsImageNewFromFile(filename: string, options: Options = {}): Image {
   try {
     return vips.Image.newFromFile(filename, options);
@@ -190,7 +185,6 @@ function vipsImageNewFromFile(filename: string, options: Options = {}): Image {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function vipsForeignFindLoad(filename: string): string | null {
   try {
     const loader = vips.Image.newFromFile(filename).getString("vips-loader");
@@ -202,18 +196,15 @@ function vipsForeignFindLoad(filename: string): string | null {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function vipsForeignFindSave(filename: string): string | null {
   const suffix = /\.[^./[]*(?=(\[.*\])?$)/.exec(filename)?.[0].toLowerCase() ?? "";
   return SAVER_SUFFIXES[suffix] ?? null;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function imageSet(image: Image, name: string, value: unknown): void {
   imageSetType(image, image.getTypeof(name), name, value);
 }
 
-/** @noRailsEquivalent PERMANENT */
 function imageSetType(image: Image, gtype: number, name: string, value: unknown): void {
   switch (gtype) {
     case vips.Utils.typeFromName("gint"):
