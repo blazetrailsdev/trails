@@ -434,11 +434,13 @@ jobs:
           sparse-checkout: scripts/ci
       - id: plan
         env:
-          CHANGES: ${{ toJSON(needs.changes.outputs) }}
+          CHANGES: >-
+            {"docs_only": "${{ needs.changes.outputs.docs_only }}", "activerecord_affected": "${{ needs.changes.outputs.activerecord_affected }}", "ar_scope": "${{ needs.changes.outputs.ar_scope }}", "sqlite_only": "${{ needs.changes.outputs.sqlite_only }}", "db_adapter_affected": "${{ needs.changes.outputs.db_adapter_affected }}", "sqlite_mem_affected": "${{ needs.changes.outputs.sqlite_mem_affected }}", "release": "${{ needs.changes.outputs.release }}"}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        shell: bash -euo pipefail {0}
         run: node scripts/ci/plan.mjs | tee -a "$GITHUB_OUTPUT"
 
   build-and-typecheck:

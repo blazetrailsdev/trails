@@ -58,14 +58,26 @@ export const LANES = {
     run: (c) =>
       !c.docs && c.ar && (c.sweep || (c.pr && (c.label("run-mysql-prepared") || c.release))),
   },
-  "mysql-tests": { gate: "activerecord_affected", disabled: true },
+  "mysql-tests": {
+    gate: "activerecord_affected",
+    disabled: true,
+    run: (c) => !c.docs && c.ar,
+  },
   "bun-tests": {
     gate: "release",
     run: (c) => c.sweep || c.label("run-bun") || c.release,
     shards: () => FULL,
   },
-  "ar-sqlite-coverage": { gate: "activerecord_affected", disabled: true },
-  "ar-cli-coverage": { gate: "activerecord_affected", disabled: true },
+  "ar-sqlite-coverage": {
+    gate: "activerecord_affected",
+    disabled: true,
+    run: (c) => !c.docs && c.ar,
+  },
+  "ar-cli-coverage": {
+    gate: "activerecord_affected",
+    disabled: true,
+    run: (c) => !c.docs && c.ar,
+  },
 };
 
 /** A draft PR defers the adapter lanes unless an adapter path, a label or a release opts it in. */
@@ -102,7 +114,8 @@ export function plan({ changes, event, schedule = "", draft = null, labels = [] 
   };
   const lanes = {};
   for (const [job, lane] of Object.entries(LANES)) {
-    const entry = { run: !lane.disabled && lane.run(c) };
+    const runs = lane.run(c);
+    const entry = { run: !lane.disabled && runs };
     if (lane.shards) entry.matrix = { shard: lane.shards(c) };
     lanes[job] = entry;
   }

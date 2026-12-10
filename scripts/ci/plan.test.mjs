@@ -103,10 +103,35 @@ describe("plan: SQL lanes", () => {
     ]);
   });
 
-  it("runs only sqlite-mem-tests on the nightly, whose changes output is docs-only", () => {
+  it("runs sqlite-mem-tests and bun-tests on the nightly, whose changes output is docs-only", () => {
     expect(
       running({ event: "schedule", schedule: NIGHTLY, changes: changes({ docs_only: "true" }) }),
     ).toEqual(["bun-tests[1,2,3]", "sqlite-mem-tests[1,2]"]);
+  });
+
+  it("runs no gated lane when its gate output is false", () => {
+    const exceptions = { "sqlite-mem-tests": { schedule: NIGHTLY } };
+    const gated = Object.entries(LANES).filter(([job]) => job !== "bun-tests");
+    for (const [job, lane] of gated) {
+      for (const event of ["pull_request", "push", "schedule", "workflow_dispatch"]) {
+        const input = {
+          event,
+          draft: false,
+          labels: ["run-db-adapters", "run-sqlite-mem", "run-mysql-prepared", "run-bun"],
+          changes: changes({ [lane.gate]: "false" }),
+        };
+        expect(plan(input).lanes[job].run, `${job} on ${event}`).toBe(false);
+        if (exceptions[job]) {
+          expect(plan({ ...input, ...exceptions[job] }).lanes[job].run).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("evaluates a disabled lane's own rule", () => {
+    for (const [job, lane] of Object.entries(LANES).filter(([, l]) => l.disabled)) {
+      expect(lane.run({ docs: false, ar: true, out: {}, label: () => false }), job).toBe(true);
+    }
   });
 
   it("never runs a disabled lane", () => {
