@@ -4,6 +4,8 @@ const API_DOC_TOOLING = 'PERMANENT: CLAUDE.md § "Rails API-doc tooling is not p
 const VITE = 'PERMANENT: CLAUDE.md § "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)".';
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
+  marks: ["arm-throw", "block-param", "param-name", "unexported"],
   units: [{ name: "trailties", tsRoot: "packages/trailties/lib", testRoot: "packages/trailties/test/", privates: true }],
   unportedFiles: [
     {

@@ -1,10 +1,11 @@
 import {
+  checkPackageSources,
   defineParityConfig,
   loadPackageParityConfigs,
   mergePackageConventions,
+  packageMarks,
 } from "@blazetrails/parity/config";
 import {
-  ARITY_OVERRIDE_GROUPS,
   INHERITANCE_SKIP_CLASSES,
   PHRASE_RENAMES,
   PROTOCOL_DEFINITION_NAMES,
@@ -17,11 +18,13 @@ import {
 import { SOURCES } from "./vendor/sources.js";
 
 const packageConfigs = await loadPackageParityConfigs(import.meta.dirname);
+checkPackageSources(SOURCES, packageConfigs);
 
 export default defineParityConfig({
   sources: SOURCES,
   eslintManifestDir: "packages/parity/eslint",
   packages: packageConfigs.flatMap((c) => c.units),
+  marks: packageMarks(packageConfigs),
   conventions: mergePackageConventions(
     {
       pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },
@@ -31,7 +34,7 @@ export default defineParityConfig({
       phraseRenames: PHRASE_RENAMES,
       rubyOnlyClasses: [],
       inheritanceSkipClasses: INHERITANCE_SKIP_CLASSES,
-      arityOverrideGroups: ARITY_OVERRIDE_GROUPS,
+      arityOverrideGroups: [],
       protocolDefinitionNames: PROTOCOL_DEFINITION_NAMES,
       skipGroups: SKIP_GROUPS,
       scopedSkipGroups: SCOPED_SKIP_GROUPS,
