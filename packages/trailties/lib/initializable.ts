@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { extend, included } from "@blazetrails/ruby-compat/include";
+import { extend, include, included } from "@blazetrails/ruby-compat/include";
+import { TSort } from "@blazetrails/ruby-compat/tsort";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Application } from "./application.js";
 
@@ -71,39 +72,28 @@ export class Initializer<C = unknown> {
 }
 
 export class Collection extends Array<Initializer> {
+  declare tsort: TSort<Initializer>["tsort"];
+  declare tsortEach: TSort<Initializer>["tsortEach"];
+
   plus(other: Initializer[]): Collection {
     return new Collection(...this, ...other);
   }
 
-  tsortEachNode(block: (initializer: Initializer) => void): void {
+  each(block: (initializer: Initializer) => void): void {
     this.forEach((initializer) => block(initializer));
   }
 
-  tsortEachChild(initializer: Initializer): Initializer[] {
-    return this.filter((i) => i.before === initializer.name || i.name === initializer.after);
+  tsortEachNode(block: (initializer: Initializer) => void): void {
+    this.each(block);
   }
 
-  tsort(): Initializer[] {
-    const out: Initializer[] = [];
-    const visited = new Set<Initializer>();
-    const visiting = new Set<Initializer>();
-    const visit = (n: Initializer): void => {
-      if (visited.has(n)) return;
-      if (visiting.has(n)) throw new Error(`Cyclic initializer dependency at "${n.name}"`);
-      visiting.add(n);
-      for (const child of this.tsortEachChild(n)) visit(child);
-      visiting.delete(n);
-      visited.add(n);
-      out.push(n);
-    };
-    this.tsortEachNode(visit);
-    return out;
-  }
-
-  tsortEach(block: (initializer: Initializer) => void): void {
-    for (const initializer of this.tsort()) block(initializer);
+  tsortEachChild(initializer: Initializer, block: (initializer: Initializer) => unknown): void {
+    this.filter((i) => i.before === initializer.name || i.name === initializer.after).forEach((i) =>
+      block(i),
+    );
   }
 }
+include(Collection, TSort);
 
 /** @internal */
 const OWN = new WeakMap<object, Collection>();
