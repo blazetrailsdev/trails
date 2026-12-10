@@ -246,7 +246,10 @@ export class Config {
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 export class Pipeline {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   readonly _calls: [command: unknown[], block: Block, timeout: number | null][] = [];
 
   callV(command: unknown[], block?: Block): void {

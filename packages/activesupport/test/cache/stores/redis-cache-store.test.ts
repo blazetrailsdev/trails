@@ -367,7 +367,10 @@ describe.skipIf(!REDIS_UP)("ConnectionPoolBehaviorTest", () => {
   });
 
   it("no connection pooling by default when already a pool", async () => {
-    const redis = new ConnectionPool({ size: 10, timeout: 2.5 }, () => new Redis({ url: REDIS_URL }));
+    const redis = new ConnectionPool(
+      { size: 10, timeout: 2.5 },
+      () => new Redis({ url: REDIS_URL }),
+    );
     const cache = cacheLookupStore(":redis_cache_store", { redis }) as RedisCacheStore;
     sockets.push(cache);
     const pool = cache.redis as unknown as { size: number; _timeout: unknown };
