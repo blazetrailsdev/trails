@@ -127,4 +127,14 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
           "safe_buffer_test.rb:195 `assert_kind_of NilClass` — JS `null` is not an instance of any class, and nil is NilClass's only instance, so the check is `assert_nil`",
       },
     ],
+  "activesupport:cache/stores/redis_cache_store_test.rb › ConnectionPoolBehaviorTest › no connection pooling by default when already wrapped in a pool":
+    [
+      {
+        kind: "assert_kind_of",
+        value: null,
+        as: null,
+        reason:
+          'redis_cache_store_test.rb:345 `assert_kind_of ::Redis, wrapped_redis` — `ConnectionPool::Wrapper` is a `BasicObject` that answers `kind_of?` by checking a connection out, and a checkout is async (CLAUDE.md, "Every promise has an owner"), so `instanceof` cannot be delegated to the pooled Redis',
+      },
+    ],
 };

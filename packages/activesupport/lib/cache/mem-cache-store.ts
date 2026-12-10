@@ -186,7 +186,6 @@ export class MemCacheStore extends Store implements CacheStore {
     prepend(this, LocalCache);
   }
 
-  /** @missingRailsCall new — PERMANENT */
   static buildMemCache(...addresses: unknown[]): MemCacheClient {
     addresses = addresses.flat();
     const options = extractOptionsBang(addresses) as StoreOptions;
