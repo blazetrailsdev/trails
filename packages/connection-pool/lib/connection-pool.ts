@@ -160,7 +160,9 @@ export class ConnectionPool<C = unknown> {
   }
 
   discardCurrentConnection(block?: (conn: C) => unknown): unknown {
-    return _current(this).set(this._discardKey, block ?? ((conn: C) => conn));
+    const discard = block ?? ((conn: C) => conn);
+    _current(this).set(this._discardKey, discard);
+    return discard;
   }
 
   async checkout({ timeout = this._timeout, ...kwargs }: Kwargs = {}): Promise<C> {

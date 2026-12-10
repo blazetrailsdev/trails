@@ -11,7 +11,9 @@ if (rbObjRespondTo(Process, "fork")) {
     await ConnectionPool.INSTANCES!.eachValue(async (pool) => {
       await pool.checkin({ force: true });
       await pool.reload((connection) => {
-        if (rbObjRespondTo(connection, "close")) (connection as { close(): unknown }).close();
+        if (rbObjRespondTo(connection, "close"))
+          return (connection as { close(): unknown }).close();
+        return null;
       });
     });
     return null;
