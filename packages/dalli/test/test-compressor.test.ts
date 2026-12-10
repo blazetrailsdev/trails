@@ -46,10 +46,16 @@ describe("Dalli::Compressor.decompress with max_bytes", () => {
   });
 
   it("raises UnmarshalError for values that decompress past the limit", () => {
-    expect(() => Compressor.decompress(compressed, { maxBytes: 1024 })).toThrow(UnmarshalError);
-    expect(() => Compressor.decompress(compressed, { maxBytes: 1024 })).toThrow(
-      /exceeds 1024 bytes/,
-    );
+    const decompress = () => Compressor.decompress(compressed, { maxBytes: 1024 });
+    expect(decompress).toThrow(UnmarshalError);
+    let error: Error | null = null;
+    try {
+      decompress();
+    } catch (e) {
+      error = e as Error;
+    }
+
+    expect(error!.message).toMatch(/exceeds 1024 bytes/);
   });
 
   it("stops a decompression bomb without inflating it fully", () => {

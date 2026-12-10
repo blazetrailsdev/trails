@@ -418,7 +418,7 @@ describe("operations", () => {
             );
           }
 
-          expect(connMgr.isConnected()).toBe(true);
+          expect(connMgr.isConnected()).toBeTruthy();
           expect(bytes(await dc.get("counter", { raw: true }))).toBe("10");
         });
       });

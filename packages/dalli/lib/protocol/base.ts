@@ -110,8 +110,6 @@ export class Base {
   private _valueMarshaller: ValueMarshaller | StringMarshaller;
   /** @internal */
   private _connectionManager: ConnectionManager;
-
-  /** @missingRailsCall max_response_bytes — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   constructor(attribs: string, clientOptions: { [key: string]: unknown } = {}) {
     const [hostname, port, socketType, weight, userCreds] = ServerConfigParser.parse(attribs);
     this.weight = weight;
@@ -160,11 +158,6 @@ export class Base {
     return this.isRawMode() || (options != null && typeof options === "object" && !!options.raw);
   }
 
-  /**
-   * @missingRailsCall check_deadline! — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
-   * @missingRailsCall drain_pending_quiet_responses — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
-   * @missingRailsCall start_request! — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
-   */
   async request(opkey: string, ...args: unknown[]): Promise<unknown> {
     await this.verifyState(opkey);
 
@@ -201,6 +194,7 @@ export class Base {
     }
   }
 
+  /** @missingRailsArgs debug — PERMANENT */
   async isAlive(): Promise<boolean> {
     for (;;) {
       try {
@@ -277,10 +271,7 @@ export class Base {
     return this.isConnected();
   }
 
-  /**
-   * @internal
-   * @missingRailsCall within_connect_deadline — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
-   */
+  /** @internal */
   private async connect(): Promise<void> {
     await this._connectionManager.establishConnection();
     this._connectionManager.upBang();

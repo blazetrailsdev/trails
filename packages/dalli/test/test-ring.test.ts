@@ -4,6 +4,7 @@ import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { RingError } from "../lib/dalli.js";
 import type { Base } from "../lib/protocol/base.js";
 import { Ring } from "../lib/ring.js";
+import { assertError } from "./helper.js";
 
 type Entry = NonNullable<Ring["continuum"]>[number];
 
@@ -69,24 +70,28 @@ describe("Ring", () => {
     });
 
     it("rejects servers whose weights are all zero instead of building a NaN continuum", () => {
-      expect(() => new Ring(["localhost:11211:0", "localhost:9500:0"], {})).toThrow(ArgumentError);
-      expect(() => new Ring(["localhost:11211:0", "localhost:9500:0"], {})).toThrow(
-        /Server weight must be at least 1/,
-      );
+      const build = () => new Ring(["localhost:11211:0", "localhost:9500:0"], {});
+      expect(build).toThrow(ArgumentError);
+      let err: Error | null = null;
+      try {
+        build();
+      } catch (e) {
+        err = e as Error;
+      }
+
+      expect(err!.message).toMatch(/Server weight must be at least 1/);
     });
 
     it("raise when no servers are available/defined", async () => {
       const ring = new Ring([], {});
-      await expect(ring.serverForKey("test")).rejects.toThrow(RingError);
-      await expect(ring.serverForKey("test")).rejects.toThrow(/No server available/);
+      await assertError(RingError, /No server available/, () => ring.serverForKey("test"));
     });
 
     describe("containing only a single server", () => {
       it("raise correctly when it's not alive", async () => {
         const servers = ["localhost:12345"];
         const ring = new Ring(servers, {});
-        await expect(ring.serverForKey("test")).rejects.toThrow(RingError);
-        await expect(ring.serverForKey("test")).rejects.toThrow(/No server available/);
+        await assertError(RingError, /No server available/, () => ring.serverForKey("test"));
       });
     });
 
@@ -94,8 +99,7 @@ describe("Ring", () => {
       it("raise correctly when no server is alive", async () => {
         const servers = ["localhost:12345", "localhost:12346"];
         const ring = new Ring(servers, {});
-        await expect(ring.serverForKey("test")).rejects.toThrow(RingError);
-        await expect(ring.serverForKey("test")).rejects.toThrow(/No server available/);
+        await assertError(RingError, /No server available/, () => ring.serverForKey("test"));
       });
 
       it("maps hashes to the same server as a binary search of the continuum", () => {

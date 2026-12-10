@@ -33,7 +33,6 @@ export function nextOpaque(): number {
   return seq;
 }
 
-/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
 export class ConnectionManager {
   static readonly DEFAULTS = {
     downRetryDelay: 30,
@@ -49,6 +48,8 @@ export class ConnectionManager {
   socketType: SocketType;
   options: { [key: string]: unknown };
   sock: MemjsServer | null = null;
+  /** @internal */
+  private _requestSent = false;
   /** @internal */
   private _failCount = 0;
   /** @internal */
@@ -84,7 +85,7 @@ export class ConnectionManager {
     try {
       this.sock = await this.memcachedSocket();
     } catch (e) {
-      await this.errorOnRequestBang(e as Error, false);
+      await this.errorOnRequestBang(e as Error);
     }
   }
 
@@ -131,9 +132,11 @@ export class ConnectionManager {
       this.closeSocket();
     } catch {
       this.sock = null;
+      this._requestSent = false;
       return;
     }
     this.sock = null;
+    this._requestSent = false;
   }
 
   closeSocket(): void {
@@ -145,6 +148,7 @@ export class ConnectionManager {
   }
 
   finishRequestBang(): void {
+    this._requestSent = false;
     this._failCount = 0;
   }
 
@@ -167,12 +171,13 @@ export class ConnectionManager {
           ),
         );
         sock.onError(opaque, (error) => reject(new SocketError(error)));
+        this._requestSent = true;
         sock.write(request);
       });
     } catch (e) {
       if (!(e instanceof SocketError)) throw e;
       if (this.sock === sock) this.sock = null;
-      await this.errorOnRequestBang(e.cause as Error, true);
+      await this.errorOnRequestBang(e.cause as Error);
     }
   }
 
@@ -180,15 +185,17 @@ export class ConnectionManager {
     return (this.options.socketMaxFailures as number | undefined) ?? 2;
   }
 
-  async errorOnRequestBang(err: Error, requestSent: boolean): Promise<never> {
+  /** @missingRailsArgs down! — PERMANENT */
+  async errorOnRequestBang(err: Error): Promise<never> {
     this.logWarnMessage(err);
 
     this._failCount += 1;
     if (this._failCount >= this.maxAllowedFailures) this.downBang(err);
-    return await this.reconnectBang("Socket operation failed, retrying...", requestSent);
+    return await this.reconnectBang("Socket operation failed, retrying...");
   }
 
-  async reconnectBang(message: string, requestSent: boolean): Promise<never> {
+  async reconnectBang(message: string): Promise<never> {
+    const requestSent = this._requestSent;
     this.close();
     const delay = this.options.socketFailureDelay as number | null | undefined;
     if (delay) await rbFSleep(delay);
@@ -202,7 +209,6 @@ export class ConnectionManager {
     this._error = null;
   }
 
-  /** @missingRailsCall open — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   memcachedSocket(): Promise<MemjsServer> {
     if (this.socketType === "unix") {
       return Promise.reject(

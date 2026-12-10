@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import { Client, type ClientOptions } from "../lib/client.js";
 import { Dalli } from "../lib/dalli.js";
 
@@ -29,4 +30,20 @@ export async function memcachedPersistent(
   } finally {
     dc.close();
   }
+}
+
+export async function assertError(
+  error: new (...args: never[]) => Error,
+  regexp: RegExp | null,
+  block: () => unknown,
+): Promise<void> {
+  let ex: unknown = null;
+  try {
+    await block();
+  } catch (e) {
+    ex = e;
+  }
+  expect(ex).toBeInstanceOf(error);
+
+  expect((ex as Error).message).toMatch(regexp ?? /(?:)/);
 }
