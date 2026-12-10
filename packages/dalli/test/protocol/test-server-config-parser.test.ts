@@ -13,10 +13,10 @@ function sample<T>(values: T[]): T {
 }
 
 function raises(klass: new (...args: never[]) => Error, block: () => unknown): Error {
+  expect(block).toThrow(klass);
   try {
     block();
   } catch (e) {
-    expect(e).toBeInstanceOf(klass);
     return e as Error;
   }
   throw new Error(`expected ${klass.name}`);

@@ -308,10 +308,7 @@ export class Client {
     return await block(this);
   }
 
-  /**
-   * @internal
-   * @missingRailsCall pipelined_getter — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
-   */
+  /** @internal */
   private async getMultiHash(
     keys: string[],
     reqOptions: RequestOptions = null,
@@ -350,6 +347,7 @@ export class Client {
   /**
    * @internal
    * @missingRailsArgs debug — PERMANENT
+   * @missingRailsArgs warn — PERMANENT
    */
   private async singleServerGetMulti(
     keys: string[],

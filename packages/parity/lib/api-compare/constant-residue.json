@@ -921,7 +921,7 @@
     }
   },
   "dalli": {
-    "rows": 23,
+    "rows": 26,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -930,6 +930,9 @@
       "flags.ts::Flags": "Dalli::Flags",
       "key-manager.ts::KeyManager": "Dalli::KeyManager",
       "protocol/base.ts::Base": "Dalli::Protocol::Base",
+      "protocol/connection-manager.ts::ConnectionManager": "Dalli::Protocol::ConnectionManager",
+      "protocol/server-config-parser.ts::ServerConfigParser": "Dalli::Protocol::ServerConfigParser",
+      "protocol/string-marshaller.ts::StringMarshaller": "Dalli::Protocol::StringMarshaller",
       "protocol/ttl-sanitizer.ts::TtlSanitizer": "Dalli::Protocol::TtlSanitizer",
       "protocol/value-compressor.ts::ValueCompressor": "Dalli::Protocol::ValueCompressor",
       "protocol/value-marshaller.ts::ValueMarshaller": "Dalli::Protocol::ValueMarshaller",

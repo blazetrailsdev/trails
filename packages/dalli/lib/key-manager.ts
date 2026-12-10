@@ -156,8 +156,6 @@ export class KeyManager {
       `${rbModName(this.digestClass()) ?? String(this.digestClass())} digests are too long to fit in a truncated key`,
     );
   }
-
-  /** @missingRailsCall required? — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   wireLength(key: string): number {
     return bytesize(key);
   }
