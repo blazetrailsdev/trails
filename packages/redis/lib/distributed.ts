@@ -16,6 +16,13 @@ import { VERSION } from "./version.js";
 
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
 
+const EVAL_METHODS = {
+  eval: "eval",
+  evalsha: "evalsha",
+  fcall: "fcall",
+  fcall_ro: "fcallRo",
+} as const;
+
 export class CannotDistribute extends RuntimeError {
   /** @internal */
   private _command: string;
@@ -752,7 +759,7 @@ export class Distributed {
   }
 
   mappedHmset(...args: Parameters<Redis["mappedHmset"]>): ReturnType<Redis["mappedHmset"]> {
-    return this.nodeFor(args[0]).mappedHmset(...args) as ReturnType<Redis["mappedHmset"]>;
+    return this.nodeFor(args[0]).hmset(args[0], args[1]) as ReturnType<Redis["mappedHmset"]>;
   }
 
   hget(...args: Parameters<Redis["hget"]>): ReturnType<Redis["hget"]> {
@@ -838,7 +845,7 @@ export class Distributed {
   async himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<unknown[]> {
     fields = fields.flat(1);
     fields = fields.map((field) => Object.freeze(field));
-    const results = await this.onEachNode("himport_prepare", fieldsetName, fields);
+    const results = await this.onEachNode("himportPrepare", fieldsetName, fields);
     this._himportFieldsets[String(fieldsetName)] = Object.freeze(fields) as unknown[];
     return results;
   }
@@ -849,13 +856,13 @@ export class Distributed {
   }
 
   async himportDiscard(fieldsetName: string): Promise<unknown[]> {
-    const results = await this.onEachNode("himport_discard", fieldsetName);
+    const results = await this.onEachNode("himportDiscard", fieldsetName);
     delete this._himportFieldsets[String(fieldsetName)];
     return results;
   }
 
   async himportDiscardAll(): Promise<unknown[]> {
-    const results = await this.onEachNode("himport_discard_all");
+    const results = await this.onEachNode("himportDiscardAll");
     this._himportFieldsets = {};
     return results;
   }
@@ -979,7 +986,7 @@ export class Distributed {
 
   /** @internal */
   protected async _eval(
-    cmd: "eval" | "evalsha" | "fcall" | "fcallRo",
+    cmd: "eval" | "evalsha" | "fcall" | "fcall_ro",
     args: unknown[],
   ): Promise<unknown> {
     const script = args.shift();
@@ -993,7 +1000,9 @@ export class Distributed {
     const keys = (args.shift() ?? options.keys ?? []) as unknown[];
     const argv = (args.shift() ?? options.argv ?? []) as unknown[];
 
-    return await this.ensureSameNode(cmd, keys, (node) => node[cmd](script, keys, argv));
+    return await this.ensureSameNode(cmd, keys, (node) =>
+      node[EVAL_METHODS[cmd]](script, keys, argv),
+    );
   }
 
   eval(...args: unknown[]): Promise<unknown> {
@@ -1009,7 +1018,7 @@ export class Distributed {
   }
 
   fcallRo(...args: unknown[]): Promise<unknown> {
-    return this._eval("fcallRo", args);
+    return this._eval("fcall_ro", args);
   }
 
   inspect(): string {

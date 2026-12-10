@@ -442,8 +442,8 @@ export class Client {
       );
       return block ? block(reply) : reply;
     } catch (rawError) {
-      const error = _redisClientError(rawError, command);
-      if (error == null) throw rawError;
+      if (!(rawError instanceof RedisClientError)) throw rawError;
+      const error = rawError;
       if (Client.isResp3Unsupported(error)) throw error;
 
       Client.translateErrorBang(error);
@@ -461,8 +461,8 @@ export class Client {
       );
       return block ? block(reply) : reply;
     } catch (rawError) {
-      const error = _redisClientError(rawError, command);
-      if (error == null) throw rawError;
+      if (!(rawError instanceof RedisClientError)) throw rawError;
+      const error = rawError;
       if (Client.isResp3Unsupported(error)) throw error;
 
       Client.translateErrorBang(error);
@@ -478,8 +478,8 @@ export class Client {
       await block(pipeline);
       return await this.ensureConnected(() => this.execPipeline(pipeline, exception, false));
     } catch (rawError) {
-      const error = _redisClientError(rawError, null);
-      if (error == null) throw rawError;
+      if (!(rawError instanceof RedisClientError)) throw rawError;
+      const error = rawError;
       if (Client.isResp3Unsupported(error)) throw error;
 
       Client.translateErrorBang(error);
@@ -497,8 +497,8 @@ export class Client {
       if (transaction._calls.length === 0) return [];
       return await this.ensureConnected(() => this.execPipeline(transaction, true, true));
     } catch (rawError) {
-      const error = _redisClientError(rawError, null);
-      if (error == null) throw rawError;
+      if (!(rawError instanceof RedisClientError)) throw rawError;
+      const error = rawError;
       if (Client.isResp3Unsupported(error)) throw error;
 
       Client.translateErrorBang(error);
@@ -576,10 +576,9 @@ export class Client {
         if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
         return await block();
       } catch (error) {
-        const redisClientError = _redisClientError(error, null);
         if (
-          redisClientError == null ||
-          !CONNECTION_ERRORS.has(redisClientError.klass) ||
+          !(error instanceof RedisClientError) ||
+          !CONNECTION_ERRORS.has(error.klass) ||
           this._disableReconnection ||
           attempt >= this.config.reconnectAttempts.length
         ) {
@@ -597,7 +596,13 @@ export class Client {
     const cmd = new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null });
     if (timeoutMs != null) cmd.setTimeout(timeoutMs);
     this._raw.sendCommand(cmd);
-    return _decode(await cmd.promise, command);
+    let reply: unknown;
+    try {
+      reply = await cmd.promise;
+    } catch (error) {
+      throw _redisClientError(error, command) ?? error;
+    }
+    return _decode(reply, command);
   }
 
   /** @internal */
@@ -618,7 +623,33 @@ export class Client {
       }
       raw.sendCommand(cmd);
     }
-    const replies = await raw.exec();
+    const timeouts = pipeline._calls.map(([, , timeout]) => timeout);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let replies: Awaited<ReturnType<typeof raw.exec>>;
+    try {
+      replies = await (transaction && !timeouts.includes(0)
+        ? Promise.race([
+            raw.exec(),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => {
+                  this._raw.disconnect();
+                  reject(new Error("Command timed out"));
+                },
+                Math.ceil(
+                  (Math.max(0, ...timeouts.map((timeout) => timeout ?? 0)) +
+                    this.config.readTimeout) *
+                    1000,
+                ),
+              );
+            }),
+          ])
+        : raw.exec());
+    } catch (error) {
+      throw _redisClientError(error, null) ?? error;
+    } finally {
+      clearTimeout(timer);
+    }
     if (replies == null) return null;
     const results: unknown[] = [];
     for (const [i, [error, reply]] of replies.entries()) {
