@@ -20,7 +20,7 @@ import {
 } from "@blazetrails/rack";
 import { Context } from "../../lib/context.js";
 import { Storage } from "../../lib/storage.js";
-import type { Client } from "memjs";
+import type { Client } from "@blazetrails/dalli";
 
 let tempDirCount = 0;
 
@@ -41,13 +41,13 @@ export let dalli: Client | false | null = null;
 export async function haveDalli(server: string = MEMCACHED): Promise<boolean> {
   if (dalli != null) return dalli !== false;
   try {
-    const { Client } = await import("memjs");
-    dalli = Client.create(server, { retries: 0 });
+    const { Client } = await import("@blazetrails/dalli");
+    dalli = new Client(server);
     await dalli.set("ping", "");
     return true;
   } catch {
     warn("dalli not working. related tests will be skipped.");
-    if (dalli) dalli.quit();
+    if (dalli) dalli.close();
     dalli = false;
     return false;
   }

@@ -1,0 +1,271 @@
+import memjs from "memjs";
+import { rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Dalli, NetworkError, RetryableNetworkError } from "../dalli.js";
+import type { SocketType } from "./server-config-parser.js";
+
+export interface MemjsResponse {
+  header: { opcode: number; opaque: number; status: number; totalBodyLength: number; cas: Buffer };
+  key: Buffer;
+  val: Buffer;
+  extras: Buffer;
+}
+
+export type ResponseHandler = ((response: MemjsResponse) => void) & { quiet?: boolean };
+
+export interface MemjsServer {
+  responseCallbacks: Record<number, unknown>;
+  errorCallbacks: Record<number, unknown>;
+  onResponse(seq: number, func: ResponseHandler): void;
+  onError(seq: number, func: (error: Error) => void): void;
+  sock(sasl: boolean, go: () => void): void;
+  write(request: Buffer): void;
+  close(): void;
+}
+
+let seq = 0;
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+ */
+export function nextOpaque(): number {
+  seq = (seq + 1) % 0xffffffff;
+  return seq;
+}
+
+export class ConnectionManager {
+  static readonly DEFAULTS = {
+    downRetryDelay: 30,
+    socketTimeout: 1,
+    socketMaxFailures: 2,
+    socketFailureDelay: 0.1,
+    keepalive: true,
+    enforceReadTimeout: false,
+  };
+
+  hostname: string;
+  port: number | null;
+  socketType: SocketType;
+  options: { [key: string]: unknown };
+  sock: MemjsServer | null = null;
+  /** @internal */
+  private _requestSent = false;
+  /** @internal */
+  private _failCount = 0;
+  /** @internal */
+  private _downAt: number | null = null;
+  /** @internal */
+  private _lastDownAt: number | null = null;
+  /** @internal */
+  private _msg: string | null = null;
+  /** @internal */
+  private _error: string | null = null;
+
+  constructor(
+    hostname: string,
+    port: number | null,
+    socketType: SocketType,
+    clientOptions: { [key: string]: unknown },
+  ) {
+    this.hostname = hostname;
+    this.port = port;
+    this.socketType = socketType;
+    this.options = { ...ConnectionManager.DEFAULTS, ...clientOptions };
+  }
+
+  get name(): string {
+    if (this.socketType === "unix") return this.hostname;
+
+    return `${this.hostname}:${this.port}`;
+  }
+
+  async establishConnection(): Promise<void> {
+    Dalli.logger().debug(`Dalli::Server#connect ${this.name}`);
+
+    try {
+      this.sock = await this.memcachedSocket();
+    } catch (e) {
+      await this.errorOnRequestBang(e as Error);
+    }
+  }
+
+  isReconnectDownServer(): boolean {
+    if (this._lastDownAt === null) return true;
+
+    const timeToNextReconnect =
+      this._lastDownAt + (this.options.downRetryDelay as number) * 1000 - Date.now();
+    if (!(timeToNextReconnect > 0)) return true;
+
+    Dalli.logger().debug(
+      `down_retry_delay not reached for ${this.name} (${(timeToNextReconnect / 1000).toFixed(3)} seconds left)`,
+    );
+    return false;
+  }
+
+  upBang(): void {
+    this.logUpDetected();
+    this.resetDownInfo();
+  }
+
+  downBang(error: Error | null = null): never {
+    this.close();
+    this.logDownDetected();
+    this._failCount = 0;
+
+    this._error = error?.constructor.name ?? null;
+    this._msg ??= error?.message ?? null;
+    this.raiseDownError();
+  }
+
+  raiseDownError(): never {
+    throw new NetworkError(`${this.name} is down: ${this._error} ${this._msg}`);
+  }
+
+  get socketTimeout(): number {
+    return this.options.socketTimeout as number;
+  }
+
+  close(): void {
+    if (!this.sock) return;
+
+    try {
+      this.closeSocket();
+    } catch {
+      this.sock = null;
+      this._requestSent = false;
+      return;
+    }
+    this.sock = null;
+    this._requestSent = false;
+  }
+
+  closeSocket(): void {
+    this.sock!.close();
+  }
+
+  isConnected(): boolean {
+    return this.sock !== null;
+  }
+
+  finishRequestBang(): void {
+    this._requestSent = false;
+    this._failCount = 0;
+  }
+
+  async write([request, opaque]: [Buffer, number], handler: ResponseHandler): Promise<void> {
+    const sock = this.sock!;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        sock.onResponse(
+          opaque,
+          Object.assign(
+            (response: MemjsResponse) => {
+              try {
+                handler(response);
+                if (!handler.quiet || response.header.totalBodyLength === 0) resolve();
+              } catch (e) {
+                reject(e);
+              }
+            },
+            { quiet: handler.quiet },
+          ),
+        );
+        sock.onError(opaque, (error) => reject(new SocketError(error)));
+        this._requestSent = true;
+        sock.write(request);
+      });
+    } catch (e) {
+      if (!(e instanceof SocketError)) throw e;
+      if (this.sock === sock) this.sock = null;
+      await this.errorOnRequestBang(e.cause as Error);
+    }
+  }
+
+  get maxAllowedFailures(): number {
+    return (this.options.socketMaxFailures as number | undefined) ?? 2;
+  }
+
+  /** @missingRailsArgs down! — PERMANENT */
+  async errorOnRequestBang(err: Error): Promise<never> {
+    this.logWarnMessage(err);
+
+    this._failCount += 1;
+    if (this._failCount >= this.maxAllowedFailures) this.downBang(err);
+    return await this.reconnectBang("Socket operation failed, retrying...");
+  }
+
+  async reconnectBang(message: string): Promise<never> {
+    const requestSent = this._requestSent;
+    this.close();
+    const delay = this.options.socketFailureDelay as number | null | undefined;
+    if (delay) await rbFSleep(delay);
+    throw new RetryableNetworkError(message, { requestSent });
+  }
+
+  resetDownInfo(): void {
+    this._downAt = null;
+    this._lastDownAt = null;
+    this._msg = null;
+    this._error = null;
+  }
+
+  memcachedSocket(): Promise<MemjsServer> {
+    if (this.socketType === "unix") {
+      return Promise.reject(
+        new NetworkError(
+          `${this.name}: unix sockets need port-dalli-protocol-layer-and-drop-memjs`,
+        ),
+      );
+    }
+
+    const server = new memjs.Server(this.hostname, this.port!, undefined, undefined, {
+      timeout: this.socketTimeout,
+      conntimeout: this.socketTimeout,
+      keepAlive: this.options.keepalive,
+    }) as MemjsServer;
+    const opaque = nextOpaque();
+    return new Promise((resolve, reject) => {
+      server.onError(opaque, reject);
+      server.sock(false, () => {
+        delete server.errorCallbacks[opaque];
+        resolve(server);
+      });
+    });
+  }
+
+  logWarnMessage(err: Error | string): void {
+    const detail = typeof err === "string" ? err : `${err.constructor.name}: ${err.message}`;
+    Dalli.logger().warn(`${this.name} failed (count: ${this._failCount}) ${detail}`);
+  }
+
+  logDownDetected(): void {
+    this._lastDownAt = Date.now();
+
+    if (this._downAt !== null) {
+      const time = (Date.now() - this._downAt) / 1000;
+      Dalli.logger().debug(`${this.name} is still down (for ${time.toFixed(3)} seconds now)`);
+    } else {
+      this._downAt = this._lastDownAt;
+      Dalli.logger().warn(`${this.name} is down`);
+    }
+  }
+
+  logUpDetected(): void {
+    if (this._downAt === null) return;
+
+    const time = (Date.now() - this._downAt) / 1000;
+    Dalli.logger().warn(`${this.name} is back (downtime was ${time.toFixed(3)} seconds)`);
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+ */
+class SocketError extends Error {
+  constructor(cause: Error) {
+    super(cause.message, { cause });
+  }
+}
+
+Dalli.Protocol.ConnectionManager = ConnectionManager;

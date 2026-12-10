@@ -3,7 +3,7 @@ import { MemCacheStore } from "@blazetrails/activesupport/cache/mem-cache-store"
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
 import type { Pool } from "generic-pool";
 import { Redis } from "ioredis";
-import { Client } from "memjs";
+import { Client } from "@blazetrails/dalli";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
 import { Cache } from "../../lib/index.js";
@@ -53,7 +53,7 @@ describe("when Memcached is offline", () => {
 
   beforeEach(async () => {
     cache = await Cache.new();
-    client = Client.create("127.0.0.1:22122", { retries: 0, timeout: 0.1 });
+    client = new Client("127.0.0.1:22122");
     await cache.setStore(client);
   });
 
