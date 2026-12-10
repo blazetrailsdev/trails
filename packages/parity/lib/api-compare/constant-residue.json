@@ -933,6 +933,29 @@
       "wrapper.ts::Wrapper": "ConnectionPool::Wrapper"
     }
   },
+  "dalli": {
+    "rows": 28,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "client.ts::Client": "Dalli::Client",
+      "compressor.ts::Compressor": "Dalli::Compressor",
+      "flags.ts::Flags": "Dalli::Flags",
+      "key-manager.ts::KeyManager": "Dalli::KeyManager",
+      "options.ts::Threadsafe": "Dalli::Threadsafe",
+      "protocol/base.ts::Base": "Dalli::Protocol::Base",
+      "protocol/connection-manager.ts::ConnectionManager": "Dalli::Protocol::ConnectionManager",
+      "protocol/key-regularizer.ts::KeyRegularizer": "Dalli::Protocol::Meta::KeyRegularizer",
+      "protocol/server-config-parser.ts::ServerConfigParser": "Dalli::Protocol::ServerConfigParser",
+      "protocol/string-marshaller.ts::StringMarshaller": "Dalli::Protocol::StringMarshaller",
+      "protocol/ttl-sanitizer.ts::TtlSanitizer": "Dalli::Protocol::TtlSanitizer",
+      "protocol/value-compressor.ts::ValueCompressor": "Dalli::Protocol::ValueCompressor",
+      "protocol/value-marshaller.ts::ValueMarshaller": "Dalli::Protocol::ValueMarshaller",
+      "protocol/value-serializer.ts::ValueSerializer": "Dalli::Protocol::ValueSerializer",
+      "ring.ts::Ring": "Dalli::Ring",
+      "servers-arg-normalizer.ts::ServersArgNormalizer": "Dalli::ServersArgNormalizer"
+    }
+  },
   "date": {
     "rows": 1,
     "excluded": [

@@ -1,0 +1,79 @@
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
+import { Compressor } from "../compressor.js";
+import { UnmarshalError, Dalli } from "../dalli.js";
+import { Flags } from "../flags.js";
+import type { RequestOptions } from "./value-serializer.js";
+
+type Bytes = Uint8Array;
+type CompressorLike = {
+  compress(data: Bytes): Bytes;
+  decompress(data: Bytes, options?: { maxBytes?: number | null }): Bytes;
+};
+
+export class ValueCompressor {
+  static readonly DEFAULTS = Object.freeze({
+    compress: true,
+    compressor: Compressor,
+    compressionMinSize: 4 * 1024,
+    decompressedMaxBytes: 128 * 1024 * 1024,
+  });
+
+  static readonly OPTIONS = Object.freeze(Object.keys(ValueCompressor.DEFAULTS));
+
+  /** @internal */
+  private _compressionOptions: typeof ValueCompressor.DEFAULTS;
+
+  constructor(clientOptions: { [key: string]: unknown }) {
+    const sliced: { [key: string]: unknown } = {};
+    for (const name of ValueCompressor.OPTIONS) {
+      if (Object.hasOwn(clientOptions, name)) sliced[name] = clientOptions[name];
+    }
+    this._compressionOptions = { ...ValueCompressor.DEFAULTS, ...sliced };
+  }
+
+  store(value: Bytes, reqOptions: RequestOptions, bitflags: number): [Bytes, number] {
+    const doCompress = this.isCompressValue(value, reqOptions);
+    const storeValue = doCompress ? this.compressor().compress(value) : value;
+    if (doCompress) bitflags |= Flags.COMPRESSED;
+
+    return [storeValue, bitflags];
+  }
+
+  retrieve(value: Bytes, bitflags: number): Bytes {
+    if ((bitflags & Flags.COMPRESSED) === 0) return value;
+
+    try {
+      const maxBytes = this._compressionOptions.decompressedMaxBytes;
+      if (maxBytes != null) {
+        return this.compressor().decompress(value, { maxBytes });
+      } else {
+        return this.compressor().decompress(value);
+      }
+    } catch (error) {
+      if (!(error instanceof Zlib.Error)) throw error;
+      throw new UnmarshalError(`Unable to uncompress value: ${error.message}`);
+    }
+  }
+
+  isCompressByDefault(): boolean {
+    return this._compressionOptions.compress;
+  }
+
+  compressor(): CompressorLike {
+    return this._compressionOptions.compressor;
+  }
+
+  compressionMinSize(): number {
+    return this._compressionOptions.compressionMinSize;
+  }
+
+  isCompressValue(value: Bytes, reqOptions: RequestOptions): boolean {
+    if (reqOptions?.raw) return false;
+    if (!(value.length >= this.compressionMinSize())) return false;
+    if (!(reqOptions && reqOptions.compress != null)) return this.isCompressByDefault();
+
+    return !!reqOptions.compress;
+  }
+}
+
+Dalli.Protocol.ValueCompressor = ValueCompressor;

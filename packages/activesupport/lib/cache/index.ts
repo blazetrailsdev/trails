@@ -33,8 +33,8 @@ export interface CacheStore {
   ): Promise<unknown>;
   deleteMulti(names: string[], options?: CacheOptions): Promise<number>;
   deleteMatched(pattern: string | RegExp, options?: CacheOptions): Promise<void>;
-  increment(key: string, amount?: number, options?: CacheOptions): Promise<number | null>;
-  decrement(key: string, amount?: number, options?: CacheOptions): Promise<number | null>;
+  increment(key: string, amount?: number, options?: CacheOptions): Promise<number | bigint | null>;
+  decrement(key: string, amount?: number, options?: CacheOptions): Promise<number | bigint | null>;
 }
 
 export { Store } from "./store.js";
