@@ -2,7 +2,7 @@ import { ArgumentError, type SafeBuffer } from "@blazetrails/activesupport";
 import { Turbo } from "../../../turbo-trails.js";
 
 interface DriveHelperHost {
-  provide(name: string, content?: unknown): SafeBuffer | null;
+  provide(name: string, content?: unknown): Promise<SafeBuffer | null>;
   tag(): { meta(options: Record<string, unknown>): SafeBuffer };
   turboExemptsPageFromCacheTag(): SafeBuffer;
   turboExemptsPageFromPreviewTag(): SafeBuffer;
@@ -12,36 +12,36 @@ interface DriveHelperHost {
 }
 
 export const DriveHelper = {
-  turboExemptsPageFromCache(this: DriveHelperHost): SafeBuffer | null {
-    return this.provide("head", this.turboExemptsPageFromCacheTag());
+  async turboExemptsPageFromCache(this: DriveHelperHost): Promise<SafeBuffer | null> {
+    return await this.provide("head", this.turboExemptsPageFromCacheTag());
   },
 
   turboExemptsPageFromCacheTag(this: DriveHelperHost): SafeBuffer {
     return this.tag().meta({ name: "turbo-cache-control", content: "no-cache" });
   },
 
-  turboExemptsPageFromPreview(this: DriveHelperHost): SafeBuffer | null {
-    return this.provide("head", this.turboExemptsPageFromPreviewTag());
+  async turboExemptsPageFromPreview(this: DriveHelperHost): Promise<SafeBuffer | null> {
+    return await this.provide("head", this.turboExemptsPageFromPreviewTag());
   },
 
   turboExemptsPageFromPreviewTag(this: DriveHelperHost): SafeBuffer {
     return this.tag().meta({ name: "turbo-cache-control", content: "no-preview" });
   },
 
-  turboPageRequiresReload(this: DriveHelperHost): SafeBuffer | null {
-    return this.provide("head", this.turboPageRequiresReloadTag());
+  async turboPageRequiresReload(this: DriveHelperHost): Promise<SafeBuffer | null> {
+    return await this.provide("head", this.turboPageRequiresReloadTag());
   },
 
   turboPageRequiresReloadTag(this: DriveHelperHost): SafeBuffer {
     return this.tag().meta({ name: "turbo-visit-control", content: "reload" });
   },
 
-  turboRefreshesWith(
+  async turboRefreshesWith(
     this: DriveHelperHost,
     { method = "replace", scroll = "reset" }: { method?: string; scroll?: string } = {},
-  ): SafeBuffer | null {
-    this.provide("head", this.turboRefreshMethodTag(method));
-    return this.provide("head", this.turboRefreshScrollTag(scroll));
+  ): Promise<SafeBuffer | null> {
+    await this.provide("head", this.turboRefreshMethodTag(method));
+    return await this.provide("head", this.turboRefreshScrollTag(scroll));
   },
 
   turboRefreshMethodTag(this: DriveHelperHost, method: string = "replace"): SafeBuffer {

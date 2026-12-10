@@ -43,12 +43,12 @@ describe("ActionView::Base include Helpers, Context (base.rb:158)", () => {
     expect(isModuleIncluded(Text, UrlHelper)).toBe(false);
   });
 
-  it("resolves _layout_for through RenderingHelper, whose super reaches Context", () => {
+  it("resolves _layout_for through RenderingHelper, whose super reaches Context", async () => {
     const view = new (Base.withEmptyTemplateCache())(null, {}, null);
     view.viewFlow.set("layout", "body");
     expect(String(view._layoutFor())).toBe("body");
     const layoutFor = view._layoutFor as (...args: unknown[]) => unknown;
-    expect(String(layoutFor.call(view, "x", () => "captured"))).toBe("captured");
+    expect(String(await layoutFor.call(view, "x", () => "captured"))).toBe("captured");
   });
 });
 

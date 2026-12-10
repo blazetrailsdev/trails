@@ -390,7 +390,7 @@ export class Base {
 }
 
 Object.defineProperty(Base.prototype, "yield", {
-  get(this: Base): SafeBuffer | Promise<SafeBuffer> | null {
+  get(this: Base): SafeBuffer | Promise<SafeBuffer | null> | null {
     return this._layoutFor();
   },
   enumerable: false,

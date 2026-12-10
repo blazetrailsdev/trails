@@ -65,7 +65,7 @@ import {
   type AssetTagHelperHost,
 } from "../../lib/helpers/asset-tag-helper.js";
 import type { CaptureHelperHost } from "../../lib/helpers/capture-helper.js";
-import { tag } from "../../lib/helpers/tag-helper.js";
+import { contentTag, tag } from "../../lib/helpers/tag-helper.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
 
 Template.mimeTypesImplementation = Mime;
@@ -87,6 +87,7 @@ const request = {
 };
 const response = { headers: new Map<string, string>(), isSending: false };
 const host = {
+  contentTag,
   computeAssetPath,
   publicComputeAssetPath,
   request,
@@ -539,7 +540,7 @@ const FontPathToTag = table(fontPath, fonts);
 const FontUrlToTag = table(fontUrl, fontUrls);
 const UrlToFontToTag = table(urlToFont, fontUrls);
 
-const pic = (...args: unknown[]): unknown => pictureTag.call(host, ...args);
+const pic = async (...args: unknown[]): Promise<unknown> => await pictureTag.call(host, ...args);
 const picImg = (
   source: string,
   image: Record<string, unknown>,
@@ -1167,8 +1168,8 @@ describe("AssetTagHelperTest", () => {
     UrlToPictureToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("picture tag", () => {
-    PictureLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("picture tag", async () => {
+    for (const [method, tag] of PictureLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("video path", () => {
@@ -1187,8 +1188,8 @@ describe("AssetTagHelperTest", () => {
     UrlToVideoToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("video tag", () => {
-    VideoLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("video tag", async () => {
+    for (const [method, tag] of VideoLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("audio path", () => {
@@ -1207,8 +1208,8 @@ describe("AssetTagHelperTest", () => {
     UrlToAudioToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("audio tag", () => {
-    AudioLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
+  it("audio tag", async () => {
+    for (const [method, tag] of AudioLinkToTag) assertDomEqual(tag, await method());
   });
 
   it("font path", () => {
@@ -1223,11 +1224,11 @@ describe("AssetTagHelperTest", () => {
     UrlToFontToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("video audio tag does not modify options", () => {
+  it("video audio tag does not modify options", async () => {
     const options = { autoplay: true };
-    videoTag.call(host, "video", options);
+    await videoTag.call(host, "video", options);
     assertEqual({ autoplay: true }, options);
-    audioTag.call(host, "audio", options);
+    await audioTag.call(host, "audio", options);
     assertEqual({ autoplay: true }, options);
   });
 

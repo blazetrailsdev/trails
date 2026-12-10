@@ -69,9 +69,9 @@ describe("Turbo::DriverHelperUnitTest", () => {
     }
   });
 
-  it("validate turbo refresh values", () => {
-    expect(() => tc.turboRefreshesWith({ method: "invalid" })).toThrow(ArgumentError);
+  it("validate turbo refresh values", async () => {
+    await expect(tc.turboRefreshesWith({ method: "invalid" })).rejects.toThrow(ArgumentError);
 
-    expect(() => tc.turboRefreshesWith({ scroll: "invalid" })).toThrow(ArgumentError);
+    await expect(tc.turboRefreshesWith({ scroll: "invalid" })).rejects.toThrow(ArgumentError);
   });
 });
