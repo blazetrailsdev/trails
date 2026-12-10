@@ -4,7 +4,7 @@ import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { describe, it, expect, afterEach, afterAll, vi } from "vitest";
 import {
   IsolatedExecutionState,
-  LoadInterlockAwareMonitor,
+  Monitor,
   NullLock,
   ThreadLoadInterlockAwareMonitor,
 } from "@blazetrails/activesupport";
@@ -124,7 +124,7 @@ describe("TransactionTest", () => {
         supportsRestartDbTransaction: () => false,
         addTransactionRecord: vi.fn(),
         active: () => true,
-        lock: new LoadInterlockAwareMonitor(),
+        lock: new Monitor(),
       };
       const tm = new TransactionManager(conn as never);
       await expect(
@@ -152,7 +152,7 @@ describe("TransactionTest", () => {
         supportsRestartDbTransaction: () => false,
         addTransactionRecord: vi.fn(),
         active: () => true,
-        lock: new LoadInterlockAwareMonitor(),
+        lock: new Monitor(),
       };
       const tm = new TransactionManager(conn as never);
       await expect(
@@ -500,7 +500,7 @@ describe("a pinned connection's Thread monitor (lock_thread=, abstract_adapter.r
     expect(log).toEqual(["a:enter", "a:exit", "b:enter", "b:exit"]);
     expect(adapter.lock).toBeInstanceOf(ThreadLoadInterlockAwareMonitor);
     adapter.setLockThread(Fiber.current());
-    expect(adapter.lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+    expect(adapter.lock).toBeInstanceOf(Monitor);
     adapter.setLockThread(null);
     expect(adapter.lock).toBe(NullLock);
   });

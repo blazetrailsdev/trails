@@ -175,7 +175,7 @@ context holds many in-flight promises, so `Promise.all([Post.count(),
 Post.first()])` hands one adapter to two concurrent statements, and nothing in
 the (faithfully keyed) lease registry serializes them.
 
-So trails' `lock` field initializer is `new LoadInterlockAwareMonitor()`
+So trails' `lock` field initializer is `new Monitor()`
 (`abstract-adapter.ts`), where Rails' constructor leaves `NullLock`, and
 `setLockThread` stays a faithful port of `lock_thread=` — a caller that passes
 `null` still gets `NullLock`; the constructor simply does not make that call.
