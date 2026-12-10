@@ -1,5 +1,8 @@
-import type { Redis } from "ioredis";
+import type { Redis } from "@blazetrails/redis";
+import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
+import { Gem } from "@blazetrails/ruby-compat/gem";
 import { inherited } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 
 import { BaseProxy } from "../base-proxy.js";
 
@@ -8,7 +11,7 @@ type Options = { expiresIn?: number };
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
 export interface RedisProxy extends Pick<
   Redis,
-  "get" | "set" | "setex" | "del" | "pipeline" | "scan"
+  "get" | "set" | "setex" | "del" | "pipelined" | "scan"
 > {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -21,18 +24,21 @@ export class RedisProxy extends BaseProxy {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  static _Redis?: Pick<typeof import("ioredis"), "Redis" | "ReplyError">;
+  static _Redis?: typeof import("@blazetrails/redis");
 
-  /** @missingRailsCall new — PERMANENT */
   constructor(...args: [unknown]) {
+    const version = new Gem.Version(RedisProxy._Redis!.VERSION);
+    const minimum = new Gem.Version("3");
+    if (rbCmpint(version.compare(minimum), version, minimum) < 0) {
+      warn("RackAttack requires Redis gem >= 3.0.0.");
+    }
+
     super(...args);
   }
 
   static override isHandle(store: unknown): boolean {
     const Redis = RedisProxy._Redis;
-    return (
-      Redis !== undefined && store != null && Object.getPrototypeOf(store) === Redis.Redis.prototype
-    );
+    return Redis !== undefined && store != null && store.constructor === Redis.Redis;
   }
 
   async read(key: string): Promise<string | null> {
@@ -49,16 +55,15 @@ export class RedisProxy extends BaseProxy {
   }
 
   async increment(key: string, amount: number, options: Options = {}): Promise<number | null> {
-    return await this.rescuing(async () => {
-      const redis = this.pipeline();
-      redis.incrby(key, amount);
-      if (options.expiresIn != null) redis.expire(key, options.expiresIn);
-      const results = (await redis.exec())!;
-      for (const [error] of results) {
-        if (error != null) throw error;
-      }
-      return results[0][1] as number;
-    });
+    return await this.rescuing(
+      async () =>
+        (
+          await this.pipelined((redis) => {
+            redis.incrby(key, amount);
+            if (options.expiresIn != null) redis.expire(key, options.expiresIn);
+          })
+        )[0] as number,
+    );
   }
 
   async delete(key: string, _options: Options = {}): Promise<number | null> {
@@ -66,13 +71,13 @@ export class RedisProxy extends BaseProxy {
   }
 
   async deleteMatched(matcher: RegExp, _options: Options | null = null): Promise<null> {
-    let cursor = "0";
+    let cursor: unknown = "0";
     const source = matcher.source;
 
     return await this.rescuing(async () => {
       for (;;) {
         let keys: string[];
-        [cursor, keys] = await this.scan(cursor, "MATCH", source, "COUNT", 1000);
+        [cursor, keys] = await this.scan(cursor, { match: source, count: 1000 });
         if (!(keys.length === 0)) await this.del(...keys);
         if (cursor === "0") break;
       }
@@ -85,17 +90,8 @@ export class RedisProxy extends BaseProxy {
     try {
       return await block();
     } catch (error) {
-      const { ReplyError } = RedisProxy._Redis!;
-      const RedisError = Object.getPrototypeOf(ReplyError) as typeof Error;
-      if (
-        error instanceof Error &&
-        (error.constructor === Error ||
-          error instanceof AggregateError ||
-          (error instanceof RedisError && !(error instanceof ReplyError)))
-      ) {
-        return null;
-      }
-      throw error;
+      if (!(error instanceof RedisProxy._Redis!.BaseConnectionError)) throw error;
+      return null;
     }
   }
 }

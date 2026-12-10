@@ -1454,6 +1454,7 @@
     "msgpack": [],
     "rack-cors": [],
     "rack-attack": [],
+    "redis": [],
     "rack-protection": [],
     "rack-proxy": [],
     "rack-session": [],

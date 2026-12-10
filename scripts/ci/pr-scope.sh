@@ -10,6 +10,7 @@ PROMISE_MID_RE='^packages/(actionpack|actionview|activesupport|trailties)/'
 SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
 actioncable:rack-attack:dependencies,peerDependencies,devDependencies
+actioncable:redis:dependencies,peerDependencies,devDependencies
 compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
