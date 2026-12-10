@@ -123,7 +123,6 @@ export interface SQLite3Config extends TrailsAdapterOptions {
 }
 
 export interface MysqlAdapterOptions extends TrailsAdapterOptions {
-  [key: string]: unknown;
   host?: string;
   port?: number;
   socket?: string;
@@ -132,6 +131,25 @@ export interface MysqlAdapterOptions extends TrailsAdapterOptions {
   password?: string;
   database?: string;
   uri?: string;
+  sslMode?: string | number;
+  sslkey?: string;
+  sslcert?: string;
+  sslca?: string;
+  sslcapath?: string;
+  sslcipher?: string;
+  sslverify?: boolean;
+  connectTimeout?: number;
+  writeTimeout?: number;
+  reconnect?: boolean;
+  localInfile?: boolean;
+  secureAuth?: boolean;
+  initCommand?: string;
+  defaultFile?: string;
+  defaultGroup?: string;
+  defaultAuth?: string;
+  enableCleartextPlugin?: boolean;
+  automaticClose?: boolean;
+  connectAttrs?: Record<string, unknown>;
   flags?: number | string[];
   strict?: boolean | ":default";
   waitTimeout?: number | string;
