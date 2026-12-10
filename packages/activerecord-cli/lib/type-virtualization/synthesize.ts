@@ -347,7 +347,10 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
   const target = (host: ClassInfo, call: AssociationCall): string =>
     call.options["polymorphic"] === "true"
       ? AR_BASE
-      : resolveTarget(host, call, aliases, targets, isKnownTarget);
+      : resolveTarget(host, call, aliases, targets, isKnownTarget).replace(
+          /^import\("\.[^"]*"\)\./,
+          "",
+        );
   const inherited = new Map<string, string>();
   for (const anc of [...ancestors].reverse()) {
     for (const call of anc.calls) {

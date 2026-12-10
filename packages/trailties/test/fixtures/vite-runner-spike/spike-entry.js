@@ -4,7 +4,7 @@ import { Trails } from "@blazetrails/trailties";
 import { Registry } from "@blazetrails/zeitwerk";
 import { stringify } from "yaml";
 
-const spike = (globalThis as Record<string, any>).__spike;
+const spike = globalThis.__spike;
 spike.entryRuns += 1;
 spike.inner = { Trails, TopLevel, Registry, stringify };
 
@@ -17,4 +17,4 @@ Trails.autoloaders.each((loader) => {
   };
 });
 
-await Trails.application!.initializeBang();
+await Trails.application.initializeBang();

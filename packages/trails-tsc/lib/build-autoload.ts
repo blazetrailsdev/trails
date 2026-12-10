@@ -131,6 +131,7 @@ export async function watchAutoload(
   if (dirs.length === 0) return { close: async () => {} };
   const listener = Listen.to(
     ...dirs,
+    { ignoreBang: [] },
     block(async (_modified: string[], added: string[], removed: string[]) => {
       if (added.length === 0 && removed.length === 0) return;
       try {

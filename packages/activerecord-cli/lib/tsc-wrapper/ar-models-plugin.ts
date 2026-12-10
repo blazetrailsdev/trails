@@ -75,6 +75,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
           filePath,
           walk(retained.sourceFile, { isModelClass }),
           computeRelativeImport,
+          (file, name) => modelKeys.has(classKey(file, name)),
         );
       }
       const prependImports = resolveAutoImports(

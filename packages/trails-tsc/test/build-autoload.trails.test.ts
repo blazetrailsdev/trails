@@ -600,6 +600,11 @@ describe("buildAutoload", () => {
         await vi.waitFor(() => expect(File.read(table)).toContain('"Comment": typeof import('), {
           timeout: 5000,
         });
+        FileUtils.mkdirP("app/models/log");
+        File.write("app/models/log/entry.ts", "export class Entry {}");
+        await vi.waitFor(() => expect(File.read(table)).toContain('"Log::Entry": typeof import('), {
+          timeout: 5000,
+        });
         File.delete("app/models/post.ts");
         await vi.waitFor(() => expect(File.read(table)).not.toContain('"Post"'), {
           timeout: 5000,

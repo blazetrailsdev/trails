@@ -1,11 +1,11 @@
 import * as ts from "typescript/ast";
-import { classify } from "@blazetrails/activesupport";
+import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { stripQuotes } from "./resolve-target.js";
 import type { ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
-export type ConstantTableRows = Map<string, { fileName: string; exportName: string }>;
+export type ConstantTableRows = Map<string, { fileName: string; exportName: string } | null>;
 
 const TABLE_MODULE = "@blazetrails/ruby-compat/object";
 
@@ -26,6 +26,10 @@ export function readConstantTable(
         if (!ts.isPropertySignatureDeclaration(member) || !ts.isStringLiteral(member.name))
           continue;
         const type = member.type;
+        if (type?.kind === ts.SyntaxKind.ObjectKeyword) {
+          out.set(member.name.text, null);
+          continue;
+        }
         if (!type || !ts.isImportTypeNode(type) || !type.isTypeOf) continue;
         const arg = type.argument;
         if (!ts.isLiteralTypeNode(arg) || !ts.isStringLiteral(arg.literal)) continue;
@@ -58,17 +62,29 @@ export function computeType(
 }
 
 /** @noRailsEquivalent PERMANENT */
+function _klass(rows: ConstantTableRows, owner: string, className: string): string | undefined {
+  if (demodulize(owner) === className && rows.get(className) != null) return className;
+  return computeType(rows, owner, className);
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _deriveClassName(name: string, collection: boolean): string {
+  return camelize(collection ? singularize(name) : name);
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function constantTableTargets(
   rows: ConstantTableRows,
   fileName: string,
   classes: readonly ClassInfo[],
   relativeImport: (from: string, to: string) => string,
+  isModel: (fileName: string, exportName: string) => boolean,
 ): Map<string, string> {
   const targets = new Map<string, string>();
   for (const info of classes) {
     let owner: string | undefined;
     for (const [cpath, row] of rows) {
-      if (row.fileName === fileName && row.exportName === info.name) owner = cpath;
+      if (row?.fileName === fileName && row.exportName === info.name) owner = cpath;
     }
     if (owner === undefined) continue;
     for (const call of info.calls) {
@@ -82,10 +98,15 @@ export function constantTableTargets(
       }
       if (call.options["polymorphic"] === "true" || call.options["through"]) continue;
       const explicit = call.options["className"];
-      const typeName = explicit ? stripQuotes(explicit) : classify(call.name);
-      const cpath = computeType(rows, owner, typeName);
-      if (cpath === undefined) continue;
-      const row = rows.get(cpath)!;
+      const className = explicit
+        ? stripQuotes(explicit)
+        : _deriveClassName(
+            call.name,
+            call.kind === "hasMany" || call.kind === "hasAndBelongsToMany",
+          );
+      const cpath = _klass(rows, owner, className);
+      const row = cpath === undefined ? null : rows.get(cpath);
+      if (row == null || !isModel(row.fileName, row.exportName)) continue;
       targets.set(
         `${info.name}#${call.name}`,
         `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,

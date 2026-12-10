@@ -73,7 +73,7 @@ try {
   const runner = ssr.runner;
 
   const started = performance.now();
-  await runner.import("/config/spike-entry.ts");
+  await runner.import("/config/spike-entry.js");
   result.bootMs = Math.round(performance.now() - started);
   spike.handler = new (await Handler.get("node"))(Trails.application);
   const { port } = server.httpServer.address();
@@ -122,10 +122,10 @@ try {
   result.reload.oldCollected = oldPost.deref() === undefined && oldRecord.deref() === undefined;
 
   await writeFile(
-    join(root, "config/counter.ts"),
-    "const spike = (globalThis as any).__spike;\nspike.counter = (spike.counter ?? 0) + 1;\nexport {};\n",
+    join(root, "config/counter.js"),
+    "const spike = globalThis.__spike;\nspike.counter = (spike.counter ?? 0) + 1;\nexport {};\n",
   );
-  for (const query of ["?1", "?2", "?2"]) await runner.import(`/config/counter.ts${query}`);
+  for (const query of ["?1", "?2", "?2"]) await runner.import(`/config/counter.js${query}`);
   result.freshUrlEvaluations = spike.counter;
 } finally {
   await server.close();

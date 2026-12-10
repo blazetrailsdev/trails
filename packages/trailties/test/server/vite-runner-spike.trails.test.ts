@@ -14,7 +14,7 @@ async function runSpike(): Promise<Record<string, any>> {
   );
   await mkdir(join(pkg, "tmp"), { recursive: true });
   await cp(join(fixtures, "boot-app"), root, { recursive: true });
-  await cp(join(fixtures, "vite-runner-spike/spike-entry.ts"), join(root, "config/spike-entry.ts"));
+  await cp(join(fixtures, "vite-runner-spike/spike-entry.js"), join(root, "config/spike-entry.js"));
   try {
     const child = spawn(
       process.execPath,
