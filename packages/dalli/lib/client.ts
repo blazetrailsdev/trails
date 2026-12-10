@@ -494,7 +494,14 @@ export class Client {
       return parseInt(value.replace(/_/g, ""), 10);
     }
     const toI = (value as { toI?: () => number } | null)?.toI;
-    const n = typeof toI === "function" ? toI.call(value) : typeof value === "number" ? value : NaN;
+    const n =
+      typeof toI === "function"
+        ? toI.call(value)
+        : typeof value === "number"
+          ? value
+          : typeof value === "bigint"
+            ? Number(value)
+            : NaN;
     if (typeof n !== "number" || !Number.isFinite(n)) {
       throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);
     }
