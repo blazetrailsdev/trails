@@ -131,7 +131,10 @@ function _specifier(from: string, abspath: string): string {
   return specifier.startsWith(".") ? specifier : `./${specifier}`;
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 async function _writeIfChanged(path: string, text: string): Promise<void> {
   const fs = getFs();
   if ((await File.isExistAsync(path)) && (await fs.readFile(path, "utf8")) === text) return;

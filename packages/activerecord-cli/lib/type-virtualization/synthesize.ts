@@ -347,17 +347,17 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
   const target = (host: ClassInfo, call: AssociationCall): string =>
     call.options["polymorphic"] === "true"
       ? AR_BASE
-      : resolveTarget(host, call, aliases, targets, isKnownTarget).replace(
-          /^import\("\.[^"]*"\)\./,
-          "",
-        );
+      : resolveTarget(host, call, aliases, targets, isKnownTarget);
+  const shortName = (t: string): string => t.replace(/^import\("\.[^"]*"\)\./, "");
+  const extendsTarget = (sub: string, sup: string): boolean =>
+    classExtends(shortName(sub), shortName(sup), superNameOf);
   const inherited = new Map<string, string>();
   for (const anc of [...ancestors].reverse()) {
     for (const call of anc.calls) {
       if (call.kind !== "belongsTo" && call.kind !== "hasOne") continue;
       const prev = inherited.get(call.name);
       const t = target(anc, call);
-      if (prev === undefined || t === prev || classExtends(t, prev, superNameOf)) {
+      if (prev === undefined || t === prev || extendsTarget(t, prev)) {
         inherited.set(call.name, t);
       }
     }
@@ -367,8 +367,7 @@ function collectConflictingSingulars(info: ClassInfo, opts: SynthesizeOptions): 
     const base = inherited.get(call.name);
     if (base === undefined) continue;
     const ownTarget = target(info, call);
-    if (ownTarget === base || base === AR_BASE || classExtends(ownTarget, base, superNameOf))
-      continue;
+    if (ownTarget === base || base === AR_BASE || extendsTarget(ownTarget, base)) continue;
     out.add(call.name);
   }
   return out;

@@ -175,4 +175,18 @@ describe("association targets through the constant table", () => {
     const text = virtualize(dir, "app/models/owner.ts");
     expect(text).toMatch(/get pet\(\): import\("\.\/owner\.js"\)\.Dog \| null/);
   });
+
+  test("does not redeclare an inherited target that only shares a short name", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    fs.writeFileSync(
+      path.join(dir, "app/models/admin/post.ts"),
+      'import { Base } from "@blazetrails/activerecord";\n' +
+        'export class Post extends Base {\n  static {\n    this.belongsTo("author", { className: "::User" });\n  }\n}\n' +
+        'export class Draft extends Post {\n  static {\n    this.belongsTo("author", { className: "User" });\n  }\n}\n',
+    );
+    const text = virtualize(dir);
+    const draft = text.slice(text.indexOf("class Draft"));
+    expect(draft).not.toMatch(/get author\(\)/);
+  });
 });

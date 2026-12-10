@@ -63,12 +63,12 @@ export function computeType(
 
 /** @noRailsEquivalent PERMANENT */
 function _klass(rows: ConstantTableRows, owner: string, className: string): string | undefined {
-  if (demodulize(owner) === className && rows.get(className) != null) return className;
+  if (demodulize(owner) === className && rows.has(className)) return className;
   return computeType(rows, owner, className);
 }
 
 /** @noRailsEquivalent PERMANENT */
-function _deriveClassName(name: string, collection: boolean): string {
+function deriveClassName(name: string, collection: boolean): string {
   return camelize(collection ? singularize(name) : name);
 }
 
@@ -100,7 +100,7 @@ export function constantTableTargets(
       const explicit = call.options["className"];
       const className = explicit
         ? stripQuotes(explicit)
-        : _deriveClassName(
+        : deriveClassName(
             call.name,
             call.kind === "hasMany" || call.kind === "hasAndBelongsToMany",
           );
