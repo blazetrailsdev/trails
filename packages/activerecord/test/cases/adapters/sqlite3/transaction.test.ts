@@ -7,7 +7,11 @@ import { assertNotEmpty } from "@blazetrails/activesupport/testing/assertions";
 import { SQLite3Adapter } from "../../../../lib/connection-adapters/sqlite3-adapter.js";
 import { Rollback, TransactionIsolationError } from "../../../../lib/errors.js";
 import { inMemoryDb } from "../../../support/adapter-helper.js";
-import { TEMPLATE_PATH_ENV, unlinkDbFiles } from "../../../support/sqlite-template.js";
+import {
+  RUN_TOKEN_ENV,
+  TEMPLATE_PATH_ENV,
+  unlinkDbFiles,
+} from "../../../support/sqlite-template.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
 function sharedCacheFlags(): number {
@@ -40,9 +44,9 @@ async function readUncommitted(conn: SQLite3Adapter): Promise<boolean> {
 
 describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3TransactionTest", () => {
   beforeAll(async () => {
-    databasePath = `${(await getOsAsync()).tmpdir()}/ar-test-sqlite3-transaction-${Math.random()
-      .toString(36)
-      .slice(2)}.sqlite`;
+    databasePath = `${(await getOsAsync()).tmpdir()}/ar-test-sqlite3-transaction-${getEnv(
+      RUN_TOKEN_ENV,
+    )}-${Math.random().toString(36).slice(2)}.sqlite`;
     if (!inMemoryDb()) FileUtils.cp(getEnv(TEMPLATE_PATH_ENV)!, databasePath);
   });
 
