@@ -22,7 +22,7 @@ import {
   runLoadHooks,
   compact,
   sliceBang,
-  tryCall,
+  Tryable,
 } from "@blazetrails/activesupport";
 import { Nodes, Visitors, type ArelNode } from "@blazetrails/arel";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
@@ -1038,7 +1038,7 @@ export class PostgreSQLAdapter
   ): unknown {
     if (!rbObjRespondTo(exception, "result")) return exception;
 
-    switch (tryCall(exception.result, "errorField", PG.PG_DIAG_SQLSTATE) ?? undefined) {
+    switch (Tryable.try(exception.result, "errorField", PG.PG_DIAG_SQLSTATE) ?? undefined) {
       case undefined:
         if (
           rbRegMatchP(/connection is closed/i, exception.message) ||

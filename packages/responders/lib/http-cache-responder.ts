@@ -1,5 +1,5 @@
 import { ActionController } from "@blazetrails/actionpack";
-import { tryCall } from "@blazetrails/activesupport";
+import { Tryable } from "@blazetrails/activesupport";
 import { max } from "@blazetrails/ruby-compat/comparable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -31,7 +31,7 @@ export const HttpCacheResponder = {
       this.resources
         .map((resource) =>
           rbObjRespondTo(resource, "updatedAt")
-            ? (tryCall((resource as { updatedAt: object | null }).updatedAt, "utc") ?? null)
+            ? (Tryable.try((resource as { updatedAt: object | null }).updatedAt, "utc") ?? null)
             : null,
         )
         .filter((x) => x != null),

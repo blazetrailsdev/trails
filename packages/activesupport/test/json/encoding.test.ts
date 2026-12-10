@@ -10,7 +10,9 @@ import { BigDecimal } from "../../lib/core-ext/big-decimal/conversions.js";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Hash as RubyHash } from "@blazetrails/ruby-compat/hash";
 import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
-import { Struct } from "@blazetrails/ruby-compat/struct";
+import { Data, Struct } from "@blazetrails/ruby-compat/struct";
+import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { Date as RubyDate } from "@blazetrails/date";
 import { assertNil } from "../../lib/testing/assertions.js";
 import { withEnvTz } from "../../lib/time-zone-test-helpers.js";
@@ -431,7 +433,16 @@ describe("TestJSONEncoding", () => {
     });
   });
 
-  it.skip("data encoding", () => {});
+  it("data encoding", () => {
+    const data = new (Data.define("name", "email"))("test", "test@example.com");
+
+    expect(() => ActiveSupportJSON.encode(data)).not.toThrow();
+
+    expect(ActiveSupportJSON.decode(ActiveSupportJSON.encode(data))).toEqual({
+      name: "test",
+      email: "test@example.com",
+    });
+  });
 
   it("json gem dump by passing active support encoder", () => {
     const h = new HashWithAsJson();
@@ -463,5 +474,7 @@ describe("TestJSONEncoding", () => {
     assertNil(h.asJsonCalled);
   });
 
-  it.skip("to json works on io objects", () => {});
+  it("to json works on io objects", () => {
+    expect(ActiveSupportJSON.encode(STDOUT)).toBe(ActiveSupportJSON.encode(toS(STDOUT)));
+  });
 });

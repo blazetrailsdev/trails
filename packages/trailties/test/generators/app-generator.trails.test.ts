@@ -313,7 +313,9 @@ describe("AppGenerator (trails-only)", () => {
     expect(workspace).toContain(`  "@blazetrails/trailties": "link:${trailties}"`);
     expect(workspace).toContain(`  "@blazetrails/trails": "link:${trails}"`);
     expect(workspace).toContain(`  "@blazetrails/arel": "link:`);
-    expect(workspace).toContain("allowBuilds:\n  better-sqlite3: true\n  esbuild: true\n");
+    expect(workspace).toContain(
+      'allowBuilds:\n  "@parcel/watcher": false\n  better-sqlite3: true\n  esbuild: true\n',
+    );
   });
 
   it("without --dev keeps the version entries and writes no pnpm-workspace.yaml", async () => {

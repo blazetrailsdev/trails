@@ -76,6 +76,15 @@ describe("Base#render: a block body inside a template", () => {
         '<%= contentFor("x", () => { %><%= render({ partial: "test/p" }) %><% }) %><%= contentFor("x") %>',
       "test/_form_with.html.tse":
         '<%= formWith({ url: "/x" }, (f) => { %><%= render({ partial: "test/p" }) %><% }) %>',
+      "test/_for_each_code.html.tse":
+        '<% [1, 2].forEach((i) => { %><%= render({ partial: "test/p" }) %><%= i %><% }) %>',
+      "test/_for_each_promise.html.tse":
+        "<% const rel = { forEach(f) { return Promise.resolve().then(() => [1, 2].forEach(f)); } } %>" +
+        '<% rel.forEach((i) => { %><%= render({ partial: "test/p" }) %><%= i %><% }) %>after',
+      "test/_call_then_for_each.html.tse":
+        "<% const a = () => null %><% a(); [1, 2].forEach((p) => { %><%= p %><% }) %>END",
+      "test/_content_for_code.html.tse":
+        '<% contentFor("x", () => { %><%= render({ partial: "test/p" }) %><% }) %><%= contentFor("x") %>',
     });
     const lookupContext = new LookupContext(null, {}, []);
     lookupContext.appendViewPaths([resolver]);
@@ -100,5 +109,23 @@ describe("Base#render: a block body inside a template", () => {
 
   it("awaits a render nested inside a formWith block", async () => {
     expect(String(await view.render({ partial: "test/form_with" }))).toContain("<b>p</b></form>");
+  });
+
+  it("awaits a render nested inside a code-tag forEach block, in order", async () => {
+    expect(String(await view.render({ partial: "test/for_each_code" }))).toBe("<b>p</b>1<b>p</b>2");
+  });
+
+  it("awaits a forEach that returns a promise, as a relation's does", async () => {
+    expect(String(await view.render({ partial: "test/for_each_promise" }))).toBe(
+      "<b>p</b>1<b>p</b>2after",
+    );
+  });
+
+  it("keeps a forEach after another statement in render order", async () => {
+    expect(String(await view.render({ partial: "test/call_then_for_each" }))).toBe("12END");
+  });
+
+  it("awaits a render nested inside a code-tag contentFor block", async () => {
+    expect(String(await view.render({ partial: "test/content_for_code" }))).toBe("<b>p</b>");
   });
 });

@@ -490,7 +490,6 @@ export { with } from "./core-ext/object/with.js";
 export { withOptions } from "./core-ext/object/with-options.js";
 export { OptionMerger } from "./option-merger.js";
 export { ArrayInquirer } from "./array-inquirer.js";
-export { tryCall } from "./try.js";
 export { OrderedOptions, InheritableOptions } from "./ordered-options.js";
 export { WeakSet as DescendantsTrackerWeakSet } from "./descendants-tracker.js";
 export { ActionableError, NonActionable } from "./actionable-error.js";

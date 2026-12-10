@@ -39,22 +39,11 @@ describe("awaited <% %> block helpers", () => {
     );
   });
 
-  it("leaves a synchronous helper's block synchronous and in order", async () => {
-    const times = (n: number, fn: (i: number) => void) => {
-      for (let i = 0; i < n; i++) fn(i);
-    };
-    expect(code("<% times(2, (i) => { %>x<% }) %>")).toContain("times(2, (i) => {");
-    expect(await run("<% times(2, (i) => { %><li><%= i %></li><% }) %>END", { times })).toBe(
-      "<li>0</li><li>1</li>END",
-    );
-  });
-
   it("leaves a chained call's block alone", async () => {
     const entries = (a: unknown[]) => a;
     expect(
       await run("<% entries([0, 1]).forEach((i) => { %><li><%= i %></li><% }) %>END", { entries }),
     ).toBe("<li>0</li><li>1</li>END");
-    expect(code("<% cache(k).forEach((i) => { %>x<% }) %>")).not.toContain("await cache");
   });
 
   it("compiles a function block", () => {

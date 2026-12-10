@@ -9,6 +9,7 @@
   "include": ["lib"],
   "references": [
     { "path": "../activesupport" },
+    { "path": "../listen" },
     { "path": "../rack" },
     { "path": "../ruby-compat" },
     { "path": "../tse-compiler" },

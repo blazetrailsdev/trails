@@ -2,7 +2,7 @@ import {
   AbstractController,
   ActionController,
   type Request as ActionDispatchRequest,
-  Response as ActionDispatchResponse,
+  Response,
 } from "@blazetrails/actionpack";
 import {
   I18n,
@@ -15,7 +15,7 @@ import {
   isPresent,
   runLoadHooks,
   toXml,
-  tryCall,
+  Tryable,
   upcaseFirst,
 } from "@blazetrails/activesupport";
 import { statusCode } from "@blazetrails/rack";
@@ -81,7 +81,7 @@ export class FailureApp extends ActionController.Metal {
     include(this, AbstractController.Callbacks);
     (this as unknown as typeof ActionController.Base).aroundAction(
       (failureApp: unknown, action: () => Promise<void>) =>
-        I18n.withLocale((failureApp as unknown as { i18nLocale(): string }).i18nLocale(), action),
+        I18n.withLocale((failureApp as { i18nLocale(): string }).i18nLocale(), action),
     );
   }
 
@@ -115,7 +115,7 @@ export class FailureApp extends ActionController.Metal {
 
   static get defaultUrlOptions(): Options {
     const parent = constantize(Devise.parentController);
-    return (tryCall(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
+    return (Tryable.try(parent, "defaultUrlOptions") as Options | null | undefined) ?? {};
   }
 
   static set defaultUrlOptions(value: Options) {
@@ -184,8 +184,7 @@ export class FailureApp extends ActionController.Metal {
     const status =
       response[0] >= 300 && response[0] <= 399 ? responder.redirectStatus : responder.errorStatus;
     response[0] =
-      (tryCall(ActionDispatchResponse, "rackStatusCode", status) as number | undefined) ??
-      statusCode(status);
+      (Tryable.try(Response, "rackStatusCode", status) as number | undefined) ?? statusCode(status);
     this.response = response as Parameters<typeof this.setResponseBang>[0];
   }
 
@@ -385,7 +384,7 @@ export class FailureApp extends ActionController.Metal {
 
   /** @internal */
   protected requestFormat(): unknown {
-    return (this._requestFormat ??= tryCall(this.request.format() as object, "ref"));
+    return (this._requestFormat ??= Tryable.try(this.request.format(), "ref"));
   }
 
   /** @internal */
@@ -393,10 +392,14 @@ export class FailureApp extends ActionController.Metal {
     if (this._relativeUrlRoot == null) {
       const config = Trails.application!.config as object;
 
-      this._relativeUrlRoot = ((tryCall(config, "relativeUrlRoot") as string | null | undefined) ??
-        tryCall((config as { actionController: object }).actionController, "relativeUrlRoot")) as
+      this._relativeUrlRoot = ((Tryable.try(config, "relativeUrlRoot") as
         | string
-        | null;
+        | null
+        | undefined) ??
+        Tryable.try(
+          (config as { actionController: object }).actionController,
+          "relativeUrlRoot",
+        )) as string | null;
     }
     return this._relativeUrlRoot;
   }

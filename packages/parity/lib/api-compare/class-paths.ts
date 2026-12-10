@@ -866,6 +866,7 @@ async function checkSeatedPaths(
 export const CORE_CLASSES: readonly [string, string | null, string, string][] = [
   ["ArgumentError", "argument-error.ts", "ArgumentError", "error.c:3323"],
   ["Array", null, "Array", "array.c:8605"],
+  ["Data", "struct.ts", "Data", "struct.c:2215"],
   ["EOFError", "eof-error.ts", "EOFError", "io.c:15343"],
   ["EncodingError", "encoding-error.ts", "EncodingError", "error.c:3371"],
   ["Errno", "errno.ts", "Errno", "error.c:3385"],
@@ -874,6 +875,7 @@ export const CORE_CLASSES: readonly [string, string | null, string, string][] = 
   ["FloatDomainError", "float-domain-error.ts", "FloatDomainError", "numeric.c:6155"],
   ["FrozenError", "frozen-error.ts", "FrozenError", "error.c:3366"],
   ["Hash", "hash.ts", "Hash", "hash.c:7182"],
+  ["IO", "io.ts", "IO", "io.c:15371"],
   ["IOError", "io-error.ts", "IOError", "io.c:15342"],
   ["IndexError", "index-error.ts", "IndexError", "error.c:3324"],
   ["Interrupt", "signal-exception.ts", "Interrupt", "error.c:3319"],
