@@ -89,29 +89,25 @@ describe("InitializationTest", () => {
   it("omitted URL uses Redis client with default settings", () => {
     redisNew.mockClear();
     build();
-    expect(redisNew).toHaveBeenCalledTimes(1);
-    expect(redisNew).toHaveBeenCalledWith(defaults);
+    expect(redisNew.mock.calls).toEqual([[defaults]]);
   });
 
   it("no URLs uses Redis client with default settings", () => {
     redisNew.mockClear();
     build({ url: [] });
-    expect(redisNew).toHaveBeenCalledTimes(1);
-    expect(redisNew).toHaveBeenCalledWith(defaults);
+    expect(redisNew.mock.calls).toEqual([[defaults]]);
   });
 
   it("singular URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: REDIS_URL });
-    expect(redisNew).toHaveBeenCalledTimes(1);
-    expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
+    expect(redisNew.mock.calls).toEqual([[REDIS_URL, defaults]]);
   });
 
   it("one URL uses Redis client", () => {
     redisNew.mockClear();
     build({ url: [REDIS_URL] });
-    expect(redisNew).toHaveBeenCalledTimes(1);
-    expect(redisNew).toHaveBeenCalledWith(REDIS_URL, defaults);
+    expect(redisNew.mock.calls).toEqual([[REDIS_URL, defaults]]);
   });
 
   it.skip("multiple URLs uses Redis::Distributed client");
