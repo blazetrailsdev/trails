@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { SUITES, readManifests, sqlLanes, upstream } from "./sql-lanes.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "sql-lanes.mjs");
-// Every suite but the core that trailties reaches; orm-adapter does not depend on it.
 const DOWNSTREAM = SUITES.filter((s) => s !== "activerecord" && s !== "orm-adapter")
   .sort()
   .map((s) => `packages/${s}`)
@@ -70,9 +69,6 @@ describe("sqlLanes on a synthetic graph", () => {
   });
 });
 
-// The real workspace graph. These pin the claims the PR that introduced the
-// script made; a package.json edge change that moves one is a real change in
-// what the SQL lanes cover, and the assertion should move with it.
 describe("sqlLanes on the workspace graph", () => {
   const manifests = readManifests();
   const lanes = (...files) => sqlLanes(files, manifests);

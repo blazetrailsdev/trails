@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Which SQL-lane suites a diff can affect, read off the workspace graph.
-// Gate reference: scripts/ci-suite-coverage.test.ts ("activerecord_affected").
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,8 +8,7 @@ const SCOPE = "@blazetrails/";
 const RUNTIME = ["dependencies", "peerDependencies", "optionalDependencies"];
 const OWN = [...RUNTIME, "devDependencies"];
 
-// The suites the SQL lanes run: the core, then the packages ar-shard-queue.mts
-// is handed beside it in ci.yml, then the CLI's own step.
+/** The suites the SQL lanes run: the core, the packages ar-shard-queue.mts runs beside it, and the CLI. */
 export const CORE = "activerecord";
 export const SUITES = [
   CORE,
@@ -30,7 +27,7 @@ export const SUITES = [
   "activerecord-cli",
 ];
 
-// A diff whose SQL-affecting packages are all here runs SQLite only.
+/** A diff whose SQL-affecting packages are all here runs SQLite only. */
 export const FOUNDATION = [
   "ruby-compat",
   "i18n",
@@ -76,6 +73,10 @@ export function upstream(suite, manifests) {
   return seen;
 }
 
+/**
+ * The SQL-lane gate outputs for a changed-file list. Gate reference:
+ * scripts/ci-suite-coverage.test.ts ("ar_scope").
+ */
 export function sqlLanes(files, manifests = readManifests()) {
   const changed = new Set(
     files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter((p) => p !== undefined),
