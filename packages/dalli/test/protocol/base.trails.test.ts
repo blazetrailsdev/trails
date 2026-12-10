@@ -63,6 +63,29 @@ describe("Dalli::Protocol::Base", () => {
     await new Promise((resolve) => setTimeout(resolve, 60));
 
     await expect(dc.get("a")).rejects.toThrow(NetworkError);
+    expect(stats.connections).toBe(3);
+    await dc.close();
+  });
+
+  it("reconnects without counting a failure when the server closed the idle connection", async () => {
+    let requests = 0;
+    const { address, stats } = await fakeMemcached((socket, opcode, header) => {
+      requests++;
+      const reply = Buffer.alloc(24);
+      reply[0] = 0x81;
+      reply[1] = opcode;
+      reply.writeUInt16BE(0x0001, 6);
+      header.copy(reply, 12, 12, 16);
+      socket.write(reply);
+      if (requests === 1) setTimeout(() => socket.end(), 20);
+    });
+    const dc = new Client([address], { socketFailureDelay: 0, socketMaxFailures: 1 });
+
+    expect(await dc.get("a")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(await dc.get("a")).toBeNull();
+    expect(await dc.get("b")).toBeNull();
     expect(stats.connections).toBe(2);
     await dc.close();
   });

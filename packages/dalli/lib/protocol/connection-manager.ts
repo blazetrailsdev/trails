@@ -29,6 +29,7 @@ export interface MemjsServer {
 let seq = 0;
 
 const closed = new WeakSet<MemjsServer>();
+const sockets = new WeakMap<MemjsServer, Socket>();
 
 /**
  * @internal
@@ -148,6 +149,20 @@ export class ConnectionManager {
 
   closeSocket(): void {
     this.sock!.close();
+    sockets.get(this.sock!)?.destroy();
+  }
+
+  confirmReadyBang(): void {
+    if (this.sock === null) return;
+
+    this.closeIfClosedByPeerBang();
+  }
+
+  closeIfClosedByPeerBang(): void {
+    if (!closed.has(this.sock!)) return;
+
+    Dalli.logger().debug(`${this.name} closed the connection while it was idle; reconnecting`);
+    this.close();
   }
 
   isConnected(): boolean {
@@ -233,6 +248,7 @@ export class ConnectionManager {
       server.onError(opaque, reject);
       server.sock(false, (socket: Socket) => {
         delete server.errorCallbacks[opaque];
+        sockets.set(server, socket);
         socket.once("close", () => {
           closed.add(server);
           server.error(new EOFError("end of file reached"));

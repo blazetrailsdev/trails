@@ -259,6 +259,7 @@ export class Base {
 
   /** @internal */
   private async verifyState(_opkey: string): Promise<void> {
+    this._connectionManager.confirmReadyBang();
     if (!(await this.ensureConnectedBang())) this._connectionManager.raiseDownError();
   }
 
