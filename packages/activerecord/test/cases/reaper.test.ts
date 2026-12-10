@@ -58,7 +58,7 @@ async function newConnInThread(pool: ConnectionPool): Promise<[AbstractAdapter, 
     await new Promise(() => {});
   });
 
-  await event;
+  await Promise.race([event, child.join()]);
   return [conn, child];
 }
 
@@ -146,17 +146,18 @@ describe("ReaperTest", () => {
 
     for (let i = 0; i < 2; i++) {
       const pool = new ConnectionPool(poolConfig);
+      try {
+        const [conn, child] = await newConnInThread(pool);
 
-      const [conn, child] = await newConnInThread(pool);
+        expect(conn.isInUse()).toBeTruthy();
 
-      expect(conn.isInUse()).toBeTruthy();
+        child.exit();
 
-      child.exit();
-
-      await waitForConnIdle(conn);
-      expect(conn.isInUse()).toBeFalsy();
-
-      await pool.discardBang();
+        await waitForConnIdle(conn);
+        expect(conn.isInUse()).toBeFalsy();
+      } finally {
+        await pool.discardBang();
+      }
     }
   });
 
