@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { extend, included } from "@blazetrails/ruby-compat/include";
+import { extend, include, included } from "@blazetrails/ruby-compat/include";
+import { TSort } from "@blazetrails/ruby-compat/tsort";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Application } from "./application.js";
 
@@ -71,39 +72,62 @@ export class Initializer<C = unknown> {
 }
 
 export class Collection extends Array<Initializer> {
+  declare tsort: TSort<Initializer>["tsort"];
+  declare tsortEach: TSort<Initializer>["tsortEach"];
+
+  /** @noRailsEquivalent PERMANENT */
+  static get [Symbol.species](): ArrayConstructor {
+    return Array;
+  }
+
+  /** @internal */
+  private _order = new Map<string, Set<string>>();
+  /** @internal */
+  private _resolve = new Map<string, Set<Initializer>>();
+
+  constructor(...initializers: Initializer[]) {
+    super();
+    this.push(...initializers);
+  }
+
+  each(block: (initializer: Initializer) => void): void {
+    this.forEach((initializer) => block(initializer));
+  }
+
+  tsortEachNode(block: (initializer: Initializer) => void): void {
+    this.each(block);
+  }
+
+  tsortEachChild(initializer: Initializer, block: (initializer: Initializer) => unknown): void {
+    this._order.get(initializer.name)?.forEach((name) => {
+      this._resolve.get(name)?.forEach((i) => block(i));
+    });
+  }
+
   plus(other: Initializer[]): Collection {
     return new Collection(...this, ...other);
   }
 
-  tsortEachNode(block: (initializer: Initializer) => void): void {
-    this.forEach((initializer) => block(initializer));
-  }
-
-  tsortEachChild(initializer: Initializer): Initializer[] {
-    return this.filter((i) => i.before === initializer.name || i.name === initializer.after);
-  }
-
-  tsort(): Initializer[] {
-    const out: Initializer[] = [];
-    const visited = new Set<Initializer>();
-    const visiting = new Set<Initializer>();
-    const visit = (n: Initializer): void => {
-      if (visited.has(n)) return;
-      if (visiting.has(n)) throw new Error(`Cyclic initializer dependency at "${n.name}"`);
-      visiting.add(n);
-      for (const child of this.tsortEachChild(n)) visit(child);
-      visiting.delete(n);
-      visited.add(n);
-      out.push(n);
-    };
-    this.tsortEachNode(visit);
-    return out;
-  }
-
-  tsortEach(block: (initializer: Initializer) => void): void {
-    for (const initializer of this.tsort()) block(initializer);
+  /** @noRailsEquivalent PERMANENT */
+  override push(...initializers: Initializer[]): number {
+    for (const initializer of initializers) {
+      super.push(initializer);
+      const { before, after, name } = initializer;
+      if (before) {
+        if (!this._order.has(before)) this._order.set(before, new Set());
+        this._order.get(before)!.add(name);
+      }
+      if (after) {
+        if (!this._order.has(name)) this._order.set(name, new Set());
+        this._order.get(name)!.add(after);
+      }
+      if (!this._resolve.has(name)) this._resolve.set(name, new Set());
+      this._resolve.get(name)!.add(initializer);
+    }
+    return this.length;
   }
 }
+include(Collection, TSort);
 
 /** @internal */
 const OWN = new WeakMap<object, Collection>();
