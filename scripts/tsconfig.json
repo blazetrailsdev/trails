@@ -39,6 +39,9 @@
       "path": "../packages/rack"
     },
     {
+      "path": "../packages/vite-server-trails"
+    },
+    {
       "path": "../packages/actionview"
     },
     {
