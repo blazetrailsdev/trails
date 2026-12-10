@@ -9,9 +9,9 @@ describe("PostgreSQLAdapter#reloadTypeMap", () => {
     const adapter = Object.create(PostgreSQLAdapter.prototype) as InstanceType<
       typeof PostgreSQLAdapter
     >;
-    const { LoadInterlockAwareMonitor } = await import("@blazetrails/activesupport");
+    const { Monitor } = await import("@blazetrails/activesupport");
     const a = adapter as unknown as Record<string, unknown>;
-    a.lock = new LoadInterlockAwareMonitor();
+    a.lock = new Monitor();
     a._statements = { reset: () => {} };
     a._regtypeOids = new Map();
     a._transactionManager = new TransactionManager(adapter as never);
