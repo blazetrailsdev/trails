@@ -45,7 +45,7 @@ type RenderCollectionOptions<P extends string, A extends string = DeriveLocalNam
 export interface TseRenderContext {
   outputBuffer: OutputBuffer;
 
-  capture(callback: () => void): SafeBuffer;
+  capture(callback: () => unknown): Promise<SafeBuffer | null>;
 
   concat(value: unknown): void;
 
@@ -53,7 +53,7 @@ export interface TseRenderContext {
 
   yield(section?: string): SafeBuffer;
 
-  contentFor(name: string, callback: () => void): void;
+  contentFor(name: string, callback: () => unknown): Promise<SafeBuffer | null>;
 
   render<P extends string, A extends string = DeriveLocalName<P>>(
     options: RenderOptions<P, A>,

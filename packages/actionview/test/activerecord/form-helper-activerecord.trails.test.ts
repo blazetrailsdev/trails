@@ -15,7 +15,7 @@ describe("FormHelperActiveRecordTest", () => {
     const developer = new Developer();
     const view = new (Base.withEmptyTemplateCache())(null, {}, null);
     const html = String(
-      view.fieldsFor("developer", developer, {}, (f: FormBuilder) =>
+      await view.fieldsFor("developer", developer, {}, (f: FormBuilder) =>
         f.fieldsFor("projects", new Project(), { childIndex: "abc" }, (cf) => cf.textField("name")),
       ),
     );
