@@ -30,9 +30,7 @@ import {
   sortAndDeduplicateDiagnostics,
 } from "./ar-program.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
-import { constantTableTargets } from "../type-virtualization/constant-table.js";
-import { computeRelativeImport } from "../type-virtualization/auto-import.js";
-import { walk } from "../type-virtualization/walker.js";
+import { constantTableAssociationTargets } from "./ar-models-plugin.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
 import type { TseSourceMap } from "./ar-program.js";
@@ -350,17 +348,13 @@ function handlePrintVirtualized(args: string[]): void {
   const fileName = [...modelFiles].find((file) => fs.realpathSync(file) === real) ?? resolved;
   const isModelClass = (cls: ts.ClassDeclaration): boolean =>
     cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text));
-  let associationTargets: Map<string, string> | undefined;
-  if (constantTable !== undefined) {
-    using retained = tsApi().createSourceFile(fileName, text);
-    associationTargets = constantTableTargets(
-      constantTable,
-      fileName,
-      walk(retained.sourceFile, { isModelClass }),
-      computeRelativeImport,
-      (file, name) => superKeys.has(classKey(file, name)),
-    );
-  }
+  const associationTargets = constantTableAssociationTargets(
+    constantTable,
+    fileName,
+    text,
+    isModelClass,
+    superKeys,
+  );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,
     associationTargets,

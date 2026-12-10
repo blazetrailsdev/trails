@@ -6,7 +6,7 @@ import { Base } from "@blazetrails/activerecord";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import ts5 from "typescript-5";
-import { appModelsPlugin } from "../../lib/ts-plugin.js";
+import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
 import { collectBaseDescendants } from "../../lib/type-virtualization/transitive-extends-walker.js";
 
@@ -157,6 +157,43 @@ describe("association targets through the constant table", () => {
     expect(editor).toMatch(comments);
     expect(virtualize(dir)).toMatch(comments);
     expect(editor).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
+  });
+
+  test("the editor retypes a model when the table is rewritten", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    const tablePath = path.join(dir, ".trails/autoload/main/constants.generated.d.ts");
+    const full = fs.readFileSync(tablePath, "utf8");
+    let table = full.replace(/ {4}"Admin::Comment": [^\n]*\n/, "");
+    let version = 0;
+    const roots = [...Object.values(MODELS).map(([file]) => path.join(dir, file)), tablePath];
+    const read = (f: string) => (f === tablePath ? table : ts5.sys.readFile(f));
+    const host: ts5.LanguageServiceHost = {
+      getProjectVersion: () => String(version),
+      getScriptFileNames: () => roots,
+      getScriptVersion: (f) => (f === tablePath ? String(version) : "1"),
+      getScriptSnapshot: (f) => {
+        const text = read(f);
+        return text === undefined ? undefined : ts5.ScriptSnapshot.fromString(text);
+      },
+      getCurrentDirectory: () => dir,
+      getCompilationSettings: () => ({ module: ts5.ModuleKind.NodeNext, noEmit: true }),
+      getDefaultLibFileName: (o) => ts5.getDefaultLibFilePath(o),
+      fileExists: ts5.sys.fileExists,
+      readFile: read,
+    };
+    const ls = init({ typescript: ts5 }).create({
+      languageService: ts5.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => dir },
+      config: {},
+    });
+    const post = path.join(dir, "app/models/admin/post.ts");
+    const text = () => ls.getProgram()!.getSourceFile(post)!.text;
+    expect(text()).toMatch(/AssociationProxy<import\("\.\.\/comment\.js"\)\.Comment>/);
+    table = full;
+    version++;
+    expect(text()).toMatch(/AssociationProxy<import\("\.\/comment\.js"\)\.Comment>/);
   });
 
   test("without a table, the class-name registry answers as before", () => {

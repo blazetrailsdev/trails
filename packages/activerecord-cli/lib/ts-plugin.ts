@@ -85,6 +85,7 @@ function toVirtual(v: Virtualized, pos: number): number {
 interface Caches {
   extends: ModuleCache;
   schema?: { path: string; text: string; columns: Columns };
+  constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -109,13 +110,22 @@ export function appModelsPlugin(
       columns: withTypeScript(typescript, () => parseSchemaTs(schema.text, schema.path)),
     };
   }
+  const tables = (caches.constantTables ??= new Map());
+  for (const p of tables.keys()) if (!files.has(p)) tables.delete(p);
   let constantTable: ConstantTableRows | undefined;
   for (const [p, text] of files) {
     if (!CONSTANT_TABLE.test(p)) continue;
-    constantTable = withTypeScript(typescript, () => {
-      using retained = tsParser().createSourceFile(p, text);
-      return readConstantTable(retained.sourceFile, constantTable);
-    });
+    let cached = tables.get(p);
+    if (cached?.text !== text) {
+      const rows = withTypeScript(typescript, () => {
+        using retained = tsParser().createSourceFile(p, text);
+        return readConstantTable(retained.sourceFile, undefined)!;
+      });
+      cached = { text, rows };
+      tables.set(p, cached);
+    }
+    constantTable ??= new Map();
+    for (const [cpath, row] of cached.rows) constantTable.set(cpath, row);
   }
   const plugin = createArModelsPlugin({
     modelKeys,
@@ -190,7 +200,12 @@ export function init(modules: { typescript: typeof ts }): {
           log(`could not read ${schemaPath}: ${message(err)}`);
           plugin = null;
         }
-        const version = `${origGetVersion(schemaPath)}:${[...(plugin?.models ?? [])].join(",")}`;
+        const tables = host
+          .getScriptFileNames()
+          .filter((f) => CONSTANT_TABLE.test(f))
+          .map((f) => `${f}@${origGetVersion(f)}`)
+          .join(",");
+        const version = `${origGetVersion(schemaPath)}:${tables}:${[...(plugin?.models ?? [])].join(",")}`;
         current = { key, plugin, version };
         return current;
       };

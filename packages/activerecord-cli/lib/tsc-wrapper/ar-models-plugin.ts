@@ -33,6 +33,25 @@ export interface ArModelsPluginOptions {
   constantTable?: ConstantTableRows;
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function constantTableAssociationTargets(
+  constantTable: ConstantTableRows | undefined,
+  filePath: string,
+  source: string,
+  isModelClass: WalkOptions["isModelClass"],
+  modelKeys: { has(key: string): boolean },
+): Map<string, string> | undefined {
+  if (constantTable === undefined) return undefined;
+  using retained = ts.tsParser().createSourceFile(filePath, source);
+  return constantTableTargets(
+    constantTable,
+    filePath,
+    walk(retained.sourceFile, { isModelClass }),
+    computeRelativeImport,
+    (file, name) => modelKeys.has(classKey(file, name)),
+  );
+}
+
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const {
     modelKeys,
@@ -67,17 +86,13 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       if (!shouldVirtualize(filePath, source)) return null;
       const isModelClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
-      let associationTargets: Map<string, string> | undefined;
-      if (constantTable !== undefined) {
-        using retained = ts.tsParser().createSourceFile(filePath, source);
-        associationTargets = constantTableTargets(
-          constantTable,
-          filePath,
-          walk(retained.sourceFile, { isModelClass }),
-          computeRelativeImport,
-          (file, name) => modelKeys.has(classKey(file, name)),
-        );
-      }
+      const associationTargets = constantTableAssociationTargets(
+        constantTable,
+        filePath,
+        source,
+        isModelClass,
+        modelKeys,
+      );
       const prependImports = resolveAutoImports(
         source,
         filePath,
