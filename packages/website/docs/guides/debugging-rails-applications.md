@@ -8,8 +8,8 @@ description: Inspecting a running Trails app — debug helpers in views, the log
 > **See also:** [Guides index](./index.md) ·
 > [Configuring Trails Applications](./configuring.md) ·
 > [Active Support Instrumentation](./active-support-instrumentation.md) ·
-> [trailties package](/packages/trailties) ·
-> [activesupport package](/packages/activesupport)
+> [trailties package](/api/@blazetrails/trailties/README) ·
+> [activesupport package](/api/@blazetrails/activesupport/README)
 
 Sooner or later a request does something you did not expect. This guide
 covers the tools for finding out why:

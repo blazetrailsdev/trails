@@ -6,8 +6,8 @@ description: How Trails runs requests concurrently on Node's event loop, what th
 # Threading and Code Execution in Trails
 
 > **See also:** [Guides index](./index.md) ·
-> [activesupport package](/packages/activesupport) ·
-> [trailties package](/packages/trailties)
+> [activesupport package](/api/@blazetrails/activesupport/README) ·
+> [trailties package](/api/@blazetrails/trailties/README)
 
 A Trails process serves many requests at once. This guide explains how that
 works, and what you need to do when your own code runs outside a request:

@@ -6,7 +6,7 @@ description: Sending email from a Trails application — mailer classes, views a
 # Action Mailer Basics
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [actionmailer package](/packages/actionmailer) · [mail package](/packages/mail) ·
+> [actionmailer package](/api/@blazetrails/actionmailer/README) · [mail package](/api/@blazetrails/mail/README) ·
 > [Action Mailbox Basics](./action-mailbox-basics.md)
 
 Action Mailer is how a Trails application sends email. After reading this
@@ -79,7 +79,7 @@ export class UserMailer extends ActionMailer.Base {
 Templates are `.tse` files, trails' spelling of ERB, named after the action:
 `app/views/user-mailer/welcome-email.html.tse` and
 `welcome-email.text.tse`. They are compiled ahead of time rather than
-evaluated at run time; the [actionview package page](/packages/actionview)
+evaluated at run time; the [actionview package page](/api/@blazetrails/actionview/README)
 explains the template pipeline.
 
 ```html
@@ -93,7 +93,7 @@ Rails calls a mailer action on the class (`UserMailer.welcome_email`), which
 builds a `MessageDelivery` without rendering anything yet. Trails does the
 same, through a class-level `method_missing` hook, so the action's name is not
 visible to TypeScript on the class and a call site names its type. The
-[actionmailer package page](/packages/actionmailer) covers this dispatch.
+[actionmailer package page](/api/@blazetrails/actionmailer/README) covers this dispatch.
 
 ```ts
 import type { MessageDelivery } from "@blazetrails/actionmailer";

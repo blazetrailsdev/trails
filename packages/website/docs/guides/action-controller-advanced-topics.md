@@ -7,7 +7,7 @@ description: Forgery protection, browser gating, HTTP authentication, file downl
 
 > **See also:** [Guides index](./index.md) ·
 > [Action Controller Overview](./action-controller-overview.md) ·
-> [actionpack package](/packages/actionpack)
+> [actionpack package](/api/@blazetrails/actionpack/README)
 
 The [overview](./action-controller-overview.md) covers what every controller
 does on every request. This guide covers the features an application reaches
@@ -222,7 +222,7 @@ still work when the application itself is broken.
 
 ## Where to go next
 
-- [actionpack](/packages/actionpack) lists each deviation from Rails the
+- [actionpack](/api/@blazetrails/actionpack/README) lists each deviation from Rails the
   package carries.
 - [Action Controller Overview](./action-controller-overview.md) covers
   parameters, cookies, the session and callbacks.

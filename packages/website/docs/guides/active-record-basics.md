@@ -6,7 +6,7 @@ description: The model layer of a Trails application — what Active Record is, 
 # Active Record Basics
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [activerecord package](/packages/activerecord) ·
+> [activerecord package](/api/@blazetrails/activerecord/README) ·
 > [Active Record Callbacks](./active-record-callbacks.md) ·
 > [Active Model Basics](./active-model-basics.md)
 
@@ -58,7 +58,7 @@ right.
 
 The class name is singular and CamelCase; the table name is its plural in
 snake_case. The pluralization rules are the same inflector Rails uses, from
-[activesupport](/packages/activesupport).
+[activesupport](/api/@blazetrails/activesupport/README).
 
 | Model class    | Table            |
 | -------------- | ---------------- |
@@ -272,7 +272,7 @@ book.errors.fullMessages;
 
 Validation runs inside the awaited `save`, and `isValid()` is awaited too,
 because a uniqueness check queries the database. The full list of validators
-is in the [activemodel package](/packages/activemodel) page.
+is in the [activemodel package](/api/@blazetrails/activemodel/README) page.
 
 ## Callbacks
 

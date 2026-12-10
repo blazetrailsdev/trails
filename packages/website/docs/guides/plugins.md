@@ -7,7 +7,7 @@ description: Generating a plugin package, testing it against a dummy app, adding
 
 > **See also:** [Guides index](./index.md) ·
 > [Getting Started with Engines](./engines.md) ·
-> [trailties package](/packages/trailties)
+> [trailties package](/api/@blazetrails/trailties/README)
 
 A plugin is an npm package that adds behaviour to a trails app. It can be
 as small as one function that models opt into, or a whole

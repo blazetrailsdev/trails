@@ -1,10 +1,10 @@
 import { defineConfig } from "vitepress";
 import { apiSidebar } from "../../src/lib/api-frameworks.js";
-import { publishedPackages } from "../../src/lib/parity.js";
+import { loadParity, packagePage, portStatusTable } from "../../src/lib/parity.js";
 
 const siteBase = process.env.SITE_BASE ?? "";
 const siteRoot = process.env.SITE_ROOT || `https://blazetrails.dev${siteBase}/`;
-const packages = await publishedPackages();
+const parity = await loadParity();
 const docsVersion = process.env.DOCS_VERSION ?? "";
 const versionSegment = docsVersion ? `${docsVersion}/` : "";
 const latestApi = `${siteRoot}docs/api/`;
@@ -37,6 +37,17 @@ export default defineConfig({
   ],
   appearance: "force-auto",
   vite: {
+    plugins: [
+      {
+        name: "trails-package-pages",
+        enforce: "pre",
+        transform(code, id) {
+          if (id.endsWith("/docs/api/README.md")) return `${code}\n${portStatusTable(parity)}`;
+          const pkg = /\/docs\/api\/@blazetrails\/([^/]+)\/README\.md$/.exec(id)?.[1];
+          return pkg ? packagePage(parity, pkg, code) : undefined;
+        },
+      },
+    ],
     define: {
       __DOCS_VERSION__: JSON.stringify(docsVersion),
       __DOCS_ROOT__: JSON.stringify(`${siteBase}/docs/`),
@@ -65,7 +76,6 @@ export default defineConfig({
     nav: [
       { text: "Docs", link: "/" },
       { text: "Guides", link: "/guides/" },
-      { text: "Packages", link: "/packages/" },
       { text: "Examples", link: "/examples" },
       { text: "Website", link: siteRoot, target: "_self" },
       docsVersion
@@ -206,15 +216,6 @@ export default defineConfig({
           })),
         },
         { text: "Contributing", link: "/guides/#contributing" },
-      ],
-      "/packages/": [
-        {
-          text: "Packages",
-          items: [
-            { text: "All packages", link: "/packages/" },
-            ...packages.map(({ dir }) => ({ text: dir, link: `/packages/${dir}` })),
-          ],
-        },
       ],
       ...(docsVersion ? {} : { "/api/": apiSidebar() }),
     },

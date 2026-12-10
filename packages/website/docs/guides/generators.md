@@ -7,7 +7,7 @@ description: Writing your own trails generators on Thor, generator options and l
 
 > **See also:** [Guides index](./index.md) ·
 > [The Trails Command Line](./command-line.md) ·
-> [trailties package](/packages/trailties) · [thor package](/packages/thor)
+> [trailties package](/api/@blazetrails/trailties/README) · [thor package](/api/@blazetrails/thor/README)
 
 `trails generate` writes the boilerplate of an app: models, migrations,
 controllers, scaffolds. The same machinery is open to you. This guide covers:
@@ -76,7 +76,7 @@ the action.
 
 `createFile` is one of Thor's actions. Others include `copyFile`, `template`,
 `directory`, `appendToFile`, `injectIntoFile` and `gsubFile`; the
-[thor package](/packages/thor) page lists them.
+[thor package](/api/@blazetrails/thor/README) page lists them.
 
 A static `desc` gives the generator the description `--help` shows. Without
 one, a `USAGE` file beside the generator is read instead.

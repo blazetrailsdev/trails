@@ -8,7 +8,7 @@ description: Hooking into a record's life cycle in Trails — registering callba
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
 > [Active Model Basics](./active-model-basics.md) ·
-> [activerecord package](/packages/activerecord) · [activemodel package](/packages/activemodel)
+> [activerecord package](/api/@blazetrails/activerecord/README) · [activemodel package](/api/@blazetrails/activemodel/README)
 
 A record goes through a series of steps between being built and being removed:
 it is validated, saved, perhaps updated, and finally destroyed. Callbacks let
@@ -98,7 +98,7 @@ When a new record is saved, these run in order:
 
 `beforeValidation` is the place to normalize input; `afterValidation` can
 inspect `errors` once the validators have run. Both come from
-[activemodel](/packages/activemodel), so a plain Active Model class can use
+[activemodel](/api/@blazetrails/activemodel/README), so a plain Active Model class can use
 them too.
 
 #### Save Callbacks
@@ -330,7 +330,7 @@ The validation, save, create, update and destroy callbacks run inside the
 operation's transaction; `afterCommit` and `afterRollback` run once it has
 ended. To stop a `before`
 callback from letting the operation continue, call `kernelThrow(":abort")`
-from [ruby-compat](/packages/ruby-compat), the port of Ruby's `throw :abort`.
+from [ruby-compat](/api/@blazetrails/ruby-compat/README), the port of Ruby's `throw :abort`.
 The tag keeps its colon because it stands for a Ruby Symbol, as
 [`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#ruby-idioms-that-do-not-translate-literally)
 rules.

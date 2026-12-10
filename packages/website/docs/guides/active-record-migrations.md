@@ -7,7 +7,7 @@ description: Evolving a database schema in Trails — writing migrations, the sc
 
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
-> [activerecord package](/packages/activerecord)
+> [activerecord package](/api/@blazetrails/activerecord/README)
 
 A migration is a small, versioned class that changes the database schema one
 step at a time. Each file records a single change, so the schema can be built
