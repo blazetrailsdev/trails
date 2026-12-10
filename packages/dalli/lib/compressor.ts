@@ -30,7 +30,12 @@ export class Compressor {
   }
 
   static feed(inflater: Inflater, data: Bytes): Bytes | null {
-    return inflater.inflate(data);
+    try {
+      return inflater.inflate(data);
+    } catch (error) {
+      if (error instanceof Zlib.BufError) return null;
+      throw error;
+    }
   }
 
   static finishStream(stream: Inflater, out: Bytes): Bytes {

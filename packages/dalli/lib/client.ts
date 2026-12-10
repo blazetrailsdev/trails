@@ -315,20 +315,28 @@ export class Client {
   ): Promise<Map<string, unknown>> {
     if (this.ring().servers.length === 1) return await this.singleServerGetMulti(keys, reqOptions);
 
-    const callerKeys = this._keyManager.callerKeysByWireKey(keys);
-    const hash = new Map<string, unknown>();
-    const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
-    for (const [server, wireKeys] of grouped) {
-      if (server === null) continue;
-      const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
-        string,
-        unknown
-      >;
-      for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
-        hash.set(key, value);
+    for (;;) {
+      try {
+        const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+        const hash = new Map<string, unknown>();
+        const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
+        for (const [server, wireKeys] of grouped) {
+          if (server === null) continue;
+          const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
+            string,
+            unknown
+          >;
+          for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
+            hash.set(key, value);
+          }
+        }
+        return hash;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying pipelined gets because of timeout");
       }
     }
-    return hash;
   }
 
   /** @internal */

@@ -1,3 +1,4 @@
+import { KeyRegularizer } from "./protocol/key-regularizer.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { rbModName } from "@blazetrails/ruby-compat/object";
@@ -157,7 +158,9 @@ export class KeyManager {
     );
   }
   wireLength(key: string): number {
-    return bytesize(key);
+    if (!KeyRegularizer.isRequired(key)) return bytesize(key);
+
+    return Math.floor((bytesize(key) + 2) / 3) * 4;
   }
 
   /** @missingRailsCall b — PERMANENT */

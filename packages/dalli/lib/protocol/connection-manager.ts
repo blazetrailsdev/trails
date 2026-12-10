@@ -1,4 +1,7 @@
+import type { Socket } from "node:net";
 import memjs from "memjs";
+import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { Dalli, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { SocketType } from "./server-config-parser.js";
@@ -17,7 +20,8 @@ export interface MemjsServer {
   errorCallbacks: Record<number, unknown>;
   onResponse(seq: number, func: ResponseHandler): void;
   onError(seq: number, func: (error: Error) => void): void;
-  sock(sasl: boolean, go: () => void): void;
+  sock(sasl: boolean, go: (socket: Socket) => void): void;
+  error(err: Error): void;
   write(request: Buffer): void;
   close(): void;
 }
@@ -85,6 +89,7 @@ export class ConnectionManager {
     try {
       this.sock = await this.memcachedSocket();
     } catch (e) {
+      if (e instanceof NotImplementedError) throw e;
       await this.errorOnRequestBang(e as Error);
     }
   }
@@ -211,11 +216,7 @@ export class ConnectionManager {
 
   memcachedSocket(): Promise<MemjsServer> {
     if (this.socketType === "unix") {
-      return Promise.reject(
-        new NetworkError(
-          `${this.name}: unix sockets need port-dalli-protocol-layer-and-drop-memjs`,
-        ),
-      );
+      return Promise.reject(new NotImplementedError(`${this.name}: memjs connects over TCP only`));
     }
 
     const server = new memjs.Server(this.hostname, this.port!, undefined, undefined, {
@@ -226,8 +227,9 @@ export class ConnectionManager {
     const opaque = nextOpaque();
     return new Promise((resolve, reject) => {
       server.onError(opaque, reject);
-      server.sock(false, () => {
+      server.sock(false, (socket: Socket) => {
         delete server.errorCallbacks[opaque];
+        socket.once("close", () => server.error(new EOFError("end of file reached")));
         resolve(server);
       });
     });

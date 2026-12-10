@@ -2,6 +2,8 @@ import { Digest } from "@blazetrails/ruby-compat/digest";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Dalli, RingError } from "./dalli.js";
 import { Base } from "./protocol/base.js";
+import { extend } from "@blazetrails/ruby-compat/include";
+import { Threadsafe } from "./options.js";
 
 class Entry {
   readonly value: number;
@@ -30,10 +32,11 @@ export class Ring {
   /** @internal */
   private _failover: boolean;
 
-  /** @missingRailsCall threadsafe! — PERMANENT */
   constructor(serversArg: string[], options: { [key: string]: unknown }) {
     this.servers = serversArg.map((s) => new Base(s, options));
     this.continuum = this.servers.length > 1 ? this.buildContinuum(this.servers) : null;
+
+    if (options.threadsafe !== false) this.threadsafeBang();
 
     this._failover = options.failover !== false;
   }
@@ -103,6 +106,11 @@ export class Ring {
 
   close(): void {
     for (const s of this.servers) s.close();
+  }
+
+  /** @internal */
+  private threadsafeBang(): void {
+    for (const s of this.servers) extend(s, Threadsafe);
   }
 
   /** @internal */

@@ -21,6 +21,7 @@ export { Compressor } from "./compressor.js";
 export { Flags } from "./flags.js";
 export { KeyManager } from "./key-manager.js";
 export { Ring } from "./ring.js";
+export { Threadsafe } from "./options.js";
 export { ServersArgNormalizer } from "./servers-arg-normalizer.js";
 export { Base } from "./protocol/base.js";
 export { ConnectionManager, type MemjsServer } from "./protocol/connection-manager.js";
