@@ -47,11 +47,13 @@ const start = [
 <div v-for="f in data" :key="f.text" class="bt-group">
   <h3 class="bt-h3">{{ f.text }}</h3>
   <div class="bt-grid">
-    <a v-for="p in f.packages" :key="p.dir" class="bt-card" :href="api(p.dir)">
-      <span class="bt-name"><code>{{ p.dir }}</code><small v-if="p.api && p.railsCounterpart">{{ p.api }} of {{ p.railsCounterpart }}</small></span>
-      <span v-if="p.description" class="bt-desc">{{ p.description }}</span>
-      <span v-if="p.includes.length" class="bt-inc">with {{ p.includes.join(", ") }}</span>
-    </a>
+    <div v-for="p in f.packages" :key="p.dir" class="bt-item">
+      <a class="bt-card" :href="api(p.dir)" target="_self">
+        <span class="bt-name"><code>{{ p.dir }}</code><small v-if="p.api && p.railsCounterpart">{{ p.api }} of {{ p.railsCounterpart }}</small></span>
+        <span v-if="p.description" class="bt-desc">{{ p.description }}</span>
+      </a>
+      <span v-if="p.includes.length" class="bt-inc">with <template v-for="(dir, i) in p.includes" :key="dir"><a :href="api(dir)" target="_self">{{ dir }}</a><template v-if="i < p.includes.length - 1">, </template></template></span>
+    </div>
   </div>
 </div>
 </section>
@@ -72,5 +74,7 @@ const start = [
 .bt-name code { color: var(--vp-c-brand-1); font-weight: 600; background: none; padding: 0; }
 .bt-name small { color: var(--vp-c-text-3); font-size: 12px; white-space: nowrap; }
 .bt-desc { color: var(--vp-c-text-2); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bt-inc { color: var(--vp-c-text-3); font-size: 12px; margin-top: auto; }
+.bt-item { display: flex; flex-direction: column; gap: 6px; }
+.bt-item .bt-card { flex: 1; }
+.bt-inc { color: var(--vp-c-text-3); font-size: 12px; padding: 0 4px; }
 </style>
