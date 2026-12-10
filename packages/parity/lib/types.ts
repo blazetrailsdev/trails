@@ -702,4 +702,9 @@ export interface ApiManifest {
    */
   extractorHash?: string;
   packages: Record<string, PackageInfo>;
+  /**
+   * A scoped extraction's `@blazetrails/*` dependencies, read only for the
+   * callee signatures their methods supply (compare.ts's dep pool).
+   */
+  depPackages?: Record<string, PackageInfo>;
 }

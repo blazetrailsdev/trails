@@ -10291,7 +10291,18 @@ if (
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const scope = scopeOf(process.argv.slice(2));
-  void main(scope === null ? TS_EXTRACT_PACKAGES : [scope]);
+  if (scope === null) {
+    await main(TS_EXTRACT_PACKAGES);
+  } else {
+    const { blazetrailsDepKeys } = await import("./compare.js");
+    await main([scope, ...blazetrailsDepKeys(scope)]);
+    const outPath = path.join(OUTPUT_DIR, "ts-api.json");
+    const written = JSON.parse(await fsp.readFile(outPath, "utf-8")) as ApiManifest;
+    const { [scope]: own, ...depPackages } = written.packages;
+    written.packages = { [scope]: own };
+    written.depPackages = depPackages;
+    await fsp.writeFile(outPath, JSON.stringify(written, null, 2));
+  }
 }
 
 /** The dotted paths (`Conversions.Document`) a file passes as the module

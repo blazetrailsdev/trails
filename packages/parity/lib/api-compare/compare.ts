@@ -5219,7 +5219,7 @@ function compareUnder(
     // match an inherited dep method), and without the signature here its arity
     // would be silently skipped. Matching is unchanged; only the pool grows.
     for (const depKey of depKeysOf(pkg)) {
-      const depPkg = ts.packages[depKey];
+      const depPkg = ts.packages[depKey] ?? ts.depPackages?.[depKey];
       if (!depPkg) continue;
       for (const ent of [...Object.values(depPkg.classes), ...Object.values(depPkg.modules)]) {
         for (const m of [...ent.instanceMethods, ...ent.classMethods]) {
