@@ -2,11 +2,7 @@ import { GlobalID } from "../lib/global-id.js";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
-import {
-  SignedGlobalID,
-  ExpiredMessage,
-  _resetSignedGlobalIDClassConfig,
-} from "../lib/signed-global-id.js";
+import { SignedGlobalID, ExpiredMessage } from "../lib/signed-global-id.js";
 
 function makeVerifier(secret = "test-secret"): MessageVerifier {
   return new MessageVerifier(secret, { digest: "sha256", url_safe: true });
@@ -139,7 +135,10 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
   });
 
   describe("class-level verifier config (Rails: SignedGlobalID.verifier=)", () => {
-    afterEach(() => _resetSignedGlobalIDClassConfig());
+    afterEach(() => {
+      SignedGlobalID.verifier = undefined;
+      SignedGlobalID.expiresIn = undefined;
+    });
 
     it("create uses class-level verifier when none in options", () => {
       const v = makeVerifier();

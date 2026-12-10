@@ -372,7 +372,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     );
   }
 
-  if (pkg === "chronic" || pkg === "builder" || pkg === "zeitwerk") {
+  if (pkg === "chronic" || pkg === "builder" || pkg === "zeitwerk" || pkg === "connection-pool") {
     const base = path.basename(rubyFile, ".rb").replace(/^test_/, "");
     return base.replace(/_/g, "-") + ".test.ts";
   }

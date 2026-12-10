@@ -5,7 +5,7 @@ description: Translation patterns from Rails to Trails — the naming, async, an
 
 # Trails Idioms
 
-> **See also:** [Guides index](./index.md) · [Packages and their ratified deviations](/packages/)
+> **See also:** [Guides index](./index.md) · [Packages and their ratified deviations](/api/README)
 
 A Rails developer opening any Trails guide should recognize the shape
 of the code immediately. This page is the translation reference.

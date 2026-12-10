@@ -6,9 +6,9 @@ description: Creating an application with trails new, and the everyday commands 
 # The Trails Command Line
 
 > **See also:** [Guides index](./index.md) ·
-> [trailties package](/packages/trailties) ·
-> [thor package](/packages/thor) ·
-> [rake package](/packages/rake)
+> [trailties package](/api/@blazetrails/trailties/README) ·
+> [thor package](/api/@blazetrails/thor/README) ·
+> [rake package](/api/@blazetrails/rake/README)
 
 Most of the time spent building a Trails application outside the editor is
 spent at the `trails` command. This guide covers:
@@ -20,8 +20,8 @@ spent at the `trails` command. This guide covers:
 - Writing your own tasks.
 
 The command is shipped by `@blazetrails/trailties`. Commands and generators are
-built on the [thor](/packages/thor) port and tasks on the
-[rake](/packages/rake) port, so both behave as they do in Rails. Option names
+built on the [thor](/api/@blazetrails/thor/README) port and tasks on the
+[rake](/api/@blazetrails/rake/README) port, so both behave as they do in Rails. Option names
 are kebab-case on the command line (`--skip-git`) and camelCase in code
 (`skipGit`); see
 [CLAUDE.md, "Casing is translated, never mirrored"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#fidelity-is-the-job).

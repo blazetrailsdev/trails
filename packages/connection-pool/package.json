@@ -1,0 +1,47 @@
+{
+  "name": "@blazetrails/connection-pool",
+  "version": "0.1.0-alpha0.10",
+  "description": "A generic connection pool for Trails, mirroring the connection_pool gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/connection-pool"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/connection-pool#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "connection_pool",
+      "ref": "v3.0.3",
+      "sha": "fef7eab683a861f4d3d2a09644e6c6af1344f86f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

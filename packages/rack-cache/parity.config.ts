@@ -3,6 +3,8 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const ALIAS_REASON = "RFC 0168-rack-cache-gem-port Non-goals: a deprecated alias file that only " + "warns and requires its renamed sibling; the sibling is the port.";
 
 export default {
+  sources: [{ name: "rack-cache", version: "v1.17.0" }],
+  marks: ["extra-surface-internal"],
   units: [{ name: "rack-cache", tsRoot: "packages/rack-cache/lib", testRoot: "packages/rack-cache/test/", privates: true }],
   unportedFiles: [
     {

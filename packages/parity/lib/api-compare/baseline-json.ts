@@ -82,11 +82,15 @@ export function packageRegisterDirs(
 }
 
 /**
- * The `<gate>-mark.json` in each package's register directory, one per distinct
- * directory, plus the root `parity/` one for a bucket no package ports.
+ * The `<gate>-mark.json` of each register directory whose package config
+ * declares `gate` in its `marks`, plus the root `parity/` one for a bucket no
+ * package ports.
  */
 function packageMarkFiles(gate: string, config: ParityConfig, root: string): string[] {
-  return [...packageRegisterDirs("", config, root), path.join(root, "parity")].map((dir) =>
+  const dirs = Object.keys(config.marks)
+    .filter((dir) => config.marks[dir]!.includes(gate))
+    .sort();
+  return [...dirs.map((dir) => path.join(root, dir)), path.join(root, "parity")].map((dir) =>
     path.join(dir, `${gate}-mark.json`),
   );
 }
@@ -161,7 +165,10 @@ export async function writePackageMarks<V>(
     if (Object.hasOwn(marks, key)) rows[key] = marks[key];
     byFile.set(file, rows);
   }
+  const declared = new Set(packageMarkFiles(gate, config, root));
   for (const [file, rows] of byFile) {
+    if (!declared.has(file))
+      throw new Error(`${file}: declare "${gate}" in its package's parity.config.ts \`marks\``);
     const next: Record<string, V> = { ...(await readMarkFile<V>(file)), ...rows };
     for (const key of governed) if (!Object.hasOwn(marks, key)) delete next[key];
     if (Object.keys(next).length === 0) {

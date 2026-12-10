@@ -2,7 +2,7 @@ import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadParity, packagePage, percent } from "./parity.js";
+import { loadParity, packagePage, percent, portStatusTable } from "./parity.js";
 
 let root: string;
 
@@ -13,7 +13,10 @@ async function write(rel: string, text: string): Promise<void> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "website-parity-"));
-  await write("packages/arel/package.json", JSON.stringify({ description: "SQL AST" }));
+  await write(
+    "packages/arel/package.json",
+    JSON.stringify({ description: "SQL AST", dependencies: { "left-pad": "^1.3.0" } }),
+  );
   await write("packages/website/package.json", JSON.stringify({ private: true }));
   await write(
     "vendor/sources.lock.json",
@@ -34,10 +37,55 @@ describe("loadParity", () => {
     const page = packagePage(data, "arel");
     expect(page).toContain("| Measured at | — |");
     expect(page).toContain("| Ruby files ported | — |");
-    expect(page).toContain("## Gaps by file\n\n—");
-    expect(page).toContain("## Missing methods\n\n—");
-    expect(page).toContain("## Deviation receipts\n\n—");
+    expect(page).toContain("### Gaps by file\n\n—");
+    expect(page).toContain("### Missing methods\n\n—");
+    expect(page).toContain("### Deviation receipts\n\n—");
     expect(page).toContain("tree/main/packages/arel");
+    expect(page).toContain(
+      "## npm dependencies\n\n| Package | Version | Kind |\n| --- | --- | --- |\n| [`left-pad`](https://www.npmjs.com/package/left-pad) | `^1.3.0` | dependency |",
+    );
+  });
+
+  it("puts the package's facts after TypeDoc's title and its port status at the end", async () => {
+    const data = await loadParity(root);
+    const typedoc =
+      "[Documentation](../../README.md) / @blazetrails/arel\n\n# @blazetrails/arel\n\nREADME prose.\n\n## Classes\n";
+    const page = packagePage(data, "arel", typedoc);
+    expect(
+      page.startsWith(
+        "[Documentation](../../README.md) / @blazetrails/arel\n\n# @blazetrails/arel\n\n| Measure | Value |",
+      ),
+    ).toBe(true);
+    const order = [
+      "## npm dependencies",
+      "packages/arel on GitHub",
+      "README prose.",
+      "## Classes",
+      "## Port status",
+      "### Ratified deviations",
+    ].map((t) => page.indexOf(t));
+    expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+    expect(page).not.toContain("SQL AST");
+  });
+
+  it("titles a TypeDoc page that has no title after its breadcrumb", async () => {
+    const data = await loadParity(root);
+    const typedoc = "[Documentation](../../README.md) / @blazetrails/arel\n\n## Classes\n";
+    const page = packagePage(data, "arel", typedoc);
+    expect(
+      page.startsWith(
+        "[Documentation](../../README.md) / @blazetrails/arel\n\n# @blazetrails/arel\n\n| Measure | Value |",
+      ),
+    ).toBe(true);
+    const order = ["## npm dependencies", "SQL AST", "## Classes", "## Port status"].map((t) =>
+      page.indexOf(t),
+    );
+    expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+  });
+
+  it("lists every package's figures in the index's port status table", async () => {
+    const table = portStatusTable(await loadParity(root));
+    expect(table).toContain("| [arel](@blazetrails/arel/README.md) | — | — | — |");
   });
 
   it("renders a dash when the summary is unreadable", async () => {
@@ -137,8 +185,8 @@ describe("loadParity", () => {
     expect(arel.railsVersion).toBe("v8.0.2");
     const page = packagePage(data, "arel");
     expect(page).toContain("| Measured at | abcdef0123 |");
-    expect(page).toContain("### Cited `rule`");
-    expect(page).toContain("### Own rule");
+    expect(page).toContain("#### Cited `rule`");
+    expect(page).toContain("#### Own rule");
     expect(page).not.toContain("Uncited rule");
     expect(page).not.toContain("Moved to");
     expect(page).toContain("blob/fedcba/packages/activerecord/CLAUDE.md#moved");

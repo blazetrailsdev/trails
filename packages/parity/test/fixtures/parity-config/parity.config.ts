@@ -23,6 +23,7 @@ export default defineParityConfig({
     callArgsNaming: [],
   },
   eslintManifestDir: "eslint",
+  marks: {},
   packages: [
     {
       name: "fixture-gem",

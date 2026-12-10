@@ -30,8 +30,8 @@ describe("Listener", () => {
           dir,
           block((...args: string[][]) => myblock(...args)),
         );
-        expect(listener._block).toBeTruthy();
-        await listener._block!([], [], []);
+        expect(listener["_block"]).toBeTruthy();
+        await listener["_block"]!([], [], []);
         expect(myblock).toHaveBeenCalled();
       });
     });
@@ -64,7 +64,10 @@ describe("Listener", () => {
     });
 
     it("starts adapter", async () => {
-      const startBackend = vi.spyOn(subject(), "_startBackend");
+      const startBackend = vi.spyOn(
+        subject() as unknown as { _startBackend(): Promise<void> },
+        "_startBackend",
+      );
       await subject().start();
       expect(startBackend).toHaveBeenCalled();
     });
@@ -116,7 +119,11 @@ describe("Listener", () => {
     });
   });
 
-  const spyConfigure = () => vi.spyOn(Listener.prototype, "_reconfigureSilencer");
+  const spyConfigure = () =>
+    vi.spyOn(
+      Listener.prototype as unknown as { _reconfigureSilencer(o: object): void },
+      "_reconfigureSilencer",
+    );
 
   describe("#ignore", () => {
     describe("with existing ignore options", () => {

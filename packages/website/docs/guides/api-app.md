@@ -7,7 +7,7 @@ description: Building a JSON API with Trails — generating an API-only app, wha
 
 > **See also:** [Guides index](./index.md) ·
 > [Action Controller Overview](./action-controller-overview.md) ·
-> [actionpack package](/packages/actionpack) · [trailties package](/packages/trailties)
+> [actionpack package](/api/@blazetrails/actionpack/README) · [trailties package](/api/@blazetrails/trailties/README)
 
 Many apps never render an HTML page. They answer a single-page front end, a
 mobile client or other services, and speak JSON. Trails can build such an app
@@ -124,7 +124,7 @@ the one your app runs.
 
 A full Rails app inserts `Rack::Cache` when `config.action_dispatch.rack_cache`
 is set. trails does not insert it yet; see the
-[trailties package page](/packages/trailties). Conditional `GET` with ETags,
+[trailties package page](/api/@blazetrails/trailties/README). Conditional `GET` with ETags,
 `isStale` and `freshWhen` works without it.
 
 ### Using Rack::Sendfile

@@ -1,10 +1,17 @@
 import { SQLite3 } from "@blazetrails/sqlite3";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getEnv } from "@blazetrails/activesupport";
 import { assertNotEmpty } from "@blazetrails/activesupport/testing/assertions";
 import { SQLite3Adapter } from "../../../../lib/connection-adapters/sqlite3-adapter.js";
 import { Rollback, TransactionIsolationError } from "../../../../lib/errors.js";
 import { inMemoryDb } from "../../../support/adapter-helper.js";
-import { ambientPoolConfiguration } from "../../../support/test-adapter.js";
+import {
+  RUN_TOKEN_ENV,
+  TEMPLATE_PATH_ENV,
+  unlinkDbFiles,
+} from "../../../support/sqlite-template.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
 
 function sharedCacheFlags(): number {
@@ -15,11 +22,13 @@ function sharedCacheFlags(): number {
   );
 }
 
+let databasePath: string;
+
 async function withConnection(
   options: { flags?: number },
   block: (conn: SQLite3Adapter) => Promise<void>,
 ): Promise<void> {
-  const database = inMemoryDb() ? ":memory:" : (ambientPoolConfiguration().database as string);
+  const database = inMemoryDb() ? ":memory:" : databasePath;
   const conn = new SQLite3Adapter({ adapter: "node-sqlite", ...options, database });
   try {
     await conn.connectBang();
@@ -34,6 +43,15 @@ async function readUncommitted(conn: SQLite3Adapter): Promise<boolean> {
 }
 
 describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3TransactionTest", () => {
+  beforeAll(async () => {
+    databasePath = `${(await getOsAsync()).tmpdir()}/ar-test-sqlite3-transaction-${getEnv(
+      RUN_TOKEN_ENV,
+    )}-${Math.random().toString(36).slice(2)}.sqlite`;
+    if (!inMemoryDb()) FileUtils.cp(getEnv(TEMPLATE_PATH_ENV)!, databasePath);
+  });
+
+  afterAll(() => unlinkDbFiles(databasePath));
+
   it("shared_cached? is true when cache-mode is enabled", async () => {
     await withConnection({ flags: sharedCacheFlags() }, async (conn) => {
       expect(conn.isSharedCache()).toBeTruthy();

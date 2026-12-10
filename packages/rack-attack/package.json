@@ -64,6 +64,7 @@
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

@@ -6,8 +6,8 @@ description: How a Trails application finds its classes by file path, reloads th
 # Autoloading and Reloading
 
 > **See also:** [Guides index](./index.md) ·
-> [zeitwerk package](/packages/zeitwerk) ·
-> [trailties package](/packages/trailties)
+> [zeitwerk package](/api/@blazetrails/zeitwerk/README) ·
+> [trailties package](/api/@blazetrails/trailties/README)
 
 A Trails application does not list its models, controllers and jobs anywhere.
 The loader works them out from where the files sit: `app/models/admin/user.ts`

@@ -189,6 +189,7 @@ export const ROWLESS_PACKAGES = [
   "rails-dom-testing",
   "thor",
   "useragent",
+  "connection-pool",
   "warden",
   "responders",
   "devise",

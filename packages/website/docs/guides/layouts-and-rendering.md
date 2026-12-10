@@ -8,7 +8,7 @@ description: How a controller action produces its response — implicit renderin
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
 > [Action View Overview](./action-view-overview.md) ·
 > [Action Controller Overview](./action-controller-overview.md) ·
-> [actionview package](/packages/actionview) · [actionpack package](/packages/actionpack)
+> [actionview package](/api/@blazetrails/actionview/README) · [actionpack package](/api/@blazetrails/actionpack/README)
 
 This guide follows a request from the end of a controller action to the HTML
 the browser receives. After reading it you will know:

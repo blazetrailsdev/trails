@@ -3,6 +3,8 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const NOT_CALLED = "not called by activesupport";
 
 export default {
+  sources: [{ name: "libxml-ruby", version: "5.0.5" }],
+  marks: ["unexported"],
   units: [{ name: "libxml-ruby", tsRoot: "packages/libxml-ruby/lib", testRoot: "packages/libxml-ruby/test/", privates: true }],
   unportedFiles: [
     { pattern: "/attr_decl.rb", package: "libxml-ruby", reason: NOT_CALLED },

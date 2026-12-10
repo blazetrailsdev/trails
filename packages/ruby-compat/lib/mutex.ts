@@ -4,6 +4,7 @@ import {
   type AsyncContextAdapter,
 } from "./async-context-adapter.js";
 import { Fiber } from "./fiber.js";
+import { Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
 
 interface MutexData {
@@ -169,6 +170,7 @@ export class Mutex {
       });
       const ensure = (): void => {
         if (data.release === release) release();
+        else if (data.fiber === fiber) data.release!();
       };
 
       let thenable = false;
@@ -187,5 +189,80 @@ export class Mutex {
     return Promise.resolve(adapter.blocking ? adapter.blocking(predecessor) : predecessor).then(
       locked,
     );
+  }
+}
+
+/**
+ * `vendor/ruby/v3.3.11/thread_sync.c:1466` `struct rb_condvar`, Ruby's
+ * `Thread::ConditionVariable`.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `Thread::ConditionVariable`
+ * (`vendor/ruby/v3.3.11/thread_sync.c:1466`).
+ */
+export class ConditionVariable {
+  #waitq: Array<() => void> = [];
+
+  /**
+   * `vendor/ruby/v3.3.11/thread_sync.c:1581` `rb_condvar_wait`: releases
+   * `mutex`, sleeps until signalled or `timeout` seconds pass, and takes
+   * `mutex` back before it answers. A wait inside `mutex.synchronize` keeps
+   * that block's hold, so the block's own release still frees it. Answers
+   * `rb_mutex_sleep`'s result (`thread_sync.c:634-646`): the whole seconds
+   * slept, or `nil` when the timeout passed unsignalled.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Thread::ConditionVariable#wait`
+   * (`vendor/ruby/v3.3.11/thread_sync.c:1581`).
+   */
+  async wait(mutex: Mutex, timeout: number | null = null): Promise<number | null> {
+    const data = mutexData(mutex);
+    const fiber = data.fiber;
+    let waiter: (() => void) | null = null;
+    const beg = Math.floor(Date.now() / 1000);
+    mutex.unlock();
+    let woken: boolean;
+    try {
+      woken = await Thread.blockingRegion<boolean>((wake) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        waiter = () => {
+          clearTimeout(timer);
+          wake(true);
+        };
+        this.#waitq.push(waiter);
+        if (timeout != null) timer = setTimeout(() => wake(false), timeout * 1000);
+        return () => clearTimeout(timer);
+      });
+    } finally {
+      const index = waiter ? this.#waitq.indexOf(waiter) : -1;
+      if (index >= 0) this.#waitq.splice(index, 1);
+      await mutex.lock();
+      data.fiber = fiber;
+    }
+    if (!woken) return null;
+    const end = Math.floor(Date.now() / 1000) - beg;
+    return end;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/thread_sync.c:1607` `rb_condvar_signal`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Thread::ConditionVariable#signal`
+   * (`vendor/ruby/v3.3.11/thread_sync.c:1607`).
+   */
+  signal(): this {
+    this.#waitq.shift()?.();
+    return this;
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/thread_sync.c:1621` `rb_condvar_broadcast`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Thread::ConditionVariable#broadcast`
+   * (`vendor/ruby/v3.3.11/thread_sync.c:1621`).
+   */
+  broadcast(): this {
+    const waitq = this.#waitq;
+    this.#waitq = [];
+    for (const wake of waitq) wake();
+    return this;
   }
 }

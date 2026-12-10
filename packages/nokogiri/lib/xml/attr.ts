@@ -1,4 +1,4 @@
-import { parse5PointerId } from "../html5/node.js";
+import { parse5PointerId } from "./node/parse5.js";
 import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
 import { Node } from "./node.js";

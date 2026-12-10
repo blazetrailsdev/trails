@@ -8,7 +8,7 @@ description: Tables whose primary key spans several columns in Trails — creati
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Migrations](./active-record-migrations.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
-> [activerecord package](/packages/activerecord)
+> [activerecord package](/api/@blazetrails/activerecord/README)
 
 Most tables are identified by one surrogate `id` column. Some are better
 identified by a combination: an order line by its order and line number, a

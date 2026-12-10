@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
+  marks: ["arm-throw", "block-param", "extra-surface", "extra-surface-internal", "param-name", "predicate-kind", "unexported"],
   units: [
     { name: "actiondispatch", tsRoot: "packages/actionpack/lib/action-dispatch", testRoot: "packages/actionpack/test/action-dispatch/", testGlobs: ["packages/actionpack/test/action-dispatch/**/*.test.ts"], privates: true },
     { name: "actioncontroller", tsRoot: "packages/actionpack/lib/action-controller", testRoot: "packages/actionpack/test/action-controller/", testGlobs: ["packages/actionpack/test/action-controller/**/*.test.ts", "packages/actionpack/test/action-dispatch/**/*.test.ts"], privates: true },

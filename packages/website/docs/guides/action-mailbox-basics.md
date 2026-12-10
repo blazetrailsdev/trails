@@ -6,7 +6,7 @@ description: Receiving email in a Trails application — ingresses, routing inbo
 # Action Mailbox Basics
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [actionmailbox package](/packages/actionmailbox) ·
+> [actionmailbox package](/api/@blazetrails/actionmailbox/README) ·
 > [Action Mailer Basics](./action-mailer-basics.md)
 
 Action Mailbox lets a Trails application receive email the way it receives web

@@ -9,8 +9,8 @@ description: Declaring rules a record must satisfy before Trails saves it — th
 > [Active Record Basics](./active-record-basics.md) ·
 > [Active Record Callbacks](./active-record-callbacks.md) ·
 > [Active Model Basics](./active-model-basics.md) ·
-> [activerecord package](/packages/activerecord) ·
-> [activemodel package](/packages/activemodel)
+> [activerecord package](/api/@blazetrails/activerecord/README) ·
+> [activemodel package](/api/@blazetrails/activemodel/README)
 
 A validation is a rule a record has to pass before it reaches the database.
 This guide covers:
