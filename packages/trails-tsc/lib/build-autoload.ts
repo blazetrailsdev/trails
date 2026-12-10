@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { Registry, writeArtifacts } from "@blazetrails/zeitwerk";
 import { buildViews } from "./build-views.js";
 
@@ -118,6 +119,30 @@ export async function buildAutoload({
     }
   }
   return dirs;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export async function watchAutoload(
+  onError: (err: Error) => void = () => {},
+): Promise<{ close(): Promise<void> }> {
+  const loaders = [...Registry.loaders];
+  const dirs = loaders.flatMap((loader) => Object.keys(loader.roots));
+  if (dirs.length === 0) return { close: async () => {} };
+  const { Listen } = await import("@blazetrails/listen");
+  const listener = Listen.to(
+    ...dirs,
+    { ignoreBang: [] },
+    block(async (_modified: string[], added: string[], removed: string[]) => {
+      if (added.length === 0 && removed.length === 0) return;
+      try {
+        for (const loader of loaders) await writeArtifacts(loader);
+      } catch (err) {
+        onError(err instanceof Error ? err : new Error(String(err)));
+      }
+    }),
+  );
+  await listener.start();
+  return { close: () => listener.stop() };
 }
 
 const BOOT_PATHS = [

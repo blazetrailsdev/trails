@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/listen": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/tsc-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",

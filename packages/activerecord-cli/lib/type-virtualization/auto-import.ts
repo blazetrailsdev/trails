@@ -9,13 +9,14 @@ export function resolveAutoImports(
   modelRegistry: ReadonlyMap<string, string>,
   options: WalkOptions,
   defaultModels: ReadonlySet<string> = new Set(),
+  associationTargets?: ReadonlyMap<string, string>,
 ): string[] {
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
   const classes = walk(sf, options);
 
   const neededNames = new Set<string>();
-  for (const info of classes) collectTargetNames(info, neededNames);
+  for (const info of classes) collectTargetNames(info, neededNames, associationTargets);
 
   if (neededNames.size === 0) return [];
 
@@ -36,7 +37,11 @@ export function resolveAutoImports(
   return imports;
 }
 
-function collectTargetNames(info: ClassInfo, out: Set<string>): void {
+function collectTargetNames(
+  info: ClassInfo,
+  out: Set<string>,
+  associationTargets: ReadonlyMap<string, string> | undefined,
+): void {
   for (const call of info.calls) {
     if (
       call.kind === "hasMany" ||
@@ -45,6 +50,7 @@ function collectTargetNames(info: ClassInfo, out: Set<string>): void {
       call.kind === "hasOne"
     ) {
       const assocCall = call;
+      if (associationTargets?.has(`${info.name}#${call.name}`)) continue;
       if (call.kind !== "belongsTo" || assocCall.options["polymorphic"] !== "true")
         out.add(resolveAssociationTarget(assocCall));
     }
@@ -89,7 +95,7 @@ function collectNamesInScope(sf: ts.SourceFile): Set<string> {
   return names;
 }
 
-function computeRelativeImport(fromFile: string, toFile: string): string {
+export function computeRelativeImport(fromFile: string, toFile: string): string {
   const absolute = (file: string): string =>
     /^([A-Za-z]:)?[\\/]/.test(file) ? file : File.expandPath(file);
   const fromPath = absolute(fromFile);

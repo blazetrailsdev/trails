@@ -6,7 +6,10 @@ const watchViews = vi.hoisted(() => vi.fn(async (_opts: object) => ({ close() {}
 const typecheck = vi.hoisted(() =>
   vi.fn(async (_opts: object) => ({ diagnostics: [], exitStatus: 0, output: "" })),
 );
-vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchViews }));
+const watchAutoload = vi.hoisted(() =>
+  vi.fn(async (_onError?: unknown) => ({ close: async () => {} })),
+);
+vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchAutoload, watchViews }));
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
 const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
 const exit = vi.hoisted(() => vi.fn());
@@ -38,6 +41,7 @@ describe("BuildCommand", () => {
       typecheck.mock.invocationCallOrder[0],
     );
     expect(watchViews).not.toHaveBeenCalled();
+    expect(watchAutoload).not.toHaveBeenCalled();
   });
 
   it("skips the type check under --no-check", async () => {
@@ -90,6 +94,10 @@ describe("BuildCommand", () => {
     await perform({ check: true, watch: true });
     expect(watchViews).toHaveBeenCalledOnce();
     expect(buildAutoload).toHaveBeenCalledOnce();
+    expect(watchAutoload).toHaveBeenCalledOnce();
+    expect(buildAutoload.mock.invocationCallOrder[0]).toBeLessThan(
+      watchAutoload.mock.invocationCallOrder[0],
+    );
     expect(typecheck).toHaveBeenCalledOnce();
     const { onRebuild } = watchViews.mock.calls[0][0] as {
       onRebuild(event: { kind: string }): void;

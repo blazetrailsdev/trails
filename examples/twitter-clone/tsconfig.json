@@ -31,6 +31,7 @@
     "Rakefile.ts",
     ".trails/template-registry-augmentation.d.ts",
     ".trails/routes-augmentation.d.ts",
-    ".trails/views"
+    ".trails/views",
+    ".trails/autoload/*/constants.generated.d.ts"
   ]
 }

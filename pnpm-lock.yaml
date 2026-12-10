@@ -2636,6 +2636,9 @@ importers:
       '@blazetrails/jbuilder':
         specifier: workspace:*
         version: link:../jbuilder
+      '@blazetrails/listen':
+        specifier: workspace:*
+        version: link:../listen
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack

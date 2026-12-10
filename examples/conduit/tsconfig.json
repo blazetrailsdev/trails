@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["app", "config", "lib", "config.ts"]
+  "include": ["app", "config", "lib", "config.ts", ".trails/autoload/*/constants.generated.d.ts"]
 }

@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node", "@blazetrails/activestorage", "@blazetrails/actiontext", "@blazetrails/turbo"]
   },
-  "include": ["app", "config"]
+  "include": ["app", "config", ".trails/autoload/*/constants.generated.d.ts"]
 }

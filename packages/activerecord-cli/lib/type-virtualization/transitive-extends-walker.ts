@@ -2,12 +2,14 @@ import * as ts from "typescript/ast";
 import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import { isActiveRecordBaseFile } from "./walker.js";
+import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
   modelRegistry: Map<string, string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
+  constantTable?: ConstantTableRows;
 }
 
 export function classKey(fileName: string, className: string): string {
@@ -41,9 +43,11 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
     const memo = new Map<Symbol, boolean>();
+    let constantTable: ConstantTableRows | undefined;
 
     for (const fileName of program.getSourceFileNames()) {
       const sf = program.getSourceFile(fileName);
+      if (sf && sf.isDeclarationFile) constantTable = readConstantTable(sf, constantTable);
       if (!sf || sf.isDeclarationFile) continue;
       const defaults = new Set<string>();
       sf.forEachChild((node) => {
@@ -89,7 +93,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    return { modelRegistry, defaultModels, modelFiles, superKeys };
+    return { modelRegistry, defaultModels, modelFiles, superKeys, constantTable };
   } finally {
     snapshot.dispose();
   }
