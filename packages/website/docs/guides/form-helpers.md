@@ -8,7 +8,7 @@ description: Building HTML forms in Trails views — formWith, field helpers, mo
 > **See also:** [Guides index](./index.md) ·
 > [Action View Overview](./action-view-overview.md) ·
 > [Action View Helpers](./action-view-helpers.md) ·
-> [actionview package](/packages/actionview)
+> [actionview package](/api/@blazetrails/actionview/README)
 
 Forms are how users send data to an application. Writing their HTML by hand
 means keeping field names, ids, CSRF tokens and HTTP methods in step with the

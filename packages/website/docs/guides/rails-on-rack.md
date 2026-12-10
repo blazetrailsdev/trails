@@ -7,8 +7,8 @@ description: How a trails application is a Rack app, how trails server runs it, 
 
 > **See also:** [Guides index](./index.md) ·
 > [Configuring Trails Applications](./configuring.md) ·
-> [rack package](/packages/rack) · [actionpack package](/packages/actionpack) ·
-> [trailties package](/packages/trailties)
+> [rack package](/api/@blazetrails/rack/README) · [actionpack package](/api/@blazetrails/actionpack/README) ·
+> [trailties package](/api/@blazetrails/trailties/README)
 
 Rack is the interface between a web server and an application: the server
 hands the application a request as an `env` object, and the application
@@ -22,7 +22,7 @@ Rack middleware before the router sees it. This guide covers:
 - What the default middleware do.
 
 It assumes you know what Rack and middleware are; the
-[rack package page](/packages/rack) introduces both.
+[rack package page](/api/@blazetrails/rack/README) introduces both.
 
 ## Introduction to Rack
 
@@ -264,7 +264,7 @@ when a setting turns them on.
 
 ### Learning Rack
 
-The [rack package page](/packages/rack) covers the trails port: the env
+The [rack package page](/api/@blazetrails/rack/README) covers the trails port: the env
 keys, `Rack::Request` and `Rack::Response`, and the middleware it ships.
 
 ### Understanding Middlewares

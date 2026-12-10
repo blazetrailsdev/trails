@@ -108,7 +108,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   },
 ];
 
-/** Every meta package, which the index and sidebar link to its `/packages/` page. */
+/** Every meta package, which has no TypeDoc output and gets a page of its own under `/api/`. */
 export function apiMetaDirs(frameworks: readonly ApiFramework[] = API_FRAMEWORKS): string[] {
   return frameworks.flatMap((f) => (f.meta === undefined ? [] : [f.meta]));
 }
@@ -126,7 +126,7 @@ export function apiSidebar(frameworks: readonly ApiFramework[] = API_FRAMEWORKS)
     text: f.text,
     collapsed: i > 0,
     items: [
-      ...(f.meta === undefined ? [] : [{ text: f.meta, link: `/packages/${f.meta}` }]),
+      ...(f.meta === undefined ? [] : [{ text: f.meta, link: apiLink(f.meta) }]),
       ...f.packages.map((p) => ({
         text: p.dir,
         link: apiLink(p.dir),
@@ -153,7 +153,7 @@ export function apiIndexMarkdown(
     if (f.meta !== undefined) {
       const description = descriptions.get(f.meta);
       out.push(
-        `- [@blazetrails/${f.meta}](../packages/${f.meta}.md)${description ? `: ${description}` : ""}`,
+        `- [@blazetrails/${f.meta}](@blazetrails/${f.meta}/README.md)${description ? `: ${description}` : ""}`,
       );
     }
     for (const p of f.packages) {

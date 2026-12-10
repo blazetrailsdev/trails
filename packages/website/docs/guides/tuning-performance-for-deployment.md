@@ -6,9 +6,9 @@ description: Choosing how a Trails application is served, what to optimize a dep
 # Tuning Performance for Deployment
 
 > **See also:** [Guides index](./index.md) ·
-> [trailties package](/packages/trailties) ·
-> [activerecord package](/packages/activerecord) ·
-> [rackup package](/packages/rackup)
+> [trailties package](/api/@blazetrails/trailties/README) ·
+> [activerecord package](/api/@blazetrails/activerecord/README) ·
+> [rackup package](/api/@blazetrails/rackup/README)
 
 The generated production configuration is a reasonable starting point, but the
 right settings depend on your traffic, your hardware and what your requests

@@ -6,8 +6,8 @@ description: Real-time features over WebSockets in Trails — connections, chann
 # Action Cable Overview
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [actioncable package](/packages/actioncable) ·
-> [solid-cable package](/packages/solid-cable)
+> [actioncable package](/api/@blazetrails/actioncable/README) ·
+> [solid-cable package](/api/@blazetrails/solid-cable/README)
 
 Action Cable adds WebSockets to a Trails application, so the server can push
 data to the browser the moment something changes. After reading this guide you
@@ -126,7 +126,7 @@ timer for as long as the subscription lives.
 
 The browser client is Rails' own JavaScript package, used unchanged; Trails
 does not port it because it is already JavaScript (see the
-[actioncable package](/packages/actioncable) notes for the pinned version).
+[actioncable package](/api/@blazetrails/actioncable/README) notes for the pinned version).
 
 ```sh
 pnpm add @rails/actioncable
@@ -218,7 +218,7 @@ development; `test` records broadcasts for assertions; `postgresql` and
 `redis` fan out across processes, and the generated application uses `redis`
 in production. **Solid Cable** is a further adapter that stores messages in a
 database table and polls it, so no extra service is needed — see the
-[solid-cable package](/packages/solid-cable).
+[solid-cable package](/api/@blazetrails/solid-cable/README).
 
 ### Allowed Request Origins
 
@@ -277,7 +277,7 @@ The server half is `@blazetrails/actioncable`. The browser half is
 `@blazetrails/solid-cable` a database, the PostgreSQL adapter the `pg`
 driver, the Redis adapter a Redis client. Rails' nio4r selector has no port:
 Node's own event loop drives the sockets, as the
-[actioncable package notes](/packages/actioncable) explain.
+[actioncable package notes](/api/@blazetrails/actioncable/README) explain.
 
 ## Deployment
 

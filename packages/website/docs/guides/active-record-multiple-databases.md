@@ -8,7 +8,7 @@ description: Running a Trails application against more than one database — con
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
 > [Active Record Migrations](./active-record-migrations.md) ·
-> [activerecord package](/packages/activerecord)
+> [activerecord package](/api/@blazetrails/activerecord/README)
 
 An application can grow past one database: a second database for one part of
 the domain, read replicas to spread load, or shards that split one table's rows

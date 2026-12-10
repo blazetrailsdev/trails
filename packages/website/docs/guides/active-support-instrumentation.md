@@ -7,7 +7,7 @@ description: Measuring what a Trails app does with Active Support's notification
 
 > **See also:** [Guides index](./index.md) ·
 > [Active Support Core Extensions](./active-support-core-extensions.md) ·
-> [activesupport package](/packages/activesupport)
+> [activesupport package](/api/@blazetrails/activesupport/README)
 
 The framework announces the interesting moments of its work: a controller
 action starting and finishing, a SQL statement running, a mail being
@@ -139,7 +139,7 @@ first event it sees.
 
 The events below are the ones trails publishes today. Each section follows the
 Rails guide's grouping; a framework missing from the list does not publish its
-events yet, and its [package page](/packages/) records what is ported.
+events yet, and its [package page](/api/README) records what is ported.
 
 ### Action Controller
 

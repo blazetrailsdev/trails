@@ -6,7 +6,7 @@ description: Rich text content in Trails — installing Action Text, adding rich
 # Action Text Overview
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [actiontext package](/packages/actiontext)
+> [actiontext package](/api/@blazetrails/actiontext/README)
 
 Action Text stores and renders rich text: formatted paragraphs, links, lists,
 and embedded images or records. After reading this guide you will know:
@@ -44,7 +44,7 @@ propshaft are out of scope".
 
 `hasRichText` declares the attribute. It is installed on Active Record models
 when Action Text loads, so TypeScript sees it through a typed view of the
-class, as the [actiontext package page](/packages/actiontext) explains.
+class, as the [actiontext package page](/api/@blazetrails/actiontext/README) explains.
 
 ```ts
 import { Base } from "@blazetrails/activerecord";
@@ -85,7 +85,7 @@ For a plain-text version, such as a page title or an email preview,
 attachment as its caption or filename. Rendering an attachment can look a
 record up by GlobalID, so `toPlainText` is async; `isBlank()` and
 `isPresent()` read the result of the last one, as the
-[actiontext package notes](/packages/actiontext) describe.
+[actiontext package notes](/api/@blazetrails/actiontext/README) describe.
 
 ## Customizing the Rich Text Content Editor (Trix)
 
