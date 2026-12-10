@@ -1,4 +1,4 @@
-import { selectBang } from "@blazetrails/activesupport";
+import { rejectBang, selectBang } from "@blazetrails/ruby-compat/array";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 
@@ -6,6 +6,8 @@ export interface ReapablePool {
   reap(): Promise<void>;
   flush(): Promise<void>;
   isDiscarded(): boolean;
+  isMaintainable(): boolean | Promise<boolean>;
+  reaperLock<T>(block: () => T | Promise<T>): T | Promise<T>;
 }
 
 export class Reaper {
@@ -26,7 +28,7 @@ export class Reaper {
   }
 
   private static mutex = new Mutex();
-  private static pools = new Map<number, WeakRef<ReapablePool>[]>();
+  private static _pools = new Map<number, WeakRef<ReapablePool>[]>();
   private static threads = new Map<number, Thread>();
 
   static registerPool(
@@ -37,13 +39,53 @@ export class Reaper {
       if (!Reaper.threads.get(frequency)?.isAlive()) {
         Reaper.threads.set(frequency, Reaper.spawnThread(frequency));
       }
-      if (!Reaper.pools.has(frequency)) Reaper.pools.set(frequency, []);
-      const pools = Reaper.pools.get(frequency)!;
+      if (!Reaper._pools.has(frequency)) Reaper._pools.set(frequency, []);
+      const pools = Reaper._pools.get(frequency)!;
       pools.push(new WeakRef(pool));
       return pools;
     });
   }
 
+  static discardPool(pool: ReapablePool): void | Promise<void> {
+    return Reaper.mutex.synchronize(async () => {
+      for (const [frequency, refs] of Reaper._pools) {
+        rejectBang(refs, (ref) => {
+          const p = ref.deref();
+          return p === undefined || p === pool;
+        });
+
+        if (refs.length === 0) {
+          Reaper._pools.delete(frequency);
+          const t = Reaper.threads.get(frequency);
+          Reaper.threads.delete(frequency);
+          if (t) {
+            t.kill();
+            await t.join();
+          }
+        }
+      }
+    });
+  }
+
+  static async pools(refs: WeakRef<ReapablePool>[] | null = null): Promise<ReapablePool[]> {
+    refs ??= await Reaper.mutex.synchronize(() => [...Reaper._pools.values()].flat(1));
+
+    const pools: ReapablePool[] = [];
+    for (const ref of refs) {
+      const pool = ref.deref();
+      if (pool !== undefined) pools.push(pool);
+    }
+    const maintainable: ReapablePool[] = [];
+    for (const pool of pools) if (await pool.isMaintainable()) maintainable.push(pool);
+    return maintainable;
+  }
+
+  /**
+   * @missingRailsCall prepopulate — CONVERGEABLE reaper-pool-maintenance-calls
+   * @missingRailsCall retire_old_connections — CONVERGEABLE reaper-pool-maintenance-calls
+   * @missingRailsCall keep_alive — CONVERGEABLE reaper-pool-maintenance-calls
+   * @missingRailsCall preconnect — CONVERGEABLE reaper-pool-maintenance-calls
+   */
   private static spawnThread(frequency: number): Thread {
     return new Thread(frequency, async (t: number) => {
       Thread.current().threadVariableSet("fork_safe", true);
@@ -52,25 +94,31 @@ export class Reaper {
       let running = true;
       while (running) {
         await rbFSleep(t);
-        await Reaper.mutex.synchronize(async () => {
-          selectBang(Reaper.pools.get(frequency)!, (ref) => {
+        let refs: WeakRef<ReapablePool>[] = [];
+
+        await Reaper.mutex.synchronize(() => {
+          refs = Reaper._pools.get(frequency)!;
+
+          selectBang(refs, (ref) => {
             const pool = ref.deref();
             return pool !== undefined && !pool.isDiscarded();
           });
 
-          for (const p of Reaper.pools.get(frequency)!) {
-            const pool = p.deref();
-            if (pool === undefined) continue;
-            await pool.reap();
-            await pool.flush();
-          }
-
-          if (Reaper.pools.get(frequency)!.length === 0) {
-            Reaper.pools.delete(frequency);
+          if (refs.length === 0) {
+            Reaper._pools.delete(frequency);
             Reaper.threads.delete(frequency);
             running = false;
           }
         });
+
+        if (running) {
+          for (const pool of await Reaper.pools(refs)) {
+            await pool.reaperLock(async () => {
+              await pool.reap();
+              await pool.flush();
+            });
+          }
+        }
       }
     });
   }
