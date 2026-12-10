@@ -869,7 +869,10 @@ export class Node {
   protected coerce(data: unknown): Node | NodeSet {
     if (data instanceof NodeSet) {
       return data;
-    } else if (data instanceof XML.DocumentFragment) {
+    } else if (
+      data instanceof XML.DocumentFragment &&
+      isParse5Node(data._node) === isParse5Node(this._node)
+    ) {
       return data.children;
     } else if (typeof data === "string") {
       return this.fragment(data).children;
