@@ -68,6 +68,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "trailties",
   "warden",
   "rack-attack",
+  "redis",
   "responders",
   "devise",
   "useragent",

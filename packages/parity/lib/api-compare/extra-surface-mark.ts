@@ -183,6 +183,7 @@ export const ROWLESS_PACKAGES = [
   "rack",
   "rack-attack",
   "rack-cache",
+  "redis",
   "rack-session",
   "rack-test",
   "rackup",

@@ -81,6 +81,7 @@ export const GATED_PACKAGES = [
   "responders",
   "devise",
   "rack-attack",
+  "redis",
 ] as const;
 
 export interface PackageMark {
