@@ -8,6 +8,7 @@
   },
   "include": ["lib"],
   "references": [
+    { "path": "../dalli" },
     { "path": "../rack" },
     { "path": "../ruby-compat" },
     { "path": "../date" },

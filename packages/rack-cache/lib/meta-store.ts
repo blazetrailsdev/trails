@@ -20,7 +20,7 @@ import {
 import { ARGV } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generic } from "@blazetrails/ruby-compat/uri";
 import { Utils } from "@blazetrails/rack";
-import type { Client as DalliClient } from "memjs";
+import type { Client as DalliClient } from "@blazetrails/dalli";
 import { Noop } from "./entity-store.js";
 import { Key } from "./key.js";
 import type { Request } from "./request.js";
@@ -339,12 +339,6 @@ MetaStore.FILE = Disk;
 export class MemCacheBase extends MetaStore {
   cache!: DalliClient;
 
-  /** @noRailsEquivalent PERMANENT */
-  keyWithNamespace(key: string): string {
-    const namespace = this.cache.options.namespace;
-    return namespace == null ? key : `${String(namespace)}:${key}`;
-  }
-
   static async resolve(uri: unknown): Promise<MemCacheBase> {
     if (rbObjRespondTo(uri, "scheme")) {
       const { host, port, query, path } = uri as Generic;
@@ -371,7 +365,6 @@ export class MemCacheBase extends MetaStore {
 extend(MemCacheBase, Utils);
 
 export class Dalli extends MemCacheBase {
-  /** @missingRailsCall new — PERMANENT */
   protected constructor(
     _server: unknown = "localhost:11211",
     _options: Record<string, unknown> = {},
@@ -387,33 +380,22 @@ export class Dalli extends MemCacheBase {
     const store = rbClassNewInstance(this, server, options) as Dalli;
     store.cache = rbObjRespondTo(server, "stats")
       ? (server as DalliClient)
-      : (await import("memjs")).Client.create(server as string, options);
+      : new (await import("@blazetrails/dalli")).Client(server, options);
     return store;
   }
 
-  /**
-   * @missingRailsArgs get — PERMANENT
-   * @inventedArm load — PERMANENT
-   */
   override async read(key: string): Promise<Entry[]> {
     key = this.hexdigest(key);
-    const { value } = await this.cache.get(this.keyWithNamespace(key));
-    return value != null ? (Marshal.load(value) as Entry[]) : [];
+    return ((await this.cache.get(key)) as Entry[] | null) ?? [];
   }
 
-  /**
-   * @missingRailsArgs set — PERMANENT
-   * @inventedArm dump — PERMANENT
-   */
   override async write(key: string, entries: Entry[], ttl: number | null = 0): Promise<boolean> {
     key = this.hexdigest(key);
-    return this.cache.set(this.keyWithNamespace(key), Marshal.dump(entries, -1, true), {
-      expires: ttl,
-    });
+    return !!(await this.cache.set(key, entries, ttl));
   }
 
   override async purge(key: string): Promise<null> {
-    await this.cache.delete(this.keyWithNamespace(this.hexdigest(key)));
+    await this.cache.delete(this.hexdigest(key));
     return null;
   }
 }
