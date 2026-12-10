@@ -28,6 +28,12 @@ function makePool(): ReapablePool & {
     isDiscarded() {
       return this._discarded;
     },
+    isMaintainable() {
+      return !this.isDiscarded() && !this.flushed && !this.reaped;
+    },
+    reaperLock<T>(block: () => T | Promise<T>) {
+      return block();
+    },
   };
 }
 
