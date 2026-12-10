@@ -542,15 +542,10 @@ export class ConnectionPool implements ReapablePool {
     return this._connections === null;
   }
 
-  /**
-   * @internal
-   * @missingRailsCall activated? — CONVERGEABLE reaper-pool-maintenance-calls
-   */
   isMaintainable(): boolean | Promise<boolean> {
     return (synchronize<boolean>).call(this, () => (this._connections?.length ?? 0) > 0);
   }
 
-  /** @internal */
   reaperLock<T>(block: () => T | Promise<T>): T | Promise<T> {
     return this._reaperLock.synchronize(block);
   }
