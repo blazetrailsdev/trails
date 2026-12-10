@@ -1986,6 +1986,12 @@ export function rbObjRespondTo(obj: unknown, mid: string): boolean {
   const isRespondTo = _chainEntry(obj, "isRespondTo");
   if (typeof isRespondTo === "function") {
     const result = (isRespondTo as (mid: string) => unknown).call(obj, mid);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError(`respond_to? answered a promise for #${mid}: await isRespondTo`, {
+        cause: result,
+      });
+    }
     return result != null && result !== false;
   }
   return basicObjRespondTo(obj, mid);
