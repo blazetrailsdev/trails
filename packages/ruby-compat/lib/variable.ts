@@ -31,7 +31,7 @@ import { warn } from "./kernel-warn.js";
 import { verbose } from "./verbose.js";
 import { Kernel, rbModAncestors } from "./include.js";
 import { NameError } from "./name-error.js";
-import { TopLevel, classpaths, rbModName, rbModToS } from "./object.js";
+import { type ConstantTable, TopLevel, classpaths, rbModName, rbModToS } from "./object.js";
 import { rbConstTableGet } from "./classpath.js";
 import { TypeError } from "./type-error.js";
 
@@ -353,6 +353,18 @@ const _constPaths = new Map<string, readonly string[]>();
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
+export function constGet<K extends keyof ConstantTable & string>(
+  mod: typeof TopLevel,
+  name: K,
+): ConstantTable[K];
+/** @noRailsEquivalent PERMANENT */
+export function constGet<K extends keyof ConstantTable & string>(
+  mod: object,
+  name: `::${K}`,
+): ConstantTable[K];
+/** @noRailsEquivalent PERMANENT */
+export function constGet(mod: object, name: string): unknown;
+/** @noRailsEquivalent PERMANENT — `rb_mod_const_get` (`vendor/ruby/v3.3.11/object.c:2423`). */
 export function constGet(mod: object, name: string): unknown {
   const qualified = name.startsWith("::");
   const cpath = qualified ? name.slice(2) : name;
