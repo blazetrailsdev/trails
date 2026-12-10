@@ -295,7 +295,7 @@ export class Thread<R = unknown> {
     const value = this.#value as unknown;
     if (value && typeof (value as PromiseLike<unknown>).then === "function") {
       const adapter = getAsyncContext();
-      const raced = Promise.race([value as PromiseLike<unknown>, this.#killed]);
+      const raced = Promise.race([this.#killed, value as PromiseLike<unknown>]);
       const joined = Promise.resolve(adapter.blocking ? adapter.blocking(raced) : raced).then(
         () => this,
       );
@@ -377,7 +377,8 @@ export class Thread<R = unknown> {
    * (`vendor/ruby/v3.3.11/thread.c:195-210`) with `RUBY_VM_CHECK_INTS`: a pending
    * interrupt is raised before the current thread blocks, and `Thread#raise`
    * calls `ubf` to unblock it. `exec` starts the wait, may wake it at once, and
-   * returns its `ubf`.
+   * returns its `ubf`. The thread reports `"sleep"` while it is blocked, as
+   * MRI's `THREAD_STOPPED` does (`vendor/ruby/v3.3.11/thread.c:3480`).
    */
   static blockingRegion<T>(exec: (wake: (value: T) => void) => () => void): Promise<T> {
     const th = Thread.current();
@@ -389,15 +390,21 @@ export class Thread<R = unknown> {
     return new Promise<T>((resolve, reject) => {
       let settled = false;
       let ubf: (() => void) | null = null;
+      const resume = () => {
+        if (th.status === "sleep") th.status = "run";
+      };
       const unblock = (error: unknown) => {
         settled = true;
+        resume();
         ubf?.();
         reject(error);
       };
       _unblockingFunctions.set(th, unblock);
+      if (th.status === "run") th.status = "sleep";
       ubf = exec((value) => {
         if (settled) return;
         settled = true;
+        resume();
         if (_unblockingFunctions.get(th) === unblock) _unblockingFunctions.delete(th);
         resolve(value);
       });

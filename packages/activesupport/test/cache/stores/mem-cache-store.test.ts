@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Pool } from "generic-pool";
+import { ConnectionPool } from "@blazetrails/connection-pool";
 import { Time as RubyTime } from "@blazetrails/date";
 import { Client } from "memjs";
 import { rbModName } from "@blazetrails/ruby-compat/object";
@@ -30,9 +30,9 @@ import { failureSafetyBehavior } from "../behaviors/failure-safety-behavior.js";
 const MEMCACHE_SERVERS = getEnv("MEMCACHE_SERVERS") ?? "localhost:11211";
 const logger = { log() {} };
 
-type PoolPrivate = { max: number; _config: { acquireTimeoutMillis: number } };
+type PoolPrivate = { size: number; _timeout: unknown };
 type Private = {
-  _data: Client | Pool<Client>;
+  _data: Client | ConnectionPool<Client>;
   normalizeKey(key: unknown, options?: StoreOptions): Promise<string>;
   readMultiEntries(names: unknown[], options?: StoreOptions): Promise<Map<unknown, unknown>>;
 };
@@ -88,7 +88,7 @@ describe("MemCacheStoreTest", () => {
     for (const store of stores) {
       const data = (store as unknown as Private)._data;
       if (data instanceof Client) data.close();
-      else await data.drain().then(() => data.clear());
+      else await data.shutdown((c) => c.close());
     }
     stores = [];
   });
@@ -402,16 +402,13 @@ describe("MemCacheStoreTest", () => {
 
   it("falls back to default value when client raises connection pool timeout error", async () => {
     const cache = lookupStore();
-    const timeoutError = Object.assign(new Error("test error"), { name: "TimeoutError" });
-    vi.spyOn(client(cache), "get").mockRejectedValue(timeoutError);
+    vi.spyOn(client(cache), "get").mockRejectedValue(new ConnectionPool.TimeoutError("test error"));
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
   it("falls back to default value when client raises connection pool error", async () => {
     const cache = lookupStore();
-    vi.spyOn(client(cache), "get").mockRejectedValue(
-      new Error("pool is draining and cannot accept work"),
-    );
+    vi.spyOn(client(cache), "get").mockRejectedValue(new ConnectionPool.Error("test error"));
     expect(await cache.readMulti("key1", "key2")).toEqual(new Map());
   });
 
@@ -421,17 +418,17 @@ describe("MemCacheStoreTest", () => {
     }) as MemCacheStore;
     stores.push(cache);
     const pool = (cache as unknown as Private)._data as unknown as PoolPrivate;
-    expect(pool).toBeInstanceOf(Pool);
-    expect(pool.max).toEqual(2);
-    expect(pool._config.acquireTimeoutMillis / 1000).toEqual(1);
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toEqual(2);
+    expect(pool._timeout).toEqual(1);
   });
 
   it("connection pooling by default", () => {
     const cache = cacheLookupStore(":mem_cache_store") as MemCacheStore;
     stores.push(cache);
     const pool = (cache as unknown as Private)._data as unknown as PoolPrivate;
-    expect(pool).toBeInstanceOf(Pool);
-    expect(pool.max).toEqual(5);
-    expect(pool._config.acquireTimeoutMillis / 1000).toEqual(5);
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toEqual(5);
+    expect(pool._timeout).toEqual(5);
   });
 });

@@ -1202,6 +1202,7 @@ jobs:
           packages/net-smtp
           packages/nokogiri
           packages/raabro
+          packages/connection-pool
           packages/rake
           packages/ruby-compat
           packages/stimulus
@@ -1539,6 +1540,7 @@ jobs:
           packages/nokogiri
           packages/html-sanitizer
           packages/raabro
+          packages/connection-pool
           packages/rack
           packages/rack-attack
           packages/rack-cache

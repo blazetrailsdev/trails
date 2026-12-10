@@ -142,6 +142,8 @@
     { "path": "packages/addressable/tsconfig.test.json" },
     { "path": "packages/jbuilder" },
     { "path": "packages/jbuilder/tsconfig.test.json" },
+    { "path": "packages/connection-pool" },
+    { "path": "packages/connection-pool/tsconfig.test.json" },
     { "path": "packages/useragent" },
     { "path": "packages/useragent/tsconfig.test.json" },
     { "path": "packages/lexxy" },

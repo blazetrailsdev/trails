@@ -16,7 +16,7 @@ scoped_only thor_only "$THOR_ONLY_RE"
 scoped_only actioncable_only "$ACTIONCABLE_ONLY_RE"
 scoped_only website_only "$WEBSITE_ONLY_RE"
 infra="${2:-}"
-UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|addressable|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$'
+UNIT_RE='^packages/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|connection-pool|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|addressable|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$'
 lanes="activerecord_affected=true
 ar_scope=
 sqlite_only=false"
