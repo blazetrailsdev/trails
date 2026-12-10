@@ -109,8 +109,9 @@ export class Client {
     reqOptions: RequestOptions | CasBlock = null,
     block?: CasBlock,
   ): Promise<number | false | null> {
-    [ttl, reqOptions, block] = casArgs(ttl, reqOptions, block);
-    return await this.casCore(key, false, ttl, reqOptions, block);
+    if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
+    else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
+    return await this.casCore(key, false, ttl, reqOptions as RequestOptions, block!);
   }
 
   async casBang(
@@ -119,8 +120,9 @@ export class Client {
     reqOptions: RequestOptions | CasBlock = null,
     block?: CasBlock,
   ): Promise<number | false | null> {
-    [ttl, reqOptions, block] = casArgs(ttl, reqOptions, block);
-    return await this.casCore(key, true, ttl, reqOptions, block);
+    if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
+    else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
+    return await this.casCore(key, true, ttl, reqOptions as RequestOptions, block!);
   }
 
   async set(
@@ -492,7 +494,7 @@ export class Client {
       return parseInt(value.replace(/_/g, ""), 10);
     }
     const toI = (value as { toI?: () => number } | null)?.toI;
-    const n = typeof toI === "function" ? toI.call(value) : Number(value);
+    const n = typeof toI === "function" ? toI.call(value) : typeof value === "number" ? value : NaN;
     if (typeof n !== "number" || !Number.isFinite(n)) {
       throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);
     }
@@ -529,7 +531,28 @@ export class Client {
     delete opts.username;
     delete opts.password;
     if (opts.expiresIn) opts.expiresIn = this.ttlToI("expires_in", opts.expiresIn);
+    this.validateKeepaliveOptionsBang(opts);
     return opts;
+  }
+
+  /** @internal */
+  private static readonly KEEPALIVE_OPTION_MAXIMUMS = {
+    keepaliveIdle: 32_767,
+    keepaliveInterval: 32_767,
+    keepaliveCount: 127,
+  } as const;
+
+  /** @internal */
+  private validateKeepaliveOptionsBang(opts: ClientOptions): void {
+    for (const [name, max] of Object.entries(Client.KEEPALIVE_OPTION_MAXIMUMS)) {
+      const value = (opts as Record<string, unknown>)[name];
+      if (value == null || (value === false && name === "keepaliveIdle")) continue;
+      if (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max) continue;
+
+      throw new ArgumentError(
+        `${name} must be an Integer between 1 and ${max}, got ${rbInspect(value)}`,
+      );
+    }
   }
 
   /** @internal */
@@ -545,13 +568,3 @@ export class Client {
 Dalli.Client = Client;
 
 type CasBlock = (value: unknown) => unknown;
-
-function casArgs(
-  ttl: unknown,
-  reqOptions: RequestOptions | CasBlock,
-  block: CasBlock | undefined,
-): [unknown, RequestOptions, CasBlock] {
-  if (typeof ttl === "function") return [null, null, ttl as CasBlock];
-  if (typeof reqOptions === "function") return [ttl, null, reqOptions];
-  return [ttl, reqOptions, block!];
-}
