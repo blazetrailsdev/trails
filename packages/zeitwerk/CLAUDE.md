@@ -50,9 +50,10 @@ shortcoming, ratified repo-wide by RFC 0213.
 calls the original `Kernel#require`, as `core_ext/kernel.rb:26` does, and
 ruby-compat's `load_iseq_eval` asks zeitwerk for the import of a file a loader
 has an autoload for (`setFileEvaluation`): the thunk the path-keyed table
-`registerCompiledFiles` keeps when it holds the file, at any generation; else
-a build's `imports` thunk at generation 1; else `importer(url.href)`; else its
-own `import(url.href)`. A host whose application code runs in a module graph of
+`registerCompiledFiles` keeps when it holds the file, or a build's `imports`
+thunk, both at generation 1 only; else `importer(url.href)`; else ruby-compat's
+`loadImport`, which is `setLoadImporter`'s import when one is set and
+ruby-compat's own `import()` otherwise. A host whose application code runs in a module graph of
 its own needs the table or `importer`: under vitest a test imports
 `app/models/story.ts` through vite's graph, while `@blazetrails/zeitwerk` is an
 externalized dependency whose own `import()` is Node's, so the class the loader
@@ -61,8 +62,12 @@ seats would be a second module instance the test never touched.
 `vite.config.ts`, fills the table: its `virtual:trails/autoload` module
 registers an `import.meta.glob` of the application root, and its `transform`
 imports that module from `config/environment`, so no application file sets
-anything (RFC 0286). A file outside the application root (a package-shipped
-engine) is not in the table and is imported by zeitwerk's own `import()`.
+anything (RFC 0286). The virtual module also sets `setLoadImporter` to an
+`import()` in the application's graph, so a reload, a repeated `Kernel#load`,
+and a file the table does not hold (a package-shipped engine outside the
+application root) go through that graph too. Importing an out-of-root file
+with the host's own `import` instead is still open under
+`import-meta-glob-supplies-the-autoload-imports`.
 `Loader#importer` and `setLoadImporter` remain as seams for a host without the
 plugin until `importer-seams-are-deleted-once-trailmap-uses-the-plugin`. The
 URL carries the reload generation, so a reload through `importer` goes through
