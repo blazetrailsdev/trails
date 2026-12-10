@@ -842,6 +842,7 @@ export default defineConfig({
             "./packages/turbo/test/support/local-secret.ts",
             "./packages/activestorage/test/support/local-secret.ts",
             "./packages/actionmailbox/test/support/local-secret.ts",
+            "./packages/lexxy/test/support/local-secret.ts",
           ],
           setupFiles: [
             "./packages/activerecord/test/support/test-setup-worker-db.ts",
@@ -993,6 +994,7 @@ export default defineConfig({
             "./packages/turbo/test/support/local-secret.ts",
             "./packages/activestorage/test/support/local-secret.ts",
             "./packages/actionmailbox/test/support/local-secret.ts",
+            "./packages/lexxy/test/support/local-secret.ts",
           ],
           pool: "forks",
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
