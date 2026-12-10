@@ -33,6 +33,7 @@ export const Singleton = {
     throw new TypeError(`can't dup instance of singleton ${rbModName(this.constructor)}`);
   },
 
+  /** @noRailsEquivalent PERMANENT */
   _dump(_depth = -1): string {
     return "";
   },
