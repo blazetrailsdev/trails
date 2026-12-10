@@ -20,10 +20,15 @@ describe("npmDependencies", () => {
   it("lists an npm alias under its real name and range", () => {
     expect(
       npmDependencies({
-        dependencies: { "typescript-5": "npm:typescript@5.9.3", s3: "npm:@aws-sdk/client-s3@^3" },
+        dependencies: {
+          "typescript-5": "npm:typescript@5.9.3",
+          s3: "npm:@aws-sdk/client-s3@^3",
+          lp: "npm:left-pad",
+        },
       }),
     ).toEqual([
       { name: "@aws-sdk/client-s3", range: "^3", kind: "dependency" },
+      { name: "left-pad", range: "*", kind: "dependency" },
       { name: "typescript", range: "5.9.3", kind: "dependency" },
     ]);
   });

@@ -31,9 +31,9 @@ export function npmDependencies(pkg: PackageJsonDeps): NpmDependency[] {
   ) => {
     for (const [key, spec] of Object.entries(deps ?? {})) {
       if (isWorkspace(key, spec) || out.has(key)) continue;
-      const alias = /^npm:(.+)@([^@]*)$/.exec(spec);
+      const alias = /^npm:(@?[^@]+)(?:@(.*))?$/.exec(spec);
       const name = alias ? alias[1] : key;
-      const range = alias ? alias[2] : spec;
+      const range = alias ? (alias[2] ?? "*") : spec;
       if (isWorkspace(name, range)) continue;
       out.set(key, { name, range, kind: kind(key) });
     }
