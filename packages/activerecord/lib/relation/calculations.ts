@@ -19,7 +19,7 @@ import {
   many,
   pick as enumerablePick,
   pluck as enumerablePluck,
-  tryCall,
+  Tryable,
 } from "@blazetrails/activesupport";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import { toD } from "@blazetrails/ruby-compat/big-decimal";
@@ -1000,7 +1000,7 @@ export async function executeGroupedCalculation(
 function typeCasterFor(column: unknown): unknown {
   const relation = (column as { relation?: { isAbleToTypeCast?(): boolean } } | null)?.relation;
   if (relation?.isAbleToTypeCast?.() !== true) return null;
-  return tryCall(column as object, "typeCaster") ?? null;
+  return Tryable.try(column, "typeCaster") ?? null;
 }
 
 /** @internal */

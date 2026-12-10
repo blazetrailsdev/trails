@@ -418,3 +418,162 @@ export const Struct = {
 
 classpaths.set(Struct, { path: "Struct", permanent: true });
 TopLevel.Struct = Struct;
+
+/**
+ * Ruby's `Data` (`vendor/ruby/v3.3.11/struct.c:2215`): an immutable value
+ * object whose members are set once, by position or by keyword.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class Data {
+  [member: string]: unknown;
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  static readonly _members: readonly string[] = [];
+
+  /**
+   * `rb_data_s_def` (`vendor/ruby/v3.3.11/struct.c:1669`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static define(...members: string[]): typeof Data {
+    return class extends Data {
+      static override readonly _members = members;
+    };
+  }
+
+  /**
+   * `rb_data_s_members_m` (`vendor/ruby/v3.3.11/struct.c:1724`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static members(): string[] {
+    return [...this._members];
+  }
+
+  /**
+   * `rb_data_s_new` (`vendor/ruby/v3.3.11/struct.c:305`) then
+   * `rb_data_initialize_m` (`struct.c:1777`). A lone plain-object argument is
+   * the keyword arm.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  constructor(...args: unknown[]) {
+    const members = (this.constructor as typeof Data)._members;
+    let argHash: Record<string, unknown>;
+    if (
+      args.length === 1 &&
+      typeof args[0] === "object" &&
+      args[0] !== null &&
+      [Object.prototype, null].includes(Object.getPrototypeOf(args[0]))
+    ) {
+      argHash = args[0] as Record<string, unknown>;
+    } else {
+      if (args.length > members.length) {
+        throw new ArgumentError(
+          `wrong number of arguments (given ${args.length}, expected 0..${members.length})`,
+        );
+      }
+      argHash = {};
+      args.forEach((v, i) => (argHash[members[i]] = v));
+    }
+    const missing = members.filter((k) => !Object.hasOwn(argHash, k));
+    if (missing.length > 0) {
+      throw new ArgumentError(
+        `missing keyword${missing.length > 1 ? "s" : ""}: ${missing.map((k) => `:${k}`).join(", ")}`,
+      );
+    }
+    const unknown = Object.keys(argHash).filter((k) => !members.includes(k));
+    for (const k of members) this[k] = argHash[k];
+    Object.freeze(this);
+    if (unknown.length > 0) {
+      throw new ArgumentError(
+        `unknown keyword${unknown.length > 1 ? "s" : ""}: ${unknown.map((k) => `:${k}`).join(", ")}`,
+      );
+    }
+  }
+
+  /**
+   * `rb_data_members_m` (`vendor/ruby/v3.3.11/struct.c:2236`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  members(): string[] {
+    return (this.constructor as typeof Data).members();
+  }
+
+  /**
+   * `rb_data_to_h` (`vendor/ruby/v3.3.11/struct.c:2234`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toH(): Record<string, unknown> {
+    const h: Record<string, unknown> = {};
+    for (const k of this.members()) h[k] = this[k];
+    return h;
+  }
+
+  /**
+   * `rb_data_equal` (`vendor/ruby/v3.3.11/struct.c:2228`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  equals(other: unknown): boolean {
+    if (this === other) return true;
+    if (!(other instanceof Data) || other.constructor !== this.constructor) return false;
+    return execRecursive(
+      "==",
+      (d, o: Data, recur) =>
+        recur || this.members().every((k) => rbEqual((d as unknown as Data)[k], o[k])),
+      this as unknown as StructInstance,
+      other,
+      other,
+    );
+  }
+
+  /**
+   * `rb_data_eql` (`vendor/ruby/v3.3.11/struct.c:2229`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(other: unknown): boolean {
+    if (this === other) return true;
+    if (!(other instanceof Data) || other.constructor !== this.constructor) return false;
+    return execRecursive(
+      "eql?",
+      (d, o: Data, recur) =>
+        recur || this.members().every((k) => rbEql((d as unknown as Data)[k], o[k])),
+      this as unknown as StructInstance,
+      other,
+      other,
+    );
+  }
+
+  /**
+   * `rb_data_hash` (`vendor/ruby/v3.3.11/struct.c:2230`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  hash(): number {
+    return rbHash([this.constructor, ...this.members().map((k) => this[k])]);
+  }
+
+  /**
+   * `rb_data_inspect` (`vendor/ruby/v3.3.11/struct.c:1887`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  inspect(): string {
+    const name = rbObjClassname(this);
+    const fields = this.members()
+      .map((k) => `${k}=${rbInspect(this[k])}`)
+      .join(", ");
+    return `#<data ${name ? `${name} ` : ""}${fields}>`;
+  }
+}
+
+classpaths.set(Data, { path: "Data", permanent: true });
+TopLevel.Data = Data;

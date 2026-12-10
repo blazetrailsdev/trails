@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { tryCall } from "@blazetrails/activesupport";
+import { Tryable } from "@blazetrails/activesupport";
 import { assertNil, assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import {
   Enumerable,
@@ -53,7 +53,7 @@ class PersonModel extends Model {
     return new PersonModel({ id });
   }
   equals(other: unknown): boolean {
-    return this.id === tryCall(other as object, "id");
+    return this.id === Tryable.try(other, "id");
   }
 }
 include(PersonModel, Identification);

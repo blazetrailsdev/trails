@@ -1,3 +1,4 @@
+import { classpaths, TopLevel } from "./classpath.js";
 import { rbInspect, rbObjAsString, rtest } from "./object.js";
 import { ConverterNotFoundError } from "./converter-not-found-error.js";
 import { InvalidByteSequenceError } from "./invalid-byte-sequence-error.js";
@@ -2258,3 +2259,5 @@ export class PipeIO extends IO {
     return out;
   }
 }
+classpaths.set(IO, { path: "IO", permanent: true });
+TopLevel.IO = IO;

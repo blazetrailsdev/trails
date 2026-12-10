@@ -6,7 +6,7 @@ import {
   mattrAccessor,
   presence,
   stringifyKeys,
-  tryCall,
+  Tryable,
   underscore,
 } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
@@ -190,7 +190,7 @@ export class Attachment {
   /** @internal */
   private attachableAttributes(): Record<string, unknown> {
     return (this._attachableAttributes ??= stringifyKeys(
-      (tryCall(this.attachable as object, "toRichTextAttributes") as Record<string, unknown>) ?? {},
+      (Tryable.try(this.attachable, "toRichTextAttributes") as Record<string, unknown>) ?? {},
     ));
   }
 

@@ -373,7 +373,7 @@ const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
 const { CookieJar } = await import("@blazetrails/actionpack");
 const { HTML5: NokogiriHTML5 } = await import("@blazetrails/nokogiri");
 const { domId } = await import("@blazetrails/actionview");
-const { tryCall } = await import("@blazetrails/activesupport");
+const { Tryable } = await import("@blazetrails/activesupport");
 const { rbBlockGivenP } = await import("@blazetrails/ruby-compat/hash");
 
 const { TestHelper: ActiveJobTestHelper } = await import("@blazetrails/activejob/test-helper");
@@ -422,9 +422,7 @@ export class ChatIntegrationTest extends IntegrationTest {
   /** @internal */
   private findBroadcastsFor(...streambles: unknown[]): string {
     const broadcasting = streambles
-      .map(
-        (streamble) => (tryCall(streamble as object, "toGidParam") as string | null) ?? streamble,
-      )
+      .map((streamble) => (Tryable.try(streamble, "toGidParam") as string | null) ?? streamble)
       .join(":");
 
     const broadcasts = (

@@ -11,7 +11,6 @@ export class MirrorJob extends BaseJob {
     this.retryOn(IntegrityError, { attempts: 10, wait: ":polynomially_longer" });
   }
 
-  /** @missingRailsArgs try — PERMANENT */
   async perform(key: string, { checksum }: { checksum: string | null }): Promise<void> {
     await Tryable.try(ActiveStorage.Blob!.service, "mirror", key, { checksum: checksum });
   }

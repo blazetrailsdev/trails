@@ -1,4 +1,4 @@
-import { tryCall } from "@blazetrails/activesupport";
+import { Tryable } from "@blazetrails/activesupport";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Manager, type Proxy } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
@@ -15,7 +15,7 @@ Manager.afterAuthentication(async (_record: unknown, warden: Proxy, _options: un
     if (rbObjRespondTo(request, "resetCsrfToken")) {
       await request.resetCsrfToken!();
     } else {
-      await tryCall(request.session as { delete(key: string): unknown }, "delete", "_csrf_token");
+      await Tryable.try(request.session, "delete", "_csrf_token");
     }
   }
 });

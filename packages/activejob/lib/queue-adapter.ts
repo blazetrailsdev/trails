@@ -5,7 +5,7 @@ import {
   delegate,
   demodulize,
   extend,
-  tryCall,
+  Tryable,
   underscore,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -56,7 +56,7 @@ export class ClassMethods {
     const self = this as unknown as QueueAdapterClass;
     if (typeof nameOrAdapter === "string") {
       const queueAdapter = new (QueueAdapters.lookup(nameOrAdapter) as new () => object)();
-      tryCall(queueAdapter, "checkAdapter");
+      Tryable.try(queueAdapter, "checkAdapter");
       self.assignAdapter(String(nameOrAdapter), queueAdapter);
     } else {
       if (self.isQueueAdapter(nameOrAdapter)) {

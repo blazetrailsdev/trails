@@ -5,7 +5,7 @@ import {
   classAttribute,
   extend,
   include,
-  tryCall,
+  Tryable,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { hashDelete, hashReplace, mergeBang } from "@blazetrails/ruby-compat/hash";
@@ -52,11 +52,11 @@ export async function freshWhen(
     }
   }
   if (lastModified == null || lastModified === false) {
-    const updatedAt = tryCall(object as object, "updated_at");
+    const updatedAt = Tryable.try(object, "updated_at");
     lastModified = (
       updatedAt != null && updatedAt !== false
         ? updatedAt
-        : await tryCall(object as object, "maximum", "updated_at")
+        : await Tryable.try(object, "maximum", "updated_at")
     ) as Date | null;
   }
 

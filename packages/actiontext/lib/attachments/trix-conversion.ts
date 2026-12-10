@@ -1,4 +1,4 @@
-import { Concern, extend, tryCall, type Extended } from "@blazetrails/activesupport";
+import { Concern, extend, Tryable, type Extended } from "@blazetrails/activesupport";
 import { ActionText } from "../action-text.js";
 import { Fragment } from "../fragment.js";
 import { TrixAttachment } from "../trix-attachment.js";
@@ -28,7 +28,7 @@ export const TrixConversion = {
 
   /** @internal */
   trixAttachmentContent(this: TrixConversionHost): unknown {
-    const partialPath = tryCall(this.attachable, "toTrixContentAttachmentPartialPath");
+    const partialPath = Tryable.try(this.attachable, "toTrixContentAttachmentPartialPath");
     if (partialPath != null && partialPath !== false) {
       return ActionText.Content!.render({
         partial: partialPath,
