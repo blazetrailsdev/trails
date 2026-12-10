@@ -610,12 +610,12 @@ describe("TestDocument", () => {
       assertIndent(5, doc);
     });
 
-    type Unported = Document & {
+    type Unported = {
       dup(): Document;
       clone(): Document;
       removeNamespacesBang(): void;
       createInternalSubset(name: string, externalId: null, systemId: null): Node;
-    };
+    } & Document;
 
     const assertIndent = (amount: number, doc: Document) => {
       const nodes: Node[] = [];

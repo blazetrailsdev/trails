@@ -4,7 +4,8 @@ import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
-import { childNodes, Node } from "./node.js";
+import { Node } from "./node.js";
+import { childNodes } from "../xml/node/parse5.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
@@ -206,7 +207,7 @@ export class Document extends Node {
   /** @noRailsEquivalent CONVERGEABLE nokogiri-html4-document */
   get metaEncoding(): string | null {
     let meta: Node | null | undefined;
-    if ((meta = this.atXpath("//meta[@charset]"))) {
+    if ((meta = this.atXpath("//meta[@charset]") as Node | null)) {
       return meta.get("charset") ?? null;
     } else if ((meta = this.metaContentType())) {
       return /charset\s*=\s*([\w-]+)/i.exec(meta.get("content") ?? "")?.[1] ?? null;
