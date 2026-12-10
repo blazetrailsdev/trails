@@ -1,5 +1,4 @@
 import type { DefaultTreeAdapterMap } from "parse5";
-import { include } from "@blazetrails/ruby-compat/include";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 
@@ -7,9 +6,7 @@ import { HTML5 } from "../namespaces.js";
 import type { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
 import type { Attr } from "../xml/attr.js";
 import { Node as XmlNode } from "../xml/node.js";
-import type { NodeSet } from "../xml/node-set.js";
 import { SaveOptions } from "../xml/node/save-options.js";
-import * as Searchable from "../xml/searchable.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- types the parse5 primitives XML::Node answers for an HTML5 tree.
 export interface Node {
@@ -29,13 +26,6 @@ export interface Node {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Node extends XmlNode {
-  declare css: (...args: unknown[]) => NodeSet;
-  declare atCss: (...args: unknown[]) => Node | null;
-  declare xpath: (...args: unknown[]) => NodeSet;
-  declare atXpath: (...args: unknown[]) => Node | null;
-  declare search: (...args: unknown[]) => NodeSet;
-  declare at: (...args: unknown[]) => Node | null;
-
   /** @missingRailsArgs join — PERMANENT */
   override innerHtml(
     options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
@@ -100,7 +90,5 @@ export class Node extends XmlNode {
     this.addChildNode(node);
   }
 }
-
-include(Node, Searchable);
 
 HTML5.Node = Node;
