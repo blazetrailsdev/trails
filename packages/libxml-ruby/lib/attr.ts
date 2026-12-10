@@ -12,10 +12,6 @@ export interface Attr extends Omit<Enumerable<Attr>, "each" | "toA" | "toH"> {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
 export class Attr {
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
-   */
   private readonly _xattr: XmlAttribute;
 
   constructor(xattr: XmlAttribute) {
