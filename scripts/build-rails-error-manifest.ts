@@ -105,6 +105,7 @@ const BARE_RAISE_LIBS: Record<string, [source: string, lib: string, ns: string]>
   "rack-cors": ["rack-cors", "lib", "rack/"],
   "rack-protection": ["rack-protection", "rack-protection/lib", "rack/protection/"],
   "rack-attack": ["rack-attack", "lib", "rack/"],
+  redis: ["redis", "lib", "redis/"],
   "rack-proxy": ["rack-proxy", "lib", "rack/"],
   "rack-session": ["rack-session", "lib", "rack/session/"],
   "rack-test": ["rack-test", "lib", "rack/test/"],

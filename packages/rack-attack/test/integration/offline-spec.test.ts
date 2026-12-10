@@ -2,7 +2,7 @@ import "../spec-helper.js";
 import { MemCacheStore } from "@blazetrails/activesupport/cache/mem-cache-store";
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
 import type { ConnectionPool } from "@blazetrails/connection-pool";
-import { Redis } from "ioredis";
+import { Distributed, Redis } from "@blazetrails/redis";
 import { Client } from "memjs";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
@@ -40,9 +40,9 @@ describe("when Redis is offline", () => {
 
   afterEach(async () => {
     const redis = store.redis;
-    if (redis instanceof Redis) redis.disconnect();
-    else if ("poolShutdown" in redis) await redis.poolShutdown((c: Redis) => c.disconnect());
-    else await redis.shutdown((c: Redis) => c.disconnect());
+    if (redis instanceof Redis || redis instanceof Distributed) await redis.close();
+    else if ("poolShutdown" in redis) await redis.poolShutdown((c) => c.close());
+    else await redis.shutdown((c) => c.close());
   });
 });
 
@@ -90,17 +90,11 @@ describe("when Redis is offline", () => {
 
   beforeEach(async () => {
     cache = await Cache.new();
-    redis = new Redis({
-      host: "127.0.0.1",
-      port: 3333,
-      maxRetriesPerRequest: 0,
-      retryStrategy: () => null,
-    });
-    redis.on("error", () => {});
+    redis = new Redis({ host: "127.0.0.1", port: 3333 });
     await cache.setStore(redis);
   });
 
   afterEach(() => {
-    redis.disconnect();
+    redis.close();
   });
 });
