@@ -13,6 +13,11 @@
  * the constructor is. A `.then` / `.catch` / `.finally` is reported only on a
  * thenable receiver, and the receiver is then not reported a second time.
  *
+ * A thenable object is not a promise: a type whose every `then` is a member a
+ * class declares outside the default library (`Relation`, `ConnectionPool`,
+ * whose Ruby `then` is a method of its own) is not reported when it is built,
+ * stored or dropped. Building one starts no async work.
+ *
  * Hard rules: no node:* imports, no process.* references.
  */
 import ts from "typescript-6";
@@ -34,11 +39,25 @@ function inConstructor(node) {
   return current?.parent?.type === "MethodDefinition" && current.parent.kind === "constructor";
 }
 
-function isThenable(type, checker) {
+/** Whether every declaration of `then` is a class member outside the default library. */
+export function isThenableObject(then, program) {
+  const declarations = then.getDeclarations() ?? [];
+  return (
+    declarations.length > 0 &&
+    declarations.every(
+      (declaration) =>
+        declaration.parent !== undefined &&
+        ts.isClassLike(declaration.parent) &&
+        !program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
+    )
+  );
+}
+
+function isThenable(type, checker, program) {
   const parts = type.isUnion() ? type.types : [type];
   return parts.some((part) => {
     const then = part.getProperty("then");
-    if (then === undefined) return false;
+    if (then === undefined || isThenableObject(then, program)) return false;
     return checker.getTypeOfSymbol(then).getCallSignatures().length > 0;
   });
 }
@@ -85,7 +104,8 @@ const rule = {
   create(context) {
     const services = context.sourceCode.parserServices;
     const checker = services.program.getTypeChecker();
-    const thenable = (node) => isThenable(services.getTypeAtLocation(node), checker);
+    const thenable = (node) =>
+      isThenable(services.getTypeAtLocation(node), checker, services.program);
     return {
       CallExpression(node) {
         if (!inConstructor(node)) return;

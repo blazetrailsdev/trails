@@ -22,11 +22,13 @@ const declarations = `
   declare function later(): Promise<void>;
   declare function now(): number;
   declare const rescuable: { catch(fn: () => void): void };
+  declare class Pool { then(block: (conn: string) => void): Promise<void>; }
+  declare const registry: { set(key: object, value: Pool): Pool };
 `;
 
 const localThread = `
   declare function later(): Promise<void>;
-  declare class Thread { constructor(fn: () => Promise<void>); then(fn: () => void): void; }
+  declare class Thread extends Promise<void> { constructor(fn: () => Promise<void>); }
 `;
 
 const inCtor = (body, extra = "") =>
@@ -44,6 +46,8 @@ tester.run("constructor-creates-no-promise", rule, {
     inCtor("this.p = () => later();"),
     inCtor("this.p = new Thread(async () => { await later(); });"),
     inCtor("rescuable.catch(() => {});"),
+    inCtor("this.p = new Pool();"),
+    inCtor("registry.set(this, new Pool());"),
     `${declarations} class Klass { method() { void later(); } }`,
     `${declarations} class Klass { protected constructor() {} static async new() { const obj = new Klass(); await later(); return obj; } }`,
     `${declarations} class Klass { private constructor() {} static async new() { return new Klass(); } }`,
