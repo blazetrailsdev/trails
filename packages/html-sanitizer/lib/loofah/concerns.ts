@@ -121,7 +121,7 @@ export const HtmlDocumentBehavior = {
   },
 
   serializeRoot(this: Html5Document): Html5Node | null {
-    return this.atXpath("/html/body");
+    return this.atXpath("/html/body") as Html5Node | null;
   },
 };
 
