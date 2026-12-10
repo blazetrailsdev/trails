@@ -1,5 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ConditionVariable, Mutex } from "@blazetrails/ruby-compat/mutex";
+import { rbCNumeric } from "@blazetrails/ruby-compat/numeric-class";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { ConnectionPool } from "./connection-pool.js";
@@ -109,7 +111,7 @@ export class TimedStack<C = unknown> {
     block?: (conn: C) => unknown,
   ): Promise<void> {
     if (!block) throw new ArgumentError("reap must receive a block");
-    if (typeof idleSeconds !== "number") {
+    if (!rbObjIsKindOf(idleSeconds, rbCNumeric)) {
       throw new ArgumentError("idle_seconds must be a number");
     }
     if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
@@ -118,7 +120,7 @@ export class TimedStack<C = unknown> {
     for (let i = 0; i < count; i++) {
       const conn = await this._mutex.synchronize(() => {
         if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
-        return this.reserveIdleConnection(idleSeconds);
+        return this.reserveIdleConnection(idleSeconds as number);
       });
       if (conn == null || (conn as unknown) === false) break;
 
