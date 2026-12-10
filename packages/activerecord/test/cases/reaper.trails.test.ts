@@ -129,6 +129,8 @@ describe("Reaper", () => {
       },
       flush: async () => {},
       isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     };
     new Reaper(pool, FREQUENCY).run();
     const thread = reaperInternals().threads.get(FREQUENCY)!;
