@@ -287,6 +287,10 @@ bump inside a line moves only `TINY` / `PRE`.
      Preflight's "Package mirrors fields" step fails a bump that skips it.
      `mirrors` names the ref the gates measure against, not a finished
      burn-down.
+     In the same commit, set `version` to the new version directory in the
+     `sources` entry of every `packages/*/parity.config.ts` (and
+     `examples/**/parity.config.ts`) naming the source: `checkPackageSources`
+     refuses to load the root `parity.config.ts` until they all agree.
    - The dry-run report and, if one is needed, the seeded ledger
      (`vendor/<source>/bump-ledger/<source>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
