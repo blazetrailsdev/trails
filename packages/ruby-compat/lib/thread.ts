@@ -78,6 +78,7 @@ export class Thread<R = unknown> {
     id: 0,
     status: "run",
     name: null,
+    holdsProcess: true,
   });
 
   /**
@@ -182,6 +183,14 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#name` (`vendor/ruby/v3.3.11/thread.c:3396`).
    */
   name: string | null = null;
+  /**
+   * @noRailsEquivalent PERMANENT — MRI ends every other thread once the main
+   * thread finishes (`rb_thread_terminate_all`, `vendor/ruby/v3.3.11/thread.c:445`);
+   * Node instead stays alive while a timer is pending. A thread whose
+   * `Kernel#sleep` must not keep the process alive (a background reaper) sets
+   * this to `false`; a joined or awaited thread keeps the default.
+   */
+  holdsProcess = true;
   /**
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#abort_on_exception=` (`vendor/ruby/v3.3.11/thread.c:3069`):
    * an exception the thread dies of is re-raised in the main thread, which in JS
@@ -518,7 +527,8 @@ export class Thread<R = unknown> {
  * sleeps the current thread, forever with no argument, and answers the whole
  * seconds slept. `Thread#raise` interrupts it. A timer that fires before the
  * deadline sleeps again for the rest, as `sleep_hrtime`'s `hrtime_update_expire`
- * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`).
+ * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`). The sleep of a
+ * thread marked `holdsProcess = false` does not keep the process alive.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -535,6 +545,7 @@ export function rbFSleep(duration: number | null = null): Promise<number> {
         if (now > end) wake(Math.floor(Date.now() / 1000) - beg);
         else nativeSleep(end - now);
       }, rel * 1000);
+      if (!Thread.current().holdsProcess) (timer as { unref?(): unknown }).unref?.();
     };
     nativeSleep(duration);
     return () => clearTimeout(timer);

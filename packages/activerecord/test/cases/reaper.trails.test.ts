@@ -22,7 +22,7 @@ describe("Reaper", () => {
 
   beforeEach(() => {
     restoreReaperState = snapshotReaperState();
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   });
 
   afterEach(async () => {
@@ -46,13 +46,13 @@ describe("Reaper", () => {
     expect(thread.name).toBe("AR Pool Reaper");
     expect(thread.threadVariableGet("fork_safe")).toBe(true);
 
-    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000);
+    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
     expect(thread.isAlive()).toBe(false);
 
     new Reaper(flakyPool, FREQUENCY).run();
     expect(reaperInternals().threads.get(FREQUENCY)).not.toBe(thread);
 
-    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000);
+    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
     expect(attempts).toBe(3);
     expect(reaperInternals().threads.get(FREQUENCY)!.isAlive()).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("Reaper", () => {
       isDiscarded: () => false,
     };
     const pools = Reaper.registerPool(pool, FREQUENCY) as WeakRef<ReapablePool>[];
-    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000);
+    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
 
     const registered = Reaper.registerPool(pool, FREQUENCY);
     expect(registered).toBeInstanceOf(Promise);
@@ -85,7 +85,7 @@ describe("Reaper", () => {
     expect(Reaper.registerPool(pool, FREQUENCY)).toHaveLength(2);
 
     discarded = true;
-    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000);
+    await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
     expect(reaperInternals().pools.has(FREQUENCY)).toBe(false);
     expect(reaperInternals().threads.has(FREQUENCY)).toBe(false);
   });
@@ -112,5 +112,23 @@ describe("Reaper", () => {
         .pools.get(FREQUENCY)!
         .map((ref) => ref.deref()),
     ).toEqual([pool]);
+  });
+
+  it("a killed reaper thread stops reaping", async () => {
+    let reaps = 0;
+    const pool: ReapablePool = {
+      reap: async () => {
+        reaps++;
+      },
+      flush: async () => {},
+      isDiscarded: () => false,
+    };
+    new Reaper(pool, FREQUENCY).run();
+    const thread = reaperInternals().threads.get(FREQUENCY)!;
+    expect(thread.holdsProcess).toBe(false);
+    thread.kill();
+
+    await vi.advanceTimersByTimeAsync(2 * (FREQUENCY * 1000 + 1));
+    expect(reaps).toBe(0);
   });
 });
