@@ -662,6 +662,7 @@ export class Client {
           if (this._raw.status !== "end") {
             const ended = once(this._raw, "end");
             this._raw.disconnect();
+            (this._raw as unknown as { stream?: { destroy(): void } }).stream?.destroy();
             await ended;
           }
           throw new Error("Command timed out");
@@ -681,7 +682,12 @@ export class Client {
       const [command, block] = pipeline._calls[i];
       let result = error != null ? _decode(error, command) : _decode(reply, command);
       if (result instanceof RedisClientError) {
-        if (exception || result instanceof RedisClientConnectionError) throw result;
+        if (
+          exception ||
+          (result instanceof RedisClientConnectionError && !(error instanceof ReplyError))
+        ) {
+          throw result;
+        }
         const redisError = Client.ERROR_MAPPING.get(result.klass) ?? CommandError;
         result = new redisError(result.message);
       }

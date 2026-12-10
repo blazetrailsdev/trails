@@ -26,7 +26,7 @@ describe("Client against a scripted server", () => {
   let connections = 0;
 
   async function serve(handler: Handler): Promise<number> {
-    const server = createServer((socket) => {
+    const server = createServer({ allowHalfOpen: true }, (socket) => {
       connections++;
       let buffer = "";
       socket.on("data", (chunk) => {
@@ -85,7 +85,9 @@ describe("Client against a scripted server", () => {
       return "+QUEUED\r\n";
     });
     const r = client(port);
+    const started = Date.now();
     expect(await r.multi((m) => m.get("a"))).toEqual(["1"]);
+    expect(Date.now() - started).toBeLessThan(1000);
     expect(connections).toBe(2);
   });
 
@@ -99,5 +101,13 @@ describe("Client against a scripted server", () => {
     });
     const r = client(port);
     await expect(r.multi((m) => m.set("a", "1"))).rejects.toBeInstanceOf(OutOfMemoryError);
+  });
+
+  it("returns a connection-class error reply in place when exception is false", async () => {
+    const port = await serve(() => "-MASTERDOWN Link with MASTER is down\r\n");
+    const r = client(port);
+    const [reply] = (await r.pipelined({ exception: false }, (p) => p.get("a"))) as unknown[];
+    expect(reply).toBeInstanceOf(Error);
+    expect(connections).toBe(1);
   });
 });
