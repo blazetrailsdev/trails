@@ -287,13 +287,13 @@ export class Client {
     return await this.ring().serverForKey("");
   }
 
-  close(): void {
-    this._ring?.close();
+  async close(): Promise<void> {
+    await this._ring?.close();
     this._ring = null;
   }
 
-  reset(): void {
-    this.close();
+  async reset(): Promise<void> {
+    await this.close();
   }
 
   isNotFound(val: unknown): boolean {

@@ -142,7 +142,7 @@ export class Base {
     return this._connectionManager.socketTimeout;
   }
 
-  close(): void {
+  async close(): Promise<void> {
     this._connectionManager.close();
   }
 
@@ -186,11 +186,11 @@ export class Base {
       if (e instanceof DalliError) throw e;
       if (e instanceof Error) {
         this.logUnexpectedErr(e);
-        this.close();
+        await this.close();
       }
       throw e;
     } finally {
-      if (!requestCompleted) this.close();
+      if (!requestCompleted) await this.close();
     }
   }
 

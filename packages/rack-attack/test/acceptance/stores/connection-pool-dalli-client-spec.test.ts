@@ -14,7 +14,7 @@ describe.runIf(MEMCACHE_SERVERS)("ConnectionPool with Dalli::Client as a cache b
     ).setStore(
       createPool<Client>({
         create: async () => new Client(),
-        destroy: async (client) => client.close(),
+        destroy: async (client) => await client.close(),
       }),
     );
   });

@@ -51,7 +51,7 @@ export class MemCacheStore extends Store implements CacheStore {
       const pool = createPool(
         {
           create: async () => new Client(addresses, { ...options, threadsafe: false }),
-          destroy: async (c) => c.close(),
+          destroy: async (c) => await c.close(),
         },
         {
           max: poolOptions.size as number,

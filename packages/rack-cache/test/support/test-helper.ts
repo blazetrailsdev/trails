@@ -47,7 +47,7 @@ export async function haveDalli(server: string = MEMCACHED): Promise<boolean> {
     return true;
   } catch {
     warn("dalli not working. related tests will be skipped.");
-    if (dalli) dalli.close();
+    if (dalli) await dalli.close();
     dalli = false;
     return false;
   }

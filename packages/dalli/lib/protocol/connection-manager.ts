@@ -28,6 +28,8 @@ export interface MemjsServer {
 
 let seq = 0;
 
+const closed = new WeakSet<MemjsServer>();
+
 /**
  * @internal
  * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
@@ -159,6 +161,10 @@ export class ConnectionManager {
 
   async write([request, opaque]: [Buffer, number], handler: ResponseHandler): Promise<void> {
     const sock = this.sock!;
+    if (closed.has(sock)) {
+      this.sock = null;
+      await this.errorOnRequestBang(new EOFError("end of file reached"));
+    }
     try {
       await new Promise<void>((resolve, reject) => {
         sock.onResponse(
@@ -229,7 +235,10 @@ export class ConnectionManager {
       server.onError(opaque, reject);
       server.sock(false, (socket: Socket) => {
         delete server.errorCallbacks[opaque];
-        socket.once("close", () => server.error(new EOFError("end of file reached")));
+        socket.once("close", () => {
+          closed.add(server);
+          server.error(new EOFError("end of file reached"));
+        });
         resolve(server);
       });
     });

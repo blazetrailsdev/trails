@@ -104,8 +104,8 @@ export class Ring {
     return this.servers[0].socketTimeout;
   }
 
-  close(): void {
-    for (const s of this.servers) s.close();
+  async close(): Promise<void> {
+    for (const s of this.servers) await s.close();
   }
 
   /** @internal */

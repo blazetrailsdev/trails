@@ -43,7 +43,7 @@ describe("MemCacheStore read_multi", () => {
     });
     await cache.write("a", "1");
     await cache.write("b", "2");
-    client(cache).close();
+    await client(cache).close();
 
     let dropped = false;
     onEachSocket(function (original, request) {
@@ -62,7 +62,7 @@ describe("MemCacheStore read_multi", () => {
       ]),
     );
     expect(dropped).toBe(true);
-    client(cache).close();
+    await client(cache).close();
   });
 
   it("marks a dead server down and skips it on the next read under failover", async () => {
@@ -85,6 +85,6 @@ describe("MemCacheStore read_multi", () => {
 
     expect(await cache.readMulti("a", "b")).toEqual(new Map());
     expect(writes).toBe(1);
-    client(cache).close();
+    await client(cache).close();
   });
 });

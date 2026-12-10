@@ -14,7 +14,7 @@ describe.runIf(MEMCACHE_SERVERS)("Dalli::Client as a cache backend", () => {
   afterEach(async () => {
     const client = (await Attack.cache()).store as unknown as Client;
     await client.flush();
-    client.close();
+    await client.close();
   });
 
   itWorksForCacheBackedFeatures({

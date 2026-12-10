@@ -14,8 +14,8 @@ async function isAlive(this: ThreadsafeHost): Promise<unknown> {
   return await this._lock.synchronize(() => rbCallSuper(this, isAlive));
 }
 
-function close(this: ThreadsafeHost): unknown {
-  return this._lock.synchronize(() => rbCallSuper(this, close));
+async function close(this: ThreadsafeHost): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, close));
 }
 
 function initThreadsafe(this: ThreadsafeHost): void {

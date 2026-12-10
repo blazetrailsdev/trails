@@ -8,7 +8,7 @@ const INCREMENT = 0x05;
 
 let server: Server | null = null;
 
-async function fakeMemcached(onRequest: (socket: Socket, opcode: number) => void) {
+async function fakeMemcached(onRequest: (socket: Socket, opcode: number, header: Buffer) => void) {
   const stats = { connections: 0, opcodes: [] as number[] };
   server = createServer((socket) => {
     stats.connections++;
@@ -16,7 +16,7 @@ async function fakeMemcached(onRequest: (socket: Socket, opcode: number) => void
       for (let at = 0; at + 24 <= data.length; ) {
         const opcode = data[at + 1];
         stats.opcodes.push(opcode);
-        onRequest(socket, opcode);
+        onRequest(socket, opcode, data.subarray(at, at + 24));
         at += 24 + data.readUInt32BE(at + 8);
       }
     });
@@ -38,7 +38,33 @@ describe("Dalli::Protocol::Base", () => {
     const dc = new Client([address], { socketFailureDelay: 0 });
 
     await expect(dc.get("a")).rejects.toThrow(NetworkError);
-    dc.close();
+    await dc.close();
+  });
+
+  it("fails a request on a connection the server closed while it was idle", async () => {
+    let gets = 0;
+    const { address, stats } = await fakeMemcached((socket, opcode, header) => {
+      gets++;
+      if (gets > 1) {
+        socket.end();
+        return;
+      }
+      const reply = Buffer.alloc(24);
+      reply[0] = 0x81;
+      reply[1] = opcode;
+      reply.writeUInt16BE(0x0001, 6);
+      header.copy(reply, 12, 12, 16);
+      socket.write(reply);
+      setTimeout(() => socket.end(), 20);
+    });
+    const dc = new Client([address], { socketFailureDelay: 0 });
+
+    expect(await dc.get("a")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    await expect(dc.get("a")).rejects.toThrow(NetworkError);
+    expect(stats.connections).toBe(2);
+    await dc.close();
   });
 
   it("does not send an incr again when a concurrent request shares its connection", async () => {
@@ -49,7 +75,7 @@ describe("Dalli::Protocol::Base", () => {
 
     expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
     expect(stats.opcodes.filter((op) => op === INCREMENT)).toHaveLength(1);
-    dc.close();
+    await dc.close();
   });
 
   it("opens one connection for concurrent first requests", async () => {
@@ -63,6 +89,6 @@ describe("Dalli::Protocol::Base", () => {
     await Promise.allSettled([dc.get("a"), dc.get("b"), dc.get("c")]);
 
     expect(stats.connections).toBe(1);
-    dc.close();
+    await dc.close();
   });
 });

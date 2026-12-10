@@ -395,7 +395,7 @@ describe("operations", () => {
           resp = await dc.incr("big", 1);
 
           expect(resp).not.toBe(0x10000000000000000n);
-          dc.reset();
+          await dc.reset();
         });
       });
 

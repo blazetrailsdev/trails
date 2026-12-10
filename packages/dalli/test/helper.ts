@@ -28,7 +28,7 @@ export async function memcachedPersistent(
   try {
     await block(dc);
   } finally {
-    dc.close();
+    await dc.close();
   }
 }
 
