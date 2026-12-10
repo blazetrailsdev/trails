@@ -3,6 +3,9 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Client } from "./client.js";
 import type { Base } from "./protocol/base.js";
+import type { ConnectionManager } from "./protocol/connection-manager.js";
+import type { ServerConfigParser } from "./protocol/server-config-parser.js";
+import type { StringMarshaller } from "./protocol/string-marshaller.js";
 import type { TtlSanitizer } from "./protocol/ttl-sanitizer.js";
 import type { ValueCompressor } from "./protocol/value-compressor.js";
 import type { ValueMarshaller } from "./protocol/value-marshaller.js";
@@ -73,6 +76,9 @@ export const Dalli = {
   Protocol: {
     NOT_FOUND,
     Base: undefined as unknown as typeof Base,
+    ConnectionManager: undefined as unknown as typeof ConnectionManager,
+    ServerConfigParser: undefined as unknown as typeof ServerConfigParser,
+    StringMarshaller: undefined as unknown as typeof StringMarshaller,
     TtlSanitizer: undefined as unknown as typeof TtlSanitizer,
     ValueCompressor: undefined as unknown as typeof ValueCompressor,
     ValueMarshaller: undefined as unknown as typeof ValueMarshaller,

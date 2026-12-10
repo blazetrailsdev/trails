@@ -66,7 +66,7 @@ export class DalliProxy extends BaseProxy {
     return await this.rescuing(() => this.use((client) => client.get(key)));
   }
 
-  /** @inventedArm String — PERMANENT */
+  /** @inventedArm String — CONVERGEABLE rack-attack-dalli-proxy-write-converges-on-dalli5-release */
   async write(key: string, value: unknown, options: Options = {}): Promise<number | false | null> {
     return await this.rescuing(() =>
       this.use((client) =>
@@ -86,7 +86,7 @@ export class DalliProxy extends BaseProxy {
     key: string,
     amount: number,
     options: Options = {},
-  ): Promise<number | false | null> {
+  ): Promise<number | bigint | false | null> {
     return await this.rescuing(() =>
       this.use((client) =>
         client.incr(

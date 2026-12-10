@@ -21,6 +21,7 @@
     "@blazetrails/browser-runtime": "workspace:*",
     "@blazetrails/builder": "workspace:*",
     "@blazetrails/chronic": "workspace:*",
+    "@blazetrails/dalli": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/listen": "workspace:*",

@@ -1,6 +1,12 @@
 declare module "memjs" {
   const memjs: {
-    Client: { create(serversStr?: string, options?: Record<string, unknown>): unknown };
+    Server: new (
+      host: string,
+      port: number,
+      username: string | undefined,
+      password: string | undefined,
+      options: Record<string, unknown>,
+    ) => unknown;
     Utils: {
       makeRequestBuffer(
         opcode: number,

@@ -31,6 +31,21 @@ describe("operations", () => {
         });
       });
 
+      it("return the value that include TERMINATOR on a hit", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+
+          const val1 = "12345\r\n67890";
+          await dc.set("a", val1);
+          const val2 = await dc.get("a");
+
+          expect(val2).toBe(val1);
+
+          expect(isOpAddsetSucceeds(await dc.set("a", null))).toBeTruthy();
+          expect(await dc.get("a")).toBeNull();
+        });
+      });
+
       it("returns nil on a miss", async () => {
         await memcachedPersistent({}, async (dc) => {
           expect(await dc.get("notexist")).toBeNull();
@@ -340,6 +355,71 @@ describe("operations", () => {
 
             expect(resp).toBe(current + (x + 1) * 10);
           }
+        });
+      });
+
+      it("supports 64-bit values", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+
+          let resp = await dc.decr("10billion", 0, 5, 10);
+
+          expect(resp).toBe(10);
+          resp = await dc.incr("10billion", 10_000_000_000);
+
+          expect(resp).toBe(10_000_000_010);
+
+          resp = await dc.decr("10billion", 1);
+
+          expect(resp).toBe(10_000_000_009);
+
+          resp = await dc.decr("10billion", 0);
+
+          expect(resp).toBe(10_000_000_009);
+
+          resp = await dc.incr("10billion", 0);
+
+          expect(resp).toBe(10_000_000_009);
+
+          resp = await dc.decr("10billion", 9_999_999_999);
+
+          expect(resp).toBe(10);
+
+          resp = await dc.incr("big", 100, 5, 0xfffffffffffffffen);
+
+          expect(resp).toBe(0xfffffffffffffffen);
+          resp = await dc.incr("big", 1);
+
+          expect(resp).toBe(0xffffffffffffffffn);
+
+          resp = await dc.incr("big", 1);
+
+          expect(resp).not.toBe(0x10000000000000000n);
+          dc.reset();
+        });
+      });
+
+      it("raises ArgumentError for an amount that is not an unsigned 64-bit integer", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.set("counter", "10", 0, { raw: true });
+          const connMgr = (
+            dc as unknown as {
+              ring(): { servers: { _connectionManager: { isConnected(): boolean } }[] };
+            }
+          ).ring().servers[0]._connectionManager;
+
+          for (const bad of [0.9, 1.5, "abc", "5x", -1, 2n ** 64n]) {
+            await expect(dc.incr("counter", bad), `incr ${String(bad)}`).rejects.toThrow(
+              ArgumentError,
+            );
+            await expect(dc.decr("counter", bad), `decr ${String(bad)}`).rejects.toThrow(
+              ArgumentError,
+            );
+          }
+
+          expect(connMgr.isConnected()).toBe(true);
+          expect(bytes(await dc.get("counter", { raw: true }))).toBe("10");
         });
       });
 

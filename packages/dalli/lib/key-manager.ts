@@ -157,6 +157,7 @@ export class KeyManager {
     );
   }
 
+  /** @missingRailsCall required? — CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   wireLength(key: string): number {
     return bytesize(key);
   }
