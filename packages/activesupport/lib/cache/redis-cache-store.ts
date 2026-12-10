@@ -1,12 +1,12 @@
 import "../constants.redis-cache-store.generated.js";
 import { ConnectionPool, type Wrapper } from "@blazetrails/connection-pool";
-import { Redis, ReplyError, type ChainableCommander, type RedisOptions } from "ioredis";
+import * as RedisGem from "@blazetrails/redis";
+import { Distributed, PipelinedConnection, Redis, type RedisOptions } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { prepend, type Included } from "@blazetrails/ruby-compat/include";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
@@ -22,16 +22,20 @@ import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
-type RedisClient = Redis | ConnectionPool<Redis> | Wrapper<Redis>;
+type RedisClient =
+  | Redis
+  | Distributed
+  | ConnectionPool<Redis | Distributed>
+  | Wrapper<Redis | Distributed>;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
 export const MAX_KEY_BYTESIZE = 1024;
 
 export const DEFAULT_REDIS_OPTIONS: RedisOptions = {
-  connectTimeout: 1000,
-  commandTimeout: 1000,
-  lazyConnect: true,
+  connectTimeout: 1,
+  readTimeout: 1,
+  writeTimeout: 1,
 };
 
 export const DEFAULT_ERROR_HANDLER: ErrorHandler = ({ method, returning, exception }) => {
@@ -51,36 +55,13 @@ export const DEFAULT_ERROR_HANDLER: ErrorHandler = ({ method, returning, excepti
 const SCAN_BATCH_SIZE = 1000;
 
 /** @noRailsEquivalent PERMANENT */
-class BaseError extends Error {}
-
-/** @noRailsEquivalent PERMANENT */
-const RedisError = Object.getPrototypeOf(ReplyError) as typeof Error;
-
-/** @noRailsEquivalent PERMANENT */
-function _parseInfo(info: string): Record<string, string> {
-  return Object.fromEntries(
-    info
-      .split("\r\n")
-      .filter((line) => line.includes(":") && !line.startsWith("#"))
-      .map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)]),
-  );
-}
-
-/** @noRailsEquivalent PERMANENT */
-async function _then<T>(redis: RedisClient, block: (c: Redis) => T | Promise<T>): Promise<T> {
-  try {
-    if (redis instanceof Redis) return await block(redis);
-    if (redis instanceof ConnectionPool) return await redis.then(block);
-    return await redis.with(block);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.constructor === Error || error instanceof AggregateError)
-    ) {
-      throw new BaseError(error.message, { cause: error });
-    }
-    throw error;
-  }
+async function _then<T>(
+  redis: RedisClient,
+  block: (c: Redis | Distributed) => T | Promise<T>,
+): Promise<T> {
+  if (redis instanceof Redis || redis instanceof Distributed) return await block(redis);
+  if (redis instanceof ConnectionPool) return await redis.then(block);
+  return await redis.with(block);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
@@ -104,9 +85,9 @@ export class RedisCacheStore extends Store implements CacheStore {
     url = null,
     ...redisOptions
   }: {
-    redis?: RedisClient | (() => Redis) | null;
+    redis?: RedisClient | (() => Redis | Distributed) | null;
     url?: string | string[] | null;
-  } & RedisOptions = {}): RedisClient {
+  } & Omit<RedisOptions, "url"> = {}): RedisClient {
     const urls = url == null ? [] : Array.isArray(url) ? url : [url];
 
     if (typeof redis === "function") {
@@ -123,19 +104,18 @@ export class RedisCacheStore extends Store implements CacheStore {
   }
 
   /** @internal */
-  private static buildRedisDistributedClient(_: { urls: string[] } & RedisOptions): Redis {
-    // @nie disposition=port-real rails=activesupport/lib/active_support/cache/redis_cache_store.rb:117
-    throw new NotImplementedError("Redis::Distributed has no npm client counterpart");
+  private static buildRedisDistributedClient({
+    urls,
+    ...redisOptions
+  }: { urls: string[] } & RedisOptions): Distributed {
+    const dist = new Distributed([], { ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
+    for (const u of urls) dist.addNode({ url: u });
+    return dist;
   }
 
   /** @internal */
-  private static buildRedisClient({
-    url,
-    ...redisOptions
-  }: { url?: string } & RedisOptions): Redis {
-    return url == null
-      ? new Redis({ ...DEFAULT_REDIS_OPTIONS, ...redisOptions })
-      : new Redis(url, { ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
+  private static buildRedisClient(redisOptions: RedisOptions): Redis {
+    return new Redis({ ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
   }
 
   readonly maxKeyBytesize: number;
@@ -206,14 +186,14 @@ export class RedisCacheStore extends Store implements CacheStore {
 
     await this.instrument("delete_matched", pattern, undefined, async () => {
       await _then(this.redis, async (c) => {
-        let cursor = "0";
-        const client: Redis & { nodes?: () => Redis[] } = c;
-        const nodes = typeof client.nodes === "function" ? client.nodes() : [c];
+        let cursor: unknown = "0";
+        const nodes = c instanceof Distributed ? c.nodes : [c];
+
         for (const node of nodes) {
           do {
             let keys: string[];
-            [cursor, keys] = await node.scan(cursor, "MATCH", pattern, "COUNT", SCAN_BATCH_SIZE);
-            if (keys.length > 0) await node.del(...keys);
+            [cursor, keys] = await node.scan(cursor, { match: pattern, count: SCAN_BATCH_SIZE });
+            if (keys.length !== 0) await node.unlink(...keys);
           } while (cursor !== "0");
         }
       });
@@ -254,37 +234,34 @@ export class RedisCacheStore extends Store implements CacheStore {
       if (namespace != null && namespace !== false) {
         return await this.deleteMatched("*", { namespace });
       } else {
-        return await _then(this.redis, (c) => c.flushdb());
+        return await _then(this.redis, (c): Promise<unknown> => c.flushdb());
       }
     });
   }
 
-  async stats(): Promise<string> {
-    return await _then(this.redis, (c) => c.info());
+  async stats(): Promise<unknown> {
+    return await _then(this.redis, (c): Promise<unknown> => c.info());
   }
 
-  /**
-   * @internal
-   * @inventedArm try — PERMANENT
-   * @inventedArm if — PERMANENT
-   */
-  private async pipelineEntries<T>(
-    entries: [Buffer, T][],
-    block: (pipe: ChainableCommander, entries: [Buffer, T][]) => void | Promise<void>,
+  /** @internal */
+  private async pipelineEntries<K extends Uint8Array, T>(
+    entries: [K, T][],
+    block: (pipe: PipelinedConnection, entries: [K, T][]) => unknown,
   ): Promise<void> {
-    let blockError: unknown = null;
     await _then(this.redis, async (c) => {
-      const pipe = c.pipeline();
-      try {
-        await block(pipe, entries);
-      } catch (error) {
-        blockError = error;
-        return;
+      if (c instanceof Distributed) {
+        const grouped = new Map<Redis, [K, T][]>();
+        for (const entry of entries) {
+          const node = c.nodeFor(entry[0]);
+          grouped.set(node, [...(grouped.get(node) ?? []), entry]);
+        }
+        for (const [node, subEntries] of grouped) {
+          await node.pipelined((pipe) => block(pipe, subEntries));
+        }
+      } else {
+        await c.pipelined((pipe) => block(pipe, entries));
       }
-      const error = (await pipe.exec())?.find(([e]) => e != null)?.[0];
-      if (error != null) throw error;
     });
-    if (blockError != null) throw blockError;
   }
 
   /** @internal */
@@ -294,12 +271,7 @@ export class RedisCacheStore extends Store implements CacheStore {
 
   /** @internal */
   protected async readSerializedEntry(key: Buffer, _options?: StoreOptions): Promise<unknown> {
-    return await this.failsafe("read_entry", () =>
-      _then(this.redis, async (c) => {
-        const value = await c.getBuffer(key);
-        return value && new Uint8Array(value.buffer, value.byteOffset, value.length);
-      }),
-    );
+    return await this.failsafe("read_entry", () => _then(this.redis, (c) => c.get(key)));
   }
 
   /** @internal */
@@ -315,10 +287,10 @@ export class RedisCacheStore extends Store implements CacheStore {
     const keys: Buffer[] = [];
     for (const name of names) keys.push(await this.normalizeKey(name, options));
 
-    const values = await this.failsafe<(Buffer | null)[], Record<number, Buffer | null>>(
+    const values = await this.failsafe<unknown[], Record<number, unknown>>(
       "read_multi_entries",
       { returning: {} },
-      () => _then(this.redis, (c) => c.mgetBuffer(...keys)),
+      () => _then(this.redis, (c) => c.mget(...keys) as Promise<unknown[]>),
     );
 
     for (const [i, name] of names.entries()) {
@@ -352,10 +324,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     });
   }
 
-  /**
-   * @internal
-   * @inventedArm from — PERMANENT
-   */
+  /** @internal */
   protected async writeSerializedEntry(
     key: Buffer,
     payload: unknown,
@@ -372,22 +341,18 @@ export class RedisCacheStore extends Store implements CacheStore {
       ttl += 5 * 60;
     }
 
-    const modifiers: (string | number)[] = [];
+    const modifiers: { nx?: boolean; px?: number } = {};
     if (unlessExist || ttl != null) {
-      if (ttl != null) modifiers.push("PX", Math.ceil(1000 * Number(ttl)));
-      if (unlessExist) modifiers.push("NX");
+      modifiers.nx = unlessExist as boolean;
+      if (ttl != null) modifiers.px = Math.ceil(1000 * Number(ttl));
     }
 
-    const value = payload instanceof Uint8Array ? Buffer.from(payload) : (payload as string);
     if (pipeline) {
-      (pipeline as ChainableCommander).set(key, value, ...(modifiers as ["PX", number]));
+      (pipeline as PipelinedConnection).set(key, payload, modifiers);
       return true;
     } else {
       return (await this.failsafe("write_entry", { returning: null }, () =>
-        _then(
-          this.redis,
-          async (c) => (await c.set(key, value, ...(modifiers as ["PX", number]))) != null,
-        ),
+        _then(this.redis, async (c) => Boolean(await c.set(key, payload, modifiers))),
       )) as boolean;
     }
   }
@@ -395,7 +360,7 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   protected async deleteEntry(key: Buffer, _options: StoreOptions): Promise<boolean> {
     return await this.failsafe("delete_entry", { returning: false }, () =>
-      _then(this.redis, async (c) => (await c.del(key)) === 1),
+      _then(this.redis, async (c) => (await c.unlink(key)) === 1),
     );
   }
 
@@ -404,8 +369,10 @@ export class RedisCacheStore extends Store implements CacheStore {
     entries: Buffer[],
     _options: StoreOptions,
   ): Promise<number> {
+    if (entries.length === 0) return 0;
+
     return await this.failsafe("delete_multi_entries", { returning: 0 }, () =>
-      _then(this.redis, (c) => c.del(...entries)),
+      _then(this.redis, (c) => c.unlink(...entries)),
     );
   }
 
@@ -453,9 +420,10 @@ export class RedisCacheStore extends Store implements CacheStore {
     { raw = false }: StoreOptions = {},
   ): Entry | null {
     if (raw && payload != null) {
-      return new Entry(payload instanceof Uint8Array ? Buffer.from(payload).toString() : payload);
+      return new Entry(payload);
     } else {
-      return super.deserializeEntry(payload);
+      // @inventedArm if — PERMANENT
+      return super.deserializeEntry(typeof payload === "string" ? b(payload) : payload);
     }
   }
 
@@ -479,25 +447,30 @@ export class RedisCacheStore extends Store implements CacheStore {
   /** @internal */
   private async changeCounter(key: Buffer, amount: number, options: StoreOptions): Promise<number> {
     return await _then(this.redis, async (c) => {
+      if (c instanceof Distributed) c = c.nodeFor(key);
+      const node = c;
+
       const expiresIn = options.expiresIn as number | null | undefined;
+
       let count: number;
       if (expiresIn) {
         if (await this.isSupportsExpireNx()) {
-          const results = await c
-            .pipeline()
-            .incrby(key, amount)
-            .call("expire", key, Math.trunc(expiresIn), "NX")
-            .exec();
-          count = results![0][1] as number;
+          [count] = (await node.pipelined((pipeline) => {
+            pipeline.incrby(key, amount);
+            pipeline.call("expire", key, Math.trunc(expiresIn), "NX");
+          })) as [number];
         } else {
-          const results = await c.pipeline().incrby(key, amount).ttl(key).exec();
-          count = results![0][1] as number;
-          const ttl = results![1][1] as number;
-          if (ttl < 0) await c.expire(key, Math.trunc(expiresIn));
+          let ttl: number;
+          [count, ttl] = (await node.pipelined((pipeline) => {
+            pipeline.incrby(key, amount);
+            pipeline.ttl(key);
+          })) as [number, number];
+          if (ttl < 0) await node.expire(key, Math.trunc(expiresIn));
         }
       } else {
-        count = await c.incrby(key, amount);
+        count = await node.incrby(key, amount);
       }
+
       return count;
     });
   }
@@ -512,7 +485,7 @@ export class RedisCacheStore extends Store implements CacheStore {
       this.redis,
       async (c) =>
         pluck(
-          wrap<Record<string, string>>(_parseInfo(await c.info("server"))),
+          wrap((await c.info("server")) as Record<string, unknown> | Record<string, unknown>[]),
           "redis_version",
         ) as string[],
     );
@@ -533,12 +506,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (
-        error instanceof RedisError ||
-        error instanceof BaseError ||
-        error instanceof ConnectionPool.Error ||
-        error instanceof ConnectionPool.TimeoutError
-      ) {
+      if (FAILSAFE_ERRORS.some((klass) => error instanceof klass)) {
         this._errorHandler?.({ method, exception: error, returning });
         return returning;
       }
@@ -546,5 +514,12 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 }
+
+const FAILSAFE_ERRORS: readonly (abstract new (...args: never[]) => Error)[] = Object.freeze([
+  RedisGem.BaseError,
+  ConnectionPool.Error,
+  ConnectionPool.TimeoutError,
+  RedisGem.RedisClientError,
+]);
 
 ActiveSupport.Cache.RedisCacheStore = RedisCacheStore;

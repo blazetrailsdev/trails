@@ -844,6 +844,9 @@ importers:
       '@blazetrails/pg':
         specifier: workspace:*
         version: link:../pg
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../redis
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
@@ -853,9 +856,6 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
-      ioredis:
-        specifier: ^6.0.0
-        version: 6.1.1(supports-color@8.1.1)
 
   packages/actionmailbox:
     dependencies:
@@ -1368,12 +1368,12 @@ importers:
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../redis
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
-      ioredis:
-        specifier: ^6.0.0
-        version: 6.1.1(supports-color@8.1.1)
       memjs:
         specifier: ^1.3.2
         version: 1.3.2
@@ -2172,6 +2172,9 @@ importers:
       '@blazetrails/rack-test':
         specifier: workspace:*
         version: link:../rack-test
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../redis
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
@@ -2184,9 +2187,6 @@ importers:
       generic-pool:
         specifier: ^3.9.0
         version: 3.9.0
-      ioredis:
-        specifier: ^6.0.0
-        version: 6.1.1(supports-color@10.2.2)
       memjs:
         specifier: ^1.3.2
         version: 1.3.2
@@ -2323,6 +2323,22 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+
+  packages/redis:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.1.1(supports-color@10.2.2)
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
@@ -3302,6 +3318,9 @@ importers:
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
       '@blazetrails/responders':
         specifier: workspace:*
         version: link:../../packages/responders
@@ -14493,16 +14512,6 @@ snapshots:
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3(supports-color@10.2.2)
-      denque: 2.1.0
-      redis-errors: 1.2.0
-      standard-as-callback: 2.1.0
-    transitivePeerDependencies:
-      - supports-color
-
-  ioredis@6.1.1(supports-color@8.1.1):
-    dependencies:
-      '@ioredis/commands': 2.4.0
-      debug: 4.4.3(supports-color@8.1.1)
       denque: 2.1.0
       redis-errors: 1.2.0
       standard-as-callback: 2.1.0

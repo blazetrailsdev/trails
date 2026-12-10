@@ -48,26 +48,27 @@
   },
   "peerDependencies": {
     "@blazetrails/pg": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
     "pg": ">=8.19.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/pg": {
       "optional": true
     },
-    "pg": {
+    "@blazetrails/redis": {
       "optional": true
     },
-    "ioredis": {
+    "pg": {
       "optional": true
     }
   },
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/pg": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@rails/actioncable": "8.0.200",
-    "@types/node": "26.6.11",
-    "ioredis": "^6.0.0"
+    "@types/node": "26.6.11"
   },
   "mirrors": [
     {

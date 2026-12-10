@@ -21,13 +21,16 @@
       "path": "../date"
     },
     {
-      "path": "../rack"
-    },
-    {
       "path": "../pg"
     },
     {
+      "path": "../rack"
+    },
+    {
       "path": "../rackup"
+    },
+    {
+      "path": "../redis"
     },
     {
       "path": "../ruby-compat"

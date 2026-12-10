@@ -2,7 +2,7 @@ import "../../spec-helper.js";
 import { itWorksForCacheBackedFeatures } from "../../support/cache-store-helper.js";
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
 import { SimpleDelegator } from "@blazetrails/ruby-compat";
-import { Redis } from "ioredis";
+import { Distributed, Redis } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe } from "vitest";
 
 import { Attack } from "../../../lib/index.js";
@@ -19,9 +19,9 @@ describe.runIf(REDIS_URL)("ActiveSupport::Cache::RedisCacheStore as a cache back
     ).__getobj__() as RedisCacheStore;
     await store.clear();
     const redis = store.redis;
-    if (redis instanceof Redis) redis.disconnect();
-    else if ("poolShutdown" in redis) await redis.poolShutdown((c: Redis) => c.disconnect());
-    else await redis.shutdown((c: Redis) => c.disconnect());
+    if (redis instanceof Redis || redis instanceof Distributed) await redis.close();
+    else if ("poolShutdown" in redis) await redis.poolShutdown((c) => c.close());
+    else await redis.shutdown((c) => c.close());
   });
 
   itWorksForCacheBackedFeatures({
