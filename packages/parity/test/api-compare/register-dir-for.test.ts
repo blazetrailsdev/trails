@@ -6,6 +6,7 @@ import type { ParityConfig } from "../../lib/config.js";
 const foreignConfig = {
   sources: [],
   eslintManifestDir: "eslint",
+  marks: {},
   packages: [
     {
       name: "fixture-pack",

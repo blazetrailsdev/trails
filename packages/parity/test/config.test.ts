@@ -8,6 +8,7 @@ import {
   TS_ONLY_PACKAGES,
 } from "../lib/api-compare/config.js";
 import {
+  checkPackageSources,
   findParityConfig,
   libPathsFromConfig,
   loadPackageParityConfigs,
@@ -19,7 +20,7 @@ import {
   packageRubyRoot,
   packageTestGlobs,
 } from "../lib/config.js";
-import { libPathsManifest } from "../../../vendor/sources.js";
+import { SOURCES, activeVersion, libPathsManifest } from "../../../vendor/sources.js";
 import parityConfig from "../../../parity.config.js";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/parity-config");
@@ -153,5 +154,29 @@ describe("mergePackageConventions", () => {
     expect(() =>
       validatePackageParityConfig({ units, conventions: { skipGroups: [] } }, "x.ts"),
     ).toThrow("conventions: unknown or repo-wide key `skipGroups`");
+  });
+});
+
+describe("package sources and marks", () => {
+  const units = [{ name: "arel", tsRoot: "packages/arel/lib" }];
+  const rails = activeVersion(SOURCES.find((s) => s.name === "rails")!);
+
+  it("agrees with the root sources", () => {
+    expect(() =>
+      checkPackageSources(SOURCES, [{ sources: [{ name: "rails", version: rails }], units }]),
+    ).not.toThrow();
+  });
+
+  it("refuses a source at another version, or a unit whose source is not named", () => {
+    expect(() =>
+      checkPackageSources(SOURCES, [{ sources: [{ name: "rails", version: "v7.0.0" }], units }]),
+    ).toThrow(`arel: source rails is at ${rails}, not v7.0.0`);
+    expect(() => checkPackageSources(SOURCES, [{ units }])).toThrow(
+      "arel: unit arel is in source rails, not named",
+    );
+  });
+
+  it("keys each package's declared marks by its register directory", () => {
+    expect(parityConfig.marks["packages/arel/parity"]).toContain("param-name");
   });
 });
