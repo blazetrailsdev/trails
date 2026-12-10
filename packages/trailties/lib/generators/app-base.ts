@@ -24,6 +24,7 @@ import { Error } from "./base.js";
 import { AppName } from "./app-name.js";
 import { BundleHelper } from "./bundle-helper.js";
 import { getPackageManager } from "../package-manager.js";
+import { TSort } from "@blazetrails/ruby-compat/tsort";
 
 export type AppBaseOptions = GeneratorOptions & {
   appPath: string;
@@ -305,13 +306,11 @@ export abstract class AppBase extends Base {
     }
     const irrevocable = new Set(Object.keys(active).filter((key) => !metaOptions.includes(key)));
 
-    const deductionOrder: string[] = [];
-    const visit = (key: string): void => {
-      if (deductionOrder.includes(key)) return;
-      for (const child of optionReasons[key] ?? []) visit(child);
-      deductionOrder.push(key);
-    };
-    Object.keys(optionReasons).forEach(visit);
+    const deductionOrder = TSort.tsort<string>(
+      (block: (key: string) => unknown) => Object.keys(optionReasons).forEach((key) => block(key)),
+      (key: string, block: (reason: string) => unknown) =>
+        optionReasons[key]?.forEach((reason) => block(reason)),
+    );
 
     for (const name of deductionOrder) {
       const activeReasons = (optionReasons[name] ?? []).filter((reason) => reason in active);
