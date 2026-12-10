@@ -19,7 +19,7 @@ const config = {
           ["", "guides/", "guides/idioms", "guides/getting-started", "api/README"].some(
             (p) => path === docs + p,
           ) ||
-          /^packages\/[a-z0-9-]+$/.test(path.slice(docs.length))
+          /^api\/@blazetrails\/[a-z0-9-]+\/README$/.test(path.slice(docs.length))
         )
           return;
         throw new Error(message);

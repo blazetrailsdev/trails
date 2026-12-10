@@ -6,9 +6,9 @@ description: Fragment caching in templates, low-level caching through Trails.cac
 # Caching with Trails: An Overview
 
 > **See also:** [Guides index](./index.md) ·
-> [activesupport package](/packages/activesupport) ·
-> [actionview package](/packages/actionview) ·
-> [solid-cache package](/packages/solid-cache)
+> [activesupport package](/api/@blazetrails/activesupport/README) ·
+> [actionview package](/api/@blazetrails/actionview/README) ·
+> [solid-cache package](/api/@blazetrails/solid-cache/README)
 
 The cheapest work is work you do not repeat. This guide covers the places a
 Trails application can keep a result and hand it back next time:
@@ -176,7 +176,7 @@ the key by hand when the helper changes.
 
 Solid Cache is a cache kept in a database table rather than in memory. It
 holds far more than a memory store can, survives restarts, and needs no extra
-service. trails ports the gem as [`@blazetrails/solid-cache`](/packages/solid-cache).
+service. trails ports the gem as [`@blazetrails/solid-cache`](/api/@blazetrails/solid-cache/README).
 
 ### Configuring the Database
 

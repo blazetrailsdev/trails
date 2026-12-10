@@ -7,7 +7,7 @@ description: Applying a template to a new or existing app, and the generator act
 
 > **See also:** [Guides index](./index.md) ·
 > [Creating and Customizing Trails Generators & Templates](./generators.md) ·
-> [trailties package](/packages/trailties) · [thor package](/packages/thor)
+> [trailties package](/api/@blazetrails/trailties/README) · [thor package](/api/@blazetrails/thor/README)
 
 An application template is a TypeScript file that changes an app as it is
 generated: it adds packages, writes initializers, draws routes and runs

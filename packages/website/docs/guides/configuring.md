@@ -7,7 +7,7 @@ description: Where a Trails app's configuration lives, the order it runs in, and
 
 > **See also:** [Guides index](./index.md) ·
 > [Getting Started with Engines](./engines.md) ·
-> [trailties package](/packages/trailties)
+> [trailties package](/api/@blazetrails/trailties/README)
 
 A trails application is configured in TypeScript. Every file that Rails keeps
 as Ruby under `config/` has a `.ts` counterpart in a generated app, and each
@@ -61,7 +61,7 @@ Setting names are camelCase where Rails spells them in snake_case:
 `config.time_zone` is `config.timeZone`, `config.active_record` is
 `config.activeRecord`. Values that are symbols in Ruby, such as a log level or
 a week day, are strings that keep their colon (`":monday"`); see the
-[trailties package page](/packages/trailties) for the full list.
+[trailties package page](/api/@blazetrails/trailties/README) for the full list.
 
 ### Versioned Default Values
 
@@ -231,7 +231,7 @@ concurrency. A checkout that waits longer than `checkoutTimeout` seconds
 raises `ActiveRecord.ConnectionTimeoutError`. Because one Node process serves
 many requests concurrently, size the pool by how many queries may be in flight
 at once, not by a thread count; see the
-[activerecord package page](/packages/activerecord).
+[activerecord package page](/api/@blazetrails/activerecord/README).
 
 ## Custom Configuration
 

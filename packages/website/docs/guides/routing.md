@@ -8,7 +8,7 @@ description: How the trails router maps URLs to controller actions, how resource
 > **See also:** [Guides index](./index.md) ·
 > [Action Controller Overview](./action-controller-overview.md) ·
 > [Trails on Rack](./rails-on-rack.md) ·
-> [actionpack package](/packages/actionpack)
+> [actionpack package](/api/@blazetrails/actionpack/README)
 
 The router reads a request's verb and path and picks the controller action
 that answers it. It also works the other way: from a route's name it builds

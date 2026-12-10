@@ -7,7 +7,7 @@ description: Reading data with Active Record in Trails — finders, batches, con
 
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
-> [activerecord package](/packages/activerecord) · [arel package](/packages/arel)
+> [activerecord package](/api/@blazetrails/activerecord/README) · [arel package](/api/@blazetrails/arel/README)
 
 Active Record builds SQL for you from method chains on a model. This guide
 covers:
@@ -351,4 +351,4 @@ const plan = await User.where({ id: 1 }).joins("orders").explain();
 ```
 
 To build SQL nodes directly, for conditions the hash form cannot express, see
-the [arel package](/packages/arel).
+the [arel package](/api/@blazetrails/arel/README).

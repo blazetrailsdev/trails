@@ -7,7 +7,7 @@ description: Reporting errors through Trails.error — subscribing a reporter, h
 
 > **See also:** [Guides index](./index.md) ·
 > [Debugging Trails Applications](./debugging-rails-applications.md) ·
-> [activesupport package](/packages/activesupport)
+> [activesupport package](/api/@blazetrails/activesupport/README)
 
 Every application raises errors it did not plan for. This guide covers the one
 place a Trails app sends them, so that an error-tracking service sees them all

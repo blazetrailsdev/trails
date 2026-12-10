@@ -7,7 +7,7 @@ description: Building a mountable Trails engine — generating one, giving it mo
 
 > **See also:** [Guides index](./index.md) ·
 > [Configuring Trails Applications](./configuring.md) ·
-> [trailties package](/packages/trailties)
+> [trailties package](/api/@blazetrails/trailties/README)
 
 An engine is a small application that runs inside another one. It has its own
 models, controllers, views and routes, and a host app mounts it at a path. This
@@ -228,7 +228,7 @@ tests boot it. Run them from the engine's root:
 pnpm trails test
 ```
 
-Tests use Vitest; see the [trailties package page](/packages/trailties).
+Tests use Vitest; see the [trailties package page](/api/@blazetrails/trailties/README).
 In a functional test, a request goes through the dummy app, so a route path
 names the engine's mount point.
 

@@ -7,7 +7,7 @@ description: How a Trails controller receives a request, reads its parameters, k
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
 > [Action Controller Advanced Topics](./action-controller-advanced-topics.md) ·
-> [actionpack package](/packages/actionpack)
+> [actionpack package](/api/@blazetrails/actionpack/README)
 
 This guide follows a request from the router into a controller and back out
 as a response. After reading it you will know:
@@ -60,7 +60,7 @@ export class PostsController extends ActionController.Base {
 
 An action is named after its method, in camelCase, everywhere it is mentioned;
 the file and locale key named after an action use kebab-case. That rule is in
-the [actionpack package notes](/packages/actionpack).
+the [actionpack package notes](/api/@blazetrails/actionpack/README).
 
 Most applications define one `ApplicationController` that every other
 controller extends, and put shared behaviour (authentication, error handling)
@@ -264,5 +264,5 @@ and health checks.
 - [Action Controller Advanced Topics](./action-controller-advanced-topics.md)
   covers forgery protection, HTTP authentication, file downloads, log
   filtering, and error handling.
-- [actionpack](/packages/actionpack) lists each deviation from Rails the
+- [actionpack](/api/@blazetrails/actionpack/README) lists each deviation from Rails the
   package carries.

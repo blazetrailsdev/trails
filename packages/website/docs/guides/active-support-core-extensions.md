@@ -7,8 +7,8 @@ description: The Active Support helpers Rails adds to Ruby's core classes, as Tr
 
 > **See also:** [Guides index](./index.md) ·
 > [Active Model Basics](./active-model-basics.md) ·
-> [activesupport package](/packages/activesupport) ·
-> [ruby-compat package](/packages/ruby-compat)
+> [activesupport package](/api/@blazetrails/activesupport/README) ·
+> [ruby-compat package](/api/@blazetrails/ruby-compat/README)
 
 Rails reopens Ruby's `Object`, `String`, `Array`, `Hash` and the other core
 classes to add methods such as `blank?`, `squish` and `index_by`. This guide
@@ -321,7 +321,7 @@ Symbol keys, which a JavaScript object never has.
 
 ## Extensions to `Date`, `DateTime` and `Time`
 
-Dates and times are the [date package](/packages/date) and Active Support's
+Dates and times are the [date package](/api/@blazetrails/date/README) and Active Support's
 `TimeWithZone`, built on `Temporal`. Their calculations (`beginningOfDay`,
 `nextWeek`, `advance`, …) are methods on those classes rather than free
 functions, because the receiver is a Trails class, not a native one.
@@ -334,5 +334,5 @@ place, so a reader never sees a half-written file.
 ## Extensions to `NameError` and `LoadError`
 
 Ruby's `NameError` and `LoadError` live in the
-[ruby-compat package](/packages/ruby-compat), which is where Trails keeps
+[ruby-compat package](/api/@blazetrails/ruby-compat/README), which is where Trails keeps
 every Ruby core class it needs.
