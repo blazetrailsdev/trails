@@ -155,7 +155,7 @@ describe("TestConnectionPool", () => {
     expect(pool.then).toBe(pool.with);
   });
 
-  // PERMANENT-SKIP: ruby-compat's `Timeout.timeout` races the block and cannot interrupt a JS body (packages/ruby-compat/lib/timeout.ts), so the expiry raises before `with`'s `ensure` has checked the connection in.
+  // BLOCKED: timeout-interrupts-blocked-body
   it.skip("with timeout", async () => {
     const pool = new ConnectionPool({ timeout: 0, size: 1 }, () => new Object());
 

@@ -20,19 +20,34 @@ import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./s
 type DalliClient = Client & { with<T>(block: (c: Client) => T | Promise<T>): Promise<T> };
 type MemCacheClient = DalliClient | ConnectionPool<Client>;
 /** @noRailsEquivalent PERMANENT */
-class DalliError extends Error {
-  /** @noRailsEquivalent PERMANENT */
-  static [Symbol.hasInstance](error: unknown): boolean {
-    return (
-      error instanceof Error && (error.constructor === Error || error instanceof AggregateError)
-    );
+class DalliError extends Error {}
+
+/** @noRailsEquivalent PERMANENT */
+function _raiseDalliError(error: unknown): never {
+  if (error instanceof Error && (error.constructor === Error || error instanceof AggregateError)) {
+    throw new DalliError(error.message, { cause: error });
   }
+  throw error;
 }
 
 /** @noRailsEquivalent PERMANENT */
 function _dalliClient(client: Client): DalliClient {
-  return Object.assign(client, {
-    with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => await block(client),
+  const dalli = new Proxy(client, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        try {
+          const result: unknown = Reflect.apply(value, target, args);
+          return result instanceof Promise ? result.catch(_raiseDalliError) : result;
+        } catch (error) {
+          return _raiseDalliError(error);
+        }
+      };
+    },
+  });
+  return Object.assign(dalli, {
+    with: async <T>(block: (c: Client) => T | Promise<T>): Promise<T> => await block(dalli),
   });
 }
 
@@ -177,7 +192,7 @@ export class MemCacheStore extends Store implements CacheStore {
 
     if (poolOptions) {
       return new ConnectionPool(poolOptions, () =>
-        Client.create(servers, { ...options, threadsafe: false }),
+        _dalliClient(Client.create(servers, { ...options, threadsafe: false })),
       );
     } else {
       return _dalliClient(Client.create(servers, options));
