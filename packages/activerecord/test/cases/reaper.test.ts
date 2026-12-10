@@ -68,7 +68,7 @@ describe("ReaperTest", () => {
 
   beforeEach(() => {
     restoreReaperState = snapshotReaperState();
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   });
 
   afterEach(async () => {
@@ -90,7 +90,7 @@ describe("ReaperTest", () => {
 
     const reaper = new Reaper(fp, 60);
     reaper.run();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_001);
     expect(fp.reaped).toBeTruthy();
     expect(fp.flushed).toBeTruthy();
   });
@@ -177,7 +177,7 @@ describe("ReaperTest", () => {
     new Reaper(discardedPool, 60).run();
     new Reaper(pool, 60).run();
 
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_001);
 
     expect(discardedPool.reaped).toBeFalsy();
     expect(pool.reaped).toBeTruthy();
