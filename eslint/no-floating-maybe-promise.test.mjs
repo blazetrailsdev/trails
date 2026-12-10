@@ -25,6 +25,8 @@ const declarations = `
   declare namespace local { interface Promise { then(fn: () => void): void } }
   declare function shadowed(): local.Promise | void;
   declare const obj: { reset?(): PromiseLike<void> | void };
+  declare class Pool { then(block: (conn: string) => void): Promise<void>; }
+  declare const registry: { set(key: object, value: Pool): Pool };
 `;
 
 const at = (statement) => ({
@@ -41,6 +43,7 @@ tester.run("no-floating-maybe-promise", rule, {
     `${declarations} async function f() { await maybeLater(); }`,
     `${declarations} function f() { return maybeLater(); }`,
     `${declarations} const x = maybeLater();`,
+    `${declarations} registry.set({}, new Pool());`,
   ].map((code) => ({ code, filename: `${fixture}/file.ts` })),
   invalid: [at("maybeLater();"), at("void maybeLater();"), at("thenable();"), at("obj.reset?.();")],
 });

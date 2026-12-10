@@ -7,10 +7,14 @@
  * off), so `PromiseLike<void> | void` floats unreported. A type with a
  * built-in `Promise` member is upstream's finding and is not reported twice.
  * Like upstream with `ignoreVoid: false`, it reads an expression statement or
- * its `void` operand; the call is the only form the seeded sites take.
+ * its `void` operand; the call is the only form the seeded sites take. A
+ * thenable object, whose every `then` a class declares outside the default
+ * library (`isThenableObject`), is not a maybe-promise.
  *
  * Hard rules: no node:* imports, no process.* references.
  */
+
+import { isThenableObject } from "./constructor-creates-no-promise.mjs";
 
 function constituents(type) {
   return type.isUnion() ? type.types : [type];
@@ -24,9 +28,9 @@ function isBuiltinPromise(program, type) {
   );
 }
 
-function isThenable(checker, type, tsNode) {
+function isThenable(checker, type, tsNode, program) {
   const then = type.getProperty("then");
-  if (then === undefined) return false;
+  if (then === undefined || isThenableObject(then, program)) return false;
   return checker.getTypeOfSymbolAtLocation(then, tsNode).getCallSignatures().length > 0;
 }
 
@@ -54,7 +58,7 @@ export default {
         const tsNode = services.esTreeNodeToTSNodeMap.get(expression);
         const parts = constituents(checker.getApparentType(checker.getTypeAtLocation(tsNode)));
         if (parts.some((part) => isBuiltinPromise(services.program, part))) return;
-        if (parts.some((part) => isThenable(checker, part, tsNode))) {
+        if (parts.some((part) => isThenable(checker, part, tsNode, services.program))) {
           context.report({ node, messageId: "maybePromise" });
         }
       },
