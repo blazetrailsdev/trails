@@ -81,7 +81,7 @@ export class FailureApp extends ActionController.Metal {
     include(this, AbstractController.Callbacks);
     (this as unknown as typeof ActionController.Base).aroundAction(
       (failureApp: unknown, action: () => Promise<void>) =>
-        I18n.withLocale((failureApp as unknown as { i18nLocale(): string }).i18nLocale(), action),
+        I18n.withLocale((failureApp as { i18nLocale(): string }).i18nLocale(), action),
     );
   }
 
@@ -115,7 +115,7 @@ export class FailureApp extends ActionController.Metal {
 
   static get defaultUrlOptions(): Options {
     const parent = constantize(Devise.parentController);
-    return (Tryable.try(parent as object, "defaultUrlOptions") as Options | null | undefined) ?? {};
+    return (Tryable.try(parent, "defaultUrlOptions") as Options | null | undefined) ?? {};
   }
 
   static set defaultUrlOptions(value: Options) {
@@ -384,7 +384,7 @@ export class FailureApp extends ActionController.Metal {
 
   /** @internal */
   protected requestFormat(): unknown {
-    return (this._requestFormat ??= Tryable.try(this.request.format() as object, "ref"));
+    return (this._requestFormat ??= Tryable.try(this.request.format(), "ref"));
   }
 
   /** @internal */

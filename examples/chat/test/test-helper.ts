@@ -422,10 +422,7 @@ export class ChatIntegrationTest extends IntegrationTest {
   /** @internal */
   private findBroadcastsFor(...streambles: unknown[]): string {
     const broadcasting = streambles
-      .map(
-        (streamble) =>
-          (Tryable.try(streamble as object, "toGidParam") as string | null) ?? streamble,
-      )
+      .map((streamble) => (Tryable.try(streamble, "toGidParam") as string | null) ?? streamble)
       .join(":");
 
     const broadcasts = (

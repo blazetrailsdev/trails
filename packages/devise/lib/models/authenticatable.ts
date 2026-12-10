@@ -151,7 +151,7 @@ export const ClassMethods = {
     attributes: unknown,
     error = ":invalid",
   ): Promise<AuthenticatableRecord> {
-    Tryable.try(attributes as object, "permitBang");
+    Tryable.try(attributes, "permitBang");
     attributes = withIndifferentAccess(toH(attributes as Options | { toH(): Options }))
       .slice(...requiredAttributes)
       .deleteIf((_key, value) => isBlank(value));
@@ -279,9 +279,9 @@ export class Authenticatable {
     const record = this as unknown as Record<string, unknown>;
     const value = this.get(attr);
     if (value != null && value !== false) {
-      this.set(attr, Tryable.try(this.get(attr) as object, method));
+      this.set(attr, Tryable.try(this.get(attr), method));
     } else if (rbObjRespondTo(this, attr) && rbObjRespondTo(this, `${attr}=`)) {
-      const newValue = Tryable.try(record[attr] as object, method);
+      const newValue = Tryable.try(record[attr], method);
       record[attr] = newValue;
     }
   }

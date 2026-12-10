@@ -86,7 +86,7 @@ describe("ObjectTryTest", () => {
   });
 
   it("false try", () => {
-    expect(Tryable.try(false as unknown as object, "toString")).toEqual("false");
+    expect(Tryable.try(false, "toString")).toEqual("false");
   });
 
   it("try only block", () => {

@@ -53,7 +53,7 @@ class PersonModel extends Model {
     return new PersonModel({ id });
   }
   equals(other: unknown): boolean {
-    return this.id === Tryable.try(other as object, "id");
+    return this.id === Tryable.try(other, "id");
   }
 }
 include(PersonModel, Identification);

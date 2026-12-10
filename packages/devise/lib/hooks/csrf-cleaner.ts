@@ -15,11 +15,7 @@ Manager.afterAuthentication(async (_record: unknown, warden: Proxy, _options: un
     if (rbObjRespondTo(request, "resetCsrfToken")) {
       await request.resetCsrfToken!();
     } else {
-      await Tryable.try(
-        request.session as { delete(key: string): unknown },
-        "delete",
-        "_csrf_token",
-      );
+      await Tryable.try(request.session, "delete", "_csrf_token");
     }
   }
 });

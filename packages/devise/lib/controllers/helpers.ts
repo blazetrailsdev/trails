@@ -281,7 +281,7 @@ export class Helpers {
   }
 
   requestFormat(this: Host): unknown {
-    return (this._requestFormat ??= Tryable.try(this.request.format() as object, "ref"));
+    return (this._requestFormat ??= Tryable.try(this.request.format(), "ref"));
   }
 
   isNavigationalFormat(this: Host): boolean {

@@ -35,6 +35,6 @@ export class Renderable {
   }
 
   get format(): unknown {
-    return Tryable.try(this.renderable as object, "format");
+    return Tryable.try(this.renderable, "format");
   }
 }

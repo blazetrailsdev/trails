@@ -190,8 +190,7 @@ export class Attachment {
   /** @internal */
   private attachableAttributes(): Record<string, unknown> {
     return (this._attachableAttributes ??= stringifyKeys(
-      (Tryable.try(this.attachable as object, "toRichTextAttributes") as Record<string, unknown>) ??
-        {},
+      (Tryable.try(this.attachable, "toRichTextAttributes") as Record<string, unknown>) ?? {},
     ));
   }
 
