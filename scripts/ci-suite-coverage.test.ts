@@ -168,13 +168,12 @@ function gateRegex(yml: string, name: string): RegExp {
  *  First push to a branch has a zero-SHA base; force-push may
  *  rewrite history out from under us. In either case we can't
  *  reliably compute a diff — fall back to running the full matrix.
- *  activerecord_affected gates the three AR test jobs (sqlite,
- *  postgres, mariadb). True when changes touch activerecord, its
- *  runtime deps (arel/activemodel/activesupport/globalid), or any
- *  cross-cutting file (lockfile, root tsconfig, vitest config,
- *  shared scripts, this workflow). Push to main / schedule /
- *  workflow_dispatch always force true. Pattern mirrors the
- *  AR-touching set in packages/parity/lib/pipeline/run.ts.
+ *  activerecord_affected gates the AR test jobs (sqlite,
+ *  postgres, mariadb). True when a cross-cutting file changed (lockfile,
+ *  root tsconfig, vitest config, shared scripts, this workflow), or when
+ *  scripts/ci/sql-lanes.mjs finds a changed package upstream of a SQL-lane
+ *  suite (see ar_scope). Push to main / schedule / workflow_dispatch always
+ *  force true.
  *  Cross-cutting paths force every per-package gate true. Anything
  *  here affects all packages: workspace topology, root tooling
  *  config, shared scripts, this workflow, composite actions.
@@ -183,19 +182,6 @@ function gateRegex(yml: string, name: string): RegExp {
  *  two in sync. Every carved subtree must still be named in the gate
  *  of whichever job runs its tests, or a change confined to it runs
  *  nothing; scripts/ci-suite-coverage.test.ts enforces that pairing.
- *
- *  AR_PKGS_RE
- *  ruby-compat, i18n, msgpack, tzinfo and nokogiri are runtime or peer deps of
- *  activerecord; a diff confined to them runs SQLite only (sqlite_only below).
- *  AR workspace deps: arel/activemodel/activesupport/globalid/
- *  did-you-mean (per packages/activerecord/package.json).
- *  activerecord-cli consumes @blazetrails/trails-tsc at runtime via its
- *  tsc-wrapper CLI + type-virtualization modules (see
- *  packages/activerecord-cli/lib/), so trails-tsc changes can fail the
- *  suites the AR jobs run — include it in the gate.
- *  activerecord-cli E2E suites run in the three AR DB jobs (its tests
- *  exercise the CLI against real DBs), so cli source changes must also
- *  flip activerecord_affected.
  *
  *  DB_ADAPTER_RE
  *  db_adapter_affected gates nothing on its own: it is the opt-in that
@@ -224,7 +210,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  blocking trails-tsc-tests job, and trails-tsc-coverage.
  *  Workspace consumers of @blazetrails/trails-tsc today: activerecord-cli
  *  (tsc-wrapper + type-virtualization) and scripts/guides-typecheck;
- *  AR consumption is the reason trails-tsc is also in AR_PKGS_RE.
+ *  Its AR consumers are scoped by the dependency graph (ar_scope).
  *
  *  AUDIT: virtualized-dx-type-tests / trailties-tests / leaf-tests
  *  (RFC 0028, audit-virtualized-dx-and-leaf-gates-against-real-inputs)
@@ -245,7 +231,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *    AR's type-virtualization/tsc-wrapper subtrees) would drop coverage
  *    of every AR type change the suite exists to catch.
  *    It has the opposite defect instead: @blazetrails/i18n is in the
- *    tsconfig's paths but in neither AR_PKGS_RE nor TRAILS_TSC_PKGS_RE,
+ *    tsconfig's paths but not in TRAILS_TSC_PKGS_RE,
  *    so an i18n-only PR type-checks against it without running it.
  *    Filed as a separate story rather than fixed here — closing it
  *    widens the gate, which is a burn decision, not an audit finding.
@@ -458,21 +444,26 @@ function gateRegex(yml: string, name: string): RegExp {
  *    non-transactional-row-writes are not kept: they read only
  *    packages/activerecord/.
  *
- *  ar_scope (scripts/ci/scoped-only.sh)
- *  Set when every AR_PKGS_RE path in a non-infra diff is in activestorage,
- *  solid-queue, solid-cable, activerecord-cli or trails-tsc. It lists the
- *  packages to run, and each database lane runs only those, on one shard,
- *  with no DX type step (virtualized-dx still runs for activerecord-cli, which
- *  it builds). Nothing depends on those satellites but trailties, whose own
- *  gate is unchanged. trails-tsc expands to activerecord-cli, solid-cable and
- *  solid-queue, the packages that declare it: core activerecord has no
- *  dependency on it, and the one AR suite that reads it, virtualized-dx, is
- *  gated by trails_tsc_affected. Empty means the full suite; the push arm never
- *  runs the script, so main, the sweeps and workflow_dispatch are full.
+ *  ar_scope (scripts/ci/scoped-only.sh, scripts/ci/sql-lanes.mjs)
+ *  The SQL-lane suites are activerecord plus the packages ar-shard-queue.mts
+ *  runs beside it and activerecord-cli (SUITES in sql-lanes.mjs). A suite is
+ *  affected when a changed package is in its upstream: the suite, its own
+ *  package.json @blazetrails deps of every kind, and from there dependencies,
+ *  peerDependencies and optionalDependencies transitively. devDependencies
+ *  count one hop only: they serve their own package's tests, and following
+ *  them further closes the graph into one cycle (actionpack -dev-> trails-tsc
+ *  -> activerecord-cli -> trailties -> activestorage). If activerecord is
+ *  affected ar_scope is empty and every lane runs in full; otherwise it lists
+ *  the affected suites, which each database lane runs on one shard with no DX
+ *  type step. No affected suite makes activerecord_affected false. An infra
+ *  file, or a change to the gate scripts, eslint or vendor/, leaves it empty.
+ *  The push arm never runs the script, so main, the sweeps and
+ *  workflow_dispatch are full.
  *
- *  sqlite_only (scripts/ci/scoped-only.sh)
- *  True when every AR_PKGS_RE path is in ruby-compat, i18n, msgpack, tzinfo or
- *  nokogiri. postgres-tests and maria-tests skip; main runs them.
+ *  sqlite_only (scripts/ci/scoped-only.sh, scripts/ci/sql-lanes.mjs)
+ *  True when every changed package upstream of a SQL-lane suite is
+ *  ruby-compat, i18n, msgpack, tzinfo, nokogiri or html-sanitizer. postgres-tests and
+ *  maria-tests skip; main runs them.
  *
  *  unit_packages (scripts/ci/scoped-only.sh, scripts/ci/unit-packages.mjs)
  *  The changed packages plus their reverse closure over package.json
@@ -590,6 +581,24 @@ type GateOpts = { cwd?: string; base?: string; head?: string };
 
 /** The filter step's last gate line; ci.yml names the script repo-relative. */
 const SCOPED_ONLY_CALL = "bash scripts/ci/scoped-only.sh";
+
+/** The SQL-lane suites trailties reaches at runtime, and so the scope of anything it carries. */
+const TRAILTIES_SUITES = [
+  "actionmailbox",
+  "actiontext",
+  "activerecord-cli",
+  "activestorage",
+  "devise",
+  "geared-pagination",
+  "lexxy",
+  "pagy",
+  "solid-cable",
+  "solid-cache",
+  "solid-queue",
+  "turbo",
+]
+  .map((p) => `packages/${p}`)
+  .join(" ");
 
 /**
  * The whole-surface comparison scripts scripts/ci/scoped-comparison.sh does not
@@ -938,7 +947,7 @@ describe("CI runs every tooling test suite", () => {
       registration,
     );
     expect(fired.rack_affected).toBe("true");
-    expect(fired.activerecord_affected).toBe("false");
+    expect(fired.trailties_affected).toBe("false");
     const alone = await runGate(INFRA_FILES.join("\n"), registration);
     expect(alone.activerecord_affected).toBe("true");
     expect(fired.db_adapter_affected).toBe("false");
@@ -972,7 +981,6 @@ describe("CI runs every tooling test suite", () => {
         ),
       }),
     );
-    expect(fired.activerecord_affected).toBe("false");
     expect(fired.trailties_affected).toBe("false");
 
     const excluded = await runGate(
@@ -981,7 +989,7 @@ describe("CI runs every tooling test suite", () => {
         "vitest.config.ts": `${VITEST_BEFORE}  "packages/rack-session/test/store.test.ts",\n`,
       }),
     );
-    expect(excluded.activerecord_affected).toBe("true");
+    expect(excluded.trailties_affected).toBe("true");
   });
 
   it("does not sweep a vitest path filter added to ci.yml into the infra gate", async () => {
@@ -1009,9 +1017,8 @@ describe("CI runs every tooling test suite", () => {
         ),
       }),
     );
-    expect(suite.activerecord_affected).toBe("false");
+    expect(suite.trailties_affected).toBe("false");
     expect(added.rack_affected).toBe("true");
-    expect(added.activerecord_affected).toBe("false");
     expect(added.trailties_affected).toBe("false");
 
     for (const after of [
@@ -1494,7 +1501,8 @@ describe("CI runs every tooling test suite", () => {
       expect(thorOnly.thor_only).toBe("true");
       expect(thorOnly.trailties_affected).toBe("true");
       expect(thorOnly.unit_tests_affected).toBe("true");
-      expect(thorOnly.activerecord_affected).toBe("false");
+      expect(thorOnly.activerecord_affected).toBe("true");
+      expect(thorOnly.ar_scope).toBe(TRAILTIES_SUITES);
 
       const withTrailties = await runGate(
         "packages/thor/lib/actions.ts\npackages/trailties/lib/generators/base.ts",
@@ -1567,7 +1575,8 @@ describe("CI runs every tooling test suite", () => {
         "true",
       );
       expect(cableOnly.unit_tests_affected).toBe("true");
-      expect(cableOnly.activerecord_affected).toBe("false");
+      expect(cableOnly.activerecord_affected).toBe("true");
+      expect(cableOnly.ar_scope).toBe(TRAILTIES_SUITES);
       expect(cableOnly.actionpack_affected).toBe("false");
 
       const withTrailties = await runGate(`${cable}\npackages/trailties/lib/generators/base.ts`);
@@ -1651,17 +1660,18 @@ describe("CI runs every tooling test suite", () => {
       const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
       const storage = await runGate("packages/activestorage/lib/app/models/active-storage/blob.ts");
       expect(storage.activerecord_affected).toBe("true");
-      expect(storage.ar_scope).toBe("packages/activestorage");
+      expect(storage.ar_scope).toBe(TRAILTIES_SUITES);
       expect(storage.sqlite_only).toBe("false");
-      expect((await runGate("packages/trails-tsc/lib/index.ts")).ar_scope).toBe(
-        "packages/activerecord-cli packages/solid-cable packages/solid-queue",
+      expect((await runGate("packages/trails-tsc/lib/index.ts")).ar_scope).toBe(TRAILTIES_SUITES);
+      expect((await runGate("packages/devise/lib/a.ts")).ar_scope).toBe("packages/devise");
+      expect((await runGate("packages/turbo/lib/a.ts")).ar_scope).toBe(
+        "packages/lexxy packages/turbo",
       );
+      expect((await runGate("packages/rqrcode/lib/a.ts")).activerecord_affected).toBe("false");
       const tscCore = await runGate("packages/tsc-core/lib/build.ts");
       expect(tscCore.trails_tsc_affected).toBe("true");
       expect(tscCore.activerecord_affected).toBe("true");
-      expect(tscCore.ar_scope).toBe(
-        "packages/activerecord-cli packages/solid-cable packages/solid-queue",
-      );
+      expect(tscCore.ar_scope).toBe(TRAILTIES_SUITES);
       expect(
         (await runGate("packages/solid-queue/lib/a.ts\npackages/activerecord/lib/b.ts")).ar_scope,
       ).toBe("");
@@ -1675,9 +1685,21 @@ describe("CI runs every tooling test suite", () => {
             "packages/activestorage/lib/app/models/active-storage/blob.ts\npackages/parity/lib/api-compare/config.ts",
           )
         ).ar_scope,
-      ).toBe("packages/activestorage");
+      ).toBe(TRAILTIES_SUITES);
     },
   );
+
+  it("scopes by the same suites every database lane's shard queue runs", async () => {
+    const { SUITES } = await import("./ci/sql-lanes.mjs");
+    const queues = (await readFile(CI_YML, "utf8"))
+      .split("\n")
+      .filter((l) => l.includes("node scripts/ci/ar-shard-queue.mts"));
+    expect(queues.length).toBeGreaterThanOrEqual(3);
+    for (const line of queues) {
+      const suites = [...line.matchAll(/\bpackages\/([a-z0-9-]+)\//g)].map((m) => m[1]);
+      expect([...suites, "activerecord-cli"].sort(), line).toEqual([...SUITES].sort());
+    }
+  });
 
   it(
     "runs the foundation packages on SQLite and leaves the adapter lanes to main",
