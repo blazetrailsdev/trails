@@ -23,7 +23,7 @@ on:
     #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
-    #   run-db-adapters     — force the PostgreSQL + MariaDB AR suites on a
+    #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
     #                         draft PR that doesn't touch adapter paths; they
     #                         run unconditionally once it is ready for review.
     #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR

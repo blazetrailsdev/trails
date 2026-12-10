@@ -341,7 +341,8 @@ as convergence classes.
   build/typecheck, lint and the cheap checks) and reports `CI (draft)`, not
   `CI`: a green draft has not run the sharded test suites, which start when it
   is marked ready for review, as do Playground and the website preview. The
-  PG/MariaDB lanes still wait for ready unless the diff touches adapter paths.
+  SQLite, PG and MariaDB lanes wait for ready too, unless the diff touches
+  adapter paths or the PR carries `run-db-adapters`.
   Add the `run-full-ci` label to run the suites and adapter lanes on a draft.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
