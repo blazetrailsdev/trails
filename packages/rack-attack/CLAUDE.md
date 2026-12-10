@@ -21,7 +21,7 @@ section. Ruled by the operator on 2026-12-08 (trails#11282).
 
 The store proxies ask whether an optional gem is loaded
 (`vendor/rack-attack/v6.8.0/lib/rack/attack/store_proxy/dalli_proxy.rb:10-15`,
-`redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). memjs, ioredis and
+`redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). `@blazetrails/dalli`, ioredis and
 generic-pool are optional peers, and ESM has no synchronous load, so this is
 root CLAUDE.md § "An adapter file is loaded by an awaited step":
 `Rack::Attack.loadPath` holds one entry per gem (`dalli`, `redis`,
@@ -30,8 +30,8 @@ The trailtie's `rack-attack.require_store_clients` initializer awaits each one
 that is installed, before `config/initializers` run; code outside a booted
 application awaits the entries it needs before it sets a store, as
 `test/spec-helper.ts` does. An unseated peer reads as not defined, except in `DalliProxy.handle?`, which
-awaits its own two entries when they are unseated: a memjs client stored raw
-answers `increment` itself, so an unwrapped one would never throttle.
+awaits its own two entries when they are unseated: a Dalli client stored raw
+answers `incr` itself, so an unwrapped one would never throttle.
 
 Every `handle?` is then synchronous except `DalliProxy.handle?`, whose pooled
 arm `store.with { |conn| conn.is_a?(::Dalli::Client) }` (`dalli_proxy.rb:15-16`)
