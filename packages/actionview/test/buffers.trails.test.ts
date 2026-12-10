@@ -135,9 +135,9 @@ describe("OutputBuffer", () => {
     expect(new OutputBuffer("x").isBlank()).toBe(false);
   });
 
-  it("capture swaps the buffer and restores it", () => {
+  it("capture swaps the buffer and restores it", async () => {
     const buf = new OutputBuffer("before-");
-    const captured = buf.capture(() => {
+    const captured = await buf.capture(() => {
       buf.append("inside");
     });
     expect(captured.toString()).toBe("inside");
@@ -145,14 +145,14 @@ describe("OutputBuffer", () => {
     expect(buf.toStr()).toBe("before-");
   });
 
-  it("capture restores the buffer when the callback throws", () => {
+  it("capture restores the buffer when the callback throws", async () => {
     const buf = new OutputBuffer("kept");
-    expect(() =>
+    await expect(
       buf.capture(() => {
         buf.append("lost");
         throw new Error("boom");
       }),
-    ).toThrow("boom");
+    ).rejects.toThrow("boom");
     expect(buf.toStr()).toBe("kept");
   });
 
@@ -180,6 +180,56 @@ describe("OutputBuffer", () => {
   });
 });
 
+describe("OutputBuffer#capture across awaits", () => {
+  it("keeps a pending async capture's writes out of a sibling write", async () => {
+    const buf = new OutputBuffer("[");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const pending = buf.capture(async () => {
+      buf.append("a");
+      await gate;
+      buf.append("b");
+    });
+    buf.append("x");
+    release();
+    expect((await pending).toString()).toBe("ab");
+    buf.append("]");
+    expect(buf.toStr()).toBe("[x]");
+  });
+
+  it("keeps two concurrent captures apart", async () => {
+    const buf = new OutputBuffer();
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const [one, two] = await Promise.all([
+      buf.capture(async () => {
+        buf.append("1");
+        await tick();
+        buf.append("1");
+      }),
+      buf.capture(async () => {
+        buf.append("2");
+        await tick();
+        buf.append("2");
+      }),
+    ]);
+    expect([one.toString(), two.toString()]).toEqual(["11", "22"]);
+    expect(buf.toStr()).toBe("");
+  });
+
+  it("captures a nested capture's write into its own block only", async () => {
+    const buf = new OutputBuffer();
+    const outer = await buf.capture(async () => {
+      buf.append("o");
+      const inner = await buf.capture(async () => {
+        await Promise.resolve();
+        buf.append("i");
+      });
+      buf.append(inner);
+    });
+    expect(outer.toString()).toBe("oi");
+  });
+});
+
 describe("RawOutputBuffer", () => {
   it("appends to the wrapped buffer without escaping", () => {
     const buf = new OutputBuffer();
@@ -202,6 +252,18 @@ describe("RawOutputBuffer", () => {
 });
 
 describe("StreamingBuffer", () => {
+  it("restores the page sink after concurrent captures", async () => {
+    const chunks: string[] = [];
+    const buf = new StreamingBuffer((v) => chunks.push(v));
+    const [one, two] = await Promise.all([
+      buf.capture(() => buf.safeAppend("1")),
+      buf.capture(() => buf.safeAppend("2")),
+    ]);
+    buf.safeAppend("after");
+    expect([one.toString(), two.toString()]).toEqual(["1", "2"]);
+    expect(chunks).toEqual(["after"]);
+  });
+
   it("streams concat through the block, escaping unsafe values", () => {
     const chunks: string[] = [];
     const buf = new StreamingBuffer((v) => chunks.push(v));
@@ -239,10 +301,10 @@ describe("StreamingBuffer", () => {
     expect(chunks).toEqual(["<x>", "<x>"]);
   });
 
-  it("capture swaps the sink and restores it", () => {
+  it("capture swaps the sink and restores it", async () => {
     const chunks: string[] = [];
     const buf = new StreamingBuffer((v) => chunks.push(v));
-    const captured = buf.capture(() => buf.safeAppend("inside"));
+    const captured = await buf.capture(() => buf.safeAppend("inside"));
     expect(captured).toBeInstanceOf(SafeBuffer);
     expect(captured.toString()).toBe("inside");
     expect(chunks).toEqual([]);

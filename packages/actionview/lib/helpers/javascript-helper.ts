@@ -39,24 +39,18 @@ export function javascriptCdataSection(content: unknown): SafeBuffer {
   return htmlSafe(`\n//${cdataSection(`\n${String(content ?? "")}\n//`).toString()}\n`);
 }
 
-/** @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge */
-export function javascriptTag(
+export async function javascriptTag(
   this: TagHelperHost & { contentSecurityPolicyNonce(): string | null },
   contentOrOptionsWithBlock: unknown = null,
   htmlOptions: Record<string, unknown> = {},
   block?: () => unknown,
-): SafeBuffer | Promise<SafeBuffer> {
+): Promise<SafeBuffer> {
   let content: unknown;
   if (block) {
     if (isPlainObject(contentOrOptionsWithBlock)) {
       htmlOptions = contentOrOptionsWithBlock;
     }
-    content = capture.call(this, block);
-    if (content instanceof Promise) {
-      return content.then((content) =>
-        javascriptTag.call(this, contentOrOptionsWithBlock, htmlOptions, () => content),
-      );
-    }
+    content = await capture.call(this, block);
   } else {
     content = contentOrOptionsWithBlock;
   }

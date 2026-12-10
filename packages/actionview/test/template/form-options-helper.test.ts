@@ -227,11 +227,11 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("collection select under fields for", () => {
+  it("collection select under fields for", async () => {
     view.post = new Post();
     view.post.author_name = "Babe";
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
       view.concat(f.collectionSelect("author_name", dummyPosts(), "author_name", "author_name"));
     });
 
@@ -241,13 +241,18 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("collection select under fields for with index", () => {
+  it("collection select under fields for with index", async () => {
     view.post = new Post();
     view.post.author_name = "Babe";
 
-    const outputBuffer = view.fieldsFor("post", view.post, { index: 815 }, (f: FormBuilder) => {
-      view.concat(f.collectionSelect("author_name", dummyPosts(), "author_name", "author_name"));
-    });
+    const outputBuffer = await view.fieldsFor(
+      "post",
+      view.post,
+      { index: 815 },
+      (f: FormBuilder) => {
+        view.concat(f.collectionSelect("author_name", dummyPosts(), "author_name", "author_name"));
+      },
+    );
 
     assertDomEqual(
       '<select id="post_815_author_name" name="post[815][author_name]"><option value="&lt;Abe&gt;">&lt;Abe&gt;</option>\n<option value="Babe" selected="selected">Babe</option>\n<option value="Cabe">Cabe</option></select>',
@@ -255,12 +260,12 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("collection select under fields for with auto index", () => {
+  it("collection select under fields for with auto index", async () => {
     view.post = new Post();
     view.post.author_name = "Babe";
     view.post.toParam = () => 815;
 
-    const outputBuffer = view.fieldsFor("post[]", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post[]", view.post, {}, (f: FormBuilder) => {
       view.concat(f.collectionSelect("author_name", dummyPosts(), "author_name", "author_name"));
     });
 
@@ -449,11 +454,11 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("grouped collection select under fields for", () => {
+  it("grouped collection select under fields for", async () => {
     view.post = new Post();
     view.post.origin = "dk";
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
       view.concat(
         f.groupedCollectionSelect(
           "origin",
@@ -537,10 +542,10 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("weekday select under fields for", () => {
+  it("weekday select under fields for", async () => {
     view.digest = new Digest();
 
-    const outputBuffer = view.fieldsFor("digest", view.digest, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("digest", view.digest, {}, (f: FormBuilder) => {
       view.concat(f.weekdaySelect("send_day"));
     });
 
@@ -550,11 +555,11 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("weekday select under fields for with value", () => {
+  it("weekday select under fields for with value", async () => {
     view.digest = new Digest();
     view.digest.send_day = "Monday";
 
-    const outputBuffer = view.fieldsFor("digest", view.digest, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("digest", view.digest, {}, (f: FormBuilder) => {
       view.concat(f.weekdaySelect("send_day"));
     });
 
@@ -634,10 +639,10 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("time zone select under fields for", () => {
+  it("time zone select under fields for", async () => {
     view.firm = new Firm("D");
 
-    const outputBuffer = view.fieldsFor("firm", view.firm, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("firm", view.firm, {}, (f: FormBuilder) => {
       view.concat(f.timeZoneSelect("time_zone"));
     });
 
@@ -647,12 +652,17 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("time zone select under fields for with index", () => {
+  it("time zone select under fields for with index", async () => {
     view.firm = new Firm("D");
 
-    const outputBuffer = view.fieldsFor("firm", view.firm, { index: 305 }, (f: FormBuilder) => {
-      view.concat(f.timeZoneSelect("time_zone"));
-    });
+    const outputBuffer = await view.fieldsFor(
+      "firm",
+      view.firm,
+      { index: 305 },
+      (f: FormBuilder) => {
+        view.concat(f.timeZoneSelect("time_zone"));
+      },
+    );
 
     assertDomEqual(
       '<select id="firm_305_time_zone" name="firm[305][time_zone]"><option value="A">A</option>\n<option value="B">B</option>\n<option value="C">C</option>\n<option value="D" selected="selected">D</option>\n<option value="E">E</option></select>',
@@ -660,11 +670,11 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("time zone select under fields for with auto index", () => {
+  it("time zone select under fields for with auto index", async () => {
     view.firm = new Firm("D");
     view.firm.toParam = () => 305;
 
-    const outputBuffer = view.fieldsFor("firm[]", view.firm, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("firm[]", view.firm, {}, (f: FormBuilder) => {
       view.concat(f.timeZoneSelect("time_zone"));
     });
 
@@ -1252,11 +1262,16 @@ describe("FormOptionsHelperTest", () => {
   const requiredExpected = (inner: string, attrs = "") =>
     `<select id="post_category" name="post[category]" required="required"${attrs}>${inner}<option value="abe">abe</option>\n<option value="mus">mus</option>\n<option value="hest">hest</option></select>`;
 
-  it("select under fields for with index", () => {
+  it("select under fields for with index", async () => {
     newPost("<mus>");
-    const outputBuffer = view.fieldsFor("post", view.post, { index: 108 }, (f: FormBuilder) => {
-      view.concat(f.select("category", abeMusHest));
-    });
+    const outputBuffer = await view.fieldsFor(
+      "post",
+      view.post,
+      { index: 108 },
+      (f: FormBuilder) => {
+        view.concat(f.select("category", abeMusHest));
+      },
+    );
     assertDomEqual(
       postCategory(
         abeMusHestOptions("", SEL, ""),
@@ -1266,10 +1281,10 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("select under fields for with auto index", () => {
+  it("select under fields for with auto index", async () => {
     newPost("<mus>");
     view.post.toParam = () => 108;
-    const outputBuffer = view.fieldsFor("post[]", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post[]", view.post, {}, (f: FormBuilder) => {
       view.concat(f.select("category", abeMusHest));
     });
     assertDomEqual(
@@ -1281,22 +1296,22 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("select under fields for with string and given prompt", () => {
+  it("select under fields for with string and given prompt", async () => {
     view.post = new Post();
     const options = view.raw(
       '<option value="abe">abe</option><option value="mus">mus</option><option value="hest">hest</option>',
     );
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
       view.concat(f.select("category", options, { prompt: "The prompt" }));
     });
     assertDomEqual(postCategory(`<option value="">The prompt</option>\n${options}`), outputBuffer);
   });
 
-  it("select under fields for with block", () => {
+  it("select under fields for with block", async () => {
     view.post = new Post();
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, async (f: FormBuilder) => {
       view.concat(
-        f.select("category", null, {}, {}, () => {
+        await f.select("category", null, {}, {}, () => {
           view.concat(view.contentTag("option", "hello world"));
         }),
       );
@@ -1304,10 +1319,10 @@ describe("FormOptionsHelperTest", () => {
     assertDomEqual(postCategory("<option>hello world</option>"), outputBuffer);
   });
 
-  it("select under fields for with block without options", () => {
+  it("select under fields for with block without options", async () => {
     view.post = new Post();
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
-      view.concat(f.select("category", null, {}, {}, () => {}));
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, async (f: FormBuilder) => {
+      view.concat(await f.select("category", null, {}, {}, () => {}));
     });
     assertDomEqual(postCategory(""), outputBuffer);
   });
@@ -1732,11 +1747,11 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("select under fields for", () => {
+  it("select under fields for", async () => {
     view.post = new Post();
     view.post.category = "<mus>";
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: FormBuilder) => {
       view.concat(f.select("category", ["abe", "<mus>", "hest"]));
     });
 
@@ -1746,10 +1761,10 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  it("fields for with record inherited from hash", () => {
+  it("fields for with record inherited from hash", async () => {
     const map = new Map();
 
-    const outputBuffer = view.fieldsFor("map", map, {}, (f: FormBuilder) => {
+    const outputBuffer = await view.fieldsFor("map", map, {}, (f: FormBuilder) => {
       view.concat(f.select("category", ["abe", "<mus>", "hest"]));
     });
 
