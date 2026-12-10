@@ -111,7 +111,10 @@ export function _readFile(filename: string): string {
   return contents;
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export function _readMtime(filename: string): Date {
   const mtime = fileMtimes.get(filename);
   if (mtime !== undefined && !(mtime instanceof Date)) throw mtime.error;
