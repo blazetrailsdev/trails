@@ -3,7 +3,7 @@ import path from "path";
 import os from "os";
 import { DurationSequencer } from "./scripts/ci/duration-sequencer.js";
 import { isolationDistPath, isolationDistResolver } from "./scripts/ci/isolation-dist-resolver.js";
-import { trailsPlugin } from "./packages/vite-server-trails/lib/plugin.js";
+import { autoloadPlugin } from "./packages/vite-server-trails/lib/autoload.js";
 import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-forks-default.js";
 
 // AR_DB_FORKS (read in test-setup-worker-db.ts) requests a vitest worker
@@ -1018,7 +1018,7 @@ export default defineConfig({
       },
       {
         resolve: otherResolve,
-        plugins: ISOLATION_DIST ? [isolationDistResolver(), trailsPlugin()] : [trailsPlugin()],
+        plugins: ISOLATION_DIST ? [isolationDistResolver(), autoloadPlugin()] : [autoloadPlugin()],
         test: {
           name: "trailties",
           globals: true,
