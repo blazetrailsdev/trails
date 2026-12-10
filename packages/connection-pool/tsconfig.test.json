@@ -2,8 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "dist-test",
-    "rootDir": "."
+    "rootDir": ".",
+    "types": ["@blazetrails/vitest-matchers"]
   },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.json" }]
+  "references": [{ "path": "./tsconfig.json" }, { "path": "../vitest-matchers" }]
 }

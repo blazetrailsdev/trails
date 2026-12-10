@@ -1,12 +1,13 @@
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { ConnectionPool } from "../connection-pool.js";
+import { ConnectionPool } from "./connection-pool.js";
 
 type Kwargs = Record<string, unknown>;
 
 export class Wrapper<C = unknown> {
   static readonly METHODS = ["with", "poolShutdown", "poolSize", "poolAvailable", "wrappedPool"];
 
+  /** @internal */
   _pool: ConnectionPool<C>;
 
   constructor(options: Kwargs | (() => C) = {}, block?: () => C) {
