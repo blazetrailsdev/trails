@@ -23,9 +23,11 @@ on:
     #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
-    #   run-db-adapters     — force the PostgreSQL + MariaDB AR suites on a
+    #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
     #                         draft PR that doesn't touch adapter paths; they
     #                         run unconditionally once it is ready for review.
+    #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
+    #                         (they otherwise start on ready_for_review).
     #   website             — force the Website build on a PR that doesn't
     #                         touch packages/website/
     #   release             — everything a release PR runs (below), on any PR.
@@ -33,7 +35,8 @@ on:
     # `pnpm release:version` writes it) is a release PR with no label: it turns
     # on the Website build, the parity suites, Quickstart and every `run-*`
     # suite above, all in the `ci` aggregator's `needs:` but Bun Tests.
-    # `ready_for_review` is what starts the draft-deferred PG/MariaDB suites;
+    # `ready_for_review` is what starts the draft-deferred sharded suites and
+    # PG/MariaDB suites;
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
@@ -44,11 +47,13 @@ on:
     - cron: "0 7 * * *"
   workflow_dispatch:
 
-# Cancel superseded runs on PR pushes; keep main/schedule runs intact so
+# Cancel superseded runs on PR pushes and on non-main branch runs (diag-*
+# dispatches);
+# keep main push/schedule runs intact so
 # post-merge sweeps and timing reports aren't lost.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref != 'refs/heads/main') }}
 
 permissions:
   contents: read
@@ -1138,6 +1143,7 @@ jobs:
     name: Unit Tests
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
       needs.changes.outputs.docs_only != 'true' &&
       needs.changes.outputs.unit_tests_affected == 'true' &&
       needs.changes.outputs.unit_packages != 'none'
@@ -1241,6 +1247,7 @@ jobs:
     name: Leaf Tests
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
       needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.rack_affected == 'true' ||
       needs.changes.outputs.actioncable_affected == 'true' ||
@@ -1296,6 +1303,7 @@ jobs:
     name: Action Pack Tests
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
       needs.changes.outputs.docs_only != 'true' &&
       needs.changes.outputs.actionpack_affected == 'true'
     runs-on: ubuntu-24.04
@@ -1316,6 +1324,7 @@ jobs:
     name: System Tests (chromium)
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
       needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.actionpack_affected == 'true' ||
       needs.changes.outputs.trailties_affected == 'true' ||
@@ -1360,6 +1369,7 @@ jobs:
     name: Trailties Tests
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
       needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
       needs.changes.outputs.actioncable_only == 'true')
@@ -1410,10 +1420,11 @@ jobs:
     name: Generated App Tests
     needs: changes
     if: >-
-      (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') &&
+      ((contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
       (needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true'))
+      needs.changes.outputs.activerecord_affected == 'true')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3351,7 +3362,7 @@ jobs:
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
-    name: CI
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
     if: ${{ always() }}
     needs:
       - changes
@@ -3405,6 +3416,8 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           PLAN_LANES: ${{ needs.plan.outputs.lanes }}
+          SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
+          VITE_BUNDLE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           AR_AFFECTED: ${{ needs.changes.outputs.activerecord_affected }}
           AP_AFFECTED: ${{ needs.changes.outputs.actionpack_affected }}
@@ -3461,6 +3474,13 @@ jobs:
               if jq -e --arg j "$job" 'has($j) and .[$j].run == false' <<<"$PLAN_LANES" >/dev/null; then
                 continue
               fi
+              case "$job" in
+                unit-tests|leaf-tests|actionpack-tests|system-tests|trailties-tests|generated-app-tests)
+                  if [ "$SUITES_DRAFT_DEFERRED" = "true" ] && { [ "$job" != generated-app-tests ] || [ "$VITE_BUNDLE_LABEL" != "true" ]; }; then
+                    continue
+                  fi
+                  ;;
+              esac
               case "$job" in
                 changes|ci) continue ;;
                 preflight)
@@ -3637,7 +3657,7 @@ jobs:
           fi
           jq -r '
             .jobs[]
-            | select(.name != "CI")
+            | select(.name != "CI" and .name != "CI (draft)")
             | select(.started_at != null and .completed_at != null)
             | [
                 ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)),

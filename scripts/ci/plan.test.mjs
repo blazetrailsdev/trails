@@ -40,7 +40,7 @@ describe("plan: SQL lanes", () => {
   });
 
   it("defers the adapter lanes on a draft PR unless an adapter path, label or release opts in", () => {
-    expect(running({ ...DRAFT_PR, changes: changes() })).toEqual(["sqlite-tests[1,2,3]"]);
+    expect(running({ ...DRAFT_PR, changes: changes() })).toEqual([]);
     const adapters = ["maria-tests[1,2,3]", "postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"];
     expect(running({ ...DRAFT_PR, changes: changes({ db_adapter_affected: "true" }) })).toEqual(
       adapters,
@@ -48,6 +48,7 @@ describe("plan: SQL lanes", () => {
     expect(running({ ...DRAFT_PR, labels: ["run-db-adapters"], changes: changes() })).toEqual(
       adapters,
     );
+    expect(running({ ...DRAFT_PR, labels: ["run-full-ci"], changes: changes() })).toEqual(adapters);
     const release = running({ ...DRAFT_PR, changes: changes({ release: "true" }) });
     expect(release).toEqual(expect.arrayContaining([...adapters, "bun-tests[1,2,3]"]));
   });
