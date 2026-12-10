@@ -140,4 +140,47 @@ describe("Reaper", () => {
     await vi.advanceTimersByTimeAsync(2 * (FREQUENCY * 1000 + 1));
     expect(reaps).toBe(0);
   });
+
+  it("discardPool of the last pool at a frequency removes the entry and kills the thread", async () => {
+    const pool: ReapablePool = {
+      reap: async () => {},
+      flush: async () => {},
+      isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
+    };
+    new Reaper(pool, FREQUENCY).run();
+    const thread = reaperInternals().threads.get(FREQUENCY)!;
+
+    await Reaper.discardPool(pool);
+
+    expect(reaperInternals()._pools.has(FREQUENCY)).toBe(false);
+    expect(reaperInternals().threads.has(FREQUENCY)).toBe(false);
+    expect(thread.isAlive()).toBe(false);
+  });
+
+  it("discardPool of one of two pools at a frequency keeps the entry and the thread", async () => {
+    const makePool = (): ReapablePool => ({
+      reap: async () => {},
+      flush: async () => {},
+      isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
+    });
+    const first = makePool();
+    const second = makePool();
+    new Reaper(first, FREQUENCY).run();
+    new Reaper(second, FREQUENCY).run();
+    const thread = reaperInternals().threads.get(FREQUENCY)!;
+
+    await Reaper.discardPool(first);
+
+    expect(
+      reaperInternals()
+        ._pools.get(FREQUENCY)!
+        .map((ref) => ref.deref()),
+    ).toEqual([second]);
+    expect(reaperInternals().threads.get(FREQUENCY)).toBe(thread);
+    expect(thread.isAlive()).toBe(true);
+  });
 });

@@ -49,6 +49,10 @@ export class HashConfig extends DatabaseConfig {
     return toInt(this.configurationHash.pool ?? 5);
   }
 
+  override get minConnections(): number {
+    return toInt(this.configurationHash.minConnections ?? 0);
+  }
+
   override get minThreads(): number {
     return toInt(this.configurationHash.minThreads ?? 0);
   }
