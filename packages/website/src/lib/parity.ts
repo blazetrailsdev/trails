@@ -21,6 +21,12 @@ import type {
   Ratio,
   Summary,
 } from "../../../parity/lib/package-summary.js";
+import {
+  npmDependencies,
+  npmDependencyLines,
+  type NpmDependency,
+  type PackageJsonDeps,
+} from "./npm-dependencies.js";
 
 export const REPO_ROOT = "../..";
 export const SUMMARY_PATH = "packages/parity/lib/output/package-summary.json";
@@ -53,6 +59,7 @@ export interface PackageFigures {
   tests: Ratio | null;
   /** Of `tests`, the permanently skipped or unported Rails tests. */
   testsPermanent: number;
+  npmDependencies: NpmDependency[];
 }
 
 export interface ParityData {
@@ -83,16 +90,16 @@ async function readJson<T>(rel: string, root: string): Promise<T | null> {
 /** Every `packages/<pkg>` whose `package.json` is not `private`, by name. */
 export async function publishedPackages(
   root = REPO_ROOT,
-): Promise<{ dir: string; description: string | null }[]> {
+): Promise<{ dir: string; description: string | null; npmDependencies: NpmDependency[] }[]> {
   const dirs = (await fs.readdir(path.join(root, "packages"))).sort();
-  const out: { dir: string; description: string | null }[] = [];
+  const out: { dir: string; description: string | null; npmDependencies: NpmDependency[] }[] = [];
   for (const dir of dirs) {
-    const pkg = await readJson<{ private?: boolean; description?: string }>(
+    const pkg = await readJson<PackageJsonDeps & { private?: boolean; description?: string }>(
       `packages/${dir}/package.json`,
       root,
     );
     if (pkg === null || pkg.private === true) continue;
-    out.push({ dir, description: pkg.description ?? null });
+    out.push({ dir, description: pkg.description ?? null, npmDependencies: npmDependencies(pkg) });
   }
   return out;
 }
@@ -117,7 +124,7 @@ export async function loadParity(root = REPO_ROOT): Promise<ParityData> {
     root,
   );
   const packages: PackageFigures[] = [];
-  for (const { dir, description } of await publishedPackages(root)) {
+  for (const { dir, description, npmDependencies } of await publishedPackages(root)) {
     const entry: PackageSummary | undefined = valid?.packages.find((p) => p.name === dir);
     const files = valid?.files.filter((f) => f.package === dir) ?? [];
     const counterpart = entry?.railsCounterpart ?? null;
@@ -142,6 +149,7 @@ export async function loadParity(root = REPO_ROOT): Promise<ParityData> {
         (f) => f.testsTotal,
       ),
       testsPermanent: files.reduce((n, f) => n + (f.testsPermanent ?? 0), 0),
+      npmDependencies,
     });
   }
   return { measuredAt: valid ? measuredAt || "local" : null, buildRef, summary: valid, packages };
@@ -351,7 +359,8 @@ export function packagePage(data: ParityData, pkg: string): string {
   const files = data.summary ? data.summary.files.filter((f) => f.package === pkg) : null;
   const lines = [`# @blazetrails/${pkg}`, ""];
   if (fig?.description) lines.push(fig.description, "");
-  lines.push(...statsLines(data, fig, files), "::: v-pre", "");
+  lines.push(...statsLines(data, fig, files));
+  lines.push(...npmDependencyLines(fig?.npmDependencies ?? []), "::: v-pre", "");
   lines.push(
     ...gapLines(files, data.buildRef),
     ...missingLines(files),
