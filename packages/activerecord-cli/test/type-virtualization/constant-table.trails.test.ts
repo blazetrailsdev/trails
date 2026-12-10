@@ -5,6 +5,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import ts5 from "typescript-5";
+import { appModelsPlugin } from "../../lib/ts-plugin.js";
 import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
 import { collectBaseDescendants } from "../../lib/type-virtualization/transitive-extends-walker.js";
 
@@ -137,6 +139,24 @@ describe("association targets through the constant table", () => {
     constSet(TopLevel, "Settings", Settings);
     expect(Post.reflectOnAssociation("settings")?.className).toBe("Settings");
     expect(AdminUser.reflectOnAssociation("user")?.klass).toBe(User);
+  });
+
+  test("the editor plugin types each target as the tsc path does", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    const files = new Map<string, string>();
+    const read = (relative: string) => {
+      const file = path.join(dir, relative);
+      files.set(file, fs.readFileSync(file, "utf8"));
+    };
+    for (const [file] of Object.values(MODELS)) read(file);
+    read(".trails/autoload/main/constants.generated.d.ts");
+    const file = path.join(dir, "app/models/admin/post.ts");
+    const editor = appModelsPlugin(ts5, files).virtualize(file, files.get(file)!)!.ts;
+    const comments = /declare comments: .*AssociationProxy<import\("\.\/comment\.js"\)\.Comment>/;
+    expect(editor).toMatch(comments);
+    expect(virtualize(dir)).toMatch(comments);
+    expect(editor).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
   });
 
   test("without a table, the class-name registry answers as before", () => {

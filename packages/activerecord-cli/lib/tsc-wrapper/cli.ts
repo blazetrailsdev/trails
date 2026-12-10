@@ -30,6 +30,9 @@ import {
   sortAndDeduplicateDiagnostics,
 } from "./ar-program.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
+import { constantTableTargets } from "../type-virtualization/constant-table.js";
+import { computeRelativeImport } from "../type-virtualization/auto-import.js";
+import { walk } from "../type-virtualization/walker.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
 import type { TseSourceMap } from "./ar-program.js";
@@ -339,15 +342,28 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
-  const { modelFiles, superKeys } =
+  const { modelFiles, superKeys, constantTable } =
     configPath === undefined
       ? { modelFiles: new Set<string>(), superKeys: new Map<string, string>() }
       : collectBaseDescendants(configPath);
   const real = fs.realpathSync(resolved);
   const fileName = [...modelFiles].find((file) => fs.realpathSync(file) === real) ?? resolved;
+  const isModelClass = (cls: ts.ClassDeclaration): boolean =>
+    cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text));
+  let associationTargets: Map<string, string> | undefined;
+  if (constantTable !== undefined) {
+    using retained = tsApi().createSourceFile(fileName, text);
+    associationTargets = constantTableTargets(
+      constantTable,
+      fileName,
+      walk(retained.sourceFile, { isModelClass }),
+      computeRelativeImport,
+      (file, name) => superKeys.has(classKey(file, name)),
+    );
+  }
   const { text: virtualized } = virtualize(text, fileName, {
-    isModelClass: (cls) =>
-      cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text)),
+    isModelClass,
+    associationTargets,
     modelSuperKeys: superKeys,
     schemaColumnsByTable,
     schemaScopes,

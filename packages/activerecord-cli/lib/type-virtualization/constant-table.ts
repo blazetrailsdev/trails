@@ -1,4 +1,4 @@
-import * as ts from "typescript/ast";
+import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { stripQuotes } from "./resolve-target.js";

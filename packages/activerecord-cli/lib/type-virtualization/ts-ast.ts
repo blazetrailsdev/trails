@@ -25,7 +25,9 @@ export let isFunctionExpression = Ast.isFunctionExpression;
 export let isIdentifier = Ast.isIdentifier;
 export let isImportDeclaration = Ast.isImportDeclaration;
 export let isImportEqualsDeclaration = Ast.isImportEqualsDeclaration;
+export let isImportTypeNode = Ast.isImportTypeNode;
 export let isInterfaceDeclaration = Ast.isInterfaceDeclaration;
+export let isLiteralTypeNode = Ast.isLiteralTypeNode;
 export let isModuleBlock = Ast.isModuleBlock;
 export let isModuleDeclaration = Ast.isModuleDeclaration;
 export let isNamedImports = Ast.isNamedImports;
@@ -37,6 +39,7 @@ export let isPrefixUnaryExpression = Ast.isPrefixUnaryExpression;
 export let isPropertyAccessExpression = Ast.isPropertyAccessExpression;
 export let isPropertyAssignment = Ast.isPropertyAssignment;
 export let isPropertyDeclaration = Ast.isPropertyDeclaration;
+export let isPropertySignatureDeclaration = Ast.isPropertySignatureDeclaration;
 export let isSourceFile = Ast.isSourceFile;
 export let isStringLiteral = Ast.isStringLiteral;
 export let isStringLiteralLikeNode = Ast.isStringLiteralLikeNode;
@@ -76,7 +79,9 @@ function current() {
     isIdentifier,
     isImportDeclaration,
     isImportEqualsDeclaration,
+    isImportTypeNode,
     isInterfaceDeclaration,
+    isLiteralTypeNode,
     isModuleBlock,
     isModuleDeclaration,
     isNamedImports,
@@ -88,6 +93,7 @@ function current() {
     isPropertyAccessExpression,
     isPropertyAssignment,
     isPropertyDeclaration,
+    isPropertySignatureDeclaration,
     isSourceFile,
     isStringLiteral,
     isStringLiteralLikeNode,
@@ -120,7 +126,9 @@ function seat(b: Bindings): void {
   isIdentifier = b.isIdentifier;
   isImportDeclaration = b.isImportDeclaration;
   isImportEqualsDeclaration = b.isImportEqualsDeclaration;
+  isImportTypeNode = b.isImportTypeNode;
   isInterfaceDeclaration = b.isInterfaceDeclaration;
+  isLiteralTypeNode = b.isLiteralTypeNode;
   isModuleBlock = b.isModuleBlock;
   isModuleDeclaration = b.isModuleDeclaration;
   isNamedImports = b.isNamedImports;
@@ -132,6 +140,7 @@ function seat(b: Bindings): void {
   isPropertyAccessExpression = b.isPropertyAccessExpression;
   isPropertyAssignment = b.isPropertyAssignment;
   isPropertyDeclaration = b.isPropertyDeclaration;
+  isPropertySignatureDeclaration = b.isPropertySignatureDeclaration;
   isSourceFile = b.isSourceFile;
   isStringLiteral = b.isStringLiteral;
   isStringLiteralLikeNode = b.isStringLiteralLikeNode;
@@ -165,7 +174,9 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
     isIdentifier: t.isIdentifier,
     isImportDeclaration: t.isImportDeclaration,
     isImportEqualsDeclaration: t.isImportEqualsDeclaration,
+    isImportTypeNode: t.isImportTypeNode,
     isInterfaceDeclaration: t.isInterfaceDeclaration,
+    isLiteralTypeNode: t.isLiteralTypeNode,
     isModuleBlock: t.isModuleBlock,
     isModuleDeclaration: t.isModuleDeclaration,
     isNamedImports: t.isNamedImports,
@@ -177,6 +188,8 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
     isPropertyAccessExpression: t.isPropertyAccessExpression,
     isPropertyAssignment: t.isPropertyAssignment,
     isPropertyDeclaration: t.isPropertyDeclaration,
+    isPropertySignatureDeclaration:
+      typescript.isPropertySignature as unknown as typeof Ast.isPropertySignatureDeclaration,
     isSourceFile: t.isSourceFile,
     isStringLiteral: t.isStringLiteral,
     isStringLiteralLikeNode:
