@@ -8,9 +8,9 @@ description: The common attacks on web applications and the defences trails prov
 > **See also:** [Guides index](./index.md) ·
 > [Action Controller Advanced Topics](./action-controller-advanced-topics.md) ·
 > [Active Record Encryption](./active-record-encryption.md) ·
-> [actionpack package](/packages/actionpack) ·
-> [activerecord package](/packages/activerecord) ·
-> [activesupport package](/packages/activesupport)
+> [actionpack package](/api/@blazetrails/actionpack/README) ·
+> [activerecord package](/api/@blazetrails/activerecord/README) ·
+> [activesupport package](/api/@blazetrails/activesupport/README)
 
 trails ships with defences against the attacks most web applications face,
 and most are on by default. This guide walks through the attacks one at a
@@ -35,7 +35,7 @@ password reset flow mailed to the user.
 
 `hasSecurePassword` stores a bcrypt digest of the password in
 `password_digest`, never the password itself, and adds an `authenticate`
-method. Its bcrypt is the [bcrypt package](/packages/bcrypt).
+method. Its bcrypt is the [bcrypt package](/api/@blazetrails/bcrypt/README).
 
 ```ts
 import { Base } from "@blazetrails/activerecord";
@@ -243,7 +243,7 @@ hand.
 Templates escape every interpolated value by default. A string is output
 raw only once marked `htmlSafe`, so mark only strings you built yourself.
 Where users may write some HTML, `sanitize` keeps a permitted list of tags
-and attributes, through the [html-sanitizer package](/packages/html-sanitizer).
+and attributes, through the [html-sanitizer package](/api/@blazetrails/html-sanitizer/README).
 
 ### CSS Injection
 
@@ -323,7 +323,7 @@ geolocation, …) a page may use.
 
 ### Cross-Origin Resource Sharing
 
-The [rack-cors package](/packages/rack-cors) answers CORS preflights and
+The [rack-cors package](/api/@blazetrails/rack-cors/README) answers CORS preflights and
 adds the `Access-Control-*` headers for the origins you allow.
 
 ## Environmental Security

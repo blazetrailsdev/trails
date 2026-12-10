@@ -8,7 +8,7 @@ description: Using PostgreSQL-specific features from Active Record in Trails —
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Migrations](./active-record-migrations.md) ·
 > [Active Record Query Interface](./active-record-querying.md) ·
-> [activerecord package](/packages/activerecord) · [pg package](/packages/pg)
+> [activerecord package](/api/@blazetrails/activerecord/README) · [pg package](/api/@blazetrails/pg/README)
 
 PostgreSQL has column types and schema features that other databases lack.
 Active Record's PostgreSQL adapter knows about them, so a model reads and

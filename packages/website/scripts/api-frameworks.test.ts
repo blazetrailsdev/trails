@@ -72,7 +72,7 @@ describe("API reference frameworks", () => {
       }
     };
     walk(apiSidebar());
-    expect(links).toEqual(listed.map((dir) => `/api/@blazetrails/${dir}/README`));
+    expect(links).toEqual([...metas, ...listed].map((dir) => `/api/@blazetrails/${dir}/README`));
   });
 
   it("indexes a package's included dependencies beneath it", () => {
@@ -84,7 +84,7 @@ describe("API reference frameworks", () => {
       "",
       "## Devise",
       "",
-      "- [@blazetrails/devise-meta](../packages/devise-meta.md)",
+      "- [@blazetrails/devise-meta](@blazetrails/devise-meta/README.md)",
       "- [@blazetrails/devise](@blazetrails/devise/README.md): Authentication",
       "  - [@blazetrails/warden](@blazetrails/warden/README.md)",
       "",

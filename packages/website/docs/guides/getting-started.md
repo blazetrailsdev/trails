@@ -72,7 +72,7 @@ up on the next request.
 
 - [Trails Idioms](./idioms.md) translates the naming, async, options-object
   and block conventions every other guide relies on.
-- The [package pages](/packages/) list each package's ratified deviations from
+- The [package pages](/api/README) list each package's ratified deviations from
   Rails.
 - The [examples](https://github.com/blazetrailsdev/trails/tree/main/examples)
   run the same kind of application on a single server, on AWS Lambda and on

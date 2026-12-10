@@ -6,7 +6,7 @@ description: Background work in a Trails application — job classes, enqueuing 
 # Active Job Basics
 
 > **See also:** [Guides index](./index.md) · [Trails Idioms](./idioms.md) ·
-> [activejob package](/packages/activejob) · [solid-queue package](/packages/solid-queue) ·
+> [activejob package](/api/@blazetrails/activejob/README) · [solid-queue package](/api/@blazetrails/solid-queue/README) ·
 > [Action Mailer Basics](./action-mailer-basics.md)
 
 Active Job gives a Trails application one interface for work that should run
@@ -287,7 +287,7 @@ inspect each job's `isSuccessfullyEnqueued()` afterwards to see which made it.
 
 trails ships the `inline`, `async` and `test` adapters with Active Job and the
 Solid Queue adapter in its own package. Adapters for third-party queue services
-are not ported; see the [activejob package page](/packages/activejob).
+are not ported; see the [activejob package page](/api/@blazetrails/activejob/README).
 
 ## Supported Types for Arguments
 
@@ -298,7 +298,7 @@ dates, times, durations, ranges and `BigDecimal` have built-in serializers.
 ### GlobalID
 
 An Active Record model passed as an argument is stored as its
-[GlobalID](/packages/globalid) and loaded fresh when the job runs, so the job
+[GlobalID](/api/@blazetrails/globalid/README) and loaded fresh when the job runs, so the job
 always sees current data and the payload stays small. If the record is gone by
 then, the job raises `ActiveJob.DeserializationError`.
 

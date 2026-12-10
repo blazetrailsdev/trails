@@ -8,7 +8,7 @@ description: Connecting Trails models through foreign keys — belongsTo, hasOne
 > **See also:** [Guides index](./index.md) ·
 > [Active Record Basics](./active-record-basics.md) ·
 > [Active Record Migrations](./active-record-migrations.md) ·
-> [activerecord package](/packages/activerecord)
+> [activerecord package](/api/@blazetrails/activerecord/README)
 
 An association declares that two models are linked by a foreign key, and
 gives each record methods for reaching, building and changing the records on

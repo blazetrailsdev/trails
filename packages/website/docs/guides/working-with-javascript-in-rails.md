@@ -6,10 +6,10 @@ description: How a Trails application bundles and serves JavaScript through Vite
 # Working with JavaScript in Trails
 
 > **See also:** [Guides index](./index.md) ·
-> [vite-assets package](/packages/vite-assets) ·
-> [vite-trails package](/packages/vite-trails) ·
-> [turbo package](/packages/turbo) ·
-> [stimulus package](/packages/stimulus)
+> [vite-assets package](/api/@blazetrails/vite-assets/README) ·
+> [vite-trails package](/api/@blazetrails/vite-trails/README) ·
+> [turbo package](/api/@blazetrails/turbo/README) ·
+> [stimulus package](/api/@blazetrails/stimulus/README)
 
 This guide covers the browser side of a Trails application:
 
@@ -140,7 +140,7 @@ remove a target element, with some HTML. A controller can answer a form
 submission with a stream instead of a whole page, and a model can broadcast
 streams to every subscribed page over Action Cable, so a change made by one user
 appears on everyone's screen. The `turboStream` tag builder renders them, and
-the broadcastable concern sends them; see the [turbo package](/packages/turbo)
+the broadcastable concern sends them; see the [turbo package](/api/@blazetrails/turbo/README)
 for the full list.
 
 ## Replacements for Rails/UJS Functionality

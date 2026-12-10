@@ -1,7 +1,7 @@
 /**
  * The one reader of `packages/parity/lib/output/package-summary.json` for the site
- * (RFC 0247 § Design 3). The VitePress data loader, the `/packages/` dynamic
- * route and the SvelteKit landing load all call {@link loadParity}, so every
+ * (RFC 0247 § Design 3). The VitePress config, which renders each package's
+ * `/api/` page, and the SvelteKit landing load both call {@link loadParity}, so every
  * figure on the site comes from the same file and carries the commit it was
  * measured at.
  *
@@ -21,6 +21,12 @@ import type {
   Ratio,
   Summary,
 } from "../../../parity/lib/package-summary.js";
+import {
+  npmDependencies,
+  npmDependencyLines,
+  type NpmDependency,
+  type PackageJsonDeps,
+} from "./npm-dependencies.js";
 
 export const REPO_ROOT = "../..";
 export const SUMMARY_PATH = "packages/parity/lib/output/package-summary.json";
@@ -53,6 +59,7 @@ export interface PackageFigures {
   tests: Ratio | null;
   /** Of `tests`, the permanently skipped or unported Rails tests. */
   testsPermanent: number;
+  npmDependencies: NpmDependency[];
 }
 
 export interface ParityData {
@@ -83,16 +90,16 @@ async function readJson<T>(rel: string, root: string): Promise<T | null> {
 /** Every `packages/<pkg>` whose `package.json` is not `private`, by name. */
 export async function publishedPackages(
   root = REPO_ROOT,
-): Promise<{ dir: string; description: string | null }[]> {
+): Promise<{ dir: string; description: string | null; npmDependencies: NpmDependency[] }[]> {
   const dirs = (await fs.readdir(path.join(root, "packages"))).sort();
-  const out: { dir: string; description: string | null }[] = [];
+  const out: { dir: string; description: string | null; npmDependencies: NpmDependency[] }[] = [];
   for (const dir of dirs) {
-    const pkg = await readJson<{ private?: boolean; description?: string }>(
+    const pkg = await readJson<PackageJsonDeps & { private?: boolean; description?: string }>(
       `packages/${dir}/package.json`,
       root,
     );
     if (pkg === null || pkg.private === true) continue;
-    out.push({ dir, description: pkg.description ?? null });
+    out.push({ dir, description: pkg.description ?? null, npmDependencies: npmDependencies(pkg) });
   }
   return out;
 }
@@ -117,7 +124,7 @@ export async function loadParity(root = REPO_ROOT): Promise<ParityData> {
     root,
   );
   const packages: PackageFigures[] = [];
-  for (const { dir, description } of await publishedPackages(root)) {
+  for (const { dir, description, npmDependencies } of await publishedPackages(root)) {
     const entry: PackageSummary | undefined = valid?.packages.find((p) => p.name === dir);
     const files = valid?.files.filter((f) => f.package === dir) ?? [];
     const counterpart = entry?.railsCounterpart ?? null;
@@ -142,6 +149,7 @@ export async function loadParity(root = REPO_ROOT): Promise<ParityData> {
         (f) => f.testsTotal,
       ),
       testsPermanent: files.reduce((n, f) => n + (f.testsPermanent ?? 0), 0),
+      npmDependencies,
     });
   }
   return { measuredAt: valid ? measuredAt || "local" : null, buildRef, summary: valid, packages };
@@ -244,7 +252,7 @@ function statsLines(data: ParityData, fig: PackageFigures | undefined, files: Fi
 }
 
 function gapLines(files: FileRow[] | null, ref: string): string[] {
-  const lines = ["## Gaps by file", ""];
+  const lines = ["### Gaps by file", ""];
   if (files === null) return [...lines, DASH, ""];
   const gaps = files.filter((f) => f.tsFile !== null && fileGap(f) > 0);
   if (gaps.length === 0) return [...lines, "No gaps recorded for this package.", ""];
@@ -268,7 +276,7 @@ function gapLines(files: FileRow[] | null, ref: string): string[] {
 }
 
 function missingLines(files: FileRow[] | null): string[] {
-  const lines = ["## Missing methods", ""];
+  const lines = ["### Missing methods", ""];
   if (files === null) return [...lines, DASH, ""];
   const withNames = files
     .filter((f) => f.tsFile !== null && (f.missingMethods ?? []).length > 0)
@@ -289,7 +297,7 @@ function missingLines(files: FileRow[] | null): string[] {
 }
 
 function unportedLines(files: FileRow[] | null): string[] {
-  const lines = ["## Unported Ruby files", ""];
+  const lines = ["### Unported Ruby files", ""];
   if (files === null) return [...lines, DASH, ""];
   const unported = files
     .filter((f) => f.tsFile === null)
@@ -305,7 +313,7 @@ function unportedLines(files: FileRow[] | null): string[] {
 }
 
 function tagLines(entry: PackageSummary | undefined | null): string[] {
-  const lines = ["## Deviation receipts", ""];
+  const lines = ["### Deviation receipts", ""];
   if (!entry?.tags) return [...lines, DASH, ""];
   const rows = Object.entries(entry.tags).filter(
     ([, c]) => c.PERMANENT + c.CONVERGEABLE + c.none > 0,
@@ -323,7 +331,7 @@ function tagLines(entry: PackageSummary | undefined | null): string[] {
 }
 
 function skipLines(data: ParityData, entry: PackageSummary | undefined | null): string[] {
-  const lines = ["## Permanently skipped tests", ""];
+  const lines = ["### Permanently skipped tests", ""];
   if (!entry) return [...lines, DASH, ""];
   const groups = Object.entries(entry.permanentSkips ?? {}).filter(([, t]) => t.length > 0);
   if (groups.length === 0) return [...lines, "None.", ""];
@@ -344,15 +352,42 @@ function skipLines(data: ParityData, entry: PackageSummary | undefined | null): 
   return lines;
 }
 
-/** The markdown of `docs/packages/<pkg>.md`. */
-export function packagePage(data: ParityData, pkg: string): string {
+/**
+ * The markdown of a package's `/api/@blazetrails/<pkg>/README` page: TypeDoc's
+ * page for the package, or a title and description where TypeDoc writes none,
+ * with the package's facts after its title and its port status at the end.
+ */
+export function packagePage(data: ParityData, pkg: string, typedoc: string | null = null): string {
   const fig = data.packages.find((p) => p.name === pkg);
   const entry = data.summary?.packages.find((p) => p.name === pkg);
   const files = data.summary ? data.summary.files.filter((f) => f.package === pkg) : null;
-  const lines = [`# @blazetrails/${pkg}`, ""];
-  if (fig?.description) lines.push(fig.description, "");
-  lines.push(...statsLines(data, fig, files), "::: v-pre", "");
+  const title = `# @blazetrails/${pkg}`;
+  let head: string;
+  let body: string;
+  const at = typedoc === null ? -1 : typedoc.search(new RegExp(`^${title}$`, "m"));
+  if (typedoc !== null && at >= 0) {
+    head = typedoc.slice(0, at + title.length);
+    body = typedoc.slice(at + title.length).replace(/^\n+/, "");
+  } else {
+    const description = fig?.description ? `${fig.description}\n` : "";
+    const crumb =
+      typedoc === null
+        ? null
+        : new RegExp(`^\\[Documentation\\]\\(.*\\) / @blazetrails/${pkg}$`, "m").exec(typedoc);
+    const split = crumb ? crumb.index + crumb[0].length : 0;
+    head = `${typedoc?.slice(0, split) ?? ""}${crumb ? "\n\n" : ""}${title}`;
+    body = `${description}\n${typedoc?.slice(split).replace(/^\n+/, "") ?? ""}`;
+  }
+  const lines = [head, "", ...statsLines(data, fig, files)];
   lines.push(
+    ...npmDependencyLines(fig?.npmDependencies ?? []),
+    `[packages/${pkg} on GitHub →](${GITHUB_REPO}/tree/${data.buildRef}/packages/${pkg})`,
+    "",
+    body,
+    "## Port status",
+    "",
+    "::: v-pre",
+    "",
     ...gapLines(files, data.buildRef),
     ...missingLines(files),
     ...unportedLines(files),
@@ -360,9 +395,7 @@ export function packagePage(data: ParityData, pkg: string): string {
     ...skipLines(data, data.summary ? entry : null),
     ":::",
     "",
-  );
-  lines.push(
-    "## Ratified deviations",
+    "### Ratified deviations",
     "",
     "Each rule below is ratified in the repository's `CLAUDE.md` files. The first",
     "paragraph is quoted; the link opens the full section at this build's commit.",
@@ -375,7 +408,7 @@ export function packagePage(data: ParityData, pkg: string): string {
   for (const s of sections ?? []) {
     const url = `${GITHUB_REPO}/blob/${data.buildRef}/${s.file}#${s.anchor}`;
     lines.push(
-      `### ${s.heading}`,
+      `#### ${s.heading}`,
       "",
       renderLede(s, data.buildRef),
       "",
@@ -384,11 +417,22 @@ export function packagePage(data: ParityData, pkg: string): string {
     );
   }
   if (sections !== null && sections.length > 0) lines.push(":::", "");
-  lines.push(
-    "## Source",
-    "",
-    `[packages/${pkg} on GitHub →](${GITHUB_REPO}/tree/${data.buildRef}/packages/${pkg})`,
-    "",
-  );
   return lines.join("\n");
+}
+
+/** The port-status table that heads `/api/README`, one row per published package. */
+export function portStatusTable(data: ParityData): string {
+  return [
+    "## Port status",
+    "",
+    `Measured by CI's \`parity:api\` and \`parity:test\` gates at commit ${shortSha(data.measuredAt)}; "—" means no measurement was available to this build.`,
+    "",
+    "| Package | Rails counterpart | API methods | Rails tests |",
+    "| --- | --- | ---: | ---: |",
+    ...data.packages.map(
+      (p) =>
+        `| [${p.name}](@blazetrails/${p.name}/README.md) | ${p.railsCounterpart ? `\`${p.railsCounterpart}\`` : DASH} | ${percent(p.api)} | ${percent(p.tests)} |`,
+    ),
+    "",
+  ].join("\n");
 }
