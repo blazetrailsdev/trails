@@ -17,15 +17,15 @@ describe("TestConnectionPoolTimedStack", () => {
   it("empty eh", async () => {
     const stack = new ConnectionPool.TimedStack({ size: 1 }, () => new Object());
 
-    expect(stack.isEmpty()).toBe(false);
+    expect(stack).not.toBeEmpty();
 
     const popped = await stack.pop();
 
-    expect(stack.isEmpty()).toBe(true);
+    expect(stack).toBeEmpty();
 
     await stack.push(popped!);
 
-    expect(stack.isEmpty()).toBe(false);
+    expect(stack).not.toBeEmpty();
   });
 
   it("length", async () => {
@@ -82,11 +82,13 @@ describe("TestConnectionPoolTimedStack", () => {
       throw new RuntimeError("failure");
     });
 
-    await expect(stack.pop()).rejects.toThrow("failure");
+    let error = (await stack.pop().catch((e: unknown) => e)) as Error;
+    expect(error.message).toBe("failure");
 
-    await expect(stack.pop()).rejects.toThrow("failure");
+    error = (await stack.pop().catch((e: unknown) => e)) as Error;
+    expect(error.message).toBe("failure");
 
-    expect(stack.isEmpty()).toBe(false);
+    expect(stack).not.toBeEmpty();
     expect(stack.length()).toBe(2);
   });
 
@@ -100,18 +102,18 @@ describe("TestConnectionPoolTimedStack", () => {
   });
 
   it("pop empty", async () => {
-    const e = await stack.pop({ timeout: 0 }).catch((error: unknown) => error);
-    expect(e).toBeInstanceOf(ConnectionPool.TimeoutError);
+    const popped = stack.pop({ timeout: 0 });
+    await expect(popped).rejects.toThrow(ConnectionPool.TimeoutError);
+    const e = await popped.catch((error: unknown) => error);
     expect((e as Error).message).toBe("Waited 0 sec, 0/0 available");
 
     expect(await stack.pop({ timeout: 0, exception: false })).toBeNull();
   });
 
   it("pop empty custom exception", async () => {
-    const e = await stack
-      .pop({ timeout: 0, exception: RuntimeError })
-      .catch((error: unknown) => error);
-    expect(e).toBeInstanceOf(RuntimeError);
+    const popped = stack.pop({ timeout: 0, exception: RuntimeError });
+    await expect(popped).rejects.toThrow(RuntimeError);
+    const e = await popped.catch((error: unknown) => error);
     expect((e as Error).message).toBe("Waited 0 sec, 0/0 available");
   });
 
@@ -121,7 +123,7 @@ describe("TestConnectionPoolTimedStack", () => {
     const popped = await stack.pop();
 
     expect(popped).not.toBeNull();
-    expect(stack.isEmpty()).toBe(true);
+    expect(stack).toBeEmpty();
   });
 
   it("pop full with extra conn pushed", async () => {
@@ -182,7 +184,7 @@ describe("TestConnectionPoolTimedStack", () => {
 
     await stack.push(conn!);
 
-    expect(stack.isEmpty()).toBe(false);
+    expect(stack).not.toBeEmpty();
   });
 
   it("push shutdown", async () => {
@@ -194,8 +196,8 @@ describe("TestConnectionPoolTimedStack", () => {
 
     await stack.push(new Object());
 
-    expect(called).not.toHaveLength(0);
-    expect(stack.isEmpty()).toBe(true);
+    expect(called).not.toBeEmpty();
+    expect(stack).toBeEmpty();
   });
 
   it("shutdown", async () => {
@@ -207,8 +209,8 @@ describe("TestConnectionPoolTimedStack", () => {
       called.push(object);
     });
 
-    expect(called).not.toHaveLength(0);
-    expect(stack.isEmpty()).toBe(true);
+    expect(called).not.toBeEmpty();
+    expect(stack).toBeEmpty();
   });
 
   it("shutdown can be called after error", async () => {
@@ -227,10 +229,10 @@ describe("TestConnectionPoolTimedStack", () => {
 
     await expect(stack.shutdown(shutdownProc)).rejects.toThrow(closingError);
 
-    expect(called).toHaveLength(1);
+    expect(called.length).toBe(1);
 
     await stack.shutdown(shutdownProc);
-    expect(called).toHaveLength(3);
+    expect(called.length).toBe(3);
   });
 
   it("reap can be called after error", async () => {
@@ -249,10 +251,10 @@ describe("TestConnectionPoolTimedStack", () => {
 
     await expect(stack.reap({ idleSeconds: 0 }, reapProc)).rejects.toThrow(closingError);
 
-    expect(called).toHaveLength(1);
+    expect(called.length).toBe(1);
 
     await stack.reap({ idleSeconds: 0 }, reapProc);
-    expect(called).toHaveLength(3);
+    expect(called.length).toBe(3);
   });
 
   it("reap", async () => {
@@ -264,8 +266,8 @@ describe("TestConnectionPoolTimedStack", () => {
       called.push(object);
     });
 
-    expect(called).not.toHaveLength(0);
-    expect(stack.isEmpty()).toBe(true);
+    expect(called).not.toBeEmpty();
+    expect(stack).toBeEmpty();
   });
 
   it("reap full stack", async () => {
@@ -286,8 +288,8 @@ describe("TestConnectionPoolTimedStack", () => {
       called.push(object);
     });
 
-    expect(called).toHaveLength(0);
-    expect(stack.isEmpty()).toBe(false);
+    expect(called).toBeEmpty();
+    expect(stack).not.toBeEmpty();
   });
 
   it("reap no block", async () => {
@@ -332,7 +334,7 @@ describe("TestConnectionPoolTimedStack", () => {
     const { stack, called, conn1 } = await reapWithStubbedTimes(1.5);
 
     expect(called).toEqual([conn1]);
-    expect(stack.isEmpty()).toBe(false);
+    expect(stack).not.toBeEmpty();
     expect(stack.idle()).toBe(1);
   });
 
@@ -346,7 +348,7 @@ describe("TestConnectionPoolTimedStack", () => {
   it("reap with multiple connections and idle seconds outside range", async () => {
     const { stack, called } = await reapWithStubbedTimes(3);
 
-    expect(called).toHaveLength(0);
+    expect(called).toBeEmpty();
     expect(stack.idle()).toBe(2);
   });
 
@@ -357,7 +359,10 @@ describe("TestConnectionPoolTimedStack", () => {
 
     let closeAttempts = 0;
     await stack.reap({ idleSeconds: 0 }, async (conn) => {
-      expect(closeAttempts, "Reap is stuck in a loop").toBeLessThan(2);
+      if (closeAttempts >= 2) {
+        // eslint-disable-next-line vitest/no-conditional-expect
+        expect.unreachable("Reap is stuck in a loop");
+      }
       closeAttempts += 1;
       await stack.push(conn);
     });

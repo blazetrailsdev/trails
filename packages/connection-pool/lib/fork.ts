@@ -2,7 +2,7 @@ import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { ObjectSpace } from "@blazetrails/ruby-compat/object-space";
 import { rbObjRespondTo, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { ConnectionPool } from "../connection-pool.js";
+import { ConnectionPool } from "./connection-pool.js";
 
 if (rbObjRespondTo(Process, "fork")) {
   ConnectionPool.INSTANCES = new ObjectSpace.WeakMap();

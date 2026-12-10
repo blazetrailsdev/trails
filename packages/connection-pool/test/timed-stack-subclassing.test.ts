@@ -38,7 +38,16 @@ describe("TestTimedStackSubclassing", () => {
     ext.isConnectionStored = () => {
       throw new RuntimeError(connectionStoredCalled);
     };
-    expect(() => ext.tryFetchConnection()).toThrow(connectionStoredCalled);
+    let e: Error | undefined;
+    expect(() => {
+      try {
+        ext.tryFetchConnection();
+      } catch (error) {
+        e = error as Error;
+        throw error;
+      }
+    }).toThrow();
+    expect(e!.message).toBe(connectionStoredCalled);
 
     ext.tryFetchConnection = function (this: Extension) {
       return this.fetchConnection();

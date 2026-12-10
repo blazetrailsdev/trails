@@ -19,6 +19,7 @@ import { activemodel } from "../../../activemodel/parity/assertion-receipts.js";
 import { activerecord } from "../../../activerecord/parity/assertion-receipts.js";
 import { activestorage } from "../../../activestorage/parity/assertion-receipts.js";
 import { activesupport } from "../../../activesupport/parity/assertion-receipts.js";
+import { connectionPool } from "../../../connection-pool/parity/assertion-receipts.js";
 import { imageProcessing } from "../../../image-processing/parity/assertion-receipts.js";
 import { jbuilder } from "../../../jbuilder/parity/assertion-receipts.js";
 import { loofah } from "../../../html-sanitizer/parity/assertion-receipts.js";
@@ -69,6 +70,7 @@ export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, Assert
   activerecord,
   activestorage,
   activesupport,
+  "connection-pool": connectionPool,
   devise,
   "did-you-mean": didYouMean,
   erubi,

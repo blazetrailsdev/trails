@@ -208,7 +208,7 @@ describe("TestConnectionPool", () => {
       return mock;
     });
 
-    expect(await pool.with(() => true)).toBe(true);
+    await pool.with(() => true);
   });
 
   it("with timeout override", async () => {
@@ -240,7 +240,9 @@ describe("TestConnectionPool", () => {
     };
 
     const options = { foo: 123 };
-    const e = await pool.with(options, () => {}).catch((error: unknown) => error);
+    const withed = pool.with(options, () => {});
+    await expect(withed).rejects.toThrow();
+    const e = await withed.catch((error: unknown) => error);
 
     expect((e as Error).message).toBe(rbInspect(options));
   });
@@ -336,8 +338,9 @@ describe("TestConnectionPool", () => {
   it("checkin never checkout", async () => {
     const pool = new ConnectionPool({ timeout: 0, size: 1 }, () => new Object());
 
-    const e = await pool.checkin().catch((error: unknown) => error);
-    expect(e).toBeInstanceOf(ConnectionPool.Error);
+    const checkedIn = pool.checkin();
+    await expect(checkedIn).rejects.toThrow(ConnectionPool.Error);
+    const e = await checkedIn.catch((error: unknown) => error);
     expect((e as Error).message).toBe("no connections are checked out");
   });
 
@@ -433,10 +436,10 @@ describe("TestConnectionPool", () => {
       { timeout: 2 * NetworkConnection.SLEEP_TIME, size: 1 },
       () => new NetworkConnection(),
     );
-    expect(await pool.isRespondTo("with")).toBe(true);
-    expect(await pool.isRespondTo("doSomething")).toBe(true);
-    expect(await pool.isRespondTo("doMagic")).toBe(true);
-    expect(await pool.isRespondTo("doLotsOfMagic")).toBe(false);
+    expect(await pool.isRespondTo("with")).toBeTruthy();
+    expect(await pool.isRespondTo("doSomething")).toBeTruthy();
+    expect(await pool.isRespondTo("doMagic")).toBeTruthy();
+    expect(await pool.isRespondTo("doLotsOfMagic")).toBeFalsy();
   });
 
   it("return value", async () => {
@@ -712,10 +715,10 @@ describe("TestConnectionPool", () => {
   it("wrapper respond to eh", async () => {
     const wrapper = new ConnectionPool.Wrapper(() => new NetworkConnection());
 
-    expect(rbObjRespondTo(wrapper, "with")).toBe(true);
+    expect(wrapper).toRespondTo("with");
 
-    expect(await wrapper.isRespondTo("fast")).toBe(true);
-    expect(await wrapper.isRespondTo("nonexistent method")).toBe(false);
+    expect(await wrapper.isRespondTo("fast")).toBeTruthy();
+    expect(await wrapper.isRespondTo("nonexistent method")).toBeFalsy();
   });
 
   it("wrapper with", async () => {
