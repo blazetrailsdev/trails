@@ -15,12 +15,12 @@ const ractor = (line: number, kind: string): AssertionReceipt => ({
 });
 
 export const connectionPool: Record<string, AssertionReceipt[]> = {
-  "connection-pool:test_connection_pool.rb › TestConnectionPool › wrapper respond to eh": [
-    asyncRespondTo(698, "assert_respond_to", "assert"),
-    asyncRespondTo(699, "refute_respond_to", "refute"),
-  ],
   "connection-pool:test_connection_pool.rb › TestConnectionPool › ractors pool usage": [
     ractor(833, "assert_equal"),
     ractor(834, "refute_equal"),
+  ],
+  "connection-pool:test_connection_pool.rb › TestConnectionPool › wrapper respond to eh": [
+    asyncRespondTo(698, "assert_respond_to", "assert"),
+    asyncRespondTo(699, "refute_respond_to", "refute"),
   ],
 };

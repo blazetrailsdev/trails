@@ -430,6 +430,7 @@ describe("inlinedFromFindings", () => {
       "responders",
       "devise",
       "useragent",
+      "connection-pool",
     ]);
   });
 
