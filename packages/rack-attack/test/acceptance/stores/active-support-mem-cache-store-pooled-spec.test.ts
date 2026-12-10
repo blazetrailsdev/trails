@@ -3,7 +3,7 @@ import { itWorksForCacheBackedFeatures } from "../../support/cache-store-helper.
 import { MemCacheStore } from "@blazetrails/activesupport/cache/mem-cache-store";
 import { SimpleDelegator } from "@blazetrails/ruby-compat";
 import type { Pool } from "generic-pool";
-import { Client } from "memjs";
+import { Client } from "@blazetrails/dalli";
 import { afterEach, beforeEach, describe } from "vitest";
 
 import { Attack } from "../../../lib/index.js";

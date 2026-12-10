@@ -1,5 +1,5 @@
+import type { Client } from "@blazetrails/dalli";
 import type { Pool } from "generic-pool";
-import type { Client } from "memjs";
 import { Rack } from "@blazetrails/rack";
 import { inherited } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -21,7 +21,7 @@ export class DalliProxy extends BaseProxy {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  static _Dalli?: typeof import("memjs");
+  static _Dalli?: typeof import("@blazetrails/dalli");
 
   /**
    * @internal
@@ -62,32 +62,39 @@ export class DalliProxy extends BaseProxy {
     this.stubWithIfMissing();
   }
 
-  async read(key: string): Promise<string | null> {
-    return await this.rescuing(() =>
-      this.use(async (client) => (await client.get(key)).value?.toString() ?? null),
-    );
+  async read(key: string): Promise<unknown> {
+    return await this.rescuing(() => this.use((client) => client.get(key)));
   }
 
-  async write(key: string, value: unknown, options: Options = {}): Promise<boolean | null> {
+  /** @inventedArm String — PERMANENT */
+  async write(key: string, value: unknown, options: Options = {}): Promise<number | false | null> {
     return await this.rescuing(() =>
       this.use((client) =>
-        client.set(key, String(value), {
-          expires: Object.hasOwn(options, "expiresIn") ? options.expiresIn : 0,
-        }),
+        client.set(
+          key,
+          String(value),
+          Object.hasOwn(options, "expiresIn") ? options.expiresIn : 0,
+          {
+            raw: true,
+          },
+        ),
       ),
     );
   }
 
-  async increment(key: string, amount: number, options: Options = {}): Promise<number | null> {
+  async increment(
+    key: string,
+    amount: number,
+    options: Options = {},
+  ): Promise<number | false | null> {
     return await this.rescuing(() =>
-      this.use(
-        async (client) =>
-          (
-            await client.increment(key, amount, {
-              expires: Object.hasOwn(options, "expiresIn") ? options.expiresIn : 0,
-              initial: amount,
-            })
-          ).value,
+      this.use((client) =>
+        client.incr(
+          key,
+          amount,
+          Object.hasOwn(options, "expiresIn") ? options.expiresIn : 0,
+          amount,
+        ),
       ),
     );
   }
@@ -113,13 +120,8 @@ export class DalliProxy extends BaseProxy {
     try {
       return await block();
     } catch (error) {
-      if (
-        error instanceof Error &&
-        (error.constructor === Error || error instanceof AggregateError)
-      ) {
-        return null;
-      }
-      throw error;
+      if (!(error instanceof DalliProxy._Dalli!.DalliError)) throw error;
+      return null;
     }
   }
 }

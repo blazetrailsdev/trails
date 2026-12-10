@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as memjs from "memjs";
+import type { Client } from "@blazetrails/dalli";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { getEnv } from "../../../lib/environment.js";
 import { MemCacheStore } from "../../../lib/cache/mem-cache-store.js";
 
 type Server = { write(request: Uint8Array): void; error(err: Error): void };
-const { Server } = memjs as unknown as { Server: { prototype: Server } };
+type Ring = { servers: { isAlive(): boolean; server: Server }[] };
 
 const MEMCACHE_SERVERS = getEnv("MEMCACHE_SERVERS") ?? "localhost:11211";
+
+function client(cache: MemCacheStore): Client {
+  return (cache as unknown as { _data: Client })._data;
+}
+
+function ring(cache: MemCacheStore): Ring {
+  return (client(cache) as unknown as { ring(): Ring }).ring();
+}
 
 describe("MemCacheStore read_multi", () => {
   afterEach(() => {
@@ -22,9 +30,10 @@ describe("MemCacheStore read_multi", () => {
     await cache.write("a", "1");
     await cache.write("b", "2");
 
-    const write = Server.prototype.write;
+    const serv = ring(cache).servers[0].server;
+    const write = serv.write;
     let dropped = false;
-    vi.spyOn(Server.prototype, "write").mockImplementation(function (
+    vi.spyOn(serv, "write").mockImplementation(function (
       this: Server,
       ...args: Parameters<Server["write"]>
     ) {
@@ -43,7 +52,7 @@ describe("MemCacheStore read_multi", () => {
       ]),
     );
     expect(dropped).toBe(true);
-    (cache as unknown as { _data: memjs.Client })._data.close();
+    client(cache).close();
   });
 
   it("marks a dead server down and skips it on the next read under failover", async () => {
@@ -51,23 +60,21 @@ describe("MemCacheStore read_multi", () => {
       namespace: SecureRandom.hex(8),
       pool: false,
       failover: true,
-      retries: 1,
+      socketMaxFailures: 1,
     });
+    const [server] = ring(cache).servers;
     let writes = 0;
-    vi.spyOn(Server.prototype, "write").mockImplementation(function (this: Server) {
+    vi.spyOn(server.server, "write").mockImplementation(function (this: Server) {
       writes++;
       this.error(new Error("ECONNRESET"));
     });
 
     expect(await cache.readMulti("a", "b")).toEqual(new Map());
     expect(writes).toBe(1);
-    const client = (cache as unknown as { _data: memjs.Client })._data;
-    expect((client.servers[0] as unknown as { wakeupAt?: number }).wakeupAt).toBeGreaterThan(
-      Date.now(),
-    );
+    expect(server.isAlive()).toBe(false);
 
     expect(await cache.readMulti("a", "b")).toEqual(new Map());
     expect(writes).toBe(1);
-    client.close();
+    client(cache).close();
   });
 });
