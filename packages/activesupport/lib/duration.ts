@@ -10,6 +10,7 @@ import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@b
 import { cmp, equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   numericMinus,
   numericModulo,

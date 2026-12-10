@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { describe, expect, it, vi } from "vitest";
 import { Date as RubyDate, Time as RubyTime } from "@blazetrails/date";
 import { Duration, Scalar, days } from "../../lib/duration.js";

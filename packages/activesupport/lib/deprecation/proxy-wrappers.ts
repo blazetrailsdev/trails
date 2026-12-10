@@ -169,12 +169,12 @@ export class DeprecatedConstantProxy {
     return (this.target as object).constructor;
   }
 
-  appendFeatures(base: new (...args: any[]) => any): void {
+  appendFeatures(base: abstract new (...args: never[]) => unknown): void {
     this._deprecator.warn(this._message, callerLocations());
     include(base, this.target as object);
   }
 
-  prependFeatures(base: new (...args: any[]) => any): void {
+  prependFeatures(base: abstract new (...args: never[]) => unknown): void {
     this._deprecator.warn(this._message, callerLocations());
     prepend(base, this.target as object);
   }
@@ -208,12 +208,12 @@ export class DeprecatedConstantProxy {
 type MissingHooks = { methodMissing: MethodMissing; constMissing(name: string): unknown };
 undefMethodProxy(
   DeprecationProxy,
-  (DeprecationProxy.prototype as unknown as MissingHooks).methodMissing,
+  Reflect.get(DeprecationProxy.prototype, "methodMissing") as MissingHooks["methodMissing"],
 );
 undefMethodProxy(
   DeprecatedConstantProxy,
-  (DeprecatedConstantProxy.prototype as unknown as MissingHooks).methodMissing,
-  (DeprecatedConstantProxy.prototype as unknown as MissingHooks).constMissing,
+  Reflect.get(DeprecatedConstantProxy.prototype, "methodMissing") as MissingHooks["methodMissing"],
+  Reflect.get(DeprecatedConstantProxy.prototype, "constMissing") as MissingHooks["constMissing"],
 );
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";

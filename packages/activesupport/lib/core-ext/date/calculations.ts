@@ -326,7 +326,7 @@ for (const [alias, name] of [
   ["minus", "minusWithDuration"],
 ] as const) {
   Object.defineProperty(RubyDate.prototype, alias, {
-    value: (RubyDate.prototype as unknown as Record<string, unknown>)[name],
+    value: Reflect.get(RubyDate.prototype, name),
     writable: true,
     configurable: true,
   });

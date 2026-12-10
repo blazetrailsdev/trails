@@ -58,7 +58,7 @@ export const ActiveSupport = {
       MemCacheStore?: new (...args: never[]) => import("./cache/index.js").CacheStore;
       RedisCacheStore?: typeof import("./cache/redis-cache-store.js").RedisCacheStore;
       NullStore?: typeof import("./cache/null-store.js").NullStore;
-      SolidCacheStore?: new (...args: any[]) => import("./cache/index.js").CacheStore;
+      SolidCacheStore?: new (...args: never[]) => import("./cache/index.js").CacheStore;
       Strategy?: {
         name: string;
         LocalCache?: typeof import("./cache/strategy/local-cache.js").LocalCache & {
