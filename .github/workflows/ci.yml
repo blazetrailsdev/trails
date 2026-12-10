@@ -26,7 +26,7 @@ on:
     #   run-db-adapters     — force the PostgreSQL + MariaDB AR suites on a
     #                         draft PR that doesn't touch adapter paths; they
     #                         run unconditionally once it is ready for review.
-    #   run-full-ci         — run the sharded test suites on a draft PR
+    #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
     #                         (they otherwise start on ready_for_review).
     #   website             — force the Website build on a PR that doesn't
     #                         touch packages/website/
@@ -1928,7 +1928,7 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false ||
       needs.changes.outputs.db_adapter_affected == 'true' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
+      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -2410,7 +2410,7 @@ jobs:
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false ||
       needs.changes.outputs.db_adapter_affected == 'true' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
+      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -3473,7 +3473,7 @@ jobs:
           AR_SCOPED_DX: ${{ needs.changes.outputs.ar_scope != '' }}
           SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.sqlite_mem_affected != 'true' && !(contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')) }}
           MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
-          DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && needs.changes.outputs.release != 'true' }}
+          DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
           SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
           VITE_BUNDLE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') }}
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}

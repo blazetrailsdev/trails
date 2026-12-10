@@ -1319,6 +1319,10 @@ describe("CI runs every tooling test suite", () => {
         "contains(github.event.pull_request.labels.*.name, 'run-db-adapters')",
         "!contains(github.event.pull_request.labels.*.name, 'run-db-adapters')",
       ],
+      [
+        "contains(github.event.pull_request.labels.*.name, 'run-full-ci')",
+        "!contains(github.event.pull_request.labels.*.name, 'run-full-ci')",
+      ],
       ["needs.changes.outputs.release == 'true'", "needs.changes.outputs.release != 'true'"],
     ]) {
       expect(optIn).toContain(jobClause);

@@ -342,7 +342,7 @@ as convergence classes.
   `CI`: a green draft has not run the sharded test suites, which start when it
   is marked ready for review, as do Playground and the website preview. The
   PG/MariaDB lanes still wait for ready unless the diff touches adapter paths.
-  Add the `run-full-ci` label to run the suites on a draft.
+  Add the `run-full-ci` label to run the suites and adapter lanes on a draft.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
   in ~10s, and the bare `typescript` import is only a version string: package
