@@ -3,7 +3,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { Time } from "@blazetrails/date";
 import { MockRequest } from "@blazetrails/rack";
 import { File, NotImplementedError, StringIO, URI } from "@blazetrails/ruby-compat";
-import type { Client } from "memjs";
+import type { Client } from "@blazetrails/dalli";
 import { EntityStore, Heap as EntityHeap } from "../lib/entity-store.js";
 import {
   createTempDirectory,
@@ -467,11 +467,17 @@ describe("Rack::Cache::MetaStore", () => {
     });
 
     it("passes options from uri", () => {
-      expect(dalliMetastore.cache.options.showBacktraces).toBe(true);
+      expect(
+        (dalliMetastore.cache as unknown as { _options: Record<string, unknown> })._options
+          .showBacktraces,
+      ).toBe(true);
     });
 
     it("takes namespace into account", () => {
-      expect(dalliMetastore.cache.options.namespace).toBe("meta_ns1");
+      expect(
+        (dalliMetastore.cache as unknown as { _options: Record<string, unknown> })._options
+          .namespace,
+      ).toBe("meta_ns1");
     });
   });
 

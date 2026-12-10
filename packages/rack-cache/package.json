@@ -35,16 +35,16 @@
     }
   ],
   "peerDependencies": {
-    "memjs": "^1.3.2"
+    "@blazetrails/dalli": "workspace:*"
   },
   "peerDependenciesMeta": {
-    "memjs": {
+    "@blazetrails/dalli": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@blazetrails/vitest-matchers": "workspace:*",
-    "memjs": "^1.3.2"
+    "@blazetrails/dalli": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
