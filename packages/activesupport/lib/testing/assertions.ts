@@ -368,12 +368,13 @@ Object.defineProperties(UnexpectedError.prototype, {
   stack: {
     configurable: true,
     get(this: UnexpectedError): string | undefined {
-      return this.error.stack;
+      return this.error?.stack;
     },
   },
   message: {
     configurable: true,
     get(this: UnexpectedError): string {
+      if (this.error === undefined) return "Unexpected exception";
       const bt = Minitest.filterBacktrace(excBacktrace(this.error))
         .join("\n    ")
         .replace(baseRe(), "");
@@ -391,7 +392,7 @@ export function assertNot(object: unknown, message?: string | (() => string) | n
   return assert(!(object != null && object !== false), message);
 }
 
-export async function assertRaises<K extends new (...args: any[]) => Error>(
+export async function assertRaises<K extends new (...args: never[]) => Error>(
   exp: K[],
   { match, message }: { match?: RegExp | string | null; message?: string | null } = {},
   block?: () => unknown,
@@ -408,7 +409,7 @@ export async function assertRaises<K extends new (...args: any[]) => Error>(
     throw new Assertion(
       `${msg}${exp.map((e) => rbModName(e)).join(", ")} expected but nothing was raised`,
     );
-  if (!exp.some((klass) => error instanceof klass)) {
+  if (!exp.some((klass) => (error as Error) instanceof klass)) {
     assert(false, `${msg}${exp.map((e) => rbModName(e)).join(", ")} expected, not ${error.name}`);
   }
   assert(true);
@@ -416,7 +417,7 @@ export async function assertRaises<K extends new (...args: any[]) => Error>(
   return error;
 }
 
-export async function assertRaise<K extends new (...args: any[]) => Error>(
+export async function assertRaise<K extends new (...args: never[]) => Error>(
   exp: K[],
   options: { match?: RegExp | string | null } = {},
   block?: () => unknown,
@@ -525,7 +526,7 @@ export async function assertChanges<T>(
   block?: () => T | Promise<T>,
 ): Promise<T | undefined> {
   const exp = rbObjRespondTo(expression, "call")
-    ? (expression as unknown as { call(): unknown })
+    ? expression
     : () => (0, eval)(String(expression)) as unknown;
 
   const before = await rbProcCall(exp);
@@ -572,7 +573,7 @@ export async function assertNoChanges<T>(
   block?: () => T | Promise<T>,
 ): Promise<T | undefined> {
   const exp = rbObjRespondTo(expression, "call")
-    ? (expression as unknown as { call(): unknown })
+    ? expression
     : () => (0, eval)(String(expression)) as unknown;
 
   const before = await rbProcCall(exp);

@@ -62,6 +62,7 @@ export interface FsAdapter {
   rmdirSync(path: string): void;
   renameSync(src: string, dest: string): void;
   flockSync?(fd: number, operation: "ex" | "exnb" | "un"): boolean | void;
+  flock?(fd: number, operation: "ex" | "exnb" | "un"): Promise<boolean | void>;
   statSync(path: string): FsStatResult;
   fstatSync?(fd: number): FsStatResult;
   lstatSync(path: string): FsStatResult;
@@ -194,7 +195,40 @@ let sleepBuffer: Int32Array | null = null;
 const flockPaths = new Map<number, string>();
 const flockHeld = new Map<number, string>();
 
-function withFlock<T extends FlockableFs>(nodeFs: T): Partial<FsAdapter> {
+interface FlockableAsyncFs {
+  writeFile(path: string, content: string, options: { flag: string }): Promise<void>;
+  unlink(path: string): Promise<void>;
+}
+
+function withFlock<T extends FlockableFs>(
+  nodeFs: T,
+  nodeAsyncFs: FlockableAsyncFs,
+): Partial<FsAdapter> {
+  const flock = async (fd: number, operation: "ex" | "exnb" | "un"): Promise<boolean | void> => {
+    if (operation === "un") {
+      const lockPath = flockHeld.get(fd);
+      if (lockPath == null) return;
+      flockHeld.delete(fd);
+      await nodeAsyncFs.unlink(lockPath).catch(() => undefined);
+      return;
+    }
+
+    const path = flockPaths.get(fd);
+    if (path == null) return;
+    const lockPath = `${path}.lock`;
+    for (;;) {
+      try {
+        await nodeAsyncFs.writeFile(lockPath, "", { flag: "wx" });
+        flockHeld.set(fd, lockPath);
+        return true;
+      } catch (error) {
+        if ((error as { code?: string }).code !== "EEXIST") throw error;
+        if (operation === "exnb") return false;
+        await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+      }
+    }
+  };
+
   const flockSync = (fd: number, operation: "ex" | "exnb" | "un"): boolean | void => {
     if (operation === "un") {
       const lockPath = flockHeld.get(fd);
@@ -242,6 +276,7 @@ function withFlock<T extends FlockableFs>(nodeFs: T): Partial<FsAdapter> {
       nodeFs.closeSync(fd);
     },
     flockSync,
+    flock,
   };
 }
 
@@ -444,7 +479,7 @@ function tryAutoRegisterNode(): boolean {
       lchown: (p: string, uid: number, gid: number) => fsPromises.lchown(p, uid, gid),
       utimes: (p: string, atime: Date, mtime: Date) => fsPromises.utimes(p, atime, mtime),
       readlink: (p: string) => fsPromises.readlink(p),
-      ...withFlock(nodeFs as unknown as FlockableFs),
+      ...withFlock(nodeFs as unknown as FlockableFs, fsPromises),
     }) as FsAdapter;
     const nodePath = req("node:path") as Required<
       Omit<PathAdapter, "pathToFileURL" | "fileURLToPath">

@@ -6,10 +6,11 @@
  *   `Temporal.Instant` for them. The default reference is `Time.current`.
  */
 
-import { DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
+import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
 import { cmp, equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   numericMinus,
   numericModulo,
@@ -370,6 +371,7 @@ export class Duration {
 
   since(time: RubyTime): RubyTime;
   since(time: Temporal.PlainDate): Temporal.PlainDate | TimeWithZone;
+  since(time: RubyDate): RubyDate | TimeWithZone | RubyTime;
   since(time: Date | Temporal.Instant): Temporal.Instant;
   since(time?: TimeWithZone): TimeWithZone | RubyTime;
   since(time?: DurationReceiver): DurationResult;
@@ -511,7 +513,9 @@ export class Duration {
 
   /** @internal */
   raiseTypeError(other: unknown): never {
-    throw new TypeError(`no implicit conversion of ${rbObjClassname(other)} into Duration`);
+    throw new TypeError(
+      `no implicit conversion of ${rbObjClassname(other)} into ${rbObjClassname(this)}`,
+    );
   }
 
   private static calculateTotalSeconds(parts: Partial<DurationParts>): number {
@@ -590,13 +594,20 @@ export function years(n: number): Duration {
 
 type DateTime = RubyDateTime;
 type DurationReceiver =
+  | RubyDate
   | Date
   | Temporal.Instant
   | Temporal.PlainDate
   | DateTime
   | TimeWithZone
   | RubyTime;
-type DurationResult = Temporal.Instant | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime;
+type DurationResult =
+  | RubyDate
+  | Temporal.Instant
+  | Temporal.PlainDate
+  | DateTime
+  | TimeWithZone
+  | RubyTime;
 
 function toDateInput(date: Date | Temporal.Instant): Date {
   if (date instanceof Date) return date;
@@ -610,12 +621,12 @@ function numericDiv(a: number, b: number): number {
 }
 
 function applyDurationToDate(
-  date: Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
+  date: RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
   parts: DurationParts,
   partKeys: readonly (keyof DurationParts)[],
   sign: 1 | -1,
-): Temporal.PlainDate | DateTime | TimeWithZone | RubyTime {
-  let time: Temporal.PlainDate | DateTime | TimeWithZone | RubyTime = date;
+): RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime {
+  let time: RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime = date;
 
   for (const type of partKeys) {
     const number = parts[type];
@@ -639,18 +650,18 @@ function isDateTime(t: unknown): t is RubyDateTime {
 }
 
 function dateOrTimeSince(
-  t: Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
+  t: RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
   seconds: number,
-): DateTime | TimeWithZone | RubyTime {
+): RubyDate | DateTime | TimeWithZone | RubyTime {
   if (t instanceof Temporal.PlainDate) return dateSince(t, seconds);
   if (isDateTime(t)) return datetimeSince(t, seconds);
   return t.since(seconds);
 }
 
 function dateOrTimeAdvance(
-  t: Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
+  t: RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime,
   options: Partial<DurationParts>,
-): Temporal.PlainDate | DateTime | TimeWithZone | RubyTime {
+): RubyDate | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime {
   if (t instanceof Temporal.PlainDate) return dateAdvance(t, options);
   if (isDateTime(t)) return datetimeAdvance(t, options);
   return t.advance(options);
