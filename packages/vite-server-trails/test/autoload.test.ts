@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { createServer, type ViteDevServer } from "vite";
+import { trailsPlugin } from "../lib/plugin.js";
+
+const fs = () => getFs();
+const join = (...parts: string[]) => getPath().join(...parts);
+
+type Registered = { root: string; files: Record<string, () => Promise<unknown>> };
+
+describe("virtual:trails/autoload", () => {
+  let dir: string | undefined;
+  let server: ViteDevServer | undefined;
+
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+    if (dir) await fs().rm!(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  async function app(): Promise<string> {
+    dir = await fs().mkdtemp!(join(Dir.tmpdir(), "trails-autoload-"));
+    const files: Record<string, string> = {
+      "config/environment.ts": "export const environment = true;\n",
+      "config/initializers/inflections.ts": "export {};\n",
+      "app/models/post.ts": "export class Post {}\n",
+      "extras/money.ts": "export class Money {}\n",
+      "app/models/post.test.ts": "export {};\n",
+      "test/models/post.ts": "export {};\n",
+      "node_modules/pkg/index.js": "export {};\n",
+      "load-stub.js": [
+        "export function setLoadImporter() {}",
+        "export function registerCompiledFiles(root, files) {",
+        "  globalThis.__trailsAutoload = { root, files };",
+        "}",
+      ].join("\n"),
+    };
+    for (const [rel, body] of Object.entries(files)) {
+      await fs().mkdir!(join(dir, rel, ".."), { recursive: true });
+      await fs().writeFile!(join(dir, rel), body);
+    }
+    return dir;
+  }
+
+  it("registers the application's files from config/environment", async () => {
+    const root = await app();
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      server: { middlewareMode: true, hmr: false },
+      resolve: { alias: { "@blazetrails/ruby-compat/load": join(root, "load-stub.js") } },
+      plugins: [trailsPlugin()],
+    });
+    await server.ssrLoadModule("/config/environment.ts");
+
+    const { root: base, files } = (globalThis as { __trailsAutoload?: Registered })
+      .__trailsAutoload!;
+    expect(base).toBe(join(root, ".trails"));
+    const keys = Object.keys(files).sort();
+    expect(keys).toEqual([
+      "../app/models/post.ts",
+      "../config/initializers/inflections.ts",
+      "../extras/money.ts",
+      "../load-stub.js",
+      "../test/models/post.ts",
+    ]);
+    const post = (await files["../app/models/post.ts"]()) as { Post: unknown };
+    expect(post.Post).toBe(
+      ((await server.ssrLoadModule("/app/models/post.ts")) as typeof post).Post,
+    );
+  });
+
+  it("leaves a module other than config/environment untouched", () => {
+    const plugin = trailsPlugin() as { transform(code: string, id: string): unknown };
+    expect(plugin.transform("x", "/app/config/application.ts")).toBeNull();
+    expect(plugin.transform("x", "/app/node_modules/a/config/environment.ts")).toBeNull();
+  });
+});

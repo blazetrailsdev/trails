@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
-import { trailsPlugin } from "../../lib/server/vite-plugin.js";
+import { trailsPlugin } from "../lib/plugin.js";
+
+type Middleware = (req: IncomingMessage, res: ServerResponse, next: (e?: unknown) => void) => void;
+type ServerHook = { configureServer(server: unknown): Promise<() => void> };
 
 const okApp: RackApp = async () => [200, { "content-type": "text/plain" }, ["ok"]];
 
@@ -40,14 +43,14 @@ describe("trailsPlugin", () => {
 
   it("registers middleware via configureServer", async () => {
     const plugin = trailsPlugin({ app: okApp });
-    const middlewares: any[] = [];
+    const middlewares: Middleware[] = [];
     const fakeServer = {
       config: { server: { port: 3000 } },
       httpServer: null,
-      middlewares: { use: (fn: any) => middlewares.push(fn) },
+      middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
     };
 
-    const registerFn = await (plugin as any).configureServer(fakeServer);
+    const registerFn = await (plugin as unknown as ServerHook).configureServer(fakeServer);
     expect(typeof registerFn).toBe("function");
     registerFn();
     expect(middlewares.length).toBe(1);
@@ -59,14 +62,14 @@ describe("trailsPlugin", () => {
 
     {
       const plugin = trailsPlugin({ app: explodingApp });
-      const middlewares: any[] = [];
+      const middlewares: Middleware[] = [];
       const fakeServer = {
         config: { server: { port: 3000 } },
         httpServer: { address: () => ({ port: 3000 }), on: () => {} },
-        middlewares: { use: (fn: any) => middlewares.push(fn) },
+        middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
       };
 
-      const registerFn = await (plugin as any).configureServer(fakeServer);
+      const registerFn = await (plugin as unknown as ServerHook).configureServer(fakeServer);
       registerFn();
 
       const req = createMockReq({ url: "/explode" });
@@ -86,14 +89,14 @@ describe("trailsPlugin", () => {
   it("propagates body-too-large error via next()", async () => {
     {
       const plugin = trailsPlugin({ app: okApp });
-      const middlewares: any[] = [];
+      const middlewares: Middleware[] = [];
       const fakeServer = {
         config: { server: { port: 3000 } },
         httpServer: { address: () => ({ port: 3000 }), on: () => {} },
-        middlewares: { use: (fn: any) => middlewares.push(fn) },
+        middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
       };
 
-      const registerFn = await (plugin as any).configureServer(fakeServer);
+      const registerFn = await (plugin as unknown as ServerHook).configureServer(fakeServer);
       registerFn();
 
       const socket = new Socket();
@@ -127,13 +130,13 @@ describe("trailsPlugin", () => {
   it("serves an app object that responds to call", async () => {
     const app: RackMiddleware = { call: okApp };
     const plugin = trailsPlugin({ app });
-    const middlewares: any[] = [];
+    const middlewares: Middleware[] = [];
     const fakeServer = {
       config: { server: { port: 3000 } },
       httpServer: { address: () => ({ port: 3000 }), on: () => {} },
-      middlewares: { use: (fn: any) => middlewares.push(fn) },
+      middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
     };
-    const registerFn = await (plugin as any).configureServer(fakeServer);
+    const registerFn = await (plugin as unknown as ServerHook).configureServer(fakeServer);
     registerFn();
 
     const res = new ServerResponse(createMockReq({}));

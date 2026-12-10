@@ -1957,10 +1957,12 @@ dependencies, not ports.
   know about any pipeline. Nothing in actionview names Vite. All Vite
   knowledge lives in `@blazetrails/vite-assets` (the `vite_ruby` port) and
   `@blazetrails/vite-trails`.
-- Both packages handle only the app's browser assets. trails' toolchain
-  uses of Vite (vitest, trailties' test-only `trailsPlugin`, the website
-  build) never import them, and they never import those. An ESLint
-  `no-restricted-imports` boundary enforces this.
+- Both packages handle only the app's browser assets, and remain ports of
+  their gems. `@blazetrails/vite-server-trails` is the one package that hosts
+  a trails application in Vite; it may import both, and no framework package
+  imports it. This repo's own vitest config and the website build import none
+  of the three; a generated app's vite config imports `vite-server-trails`. An
+  ESLint `no-restricted-imports` boundary enforces this.
 - `@blazetrails/turbo` and `@blazetrails/stimulus` (the turbo-rails and
   stimulus-rails ports) stay Vite-free. Their `turbo:install` and
   `stimulus:install` port only the non-importmap (jsbundling) branch, and that
@@ -1987,8 +1989,11 @@ dependencies, not ports.
   where `stimulus_with_node.rb:10-12` appends `import "./controllers"`: from
   `entrypoints/`, `./controllers` does not resolve, and vite-plugin-ruby's
   `~` alias names `sourceCodeDir`. Ruled by the operator on 2026-11-18.
-- `trailsPlugin` (Rack-inside-Vite) and `server/dev-server.ts` remain only
-  as `@internal` test infrastructure.
+- `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
+  `@blazetrails/vite-server-trails` (RFC 0286, open questions 1 and 4 ruled
+  by the operator on 2026-12-10). The generated `vite.config.ts` adds
+  `trailsPlugin()` with no `app`, so it supplies the application's import
+  graph under vitest and leaves how `trails server` runs unchanged.
 - Package and identifier names follow the `rails` → `trails` token rename
   in `docs/ruby-ts-conventions.md`, compound names included: `vite_rails`
   is `@blazetrails/vite-trails` and `ViteRails::*` is `ViteTrails::*`.

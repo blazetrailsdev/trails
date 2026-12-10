@@ -1680,9 +1680,14 @@ describe("AppGeneratorTest", () => {
     await t.assertFile("my-app/config/environment.ts", (environment: string) => {
       expect(environment).toContain(`import "./application.ts";`);
       expect(environment).toContain("await Trails.initialize()");
-      const importer = environment.indexOf("loader.importer = (url) => import(url);");
-      expect(importer).toBeGreaterThan(-1);
-      expect(importer).toBeLessThan(environment.indexOf("await Trails.initialize()"));
+      expect(environment).not.toContain("loader.importer");
+      expect(environment).not.toContain("setLoadImporter");
+    });
+    await t.assertFile("my-app/vite.config.ts", (viteConfig: string) => {
+      expect(viteConfig).toContain(
+        `import { trailsPlugin } from "@blazetrails/vite-server-trails";`,
+      );
+      expect(viteConfig).toContain("plugins: [trailsPlugin()],");
     });
     await t.assertFile("my-app/config.ts", (configRu: string) => {
       expect(configRu).toContain(`import "./config/environment.ts";`);

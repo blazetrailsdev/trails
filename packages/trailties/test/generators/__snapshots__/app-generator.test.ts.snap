@@ -465,10 +465,12 @@ TestCase.fixtures(":all");
 exports[`AppGeneratorTest > snapshots emitted TypeScript sources > vite.config.ts 1`] = `
 "/// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
+import { trailsPlugin } from "@blazetrails/vite-server-trails";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   root: "app",
+  plugins: [trailsPlugin()],
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
     globalSetup: ["test/global-setup.ts"],
