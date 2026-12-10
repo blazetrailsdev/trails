@@ -3474,8 +3474,6 @@ jobs:
           SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.sqlite_mem_affected != 'true' && !(contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')) }}
           MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
           DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && needs.changes.outputs.release != 'true' }}
-          # Draft PRs run light CI (Preflight, typecheck, lint, …); the
-          # sharded suites below start on `ready_for_review`.
           SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
           PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}

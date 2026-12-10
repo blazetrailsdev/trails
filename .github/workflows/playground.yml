@@ -2,7 +2,6 @@ name: Playground
 
 on:
   pull_request:
-    # Drafts skip; ready_for_review starts the run.
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packages/website/playground/**"
