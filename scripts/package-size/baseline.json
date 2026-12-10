@@ -107,16 +107,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1118228,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1130393,
+      "reason": "Kernel#spawn, Singleton, Psych revive_hash merge keys and Enumerator#map ported (trails#11313)"
     },
     "unpacked": {
       "value": 5528808,
       "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
     },
     "entries": {
-      "value": 675,
-      "reason": "glibc 2.39's s_sin.c, branred.c and sincostab.c ported so sin/cos match MRI bit for bit (trails#11179)"
+      "value": 684,
+      "reason": "Singleton (lib/singleton.rb) ported for Mail::Configuration's include Singleton, 4 entries (trails#11313); the other 5 are drift main already carried past the 675 row"
     }
   },
   "bundle:Base": {

@@ -89,3 +89,75 @@ describe("node stdio", () => {
     expect(setBlocking.mock.calls).toEqual([[true], [true]]);
   });
 });
+
+describe("the Bun stdio writes", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+  });
+
+  it("writes stdout and stderr with a blocking writeSync on Bun, retrying EAGAIN", () => {
+    const written: [number, string][] = [];
+    let again = true;
+    const fs = {
+      writeSync(fd: number, buffer: Uint8Array, offset: number): number {
+        if (again) {
+          again = false;
+          throw Object.assign(new Error("EAGAIN"), { code: "EAGAIN" });
+        }
+        const end = Math.min(buffer.length, offset + 3);
+        written.push([fd, new TextDecoder().decode(buffer.subarray(offset, end))]);
+        return end - offset;
+      },
+    };
+    const streamWithoutHandle = (stream: NodeJS.WriteStream) =>
+      new Proxy(stream, {
+        get: (target, key) => (key === "_handle" ? undefined : Reflect.get(target, key, target)),
+      });
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) => {
+          if (key === "versions") return { node: "24.3.0", bun: "1.3.6" };
+          if (key === "stdout") return streamWithoutHandle(target.stdout);
+          if (key === "stderr") return streamWithoutHandle(target.stderr);
+          if (key === "getBuiltinModule") {
+            return (id: string) => (id === "node:fs" ? fs : target.getBuiltinModule(id));
+          }
+          return Reflect.get(target, key, target);
+        },
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    const adapter = getProcessAdapter();
+    adapter.stdout.write("hello");
+    adapter.stderr.write("oops");
+    expect(written).toEqual([
+      [1, "hel"],
+      [1, "lo"],
+      [2, "oop"],
+      [2, "s"],
+    ]);
+  });
+
+  it("leaves a Node stream with no setBlocking on its own write", () => {
+    const calls: string[] = [];
+    const stdout = new Proxy(realProcess.stdout, {
+      get: (target, key) =>
+        key === "_handle"
+          ? undefined
+          : key === "write"
+            ? (chunk: string) => calls.push(chunk)
+            : Reflect.get(target, key, target),
+    });
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) => (key === "stdout" ? stdout : Reflect.get(target, key, target)),
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    getProcessAdapter().stdout.write("hi");
+    expect(calls).toEqual(["hi"]);
+  });
+});

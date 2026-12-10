@@ -42,7 +42,6 @@ async function run(this: Test & typeof Subprocess): Promise<Test> {
   return load(this, serialized);
 }
 
-/** @noRailsEquivalent PERMANENT */
 function dump(test: Test): string | Uint8Array {
   const failures: SerializedFailure[] = test.failures.map((e) => {
     const error = e instanceof UnexpectedError ? e.error : e;
@@ -55,7 +54,6 @@ function dump(test: Test): string | Uint8Array {
   return Marshal.dump([test.assertions, failures]);
 }
 
-/** @noRailsEquivalent PERMANENT */
 function load(test: Test, serialized: unknown): Test {
   const [assertions, failures] = Marshal.load(serialized) as [number, SerializedFailure[]];
   const result = rbObjDup(test);
