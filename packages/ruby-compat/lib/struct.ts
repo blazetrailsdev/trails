@@ -520,7 +520,14 @@ export class Data {
   equals(other: unknown): boolean {
     if (this === other) return true;
     if (!(other instanceof Data) || other.constructor !== this.constructor) return false;
-    return this.members().every((k) => rbEqual(this[k], other[k]));
+    return execRecursive(
+      "==",
+      (d, o: Data, recur) =>
+        recur || this.members().every((k) => rbEqual((d as unknown as Data)[k], o[k])),
+      this as unknown as StructInstance,
+      other,
+      other,
+    );
   }
 
   /**
@@ -531,7 +538,14 @@ export class Data {
   eql(other: unknown): boolean {
     if (this === other) return true;
     if (!(other instanceof Data) || other.constructor !== this.constructor) return false;
-    return this.members().every((k) => rbEql(this[k], other[k]));
+    return execRecursive(
+      "eql?",
+      (d, o: Data, recur) =>
+        recur || this.members().every((k) => rbEql((d as unknown as Data)[k], o[k])),
+      this as unknown as StructInstance,
+      other,
+      other,
+    );
   }
 
   /**

@@ -65,12 +65,7 @@ type MemjsClient = {
   seq: number;
   incrSeq(): void;
   server(key: string): MemjsServer | undefined;
-  perform(
-    key: string,
-    request: Uint8Array,
-    seq: number,
-    callback: (error: Error | null, response: MemjsResponse | null) => void,
-  ): void;
+  options: { retries: number; retry_delay: number };
   serializer: {
     deserialize(opcode: number, value: Uint8Array, extras: Uint8Array): { value: unknown };
   };
@@ -98,48 +93,62 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
   const byServer = new Map<MemjsServer, string[]>();
   for (const key of keys) {
     const serv = c.server(key);
-    if (!serv) throw new Error("No servers available");
+    if (!serv) continue;
     byServer.set(serv, [...(byServer.get(serv) ?? []), key]);
   }
 
   const values = new Map<string, unknown>();
-  await Promise.all(
-    [...byServer].map(
-      ([serv, serverKeys]) =>
-        new Promise<void>((resolve) => {
-          const seqs: number[] = [];
-          const buffers: Uint8Array[] = [];
-          const onHit = Object.assign(
-            (response: MemjsResponse) => {
-              if (response.header.opcode !== GETKQ || response.header.status !== 0) return;
-              values.set(
-                String(response.key),
-                c.serializer.deserialize(response.header.opcode, response.val, response.extras)
-                  .value,
-              );
-            },
-            { quiet: true },
+  const onHit = Object.assign(
+    (response: MemjsResponse) => {
+      if (response.header.opcode !== GETKQ || response.header.status !== 0) return;
+      values.set(
+        String(response.key),
+        c.serializer.deserialize(response.header.opcode, response.val, response.extras).value,
+      );
+    },
+    { quiet: true },
+  );
+  const process = (serv: MemjsServer, serverKeys: string[], retries: number): Promise<void> =>
+    new Promise<void>((resolve) => {
+      const seqs: number[] = [];
+      const buffers: Uint8Array[] = [];
+      for (const key of serverKeys) {
+        c.incrSeq();
+        seqs.push(c.seq);
+        serv.onResponse(c.seq, onHit);
+        buffers.push(makeRequestBuffer(GETKQ, key, "", "", c.seq));
+      }
+      c.incrSeq();
+      const noopSeq = c.seq;
+      buffers.push(makeRequestBuffer(NOOP, "", "", "", noopSeq));
+      const request = new Uint8Array(buffers.reduce((n, buf) => n + buf.length, 0));
+      buffers.reduce((offset, buf) => (request.set(buf, offset), offset + buf.length), 0);
+      const finish = () => {
+        for (const seq of seqs) {
+          delete serv.responseCallbacks[seq];
+          delete serv.errorCallbacks[seq];
+        }
+      };
+      serv.onResponse(noopSeq, () => {
+        finish();
+        resolve();
+      });
+      serv.onError(noopSeq, () => {
+        finish();
+        if (--retries > 0) {
+          setTimeout(
+            () => resolve(process(serv, serverKeys, retries)),
+            1000 * c.options.retry_delay,
           );
-          for (const key of serverKeys) {
-            c.incrSeq();
-            seqs.push(c.seq);
-            serv.onResponse(c.seq, onHit);
-            buffers.push(makeRequestBuffer(GETKQ, key, "", "", c.seq));
-          }
-          c.incrSeq();
-          const noopSeq = c.seq;
-          buffers.push(makeRequestBuffer(NOOP, "", "", "", noopSeq));
-          const request = new Uint8Array(buffers.reduce((n, buf) => n + buf.length, 0));
-          buffers.reduce((offset, buf) => (request.set(buf, offset), offset + buf.length), 0);
-          c.perform(serverKeys[0], request, noopSeq, () => {
-            for (const seq of seqs) {
-              delete serv.responseCallbacks[seq];
-              delete serv.errorCallbacks[seq];
-            }
-            resolve();
-          });
-        }),
-    ),
+        } else {
+          resolve();
+        }
+      });
+      serv.write(request);
+    });
+
+  await Promise.all(
+    [...byServer].map(([serv, serverKeys]) => process(serv, serverKeys, c.options.retries)),
   );
   return values;
 }
