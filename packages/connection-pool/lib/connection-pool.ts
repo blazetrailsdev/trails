@@ -3,6 +3,8 @@ import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbObjId, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
@@ -133,8 +135,8 @@ export class ConnectionPool<C = unknown> {
             try {
               pending = this._available.decrementCreated();
               rbProcCall(thread.get(this._discardKey), thread.get(this._key));
-              // eslint-disable-next-line no-empty
-            } catch {
+            } catch (error) {
+              if (error instanceof Exception && !(error instanceof StandardError)) throw error;
             } finally {
               thread.set(this._discardKey, null);
             }
