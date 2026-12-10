@@ -1502,7 +1502,7 @@ describe("CI runs every tooling test suite", () => {
       expect(thorOnly.trailties_affected).toBe("true");
       expect(thorOnly.unit_tests_affected).toBe("true");
       expect(thorOnly.activerecord_affected).toBe("true");
-      expect(thorOnly.ar_scope).not.toBe("");
+      expect(thorOnly.ar_scope).toBe(TRAILTIES_SUITES);
 
       const withTrailties = await runGate(
         "packages/thor/lib/actions.ts\npackages/trailties/lib/generators/base.ts",
@@ -1576,7 +1576,7 @@ describe("CI runs every tooling test suite", () => {
       );
       expect(cableOnly.unit_tests_affected).toBe("true");
       expect(cableOnly.activerecord_affected).toBe("true");
-      expect(cableOnly.ar_scope).not.toBe("");
+      expect(cableOnly.ar_scope).toBe(TRAILTIES_SUITES);
       expect(cableOnly.actionpack_affected).toBe("false");
 
       const withTrailties = await runGate(`${cable}\npackages/trailties/lib/generators/base.ts`);
@@ -1688,6 +1688,18 @@ describe("CI runs every tooling test suite", () => {
       ).toBe(TRAILTIES_SUITES);
     },
   );
+
+  it("scopes by the same suites every database lane's shard queue runs", async () => {
+    const { SUITES } = (await import("./ci/sql-lanes.mjs")) as { SUITES: string[] };
+    const queues = (await readFile(CI_YML, "utf8"))
+      .split("\n")
+      .filter((l) => l.includes("node scripts/ci/ar-shard-queue.mts"));
+    expect(queues.length).toBeGreaterThanOrEqual(3);
+    for (const line of queues) {
+      const suites = [...line.matchAll(/\bpackages\/([a-z0-9-]+)\//g)].map((m) => m[1]);
+      expect([...suites, "activerecord-cli"].sort(), line).toEqual([...SUITES].sort());
+    }
+  });
 
   it(
     "runs the foundation packages on SQLite and leaves the adapter lanes to main",
