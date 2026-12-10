@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
 import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
+import { LANES, NIGHTLY, plan } from "./ci/plan.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -690,6 +691,8 @@ function filterCoversDir(filter: string, dir: string): boolean {
  */
 function gateNames(ifText: unknown): string[] {
   if (typeof ifText !== "string") return [];
+  const planned = plannedLane(ifText);
+  if (planned) return LANES[planned].gate ? [LANES[planned].gate] : [];
   return [...ifText.matchAll(/needs\.changes\.outputs\.(\w+)\s*==\s*'true'/g)].map((m) => m[1]);
 }
 
@@ -711,7 +714,13 @@ function gateNames(ifText: unknown): string[] {
  * to every package they name. A dead job covers nothing.
  */
 function isDeadIf(ifText: unknown): boolean {
+  if (typeof ifText === "string" && LANES[plannedLane(ifText) ?? ""]?.disabled) return true;
   return ifText === false || (typeof ifText === "string" && ifText.trim() === "false");
+}
+
+/** The scripts/ci/plan.mjs lane a job's `if:` reads, if it reads one. */
+function plannedLane(ifText: string): string | undefined {
+  return ifText.match(/^fromJSON\(needs\.plan\.outputs\.lanes\)\['([a-z0-9-]+)'\]\.run$/)?.[1];
 }
 
 function ciFiltersWithGates(yml: string): { filter: string; gates: string[][] }[] {
@@ -1281,7 +1290,7 @@ describe("CI runs every tooling test suite", () => {
     const jobs: { if?: string; steps?: { run?: string }[] }[] = Object.values(wf.jobs);
     const covering = jobs.filter(
       (job) =>
-        String(job.if ?? "").includes("activerecord_affected") &&
+        gateNames(job.if).includes("activerecord_affected") &&
         job.steps?.some((step) => new RegExp(`vitest run[\\s\\S]*${suite}`).test(step.run ?? "")),
     );
     expect(covering.length).toBeGreaterThan(0);
@@ -1289,41 +1298,59 @@ describe("CI runs every tooling test suite", () => {
 
   it("keeps the draft deferral, its two jobs and the ci aggregate in agreement", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const gateOf = (job: string): string => wf.jobs[job].if.replace(/\s+/g, " ").trim();
 
-    // Drift between the pair would leave one adapter deferred and the other
-    // not, which no single-job assertion would catch.
-    expect(gateOf("postgres-tests")).toBe(gateOf("maria-tests"));
+    // Both jobs read their own plan lane, and the plan defers them together:
+    // drift between the pair would leave one adapter deferred and the other not.
+    expect(plannedLane(wf.jobs["postgres-tests"].if)).toBe("postgres-tests");
+    expect(plannedLane(wf.jobs["maria-tests"].if)).toBe("maria-tests");
 
     // A draft-deferred job that never sees the ready flip would let a PR reach
     // ready with no adapter coverage and no event left to start it.
-    expect(gateOf("postgres-tests")).toContain("github.event.pull_request.draft");
     expect(wf.on.pull_request.types).toContain("ready_for_review");
 
-    // The aggregate's skip allow-list has to recognise exactly the conditions
-    // the jobs skip under; a narrower one wedges every draft PR on
-    // "unexpectedly skipped", a wider one passes a genuinely missing suite.
-    // The two are written at opposite polarity — the job lists what opts a
-    // draft back IN, the aggregate states when the suites were deferred — so
-    // each clause is pinned on both sides rather than compared textually.
-    const deferred = wf.jobs.ci.steps[0].env.DB_ADAPTERS_DRAFT_DEFERRED.replace(/\s+/g, " ");
-    const optIn = gateOf("postgres-tests");
-    for (const [jobClause, aggregateClause] of [
-      ["github.event_name != 'pull_request'", "github.event_name == 'pull_request'"],
-      ["github.event.pull_request.draft == false", "github.event.pull_request.draft &&"],
+    const changes = {
+      docs_only: "false",
+      activerecord_affected: "true",
+      ar_scope: "",
+      sqlite_only: "false",
+      db_adapter_affected: "false",
+      release: "false",
+    };
+    const cases: [string, Parameters<typeof plan>[0], boolean][] = [
+      ["draft", { event: "pull_request", draft: true, changes }, false],
+      ["ready", { event: "pull_request", draft: false, changes }, true],
+      ["push", { event: "push", changes }, true],
       [
-        "needs.changes.outputs.db_adapter_affected == 'true'",
-        "needs.changes.outputs.db_adapter_affected != 'true'",
+        "draft + adapter path",
+        {
+          event: "pull_request",
+          draft: true,
+          changes: { ...changes, db_adapter_affected: "true" },
+        },
+        true,
       ],
       [
-        "contains(github.event.pull_request.labels.*.name, 'run-db-adapters')",
-        "!contains(github.event.pull_request.labels.*.name, 'run-db-adapters')",
+        "draft + label",
+        { event: "pull_request", draft: true, labels: ["run-db-adapters"], changes },
+        true,
       ],
-      ["needs.changes.outputs.release == 'true'", "needs.changes.outputs.release != 'true'"],
-    ]) {
-      expect(optIn).toContain(jobClause);
-      expect(deferred).toContain(aggregateClause);
+      [
+        "draft + release",
+        { event: "pull_request", draft: true, changes: { ...changes, release: "true" } },
+        true,
+      ],
+    ];
+    for (const [label, input, runs] of cases) {
+      const { lanes } = plan(input);
+      expect([lanes["postgres-tests"].run, lanes["maria-tests"].run], label).toEqual([runs, runs]);
     }
+
+    // The aggregate accepts a planned job's skip exactly when the plan says it
+    // does not run, so it cannot disagree with the job's own `if:`.
+    const ci = wf.jobs.ci;
+    expect(ci.needs).toContain("plan");
+    expect(ci.steps[0].env.PLAN_LANES).toBe("${{ needs.plan.outputs.lanes }}");
+    expect(ci.steps[0].run).toContain(".[$j].run == false");
   });
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
@@ -1713,8 +1740,14 @@ describe("CI runs every tooling test suite", () => {
         expect(fired.actionpack_affected).toBe("true");
         expect(fired.sqlite_only).toBe("true");
       }
+      const { lanes } = plan({
+        event: "push",
+        changes: { docs_only: "false", activerecord_affected: "true", sqlite_only: "true" },
+      });
+      expect(lanes["sqlite-tests"].run).toBe(true);
       for (const job of ["postgres-tests", "maria-tests"]) {
-        expect(wf.jobs[job].if).toContain("needs.changes.outputs.sqlite_only != 'true'");
+        expect(plannedLane(wf.jobs[job].if)).toBe(job);
+        expect(lanes[job].run).toBe(false);
       }
     },
   );
@@ -1787,14 +1820,17 @@ describe("CI runs every tooling test suite", () => {
     const crons = wf.on.schedule.map((s: { cron: string }) => s.cron);
     const nightly = crons.find((c: string) => c !== "0 6 * * 1");
     expect(crons).toHaveLength(2);
-    const mem = wf.jobs["sqlite-mem-tests"].if;
-    expect(mem).toContain(`github.event.schedule == '${nightly}'`);
-    expect(mem).toContain("run-sqlite-mem");
-    expect(mem).not.toContain("github.event_name != 'pull_request'");
-    expect(wf.jobs.preflight.if).toBe(`github.event.schedule != '${nightly}'`);
-    expect(wf.jobs.ci.steps[0].env.SQLITE_MEM_NOT_REQUIRED).toContain(
-      "github.event_name == 'push'",
+    expect(plannedLane(wf.jobs["sqlite-mem-tests"].if)).toBe("sqlite-mem-tests");
+    expect(NIGHTLY).toBe(nightly);
+    const mem = (input: Parameters<typeof plan>[0]) => plan(input).lanes["sqlite-mem-tests"].run;
+    const changes = { docs_only: "false", activerecord_affected: "true" };
+    expect(mem({ event: "schedule", schedule: nightly, changes: { docs_only: "true" } })).toBe(
+      true,
     );
+    expect(mem({ event: "pull_request", labels: ["run-sqlite-mem"], changes })).toBe(true);
+    expect(mem({ event: "pull_request", draft: false, changes })).toBe(false);
+    expect(mem({ event: "push", changes })).toBe(false);
+    expect(wf.jobs.preflight.if).toBe(`github.event.schedule != '${nightly}'`);
     const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter").run;
     expect(filter).toContain(`if [ "\${{ github.event.schedule }}" = "${nightly}" ]`);
   });

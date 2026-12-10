@@ -101,10 +101,7 @@ jobs:
       # changed file feeds a rule's inputs rather than being linted itself —
       # see LINT_ALL_RE below.
       lint_files: ${{ steps.filter.outputs.lint_files }}
-      sqlite_shards: ${{ steps.shards.outputs.sqlite_shards }}
       unit_shards: ${{ steps.shards.outputs.unit_shards }}
-      postgres_shards: ${{ steps.shards.outputs.postgres_shards }}
-      maria_shards: ${{ steps.shards.outputs.maria_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
       lint_shards: ${{ steps.shards.outputs.lint_shards }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
@@ -407,7 +404,6 @@ jobs:
           scripts/ci/pr-scope.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
       - id: shards
         env:
-          AR_SCOPE: ${{ steps.filter.outputs.ar_scope }}
           UNIT_PACKAGES: ${{ steps.filter.outputs.unit_packages }}
           LINT_FILES: ${{ steps.filter.outputs.lint_files }}
         run: |
@@ -415,25 +411,40 @@ jobs:
           if [ "$LINT_FILES" = "__ALL__" ]; then
             lint_shards='["activerecord", "rails-and-scripts", "rest-a", "rest-b", "rest"]'
           fi
-          sqlite_shards='[1, 2, 3]'
           unit_shards='[1, 2]'
-          postgres_shards='[1, 2, 3]'
-          maria_shards='[1, 2, 3]'
-          if [ -n "$AR_SCOPE" ]; then
-            sqlite_shards='[1]'
-            postgres_shards='[1]'
-            maria_shards='[1]'
-          fi
           if [ -n "$UNIT_PACKAGES" ] && [ "$(wc -w <<<"$UNIT_PACKAGES")" -le 5 ]; then
             unit_shards='[1]'
           fi
           {
-            echo "sqlite_shards=$sqlite_shards"
             echo "unit_shards=$unit_shards"
-            echo "postgres_shards=$postgres_shards"
-            echo "maria_shards=$maria_shards"
             echo "lint_shards=$lint_shards"
           } >> "$GITHUB_OUTPUT"
+
+  # Which lanes run and with what matrix, as one `lanes` JSON keyed by job id
+  # (scripts/ci/plan.mjs, tested by scripts/ci/plan.test.mjs). A planned job
+  # gates on `fromJSON(needs.plan.outputs.lanes)['<job>'].run` and takes its
+  # matrix from `.matrix`; the `ci` aggregator accepts its skip exactly when the
+  # plan says it does not run.
+  plan:
+    name: Plan lanes
+    needs: changes
+    runs-on: ubuntu-24.04
+    outputs:
+      lanes: ${{ steps.plan.outputs.lanes }}
+      ar_scope: ${{ steps.plan.outputs.ar_scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - id: plan
+        env:
+          CHANGES: ${{ toJSON(needs.changes.outputs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: node scripts/ci/plan.mjs | tee -a "$GITHUB_OUTPUT"
 
   build-and-typecheck:
     name: Build & Type Check
@@ -1087,6 +1098,7 @@ jobs:
           scripts/tasks-shim.test.ts
           scripts/ci-suite-coverage.test.ts
           scripts/ci/bg-gates.test.mjs
+          scripts/ci/plan.test.mjs
           scripts/ci/sql-lanes.test.mjs
           scripts/mixin-declaration-drift.test.ts
           scripts/mysql-grant-namespaces.test.ts
@@ -1425,18 +1437,14 @@ jobs:
 
   bun-tests:
     name: Bun Tests (non-blocking)
-    needs: changes
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-bun') || needs.changes.outputs.release == 'true')
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['bun-tests'].run
     runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['bun-tests'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1582,10 +1590,8 @@ jobs:
 
   sqlite-tests:
     name: Active Record SQLite Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['sqlite-tests'].run
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1598,8 +1604,7 @@ jobs:
     # so the `ci` aggregator still sees one merged result for both legs.
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.sqlite_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['sqlite-tests'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1630,30 +1635,30 @@ jobs:
       # (Guard: scripts/ci-suite-coverage.test.ts.)
       # Not sharded — run once, on shard 1 only, to avoid a redundant
       # double-run across the two legs.
-      - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
+      - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run scripts/test-deps packages/parity/test/pipeline/query/node scripts/mixin-declaration-drift.test.ts
-      - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
-      - if: needs.changes.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+      - if: needs.plan.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: scripts/ci/ar-non-isolated-cases.sh ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           VITEST_SHARD_DURATIONS: sqlite3
-      - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
+      - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/sqlite3/
       # CLI E2E is not sharded — run it once, on shard 1 only.
-      - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
+      - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/activerecord-cli
-      - if: ${{ matrix.shard == 1 && (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activerecord-cli')) }}
+      - if: ${{ matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
         run: pnpm --filter @blazetrails/example-twitter-clone test
-      - if: needs.changes.outputs.ar_scope == ''
+      - if: needs.plan.outputs.ar_scope == ''
         run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AR_SPLIT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'rest' }}
           VITEST_SHARD_DURATIONS: sqlite3
-      - if: needs.changes.outputs.ar_scope != ''
+      - if: needs.plan.outputs.ar_scope != ''
         env:
-          AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
+          AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
 
   # `ARCONN=sqlite3_mem` is the only lane where `in_memory_db?` is true, so
@@ -1666,21 +1671,13 @@ jobs:
   # aggregator's `needs:`, so whenever it does run a failure blocks the merge.
   sqlite-mem-tests:
     name: "Active Record SQLite :memory: Tests"
-    needs: changes
-    if: >-
-      github.event.schedule == '0 7 * * *' ||
-      (needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      needs.changes.outputs.sqlite_mem_affected == 'true' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['sqlite-mem-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2]
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['sqlite-mem-tests'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1711,8 +1708,8 @@ jobs:
   # job above.
   ar-sqlite-coverage:
     name: Active Record SQLite Coverage (reporting-only)
-    needs: changes
-    if: false
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['ar-sqlite-coverage'].run
     continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -1758,8 +1755,8 @@ jobs:
   # coverage either.
   ar-cli-coverage:
     name: Active Record CLI Coverage (reporting-only)
-    needs: changes
-    if: false
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['ar-cli-coverage'].run
     continue-on-error: true
     runs-on: ubuntu-24.04
     # TRAILS_TEST_FORKS=1 serializes the cli suite onto one worker (see below),
@@ -1908,15 +1905,8 @@ jobs:
 
   postgres-tests:
     name: Active Record PostgreSQL Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      needs.changes.outputs.sqlite_only != 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false ||
-      needs.changes.outputs.db_adapter_affected == 'true' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['postgres-tests'].run
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1932,8 +1922,7 @@ jobs:
     # its per-step `if:`) to avoid a redundant run on each leg.
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.postgres_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['postgres-tests'].matrix }}
     services:
       # tmpfs: the data dir is mounted in RAM so Postgres' per-DDL fsync
       # traffic (WAL flushes + checkpoints) never hits disk. This suite is
@@ -2021,18 +2010,18 @@ jobs:
       # redundant double-run and keeps the CLI's subprocess tests out of this
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
-      - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
-      - if: needs.changes.outputs.ar_scope != ''
+      - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
-          AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
+          AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
           ARCONN: postgresql
           PGHOST: localhost
           PGPORT: "5432"
           PGUSER: rails
           PG_TEST_URL: postgres://rails@localhost:5432/activerecord_unittest
-      - if: needs.changes.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+      - if: needs.plan.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: scripts/ci/ar-non-isolated-cases.sh ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           VITEST_SHARD_DURATIONS: postgresql
@@ -2040,7 +2029,7 @@ jobs:
           PGHOST: localhost
           PGPORT: "5432"
           PGUSER: rails
-      - if: (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/pg')) && matrix.shard == strategy.job-total
+      - if: (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/pg')) && matrix.shard == strategy.job-total
         run: pnpm vitest run packages/pg
         env:
           PGHOST: localhost
@@ -2051,11 +2040,11 @@ jobs:
       # PG_TEST_URL is the activerecord-cli E2E's own input (it drives the CLI's
       # --database-url flag), not the activerecord harness's backend selector.
       # It stays a URL because that is literally what the CLI takes.
-      - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
+      - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/activerecord-cli
         env:
           PG_TEST_URL: postgres://rails@localhost:5432/activerecord_unittest
-      - if: needs.changes.outputs.ar_scope == ''
+      - if: needs.plan.outputs.ar_scope == ''
         run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -2306,17 +2295,13 @@ jobs:
 
   mysql-tests:
     name: Active Record MySQL Tests
-    needs: changes
+    needs: plan
     # TEMPORARILY DISABLED. mysql:8 fsyncs every DDL to disk and ran ~2.15x
     # slower than mariadb:11 on this DDL-heavy suite, dominating PR cycle
     # time. The maria-tests-* jobs below stand in for MySQL/MariaDB coverage
-    # while this is parked. To re-enable, delete the leading `false &&` from
-    # the `if:` below. The aggregate `ci` job already treats this job's skip
-    # as always-legitimate (see the mysql-tests case there).
-    if: >-
-      false &&
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true'
+    # while this is parked. To re-enable, drop `disabled: true` from its
+    # entry in scripts/ci/plan.mjs's LANES.
+    if: fromJSON(needs.plan.outputs.lanes)['mysql-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -2390,15 +2375,8 @@ jobs:
   # coverage in time, not extent.
   maria-tests:
     name: Active Record MariaDB Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      needs.changes.outputs.sqlite_only != 'true' &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.draft == false ||
-      needs.changes.outputs.db_adapter_affected == 'true' ||
-      (contains(github.event.pull_request.labels.*.name, 'run-db-adapters') || needs.changes.outputs.release == 'true'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['maria-tests'].run
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -2409,8 +2387,7 @@ jobs:
     # the `ci` aggregator sees one merged result for every leg.
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.maria_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['maria-tests'].matrix }}
     services:
       mariadb:
         image: mariadb:11
@@ -2452,35 +2429,35 @@ jobs:
       # redundant double-run and keeps the CLI's subprocess tests out of this
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
-      - if: needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
         uses: ./.github/actions/activestorage-media-binaries
-      - if: needs.changes.outputs.ar_scope != ''
+      - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
-          AR_SCOPE: ${{ needs.changes.outputs.ar_scope }}
+          AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
           ARCONN: mysql2
           MYSQL_HOST: localhost
           MYSQL_PORT: "3306"
           MYSQL_TEST_URL: mysql://rails@localhost:3306/activerecord_unittest
-      - if: needs.changes.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+      - if: needs.plan.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: scripts/ci/ar-non-isolated-cases.sh ${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           VITEST_SHARD_DURATIONS: mysql2
           ARCONN: mysql2
           MYSQL_HOST: localhost
           MYSQL_PORT: "3306"
-      - if: (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/mysql2')) && matrix.shard == strategy.job-total
+      - if: (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/mysql2')) && matrix.shard == strategy.job-total
         run: pnpm vitest run packages/mysql2
         env:
           MYSQL_HOST: localhost
           MYSQL_SOCKET: /tmp/mysqld/mysqld.sock
           MYSQL_PORT: "3306"
       # CLI E2E is not sharded — run it once, on shard 1 only.
-      - if: ${{ matrix.shard == 1 && needs.changes.outputs.ar_scope == '' }}
+      - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/activerecord-cli
         env:
           MYSQL_TEST_URL: mysql://rails@localhost:3306/activerecord_unittest
-      - if: needs.changes.outputs.ar_scope == ''
+      - if: needs.plan.outputs.ar_scope == ''
         run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -2501,14 +2478,8 @@ jobs:
   # wider timeout): off the critical path, one runner is the cheaper trade.
   maria-prepared-tests:
     name: Active Record MariaDB Tests (prepared statements)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-      (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['maria-prepared-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -3385,6 +3356,7 @@ jobs:
     if: ${{ always() }}
     needs:
       - changes
+      - plan
       - build-and-typecheck
       - lint
       - standalone-ar-install
@@ -3433,6 +3405,7 @@ jobs:
       - name: Fail if any required job failed, was cancelled, or unexpectedly skipped
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
+          PLAN_LANES: ${{ needs.plan.outputs.lanes }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           AR_AFFECTED: ${{ needs.changes.outputs.activerecord_affected }}
           AP_AFFECTED: ${{ needs.changes.outputs.actionpack_affected }}
@@ -3456,12 +3429,8 @@ jobs:
           PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
           PARITY_POSTGRES: ${{ needs.changes.outputs.parity_postgres }}
           PARITY_MYSQL: ${{ needs.changes.outputs.parity_mysql }}
-          SQLITE_ONLY: ${{ needs.changes.outputs.sqlite_only }}
           UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
           AR_SCOPED_DX: ${{ needs.changes.outputs.ar_scope != '' }}
-          SQLITE_MEM_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.sqlite_mem_affected != 'true' && !(contains(github.event.pull_request.labels.*.name, 'run-sqlite-mem') || needs.changes.outputs.release == 'true')) }}
-          MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
-          DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && needs.changes.outputs.release != 'true' }}
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
           PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}
           TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
@@ -3490,6 +3459,9 @@ jobs:
             done
             while read -r job result; do
               [ "$result" = "skipped" ] || continue
+              if jq -e --arg j "$job" 'has($j) and .[$j].run == false' <<<"$PLAN_LANES" >/dev/null; then
+                continue
+              fi
               case "$job" in
                 changes|ci) continue ;;
                 preflight)
@@ -3510,17 +3482,6 @@ jobs:
                     continue
                   fi
                   ;;
-                mysql-tests)
-                  # Temporarily disabled (if: false) — its skip is always
-                  # legitimate until the job is re-enabled.
-                  continue
-                  ;;
-                sqlite-tests)
-                  # AR test skip is legitimate when no AR-affecting paths changed.
-                  if [ "$AR_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
                 actioncable-postgres-tests|actioncable-redis-tests)
                   if [ "$ACTIONCABLE_AFFECTED" = "false" ] || ! sat actioncable; then
                     continue
@@ -3533,29 +3494,6 @@ jobs:
                   ;;
                 trailties-postgres-tests)
                   if [ "$TRAILTIES_POSTGRES_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                postgres-tests|maria-tests)
-                  # Both are `--shard` matrices (both 3-way); GitHub collapses the
-                  # legs into a single result under the job id here, so these
-                  # two names cover all six legs — do NOT add per-leg names
-                  # (they don't exist in the `needs` context).
-                  if [ "$AR_AFFECTED" = "false" ] || \
-                     [ "$SQLITE_ONLY" = "true" ] || \
-                     [ "$DB_ADAPTERS_DRAFT_DEFERRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                sqlite-mem-tests)
-                  if [ "$AR_AFFECTED" = "false" ] || \
-                     [ "$SQLITE_MEM_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                maria-prepared-tests)
-                  if [ "$AR_AFFECTED" = "false" ] || \
-                     [ "$MYSQL_PREPARED_NOT_REQUIRED" = "true" ]; then
                     continue
                   fi
                   ;;
@@ -3661,7 +3599,7 @@ jobs:
                   fi
                   ;;
               esac
-              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL db_adapters_draft_deferred=$DB_ADAPTERS_DRAFT_DEFERRED)"
+              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL)"
               unexpected=1
             done < <(echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key) \(.value.result)"')
           fi
