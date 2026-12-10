@@ -57,6 +57,7 @@ export class ConnectionManager {
   sock: MemjsServer | null = null;
   /** @internal */
   private _requestSent = false;
+  private _requestInProgress = false;
   /** @internal */
   private _failCount = 0;
   /** @internal */
@@ -91,6 +92,7 @@ export class ConnectionManager {
 
     try {
       this.sock = await this.memcachedSocket();
+      this._requestInProgress = false;
     } catch (e) {
       if (e instanceof NotImplementedError) throw e;
       await this.errorOnRequestBang(e as Error);
@@ -133,26 +135,8 @@ export class ConnectionManager {
     return this.options.socketTimeout as number;
   }
 
-  close(): void {
-    if (!this.sock) return;
-
-    try {
-      this.closeSocket();
-    } catch {
-      this.sock = null;
-      this._requestSent = false;
-      return;
-    }
-    this.sock = null;
-    this._requestSent = false;
-  }
-
-  closeSocket(): void {
-    this.sock!.close();
-    sockets.get(this.sock!)?.destroy();
-  }
-
   confirmReadyBang(): void {
+    if (this.isRequestInProgress()) this.close();
     if (this.sock === null) return;
 
     this.closeIfClosedByPeerBang();
@@ -165,13 +149,54 @@ export class ConnectionManager {
     this.close();
   }
 
+  close(): void {
+    if (!this.sock) return;
+
+    try {
+      this.closeSocket();
+    } catch {
+      this.sock = null;
+      this.abortRequestBang();
+      return;
+    }
+    this.sock = null;
+    this.abortRequestBang();
+  }
+
+  closeSocket(): void {
+    this.sock!.close();
+    sockets.get(this.sock!)?.destroy();
+  }
+
   isConnected(): boolean {
     return this.sock !== null;
   }
 
+  isRequestInProgress(): boolean {
+    return this._requestInProgress;
+  }
+
+  startRequestBang(): void {
+    if (this._requestInProgress) {
+      throw new Error("[Dalli] Request already in progress. This may be a bug in Dalli.");
+    }
+
+    this._requestInProgress = true;
+    this._requestSent = false;
+  }
+
   finishRequestBang(): void {
+    if (!this._requestInProgress) {
+      throw new Error("[Dalli] No request in progress. This may be a bug in Dalli.");
+    }
+
+    this._requestInProgress = false;
     this._requestSent = false;
     this._failCount = 0;
+  }
+  abortRequestBang(): void {
+    this._requestInProgress = false;
+    this._requestSent = false;
   }
 
   async write([request, opaque]: [Buffer, number], handler: ResponseHandler): Promise<void> {

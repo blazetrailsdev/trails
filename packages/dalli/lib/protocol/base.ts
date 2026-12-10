@@ -163,6 +163,7 @@ export class Base {
 
     let requestCompleted = false;
     try {
+      this._connectionManager.startRequestBang();
       const response = await (
         this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
       )[opkey](...args);
