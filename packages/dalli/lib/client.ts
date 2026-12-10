@@ -448,7 +448,7 @@ export class Client {
 
   /** @internal */
   private ttlOrDefault(ttl: unknown): number {
-    ttl ??= this._options.expiresIn || 0;
+    if (ttl == null || ttl === false) ttl = this._options.expiresIn || 0;
     if (
       typeof ttl === "number" &&
       Number.isInteger(ttl) &&
