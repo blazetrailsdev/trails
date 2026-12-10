@@ -682,8 +682,8 @@ describe("FormHelperTest", () => {
     );
   });
 
-  it("label with block and builder", () => {
-    I18n.withLocale("label", async () => {
+  it("label with block and builder", async () => {
+    await I18n.withLocale("label", async () => {
       assertDomEqual(
         '<label for="post_body"><b>Write entire text here</b></label>',
         await view.label("post", "body", null, null, (b: LabelBuilder) =>

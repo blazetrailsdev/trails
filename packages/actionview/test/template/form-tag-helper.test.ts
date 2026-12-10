@@ -1131,9 +1131,9 @@ describe("FormTagHelperTest", () => {
     assertEqual({ option: "random_option" }, options);
   });
 
-  it("button tag options symbolize keys side effects", () => {
+  it("button tag options symbolize keys side effects", async () => {
     const options = { option: "random_option" };
-    view.buttonTag("button value", options);
+    await view.buttonTag("button value", options);
     assertEqual({ option: "random_option" }, options);
   });
 

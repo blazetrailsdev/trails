@@ -1224,11 +1224,11 @@ describe("AssetTagHelperTest", () => {
     UrlToFontToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
 
-  it("video audio tag does not modify options", () => {
+  it("video audio tag does not modify options", async () => {
     const options = { autoplay: true };
-    videoTag.call(host, "video", options);
+    await videoTag.call(host, "video", options);
     assertEqual({ autoplay: true }, options);
-    audioTag.call(host, "audio", options);
+    await audioTag.call(host, "audio", options);
     assertEqual({ autoplay: true }, options);
   });
 

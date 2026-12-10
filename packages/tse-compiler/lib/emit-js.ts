@@ -255,13 +255,14 @@ export interface EmitStep {
 }
 
 const BLOCK_CALL_RE =
-  /^(\s*)(?!(?:if|for|while|switch|catch|function|const|let|var|return|await|else|do|try|yield|new|typeof|void)\b)[\w$.]+\s*\(/;
+  /^(\s*)(?!(?:if|for|while|switch|catch|function|const|let|var|return|await|else|do|try|yield|new|typeof|void)\b)[\w$]+\s*\(/;
 
 function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
   if (node.kind !== "code" || !awaits || !FUNCTION_BLOCK_RE.test(node.value.trimEnd())) return node;
+  if (/^\s*await\s+[\w$]+\s*\(/.test(node.value)) return { ...node, value: asyncArrow(node.value) };
   const m = BLOCK_CALL_RE.exec(node.value);
   if (m === null) return node;
-  return { ...node, value: `${m[1]}await ${node.value.slice(m[1].length)}` };
+  return { ...node, value: asyncArrow(`${m[1]}await ${node.value.slice(m[1].length)}`) };
 }
 
 export function* emitSteps(
@@ -274,13 +275,15 @@ export function* emitSteps(
   const innerAwaits: boolean[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const trackFunctions = (node: TseNode): void => {
+  const trackFunctions = (node: TseNode, awaitedBlock = false): void => {
     if (node.kind !== "code" || async !== true) return;
     braceDepth += netBraceDepth(node.value);
     while (functionDepths.length > 0 && braceDepth < functionDepths[functionDepths.length - 1]) {
       functionDepths.pop();
     }
-    if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) functionDepths.push(braceDepth);
+    if (!awaitedBlock && FUNCTION_BLOCK_RE.test(node.value.trimEnd())) {
+      functionDepths.push(braceDepth);
+    }
   };
   for (const node of nodes) {
     const insideBlock = innerDepths.length > 0;
@@ -309,12 +312,14 @@ export function* emitSteps(
         yield { node, bufRef, awaits: false, suffix };
       } else {
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
-        trackFunctions(node);
-        yield { node: awaitedBlockCall(node, awaits), bufRef: bufvar, awaits };
+        const step = awaitedBlockCall(node, awaits);
+        trackFunctions(node, step !== node);
+        yield { node: step, bufRef: bufvar, awaits };
       }
     } else {
-      trackFunctions(node);
-      yield { node: awaitedBlockCall(node, awaits), bufRef, awaits };
+      const step = awaitedBlockCall(node, awaits);
+      trackFunctions(node, step !== node);
+      yield { node: step, bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {
