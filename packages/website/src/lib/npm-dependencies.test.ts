@@ -17,6 +17,23 @@ describe("npmDependencies", () => {
     ]);
   });
 
+  it("lists an npm alias under its real name and range", () => {
+    expect(
+      npmDependencies({
+        dependencies: { "typescript-5": "npm:typescript@5.9.3", s3: "npm:@aws-sdk/client-s3@^3" },
+      }),
+    ).toEqual([
+      { name: "@aws-sdk/client-s3", range: "^3", kind: "dependency" },
+      { name: "typescript", range: "5.9.3", kind: "dependency" },
+    ]);
+  });
+
+  it("lets optionalDependencies override dependencies", () => {
+    expect(
+      npmDependencies({ dependencies: { bcrypt: "^6" }, optionalDependencies: { bcrypt: "^6" } }),
+    ).toEqual([{ name: "bcrypt", range: "^6", kind: "optional" }]);
+  });
+
   it("ignores devDependencies", () => {
     expect(npmDependencies({ devDependencies: { vitest: "^3" } } as never)).toEqual([]);
   });

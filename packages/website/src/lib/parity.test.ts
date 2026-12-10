@@ -13,7 +13,10 @@ async function write(rel: string, text: string): Promise<void> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "website-parity-"));
-  await write("packages/arel/package.json", JSON.stringify({ description: "SQL AST" }));
+  await write(
+    "packages/arel/package.json",
+    JSON.stringify({ description: "SQL AST", dependencies: { "left-pad": "^1.3.0" } }),
+  );
   await write("packages/website/package.json", JSON.stringify({ private: true }));
   await write(
     "vendor/sources.lock.json",
@@ -38,6 +41,9 @@ describe("loadParity", () => {
     expect(page).toContain("## Missing methods\n\n—");
     expect(page).toContain("## Deviation receipts\n\n—");
     expect(page).toContain("tree/main/packages/arel");
+    expect(page).toContain(
+      "## npm dependencies\n\n| Package | Version | Kind |\n| --- | --- | --- |\n| [`left-pad`](https://www.npmjs.com/package/left-pad) | `^1.3.0` | dependency |",
+    );
   });
 
   it("renders a dash when the summary is unreadable", async () => {
