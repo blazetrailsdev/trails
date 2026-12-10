@@ -65,6 +65,7 @@ interface PreloadHeaderHost {
 export type AssetTagHelperHost = AssetUrlHelperHost &
   TagHelperHost &
   PreloadHeaderHost & {
+    contentTag: typeof contentTag;
     contentSecurityPolicyNonce?(): string | null;
     polymorphicUrl?(record: unknown): string;
     urlFor(options: unknown): string;
@@ -311,14 +312,10 @@ export function imageTag(
   return tag.call(this, "img", options) as SafeBuffer;
 }
 
-/**
- * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
- */
-export function pictureTag(
+export async function pictureTag(
   this: AssetTagHelperHost & CaptureHelperHost,
   ...sources: [...unknown[], () => unknown] | unknown[]
-): SafeBuffer {
+): Promise<SafeBuffer> {
   const block =
     typeof sources[sources.length - 1] === "function"
       ? (sources.pop() as () => unknown)
@@ -329,12 +326,9 @@ export function pictureTag(
   const imageOptions = (image != null && image !== false ? image : {}) as Record<string, unknown>;
   const skipPipeline = deleteKey(options, "skipPipeline") as boolean | undefined;
 
-  return contentTag.call(this, "picture", options, null, undefined, () => {
+  return await this.contentTag("picture", options, null, undefined, async () => {
     if (isPresent(block)) {
-      const captured = capture.call(this, block!);
-      if (captured instanceof Promise)
-        return captured.then((captured) => htmlSafe(captured!.toString()));
-      return htmlSafe(captured!.toString());
+      return htmlSafe((await capture.call(this, block!))!.toString());
     } else if (sources.length <= 1) {
       return imageTag.call(this, sources[sources.length - 1], imageOptions);
     } else {
@@ -350,7 +344,10 @@ export function pictureTag(
   });
 }
 
-export function videoTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer {
+export function videoTag(
+  this: AssetTagHelperHost,
+  ...sources: unknown[]
+): SafeBuffer | Promise<SafeBuffer> {
   const options = { ...extractOptionsBang(sources) };
   const publicPosterFolder = deleteKey(options, "posterSkipPipeline") as boolean | undefined;
   sources.push(options);
@@ -368,7 +365,10 @@ export function videoTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeB
   });
 }
 
-export function audioTag(this: AssetTagHelperHost, ...sources: unknown[]): SafeBuffer {
+export function audioTag(
+  this: AssetTagHelperHost,
+  ...sources: unknown[]
+): SafeBuffer | Promise<SafeBuffer> {
   return multipleSourcesTagBuilder.call(this, "audio", sources);
 }
 
@@ -378,7 +378,7 @@ export function multipleSourcesTagBuilder(
   type: string,
   sources: unknown[],
   block?: (options: Record<string, unknown>) => void,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   const options = { ...extractOptionsBang(sources) };
   const skipPipeline = deleteKey(options, "skipPipeline") as boolean | undefined;
   sources = sources.flat(Infinity);
@@ -386,7 +386,7 @@ export function multipleSourcesTagBuilder(
   if (block) block(options);
 
   if (sources.length > 1) {
-    return contentTag.call(this, type, options, null, undefined, () =>
+    return this.contentTag(type, options, null, undefined, () =>
       safeJoin(
         sources.map((source) =>
           tag.call(this, "source", {

@@ -457,12 +457,12 @@ describe("ATestHelperTest", () => {
     assertMatch(/Hello: EloyHello: Manfred/, String(await tc().render({ template: "test/list" })));
   });
 
-  it("is able to use helpers that depend on the view flow", () => {
+  it("is able to use helpers that depend on the view flow", async () => {
     assertNot(tc().isContentFor("foo"));
 
-    tc().contentFor("foo", "bar");
+    await tc().contentFor("foo", "bar");
     assert(tc().isContentFor("foo"));
-    assertEqual("bar", String(tc().contentFor("foo")));
+    assertEqual("bar", String(await tc().contentFor("foo")));
   });
 });
 

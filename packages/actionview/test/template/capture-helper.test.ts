@@ -42,9 +42,9 @@ describe("CaptureHelperTest", () => {
     av = makeHost();
   });
 
-  it("capture captures the temporary output buffer in its block", () => {
+  it("capture captures the temporary output buffer in its block", async () => {
     expect(av.outputBuffer!.isEmpty()).toBeTruthy();
-    const string = av.capture(() => {
+    const string = await av.capture(() => {
       av.outputBuffer!.concat("foo");
       av.outputBuffer!.concat("bar");
     });
@@ -52,52 +52,52 @@ describe("CaptureHelperTest", () => {
     expect(string?.toString()).toBe("foobar");
   });
 
-  it("capture captures the value returned by the block if the temporary buffer is blank", () => {
-    const string = av.capture((a: string, b: string) => a + b, "foo", "bar");
+  it("capture captures the value returned by the block if the temporary buffer is blank", async () => {
+    const string = await av.capture((a: string, b: string) => a + b, "foo", "bar");
     expect(string?.toString()).toBe("foobar");
   });
 
-  it("capture returns nil if the returned value is not a string", () => {
-    assertNil(av.capture(() => 1));
+  it("capture returns nil if the returned value is not a string", async () => {
+    assertNil(await av.capture(() => 1));
   });
 
-  it("capture escapes html", () => {
-    const string = av.capture(() => "<em>bar</em>");
+  it("capture escapes html", async () => {
+    const string = await av.capture(() => "<em>bar</em>");
     expect(string?.toString()).toBe("&lt;em&gt;bar&lt;/em&gt;");
   });
 
-  it("capture doesnt escape twice", () => {
-    const string = av.capture(() => raw("&lt;em&gt;bar&lt;/em&gt;"));
+  it("capture doesnt escape twice", async () => {
+    const string = await av.capture(() => raw("&lt;em&gt;bar&lt;/em&gt;"));
     expect(string?.toString()).toBe("&lt;em&gt;bar&lt;/em&gt;");
   });
 
-  it("capture does not reassign buffer", () => {
+  it("capture does not reassign buffer", async () => {
     const original = av.outputBuffer;
-    av.capture(() => {
+    await av.capture(() => {
       expect(av.outputBuffer).toBe(original);
     });
   });
 
   it("content for used for read", async () => {
     await av.contentFor("foo", "foo");
-    expect(av.contentFor("foo")?.toString()).toBe("foo");
+    expect((await av.contentFor("foo"))?.toString()).toBe("foo");
 
     await av.contentFor("bar", undefined, undefined, () => "bar");
-    expect(av.contentFor("bar")?.toString()).toBe("bar");
+    expect((await av.contentFor("bar"))?.toString()).toBe("bar");
   });
 
   it("content for with multiple calls", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", "foo");
     await av.contentFor("title", "bar");
-    expect(av.contentFor("title")?.toString()).toBe("foobar");
+    expect((await av.contentFor("title"))?.toString()).toBe("foobar");
   });
 
   it("content for with multiple calls and flush", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", "foo");
     await av.contentFor("title", "bar", { flush: true });
-    expect(av.contentFor("title")?.toString()).toBe("bar");
+    expect((await av.contentFor("title"))?.toString()).toBe("bar");
   });
 
   it("content for with block", async () => {
@@ -107,28 +107,28 @@ describe("CaptureHelperTest", () => {
       av.outputBuffer!.concat("bar");
       return null;
     });
-    expect(av.contentFor("title")?.toString()).toBe("foobar");
+    expect((await av.contentFor("title"))?.toString()).toBe("foobar");
   });
 
   it("content for with block and multiple calls with flush", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", undefined, undefined, () => "foo");
     await av.contentFor("title", undefined, { flush: true }, () => "bar");
-    expect(av.contentFor("title")?.toString()).toBe("bar");
+    expect((await av.contentFor("title"))?.toString()).toBe("bar");
   });
 
   it("content for with block and multiple calls with flush nil content", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", undefined, undefined, () => "foo");
     await av.contentFor("title", null, { flush: true }, () => "bar");
-    expect(av.contentFor("title")?.toString()).toBe("bar");
+    expect((await av.contentFor("title"))?.toString()).toBe("bar");
   });
 
   it("content for with block and multiple calls without flush", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", undefined, undefined, () => "foo");
     await av.contentFor("title", undefined, { flush: false }, () => "bar");
-    expect(av.contentFor("title")?.toString()).toBe("foobar");
+    expect((await av.contentFor("title"))?.toString()).toBe("foobar");
   });
 
   it("content for with whitespace block", async () => {
@@ -139,7 +139,7 @@ describe("CaptureHelperTest", () => {
       return null;
     });
     await av.contentFor("title", "bar");
-    expect(av.contentFor("title")?.toString()).toBe("foobar");
+    expect((await av.contentFor("title"))?.toString()).toBe("foobar");
   });
 
   it("content for with whitespace block and flush", async () => {
@@ -150,43 +150,43 @@ describe("CaptureHelperTest", () => {
       return null;
     });
     await av.contentFor("title", "bar", { flush: true });
-    expect(av.contentFor("title")?.toString()).toBe("bar");
+    expect((await av.contentFor("title"))?.toString()).toBe("bar");
   });
 
-  it("content for returns nil when writing", () => {
+  it("content for returns nil when writing", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
-    assertNil(av.contentFor("title", "foo"));
+    assertNil(await av.contentFor("title", "foo"));
     assertNil(
-      av.contentFor("title", undefined, undefined, () => {
+      await av.contentFor("title", undefined, undefined, () => {
         av.outputBuffer!.concat("bar");
         return null;
       }),
     );
     assertNil(
-      av.contentFor("title", undefined, undefined, () => {
+      await av.contentFor("title", undefined, undefined, () => {
         av.outputBuffer!.concat("  \n  ");
         return null;
       }),
     );
-    expect(av.contentFor("title")?.toString()).toBe("foobar");
-    assertNil(av.contentFor("title", "foo", { flush: true }));
+    expect((await av.contentFor("title"))?.toString()).toBe("foobar");
+    assertNil(await av.contentFor("title", "foo", { flush: true }));
     assertNil(
-      av.contentFor("title", undefined, { flush: true }, () => {
+      await av.contentFor("title", undefined, { flush: true }, () => {
         av.outputBuffer!.concat("bar");
         return null;
       }),
     );
     assertNil(
-      av.contentFor("title", undefined, { flush: true }, () => {
+      await av.contentFor("title", undefined, { flush: true }, () => {
         av.outputBuffer!.concat("  \n  ");
         return null;
       }),
     );
-    expect(av.contentFor("title")?.toString()).toBe("bar");
+    expect((await av.contentFor("title"))?.toString()).toBe("bar");
   });
 
-  it("content for returns nil when content missing", () => {
-    assertNil(av.contentFor("some_missing_key"));
+  it("content for returns nil when content missing", async () => {
+    assertNil(await av.contentFor("some_missing_key"));
   });
 
   it("content for question mark", async () => {
@@ -199,24 +199,24 @@ describe("CaptureHelperTest", () => {
   it("content for should be html safe after flush empty", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
     await av.contentFor("title", undefined, undefined, () => contentTag.call(av, "p", "title"));
-    expect((av.contentFor("title") as SafeBuffer).htmlSafe).toBeTruthy();
+    expect(((await av.contentFor("title")) as SafeBuffer).htmlSafe).toBeTruthy();
     await av.contentFor("title", "", { flush: true });
     await av.contentFor("title", undefined, undefined, () => contentTag.call(av, "p", "title"));
-    expect((av.contentFor("title") as SafeBuffer).htmlSafe).toBeTruthy();
+    expect(((await av.contentFor("title")) as SafeBuffer).htmlSafe).toBeTruthy();
   });
 
-  it("provide", () => {
+  it("provide", async () => {
     expect(av.isContentFor("title")).toBeFalsy();
-    av.provide("title", "hi");
+    await av.provide("title", "hi");
     expect(av.isContentFor("title")).toBeTruthy();
-    expect(av.contentFor("title")?.toString()).toBe("hi");
-    av.provide("title", "<p>title</p>");
-    expect(av.contentFor("title")?.toString()).toBe("hi&lt;p&gt;title&lt;/p&gt;");
+    expect((await av.contentFor("title"))?.toString()).toBe("hi");
+    await av.provide("title", "<p>title</p>");
+    expect((await av.contentFor("title"))?.toString()).toBe("hi&lt;p&gt;title&lt;/p&gt;");
 
     av.viewFlow = new OutputFlow();
-    av.provide("title", "hi");
-    av.provide("title", raw("<p>title</p>"));
-    expect(av.contentFor("title")?.toString()).toBe("hi<p>title</p>");
+    await av.provide("title", "hi");
+    await av.provide("title", raw("<p>title</p>"));
+    expect((await av.contentFor("title"))?.toString()).toBe("hi<p>title</p>");
   });
 
   it("with output buffer swaps the output buffer given no argument", () => {
@@ -273,9 +273,9 @@ describe("CaptureHelperTest", () => {
     ).toBe("");
   });
 
-  it("ignore the block return if its the buffer", () => {
+  it("ignore the block return if its the buffer", async () => {
     av.outputBuffer!.safeConcat("something");
-    const string = av.capture(() => {
+    const string = await av.capture(() => {
       av.outputBuffer!.concat("foo");
       av.outputBuffer!.concat("bar");
       return av.outputBuffer;

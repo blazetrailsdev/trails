@@ -13,12 +13,12 @@ class FormCollectionsHelperTest extends TestCase {
     this.assertSelect(selector, { text: value, count: 0 });
   }
 
-  withCollectionRadioButtons(this: Tc, ...args: unknown[]) {
-    this.rendered = this.collectionRadioButtons(...args);
+  async withCollectionRadioButtons(this: Tc, ...args: unknown[]) {
+    this.rendered = await this.collectionRadioButtons(...args);
   }
 
-  withCollectionCheckboxes(this: Tc, ...args: unknown[]) {
-    this.rendered = this.collectionCheckboxes(...args);
+  async withCollectionCheckboxes(this: Tc, ...args: unknown[]) {
+    this.rendered = await this.collectionCheckboxes(...args);
   }
 }
 
@@ -32,48 +32,54 @@ describe("FormCollectionsHelperTest", () => {
   const range3 = () => [1, 2, 3].map((i) => [i, `Category ${i}`]);
   const categories = () => [new Category(1, "Category 1"), new Category(2, "Category 2")];
 
-  it("collection radio accepts a collection and generates inputs from value method", () => {
-    tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+  it("collection radio accepts a collection and generates inputs from value method", async () => {
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
 
     tc.assertSelect("input[type=radio][value=true]#user_active_true");
     tc.assertSelect("input[type=radio][value=false]#user_active_false");
   });
 
-  it("collection radio accepts a collection and generates inputs from label method", () => {
-    tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+  it("collection radio accepts a collection and generates inputs from label method", async () => {
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
 
     tc.assertSelect("label[for=user_active_true]", "true");
     tc.assertSelect("label[for=user_active_false]", "false");
   });
 
-  it("collection radio handles camelized collection values for labels correctly", () => {
-    tc.withCollectionRadioButtons("user", "active", ["Yes", "No"], "toString", "toString");
+  it("collection radio handles camelized collection values for labels correctly", async () => {
+    await tc.withCollectionRadioButtons("user", "active", ["Yes", "No"], "toString", "toString");
 
     tc.assertSelect("label[for=user_active_yes]", "Yes");
     tc.assertSelect("label[for=user_active_no]", "No");
   });
 
-  it("collection radio generates labels for non-English values correctly", () => {
-    tc.withCollectionRadioButtons("user", "title", ["Господин", "Госпожа"], "toString", "toString");
+  it("collection radio generates labels for non-English values correctly", async () => {
+    await tc.withCollectionRadioButtons(
+      "user",
+      "title",
+      ["Господин", "Госпожа"],
+      "toString",
+      "toString",
+    );
 
     tc.assertSelect("input[type=radio]#user_title_господин");
     tc.assertSelect("label[for=user_title_господин]", "Господин");
   });
 
-  it("collection radio should sanitize collection values for labels correctly", () => {
-    tc.withCollectionRadioButtons("user", "name", ["$0.99", "$1.99"], "toString", "toString");
+  it("collection radio should sanitize collection values for labels correctly", async () => {
+    await tc.withCollectionRadioButtons("user", "name", ["$0.99", "$1.99"], "toString", "toString");
     tc.assertSelect("label[for=user_name_0_99]", "$0.99");
     tc.assertSelect("label[for=user_name_1_99]", "$1.99");
   });
 
-  it("collection radio correctly builds unique DOM IDs for float values", () => {
-    tc.withCollectionRadioButtons("user", "name", [1.0, 10], "toString", "toString");
+  it("collection radio correctly builds unique DOM IDs for float values", async () => {
+    await tc.withCollectionRadioButtons("user", "name", [1.0, 10], "toString", "toString");
     tc.assertSelect("label[for=user_name_10]", "10");
     tc.assertSelect('input#user_name_10[type=radio][value="10"]');
   });
 
-  it("collection radio accepts checked item", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio accepts checked item", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [
@@ -89,13 +95,13 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect("input[type=radio][value=false][checked=checked]");
   });
 
-  it("collection radio accepts multiple disabled items", () => {
+  it("collection radio accepts multiple disabled items", async () => {
     const collection = [
       [1, true],
       [0, false],
       [2, "other"],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
+    await tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
       disabled: [true, false],
     });
 
@@ -104,12 +110,12 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect("input[type=radio][value=other][disabled=disabled]");
   });
 
-  it("collection radio accepts single disabled item", () => {
+  it("collection radio accepts single disabled item", async () => {
     const collection = [
       [1, true],
       [0, false],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
+    await tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
       disabled: true,
     });
 
@@ -117,13 +123,13 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect("input[type=radio][value=false][disabled=disabled]");
   });
 
-  it("collection radio accepts multiple readonly items", () => {
+  it("collection radio accepts multiple readonly items", async () => {
     const collection = [
       [1, true],
       [0, false],
       [2, "other"],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
+    await tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
       readonly: [true, false],
     });
 
@@ -132,12 +138,12 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect("input[type=radio][value=other][readonly=readonly]");
   });
 
-  it("collection radio accepts single readonly item", () => {
+  it("collection radio accepts single readonly item", async () => {
     const collection = [
       [1, true],
       [0, false],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
+    await tc.withCollectionRadioButtons("user", "active", collection, "last", "first", {
       readonly: true,
     });
 
@@ -145,12 +151,12 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect("input[type=radio][value=false][readonly=readonly]");
   });
 
-  it("collection radio accepts HTML options as input", () => {
+  it("collection radio accepts HTML options as input", async () => {
     const collection = [
       [1, true],
       [0, false],
     ];
-    tc.withCollectionRadioButtons(
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       collection,
@@ -164,23 +170,23 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("input[type=radio][value=false].special-radio#user_active_false");
   });
 
-  it("collection radio accepts HTML options as the last element of array", () => {
+  it("collection radio accepts HTML options as the last element of array", async () => {
     const collection = [
       [1, true, { class: "foo" }],
       [0, false, { class: "bar" }],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "second", "first");
+    await tc.withCollectionRadioButtons("user", "active", collection, "second", "first");
 
     tc.assertSelect("input[type=radio][value=true].foo#user_active_true");
     tc.assertSelect("input[type=radio][value=false].bar#user_active_false");
   });
 
-  it("collection radio sets the label class defined inside the block", () => {
+  it("collection radio sets the label class defined inside the block", async () => {
     const collection = [
       [1, true, { class: "foo" }],
       [0, false, { class: "bar" }],
     ];
-    tc.withCollectionRadioButtons(
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       collection,
@@ -195,26 +201,26 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label.collection_radio_buttons[for=user_active_false]");
   });
 
-  it("collection radio does not include the input class in the respective label", () => {
+  it("collection radio does not include the input class in the respective label", async () => {
     const collection = [
       [1, true, { class: "foo" }],
       [0, false, { class: "bar" }],
     ];
-    tc.withCollectionRadioButtons("user", "active", collection, "second", "first");
+    await tc.withCollectionRadioButtons("user", "active", collection, "second", "first");
 
     tc.assertNoSelect("label.foo[for=user_active_true]");
     tc.assertNoSelect("label.bar[for=user_active_false]");
   });
 
-  it("collection radio does not wrap input inside the label", () => {
-    tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+  it("collection radio does not wrap input inside the label", async () => {
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
 
     tc.assertSelect("input[type=radio] + label");
     tc.assertNoSelect("label input");
   });
 
-  it("collection radio accepts a block to render the label as radio button wrapper", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio accepts a block to render the label as radio button wrapper", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [true, false],
@@ -222,15 +228,15 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label(undefined, () => b.radioButton()),
+      async (b: any) => await b.label(undefined, () => b.radioButton()),
     );
 
     tc.assertSelect("label[for=user_active_true] > input#user_active_true[type=radio]");
     tc.assertSelect("label[for=user_active_false] > input#user_active_false[type=radio]");
   });
 
-  it("collection radio accepts a block to change the order of label and radio button", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio accepts a block to change the order of label and radio button", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [true, false],
@@ -245,8 +251,8 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label[for=user_active_false] + input#user_active_false[type=radio]");
   });
 
-  it("collection radio with block helpers accept extra HTML options", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio with block helpers accept extra HTML options", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [true, false],
@@ -265,8 +271,8 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection radio with block helpers allows access to current text and value", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio with block helpers allows access to current text and value", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [true, false],
@@ -274,7 +280,8 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label({ "data-value": b.value }, () => b.radioButton().plus(b.text)),
+      async (b: any) =>
+        await b.label({ "data-value": b.value }, () => b.radioButton().plus(b.text)),
     );
 
     tc.assertSelect(
@@ -293,8 +300,8 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection radio with block helpers allows access to the current object item in the collection to access extra properties", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio with block helpers allows access to the current object item in the collection to access extra properties", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [true, false],
@@ -302,7 +309,7 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label({ class: b.object }, () => b.radioButton().plus(b.text)),
+      async (b: any) => await b.label({ class: b.object }, () => b.radioButton().plus(b.text)),
     );
 
     tc.assertSelect(
@@ -321,9 +328,9 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection radio buttons with fields for", () => {
+  it("collection radio buttons with fields for", async () => {
     const collection = categories();
-    tc.rendered = tc.fieldsFor("post", null, {}, (p: any) =>
+    tc.rendered = await tc.fieldsFor("post", null, {}, (p: any) =>
       p.collectionRadioButtons("category_id", collection, "id", "name"),
     );
 
@@ -334,8 +341,8 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label[for=post_category_id_2]", "Category 2");
   });
 
-  it("collection radio accepts checked item which has a value of false", () => {
-    tc.withCollectionRadioButtons(
+  it("collection radio accepts checked item which has a value of false", async () => {
+    await tc.withCollectionRadioButtons(
       "user",
       "active",
       [
@@ -350,18 +357,18 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("input[type=radio][value=false][checked=checked]");
   });
 
-  it("collection radio buttons generates only one hidden field for the entire collection, to ensure something will be sent back to the server when posting an empty collection", () => {
+  it("collection radio buttons generates only one hidden field for the entire collection, to ensure something will be sent back to the server when posting an empty collection", async () => {
     const collection = categories();
-    tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name");
+    await tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name");
 
     tc.assertSelect("input[type=hidden][name='user[category_ids]'][value=''][autocomplete='off']", {
       count: 1,
     });
   });
 
-  it("collection radio buttons generates a hidden field using the given :name in :html_options", () => {
+  it("collection radio buttons generates a hidden field using the given :name in :html_options", async () => {
     const collection = categories();
-    tc.withCollectionRadioButtons(
+    await tc.withCollectionRadioButtons(
       "user",
       "category_ids",
       collection,
@@ -377,9 +384,9 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection radio buttons generates a hidden field with index if it was provided", () => {
+  it("collection radio buttons generates a hidden field with index if it was provided", async () => {
     const collection = categories();
-    tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
+    await tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
       index: 322,
     });
 
@@ -389,35 +396,35 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection radio buttons does not generate a hidden field if include_hidden option is false", () => {
+  it("collection radio buttons does not generate a hidden field if include_hidden option is false", async () => {
     const collection = categories();
-    tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
+    await tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
       includeHidden: false,
     });
 
     tc.assertSelect("input[type=hidden][name='user[category_ids]'][value='']", { count: 0 });
   });
 
-  it("collection radio buttons does not generate a hidden field if include_hidden option is false with key as string", () => {
+  it("collection radio buttons does not generate a hidden field if include_hidden option is false with key as string", async () => {
     const collection = categories();
-    tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
+    await tc.withCollectionRadioButtons("user", "category_ids", collection, "id", "name", {
       includeHidden: false,
     });
 
     tc.assertSelect("input[type=hidden][name='user[category_ids]'][value='']", { count: 0 });
   });
 
-  it("collection check boxes accepts a collection and generate a series of checkboxes for value method", () => {
+  it("collection check boxes accepts a collection and generate a series of checkboxes for value method", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
 
     tc.assertSelect('input#user_category_ids_1[type=checkbox][value="1"]');
     tc.assertSelect('input#user_category_ids_2[type=checkbox][value="2"]');
   });
 
-  it("collection check boxes generates only one hidden field for the entire collection, to ensure something will be sent back to the server when posting an empty collection", () => {
+  it("collection check boxes generates only one hidden field for the entire collection, to ensure something will be sent back to the server when posting an empty collection", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
 
     tc.assertSelect(
       "input[type=hidden][name='user[category_ids][]'][value=''][autocomplete='off']",
@@ -425,9 +432,9 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection check boxes generates a hidden field using the given :name in :html_options", () => {
+  it("collection check boxes generates a hidden field using the given :name in :html_options", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes(
+    await tc.withCollectionCheckboxes(
       "user",
       "category_ids",
       collection,
@@ -443,9 +450,9 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection check boxes generates a hidden field using the given :form in :html_options", () => {
+  it("collection check boxes generates a hidden field using the given :form in :html_options", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes(
+    await tc.withCollectionCheckboxes(
       "user",
       "category_ids",
       collection,
@@ -460,9 +467,11 @@ describe("FormCollectionsHelperTest", () => {
     });
   });
 
-  it("collection check boxes generates a hidden field with index if it was provided", () => {
+  it("collection check boxes generates a hidden field with index if it was provided", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", { index: 322 });
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", {
+      index: 322,
+    });
 
     tc.assertSelect(
       "input[type=hidden][name='user[322][category_ids][]'][value=''][autocomplete='off']",
@@ -470,75 +479,81 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection check boxes does not generate a hidden field if include_hidden option is false", () => {
+  it("collection check boxes does not generate a hidden field if include_hidden option is false", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", {
       includeHidden: false,
     });
 
     tc.assertSelect("input[type=hidden][name='user[category_ids][]'][value='']", { count: 0 });
   });
 
-  it("collection check boxes does not generate a hidden field if include_hidden option is false with key as string", () => {
+  it("collection check boxes does not generate a hidden field if include_hidden option is false with key as string", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name", {
       includeHidden: false,
     });
 
     tc.assertSelect("input[type=hidden][name='user[category_ids][]'][value='']", { count: 0 });
   });
 
-  it("collection check boxes accepts a collection and generate a series of checkboxes with labels for label method", () => {
+  it("collection check boxes accepts a collection and generate a series of checkboxes with labels for label method", async () => {
     const collection = categories();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
 
     tc.assertSelect("label[for=user_category_ids_1]", "Category 1");
     tc.assertSelect("label[for=user_category_ids_2]", "Category 2");
   });
 
-  it("collection check boxes handles camelized collection values for labels correctly", () => {
-    tc.withCollectionCheckboxes("user", "active", ["Yes", "No"], "toString", "toString");
+  it("collection check boxes handles camelized collection values for labels correctly", async () => {
+    await tc.withCollectionCheckboxes("user", "active", ["Yes", "No"], "toString", "toString");
 
     tc.assertSelect("label[for=user_active_yes]", "Yes");
     tc.assertSelect("label[for=user_active_no]", "No");
   });
 
-  it("collection check box should sanitize collection values for labels correctly", () => {
-    tc.withCollectionCheckboxes("user", "name", ["$0.99", "$1.99"], "toString", "toString");
+  it("collection check box should sanitize collection values for labels correctly", async () => {
+    await tc.withCollectionCheckboxes("user", "name", ["$0.99", "$1.99"], "toString", "toString");
     tc.assertSelect("label[for=user_name_0_99]", "$0.99");
     tc.assertSelect("label[for=user_name_1_99]", "$1.99");
   });
 
-  it("collection check boxes correctly builds unique DOM IDs for float values", () => {
-    tc.withCollectionCheckboxes("user", "name", [1.0, 10], "toString", "toString");
+  it("collection check boxes correctly builds unique DOM IDs for float values", async () => {
+    await tc.withCollectionCheckboxes("user", "name", [1.0, 10], "toString", "toString");
     tc.assertSelect("label[for=user_name_10]", "10");
     tc.assertSelect('input#user_name_10[type=checkbox][value="10"]');
   });
 
-  it("collection check boxes generates labels for non-English values correctly", () => {
-    tc.withCollectionCheckboxes("user", "title", ["Господин", "Госпожа"], "toString", "toString");
+  it("collection check boxes generates labels for non-English values correctly", async () => {
+    await tc.withCollectionCheckboxes(
+      "user",
+      "title",
+      ["Господин", "Госпожа"],
+      "toString",
+      "toString",
+    );
 
     tc.assertSelect("input[type=checkbox]#user_title_господин");
     tc.assertSelect("label[for=user_title_господин]", "Господин");
   });
 
-  it("collection check boxes accepts HTML options as the last element of array", () => {
+  it("collection check boxes accepts HTML options as the last element of array", async () => {
     const collection = [
       [1, "Category 1", { class: "foo" }],
       [2, "Category 2", { class: "bar" }],
     ];
-    tc.withCollectionCheckboxes("user", "active", collection, "first", "second");
+    await tc.withCollectionCheckboxes("user", "active", collection, "first", "second");
 
     tc.assertSelect('input[type=checkbox][value="1"].foo');
     tc.assertSelect('input[type=checkbox][value="2"].bar');
   });
 
-  it("collection check boxes propagates input id to the label for attribute", () => {
+  it("collection check boxes propagates input id to the label for attribute", async () => {
     const collection = [
       [1, "Category 1", { id: "foo" }],
       [2, "Category 2", { id: "bar" }],
     ];
-    tc.withCollectionCheckboxes("user", "active", collection, "first", "second");
+    await tc.withCollectionCheckboxes("user", "active", collection, "first", "second");
 
     tc.assertSelect('input[type=checkbox][value="1"]#foo');
     tc.assertSelect('input[type=checkbox][value="2"]#bar');
@@ -547,33 +562,40 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label[for=bar]");
   });
 
-  it("collection check boxes sets the label class defined inside the block", () => {
+  it("collection check boxes sets the label class defined inside the block", async () => {
     const collection = [
       [1, "Category 1", { class: "foo" }],
       [2, "Category 2", { class: "bar" }],
     ];
-    tc.withCollectionCheckboxes("user", "active", collection, "second", "first", {}, {}, (b: any) =>
-      b.label({ class: "collection_checkboxes" }),
+    await tc.withCollectionCheckboxes(
+      "user",
+      "active",
+      collection,
+      "second",
+      "first",
+      {},
+      {},
+      (b: any) => b.label({ class: "collection_checkboxes" }),
     );
 
     tc.assertSelect("label.collection_checkboxes[for=user_active_category_1]");
     tc.assertSelect("label.collection_checkboxes[for=user_active_category_2]");
   });
 
-  it("collection check boxes does not include the input class in the respective label", () => {
+  it("collection check boxes does not include the input class in the respective label", async () => {
     const collection = [
       [1, "Category 1", { class: "foo" }],
       [2, "Category 2", { class: "bar" }],
     ];
-    tc.withCollectionCheckboxes("user", "active", collection, "second", "first");
+    await tc.withCollectionCheckboxes("user", "active", collection, "second", "first");
 
     tc.assertNoSelect("label.foo[for=user_active_category_1]");
     tc.assertNoSelect("label.bar[for=user_active_category_2]");
   });
 
-  it("collection check boxes accepts selected values as :checked option", () => {
+  it("collection check boxes accepts selected values as :checked option", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       checked: [1, 3],
     });
 
@@ -582,9 +604,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][checked=checked]');
   });
 
-  it("collection check boxes accepts selected string values as :checked option", () => {
+  it("collection check boxes accepts selected string values as :checked option", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       checked: ["1", "3"],
     });
 
@@ -593,9 +615,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][checked=checked]');
   });
 
-  it("collection check boxes accepts a single checked value", () => {
+  it("collection check boxes accepts a single checked value", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       checked: 3,
     });
 
@@ -604,11 +626,11 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][checked=checked]');
   });
 
-  it("collection check boxes accepts selected values as :checked option and override the model values", () => {
+  it("collection check boxes accepts selected values as :checked option and override the model values", async () => {
     const user = new (Struct.new("category_ids"))(2);
     const collection = range3();
 
-    tc.rendered = tc.fieldsFor("user", user, {}, (p: any) =>
+    tc.rendered = await tc.fieldsFor("user", user, {}, (p: any) =>
       p.collectionCheckboxes("category_ids", collection, "first", "last", { checked: [1, 3] }),
     );
 
@@ -617,9 +639,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][checked=checked]');
   });
 
-  it("collection check boxes accepts multiple disabled items", () => {
+  it("collection check boxes accepts multiple disabled items", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       disabled: [1, 3],
     });
 
@@ -628,9 +650,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][disabled=disabled]');
   });
 
-  it("collection check boxes accepts single disabled item", () => {
+  it("collection check boxes accepts single disabled item", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       disabled: 1,
     });
 
@@ -639,9 +661,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][disabled=disabled]');
   });
 
-  it("collection check boxes accepts a proc to disabled items", () => {
+  it("collection check boxes accepts a proc to disabled items", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       disabled: (i: unknown[]) => i[0] === 1,
     });
 
@@ -650,9 +672,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][disabled=disabled]');
   });
 
-  it("collection check boxes accepts multiple readonly items", () => {
+  it("collection check boxes accepts multiple readonly items", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       readonly: [1, 3],
     });
 
@@ -661,9 +683,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][readonly=readonly]');
   });
 
-  it("collection check boxes accepts single readonly item", () => {
+  it("collection check boxes accepts single readonly item", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       readonly: 1,
     });
 
@@ -672,9 +694,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][readonly=readonly]');
   });
 
-  it("collection check boxes accepts a proc to readonly items", () => {
+  it("collection check boxes accepts a proc to readonly items", async () => {
     const collection = range3();
-    tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
+    await tc.withCollectionCheckboxes("user", "category_ids", collection, "first", "last", {
       readonly: (i: unknown[]) => i[0] === 1,
     });
 
@@ -683,12 +705,12 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertNoSelect('input[type=checkbox][value="2"][readonly=readonly]');
   });
 
-  it("collection check boxes accepts HTML options", () => {
+  it("collection check boxes accepts HTML options", async () => {
     const collection = [
       [1, "Category 1"],
       [2, "Category 2"],
     ];
-    tc.withCollectionCheckboxes(
+    await tc.withCollectionCheckboxes(
       "user",
       "category_ids",
       collection,
@@ -702,9 +724,9 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect('input.check[type=checkbox][value="2"]');
   });
 
-  it("collection check boxes with fields for", () => {
+  it("collection check boxes with fields for", async () => {
     const collection = categories();
-    tc.rendered = tc.fieldsFor("post", null, {}, (p: any) =>
+    tc.rendered = await tc.fieldsFor("post", null, {}, (p: any) =>
       p.collectionCheckboxes("category_ids", collection, "id", "name"),
     );
 
@@ -715,15 +737,15 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label[for=post_category_ids_2]", "Category 2");
   });
 
-  it("collection check boxes does not wrap input inside the label", () => {
-    tc.withCollectionCheckboxes("user", "active", [true, false], "toString", "toString");
+  it("collection check boxes does not wrap input inside the label", async () => {
+    await tc.withCollectionCheckboxes("user", "active", [true, false], "toString", "toString");
 
     tc.assertSelect("input[type=checkbox] + label");
     tc.assertNoSelect("label input");
   });
 
-  it("collection check boxes accepts a block to render the label as check box wrapper", () => {
-    tc.withCollectionCheckboxes(
+  it("collection check boxes accepts a block to render the label as check box wrapper", async () => {
+    await tc.withCollectionCheckboxes(
       "user",
       "active",
       [true, false],
@@ -731,15 +753,15 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label(undefined, () => b.checkbox()),
+      async (b: any) => await b.label(undefined, () => b.checkbox()),
     );
 
     tc.assertSelect("label[for=user_active_true] > input#user_active_true[type=checkbox]");
     tc.assertSelect("label[for=user_active_false] > input#user_active_false[type=checkbox]");
   });
 
-  it("collection check boxes accepts a block to change the order of label and check box", () => {
-    tc.withCollectionCheckboxes(
+  it("collection check boxes accepts a block to change the order of label and check box", async () => {
+    await tc.withCollectionCheckboxes(
       "user",
       "active",
       [true, false],
@@ -754,8 +776,8 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("label[for=user_active_false] + input#user_active_false[type=checkbox]");
   });
 
-  it("collection check boxes with block helpers accept extra HTML options", () => {
-    tc.withCollectionCheckboxes(
+  it("collection check boxes with block helpers accept extra HTML options", async () => {
+    await tc.withCollectionCheckboxes(
       "user",
       "active",
       [true, false],
@@ -774,8 +796,8 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection check boxes with block helpers allows access to current text and value", () => {
-    tc.withCollectionCheckboxes(
+  it("collection check boxes with block helpers allows access to current text and value", async () => {
+    await tc.withCollectionCheckboxes(
       "user",
       "active",
       [true, false],
@@ -783,7 +805,7 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label({ "data-value": b.value }, () => b.checkbox().plus(b.text)),
+      async (b: any) => await b.label({ "data-value": b.value }, () => b.checkbox().plus(b.text)),
     );
 
     tc.assertSelect(
@@ -802,8 +824,8 @@ describe("FormCollectionsHelperTest", () => {
     );
   });
 
-  it("collection check boxes with block helpers allows access to the current object item in the collection to access extra properties", () => {
-    tc.withCollectionCheckboxes(
+  it("collection check boxes with block helpers allows access to the current object item in the collection to access extra properties", async () => {
+    await tc.withCollectionCheckboxes(
       "user",
       "active",
       [true, false],
@@ -811,7 +833,7 @@ describe("FormCollectionsHelperTest", () => {
       "toString",
       {},
       {},
-      (b: any) => b.label({ class: b.object }, () => b.checkbox().plus(b.text)),
+      async (b: any) => await b.label({ class: b.object }, () => b.checkbox().plus(b.text)),
     );
 
     tc.assertSelect(

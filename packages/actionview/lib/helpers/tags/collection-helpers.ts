@@ -29,7 +29,7 @@ export interface CollectionTemplateObject {
     tagValue: unknown,
     options?: Record<string, unknown>,
   ): SafeBuffer;
-  capture(block: (builder: Builder) => unknown, builder: Builder): SafeBuffer;
+  capture(block: (builder: Builder) => unknown, builder: Builder): Promise<SafeBuffer | null>;
   hiddenFieldTag(name: unknown, value?: unknown, options?: Record<string, unknown>): SafeBuffer;
 }
 
@@ -189,8 +189,8 @@ export const CollectionHelpers = defineModule(
     /**
      * @internal
      * @missingRailsArgs join — PERMANENT
-     * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-     * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+     * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
      * @missingRailsName valueMethod — PERMANENT
      * @missingRailsName textMethod — PERMANENT
      */
@@ -203,24 +203,34 @@ export const CollectionHelpers = defineModule(
         defaultHtmlOptions: Record<string, unknown>,
       ) => unknown,
     ): SafeBuffer | Promise<SafeBuffer> {
-      const rendered = globalThis.Array.from(this._collection, (item) => {
+      const render = (item: unknown): unknown => {
         const value = this.valueForCollection(item, this._valueMethod);
         const text = this.valueForCollection(item, this._textMethod);
         const defaultHtmlOptions = this.defaultHtmlOptionsForCollection(item, value);
         const additionalHtmlOptions = this.optionHtmlAttributes(item);
 
         return block(item, value, text, { ...defaultHtmlOptions, ...additionalHtmlOptions });
-      });
-      if (rendered.some((part) => part instanceof Promise)) {
-        return Promise.all(rendered).then((parts) => htmlSafe(parts.join("")));
+      };
+      const items = globalThis.Array.from(this._collection);
+      const rendered: unknown[] = [];
+      for (let i = 0; i < items.length; i++) {
+        const part = render(items[i]);
+        if (part instanceof Promise) {
+          return part.then(async (first) => {
+            rendered.push(first);
+            for (const item of items.slice(i + 1)) rendered.push(await render(item));
+            return htmlSafe(rendered.join(""));
+          });
+        }
+        rendered.push(part);
       }
       return htmlSafe(rendered.join(""));
     },
 
     /**
      * @internal
-     * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
-     * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
+     * @inventedArm if — CONVERGEABLE helper-async-block-promise-arms
+     * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
      * @missingRailsName options — PERMANENT
      */
     renderCollectionFor(

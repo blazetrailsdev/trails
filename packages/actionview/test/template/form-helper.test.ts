@@ -542,8 +542,11 @@ describe("FormHelperTest", () => {
 
   it("label with locales and nested attributes", async () => {
     await I18n.withLocale("label", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("comments", null, null, (cf) => concat(cf.label("body"))),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("comments", null, null, (cf) => concat(cf.label("body"))),
       );
 
       const expected = wholeForm(
@@ -560,8 +563,11 @@ describe("FormHelperTest", () => {
 
   it("label with locales fallback and nested attributes", async () => {
     await I18n.withLocale("label", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("tags", null, null, (cf) => concat(cf.label("value"))),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("tags", null, null, (cf) => concat(cf.label("value"))),
       );
 
       const expected = wholeForm(
@@ -653,32 +659,34 @@ describe("FormHelperTest", () => {
     );
   });
 
-  it("label with block", () => {
+  it("label with block", async () => {
     assertDomEqual(
       '<label for="post_title">The title, please:</label>',
-      view.label("post", "title", null, null, () => "The title, please:"),
+      await view.label("post", "title", null, null, () => "The title, please:"),
     );
   });
 
-  it("label with block and html", () => {
+  it("label with block and html", async () => {
     assertDomEqual(
       '<label for="post_terms">Accept <a href="/terms">Terms</a>.</label>',
-      view.label("post", "terms", null, null, () => view.raw('Accept <a href="/terms">Terms</a>.')),
+      await view.label("post", "terms", null, null, () =>
+        view.raw('Accept <a href="/terms">Terms</a>.'),
+      ),
     );
   });
 
-  it("label with block and options", () => {
+  it("label with block and options", async () => {
     assertDomEqual(
       '<label for="my_for">The title, please:</label>',
-      view.label("post", "title", { for: "my_for" }, null, () => "The title, please:"),
+      await view.label("post", "title", { for: "my_for" }, null, () => "The title, please:"),
     );
   });
 
-  it("label with block and builder", () => {
-    I18n.withLocale("label", () => {
+  it("label with block and builder", async () => {
+    await I18n.withLocale("label", async () => {
       assertDomEqual(
         '<label for="post_body"><b>Write entire text here</b></label>',
-        view.label("post", "body", null, null, (b: LabelBuilder) =>
+        await view.label("post", "body", null, null, (b: LabelBuilder) =>
           view.raw(`<b>${String(b.translation())}</b>`),
         ),
       );
@@ -793,10 +801,13 @@ describe("FormHelperTest", () => {
 
   it("text field placeholder with locales and nested attributes", async () => {
     await I18n.withLocale("placeholder", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("comments", null, null, (cf) =>
-          concat(cf.textField("body", { placeholder: true })),
-        ),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("comments", null, null, (cf) =>
+            concat(cf.textField("body", { placeholder: true })),
+          ),
       );
 
       const expected = wholeForm(
@@ -814,10 +825,13 @@ describe("FormHelperTest", () => {
 
   it("text field placeholder with locales fallback and nested attributes", async () => {
     await I18n.withLocale("placeholder", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("tags", null, null, (cf) =>
-          concat(cf.textField("value", { placeholder: true })),
-        ),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("tags", null, null, (cf) =>
+            concat(cf.textField("value", { placeholder: true })),
+          ),
       );
 
       const expected = wholeForm(
@@ -1344,10 +1358,13 @@ describe("FormHelperTest", () => {
 
   it("textarea placeholder with locales and nested attributes", async () => {
     await I18n.withLocale("placeholder", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("comments", null, null, (cf) =>
-          concat(cf.textarea("body", { placeholder: true })),
-        ),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("comments", null, null, (cf) =>
+            concat(cf.textarea("body", { placeholder: true })),
+          ),
       );
 
       const expected = wholeForm(
@@ -1365,10 +1382,13 @@ describe("FormHelperTest", () => {
 
   it("textarea placeholder with locales fallback and nested attributes", async () => {
     await I18n.withLocale("placeholder", async () => {
-      await formFor(post, { html: { id: "create-post" } }, (f: FormBuilder) =>
-        f.fieldsFor("tags", null, null, (cf) =>
-          concat(cf.textarea("value", { placeholder: true })),
-        ),
+      await formFor(
+        post,
+        { html: { id: "create-post" } },
+        async (f: FormBuilder) =>
+          await f.fieldsFor("tags", null, null, (cf) =>
+            concat(cf.textarea("value", { placeholder: true })),
+          ),
       );
 
       const expected = wholeForm(
@@ -2319,8 +2339,8 @@ describe("FormHelperTest", () => {
     const [post, comment, tag] = [new Post(), new Comment(), new Tag()];
     comment.relevances = [tag];
     post.comments = [comment];
-    await formFor(post, {}, (form) => {
-      return form.fieldsFor("comments", null, null, (commentForm) => {
+    await formFor(post, {}, async (form) => {
+      return await form.fieldsFor("comments", null, null, (commentForm) => {
         concat(call(commentForm));
       });
     });
@@ -2353,8 +2373,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with method name", async () => {
-    await formFor(post, {}, (f) => {
-      concat(f.button(":secret", { value: true }));
+    await formFor(post, {}, async (f) => {
+      concat(await f.button(":secret", { value: true }));
     });
 
     const expected = wholeForm(
@@ -2370,9 +2390,13 @@ describe("FormHelperTest", () => {
   });
 
   it("button with method name and attributes", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.button(":secret", { value: true, id: "not_generated", name: "post[not_generated]" }),
+        await f.button(":secret", {
+          value: true,
+          id: "not_generated",
+          name: "post[not_generated]",
+        }),
       );
     });
 
@@ -2389,8 +2413,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with method name and block", async () => {
-    await formFor(post, {}, (f) => {
-      concat(f.button(":secret", { value: true }, () => "Update secret Post"));
+    await formFor(post, {}, async (f) => {
+      concat(await f.button(":secret", { value: true }, () => "Update secret Post"));
     });
 
     const expected = wholeForm(
@@ -2406,8 +2430,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with get formmethod attribute", async () => {
-    await formFor(post, { as: "another_post" }, (f) => {
-      concat(f.button("GET", { formmethod: "get" }));
+    await formFor(post, { as: "another_post" }, async (f) => {
+      concat(await f.button("GET", { formmethod: "get" }));
     });
 
     const expected = wholeForm(
@@ -2422,8 +2446,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with post formmethod attribute", async () => {
-    await formFor(post, { as: "another_post" }, (f) => {
-      concat(f.button("POST", { formmethod: "post" }));
+    await formFor(post, { as: "another_post" }, async (f) => {
+      concat(await f.button("POST", { formmethod: "post" }));
     });
 
     const expected = wholeForm(
@@ -2438,8 +2462,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with other formmethod attribute", async () => {
-    await formFor(post, { as: "another_post" }, (f) => {
-      concat(f.button("Delete", { formmethod: "delete" }));
+    await formFor(post, { as: "another_post" }, async (f) => {
+      concat(await f.button("Delete", { formmethod: "delete" }));
     });
 
     const expected = wholeForm(
@@ -2454,8 +2478,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with other formmethod attribute and name", async () => {
-    await formFor(post, { as: "another_post" }, (f) => {
-      concat(f.button("Delete", { formmethod: "delete", name: "existing" }));
+    await formFor(post, { as: "another_post" }, async (f) => {
+      concat(await f.button("Delete", { formmethod: "delete", name: "existing" }));
     });
 
     const expected = wholeForm(
@@ -2470,8 +2494,8 @@ describe("FormHelperTest", () => {
   });
 
   it("button with other formmethod attribute and value", async () => {
-    await formFor(post, { as: "another_post" }, (f) => {
-      concat(f.button("Delete", { formmethod: "delete", value: "existing" }));
+    await formFor(post, { as: "another_post" }, async (f) => {
+      concat(await f.button("Delete", { formmethod: "delete", value: "existing" }));
     });
 
     const expected = wholeForm(
@@ -2549,10 +2573,10 @@ describe("FormHelperTest", () => {
     }
   });
 
-  it("form builder override", () => {
+  it("form builder override", async () => {
     view.defaultFormBuilder = LabelledFormBuilder;
 
-    rendered = view.fieldsFor("post", post, {}, (f) => {
+    rendered = await view.fieldsFor("post", post, {}, (f) => {
       concat(f.textField("title"));
     });
 
@@ -2579,8 +2603,8 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for with labelled builder", () => {
-    rendered = view.fieldsFor("post", post, { builder: LabelledFormBuilder }, (f) => {
+  it("fields for with labelled builder", async () => {
+    rendered = await view.fieldsFor("post", post, { builder: LabelledFormBuilder }, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -2597,8 +2621,8 @@ describe("FormHelperTest", () => {
   it("form for with labelled builder with nested fields for without options hash", async () => {
     let klass: unknown = null;
 
-    await formFor(post, { builder: LabelledFormBuilder }, (f) => {
-      f.fieldsFor("comments", new Comment(), null, (nestedFields) => {
+    await formFor(post, { builder: LabelledFormBuilder }, async (f) => {
+      await f.fieldsFor("comments", new Comment(), null, (nestedFields) => {
         klass = nestedFields.constructor;
         return "";
       });
@@ -2610,8 +2634,8 @@ describe("FormHelperTest", () => {
   it("form for with labelled builder with nested fields for with options hash", async () => {
     let klass: unknown = null;
 
-    await formFor(post, { builder: LabelledFormBuilder }, (f) => {
-      f.fieldsFor("comments", new Comment(), { index: "foo" }, (nestedFields) => {
+    await formFor(post, { builder: LabelledFormBuilder }, async (f) => {
+      await f.fieldsFor("comments", new Comment(), { index: "foo" }, (nestedFields) => {
         klass = nestedFields.constructor;
         return "";
       });
@@ -2636,8 +2660,8 @@ describe("FormHelperTest", () => {
   it("form for with labelled builder with nested fields for with custom builder", async () => {
     let klass: unknown = null;
 
-    await formFor(post, { builder: LabelledFormBuilder }, (f) => {
-      f.fieldsFor(
+    await formFor(post, { builder: LabelledFormBuilder }, async (f) => {
+      await f.fieldsFor(
         "comments",
         new Comment(),
         { builder: LabelledFormBuilderSubclass },
@@ -2785,8 +2809,8 @@ describe("FormHelperTest", () => {
     expect(String(rendered)).toMatch(/data-remote="true"/);
   });
 
-  it("fields for returns block result", () => {
-    const output = view.fieldsFor(new Post(), null, {}, () => "fields");
+  it("fields for returns block result", async () => {
+    const output = await view.fieldsFor(new Post(), null, {}, () => "fields");
     expect(String(output)).toBe("fields");
   });
 
@@ -2803,11 +2827,11 @@ describe("FormHelperTest", () => {
     expect(initializationCount, "form builder instantiated more than once").toBe(1);
   });
 
-  it("lazy loading form builder override", () => {
+  it("lazy loading form builder override", async () => {
     constSet(TopLevel, "FormHelperTest", { LabelledFormBuilder });
     view.defaultFormBuilder = "FormHelperTest::LabelledFormBuilder";
 
-    rendered = view.fieldsFor("post", post, {}, (f) => {
+    rendered = await view.fieldsFor("post", post, {}, (f) => {
       concat(f.textField("title"));
     });
 
@@ -2819,9 +2843,9 @@ describe("FormHelperTest", () => {
 
   it("nested fields for", async () => {
     comment.body = "Hello World";
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor(comment, null, null, (c) => {
+        await f.fieldsFor(comment, null, null, (c) => {
           concat(c.textField("body"));
         }),
       );
@@ -2836,9 +2860,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for field id", async () => {
-    await formFor(post, {}, (form) => {
+    await formFor(post, {}, async (form) => {
       concat(
-        form.fieldsFor("comment_attributes", comment, null, (c) => {
+        await form.fieldsFor("comment_attributes", comment, null, (c) => {
           concat(c.fieldId("body"));
         }),
       );
@@ -2851,9 +2875,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for field id with index override", async () => {
-    await formFor(post, {}, (form) => {
+    await formFor(post, {}, async (form) => {
       concat(
-        form.fieldsFor("comment_attributes", comment, { index: 1 }, (c) => {
+        await form.fieldsFor("comment_attributes", comment, { index: 1 }, (c) => {
           concat(c.fieldId("body"));
         }),
       );
@@ -2867,12 +2891,12 @@ describe("FormHelperTest", () => {
 
   it("deep nested fields for", async () => {
     comment.save();
-    await formFor("posts", {}, (f) => {
-      return f.fieldsFor("post[]", post, null, (f2) => {
+    await formFor("posts", {}, async (f) => {
+      return await f.fieldsFor("post[]", post, null, async (f2) => {
         f2.textField("id");
         for (const comment of post.comments as Comment[]) {
           concat(
-            f2.fieldsFor("comment[]", comment, null, (c) => {
+            await f2.fieldsFor("comment[]", comment, null, (c) => {
               concat(c.textField("name"));
             }),
           );
@@ -2893,10 +2917,10 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with index and parent fields", async () => {
-    await formFor(post, { index: 1 }, (c) => {
+    await formFor(post, { index: 1 }, async (c) => {
       concat(c.textField("title"));
       concat(
-        c.fieldsFor("comment", comment, { index: 1 }, (r) => {
+        await c.fieldsFor("comment", comment, { index: 1 }, (r) => {
           concat(r.textField("name"));
         }),
       );
@@ -2912,9 +2936,9 @@ describe("FormHelperTest", () => {
   });
 
   it("form for with index and nested fields for", async () => {
-    rendered = await formFor(post, { index: 1 }, (f) => {
+    rendered = await formFor(post, { index: 1 }, async (f) => {
       concat(
-        f.fieldsFor("comment", post, null, (c) => {
+        await f.fieldsFor("comment", post, null, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -2929,10 +2953,10 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with nested collections", async () => {
-    await formFor(post, { as: "post[]" }, (f) => {
+    await formFor(post, { as: "post[]" }, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("comment[]", comment, null, (c) => {
+        await f.fieldsFor("comment[]", comment, null, (c) => {
           concat(c.textField("name"));
         }),
       );
@@ -2954,9 +2978,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with index on both", async () => {
-    await formFor(post, { index: 1 }, (f) => {
+    await formFor(post, { index: 1 }, async (f) => {
       concat(
-        f.fieldsFor("comment", post, { index: 5 }, (c) => {
+        await f.fieldsFor("comment", post, { index: 5 }, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -2971,9 +2995,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with auto index", async () => {
-    await formFor(post, { as: "post[]" }, (f) => {
+    await formFor(post, { as: "post[]" }, async (f) => {
       concat(
-        f.fieldsFor("comment", post, null, (c) => {
+        await f.fieldsFor("comment", post, null, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -2992,9 +3016,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with index radio button", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comment", post, { index: 5 }, (c) => {
+        await f.fieldsFor("comment", post, { index: 5 }, (c) => {
           concat(c.radioButton("title", "hello"));
         }),
       );
@@ -3009,9 +3033,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with auto index on both", async () => {
-    await formFor(post, { as: "post[]" }, (f) => {
+    await formFor(post, { as: "post[]" }, async (f) => {
       concat(
-        f.fieldsFor("comment[]", post, null, (c) => {
+        await f.fieldsFor("comment[]", post, null, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -3030,9 +3054,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with index and auto index", async () => {
-    await formFor(post, { as: "post[]" }, (f) => {
+    await formFor(post, { as: "post[]" }, async (f) => {
       concat(
-        f.fieldsFor("comment", post, { index: 5 }, (c) => {
+        await f.fieldsFor("comment", post, { index: 5 }, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -3048,9 +3072,9 @@ describe("FormHelperTest", () => {
     );
     assertDomEqual(expected, rendered);
 
-    await formFor(post, { as: "post", index: 1 }, (f) => {
+    await formFor(post, { as: "post", index: 1 }, async (f) => {
       concat(
-        f.fieldsFor("comment[]", post, null, (c) => {
+        await f.fieldsFor("comment[]", post, null, (c) => {
           concat(c.textField("title"));
         }),
       );
@@ -3071,10 +3095,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with a new record on a nested attributes one to one association", async () => {
     post.author = new Author();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           concat(af.textField("name"));
         }),
       );
@@ -3090,8 +3114,8 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with explicitly passed object on a nested attributes one to one association", async () => {
-    await formFor(post, {}, (f) => {
-      f.fieldsFor("author", new Author(123), null, (af) => {
+    await formFor(post, {}, async (f) => {
+      await f.fieldsFor("author", new Author(123), null, (af) => {
         expect(af.object).not.toBeNull();
         expect((af.object as Author).id).toBe(123);
       });
@@ -3101,10 +3125,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with an existing record on a nested attributes one to one association", async () => {
     post.author = new Author(321);
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           concat(af.textField("name"));
         }),
       );
@@ -3119,10 +3143,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with an existing record on a nested attributes one to one association using erb and inline block", async () => {
     post.author = new Author(321);
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           return af.textField("name");
         }),
       );
@@ -3137,10 +3161,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with an existing record on a nested attributes one to one association with disabled hidden id", async () => {
     post.author = new Author(321);
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, { includeId: false }, (af) => {
+        await f.fieldsFor("author", null, { includeId: false }, (af) => {
           return af.textField("name");
         }),
       );
@@ -3155,10 +3179,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with an existing record on a nested attributes one to one association with disabled hidden id inherited", async () => {
     post.author = new Author(321);
 
-    await formFor(post, { includeId: false }, (f) => {
+    await formFor(post, { includeId: false }, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           return af.textField("name");
         }),
       );
@@ -3173,10 +3197,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with an existing record on a nested attributes one to one association with disabled hidden id override", async () => {
     post.author = new Author(321);
 
-    await formFor(post, { includeId: false }, (f) => {
+    await formFor(post, { includeId: false }, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, { includeId: true }, (af) => {
+        await f.fieldsFor("author", null, { includeId: true }, (af) => {
           return af.textField("name");
         }),
       );
@@ -3191,10 +3215,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with existing records on a nested attributes one to one association with explicit hidden field placement", async () => {
     post.author = new Author(321);
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           concat(af.hiddenField("id"));
           concat(af.textField("name"));
         }),
@@ -3210,16 +3234,16 @@ describe("FormHelperTest", () => {
   it("nested fields for with existing records on a nested attributes collection association with disabled hidden id", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
     post.author = new Author(321);
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           concat(af.textField("name"));
         }),
       );
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, { includeId: false }, (cf) => {
+          await f.fieldsFor("comments", comment, { includeId: false }, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -3242,16 +3266,16 @@ describe("FormHelperTest", () => {
   it("nested fields for with existing records on a nested attributes collection association with disabled hidden id inherited", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
     post.author = new Author(321);
-    await formFor(post, { includeId: false }, (f) => {
+    await formFor(post, { includeId: false }, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, null, (af) => {
+        await f.fieldsFor("author", null, null, (af) => {
           concat(af.textField("name"));
         }),
       );
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -3269,16 +3293,16 @@ describe("FormHelperTest", () => {
   it("nested fields for with existing records on a nested attributes collection association with disabled hidden id override", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
     post.author = new Author(321);
-    await formFor(post, { includeId: false }, (f) => {
+    await formFor(post, { includeId: false }, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("author", null, { includeId: true }, (af) => {
+        await f.fieldsFor("author", null, { includeId: true }, (af) => {
           concat(af.textField("name"));
         }),
       );
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -3300,11 +3324,11 @@ describe("FormHelperTest", () => {
 
   it("nested fields for with existing records on a nested attributes collection association using erb and inline block", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             return cf.textField("name");
           }),
         );
@@ -3326,11 +3350,11 @@ describe("FormHelperTest", () => {
 
   it("nested fields for with existing records on a nested attributes collection association with explicit hidden field placement", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.hiddenField("id"));
             concat(cf.textField("name"));
           }),
@@ -3353,11 +3377,11 @@ describe("FormHelperTest", () => {
 
   it("nested fields for with new records on a nested attributes collection association", async () => {
     post.comments = [new Comment(), new Comment()];
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -3372,11 +3396,11 @@ describe("FormHelperTest", () => {
 
   it("nested fields for with existing and new records on a nested attributes collection association", async () => {
     post.comments = [new Comment(321), new Comment()];
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -3396,9 +3420,9 @@ describe("FormHelperTest", () => {
   });
 
   it("nested fields for with an empty supplied attributes collection", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
-      f.fieldsFor("comments", [], null, (cf) => {
+      await f.fieldsFor("comments", [], null, (cf) => {
         concat(cf.textField("name"));
       });
     });
@@ -3412,10 +3436,10 @@ describe("FormHelperTest", () => {
   it("nested fields for with existing records on a supplied nested attributes collection", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("comments", post.comments, null, (cf) => {
+        await f.fieldsFor("comments", post.comments, null, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3447,8 +3471,8 @@ describe("FormHelperTest", () => {
     }
 
     await stub(I18n, "t", mock, [], async () => {
-      await formFor(post, {}, (f) => {
-        f.fieldsFor("comments", null, null, (cf) => {
+      await formFor(post, {}, async (f) => {
+        await f.fieldsFor("comments", null, null, (cf) => {
           concat(cf.label("body"));
         });
       });
@@ -3461,10 +3485,10 @@ describe("FormHelperTest", () => {
     const comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
     post.comments = [];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("comments", comments, null, (cf) => {
+        await f.fieldsFor("comments", comments, null, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3487,10 +3511,10 @@ describe("FormHelperTest", () => {
     post.comments = [new Comment(321), new Comment()];
     const yieldedComments: unknown[] = [];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("comments", null, null, (cf) => {
+        await f.fieldsFor("comments", null, null, (cf) => {
           concat(cf.textField("name"));
           yieldedComments.push(cf.object);
         }),
@@ -3513,9 +3537,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with child index option override on a nested attributes collection association", async () => {
     post.comments = [];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
+        await f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3534,9 +3558,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with child index as lambda option override on a nested attributes collection association", async () => {
     post.comments = [];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comments", new Comment(321), { childIndex: () => "abc" }, (cf) => {
+        await f.fieldsFor("comments", new Comment(321), { childIndex: () => "abc" }, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3555,10 +3579,10 @@ describe("FormHelperTest", () => {
   it("nested fields for index method with existing records on a nested attributes collection association", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       let expected = 0;
       for (const comment of post.comments as Comment[]) {
-        f.fieldsFor("comments", comment, null, (cf) => {
+        await f.fieldsFor("comments", comment, null, (cf) => {
           expect(cf.index).toBe(expected);
           expected += 1;
         });
@@ -3569,10 +3593,10 @@ describe("FormHelperTest", () => {
   it("nested fields for index method with existing and new records on a nested attributes collection association", async () => {
     post.comments = [new Comment(321), new Comment()];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       let expected = 0;
       for (const comment of post.comments as Comment[]) {
-        f.fieldsFor("comments", comment, null, (cf) => {
+        await f.fieldsFor("comments", comment, null, (cf) => {
           expect(cf.index).toBe(expected);
           expected += 1;
         });
@@ -3583,9 +3607,9 @@ describe("FormHelperTest", () => {
   it("nested fields for index method with existing records on a supplied nested attributes collection", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       let expected = 0;
-      f.fieldsFor("comments", post.comments, null, (cf) => {
+      await f.fieldsFor("comments", post.comments, null, (cf) => {
         expect(cf.index).toBe(expected);
         expected += 1;
       });
@@ -3595,8 +3619,8 @@ describe("FormHelperTest", () => {
   it("nested fields for index method with child index option override on a nested attributes collection association", async () => {
     post.comments = [];
 
-    await formFor(post, {}, (f) => {
-      f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
+    await formFor(post, {}, async (f) => {
+      await f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
         expect(cf.index).toBe("abc");
       });
     });
@@ -3605,10 +3629,10 @@ describe("FormHelperTest", () => {
   it("nested fields for arel like", async () => {
     post.comments = new ArelLike();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       concat(
-        f.fieldsFor("comments", post.comments, null, (cf) => {
+        await f.fieldsFor("comments", post.comments, null, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3630,9 +3654,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with child index option override on a nested attributes collection association with proxy", async () => {
     post.comments = new FakeAssociationProxy();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
+        await f.fieldsFor("comments", new Comment(321), { childIndex: "abc" }, (cf) => {
           concat(cf.textField("name"));
         }),
       );
@@ -3657,32 +3681,32 @@ describe("FormHelperTest", () => {
     tags[0].relevances = [];
     tags[1].relevances = [];
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comments", comments[0], null, (cf) => {
+        await f.fieldsFor("comments", comments[0], null, async (cf) => {
           concat(cf.textField("name"));
           concat(
-            cf.fieldsFor("relevances", new CommentRelevance(314), null, (crf) => {
+            await cf.fieldsFor("relevances", new CommentRelevance(314), null, (crf) => {
               concat(crf.textField("value"));
             }),
           );
         }),
       );
       concat(
-        f.fieldsFor("tags", tags[0], null, (tf) => {
+        await f.fieldsFor("tags", tags[0], null, async (tf) => {
           concat(tf.textField("value"));
           concat(
-            tf.fieldsFor("relevances", new TagRelevance(3141), null, (trf) => {
+            await tf.fieldsFor("relevances", new TagRelevance(3141), null, (trf) => {
               concat(trf.textField("value"));
             }),
           );
         }),
       );
       concat(
-        f.fieldsFor("tags", tags[1], null, (tf) => {
+        await f.fieldsFor("tags", tags[1], null, async (tf) => {
           concat(tf.textField("value"));
           concat(
-            tf.fieldsFor("relevances", new TagRelevance(31415), null, (trf) => {
+            await tf.fieldsFor("relevances", new TagRelevance(31415), null, (trf) => {
               concat(trf.textField("value"));
             }),
           );
@@ -3712,9 +3736,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with hash like model", async () => {
     const author = new HashBackedAuthor();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("author", author, null, (af) => {
+        await f.fieldsFor("author", author, null, (af) => {
           concat(af.textField("name"));
         }),
       );
@@ -3732,9 +3756,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with hash with indifferent access like model and options", async () => {
     const author = new HashWithIndifferentAccessBackedAuthor();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("author", author, {}, (af) => {
+        await f.fieldsFor("author", author, {}, (af) => {
           concat(af.textField("name"));
         }),
       );
@@ -3752,9 +3776,9 @@ describe("FormHelperTest", () => {
   it("nested fields for with hash with indifferent access like model without options", async () => {
     const author = new HashWithIndifferentAccessBackedAuthor();
 
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("author", author, null, (af) => {
+        await f.fieldsFor("author", author, null, (af) => {
           concat(af.textField("name"));
         }),
       );
@@ -3766,8 +3790,8 @@ describe("FormHelperTest", () => {
     );
   });
 
-  it("fields for", () => {
-    rendered = view.fieldsFor("post", post, {}, (f) => {
+  it("fields for", async () => {
+    rendered = await view.fieldsFor("post", post, {}, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3782,14 +3806,14 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for field id", () => {
-    view.fieldsFor("post", post, {}, (fields) => {
+  it("fields for field id", async () => {
+    await view.fieldsFor("post", post, {}, (fields) => {
       expect(fields.fieldId("title")).toBe("post_title");
     });
   });
 
-  it("fields for with index", () => {
-    rendered = view.fieldsFor("post[]", post, {}, (f) => {
+  it("fields for with index", async () => {
+    rendered = await view.fieldsFor("post[]", post, {}, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3804,14 +3828,14 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for field id with index option", () => {
-    view.fieldsFor("post", post, {}, (fields) => {
+  it("fields for field id with index option", async () => {
+    await view.fieldsFor("post", post, {}, (fields) => {
       expect(fields.fieldId("title", { index: 5 })).toBe("post_5_title");
     });
   });
 
-  it("fields for with nil index option override", () => {
-    rendered = view.fieldsFor("post[]", post, { index: null }, (f) => {
+  it("fields for with nil index option override", async () => {
+    rendered = await view.fieldsFor("post[]", post, { index: null }, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3826,14 +3850,14 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for with index option override field id", () => {
-    view.fieldsFor("post", post, { index: 1 }, (fields) => {
+  it("fields for with index option override field id", async () => {
+    await view.fieldsFor("post", post, { index: 1 }, (fields) => {
       expect(fields.fieldId("title")).toBe("post_1_title");
     });
   });
 
-  it("fields for with index option override", () => {
-    rendered = view.fieldsFor("post[]", post, { index: "abc" }, (f) => {
+  it("fields for with index option override", async () => {
+    rendered = await view.fieldsFor("post[]", post, { index: "abc" }, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3848,8 +3872,8 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for without object", () => {
-    rendered = view.fieldsFor("post", null, {}, (f) => {
+  it("fields for without object", async () => {
+    rendered = await view.fieldsFor("post", null, {}, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3864,8 +3888,8 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for with only object", () => {
-    rendered = view.fieldsFor(post, null, {}, (f) => {
+  it("fields for with only object", async () => {
+    rendered = await view.fieldsFor(post, null, {}, (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
@@ -3880,8 +3904,8 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  it("fields for object with bracketed name", () => {
-    rendered = view.fieldsFor("author[post]", post, {}, (f) => {
+  it("fields for object with bracketed name", async () => {
+    rendered = await view.fieldsFor("author[post]", post, {}, (f) => {
       concat(f.label("title"));
       concat(f.textField("title"));
     });
@@ -3893,8 +3917,8 @@ describe("FormHelperTest", () => {
     );
   });
 
-  it("fields for object with bracketed name and index", () => {
-    rendered = view.fieldsFor("author[post]", post, { index: 1 }, (f) => {
+  it("fields for object with bracketed name and index", async () => {
+    rendered = await view.fieldsFor("author[post]", post, { index: 1 }, (f) => {
       concat(f.label("title"));
       concat(f.textField("title"));
     });
@@ -3911,12 +3935,12 @@ describe("FormHelperTest", () => {
   });
 
   it("form for and fields for", async () => {
-    await formFor(post, { as: "post", html: { id: "create-post" } }, (postForm) => {
+    await formFor(post, { as: "post", html: { id: "create-post" } }, async (postForm) => {
       concat(postForm.textField("title"));
       concat(postForm.textarea("body"));
 
       concat(
-        view.fieldsFor("parent_post", post, {}, (parentFields) => {
+        await view.fieldsFor("parent_post", post, {}, (parentFields) => {
           concat(parentFields.checkbox("secret"));
         }),
       );
@@ -3938,12 +3962,12 @@ describe("FormHelperTest", () => {
   });
 
   it("form for and fields for with object", async () => {
-    await formFor(post, { as: "post", html: { id: "create-post" } }, (postForm) => {
+    await formFor(post, { as: "post", html: { id: "create-post" } }, async (postForm) => {
       concat(postForm.textField("title"));
       concat(postForm.textarea("body"));
 
       concat(
-        postForm.fieldsFor(comment, null, null, (commentFields) => {
+        await postForm.fieldsFor(comment, null, null, (commentFields) => {
           concat(commentFields.textField("name"));
         }),
       );
@@ -3964,9 +3988,9 @@ describe("FormHelperTest", () => {
   });
 
   it("form for and fields for with non nested association and without object", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("category", null, null, (c) => {
+        await f.fieldsFor("category", null, null, (c) => {
           concat(c.textField("name"));
         }),
       );
@@ -3981,11 +4005,11 @@ describe("FormHelperTest", () => {
 
   it("nested fields for with existing records on a nested attributes collection association", async () => {
     post.comments = Array.from({ length: 2 }, (_, id) => new Comment(id + 1));
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.textField("title"));
       for (const comment of post.comments as Comment[]) {
         concat(
-          f.fieldsFor("comments", comment, null, (cf) => {
+          await f.fieldsFor("comments", comment, null, (cf) => {
             concat(cf.textField("name"));
           }),
         );
@@ -4015,14 +4039,14 @@ describe("FormHelperTest", () => {
   }
 
   it("form for", async () => {
-    await formFor(post, { html: { id: "create-post" } }, (f) => {
-      concat(f.label("title", null, {}, () => "The Title"));
+    await formFor(post, { html: { id: "create-post" } }, async (f) => {
+      concat(await f.label("title", null, {}, () => "The Title"));
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(f.checkbox("secret"));
       concat(f.submit("Create post"));
-      concat(f.button("Create post"));
-      concat(f.button(null, {}, () => concat(view.contentTag("span", "Create post"))));
+      concat(await f.button("Create post"));
+      concat(await f.button(null, {}, () => concat(view.contentTag("span", "Create post"))));
     });
 
     const expected = wholeForm(
@@ -4048,14 +4072,14 @@ describe("FormHelperTest", () => {
     const oldValue = formWithGeneratesIds;
     setFormWithGeneratesIds(false);
     try {
-      await formFor(post, { html: { id: "create-post" } }, (f) => {
-        concat(f.label("title", null, {}, () => "The Title"));
+      await formFor(post, { html: { id: "create-post" } }, async (f) => {
+        concat(await f.label("title", null, {}, () => "The Title"));
         concat(f.textField("title"));
         concat(f.textarea("body"));
         concat(f.checkbox("secret"));
         concat(f.submit("Create post"));
-        concat(f.button("Create post"));
-        concat(f.button(null, {}, () => concat(view.contentTag("span", "Create post"))));
+        concat(await f.button("Create post"));
+        concat(await f.button(null, {}, () => concat(view.contentTag("span", "Create post"))));
       });
 
       const expected = wholeForm(
@@ -4081,8 +4105,8 @@ describe("FormHelperTest", () => {
   });
 
   it("form for id", async () => {
-    await formFor(new Post(), {}, (form) => {
-      concat(form.button({ form: form.id() }));
+    await formFor(new Post(), {}, async (form) => {
+      concat(await form.button({ form: form.id() }));
     });
 
     const expected = wholeForm(
@@ -4564,11 +4588,11 @@ describe("FormHelperTest", () => {
 
   it("fields for with namespace", async () => {
     comment.body = "Hello World";
-    await formFor(post, { namespace: "namespace" }, (f) => {
+    await formFor(post, { namespace: "namespace" }, async (f) => {
       concat(f.textField("title"));
       concat(f.textarea("body"));
       concat(
-        f.fieldsFor(comment, null, {}, (c) => {
+        await f.fieldsFor(comment, null, {}, (c) => {
           concat(c.textField("body"));
         }),
       );
@@ -4589,9 +4613,9 @@ describe("FormHelperTest", () => {
   });
 
   it("fields for with file field generate multipart", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(
-        f.fieldsFor("comment", post, {}, (c) => {
+        await f.fieldsFor("comment", post, {}, (c) => {
           concat(c.fileField("file"));
         }),
       );
@@ -4609,9 +4633,9 @@ describe("FormHelperTest", () => {
   });
 
   it("form for label error wrapping block and non block versions", async () => {
-    await formFor(post, {}, (f) => {
+    await formFor(post, {}, async (f) => {
       concat(f.label("author_name", "Name", { class: "label" }));
-      concat(f.label("author_name", { class: "label" }, {}, () => "Name"));
+      concat(await f.label("author_name", { class: "label" }, {}, () => "Name"));
     });
 
     const expected = wholeForm(
@@ -4678,15 +4702,15 @@ describe("FormHelperTest", () => {
     const post = new Post();
     Object.assign(post, { active: false });
 
-    await formFor(post, {}, (f) => {
-      const renderedRadioButtons = f.collectionRadioButtons(
+    await formFor(post, {}, async (f) => {
+      const renderedRadioButtons = await f.collectionRadioButtons(
         "active",
         [true, false],
         "toString",
         "toString",
         {},
         {},
-        (b) => b.label({}, () => (b as RadioButtonBuilder).radioButton().plus(b.text)),
+        async (b) => await b.label({}, () => (b as RadioButtonBuilder).radioButton().plus(b.text)),
       );
       concat(renderedRadioButtons);
     });
@@ -4713,15 +4737,15 @@ describe("FormHelperTest", () => {
     const post = new Post();
     Object.assign(post, { active: false, id: 1 });
 
-    await formFor(post, {}, (f) => {
-      const renderedRadioButtons = f.collectionRadioButtons(
+    await formFor(post, {}, async (f) => {
+      const renderedRadioButtons = await f.collectionRadioButtons(
         "active",
         [true, false],
         "toString",
         "toString",
         {},
         {},
-        (b) => b.label({}, () => (b as RadioButtonBuilder).radioButton().plus(b.text)),
+        async (b) => await b.label({}, () => (b as RadioButtonBuilder).radioButton().plus(b.text)),
       );
       concat(renderedRadioButtons);
       concat(f.hiddenField("id"));
@@ -4824,15 +4848,15 @@ describe("FormHelperTest", () => {
     const post = new Post();
     Object.assign(post, { tag_ids: [1, 3] });
     const collection = [1, 2, 3].map((i) => [i, `Tag ${i}`]);
-    await formFor(post, {}, (f) => {
-      const renderedCheckboxes = f.collectionCheckboxes(
+    await formFor(post, {}, async (f) => {
+      const renderedCheckboxes = await f.collectionCheckboxes(
         "tag_ids",
         collection,
         "first",
         "last",
         {},
         {},
-        (b) => b.label({}, () => (b as CheckBoxBuilder).checkbox().plus(b.text)),
+        async (b) => await b.label({}, () => (b as CheckBoxBuilder).checkbox().plus(b.text)),
       );
       concat(renderedCheckboxes);
     });
@@ -4863,15 +4887,15 @@ describe("FormHelperTest", () => {
     Object.assign(post, { tag_ids: [1, 3], id: 1 });
     const collection = [1, 2, 3].map((i) => [i, `Tag ${i}`]);
 
-    await formFor(post, {}, (f) => {
-      const renderedCheckboxes = f.collectionCheckboxes(
+    await formFor(post, {}, async (f) => {
+      const renderedCheckboxes = await f.collectionCheckboxes(
         "tag_ids",
         collection,
         "first",
         "last",
         {},
         {},
-        (b) => b.label({}, () => (b as CheckBoxBuilder).checkbox().plus(b.text)),
+        async (b) => await b.label({}, () => (b as CheckBoxBuilder).checkbox().plus(b.text)),
       );
       concat(renderedCheckboxes);
       concat(f.hiddenField("id"));
