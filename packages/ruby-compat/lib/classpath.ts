@@ -248,6 +248,7 @@ export interface TopLevelConstants {
   Regexp?: RegExpConstructor;
   Symbol?: typeof import("./object.js").rbCSymbol;
   Hash?: typeof import("./hash.js").Hash;
+  TSort?: typeof import("./tsort.js").TSort;
   Exception?: typeof import("./exception.js").Exception;
   SignalException?: typeof import("./signal-exception.js").SignalException;
   Interrupt?: typeof import("./signal-exception.js").Interrupt;
