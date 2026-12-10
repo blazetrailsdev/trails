@@ -10,7 +10,7 @@ import {
   camelize,
   dasherize,
   safeConstantize,
-  tryCall,
+  Tryable,
   underscore,
 } from "@blazetrails/activesupport";
 import { toA } from "@blazetrails/ruby-compat/array";
@@ -74,7 +74,7 @@ export class RouteInfo {
       this.controllerClass &&
       (
         await Promise.all(
-          toA((tryCall(this.controllerClass, "viewPaths") ?? []) as Iterable<unknown>).map(
+          toA((Tryable.try(this.controllerClass, "viewPaths") ?? []) as Iterable<unknown>).map(
             async (path) => glob(`${await this.viewPath(path as ViewPathRoot)}.*`, { cwd: "/" }),
           ),
         )

@@ -37,7 +37,7 @@ export class EventedFileUpdateChecker<R = unknown> {
   }
 
   inspect(): string {
-    return `#<ActiveSupport::EventedFileUpdateChecker:${rbObjId(this)} @files=${rbInspect([...this._core.files])}`;
+    return `#<ActiveSupport::EventedFileUpdateChecker:${rbObjId(this)} @files=${rbInspect([...this._core.files.values()])}`;
   }
 
   async isUpdated(): Promise<boolean> {
@@ -67,28 +67,30 @@ export class EventedFileUpdateChecker<R = unknown> {
 export namespace EventedFileUpdateChecker {
   export class Core {
     readonly updated: AtomicBoolean;
-    readonly files: Set<string>;
+    readonly files: Map<string, Pathname>;
     private dirs: Map<string, Set<string>>;
-    private _commonPath: string | null;
-    private _dtw: string[];
-    private _missing: string[];
+    private _commonPath: Pathname | null;
+    private _dtw: Pathname[];
+    private _missing: Pathname[];
     private _mutex: Mutex;
     private _listener: Listener | null = null;
     private afterFork!: () => unknown;
 
     /** @internal */
     protected constructor(files: string[], dirs: Record<string, string | string[]>) {
-      this.files = new Set(files.map((file) => File.expandPath(file)));
+      const expanded = files.map((f) => new Pathname(f).expandPath());
+      this.files = new Map(expanded.map((f) => [f.toString(), f]));
 
       this.dirs = new Map();
       for (const [dir, exts] of Object.entries(dirs)) {
+        const key = new Pathname(dir).expandPath();
         this.dirs.set(
-          File.expandPath(dir),
+          key.toString(),
           new Set([exts].flat().map((ext) => ext.toString().replace(/^\.?/, "."))),
         );
       }
 
-      this._commonPath = this.commonPath([...this.dirs.keys()]);
+      this._commonPath = this.commonPath([...this.dirs.keys()].map((dir) => new Pathname(dir)));
 
       this._dtw = this.directoriesToWatch();
       this._missing = [];
@@ -118,10 +120,12 @@ export namespace EventedFileUpdateChecker {
     async start(): Promise<void> {
       this.normalizeDirsBang();
       const all = [...this._dtw, ...this._missing];
-      this._dtw = all.filter((dir) => File.isExist(dir));
-      this._missing = all.filter((dir) => !File.isExist(dir));
+      this._dtw = all.filter((dir) => dir.isExist());
+      this._missing = all.filter((dir) => !dir.isExist());
       this._listener =
-        this._dtw.length > 0 ? Listen.to(...this._dtw, block(this.changed.bind(this))) : null;
+        this._dtw.length > 0
+          ? Listen.to(...this._dtw.map(String), block(this.changed.bind(this)))
+          : null;
       await this._listener?.start();
     }
 
@@ -135,11 +139,14 @@ export namespace EventedFileUpdateChecker {
     }
 
     isRestart(): boolean {
-      return this._missing.some((dir) => File.isExist(dir));
+      return this._missing.some((dir) => dir.isExist());
     }
 
     normalizeDirsBang(): void {
-      transformKeysBang(this.dirs, (dir) => (File.isExist(dir) ? File.realpath(dir) : dir));
+      transformKeysBang(this.dirs, (key) => {
+        const dir = new Pathname(key);
+        return (dir.isExist() ? dir.realpath() : dir).toString();
+      });
     }
 
     changed(modified: string[], added: string[], removed: string[]): void {
@@ -150,20 +157,22 @@ export namespace EventedFileUpdateChecker {
       }
     }
 
-    isWatching(file: string): boolean {
-      if (this.files.has(file)) {
+    isWatching(file: string | Pathname): boolean {
+      file = new Pathname(file.toString());
+
+      if (this.files.has(file.toString())) {
         return true;
-      } else if (File.isDirectory(file)) {
+      } else if (File.isDirectory(file.toString())) {
         return false;
       } else {
-        const ext = File.extname(file);
+        const ext = file.extname();
 
-        for (const dir of new Pathname(File.dirname(file)).ascend()) {
+        for (const dir of file.dirname().ascend()) {
           const matching = this.dirs.get(dir.toString());
 
           if (matching && (matching.size === 0 || matching.has(ext))) {
             return true;
-          } else if (dir.toString() === this._commonPath || dir.isRoot()) {
+          } else if (dir.equals(this._commonPath) || dir.isRoot()) {
             return false;
           }
         }
@@ -171,23 +180,26 @@ export namespace EventedFileUpdateChecker {
       }
     }
 
-    directoriesToWatch(): string[] {
-      const dtw = [...new Set([...this.dirs.keys(), ...[...this.files].map(File.dirname)])];
-      const accountedFor = new Set(dtw);
-      return dtw.filter(
-        (dir) =>
-          ![...new Pathname(dir).ascend()]
-            .slice(1)
-            .some((parent) => accountedFor.has(parent.toString())),
+    directoriesToWatch(): Pathname[] {
+      const dtw = new Map<string, Pathname>();
+      for (const dir of [
+        ...[...this.dirs.keys()].map((dir) => new Pathname(dir)),
+        ...[...this.files.values()].map((file) => file.dirname()),
+      ]) {
+        if (!dtw.has(dir.toString())) dtw.set(dir.toString(), dir);
+      }
+      const accountedFor = new Set(dtw.keys());
+      return [...dtw.values()].filter(
+        (dir) => ![...dir.ascend()].slice(1).some((parent) => accountedFor.has(parent.toString())),
       );
     }
 
-    commonPath(paths: string[]): string | null {
+    commonPath(paths: Pathname[]): Pathname | null {
       if (paths.length === 0) return null;
       return (
         paths
-          .map((path) => [...new Pathname(path).ascend()].map(String))
-          .reduce((a, b) => a.filter((dir) => b.includes(dir)))[0] ?? null
+          .map((path) => [...path.ascend()])
+          .reduce((a, b) => a.filter((dir) => b.some((other) => other.equals(dir))))[0] ?? null
       );
     }
   }
