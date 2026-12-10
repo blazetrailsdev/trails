@@ -15,25 +15,40 @@ class Cyclic extends StandardError {}
 
 /** @noRailsEquivalent PERMANENT — Ruby stdlib `TSort` (`vendor/ruby/v3.3.11/lib/tsort.rb:124`). */
 export class TSort<N = unknown> {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
+  /** @noRailsEquivalent PERMANENT */
   static VERSION = "0.2.0";
 
+  /** @noRailsEquivalent PERMANENT */
   static Cyclic = Cyclic;
 
-  /** `TSort#tsort` (`vendor/ruby/v3.3.11/lib/tsort.rb:152-156`). */
+  /**
+   * `TSort#tsort` (`vendor/ruby/v3.3.11/lib/tsort.rb:152-156`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   tsort(): N[] {
     const eachNode = rbObjMethod(this, "tsortEachNode");
     const eachChild = rbObjMethod(this, "tsortEachChild");
     return TSort.tsort<N>(eachNode, eachChild);
   }
 
-  /** `TSort.tsort` (`vendor/ruby/v3.3.11/lib/tsort.rb:178-180`). */
+  /**
+   * `TSort.tsort` (`vendor/ruby/v3.3.11/lib/tsort.rb:178-180`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static tsort<N>(eachNode: unknown, eachChild: unknown): N[] {
     return TSort.tsortEach<N>(eachNode, eachChild).toA();
   }
 
-  /** `TSort#tsort_each` (`vendor/ruby/v3.3.11/lib/tsort.rb:205-209`). */
+  /**
+   * `TSort#tsort_each` (`vendor/ruby/v3.3.11/lib/tsort.rb:205-209`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   tsortEach(): Enumerator<N>;
   tsortEach(block: Block<N>): null;
   tsortEach(block?: Block<N>): Enumerator<N> | null {
@@ -42,7 +57,11 @@ export class TSort<N = unknown> {
     return TSort.tsortEach<N>(eachNode, eachChild, block as Block<N>);
   }
 
-  /** `TSort.tsort_each` (`vendor/ruby/v3.3.11/lib/tsort.rb:226-236`). */
+  /**
+   * `TSort.tsort_each` (`vendor/ruby/v3.3.11/lib/tsort.rb:226-236`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static tsortEach<N>(eachNode: unknown, eachChild: unknown): Enumerator<N>;
   static tsortEach<N>(eachNode: unknown, eachChild: unknown, block: Block<N>): null;
   static tsortEach<N>(
@@ -61,19 +80,31 @@ export class TSort<N = unknown> {
     });
   }
 
-  /** `TSort#strongly_connected_components` (`vendor/ruby/v3.3.11/lib/tsort.rb:257-261`). */
+  /**
+   * `TSort#strongly_connected_components` (`vendor/ruby/v3.3.11/lib/tsort.rb:257-261`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   stronglyConnectedComponents(): N[][] {
     const eachNode = rbObjMethod(this, "tsortEachNode");
     const eachChild = rbObjMethod(this, "tsortEachChild");
     return TSort.stronglyConnectedComponents<N>(eachNode, eachChild);
   }
 
-  /** `TSort.strongly_connected_components` (`vendor/ruby/v3.3.11/lib/tsort.rb:283-285`). */
+  /**
+   * `TSort.strongly_connected_components` (`vendor/ruby/v3.3.11/lib/tsort.rb:283-285`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static stronglyConnectedComponents<N>(eachNode: unknown, eachChild: unknown): N[][] {
     return TSort.eachStronglyConnectedComponent<N>(eachNode, eachChild).toA();
   }
 
-  /** `TSort#each_strongly_connected_component` (`vendor/ruby/v3.3.11/lib/tsort.rb:316-320`). */
+  /**
+   * `TSort#each_strongly_connected_component` (`vendor/ruby/v3.3.11/lib/tsort.rb:316-320`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   eachStronglyConnectedComponent(): Enumerator<N[]>;
   eachStronglyConnectedComponent(block: Block<N[]>): null;
   eachStronglyConnectedComponent(block?: Block<N[]>): Enumerator<N[]> | null {
@@ -82,7 +113,11 @@ export class TSort<N = unknown> {
     return TSort.eachStronglyConnectedComponent<N>(eachNode, eachChild, block as Block<N[]>);
   }
 
-  /** `TSort.each_strongly_connected_component` (`vendor/ruby/v3.3.11/lib/tsort.rb:345-358`). */
+  /**
+   * `TSort.each_strongly_connected_component` (`vendor/ruby/v3.3.11/lib/tsort.rb:345-358`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static eachStronglyConnectedComponent<N>(eachNode: unknown, eachChild: unknown): Enumerator<N[]>;
   static eachStronglyConnectedComponent<N>(
     eachNode: unknown,
@@ -110,7 +145,11 @@ export class TSort<N = unknown> {
     return null;
   }
 
-  /** `TSort#each_strongly_connected_component_from` (`vendor/ruby/v3.3.11/lib/tsort.rb:386-388`). */
+  /**
+   * `TSort#each_strongly_connected_component_from` (`vendor/ruby/v3.3.11/lib/tsort.rb:386-388`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   eachStronglyConnectedComponentFrom(
     node: N,
     idMap: Hash<N, number | null> | Block<N[]> = new Hash(),
@@ -131,6 +170,8 @@ export class TSort<N = unknown> {
    * (`vendor/ruby/v3.3.11/lib/tsort.rb:411-438`). Its block is told apart from
    * the optional `id_map` by type (CLAUDE.md "An optional positional before
    * trailing options or a block").
+   *
+   * @noRailsEquivalent PERMANENT
    */
   static eachStronglyConnectedComponentFrom<N>(
     node: N,
@@ -186,12 +227,20 @@ export class TSort<N = unknown> {
     return minimumId;
   }
 
-  /** `TSort#tsort_each_node` (`vendor/ruby/v3.3.11/lib/tsort.rb:444-446`). */
+  /**
+   * `TSort#tsort_each_node` (`vendor/ruby/v3.3.11/lib/tsort.rb:444-446`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   tsortEachNode(_block: Block<N>): unknown {
     throw new NotImplementedError();
   }
 
-  /** `TSort#tsort_each_child` (`vendor/ruby/v3.3.11/lib/tsort.rb:452-454`). */
+  /**
+   * `TSort#tsort_each_child` (`vendor/ruby/v3.3.11/lib/tsort.rb:452-454`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   tsortEachChild(_node: N, _block: Block<N>): unknown {
     throw new NotImplementedError();
   }
