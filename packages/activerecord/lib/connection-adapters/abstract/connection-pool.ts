@@ -263,6 +263,7 @@ export class ConnectionPool implements ReapablePool {
   private _pendingCloseDrains = new Set<Promise<void>>();
   private _pinnedConnection: DatabaseAdapter | null = null;
   private _pinnedConnectionsDepth = 0;
+  private _reaperLock: Monitor;
 
   static installExecutorHooks(
     executor: { registerHook(hooks: typeof ExecutorHooks): void } = Executor,
@@ -301,6 +302,8 @@ export class ConnectionPool implements ReapablePool {
     this._available = new ConnectionLeasingQueue();
 
     this.asyncExecutor = this.buildAsyncExecutor();
+
+    this._reaperLock = new Monitor();
 
     this.reaper = new Reaper(this, this.dbConfig.reapingFrequency ?? 0);
     this.reaper.run();
@@ -494,20 +497,25 @@ export class ConnectionPool implements ReapablePool {
   }
 
   async disconnect(raiseOnAcquisitionTimeout: boolean = true): Promise<void> {
-    await this.withExclusivelyAcquiredAllConnections(raiseOnAcquisitionTimeout, () =>
-      synchronize.call(this, async () => {
-        for (const conn of this._connections!) {
-          if (conn.isInUse()) {
-            conn.stealBang();
-            this.checkin(conn);
+    await this._reaperLock.synchronize(async () => {
+      if (this.isDiscarded()) return;
+
+      await this.withExclusivelyAcquiredAllConnections(raiseOnAcquisitionTimeout, () =>
+        synchronize.call(this, async () => {
+          if (this.isDiscarded()) return;
+          for (const conn of this._connections!) {
+            if (conn.isInUse()) {
+              conn.stealBang();
+              this.checkin(conn);
+            }
+            await conn.disconnectBang();
           }
-          await conn.disconnectBang();
-        }
-        this._connections = this._pinnedConnection ? [this._pinnedConnection] : [];
-        this._leases!.clear();
-        this._available!.clear();
-      }),
-    );
+          this._connections = this._pinnedConnection ? [this._pinnedConnection] : [];
+          this._leases!.clear();
+          this._available!.clear();
+        }),
+      );
+    });
   }
 
   async disconnectBang(): Promise<void> {
@@ -515,20 +523,36 @@ export class ConnectionPool implements ReapablePool {
   }
 
   async discardBang(): Promise<void> {
-    await synchronize.call(this, async () => {
-      if (this.isDiscarded()) return;
-      for (const conn of this._connections ?? []) {
-        await conn.discardBang?.();
-      }
-      this._connections = null;
-      this._available?.clear();
-      this._available = null;
-      this._leases = null;
-    });
+    await this._reaperLock.synchronize(() =>
+      synchronize.call(this, async () => {
+        if (this.isDiscarded()) return;
+        await Reaper.discardPool(this);
+        for (const conn of this._connections ?? []) {
+          await conn.discardBang?.();
+        }
+        this._connections = null;
+        this._available?.clear();
+        this._available = null;
+        this._leases = null;
+      }),
+    );
   }
 
   isDiscarded(): boolean {
     return this._connections === null;
+  }
+
+  /**
+   * @internal
+   * @missingRailsCall activated? — CONVERGEABLE reaper-pool-maintenance-calls
+   */
+  isMaintainable(): boolean | Promise<boolean> {
+    return (synchronize<boolean>).call(this, () => (this._connections?.length ?? 0) > 0);
+  }
+
+  /** @internal */
+  reaperLock<T>(block: () => T | Promise<T>): T | Promise<T> {
+    return this._reaperLock.synchronize(block);
   }
 
   async clearReloadableConnections(raiseOnAcquisitionTimeout: boolean = true): Promise<void> {
@@ -920,10 +944,12 @@ async function withExclusivelyAcquiredAllConnections<R>(
   raiseOnAcquisitionTimeout: boolean,
   block: () => R | Promise<R>,
 ): Promise<R> {
-  return this.withNewConnectionsBlocked(async () => {
-    await this.attemptToCheckoutAllExistingConnections(raiseOnAcquisitionTimeout);
-    return block();
-  });
+  return this._reaperLock.synchronize(() =>
+    this.withNewConnectionsBlocked(async () => {
+      await this.attemptToCheckoutAllExistingConnections(raiseOnAcquisitionTimeout);
+      return block();
+    }),
+  );
 }
 
 /** @internal */

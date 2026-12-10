@@ -10,7 +10,7 @@ const FREQUENCY = 91.37;
 interface ReaperInternals {
   mutex: Mutex;
   threads: Map<number, Thread>;
-  pools: Map<number, WeakRef<ReapablePool>[]>;
+  _pools: Map<number, WeakRef<ReapablePool>[]>;
 }
 
 function reaperInternals(): ReaperInternals {
@@ -39,6 +39,8 @@ describe("Reaper", () => {
       },
       flush: async () => {},
       isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     };
     new Reaper(flakyPool, FREQUENCY).run();
     const thread = reaperInternals().threads.get(FREQUENCY)!;
@@ -57,21 +59,22 @@ describe("Reaper", () => {
     expect(reaperInternals().threads.get(FREQUENCY)!.isAlive()).toBe(true);
   });
 
-  it("registerPool waits for a reap in flight, as register_pool's @mutex.synchronize does", async () => {
+  it("registerPool does not wait for a reap in flight, as reap runs outside the reaper's @mutex", async () => {
     let finishReap!: () => void;
     const pool: ReapablePool = {
       reap: () => new Promise((resolve) => (finishReap = resolve)),
       flush: async () => {},
       isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     };
     const pools = Reaper.registerPool(pool, FREQUENCY) as WeakRef<ReapablePool>[];
     await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
 
     const registered = Reaper.registerPool(pool, FREQUENCY);
-    expect(registered).toBeInstanceOf(Promise);
-    expect(pools).toHaveLength(1);
+    expect(registered).toBe(pools);
+    expect(pools).toHaveLength(2);
     finishReap();
-    expect(await registered).toHaveLength(2);
   });
 
   it("registerPool appends unconditionally and the thread tears down once every pool is discarded", async () => {
@@ -80,13 +83,15 @@ describe("Reaper", () => {
       reap: async () => {},
       flush: async () => {},
       isDiscarded: () => discarded,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     };
     await Reaper.registerPool(pool, FREQUENCY);
     expect(Reaper.registerPool(pool, FREQUENCY)).toHaveLength(2);
 
     discarded = true;
     await vi.advanceTimersByTimeAsync(FREQUENCY * 1000 + 1);
-    expect(reaperInternals().pools.has(FREQUENCY)).toBe(false);
+    expect(reaperInternals()._pools.has(FREQUENCY)).toBe(false);
     expect(reaperInternals().threads.has(FREQUENCY)).toBe(false);
   });
 
@@ -95,6 +100,8 @@ describe("Reaper", () => {
       reap: async () => {},
       flush: async () => {},
       isDiscarded: () => false,
+      isMaintainable: () => true,
+      reaperLock: <T>(block: () => T | Promise<T>) => block(),
     };
     let release!: () => void;
     const held = reaperInternals().mutex.synchronize(
@@ -102,14 +109,14 @@ describe("Reaper", () => {
     );
     const registered = new Reaper(pool, FREQUENCY).run();
     expect(registered).toBeInstanceOf(Thread);
-    expect(reaperInternals().pools.get(FREQUENCY)).toBeUndefined();
+    expect(reaperInternals()._pools.get(FREQUENCY)).toBeUndefined();
 
     release();
     await held;
     await (registered as Thread).join();
     expect(
       reaperInternals()
-        .pools.get(FREQUENCY)!
+        ._pools.get(FREQUENCY)!
         .map((ref) => ref.deref()),
     ).toEqual([pool]);
   });
