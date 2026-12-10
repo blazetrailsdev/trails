@@ -332,6 +332,15 @@ as convergence classes.
   (it just wastes turns). The webhook reports failures only: if the run fails
   a notification lands here, so no notification means CI passed. Move on after
   linking — don't wait around watching for a result.
+- **Push once per review round, not after every commit.** Every push starts a
+  full CI run and cancels the one before it, so a string of small pushes burns
+  runners on runs that never finish. Commit locally as often as you like, run
+  the local checks in § "Before you open the PR", and push once when the
+  round's work is done: the initial PR, then one push per batch of review
+  feedback or CI-failure fixes. A draft PR runs light CI only (Preflight,
+  build/typecheck, lint and the cheap checks); the sharded test suites, the
+  PG/MariaDB lanes, Playground and the website preview start when it is marked
+  ready for review. Add the `run-full-ci` label to run the suites on a draft.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
   in ~10s, and the bare `typescript` import is only a version string: package
