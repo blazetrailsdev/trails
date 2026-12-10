@@ -159,8 +159,7 @@ describe("Mutex", () => {
     const waiter = new Thread(() =>
       mutex.synchronize(async () => {
         order.push("wait");
-        await resource.wait(mutex);
-        order.push("woken");
+        order.push(`woken ${await resource.wait(mutex)}`);
       }),
     );
     while (waiter.status === "run") await Thread.pass();
@@ -169,7 +168,7 @@ describe("Mutex", () => {
       resource.signal();
     });
     await waiter.join();
-    expect(order).toEqual(["wait", "signal", "woken"]);
+    expect(order).toEqual(["wait", "signal", "woken 0"]);
     expect(mutex.tryLock()).toBe(true);
     mutex.unlock();
   });
@@ -177,7 +176,7 @@ describe("Mutex", () => {
   it("a condition variable wait answers after its timeout", async () => {
     const mutex = new Mutex();
     const resource = new ConditionVariable();
-    await mutex.synchronize(() => resource.wait(mutex, 0.01));
+    expect(await mutex.synchronize(() => resource.wait(mutex, 0.01))).toBeNull();
     expect(mutex.tryLock()).toBe(true);
     mutex.unlock();
   });
