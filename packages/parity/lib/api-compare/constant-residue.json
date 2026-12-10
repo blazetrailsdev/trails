@@ -1610,6 +1610,7 @@
       "client.ts::Config",
       "client.ts::Pipeline",
       "client.ts::PubSub",
+      "client.ts::RedisClientConnectionError",
       "client.ts::RedisClientError",
       "redis.ts::Redis"
     ],

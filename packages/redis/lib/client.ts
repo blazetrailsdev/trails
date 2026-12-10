@@ -37,6 +37,15 @@ export class RedisClientError extends Error {
   }
 }
 
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class RedisClientConnectionError extends RedisClientError {}
+
+const CONNECTION_ERRORS = new Set([
+  "RedisClient::ConnectionError",
+  "RedisClient::CannotConnectError",
+  "RedisClient::ReadTimeoutError",
+]);
+
 const COMMAND_ERRORS: Record<string, string> = {
   WRONGPASS: "RedisClient::AuthenticationError",
   NOPERM: "RedisClient::PermissionError",
@@ -53,21 +62,21 @@ function _redisClientError(error: unknown, command: unknown[] | null): RedisClie
   if (!(error instanceof Error)) return null;
   if (error instanceof ReplyError) {
     const code = error.message.split(" ", 1)[0];
-    return new RedisClientError(
-      COMMAND_ERRORS[code] ?? "RedisClient::CommandError",
-      error.message,
-      command,
-    );
+    const klass = COMMAND_ERRORS[code] ?? "RedisClient::CommandError";
+    return CONNECTION_ERRORS.has(klass)
+      ? new RedisClientConnectionError(klass, error.message, command)
+      : new RedisClientError(klass, error.message, command);
   }
   if (error.message === "Command timed out") {
-    return new RedisClientError("RedisClient::ReadTimeoutError", error.message, command);
+    return new RedisClientConnectionError("RedisClient::ReadTimeoutError", error.message, command);
   }
   if (
     error.name === "MaxRetriesPerRequestError" ||
     error.message === "Connection is closed." ||
-    typeof (error as { code?: unknown }).code === "string"
+    (typeof (error as { code?: unknown }).code === "string" &&
+      typeof (error as { syscall?: unknown }).syscall === "string")
   ) {
-    return new RedisClientError("RedisClient::ConnectionError", error.message, command);
+    return new RedisClientConnectionError("RedisClient::ConnectionError", error.message, command);
   }
   return null;
 }
@@ -264,7 +273,9 @@ export class PubSub {
       this._events.push(["smessage", channel, message]),
     );
     raw.on("end", () =>
-      this._events.push(new RedisClientError("RedisClient::ConnectionError", "Connection lost")),
+      this._events.push(
+        new RedisClientConnectionError("RedisClient::ConnectionError", "Connection lost"),
+      ),
     );
   }
 
@@ -278,17 +289,21 @@ export class PubSub {
     } catch (error) {
       throw _redisClientError(error, command) ?? error;
     }
+    const count = () =>
+      set === this._channels.ssubscribe
+        ? set.size
+        : this._channels.subscribe.size + this._channels.psubscribe.size;
     if (type.includes("unsubscribe")) {
       const targets = channels.length === 0 ? [...set] : channels;
-      if (targets.length === 0) this._events.push([type, null, set.size]);
+      if (targets.length === 0) this._events.push([type, null, count()]);
       for (const channel of targets) {
         set.delete(channel);
-        this._events.push([type, channel, set.size]);
+        this._events.push([type, channel, count()]);
       }
     } else {
       for (const channel of channels) {
         set.add(channel);
-        this._events.push([type, channel, set.size]);
+        this._events.push([type, channel, count()]);
       }
     }
   }
@@ -515,7 +530,10 @@ export class Client {
       await raw.connect();
     } catch (error) {
       raw.disconnect();
-      throw new RedisClientError("RedisClient::CannotConnectError", (error as Error).message);
+      throw new RedisClientConnectionError(
+        "RedisClient::CannotConnectError",
+        (error as Error).message,
+      );
     }
     return new PubSub(raw);
   }
@@ -535,20 +553,33 @@ export class Client {
       await this._raw.connect();
     } catch (error) {
       if (this._raw.status !== "end") this._raw.disconnect();
-      throw new RedisClientError("RedisClient::CannotConnectError", (error as Error).message);
+      throw new RedisClientConnectionError(
+        "RedisClient::CannotConnectError",
+        (error as Error).message,
+      );
+    }
+    const negotiated = (this._raw as unknown as { condition?: { protocol?: number } }).condition
+      ?.protocol;
+    if (this.config.protocol === 3 && negotiated === 2) {
+      this._raw.disconnect();
+      throw new RedisClientError(
+        "RedisClient::UnsupportedServer",
+        "redis-client requires Redis 6+ with HELLO command available",
+      );
     }
   }
 
   /** @internal */
   private async ensureConnected<T>(block: () => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
-      if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
       try {
+        if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
         return await block();
       } catch (error) {
         const redisClientError = _redisClientError(error, null);
         if (
-          redisClientError?.klass !== "RedisClient::ConnectionError" ||
+          redisClientError == null ||
+          !CONNECTION_ERRORS.has(redisClientError.klass) ||
           this._disableReconnection ||
           attempt >= this.config.reconnectAttempts.length
         ) {
@@ -579,9 +610,13 @@ export class Client {
     const raw = (transaction ? this._raw.multi() : this._raw.pipeline()) as ReturnType<
       IORedis["pipeline"]
     > & { sendCommand(command: Command): unknown };
-    for (const [command] of pipeline._calls) {
+    for (const [command, , timeout] of pipeline._calls) {
       const [name, ...args] = _generate(command);
-      raw.sendCommand(new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null }));
+      const cmd = new _RawCommand(String(name).toLowerCase(), args, { replyEncoding: null });
+      if (timeout !== 0) {
+        cmd.setTimeout(Math.ceil(((timeout ?? 0) + this.config.readTimeout) * 1000));
+      }
+      raw.sendCommand(cmd);
     }
     const replies = await raw.exec();
     if (replies == null) return null;

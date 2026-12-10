@@ -1,13 +1,9 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import {
-  Boolify,
-  Floatify,
-  FloatifyPair,
-  FloatifyPairs,
-  type CommandHost,
-  type Key,
-} from "../commands.js";
+import type { CommandHost, Key } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";
 import { Lists } from "./lists.js";
 
@@ -43,9 +39,7 @@ export const SortedSets = {
       ch = null,
       incr = null,
     } = (
-      argsAndOptions.length > 1 && last !== null && typeof last === "object" && !Array.isArray(last)
-        ? argsAndOptions.pop()
-        : {}
+      argsAndOptions.length > 1 && rbObjIsKindOf(last, Hash) ? argsAndOptions.pop() : {}
     ) as Record<string, boolean | null | undefined>;
     const args = argsAndOptions;
     const command: unknown[] = ["zadd", key];
@@ -60,16 +54,22 @@ export const SortedSets = {
       const membersToAdd = args[0] as unknown[];
       if (membersToAdd.length === 0) return Promise.resolve(0);
 
-      return this.sendCommand([...command, ...membersToAdd], incr ? Floatify : null);
+      return this.sendCommand(
+        [...command, ...membersToAdd],
+        incr ? TopLevel.Redis!.Commands.Floatify : null,
+      );
     } else if (args.length === 2) {
-      return this.sendCommand([...command, ...args], incr ? Floatify : Boolify);
+      return this.sendCommand(
+        [...command, ...args],
+        incr ? TopLevel.Redis!.Commands.Floatify : TopLevel.Redis!.Commands.Boolify,
+      );
     } else {
       throw new ArgumentError("wrong number of arguments");
     }
   },
 
   zincrby(this: CommandHost, key: Key, increment: unknown, member: unknown): Promise<number> {
-    return this.sendCommand(["zincrby", key, increment, member], Floatify);
+    return this.sendCommand(["zincrby", key, increment, member], TopLevel.Redis!.Commands.Floatify);
   },
 
   zrem(this: CommandHost, key: Key, member: unknown): Promise<unknown> {
@@ -82,7 +82,7 @@ export const SortedSets = {
       if (Array.isArray(member)) {
         return reply;
       } else {
-        return Boolify(reply);
+        return TopLevel.Redis!.Commands.Boolify(reply);
       }
     });
   },
@@ -91,7 +91,7 @@ export const SortedSets = {
     const command: unknown[] = ["zpopmax", key];
     if (count != null) command.push(kernelInteger(count));
     return this.sendCommand(command, (members) => {
-      members = FloatifyPairs(members);
+      members = TopLevel.Redis!.Commands.FloatifyPairs(members);
       return Math.trunc(Number(count ?? 0)) > 1 ? members : ((members as unknown[])[0] ?? null);
     });
   },
@@ -100,30 +100,34 @@ export const SortedSets = {
     const command: unknown[] = ["zpopmin", key];
     if (count != null) command.push(kernelInteger(count));
     return this.sendCommand(command, (members) => {
-      members = FloatifyPairs(members);
+      members = TopLevel.Redis!.Commands.FloatifyPairs(members);
       return Math.trunc(Number(count ?? 0)) > 1 ? members : ((members as unknown[])[0] ?? null);
     });
   },
 
   bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {
     return Lists._bpop.call(this, "bzpopmax", args, (reply) =>
-      Array.isArray(reply) ? [reply[0], reply[1], Floatify(reply[2])] : reply,
+      Array.isArray(reply)
+        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
+        : reply,
     );
   },
 
   bzpopmin(this: CommandHost, ...args: unknown[]): Promise<unknown> {
     return Lists._bpop.call(this, "bzpopmin", args, (reply) =>
-      Array.isArray(reply) ? [reply[0], reply[1], Floatify(reply[2])] : reply,
+      Array.isArray(reply)
+        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
+        : reply,
     );
   },
 
   zscore(this: CommandHost, key: Key, member: unknown): Promise<number | null> {
-    return this.sendCommand(["zscore", key, member], Floatify);
+    return this.sendCommand(["zscore", key, member], TopLevel.Redis!.Commands.Floatify);
   },
 
   zmscore(this: CommandHost, key: Key, ...members: unknown[]): Promise<(number | null)[]> {
     return this.sendCommand(["zmscore", key, ...members], (reply) =>
-      (reply as unknown[]).map(Floatify),
+      (reply as unknown[]).map(TopLevel.Redis!.Commands.Floatify),
     );
   },
 
@@ -165,7 +169,7 @@ export const SortedSets = {
     let block;
     if (withScores) {
       args.push("WITHSCORES");
-      block = FloatifyPairs;
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
     }
 
     return this.sendCommand(args, block);
@@ -186,7 +190,7 @@ export const SortedSets = {
     let block;
     if (withScores) {
       args.push("WITHSCORES");
-      block = FloatifyPairs;
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
     }
 
     return this.sendCommand(args, block);
@@ -203,7 +207,7 @@ export const SortedSets = {
     let block;
     if (withScore) {
       args.push("WITHSCORE");
-      block = FloatifyPair;
+      block = TopLevel.Redis!.Commands.FloatifyPair;
     }
 
     return this.sendCommand(args, block);
@@ -220,7 +224,7 @@ export const SortedSets = {
     let block;
     if (withScore) {
       args.push("WITHSCORE");
-      block = FloatifyPair;
+      block = TopLevel.Redis!.Commands.FloatifyPair;
     }
 
     return this.sendCommand(args, block);
@@ -284,7 +288,7 @@ export const SortedSets = {
     let block;
     if (withScores) {
       args.push("WITHSCORES");
-      block = FloatifyPairs;
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
     }
 
     if (limit != null) {
@@ -311,7 +315,7 @@ export const SortedSets = {
     let block;
     if (withScores) {
       args.push("WITHSCORES");
-      block = FloatifyPairs;
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
     }
 
     if (limit != null) {
@@ -384,7 +388,7 @@ export const SortedSets = {
   ): Promise<[string, unknown[]]> {
     return Keys._scan.call(this, "zscan", cursor, [key], options, (reply) => {
       const [next, values] = reply as [string, unknown[]];
-      return [next, FloatifyPairs(values)];
+      return [next, TopLevel.Redis!.Commands.FloatifyPairs(values)];
     }) as Promise<[string, unknown[]]>;
   },
 
@@ -408,7 +412,7 @@ export const SortedSets = {
     let block;
     if (withScores) {
       command.push("WITHSCORES");
-      block = FloatifyPairs;
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
     }
 
     return this.sendCommand(command, block);

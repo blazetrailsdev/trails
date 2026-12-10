@@ -1,4 +1,7 @@
-import { Boolify, type CommandHost } from "../commands.js";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import type { CommandHost } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 type EvalOptions = { keys?: unknown[]; argv?: unknown[] };
 
@@ -10,7 +13,7 @@ export const Scripting = {
       const arg = args[0];
 
       return this.sendCommand(["script", "exists", arg], (reply) => {
-        reply = (reply as unknown[]).map((r) => Boolify(r));
+        reply = (reply as unknown[]).map((r) => TopLevel.Redis!.Commands.Boolify(r));
 
         if (Array.isArray(arg)) {
           return reply;
@@ -44,7 +47,7 @@ export const Scripting = {
     const script = args.shift();
     const last = args.at(-1);
     let options: EvalOptions | undefined;
-    if (last !== null && typeof last === "object" && !Array.isArray(last)) {
+    if (rbObjIsKindOf(last, Hash)) {
       options = args.pop() as EvalOptions;
     }
     options ??= {};

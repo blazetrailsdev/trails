@@ -1,5 +1,6 @@
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
-import { HashifyInfo, type CommandHost } from "../commands.js";
+import type { CommandHost } from "../commands.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 export const Server = {
   dbsize(this: CommandHost): Promise<number> {
@@ -41,7 +42,7 @@ export const Server = {
     sections = sections.flat(1).filter((section) => section != null);
     return this.sendCommand(["info", ...sections], (reply) => {
       if (typeof reply === "string") {
-        let hash: Record<string, unknown> = HashifyInfo(reply);
+        let hash: Record<string, unknown> = TopLevel.Redis!.Commands.HashifyInfo(reply);
 
         if (sections.length === 1 && String(sections[0]) === "commandstats") {
           hash = Object.fromEntries(

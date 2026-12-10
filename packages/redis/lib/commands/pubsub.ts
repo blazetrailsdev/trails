@@ -6,7 +6,7 @@ type SubscriptionBlock = (on: import("../subscribe.js").Subscription) => unknown
 type PubsubHost = CommandHost & {
   _subscriptionClient: unknown;
   _subscription(
-    method: string,
+    method: Parameters<import("../redis.js").Redis["_subscription"]>[0],
     timeout: number,
     channels: string[],
     block: SubscriptionBlock | null,
@@ -33,7 +33,7 @@ export const Pubsub = {
     ...channels: unknown[]
   ): Promise<unknown> {
     const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
-    return this._subscription("subscribe_with_timeout", timeout, channels as string[], block);
+    return this._subscription("subscribeWithTimeout", timeout, channels as string[], block);
   },
 
   unsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {
@@ -51,7 +51,7 @@ export const Pubsub = {
     ...channels: unknown[]
   ): Promise<unknown> {
     const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
-    return this._subscription("psubscribe_with_timeout", timeout, channels as string[], block);
+    return this._subscription("psubscribeWithTimeout", timeout, channels as string[], block);
   },
 
   punsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {
@@ -77,7 +77,7 @@ export const Pubsub = {
     ...channels: unknown[]
   ): Promise<unknown> {
     const block = rbBlockGivenP(channels.at(-1)) ? (channels.pop() as SubscriptionBlock) : null;
-    return this._subscription("ssubscribe_with_timeout", timeout, channels as string[], block);
+    return this._subscription("ssubscribeWithTimeout", timeout, channels as string[], block);
   },
 
   sunsubscribe(this: PubsubHost, ...channels: string[]): Promise<unknown> {

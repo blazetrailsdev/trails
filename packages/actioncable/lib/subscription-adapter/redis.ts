@@ -266,7 +266,7 @@ export class Listener extends SubscriberMap {
   }
 
   static readonly CONNECTION_ERRORS: readonly (abstract new (...args: never[]) => Error)[] =
-    Object.freeze([RedisGem.BaseConnectionError]);
+    Object.freeze([RedisGem.BaseConnectionError, RedisGem.RedisClientConnectionError]);
 
   /** @internal */
   private extractSubscribedClient(conn: RedisGem.Redis): RedisGem.Redis {

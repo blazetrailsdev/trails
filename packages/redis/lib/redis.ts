@@ -42,6 +42,7 @@ export interface Redis extends AllCommands {}
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Redis {
   static readonly SERVER_URL_OPTIONS = SERVER_URL_OPTIONS;
+  static Commands: typeof Commands;
 
   static silenceDeprecations: boolean | null = null;
   static raiseDeprecations: boolean | null = null;
@@ -75,7 +76,10 @@ export class Redis {
     this._monitor = new Monitor();
     this._options = { ...options };
     if (!Object.hasOwn(this._options, "reconnectAttempts")) this._options.reconnectAttempts = 1;
-    if (process.env.REDIS_URL && !SERVER_URL_OPTIONS.some((o) => Object.hasOwn(this._options, o))) {
+    if (
+      process.env.REDIS_URL != null &&
+      !SERVER_URL_OPTIONS.some((o) => Object.hasOwn(this._options, o))
+    ) {
       this._options.url = process.env.REDIS_URL;
     }
     this._inheritSocket = this._options.inheritSocket;
@@ -299,7 +303,16 @@ export class Redis {
 
   /** @internal */
   async _subscription(
-    method: string,
+    method:
+      | "subscribe"
+      | "subscribeWithTimeout"
+      | "psubscribe"
+      | "psubscribeWithTimeout"
+      | "ssubscribe"
+      | "ssubscribeWithTimeout"
+      | "unsubscribe"
+      | "punsubscribe"
+      | "sunsubscribe",
     timeout: number,
     channels: unknown[],
     block: ((on: Subscription) => unknown) | null,
@@ -314,18 +327,14 @@ export class Redis {
           await this.synchronize((client) => client.pubsub()),
         );
         const subscriptionClient = this._subscriptionClient as unknown as Record<
-          string,
+          typeof method,
           (...args: unknown[]) => Promise<unknown>
         >;
-        const name = method.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
         if (timeout > 0) {
-          return await subscriptionClient[name](timeout, ...channels, block);
+          return await subscriptionClient[method](timeout, ...channels, block);
         } else {
-          return await subscriptionClient[name](...channels, block);
+          return await subscriptionClient[method](...channels, block);
         }
-      } catch (error) {
-        if (error instanceof RedisClientError) Client.translateErrorBang(error);
-        throw error;
       } finally {
         this._subscriptionClient?.close();
         this._subscriptionClient = null;
@@ -342,3 +351,4 @@ export class Redis {
 }
 
 include(Redis, Commands);
+Redis.Commands = Commands;
