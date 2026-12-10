@@ -518,7 +518,9 @@ export class Thread<R = unknown> {
  * sleeps the current thread, forever with no argument, and answers the whole
  * seconds slept. `Thread#raise` interrupts it. A timer that fires before the
  * deadline sleeps again for the rest, as `sleep_hrtime`'s `hrtime_update_expire`
- * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`).
+ * loop does (`vendor/ruby/v3.3.11/thread.c:1278-1311`). A sleep off the main
+ * thread does not keep the process alive, as Ruby's exit does not wait for
+ * other threads (`rb_thread_terminate_all`, `vendor/ruby/v3.3.11/thread.c:445`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -535,6 +537,7 @@ export function rbFSleep(duration: number | null = null): Promise<number> {
         if (now > end) wake(Math.floor(Date.now() / 1000) - beg);
         else nativeSleep(end - now);
       }, rel * 1000);
+      if (Thread.current() !== Thread.main) (timer as { unref?(): unknown }).unref?.();
     };
     nativeSleep(duration);
     return () => clearTimeout(timer);
