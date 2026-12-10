@@ -109,6 +109,10 @@ describe("Thread (trails)", () => {
       ).toBe("joined\n");
     });
 
+    it("a main-thread sleep keeps the process alive until it wakes", async () => {
+      expect(await run(`await rbFSleep(0.2);\nconsole.log("woke");`)).toBe("woke\n");
+    });
+
     it("a thread with holdsProcess false does not keep the process alive", async () => {
       const start = Date.now();
       await run(

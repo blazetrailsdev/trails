@@ -78,6 +78,7 @@ export class Thread<R = unknown> {
     id: 0,
     status: "run",
     name: null,
+    holdsProcess: true,
   });
 
   /**
