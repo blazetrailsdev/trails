@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { Client, RedisClientError, type Pipeline } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
 import { ConnectionError } from "../errors.js";
@@ -27,10 +28,9 @@ export const Transactions = {
   },
 
   async watch(this: TransactionsHost, ...keysAndBlock: unknown[]): Promise<unknown> {
-    const block =
-      typeof keysAndBlock.at(-1) === "function"
-        ? (keysAndBlock.pop() as (redis: TransactionsHost) => unknown)
-        : null;
+    const block = rbBlockGivenP(keysAndBlock.at(-1))
+      ? (keysAndBlock.pop() as (redis: TransactionsHost) => unknown)
+      : null;
     const keys = keysAndBlock as Key[];
     try {
       return await this.synchronize(async (client) => {

@@ -6867,12 +6867,13 @@ function compareUnder(
               credit.compared.tsFile,
               rubyModule,
               credit.arm === "include" &&
-                writerPairedWithReader(
-                  rubyName,
-                  credit.compared.tsName,
-                  siblingRubyNames,
-                  conventions,
-                ),
+                (mixinFile !== undefined ||
+                  writerPairedWithReader(
+                    rubyName,
+                    credit.compared.tsName,
+                    siblingRubyNames,
+                    conventions,
+                  )),
               false,
               level,
             );

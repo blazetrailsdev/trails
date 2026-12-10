@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSend, toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -217,7 +218,9 @@ export class Distributed {
   }
 
   async subscribe(channel: string, ...channelsAndBlock: unknown[]): Promise<unknown> {
-    const block = channelsAndBlock.pop() as (on: Subscription) => unknown;
+    const block = (rbBlockGivenP(channelsAndBlock.at(-1)) ? channelsAndBlock.pop() : undefined) as (
+      on: Subscription,
+    ) => unknown;
     const channels = channelsAndBlock as string[];
     if (channels.length === 0) {
       this._subscribedNode = this.nodeFor(channel);
