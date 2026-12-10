@@ -157,7 +157,7 @@ Reading a constant under a `do_not_eager_load` path raises `NameError` until
 (RFC 0213 § "Reload").
 
 The forced eager load stays, ruled by the operator on 2026-12-09 (RFC 0286
-open question 2, option (a)); its one exception is `config.deferBootEagerLoad`,
+open question 2, option (a)); the main loader's one exception is `config.deferBootEagerLoad`,
 which `zeitwerk:check` sets (`finisher.ts:121`, `tasks/zeitwerk.ts:31`).
 Measured, it is about 50 ms of a twitter-clone test file's boot and about 0.4 s
 of trailmap's (RFC 0286 § "`config.eager_load`"), and loading only at awaited
