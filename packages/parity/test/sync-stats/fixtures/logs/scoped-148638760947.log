@@ -1,0 +1,1284 @@
+﻿2026-12-09T20:27:49.9424722Z Current runner version: '2.338.2'
+2026-12-09T20:27:49.9450335Z ##[group]Runner Image Provisioner
+2026-12-09T20:27:49.9451147Z Hosted Compute Agent
+2026-12-09T20:27:49.9451669Z Version: 20261111.635
+2026-12-09T20:27:49.9452294Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-09T20:27:49.9452958Z Build Date: 2026-11-11T01:49:01Z
+2026-12-09T20:27:49.9453610Z Worker ID: {15210665-cb67-448d-8807-b53485369db0}
+2026-12-09T20:27:49.9454249Z Region: westus3
+2026-12-09T20:27:49.9454735Z Cloud: Azure
+2026-12-09T20:27:49.9455248Z ##[endgroup]
+2026-12-09T20:27:49.9456816Z ##[group]Operating System
+2026-12-09T20:27:49.9457472Z Ubuntu
+2026-12-09T20:27:49.9457950Z 24.04.5
+2026-12-09T20:27:49.9458410Z LTS
+2026-12-09T20:27:49.9458892Z ##[endgroup]
+2026-12-09T20:27:49.9459381Z ##[group]Runner Image
+2026-12-09T20:27:49.9459944Z Image: ubuntu-24.04
+2026-12-09T20:27:49.9460487Z Version: 20261129.29.1
+2026-12-09T20:27:49.9461625Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-09T20:27:49.9463070Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-09T20:27:49.9463955Z ##[endgroup]
+2026-12-09T20:27:49.9465091Z ##[group]GITHUB_TOKEN Permissions
+2026-12-09T20:27:49.9467296Z Actions: read
+2026-12-09T20:27:49.9467916Z Contents: read
+2026-12-09T20:27:49.9468445Z Metadata: read
+2026-12-09T20:27:49.9468983Z ##[endgroup]
+2026-12-09T20:27:49.9471054Z Secret source: Actions
+2026-12-09T20:27:49.9471921Z Cache mode: write
+2026-12-09T20:27:49.9472593Z Prepare workflow directory
+2026-12-09T20:27:50.0024827Z Prepare all required actions
+2026-12-09T20:27:50.0098627Z Getting action download info
+2026-12-09T20:27:50.4585051Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-09T20:27:50.5523420Z Download action repository 'ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973' (SHA:d04e0ade5751d863a3a446549819cebffb0a6973)
+2026-12-09T20:27:51.1421583Z Download action repository 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9' (SHA:55cc8345863c7cc4c66a329aec7e433d2d1c52a9)
+2026-12-09T20:27:51.3673596Z Complete job name: Rails API/Test Comparison (scoped)
+2026-12-09T20:27:51.4779538Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-09T20:27:51.4781423Z with:
+2026-12-09T20:27:51.4782292Z   fetch-depth: 30
+2026-12-09T20:27:51.4783258Z   persist-credentials: false
+2026-12-09T20:27:51.4784362Z   repository: blazetrailsdev/trails
+2026-12-09T20:27:51.4793846Z   token: ***
+2026-12-09T20:27:51.4794739Z   ssh-strict: true
+2026-12-09T20:27:51.4795626Z   ssh-user: git
+2026-12-09T20:27:51.4796742Z   clean: true
+2026-12-09T20:27:51.4797632Z   sparse-checkout-cone-mode: true
+2026-12-09T20:27:51.4798661Z   fetch-tags: false
+2026-12-09T20:27:51.4799544Z   show-progress: true
+2026-12-09T20:27:51.4800412Z   lfs: false
+2026-12-09T20:27:51.4801225Z   submodules: false
+2026-12-09T20:27:51.4802100Z   set-safe-directory: true
+2026-12-09T20:27:51.4803124Z   allow-unsafe-pr-checkout: false
+2026-12-09T20:27:51.4804501Z env:
+2026-12-09T20:27:51.4805300Z   SCOPED_PACKAGES: devise
+2026-12-09T20:27:51.4806467Z ##[endgroup]
+2026-12-09T20:27:51.7655469Z Syncing repository: blazetrailsdev/trails
+2026-12-09T20:27:51.7658873Z ##[group]Getting Git version info
+2026-12-09T20:27:51.7660476Z Working directory is '/home/runner/work/trails/trails'
+2026-12-09T20:27:51.7662910Z [command]/usr/bin/git version
+2026-12-09T20:27:51.7684674Z git version 2.56.1
+2026-12-09T20:27:51.7718236Z ##[endgroup]
+2026-12-09T20:27:51.7727418Z Temporarily overriding HOME='/home/runner/work/_temp/886d1863-ad09-4e3a-95d1-0b020d8e41fd' before making global git config changes
+2026-12-09T20:27:51.7746792Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T20:27:51.7750211Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/trails/trails
+2026-12-09T20:27:51.7792455Z Deleting the contents of '/home/runner/work/trails/trails'
+2026-12-09T20:27:51.7796743Z ##[group]Determining repository object format
+2026-12-09T20:27:51.7798639Z ##[endgroup]
+2026-12-09T20:27:51.7805249Z ##[group]Initializing the repository
+2026-12-09T20:27:51.7807071Z [command]/usr/bin/git init /home/runner/work/trails/trails
+2026-12-09T20:27:51.7927437Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-09T20:27:51.7929818Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-09T20:27:51.7931566Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-09T20:27:51.7933057Z hint: call:
+2026-12-09T20:27:51.7933933Z hint:
+2026-12-09T20:27:51.7935309Z hint: 	git config --global init.defaultBranch <name>
+2026-12-09T20:27:51.7937404Z hint:
+2026-12-09T20:27:51.7939189Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-09T20:27:51.7941936Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-09T20:27:51.7944318Z hint:
+2026-12-09T20:27:51.7946039Z hint: 	git branch -m <name>
+2026-12-09T20:27:51.7947444Z hint:
+2026-12-09T20:27:51.7949262Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-09T20:27:51.7952475Z Initialized empty Git repository in /home/runner/work/trails/trails/.git/
+2026-12-09T20:27:51.7956326Z [command]/usr/bin/git remote add origin https://github.com/blazetrailsdev/trails
+2026-12-09T20:27:51.8012268Z ##[endgroup]
+2026-12-09T20:27:51.8013812Z ##[group]Disabling automatic garbage collection
+2026-12-09T20:27:51.8016273Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-09T20:27:51.8065110Z ##[endgroup]
+2026-12-09T20:27:51.8067192Z ##[group]Setting up auth
+2026-12-09T20:27:51.8068257Z Removing SSH command configuration
+2026-12-09T20:27:51.8071877Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T20:27:51.8121020Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T20:27:51.8557727Z Removing HTTP extra header
+2026-12-09T20:27:51.8563418Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T20:27:51.8605382Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T20:27:51.8833107Z Removing includeIf entries pointing to credentials config files
+2026-12-09T20:27:51.8837774Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T20:27:51.8872603Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T20:27:51.9080750Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-09T20:27:51.9123028Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/trails/trails/.git.path /home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:51.9162256Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/trails/trails/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:51.9202326Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:51.9237106Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:51.9267982Z ##[endgroup]
+2026-12-09T20:27:51.9269403Z ##[group]Fetching the repository
+2026-12-09T20:27:51.9274215Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=30 origin +527e0af4bd15a3d96db181a2d13a69a1859cce99:refs/remotes/pull/11304/merge
+2026-12-09T20:27:55.4008389Z From https://github.com/blazetrailsdev/trails
+2026-12-09T20:27:55.4009545Z  * [new ref]           527e0af4bd15a3d96db181a2d13a69a1859cce99 -> pull/11304/merge
+2026-12-09T20:27:55.4011632Z ##[endgroup]
+2026-12-09T20:27:55.4012218Z ##[group]Determining the checkout info
+2026-12-09T20:27:55.4013105Z ##[endgroup]
+2026-12-09T20:27:55.4018252Z [command]/usr/bin/git sparse-checkout disable
+2026-12-09T20:27:55.4075702Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-09T20:27:55.4108430Z ##[group]Checking out the ref
+2026-12-09T20:27:55.4117548Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/11304/merge
+2026-12-09T20:27:56.1303445Z Note: switching to 'refs/remotes/pull/11304/merge'.
+2026-12-09T20:27:56.1304077Z 
+2026-12-09T20:27:56.1304625Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-09T20:27:56.1305588Z changes and commit them, and you can discard any commits you make in this
+2026-12-09T20:27:56.1306881Z state without impacting any branches by switching back to a branch.
+2026-12-09T20:27:56.1307495Z 
+2026-12-09T20:27:56.1307957Z If you want to create a new branch to retain commits you create, you may
+2026-12-09T20:27:56.1308958Z do so (now or later) by using -c with the switch command. Example:
+2026-12-09T20:27:56.1309515Z 
+2026-12-09T20:27:56.1309757Z   git switch -c <new-branch-name>
+2026-12-09T20:27:56.1310154Z 
+2026-12-09T20:27:56.1310391Z Or undo this operation with:
+2026-12-09T20:27:56.1310760Z 
+2026-12-09T20:27:56.1310989Z   git switch -
+2026-12-09T20:27:56.1311282Z 
+2026-12-09T20:27:56.1312923Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-09T20:27:56.1313994Z 
+2026-12-09T20:27:56.1314976Z HEAD is now at 527e0af4 Merge a21acb89de54af5cb79d7cf07422edd6242fa55f into 95339fb1448acd9bd3e2dd6006e5734f212834aa
+2026-12-09T20:27:56.1324979Z ##[endgroup]
+2026-12-09T20:27:56.1373485Z [command]/usr/bin/git log -1 --format=%H
+2026-12-09T20:27:56.1401378Z 527e0af4bd15a3d96db181a2d13a69a1859cce99
+2026-12-09T20:27:56.1410780Z ##[group]Removing auth
+2026-12-09T20:27:56.1411571Z Removing SSH command configuration
+2026-12-09T20:27:56.1413882Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T20:27:56.1447753Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T20:27:56.1659987Z Removing HTTP extra header
+2026-12-09T20:27:56.1664029Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T20:27:56.1696386Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T20:27:56.1907908Z Removing includeIf entries pointing to credentials config files
+2026-12-09T20:27:56.1912004Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T20:27:56.1942484Z includeif.gitdir:/home/runner/work/trails/trails/.git.path
+2026-12-09T20:27:56.1943347Z includeif.gitdir:/home/runner/work/trails/trails/.git/worktrees/*.path
+2026-12-09T20:27:56.1943998Z includeif.gitdir:/github/workspace/.git.path
+2026-12-09T20:27:56.1944543Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-09T20:27:56.1951931Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/trails/trails/.git.path
+2026-12-09T20:27:56.1976508Z /home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:56.1989469Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/trails/trails/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-a2c7845f\-bd2e\-4747\-b4ee\-cb9a36523663\.config
+2026-12-09T20:27:56.2029443Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/trails/trails/.git/worktrees/*.path
+2026-12-09T20:27:56.2061190Z /home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:56.2070650Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/trails/trails/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-a2c7845f\-bd2e\-4747\-b4ee\-cb9a36523663\.config
+2026-12-09T20:27:56.2108472Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-09T20:27:56.2131949Z /github/runner_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:56.2140987Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-a2c7845f\-bd2e\-4747\-b4ee\-cb9a36523663\.config
+2026-12-09T20:27:56.2177778Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-09T20:27:56.2202483Z /github/runner_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config
+2026-12-09T20:27:56.2211847Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-a2c7845f\-bd2e\-4747\-b4ee\-cb9a36523663\.config
+2026-12-09T20:27:56.2245998Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T20:27:56.2463515Z Removing credentials config '/home/runner/work/_temp/git-credentials-a2c7845f-bd2e-4747-b4ee-cb9a36523663.config'
+2026-12-09T20:27:56.2475606Z ##[endgroup]
+2026-12-09T20:27:56.2784390Z Prepare all required actions
+2026-12-09T20:27:56.2785076Z Getting action download info
+2026-12-09T20:27:56.5285542Z Download action repository 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115' (SHA:73e46992e05b19abd31f2f3c20e0e7370d762115)
+2026-12-09T20:27:57.0639271Z Download action repository 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-09T20:27:57.7771305Z ##[group]Run ./.github/actions/setup-pnpm
+2026-12-09T20:27:57.7771585Z with:
+2026-12-09T20:27:57.7771781Z   pnpm-version: 12.3.4
+2026-12-09T20:27:57.7771993Z   node-version: 26.13.0
+2026-12-09T20:27:57.7772198Z env:
+2026-12-09T20:27:57.7772383Z   SCOPED_PACKAGES: devise
+2026-12-09T20:27:57.7772596Z ##[endgroup]
+2026-12-09T20:27:57.7835346Z ##[start-action display=Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115;id=__self.__pnpm_action-setup]
+2026-12-09T20:27:57.7893619Z ##[group]Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+2026-12-09T20:27:57.7893978Z with:
+2026-12-09T20:27:57.7894170Z   version: 12.3.4
+2026-12-09T20:27:57.7894383Z   dest: ~/setup-pnpm
+2026-12-09T20:27:57.7894590Z   run_install: null
+2026-12-09T20:27:57.7894795Z   cache: false
+2026-12-09T20:27:57.7895001Z   cache_dependency_path: pnpm-lock.yaml
+2026-12-09T20:27:57.7895272Z   package_json_file: package.json
+2026-12-09T20:27:57.7895508Z   standalone: false
+2026-12-09T20:27:57.7895706Z env:
+2026-12-09T20:27:57.7896040Z   SCOPED_PACKAGES: devise
+2026-12-09T20:27:57.7896259Z ##[endgroup]
+2026-12-09T20:27:57.9490732Z ##[group]Running self-installer...
+2026-12-09T20:28:00.6139274Z 
+2026-12-09T20:28:00.6139926Z added 2 packages, and audited 3 packages in 2s
+2026-12-09T20:28:00.6147258Z 
+2026-12-09T20:28:00.6147846Z found 0 vulnerabilities
+2026-12-09T20:28:00.6546355Z Checking for updates...
+2026-12-09T20:28:00.9709586Z Switching pnpm from v12.17.0 to v12.3.4...
+2026-12-09T20:28:03.4172738Z .../global/v11/9ad-18efafcfc8084088-0    | Progress: resolved 1, reused 0, downloaded 0, added 0
+2026-12-09T20:28:03.4230710Z Downloading @pnpm/exe.linux-x64@12.3.4: 0.00 B/19.42 MB
+2026-12-09T20:28:03.4607404Z Packages are copied from the content-addressable store to the virtual store.
+2026-12-09T20:28:03.4610116Z   Content-addressable store is at: /home/runner/setup-pnpm/node_modules/.bin/store/v11
+2026-12-09T20:28:03.4611144Z   Virtual store is at:             node_modules/.bin/global/v11/9ad-18efafcfc8084088-0/node_modules/.pnpm
+2026-12-09T20:28:03.8288439Z .../global/v11/9ad-18efafcfc8084088-0    | Progress: resolved 2, reused 0, downloaded 2, added 2, done
+2026-12-09T20:28:03.8445756Z Successfully updated pnpm to v12.3.4
+2026-12-09T20:28:03.8499988Z ##[endgroup]
+2026-12-09T20:28:03.8500261Z Installation Completed!
+2026-12-09T20:28:03.8579991Z ##[end-action id=__self.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=6074]
+2026-12-09T20:28:03.8582837Z ##[start-action display=Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce;id=__self.__actions_setup-node]
+2026-12-09T20:28:03.8752514Z ##[group]Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+2026-12-09T20:28:03.8752891Z with:
+2026-12-09T20:28:03.8753093Z   node-version: 26.13.0
+2026-12-09T20:28:03.8753330Z   cache: pnpm
+2026-12-09T20:28:03.8753533Z   check-latest: false
+2026-12-09T20:28:03.8753743Z   allow-alpha: false
+2026-12-09T20:28:03.8756796Z   token: ***
+2026-12-09T20:28:03.8757014Z   package-manager-cache: true
+2026-12-09T20:28:03.8757269Z env:
+2026-12-09T20:28:03.8757466Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:03.8757764Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:03.8758064Z ##[endgroup]
+2026-12-09T20:28:04.0023435Z Attempting to download 26.13.0...
+2026-12-09T20:28:05.1757584Z Acquiring 26.13.0 - x64 from https://github.com/actions/node-versions/releases/download/26.13.0-41378513395/node-26.13.0-linux-x64.tar.gz
+2026-12-09T20:28:05.7979246Z Extracting ...
+2026-12-09T20:28:05.8109763Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/30c92271-1503-4188-983c-1a176401d67b -f /home/runner/work/_temp/0150d63e-f12c-45fd-8994-798e0c9350a9
+2026-12-09T20:28:07.1279144Z Adding to the cache ...
+2026-12-09T20:28:08.5337082Z ##[group]Environment details
+2026-12-09T20:28:08.7537284Z node: v26.13.0
+2026-12-09T20:28:08.7537671Z npm: 11.20.0
+2026-12-09T20:28:08.7537973Z yarn: 1.22.22
+2026-12-09T20:28:08.7539749Z ##[endgroup]
+2026-12-09T20:28:08.7558800Z [command]/home/runner/setup-pnpm/node_modules/.bin/bin/pnpm store path --silent
+2026-12-09T20:28:08.7711327Z /home/runner/setup-pnpm/node_modules/.bin/store/v11
+2026-12-09T20:28:08.9929549Z Cache hit for: node-cache-Linux-x64-pnpm-c246305d2c983a94a6b23301d688048e9ce51db7f2fc196228e6ab6faeb9221e
+2026-12-09T20:28:10.2487460Z Received 33554432 of 404097767 (8.3%), 32.0 MBs/sec
+2026-12-09T20:28:11.2488516Z Received 134217728 of 404097767 (33.2%), 64.0 MBs/sec
+2026-12-09T20:28:12.2947115Z Received 268435456 of 404097767 (66.4%), 84.1 MBs/sec
+2026-12-09T20:28:13.2938224Z Received 398458880 of 404097767 (98.6%), 93.9 MBs/sec
+2026-12-09T20:28:13.6953334Z Received 404097767 of 404097767 (100.0%), 86.7 MBs/sec
+2026-12-09T20:28:13.6954547Z Cache Size: ~385 MB (404097767 B)
+2026-12-09T20:28:13.6992015Z [command]/usr/bin/tar -xf /home/runner/work/_temp/47487928-8612-4a99-9229-4ec35d308c61/cache.tzst -P -C /home/runner/work/trails/trails --use-compress-program unzstd
+2026-12-09T20:28:16.5665717Z Cache restored successfully
+2026-12-09T20:28:16.5808742Z Cache restored from key: node-cache-Linux-x64-pnpm-c246305d2c983a94a6b23301d688048e9ce51db7f2fc196228e6ab6faeb9221e
+2026-12-09T20:28:16.6066068Z ##[end-action id=__self.__actions_setup-node;outcome=success;conclusion=success;duration_ms=12748]
+2026-12-09T20:28:16.6071137Z ##[start-action display=Run ACTUAL=$(node --version 2>/dev/null || true);id=__self.node-check]
+2026-12-09T20:28:16.6116929Z ##[group]Run ACTUAL=$(node --version 2>/dev/null || true)
+2026-12-09T20:28:16.6118148Z ACTUAL=$(node --version 2>/dev/null || true)
+2026-12-09T20:28:16.6118614Z echo "node on PATH: ${ACTUAL:-none}"
+2026-12-09T20:28:16.6119124Z if [ "$ACTUAL" = "v$EXPECTED" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+2026-12-09T20:28:16.6150809Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-09T20:28:16.6151149Z env:
+2026-12-09T20:28:16.6151368Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:16.6151663Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:16.6151972Z   EXPECTED: 26.13.0
+2026-12-09T20:28:16.6152180Z ##[endgroup]
+2026-12-09T20:28:16.6537879Z node on PATH: v26.13.0
+2026-12-09T20:28:16.6562326Z ##[end-action id=__self.node-check;outcome=success;conclusion=success;duration_ms=49]
+2026-12-09T20:28:16.6568886Z ##[start-action display=Run rm -rf "$RUNNER_TOOL_CACHE/node/$EXPECTED";id=__self.__run]
+2026-12-09T20:28:16.6578701Z ##[end-action id=__self.__run;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-09T20:28:16.6580949Z ##[start-action display=Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce;id=__self.__actions_setup-node_2]
+2026-12-09T20:28:16.6586440Z ##[end-action id=__self.__actions_setup-node_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-09T20:28:16.6589081Z ##[start-action display=Run ACTUAL=$(node --version 2>/dev/null || true);id=__self.__run_2]
+2026-12-09T20:28:16.6593055Z ##[end-action id=__self.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-09T20:28:16.6650332Z ##[group]Run ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+2026-12-09T20:28:16.6650705Z with:
+2026-12-09T20:28:16.6650904Z   ruby-version: 3.3
+2026-12-09T20:28:16.6651135Z   bundler-cache: false
+2026-12-09T20:28:16.6653646Z   token: ***
+2026-12-09T20:28:16.6653844Z env:
+2026-12-09T20:28:16.6654039Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:16.6654316Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:16.6654613Z ##[endgroup]
+2026-12-09T20:28:17.0419580Z ##[group]Modifying PATH
+2026-12-09T20:28:17.0420724Z Entries added to PATH to use selected Ruby:
+2026-12-09T20:28:17.0422280Z   /opt/hostedtoolcache/Ruby/3.3.14/x64/bin
+2026-12-09T20:28:17.0428716Z ##[endgroup]
+2026-12-09T20:28:17.0429640Z ##[group]Print Ruby version
+2026-12-09T20:28:17.1447761Z [command]/opt/hostedtoolcache/Ruby/3.3.14/x64/bin/ruby --version
+2026-12-09T20:28:17.6104903Z ruby 3.3.14 (2026-11-19 revision f4c37f481b) [x86_64-linux]
+2026-12-09T20:28:17.6164304Z Took   0.57 seconds
+2026-12-09T20:28:17.6165368Z ##[endgroup]
+2026-12-09T20:28:17.6166403Z ##[group]Installing Bundler
+2026-12-09T20:28:17.6171125Z Using Bundler shipped with ruby-3.3.14
+2026-12-09T20:28:17.6177157Z Took   0.00 seconds
+2026-12-09T20:28:17.6177816Z ##[endgroup]
+2026-12-09T20:28:17.6256480Z ##[group]Run pnpm install --frozen-lockfile --prefer-offline
+2026-12-09T20:28:17.6257161Z pnpm install --frozen-lockfile --prefer-offline
+2026-12-09T20:28:17.6287558Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:28:17.6287840Z env:
+2026-12-09T20:28:17.6288054Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:17.6288353Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:17.6288660Z ##[endgroup]
+2026-12-09T20:28:17.6844938Z Scope: all 96 workspace projects
+2026-12-09T20:28:17.6922049Z [WARN] There are cyclic workspace dependencies: /home/runner/work/trails/trails/packages/actioncable, /home/runner/work/trails/trails/packages/trailties; /home/runner/work/trails/trails/packages/actionpack, /home/runner/work/trails/trails/packages/trails-tsc, /home/runner/work/trails/trails/packages/activerecord-cli, /home/runner/work/trails/trails/packages/activerecord; /home/runner/work/trails/trails/packages/vite-assets, /home/runner/work/trails/trails/packages/vite-trails
+2026-12-09T20:28:17.8089218Z ? Verifying lockfile against supply-chain policies (1397 entries)...
+2026-12-09T20:28:18.0398179Z Packages are hard linked from the content-addressable store to the virtual store.
+2026-12-09T20:28:18.0427800Z   Content-addressable store is at: /home/runner/setup-pnpm/node_modules/.bin/store/v11
+2026-12-09T20:28:18.0481402Z   Virtual store is at:             node_modules/.pnpm
+2026-12-09T20:28:19.1017595Z Progress: resolved 1173, reused 1173, downloaded 0, added 1167
+2026-12-09T20:28:24.2092343Z ✓ Lockfile passes supply-chain policies (1397 entries in 6.4s)
+2026-12-09T20:28:24.2093327Z Lockfile is up to date, resolution step is skipped
+2026-12-09T20:28:24.2356681Z Packages: +1187
+2026-12-09T20:28:24.2357426Z ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-09T20:28:24.5330848Z Progress: resolved 1187, reused 1187, downloaded 0, added 1187, done
+2026-12-09T20:28:24.7992014Z packages/website prepare$ svelte-kit sync
+2026-12-09T20:28:24.8083818Z . prepare$ husky
+2026-12-09T20:28:24.8624930Z . prepare: Done
+2026-12-09T20:28:25.4378140Z packages/website prepare: Done
+2026-12-09T20:28:25.4429173Z 
+2026-12-09T20:28:25.4430128Z dependencies:
+2026-12-09T20:28:25.4430679Z + better-sqlite3 13.2.0
+2026-12-09T20:28:25.4431877Z + mysql2 3.19.1
+2026-12-09T20:28:25.4432254Z + pg 8.23.1
+2026-12-09T20:28:25.4432629Z + yaml 2.9.1
+2026-12-09T20:28:25.4433432Z 
+2026-12-09T20:28:25.4433599Z devDependencies:
+2026-12-09T20:28:25.4434305Z + @blazetrails/activerecord link:packages/activerecord
+2026-12-09T20:28:25.4435126Z + @blazetrails/activesupport link:packages/activesupport
+2026-12-09T20:28:25.4435974Z + @blazetrails/parity link:packages/parity
+2026-12-09T20:28:25.4436699Z + @blazetrails/ruby-compat link:packages/ruby-compat
+2026-12-09T20:28:25.4444738Z + @blazetrails/trailties link:packages/trailties
+2026-12-09T20:28:25.4446777Z + @blazetrails/zeitwerk link:packages/zeitwerk
+2026-12-09T20:28:25.4447288Z + @eslint/js 10.0.1
+2026-12-09T20:28:25.4447715Z + @sinonjs/fake-timers 15.5.0
+2026-12-09T20:28:25.4448144Z + @types/better-sqlite3 9.6.0
+2026-12-09T20:28:25.4448556Z + @types/pg 8.23.1
+2026-12-09T20:28:25.4448985Z + @types/sinonjs__fake-timers 15.0.1
+2026-12-09T20:28:25.4449512Z + @typescript-eslint/eslint-plugin 8.75.0
+2026-12-09T20:28:25.4450035Z + @typescript-eslint/parser 8.75.0
+2026-12-09T20:28:25.4450504Z + @vitest/coverage-v8 3.2.4
+2026-12-09T20:28:25.4450937Z + @vitest/eslint-plugin 1.6.28
+2026-12-09T20:28:25.4451328Z + ajv 8.20.0
+2026-12-09T20:28:25.4451705Z + ajv-cli 5.0.0
+2026-12-09T20:28:25.4452029Z + diff 9.0.0
+2026-12-09T20:28:25.4452337Z + esbuild 0.28.2
+2026-12-09T20:28:25.4452667Z + eslint 10.16.0
+2026-12-09T20:28:25.4453356Z + eslint-config-prettier 10.1.9
+2026-12-09T20:28:25.4455317Z + eslint-plugin-unused-imports 4.4.1
+2026-12-09T20:28:25.4461404Z + husky 9.1.7
+2026-12-09T20:28:25.4461790Z + libsql 0.5.29
+2026-12-09T20:28:25.4462191Z + lint-staged 17.7.0
+2026-12-09T20:28:25.4462648Z + playwright-core 1.60.0
+2026-12-09T20:28:25.4463074Z + prettier 3.8.1
+2026-12-09T20:28:25.4463982Z + tinyglobby 0.2.17
+2026-12-09T20:28:25.4464219Z + ts-morph 28.0.0
+2026-12-09T20:28:25.4464435Z + tsx 4.23.15
+2026-12-09T20:28:25.4464653Z + typescript 7.1.1-rc
+2026-12-09T20:28:25.4464947Z + typescript-5 <- typescript 5.9.3
+2026-12-09T20:28:25.4465266Z + typescript-6 <- typescript 6.0.3
+2026-12-09T20:28:25.4465745Z + typescript-eslint 8.75.0
+2026-12-09T20:28:25.4466269Z + vite 7.3.1
+2026-12-09T20:28:25.4466600Z + vitest 3.2.4
+2026-12-09T20:28:25.4466829Z 
+2026-12-09T20:28:25.4486695Z Done in 7.8s using pnpm v12.3.4
+2026-12-09T20:28:25.5049447Z Prepare all required actions
+2026-12-09T20:28:25.5050047Z Getting action download info
+2026-12-09T20:28:25.7523968Z ##[group]Run ./.github/actions/cache-build
+2026-12-09T20:28:25.7524257Z env:
+2026-12-09T20:28:25.7524457Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:25.7524732Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:25.7525041Z ##[endgroup]
+2026-12-09T20:28:25.7528777Z ##[start-action display=Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9;id=__self_2.__actions_cache]
+2026-12-09T20:28:26.8468857Z ##[group]Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-09T20:28:26.8469210Z with:
+2026-12-09T20:28:26.8469668Z   path: packages/*/dist
+packages/*/tsconfig.tsbuildinfo
+packages/*/dist-test
+packages/*/tsconfig.test.tsbuildinfo
+
+2026-12-09T20:28:26.8470348Z   key: build-v2-Linux-ad233e0a0de05458b8e51a6bc9a78b6d956b46d39aa66e164d01e3597f5e926e
+2026-12-09T20:28:26.8470797Z   enableCrossOsArchive: false
+2026-12-09T20:28:26.8471271Z   fail-on-cache-miss: false
+2026-12-09T20:28:26.8471515Z   lookup-only: false
+2026-12-09T20:28:26.8471738Z   save-always: false
+2026-12-09T20:28:26.8471953Z env:
+2026-12-09T20:28:26.8472153Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:26.8472432Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:26.8472736Z ##[endgroup]
+2026-12-09T20:28:27.1777517Z Cache hit for: build-v2-Linux-ad233e0a0de05458b8e51a6bc9a78b6d956b46d39aa66e164d01e3597f5e926e
+2026-12-09T20:28:28.4348431Z Received 24972825 of 24972825 (100.0%), 23.6 MBs/sec
+2026-12-09T20:28:28.4349208Z Cache Size: ~24 MB (24972825 B)
+2026-12-09T20:28:28.4469448Z [command]/usr/bin/tar -xf /home/runner/work/_temp/0be04cfa-4cbe-43c3-b44d-0177600b8e7c/cache.tzst -P -C /home/runner/work/trails/trails --use-compress-program unzstd
+2026-12-09T20:28:29.2756475Z Cache restored successfully
+2026-12-09T20:28:29.2938930Z Cache restored from key: build-v2-Linux-ad233e0a0de05458b8e51a6bc9a78b6d956b46d39aa66e164d01e3597f5e926e
+2026-12-09T20:28:29.2995075Z ##[end-action id=__self_2.__actions_cache;outcome=success;conclusion=success;duration_ms=3546]
+2026-12-09T20:28:29.3025536Z ##[start-action display=Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9;id=__self_2.__actions_cache_2]
+2026-12-09T20:28:29.3612162Z ##[group]Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-09T20:28:29.3612524Z with:
+2026-12-09T20:28:29.3612738Z   path: vendor/tzinfo-data
+2026-12-09T20:28:29.3613162Z   key: tzinfo-data-v1-f960b0c8c06c4328cf8e5c7bad8ec9f71c0739848bb83b3d465e074b8e1e8132
+2026-12-09T20:28:29.3613616Z   enableCrossOsArchive: false
+2026-12-09T20:28:29.3613877Z   fail-on-cache-miss: false
+2026-12-09T20:28:29.3614127Z   lookup-only: false
+2026-12-09T20:28:29.3614340Z   save-always: false
+2026-12-09T20:28:29.3614542Z env:
+2026-12-09T20:28:29.3614741Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:29.3615022Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:29.3615329Z ##[endgroup]
+2026-12-09T20:28:29.7024388Z Cache hit for: tzinfo-data-v1-f960b0c8c06c4328cf8e5c7bad8ec9f71c0739848bb83b3d465e074b8e1e8132
+2026-12-09T20:28:30.5151731Z Received 671096 of 671096 (100.0%), 1.1 MBs/sec
+2026-12-09T20:28:30.5152224Z Cache Size: ~1 MB (671096 B)
+2026-12-09T20:28:30.5185088Z [command]/usr/bin/tar -xf /home/runner/work/_temp/c6a5c192-2bd2-4d2d-86c7-3fef603432b2/cache.tzst -P -C /home/runner/work/trails/trails --use-compress-program unzstd
+2026-12-09T20:28:30.5407547Z Cache restored successfully
+2026-12-09T20:28:30.5482130Z Cache restored from key: tzinfo-data-v1-f960b0c8c06c4328cf8e5c7bad8ec9f71c0739848bb83b3d465e074b8e1e8132
+2026-12-09T20:28:30.5537275Z ##[end-action id=__self_2.__actions_cache_2;outcome=success;conclusion=success;duration_ms=1251]
+2026-12-09T20:28:30.5583296Z ##[group]Run pnpm build
+2026-12-09T20:28:30.5583764Z pnpm build
+2026-12-09T20:28:30.5615166Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:28:30.5615456Z env:
+2026-12-09T20:28:30.5615673Z   SCOPED_PACKAGES: devise
+2026-12-09T20:28:30.5616242Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:28:30.5616567Z ##[endgroup]
+2026-12-09T20:28:30.6169793Z $ pnpm -C packages/tzinfo build:data && tsc --build && pnpm -C packages/actionpack build:templates && pnpm -C packages/trailties build:templates && pnpm -C packages/solid-cable build:templates && pnpm -C packages/solid-cache build:templates && pnpm -C packages/solid-queue build:templates && pnpm -C packages/actionmailbox build:templates && pnpm -C packages/actiontext build:templates && pnpm -C packages/lexxy build:templates && pnpm -C packages/activestorage build:templates && pnpm -C packages/turbo build:templates && pnpm -C packages/stimulus build:templates && pnpm -C packages/jbuilder build:templates && pnpm -C packages/mail build:values && pnpm -C packages/mini-mime build:db
+2026-12-09T20:28:30.6573438Z $ (test -d ../../vendor/tzinfo-data/v1.2026.5/.git || pnpm -w vendor:fetch --source tzinfo-data) && pnpm -w tsx scripts/generate-tzinfo-data.ts vendor/tzinfo-data/v1.2026.5/lib packages/tzinfo/dist/tzinfo-data - js
+2026-12-09T20:28:30.9591118Z (node:2900) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+2026-12-09T20:28:30.9592889Z (Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-09T20:28:41.8314564Z $ cp -R lib/action-dispatch/journey/visualizer dist/action-dispatch/journey/ && cp -R lib/action-dispatch/middleware/templates dist/action-dispatch/middleware/ && trails-tsc-views build --views dist/action-dispatch/middleware/templates --in-place && trails-tsc-views build --views dist/action-dispatch/journey/visualizer --in-place
+2026-12-09T20:28:48.0180309Z trails-tsc-views: built 28 views
+2026-12-09T20:28:51.6051550Z trails-tsc-views: built 1 view
+2026-12-09T20:28:51.6053123Z trails-tsc-views: skipped fsm.css — no registered template handler for its extension
+2026-12-09T20:28:51.6764871Z $ node -e "require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\.(ts|snap)$/.test(source) }); for (const name of ['credentials', 'encrypted', 'gem-help', 'help', 'runner', 'test']) require('fs').cpSync('lib/commands/' + name + '/USAGE', 'dist/commands/' + name + '/USAGE'); require('fs').cpSync('lib/templates', 'dist/templates', { recursive: true })" && trails-tsc-views build --views dist/templates --in-place && trails-tsc-views build-templates dist/generators dist/commands/credentials/USAGE dist/commands/encrypted/USAGE dist/commands/gem-help/USAGE dist/commands/help/USAGE dist/commands/runner/USAGE dist/commands/test/USAGE
+2026-12-09T20:28:55.8040426Z trails-tsc-views: built 9 views
+2026-12-09T20:28:57.3954911Z trails-tsc-views: built 186 templates
+2026-12-09T20:28:57.4544903Z $ node -e "for (const g of ['install', 'update']) require('fs').cpSync('lib/generators/solid-cable/' + g + '/templates', 'dist/generators/solid-cable/' + g + '/templates', { recursive: true })" && trails-tsc-views build-templates dist/generators dist/generators/solid-cable/update/templates/db/migrate/create-compact-channel.ts
+2026-12-09T20:28:58.2712974Z trails-tsc-views: built 3 templates
+2026-12-09T20:28:58.3238717Z $ node -e "require('fs').cpSync('lib/generators/solid-cache/install/templates', 'dist/generators/solid-cache/install/templates', { recursive: true })" && trails-tsc-views build-templates dist/generators
+2026-12-09T20:28:59.1154150Z trails-tsc-views: built 2 templates
+2026-12-09T20:28:59.1736769Z $ node -e "for (const g of ['install', 'update']) require('fs').cpSync('lib/generators/solid-queue/' + g + '/templates', 'dist/generators/solid-queue/' + g + '/templates', { recursive: true })" && trails-tsc-views build-templates dist/generators dist/generators/solid-queue/update/templates/db/add-batches-to-solid-queue.ts
+2026-12-09T20:28:59.9860550Z trails-tsc-views: built 5 templates
+2026-12-09T20:29:00.0418361Z $ rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && node -e "require('fs').cpSync('lib/trails/generators', 'dist/trails/generators', { recursive: true, filter: (source) => !/\\.ts$/.test(source) })" && trails-tsc-views build-templates dist/trails/generators
+2026-12-09T20:29:02.9393570Z trails-tsc-views: built 5 views
+2026-12-09T20:29:03.7953668Z trails-tsc-views: built 4 templates
+2026-12-09T20:29:03.8484884Z $ rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && cp -R lib/generators/action-text/install/templates dist/generators/action-text/install/ && cp -R lib/trails/generators/test-unit/install/templates dist/trails/generators/test-unit/install/ && trails-tsc-views build-templates dist/generators dist/trails/generators
+2026-12-09T20:29:07.4085400Z trails-tsc-views: built 7 views
+2026-12-09T20:29:08.2134065Z trails-tsc-views: built 2 templates
+2026-12-09T20:29:08.2651320Z $ rm -rf dist/app/views && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && trails-tsc-views build --views app/views --in-place
+2026-12-09T20:29:11.2583314Z trails-tsc-views: built 1 view
+2026-12-09T20:29:14.2822954Z trails-tsc-views: built 1 view
+2026-12-09T20:29:14.3484362Z $ cp -R lib/image-magick dist/
+2026-12-09T20:29:14.3904065Z $ rm -rf dist/app/views && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && trails-tsc-views build --views app/views --in-place
+2026-12-09T20:29:17.3412293Z trails-tsc-views: built 1 view
+2026-12-09T20:29:20.3301421Z trails-tsc-views: built 1 view
+2026-12-09T20:29:20.3959679Z $ rm -rf dist/install/app && mkdir -p dist/install && cp -R lib/install/app dist/install/ && node -e "require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\.ts$/.test(source) })" && trails-tsc-views build-templates dist/generators
+2026-12-09T20:29:21.1832530Z trails-tsc-views: built 2 templates
+2026-12-09T20:29:21.2367960Z $ node -e "require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\.(ts|tt\\.js)$/.test(source) })" && trails-tsc-views build-templates dist/generators
+2026-12-09T20:29:22.1499497Z trails-tsc-views: built 5 templates
+2026-12-09T20:29:22.2029120Z $ mkdir -p dist/values && cp lib/values/unicode_tables.dat dist/values/
+2026-12-09T20:29:22.2480822Z $ cp -R lib/db dist/
+2026-12-09T20:29:22.3168140Z ##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-09T20:29:22.3168789Z with:
+2026-12-09T20:29:22.3169168Z   path: vendor/*/*/
+!vendor/*/bump-ledger/
+
+2026-12-09T20:29:22.3169889Z   key: vendor-sources-7b000b40eeb1432d229c4f8d547fa31a760e2a5160c2feb140f02a184e5b12a1
+2026-12-09T20:29:22.3170660Z   enableCrossOsArchive: false
+2026-12-09T20:29:22.3171109Z   fail-on-cache-miss: false
+2026-12-09T20:29:22.3171484Z   lookup-only: false
+2026-12-09T20:29:22.3171721Z env:
+2026-12-09T20:29:22.3171929Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:22.3172227Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:22.3172563Z ##[endgroup]
+2026-12-09T20:29:22.6582144Z Cache hit for: vendor-sources-7b000b40eeb1432d229c4f8d547fa31a760e2a5160c2feb140f02a184e5b12a1
+2026-12-09T20:29:23.9037428Z Received 16777216 of 292523951 (5.7%), 16.0 MBs/sec
+2026-12-09T20:29:24.9064063Z Received 134217728 of 292523951 (45.9%), 63.9 MBs/sec
+2026-12-09T20:29:25.8161902Z Received 292523951 of 292523951 (100.0%), 95.8 MBs/sec
+2026-12-09T20:29:25.8164270Z Cache Size: ~279 MB (292523951 B)
+2026-12-09T20:29:25.8286305Z [command]/usr/bin/tar -xf /home/runner/work/_temp/660dfed6-a131-4c4d-b998-25d3a12d5e00/cache.tzst -P -C /home/runner/work/trails/trails --use-compress-program unzstd
+2026-12-09T20:29:26.8436365Z Cache restored successfully
+2026-12-09T20:29:26.8611228Z Cache restored from key: vendor-sources-7b000b40eeb1432d229c4f8d547fa31a760e2a5160c2feb140f02a184e5b12a1
+2026-12-09T20:29:26.8716460Z ##[group]Run pnpm vendor:fetch
+2026-12-09T20:29:26.8716797Z pnpm vendor:fetch
+2026-12-09T20:29:26.8744388Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:29:26.8744690Z env:
+2026-12-09T20:29:26.8744923Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:26.8745248Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:26.8745592Z ##[endgroup]
+2026-12-09T20:29:26.9320545Z $ parity vendor:fetch
+2026-12-09T20:29:27.2406224Z [devise] up to date at 9ea459de9aec
+2026-12-09T20:29:27.2409887Z [orm_adapter] up to date at 93a6383012c8
+2026-12-09T20:29:27.2410966Z [geared_pagination] up to date at f3f248a7e30d
+2026-12-09T20:29:27.2411801Z [responders] up to date at 615011b9354f
+2026-12-09T20:29:27.2412446Z [addressable] up to date at a12466a0e52f
+2026-12-09T20:29:27.2413061Z [jbuilder] up to date at 38339adaa9d4
+2026-12-09T20:29:27.2413680Z [web-push] up to date at 36cac0ebda04
+2026-12-09T20:29:27.2414283Z [ruby-jwt] up to date at e8622566efec
+2026-12-09T20:29:27.2415759Z [rqrcode] up to date at f0d65004f2b5
+2026-12-09T20:29:27.2420128Z [chunky_png] up to date at d4e26463290a
+2026-12-09T20:29:27.2421136Z [rqrcode_core] up to date at c13e78d43459
+2026-12-09T20:29:27.2422499Z [vite_ruby] up to date at 77de9ea2b940
+2026-12-09T20:29:27.2423345Z [useragent] up to date at 680915aa9e27
+2026-12-09T20:29:27.2424146Z [stimulus-rails] up to date at 8e34f2e4dd77
+2026-12-09T20:29:27.2424961Z [turbo-rails] up to date at 435135b26a4b
+2026-12-09T20:29:27.2425783Z [listen] up to date at 7b7a2f586d43
+2026-12-09T20:29:27.2426662Z [net-protocol] up to date at 2d3c4b43a837
+2026-12-09T20:29:27.2427423Z [net-smtp] up to date at a0075eb8a749
+2026-12-09T20:29:27.2428232Z [mime-types-data] up to date at 76e2377d981e
+2026-12-09T20:29:27.2429030Z [mime-types] up to date at a545cd245b7d
+2026-12-09T20:29:27.2429810Z [mini_mime] up to date at ad29352bf7b8
+2026-12-09T20:29:27.2430558Z [mail] up to date at b6b6cb737d47
+2026-12-09T20:29:27.2431241Z [chronic] up to date at 7d3d82d38c99
+2026-12-09T20:29:27.2431997Z [fugit] up to date at 228b53ded4be
+2026-12-09T20:29:27.2432704Z [et-orbi] up to date at 037e2074b009
+2026-12-09T20:29:27.2433424Z [raabro] up to date at aaf1aa27e7bf
+2026-12-09T20:29:27.2434201Z [solid_cable] up to date at c6c10aa8aea1
+2026-12-09T20:29:27.2434933Z [solid_queue] up to date at b9c646a8486e
+2026-12-09T20:29:27.2435714Z [tzinfo-data] up to date at 8df8badc7bed
+2026-12-09T20:29:27.2436638Z [tzinfo] up to date at d5893c99bbcd
+2026-12-09T20:29:27.2437268Z [solid_cache] up to date at 7e4bc0cbe2a5
+2026-12-09T20:29:27.2437961Z [erubi] up to date at f1a0fb5bfb2a
+2026-12-09T20:29:27.2438610Z [i18n] up to date at f2fb6a5766de
+2026-12-09T20:29:27.2439317Z [libyaml] up to date at 2c891fc7a770
+2026-12-09T20:29:27.2440061Z [campfire] up to date at 32d5256ffd55
+2026-12-09T20:29:27.2441274Z [surfguard] up to date at 59e278c01a53
+2026-12-09T20:29:27.2441735Z [platform_agent] up to date at fc4b05267986
+2026-12-09T20:29:27.2442117Z [rails_autolink] up to date at 3d910f1e621e
+2026-12-09T20:29:27.2442498Z [writebook] up to date at 194d9cd5dd76
+2026-12-09T20:29:27.2442871Z [ruby] up to date at 1f2d15125a2d
+2026-12-09T20:29:27.2443208Z [crass] up to date at 87f642e80670
+2026-12-09T20:29:27.2443561Z [loofah] up to date at bbe007e52e8a
+2026-12-09T20:29:27.2443942Z [rails-html-sanitizer] up to date at bac36ce7efc1
+2026-12-09T20:29:27.2444337Z [racc] up to date at 5229883dca5b
+2026-12-09T20:29:27.2444671Z [libxml-ruby] up to date at daa51c517419
+2026-12-09T20:29:27.2445038Z [nokogiri] up to date at cb8cd033a3c6
+2026-12-09T20:29:27.2445405Z [rails-dom-testing] up to date at f8cb4b3964a4
+2026-12-09T20:29:27.2445775Z [minitest] up to date at 2f3d88eeed8a
+2026-12-09T20:29:27.2446538Z [date] up to date at a3295ad26277
+2026-12-09T20:29:27.2447056Z [zeitwerk] up to date at 77c971c0f602
+2026-12-09T20:29:27.2447585Z [thor] up to date at 518ae0f49bb1
+2026-12-09T20:29:27.2448115Z [rake] up to date at 0fdacef47aa9
+2026-12-09T20:29:27.2448626Z [image_processing] up to date at 8185ea61518d
+2026-12-09T20:29:27.2449376Z [mini_magick] up to date at ddcbfe963266
+2026-12-09T20:29:27.2449768Z [builder] up to date at 789896b306e3
+2026-12-09T20:29:27.2450113Z [marcel] up to date at cdf0e659c87f
+2026-12-09T20:29:27.2450464Z [sqlite3] up to date at 0cfccfc91c93
+2026-12-09T20:29:27.2450789Z [pg] up to date at c75ed8da19c3
+2026-12-09T20:29:27.2451116Z [mysql2] up to date at 43ea8af635f5
+2026-12-09T20:29:27.2451459Z [msgpack] up to date at e4305b4b8a25
+2026-12-09T20:29:27.2451802Z [bcrypt-ruby] up to date at 58f8afd33d88
+2026-12-09T20:29:27.2452184Z [globalid] up to date at a10102196cea
+2026-12-09T20:29:27.2454873Z [did_you_mean] up to date at f7703add7650
+2026-12-09T20:29:27.2455525Z [rackup] up to date at e9814d3b5a55
+2026-12-09T20:29:27.2456264Z [rack-cache] up to date at 5261d91b2107
+2026-12-09T20:29:27.2457057Z [warden] up to date at 3f197cee0511
+2026-12-09T20:29:27.2457692Z [rack-test] up to date at 8c0cfbac2b98
+2026-12-09T20:29:27.2458299Z [rack-proxy] up to date at 1ca3d3dc9a2a
+2026-12-09T20:29:27.2458844Z [rack-attack] up to date at 65f1ead3bc64
+2026-12-09T20:29:27.2459462Z [rack-protection] up to date at ebcaff20b358
+2026-12-09T20:29:27.2460120Z [rack-cors] up to date at f73bcd39b91c
+2026-12-09T20:29:27.2461051Z [rack-session] up to date at 96663ece1596
+2026-12-09T20:29:27.2461644Z [rack] up to date at 5f511d7d3d9d
+2026-12-09T20:29:27.2462205Z [rails] up to date at 3f290b759c8e
+2026-12-09T20:29:27.2482798Z [lexxy] up to date at 116d138a7f80
+2026-12-09T20:29:27.2600597Z ##[group]Run set -euo pipefail
+2026-12-09T20:29:27.2601000Z set -euo pipefail
+2026-12-09T20:29:27.2601400Z git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+2026-12-09T20:29:27.2601953Z enrolled=$(pnpm --silent vendor:fetch --print-lib-paths | jq -r 'keys[]')
+2026-12-09T20:29:27.2602375Z status=0
+2026-12-09T20:29:27.2602633Z for pkg in $SCOPED_PACKAGES; do
+2026-12-09T20:29:27.2602979Z   if grep -qxF "$pkg" <<<"$enrolled"; then
+2026-12-09T20:29:27.2603389Z     bash scripts/ci/scoped-comparison.sh "$pkg" || status=1
+2026-12-09T20:29:27.2603752Z   else
+2026-12-09T20:29:27.2604081Z     echo "skip $pkg: no vendored lib path, so nothing compares it"
+2026-12-09T20:29:27.2604466Z   fi
+2026-12-09T20:29:27.2604692Z done
+2026-12-09T20:29:27.2604913Z exit "$status"
+2026-12-09T20:29:27.2633638Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:29:27.2634016Z env:
+2026-12-09T20:29:27.2634266Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:27.2634603Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:27.2637818Z   GH_TOKEN: ***
+2026-12-09T20:29:27.2638077Z ##[endgroup]
+2026-12-09T20:29:27.7356250Z From https://github.com/blazetrailsdev/trails
+2026-12-09T20:29:28.7218844Z  * [new branch]        main       -> origin/main
+2026-12-09T20:29:28.7220002Z unscoped inlined: takes no --package; reads the pairs the scoped compare wrote
+2026-12-09T20:29:28.7221340Z unscoped reasons: takes no --package; reads committed @missingRailsCall tags and baseline reasons
+2026-12-09T20:29:28.7222236Z unscoped legacy: takes no --package; greps the repo for retired script names
+2026-12-09T20:29:28.7523761Z ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts --package devise
+2026-12-09T20:29:28.7525233Z ruby-api: cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 ruby extract-ruby-api.rb
+2026-12-09T20:29:28.7526788Z ruby-tests: cd packages/parity/lib/test-compare && ruby extract-ruby-tests.rb
+2026-12-09T20:29:28.7532548Z compare (after ts-api, ruby-api): pnpm exec tsx packages/parity/lib/api-compare/compare.ts --package devise && pnpm exec tsx packages/parity/lib/api-compare/compare.ts --privates --package devise && pnpm exec tsx packages/parity/lib/api-compare/compare.ts --calls --package devise
+2026-12-09T20:29:28.7534976Z extra-tags (after compare): pnpm exec tsx packages/parity/lib/api-compare/extra-surface.ts --package devise
+2026-12-09T20:29:28.7536859Z extra-ratchet (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts --package devise
+2026-12-09T20:29:28.7538814Z body-pins (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-body-pins.ts --package devise
+2026-12-09T20:29:28.7540870Z call-mismatches (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --no-regen --package devise
+2026-12-09T20:29:28.7542811Z call-args (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-call-args.ts --no-regen --package devise
+2026-12-09T20:29:28.7544708Z ruby-compat (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-ruby-compat-calls.ts --no-regen --package devise
+2026-12-09T20:29:28.7546887Z arms-report (after compare): pnpm exec tsx packages/parity/lib/api-compare/report-arms.ts --report --package=devise
+2026-12-09T20:29:28.7548649Z arm-throws (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-arm-throws.ts --package devise
+2026-12-09T20:29:28.7550363Z params (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-param-names.ts --package devise
+2026-12-09T20:29:28.7551952Z blocks (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-block-params.ts --package devise
+2026-12-09T20:29:28.7554433Z predicates (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-predicate-kinds.ts --package devise
+2026-12-09T20:29:28.7555467Z returns (after compare): pnpm exec tsx packages/parity/lib/api-compare/report-void-returns.ts --gate --package devise
+2026-12-09T20:29:28.7556611Z exports (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-unexported.ts --package devise
+2026-12-09T20:29:28.7557431Z parents (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-ambiguous-parents.ts --package devise
+2026-12-09T20:29:28.7558189Z inlined (after compare): pnpm exec tsx packages/parity/lib/api-compare/lint-inlined-from.ts
+2026-12-09T20:29:28.7558968Z class-paths (after compare): pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check --package devise
+2026-12-09T20:29:28.7560120Z privates-manifest (after ruby-api): pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --package devise
+2026-12-09T20:29:28.7562444Z rails-private (after privates-manifest): pnpm exec eslint --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs packages/devise/lib
+2026-12-09T20:29:28.7564475Z detached-jsdoc: pnpm exec tsx packages/parity/lib/api-compare/lint-detached-jsdoc-tags.ts --package devise
+2026-12-09T20:29:28.7567090Z test-compare (after ruby-tests): pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts --package devise && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --package devise --gates
+2026-12-09T20:29:28.7569065Z assertions (after test-compare): pnpm exec tsx packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen --package devise
+2026-12-09T20:29:28.7570065Z reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
+2026-12-09T20:29:28.7570694Z legacy: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts
+2026-12-09T20:29:28.7592225Z ##[group]ts-api
+2026-12-09T20:29:38.0862101Z   devise: 68 classes, 23 modules, 674 methods
+2026-12-09T20:29:38.0874530Z Written to /home/runner/work/trails/trails/packages/parity/lib/api-compare/output/ts-api.json
+2026-12-09T20:29:38.0875380Z 
+2026-12-09T20:29:38.0876250Z [bg-gates] ts-api: exit 0, ran 9.1s (started 0.0s after launch; this step waited 9.3s)
+2026-12-09T20:29:38.0928927Z ##[endgroup]
+2026-12-09T20:29:38.0929735Z ##[group]ruby-api
+2026-12-09T20:29:38.1504426Z Processing activesupport: 288 files...
+2026-12-09T20:29:38.1530132Z Processing actioncontroller: 46 files...
+2026-12-09T20:29:38.1531312Z Processing abstractcontroller: 14 files...
+2026-12-09T20:29:38.1532208Z Processing actionview: 121 files...
+2026-12-09T20:29:38.1532878Z Processing warden: 13 files...
+2026-12-09T20:29:38.1533528Z Processing devise: 53 files...
+2026-12-09T20:29:38.1534409Z   activesupport: 209 classes, 147 modules, 2213 public methods (451 internal)
+2026-12-09T20:29:38.1535520Z   actioncontroller: 55 classes, 70 modules, 570 public methods (114 internal)
+2026-12-09T20:29:38.1536547Z   abstractcontroller: 5 classes, 20 modules, 159 public methods (19 internal)
+2026-12-09T20:29:38.1537282Z   actionview: 131 classes, 62 modules, 1095 public methods (303 internal)
+2026-12-09T20:29:38.1537978Z   warden: 9 classes, 9 modules, 146 public methods (14 internal)
+2026-12-09T20:29:38.1538619Z   devise: 41 classes, 56 modules, 553 public methods (198 internal)
+2026-12-09T20:29:38.1539020Z 
+2026-12-09T20:29:38.1539266Z Written to ./output/rails-api.json
+2026-12-09T20:29:38.1539631Z 
+2026-12-09T20:29:38.1540088Z [bg-gates] ruby-api: exit 0, ran 8.4s (started 0.0s after launch; this step waited 0.0s)
+2026-12-09T20:29:38.1557804Z ##[endgroup]
+2026-12-09T20:29:38.1558597Z ##[group]ruby-tests
+2026-12-09T20:29:38.1946622Z Processing devise: 60 test files...
+2026-12-09T20:29:38.2007357Z   devise: 58 files, 884 tests
+2026-12-09T20:29:38.2007820Z 
+2026-12-09T20:29:38.2008307Z Total: 884 tests across 58 files (0 adapter/feature-gated)
+2026-12-09T20:29:38.2009067Z Written to ./output/rails-tests.json
+2026-12-09T20:29:38.2009821Z 
+2026-12-09T20:29:38.2010352Z [bg-gates] ruby-tests: exit 0, ran 1.5s (started 0.0s after launch; this step waited 0.0s)
+2026-12-09T20:29:38.2011419Z ##[endgroup]
+2026-12-09T20:29:38.2012357Z ##[group]compare
+2026-12-09T20:29:40.7507632Z Stdlib mixin surface (Enumerable/Comparable) not mixed in: 0 of 0
+2026-12-09T20:29:40.7508851Z 
+2026-12-09T20:29:40.7517768Z   (comparing full API surface — public + private/protected combined)
+2026-12-09T20:29:40.7518738Z 
+2026-12-09T20:29:40.7519546Z ====================================================================================================
+2026-12-09T20:29:40.7521548Z   devise  —  649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)  |  params: 166/166 (100%)  |  pins: 0/373 (373 unpinned)
+2026-12-09T20:29:40.7524056Z   Ruby defs: 751  —  own row 735 (97.9%)  |  excluded file 0  |  rowless file 0  |  global skip 3  |  scoped skip 0  |  operator 0  |  same-name collapse 13  |  predicate kind mismatches 0
+2026-12-09T20:29:40.7526070Z ====================================================================================================
+2026-12-09T20:29:40.7526743Z 
+2026-12-09T20:29:40.7527540Z   Ruby file                                               Expected TS file                          Match   Miss  DeclOnly    Tot  %
+2026-12-09T20:29:40.7529090Z   ------------------------------------------------------- ---------------------------------------- ------ ------ --------- ------ ----
+2026-12-09T20:29:40.7530929Z   controllers/helpers.rb                                  controllers/helpers.ts                       31      0         0     31 100% ✓
+2026-12-09T20:29:40.7532737Z   controllers/rememberable.rb                             controllers/rememberable.ts                   7      0         0      7 100% ✓
+2026-12-09T20:29:40.7534558Z   controllers/responder.rb                                controllers/responder.ts                      0      4         0      4   0%
+2026-12-09T20:29:40.7536533Z   controllers/scoped_views.rb                             controllers/scoped-views.ts                   2      0         0      2 100% ✓
+2026-12-09T20:29:40.7538373Z   controllers/sign_in_out.rb                              controllers/sign-in-out.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.7540242Z   controllers/store_location.rb                           controllers/store-location.ts                 7      0         0      7 100% ✓
+2026-12-09T20:29:40.7542333Z   controllers/url_helpers.rb                              controllers/url-helpers.ts                    3      0         0      3 100% ✓
+2026-12-09T20:29:40.7544095Z   delegator.rb                                            delegator.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7545805Z   devise_controller.rb                                    app/controllers/devise-controller.ts         23      0         0     23 100% ✓
+2026-12-09T20:29:40.7547371Z   devise.rb                                               devise.ts                                   231      0         0    231 100% ✓
+2026-12-09T20:29:40.7548776Z   devise/confirmations_controller.rb                      app/controllers/devise/confirmations-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7550477Z   devise/mailer.rb                                        app/mailers/devise/mailer.ts                  0     14         0     14   0% ✗
+2026-12-09T20:29:40.7552229Z   devise/omniauth_callbacks_controller.rb                 app/controllers/devise/omniauth-callbacks-controller.ts      0      6         0      6   0% ✗
+2026-12-09T20:29:40.7554201Z   devise/passwords_controller.rb                          app/controllers/devise/passwords-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7556360Z   devise/registrations_controller.rb                      app/controllers/devise/registrations-controller.ts     19      0         0     19 100% ✓
+2026-12-09T20:29:40.7558646Z   devise/sessions_controller.rb                           app/controllers/devise/sessions-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7560753Z   devise/unlocks_controller.rb                            app/controllers/devise/unlocks-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7562522Z   encryptor.rb                                            encryptor.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7564009Z   failure_app.rb                                          failure-app.ts                                0     30         0     30   0% ✗
+2026-12-09T20:29:40.7565788Z   generators/active_record/devise_generator.rb            generators/active-record/devise-generator.ts      0     17         0     17   0% ✗
+2026-12-09T20:29:40.7567997Z   generators/devise/controllers_generator.rb              generators/devise/controllers-generator.ts      0      2         0      2   0% ✗
+2026-12-09T20:29:40.7570007Z   generators/devise/devise_generator.rb                   generators/devise/devise-generator.ts         0      1         0      1   0% ✗
+2026-12-09T20:29:40.7572080Z   generators/devise/install_generator.rb                  generators/devise/install-generator.ts        0      3         0      3   0% ✗
+2026-12-09T20:29:40.7574066Z   generators/devise/orm_helpers.rb                        generators/devise/orm-helpers.ts              0      5         0      5   0% ✗
+2026-12-09T20:29:40.7576145Z   generators/devise/views_generator.rb                    generators/devise/views-generator.ts          0      4         0      4   0% ✗
+2026-12-09T20:29:40.7578079Z   generators/mongoid/devise_generator.rb                  generators/mongoid/devise-generator.ts        0      9         0      9   0% ✗
+2026-12-09T20:29:40.7579788Z   hooks/proxy.rb                                          hooks/proxy.ts                               18      0         0     18 100% ✓
+2026-12-09T20:29:40.7581283Z   mailers/helpers.rb                                      mailers/helpers.ts                            0      9         0      9   0% ✗
+2026-12-09T20:29:40.7582800Z   mapping.rb                                              mapping.ts                                   31      0         0     31 100% ✓
+2026-12-09T20:29:40.7584151Z   models.rb                                               models.ts                                     6      0         0      6 100% ✓
+2026-12-09T20:29:40.7585728Z   models/authenticatable.rb                               models/authenticatable.ts                    27      0         0     27 100% ✓
+2026-12-09T20:29:40.7587677Z   models/confirmable.rb                                   models/confirmable.ts                        29      1         0     30  97%
+2026-12-09T20:29:40.7589353Z   models/database_authenticatable.rb                      models/database-authenticatable.ts           21      1         0     22  95%
+2026-12-09T20:29:40.7591077Z   models/lockable.rb                                      models/lockable.ts                           22      0         0     22 100% ✓
+2026-12-09T20:29:40.7592617Z   models/omniauthable.rb                                  models/omniauthable.ts                        1      0         0      1 100% ✓
+2026-12-09T20:29:40.7594100Z   models/recoverable.rb                                   models/recoverable.ts                        11      0         0     11 100% ✓
+2026-12-09T20:29:40.7595545Z   models/registerable.rb                                  models/registerable.ts                        2      0         0      2 100% ✓
+2026-12-09T20:29:40.7597153Z   models/rememberable.rb                                  models/rememberable.ts                       15      0         0     15 100% ✓
+2026-12-09T20:29:40.7598720Z   models/timeoutable.rb                                   models/timeoutable.ts                         3      0         0      3 100% ✓
+2026-12-09T20:29:40.7600314Z   models/trackable.rb                                     models/trackable.ts                           4      0         0      4 100% ✓
+2026-12-09T20:29:40.7602170Z   models/validatable.rb                                   models/validatable.ts                         4      0         0      4 100% ✓
+2026-12-09T20:29:40.7603948Z   omniauth/config.rb                                      omniauth/config.ts                            0     10         0     10   0% ✗
+2026-12-09T20:29:40.7605597Z   omniauth/url_helpers.rb                                 omniauth/url-helpers.ts                       0      4         0      4   0% ✗
+2026-12-09T20:29:40.7607391Z   orm.rb                                                  orm.ts                                        8      0         0      8 100% ✓
+2026-12-09T20:29:40.7608740Z   parameter_filter.rb                                     parameter-filter.ts                           5      0         0      5 100% ✓
+2026-12-09T20:29:40.7610472Z   parameter_sanitizer.rb                                  parameter-sanitizer.ts                       10      0         0     10 100% ✓
+2026-12-09T20:29:40.7612145Z   rails/routes.rb                                         trails/routes.ts                             18      0         0     18 100% ✓
+2026-12-09T20:29:40.7613771Z   rails/warden_compat.rb                                  trails/warden-compat.ts                       3      0         0      3 100% ✓
+2026-12-09T20:29:40.7616260Z   strategies/authenticatable.rb                           strategies/authenticatable.ts                29      0         0     29 100% ✓
+2026-12-09T20:29:40.7618208Z   strategies/base.rb                                      strategies/base.ts                            2      0         0      2 100% ✓
+2026-12-09T20:29:40.7620088Z   strategies/database_authenticatable.rb                  strategies/database-authenticatable.ts        1      0         0      1 100% ✓
+2026-12-09T20:29:40.7622247Z   strategies/rememberable.rb                              strategies/rememberable.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.7624319Z   test/controller_helpers.rb                              test/controller-helpers.ts                    0      7         0      7   0% ✗
+2026-12-09T20:29:40.7626434Z   test/integration_helpers.rb                             test/integration-helpers.ts                   0      4         0      4   0% ✗
+2026-12-09T20:29:40.7628364Z   time_inflector.rb                                       time-inflector.ts                             2      0         0      2 100% ✓
+2026-12-09T20:29:40.7650938Z   token_generator.rb                                      token-generator.ts                            4      0         0      4 100% ✓
+2026-12-09T20:29:40.7651345Z 
+2026-12-09T20:29:40.7651617Z ====================================================================================================
+2026-12-09T20:29:40.7652204Z   Overall: 649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)
+2026-12-09T20:29:40.7653202Z   Parameter names (advisory): 166/166 pairs (100%) spell Rails' identifiers — rerun with --params for the breakdown, or see output/param-name-mismatches.json
+2026-12-09T20:29:40.7654307Z   Option keys (advisory): 3 pairs compared, 0 with keys missing in TS (likely-real), 1 differ total — see output/options-key-mismatches.json
+2026-12-09T20:29:40.7655217Z   Literals (advisory): 34 default/constant values compared, 0 differ — see output/literal-mismatches.json
+2026-12-09T20:29:40.7656156Z ====================================================================================================
+2026-12-09T20:29:40.7656588Z 
+2026-12-09T20:29:40.7657043Z Stdlib mixin surface (Enumerable/Comparable) not mixed in: 0 of 0
+2026-12-09T20:29:40.7657464Z 
+2026-12-09T20:29:40.7657803Z   (comparing full API surface — public + private/protected combined)
+2026-12-09T20:29:40.7658083Z 
+2026-12-09T20:29:40.7658333Z ====================================================================================================
+2026-12-09T20:29:40.7659184Z   devise  —  649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)  |  params: 166/166 (100%)  |  pins: 0/373 (373 unpinned)
+2026-12-09T20:29:40.7660772Z   Ruby defs: 751  —  own row 735 (97.9%)  |  excluded file 0  |  rowless file 0  |  global skip 3  |  scoped skip 0  |  operator 0  |  same-name collapse 13  |  predicate kind mismatches 0
+2026-12-09T20:29:40.7661556Z ====================================================================================================
+2026-12-09T20:29:40.7661808Z 
+2026-12-09T20:29:40.7662127Z   Ruby file                                               Expected TS file                          Match   Miss  DeclOnly    Tot  %
+2026-12-09T20:29:40.7662820Z   ------------------------------------------------------- ---------------------------------------- ------ ------ --------- ------ ----
+2026-12-09T20:29:40.7663607Z   controllers/helpers.rb                                  controllers/helpers.ts                       31      0         0     31 100% ✓
+2026-12-09T20:29:40.7664426Z   controllers/rememberable.rb                             controllers/rememberable.ts                   7      0         0      7 100% ✓
+2026-12-09T20:29:40.7665200Z   controllers/responder.rb                                controllers/responder.ts                      0      4         0      4   0%
+2026-12-09T20:29:40.7666275Z   controllers/scoped_views.rb                             controllers/scoped-views.ts                   2      0         0      2 100% ✓
+2026-12-09T20:29:40.7667100Z   controllers/sign_in_out.rb                              controllers/sign-in-out.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.7667928Z   controllers/store_location.rb                           controllers/store-location.ts                 7      0         0      7 100% ✓
+2026-12-09T20:29:40.7668765Z   controllers/url_helpers.rb                              controllers/url-helpers.ts                    3      0         0      3 100% ✓
+2026-12-09T20:29:40.7669532Z   delegator.rb                                            delegator.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7670305Z   devise_controller.rb                                    app/controllers/devise-controller.ts         23      0         0     23 100% ✓
+2026-12-09T20:29:40.7671037Z   devise.rb                                               devise.ts                                   231      0         0    231 100% ✓
+2026-12-09T20:29:40.7671872Z   devise/confirmations_controller.rb                      app/controllers/devise/confirmations-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7672746Z   devise/mailer.rb                                        app/mailers/devise/mailer.ts                  0     14         0     14   0% ✗
+2026-12-09T20:29:40.7673737Z   devise/omniauth_callbacks_controller.rb                 app/controllers/devise/omniauth-callbacks-controller.ts      0      6         0      6   0% ✗
+2026-12-09T20:29:40.7674713Z   devise/passwords_controller.rb                          app/controllers/devise/passwords-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7675678Z   devise/registrations_controller.rb                      app/controllers/devise/registrations-controller.ts     19      0         0     19 100% ✓
+2026-12-09T20:29:40.7677784Z   devise/sessions_controller.rb                           app/controllers/devise/sessions-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7679597Z   devise/unlocks_controller.rb                            app/controllers/devise/unlocks-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7680430Z   encryptor.rb                                            encryptor.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7681140Z   failure_app.rb                                          failure-app.ts                                0     30         0     30   0% ✗
+2026-12-09T20:29:40.7681976Z   generators/active_record/devise_generator.rb            generators/active-record/devise-generator.ts      0     17         0     17   0% ✗
+2026-12-09T20:29:40.7685622Z   generators/devise/controllers_generator.rb              generators/devise/controllers-generator.ts      0      2         0      2   0% ✗
+2026-12-09T20:29:40.7687440Z   generators/devise/devise_generator.rb                   generators/devise/devise-generator.ts         0      1         0      1   0% ✗
+2026-12-09T20:29:40.7688364Z   generators/devise/install_generator.rb                  generators/devise/install-generator.ts        0      3         0      3   0% ✗
+2026-12-09T20:29:40.7689280Z   generators/devise/orm_helpers.rb                        generators/devise/orm-helpers.ts              0      5         0      5   0% ✗
+2026-12-09T20:29:40.7690244Z   generators/devise/views_generator.rb                    generators/devise/views-generator.ts          0      4         0      4   0% ✗
+2026-12-09T20:29:40.7691131Z   generators/mongoid/devise_generator.rb                  generators/mongoid/devise-generator.ts        0      9         0      9   0% ✗
+2026-12-09T20:29:40.7691955Z   hooks/proxy.rb                                          hooks/proxy.ts                               18      0         0     18 100% ✓
+2026-12-09T20:29:40.7692675Z   mailers/helpers.rb                                      mailers/helpers.ts                            0      9         0      9   0% ✗
+2026-12-09T20:29:40.7693393Z   mapping.rb                                              mapping.ts                                   31      0         0     31 100% ✓
+2026-12-09T20:29:40.7694052Z   models.rb                                               models.ts                                     6      0         0      6 100% ✓
+2026-12-09T20:29:40.7694783Z   models/authenticatable.rb                               models/authenticatable.ts                    27      0         0     27 100% ✓
+2026-12-09T20:29:40.7695503Z   models/confirmable.rb                                   models/confirmable.ts                        29      1         0     30  97%
+2026-12-09T20:29:40.7696840Z   models/database_authenticatable.rb                      models/database-authenticatable.ts           21      1         0     22  95%
+2026-12-09T20:29:40.7697712Z   models/lockable.rb                                      models/lockable.ts                           22      0         0     22 100% ✓
+2026-12-09T20:29:40.7698465Z   models/omniauthable.rb                                  models/omniauthable.ts                        1      0         0      1 100% ✓
+2026-12-09T20:29:40.7699223Z   models/recoverable.rb                                   models/recoverable.ts                        11      0         0     11 100% ✓
+2026-12-09T20:29:40.7699989Z   models/registerable.rb                                  models/registerable.ts                        2      0         0      2 100% ✓
+2026-12-09T20:29:40.7700753Z   models/rememberable.rb                                  models/rememberable.ts                       15      0         0     15 100% ✓
+2026-12-09T20:29:40.7701530Z   models/timeoutable.rb                                   models/timeoutable.ts                         3      0         0      3 100% ✓
+2026-12-09T20:29:40.7702293Z   models/trackable.rb                                     models/trackable.ts                           4      0         0      4 100% ✓
+2026-12-09T20:29:40.7703063Z   models/validatable.rb                                   models/validatable.ts                         4      0         0      4 100% ✓
+2026-12-09T20:29:40.7703812Z   omniauth/config.rb                                      omniauth/config.ts                            0     10         0     10   0% ✗
+2026-12-09T20:29:40.7704568Z   omniauth/url_helpers.rb                                 omniauth/url-helpers.ts                       0      4         0      4   0% ✗
+2026-12-09T20:29:40.7705270Z   orm.rb                                                  orm.ts                                        8      0         0      8 100% ✓
+2026-12-09T20:29:40.7709007Z   parameter_filter.rb                                     parameter-filter.ts                           5      0         0      5 100% ✓
+2026-12-09T20:29:40.7883800Z   parameter_sanitizer.rb                                  parameter-sanitizer.ts                       10      0         0     10 100% ✓
+2026-12-09T20:29:40.7887679Z   rails/routes.rb                                         trails/routes.ts                             18      0         0     18 100% ✓
+2026-12-09T20:29:40.7889169Z   rails/warden_compat.rb                                  trails/warden-compat.ts                       3      0         0      3 100% ✓
+2026-12-09T20:29:40.7890669Z   strategies/authenticatable.rb                           strategies/authenticatable.ts                29      0         0     29 100% ✓
+2026-12-09T20:29:40.7892028Z   strategies/base.rb                                      strategies/base.ts                            2      0         0      2 100% ✓
+2026-12-09T20:29:40.7893480Z   strategies/database_authenticatable.rb                  strategies/database-authenticatable.ts        1      0         0      1 100% ✓
+2026-12-09T20:29:40.7895115Z   strategies/rememberable.rb                              strategies/rememberable.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.7898247Z   test/controller_helpers.rb                              test/controller-helpers.ts                    0      7         0      7   0% ✗
+2026-12-09T20:29:40.7899814Z   test/integration_helpers.rb                             test/integration-helpers.ts                   0      4         0      4   0% ✗
+2026-12-09T20:29:40.7901230Z   time_inflector.rb                                       time-inflector.ts                             2      0         0      2 100% ✓
+2026-12-09T20:29:40.7902542Z   token_generator.rb                                      token-generator.ts                            4      0         0      4 100% ✓
+2026-12-09T20:29:40.7903177Z 
+2026-12-09T20:29:40.7903662Z ====================================================================================================
+2026-12-09T20:29:40.7904657Z   Overall: 649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)
+2026-12-09T20:29:40.7907350Z   Parameter names (advisory): 166/166 pairs (100%) spell Rails' identifiers — rerun with --params for the breakdown, or see output/param-name-mismatches.json
+2026-12-09T20:29:40.7909300Z   Option keys (advisory): 3 pairs compared, 0 with keys missing in TS (likely-real), 1 differ total — see output/options-key-mismatches.json
+2026-12-09T20:29:40.7910894Z   Literals (advisory): 34 default/constant values compared, 0 differ — see output/literal-mismatches.json
+2026-12-09T20:29:40.7912015Z ====================================================================================================
+2026-12-09T20:29:40.7912474Z 
+2026-12-09T20:29:40.7912854Z Setter dispatch ported as a direct attribute write: 0
+2026-12-09T20:29:40.7913730Z Stdlib mixin surface (Enumerable/Comparable) not mixed in: 0 of 0
+2026-12-09T20:29:40.7914203Z 
+2026-12-09T20:29:40.7914749Z   (comparing full API surface — public + private/protected combined)
+2026-12-09T20:29:40.7915206Z 
+2026-12-09T20:29:40.7915650Z ====================================================================================================
+2026-12-09T20:29:40.7917696Z   devise  —  649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)  |  params: 166/166 (100%)  |  pins: 0/373 (373 unpinned)
+2026-12-09T20:29:40.7919655Z   Ruby defs: 751  —  own row 735 (97.9%)  |  excluded file 0  |  rowless file 0  |  global skip 3  |  scoped skip 0  |  operator 0  |  same-name collapse 13  |  predicate kind mismatches 0
+2026-12-09T20:29:40.7921039Z ====================================================================================================
+2026-12-09T20:29:40.7921513Z 
+2026-12-09T20:29:40.7922086Z   Ruby file                                               Expected TS file                          Match   Miss  DeclOnly    Tot  %
+2026-12-09T20:29:40.7924523Z   ------------------------------------------------------- ---------------------------------------- ------ ------ --------- ------ ----
+2026-12-09T20:29:40.7926952Z   controllers/helpers.rb                                  controllers/helpers.ts                       31      0         0     31 100% ✓
+2026-12-09T20:29:40.7928528Z   controllers/rememberable.rb                             controllers/rememberable.ts                   7      0         0      7 100% ✓
+2026-12-09T20:29:40.7929913Z   controllers/responder.rb                                controllers/responder.ts                      0      4         0      4   0%
+2026-12-09T20:29:40.7931437Z   controllers/scoped_views.rb                             controllers/scoped-views.ts                   2      0         0      2 100% ✓
+2026-12-09T20:29:40.7932956Z   controllers/sign_in_out.rb                              controllers/sign-in-out.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.7934536Z   controllers/store_location.rb                           controllers/store-location.ts                 7      0         0      7 100% ✓
+2026-12-09T20:29:40.7936968Z   controllers/url_helpers.rb                              controllers/url-helpers.ts                    3      0         0      3 100% ✓
+2026-12-09T20:29:40.7938411Z   delegator.rb                                            delegator.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7939799Z   devise_controller.rb                                    app/controllers/devise-controller.ts         23      0         0     23 100% ✓
+2026-12-09T20:29:40.7941223Z   devise.rb                                               devise.ts                                   231      0         0    231 100% ✓
+2026-12-09T20:29:40.7942777Z   devise/confirmations_controller.rb                      app/controllers/devise/confirmations-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7944350Z   devise/mailer.rb                                        app/mailers/devise/mailer.ts                  0     14         0     14   0% ✗
+2026-12-09T20:29:40.7946839Z   devise/omniauth_callbacks_controller.rb                 app/controllers/devise/omniauth-callbacks-controller.ts      0      6         0      6   0% ✗
+2026-12-09T20:29:40.7948646Z   devise/passwords_controller.rb                          app/controllers/devise/passwords-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7950320Z   devise/registrations_controller.rb                      app/controllers/devise/registrations-controller.ts     19      0         0     19 100% ✓
+2026-12-09T20:29:40.7951995Z   devise/sessions_controller.rb                           app/controllers/devise/sessions-controller.ts     10      0         0     10 100% ✓
+2026-12-09T20:29:40.7953554Z   devise/unlocks_controller.rb                            app/controllers/devise/unlocks-controller.ts      6      0         0      6 100% ✓
+2026-12-09T20:29:40.7954955Z   encryptor.rb                                            encryptor.ts                                  2      0         0      2 100% ✓
+2026-12-09T20:29:40.7957063Z   failure_app.rb                                          failure-app.ts                                0     30         0     30   0% ✗
+2026-12-09T20:29:40.7958622Z   generators/active_record/devise_generator.rb            generators/active-record/devise-generator.ts      0     17         0     17   0% ✗
+2026-12-09T20:29:40.7960373Z   generators/devise/controllers_generator.rb              generators/devise/controllers-generator.ts      0      2         0      2   0% ✗
+2026-12-09T20:29:40.7962140Z   generators/devise/devise_generator.rb                   generators/devise/devise-generator.ts         0      1         0      1   0% ✗
+2026-12-09T20:29:40.7963729Z   generators/devise/install_generator.rb                  generators/devise/install-generator.ts        0      3         0      3   0% ✗
+2026-12-09T20:29:40.7966449Z   generators/devise/orm_helpers.rb                        generators/devise/orm-helpers.ts              0      5         0      5   0% ✗
+2026-12-09T20:29:40.7968308Z   generators/devise/views_generator.rb                    generators/devise/views-generator.ts          0      4         0      4   0% ✗
+2026-12-09T20:29:40.7970002Z   generators/mongoid/devise_generator.rb                  generators/mongoid/devise-generator.ts        0      9         0      9   0% ✗
+2026-12-09T20:29:40.7971540Z   hooks/proxy.rb                                          hooks/proxy.ts                               18      0         0     18 100% ✓
+2026-12-09T20:29:40.7972834Z   mailers/helpers.rb                                      mailers/helpers.ts                            0      9         0      9   0% ✗
+2026-12-09T20:29:40.7974144Z   mapping.rb                                              mapping.ts                                   31      0         0     31 100% ✓
+2026-12-09T20:29:40.7975367Z   models.rb                                               models.ts                                     6      0         0      6 100% ✓
+2026-12-09T20:29:40.7977155Z   models/authenticatable.rb                               models/authenticatable.ts                    27      0         0     27 100% ✓
+2026-12-09T20:29:40.7978461Z   models/confirmable.rb                                   models/confirmable.ts                        29      1         0     30  97%
+2026-12-09T20:29:40.7979803Z   models/database_authenticatable.rb                      models/database-authenticatable.ts           21      1         0     22  95%
+2026-12-09T20:29:40.7981393Z   models/lockable.rb                                      models/lockable.ts                           22      0         0     22 100% ✓
+2026-12-09T20:29:40.7982741Z   models/omniauthable.rb                                  models/omniauthable.ts                        1      0         0      1 100% ✓
+2026-12-09T20:29:40.7984076Z   models/recoverable.rb                                   models/recoverable.ts                        11      0         0     11 100% ✓
+2026-12-09T20:29:40.7985500Z   models/registerable.rb                                  models/registerable.ts                        2      0         0      2 100% ✓
+2026-12-09T20:29:40.7987892Z   models/rememberable.rb                                  models/rememberable.ts                       15      0         0     15 100% ✓
+2026-12-09T20:29:40.7989292Z   models/timeoutable.rb                                   models/timeoutable.ts                         3      0         0      3 100% ✓
+2026-12-09T20:29:40.7990664Z   models/trackable.rb                                     models/trackable.ts                           4      0         0      4 100% ✓
+2026-12-09T20:29:40.7991973Z   models/validatable.rb                                   models/validatable.ts                         4      0         0      4 100% ✓
+2026-12-09T20:29:40.7993282Z   omniauth/config.rb                                      omniauth/config.ts                            0     10         0     10   0% ✗
+2026-12-09T20:29:40.7994603Z   omniauth/url_helpers.rb                                 omniauth/url-helpers.ts                       0      4         0      4   0% ✗
+2026-12-09T20:29:40.7995770Z   orm.rb                                                  orm.ts                                        8      0         0      8 100% ✓
+2026-12-09T20:29:40.7998071Z   parameter_filter.rb                                     parameter-filter.ts                           5      0         0      5 100% ✓
+2026-12-09T20:29:40.7998926Z   parameter_sanitizer.rb                                  parameter-sanitizer.ts                       10      0         0     10 100% ✓
+2026-12-09T20:29:40.7999664Z   rails/routes.rb                                         trails/routes.ts                             18      0         0     18 100% ✓
+2026-12-09T20:29:40.8000392Z   rails/warden_compat.rb                                  trails/warden-compat.ts                       3      0         0      3 100% ✓
+2026-12-09T20:29:40.8001446Z   strategies/authenticatable.rb                           strategies/authenticatable.ts                29      0         0     29 100% ✓
+2026-12-09T20:29:40.8002349Z   strategies/base.rb                                      strategies/base.ts                            2      0         0      2 100% ✓
+2026-12-09T20:29:40.8003167Z   strategies/database_authenticatable.rb                  strategies/database-authenticatable.ts        1      0         0      1 100% ✓
+2026-12-09T20:29:40.8004076Z   strategies/rememberable.rb                              strategies/rememberable.ts                    7      0         0      7 100% ✓
+2026-12-09T20:29:40.8005317Z   test/controller_helpers.rb                              test/controller-helpers.ts                    0      7         0      7   0% ✗
+2026-12-09T20:29:40.8006585Z   test/integration_helpers.rb                             test/integration-helpers.ts                   0      4         0      4   0% ✗
+2026-12-09T20:29:40.8007550Z   time_inflector.rb                                       time-inflector.ts                             2      0         0      2 100% ✓
+2026-12-09T20:29:40.8008477Z   token_generator.rb                                      token-generator.ts                            4      0         0      4 100% ✓
+2026-12-09T20:29:40.8008843Z 
+2026-12-09T20:29:40.8009088Z ====================================================================================================
+2026-12-09T20:29:40.8009645Z   Overall: 649/780 methods (83.2%)  |  files: 41/56  |  inheritance: 20/23 (87%)  |  arity: 330/330 (100%)
+2026-12-09T20:29:40.8010612Z   Parameter names (advisory): 166/166 pairs (100%) spell Rails' identifiers — rerun with --params for the breakdown, or see output/param-name-mismatches.json
+2026-12-09T20:29:40.8011684Z   Option keys (advisory): 3 pairs compared, 0 with keys missing in TS (likely-real), 1 differ total — see output/options-key-mismatches.json
+2026-12-09T20:29:40.8012579Z   Literals (advisory): 34 default/constant values compared, 0 differ — see output/literal-mismatches.json
+2026-12-09T20:29:40.8013444Z   Calls (advisory): 345 matched pairs checked, 0 omit a ported-method call Rails makes — see output/call-mismatches.json
+2026-12-09T20:29:40.8014297Z   Call args (advisory): 690 call sites compared, 4 pass different arguments — see output/call-arg-mismatches.json
+2026-12-09T20:29:40.8014936Z ====================================================================================================
+2026-12-09T20:29:40.8015186Z 
+2026-12-09T20:29:40.8015193Z 
+2026-12-09T20:29:40.8015512Z [bg-gates] compare: exit 0, ran 2.8s (started 9.1s after launch; this step waited 2.5s)
+2026-12-09T20:29:40.8016807Z ##[endgroup]
+2026-12-09T20:29:40.8017344Z ##[group]extra-tags
+2026-12-09T20:29:42.8064340Z 
+2026-12-09T20:29:42.8065418Z Extra TS surface vs Rails  (the inverse of parity:api)
+2026-12-09T20:29:42.8067123Z Generated 2026-12-09T20:29:42.649Z  |  novel = name not found anywhere in Rails;  moved = found, just in a different .rb
+2026-12-09T20:29:42.8068961Z 
+2026-12-09T20:29:42.8069367Z Per-package totals
+2026-12-09T20:29:42.8070144Z   Package                Files   Novel   Moved   Total Allowed NoCntrp  Intrnl
+2026-12-09T20:29:42.8071193Z   -------------------- ------- ------- ------- ------- ------- ------- -------
+2026-12-09T20:29:42.8073512Z   devise                     0       0       0       0      39       0       0
+2026-12-09T20:29:42.8074680Z   NoCntrp = the slice of Total from TS files no Rails file maps onto (scored with an empty allowed set).
+2026-12-09T20:29:42.8077453Z   Intrnl = public declarations kept out of every column by `internal: true` (`@internal`, TS private/protected).
+2026-12-09T20:29:42.8080855Z   Excluded by kind: 13 novel `interface` declaration name(s) and member(s) — type-only shapes Ruby leaves to duck typing. An interface name Rails DOES use stays scored as moved.
+2026-12-09T20:29:42.8087038Z   Excluded as overrides: 0 moved name(s) a class with no Rails counterpart overrides from the class it `extends`. An override on a class Rails DOES name stays scored as moved.
+2026-12-09T20:29:42.8091248Z 
+2026-12-09T20:29:42.8093066Z @noRailsEquivalent tags: 33 tag(s), 32 matched (+7 allowed by a tagged interface declaration) — allowed extras are subtracted from the counts above.
+2026-12-09T20:29:42.8127752Z   permanence claims: 33 PERMANENT, 0 CONVERGEABLE, 0 unclassified.
+2026-12-09T20:29:42.8161573Z 
+2026-12-09T20:29:42.8189815Z Top 0 most-divergent files  (ranked by novel count, then total)
+2026-12-09T20:29:42.8191385Z     #  Novel  Moved  Package          TS file                                                     
+2026-12-09T20:29:42.8192646Z   ---  -----  -----  ---------------- ------------------------------------------------------------
+2026-12-09T20:29:42.8193351Z 
+2026-12-09T20:29:42.8194006Z Per-file detail  (novel-first; moved names dimmed; +N more elided when over --max-detail)
+2026-12-09T20:29:42.8194673Z 
+2026-12-09T20:29:42.8194821Z 
+2026-12-09T20:29:42.8195553Z [bg-gates] extra-tags: exit 0, ran 2.0s (started 11.9s after launch; this step waited 2.0s)
+2026-12-09T20:29:42.8197080Z ##[endgroup]
+2026-12-09T20:29:42.8197838Z ##[group]extra-ratchet
+2026-12-09T20:29:43.1121107Z extra-surface gate: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:43.1123783Z extra-surface gate: OK (devise novel 0/0, total 0/0 (rowless), internal 0/0)
+2026-12-09T20:29:43.1124581Z 
+2026-12-09T20:29:43.1125478Z [bg-gates] extra-ratchet: exit 0, ran 1.9s (started 12.4s after launch; this step waited 0.3s)
+2026-12-09T20:29:43.1247404Z ##[endgroup]
+2026-12-09T20:29:43.1277545Z ##[group]body-pins
+2026-12-09T20:29:43.4414781Z body-pins gate: OK (0 pinned)
+2026-12-09T20:29:43.4430570Z 
+2026-12-09T20:29:43.4437889Z [bg-gates] body-pins: exit 0, ran 0.5s (started 13.9s after launch; this step waited 0.3s)
+2026-12-09T20:29:43.4447246Z ##[endgroup]
+2026-12-09T20:29:43.4448051Z ##[group]call-mismatches
+2026-12-09T20:29:44.4880147Z call-mismatches ratchet: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:44.4893354Z call-mismatches ratchet: OK (28 baselined, 7 unreviewed, 6 per-file mark(s) totalling 7 tight)
+2026-12-09T20:29:44.4896518Z 
+2026-12-09T20:29:44.4897468Z [bg-gates] call-mismatches: exit 0, ran 1.4s (started 14.3s after launch; this step waited 1.0s)
+2026-12-09T20:29:44.4913167Z ##[endgroup]
+2026-12-09T20:29:44.4913998Z ##[group]call-args
+2026-12-09T20:29:45.0369264Z call-args ratchet: skipped 2 row(s) on a bump-ledgered pair
+2026-12-09T20:29:45.0403569Z call-args ratchet: OK (26 baselined shape row(s); naming gated in abstractcontroller, actioncable, actioncontroller, actiondispatch, actionmailer, actiontext, activejob, activemodel, activerecord, activerecord-test-support, activestorage, activesupport, addressable, arel, bcrypt, builder, chronic, chunky-png, crass, date, devise, did-you-mean, et-orbi, fugit, globalid, i18n, jbuilder, jwt, lexxy, mail, marcel, mini-magick, net-smtp, nokogiri, orm-adapter, raabro, racc, rack, rack-attack, rack-cache, rack-protection, rack-proxy, rack-session, rack-test, rails-dom-testing, rake, responders, rqrcode-core, solid-cable, solid-cache, solid-queue, sqlite3, thor, trailties, turbo-rails, tzinfo, useragent, vite-assets, warden, web-push, zeitwerk)
+2026-12-09T20:29:45.0436257Z 
+2026-12-09T20:29:45.0442515Z [bg-gates] call-args: exit 0, ran 1.6s (started 14.4s after launch; this step waited 0.5s)
+2026-12-09T20:29:45.0497139Z ##[endgroup]
+2026-12-09T20:29:45.0497988Z ##[group]ruby-compat
+2026-12-09T20:29:46.1061187Z ruby-compat call ratchet: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:46.1098004Z ruby-compat call ratchet: OK (84 enrolled package(s), 0 baselined row(s))
+2026-12-09T20:29:46.1103372Z 
+2026-12-09T20:29:46.1167311Z [bg-gates] ruby-compat: exit 0, ran 1.5s (started 15.7s after launch; this step waited 1.0s)
+2026-12-09T20:29:46.1187294Z ##[endgroup]
+2026-12-09T20:29:46.1207257Z ##[group]arms-report
+2026-12-09T20:29:46.1684093Z call-skeleton arms report: 19 mismatched pair(s) across 12 file(s), 330 pair(s) compared — report-only, nothing gates on this (RFC 0113)
+2026-12-09T20:29:46.1750805Z short-circuit projection: 31 mismatched pair(s) over the `or` / `and` tokens, which the arm verdicts above do not read
+2026-12-09T20:29:46.1772947Z 
+2026-12-09T20:29:46.1773826Z By verdict (1)
+2026-12-09T20:29:46.1803605Z   count     19
+2026-12-09T20:29:46.1804086Z 
+2026-12-09T20:29:46.1804273Z By cluster (2)
+2026-12-09T20:29:46.1804769Z   invented-arm     18
+2026-12-09T20:29:46.1837081Z   missing-arm       1
+2026-12-09T20:29:46.1837795Z 
+2026-12-09T20:29:46.1838106Z By package (1)
+2026-12-09T20:29:46.1867049Z   devise     19
+2026-12-09T20:29:46.1896345Z 
+2026-12-09T20:29:46.1927009Z By file (12)
+2026-12-09T20:29:46.1928036Z   devise/models/authenticatable.ts                               3
+2026-12-09T20:29:46.1957188Z   devise/app/controllers/devise-controller.ts                    2
+2026-12-09T20:29:46.1987279Z   devise/controllers/helpers.ts                                  2
+2026-12-09T20:29:46.2017176Z   devise/parameter-sanitizer.ts                                  2
+2026-12-09T20:29:46.2018438Z   devise/strategies/authenticatable.ts                           2
+2026-12-09T20:29:46.2047379Z   devise/trails/routes.ts                                        2
+2026-12-09T20:29:46.2082526Z   devise/app/controllers/devise/registrations-controller.ts      1
+2026-12-09T20:29:46.2108803Z   devise/delegator.ts                                            1
+2026-12-09T20:29:46.2137073Z   devise/devise.ts                                               1
+2026-12-09T20:29:46.2138141Z   devise/models.ts                                               1
+2026-12-09T20:29:46.2171035Z   devise/models/confirmable.ts                                   1
+2026-12-09T20:29:46.2172406Z   devise/parameter-filter.ts                                     1
+2026-12-09T20:29:46.2173118Z 
+2026-12-09T20:29:46.2173559Z Missing-only rows by package (1)
+2026-12-09T20:29:46.2174339Z   devise      1
+2026-12-09T20:29:46.2174696Z 
+2026-12-09T20:29:46.2175018Z Missing arms by token (1)
+2026-12-09T20:29:46.2175613Z   if      1
+2026-12-09T20:29:46.2176129Z 
+2026-12-09T20:29:46.2176464Z Invented arms by token (2)
+2026-12-09T20:29:46.2177018Z   if       28
+2026-12-09T20:29:46.2177502Z   loop      3
+2026-12-09T20:29:46.2177846Z 
+2026-12-09T20:29:46.2178206Z Raise class mismatches (0)
+2026-12-09T20:29:46.2178591Z 
+2026-12-09T20:29:46.2179013Z Short-circuit mismatches (top 20 of 31)
+2026-12-09T20:29:46.2179995Z   devise/controllers/helpers.ts#afterSignInPathFor  -or                  1
+2026-12-09T20:29:46.2181203Z   devise/controllers/helpers.ts#defineHelpers  +or +or +and              3
+2026-12-09T20:29:46.2182221Z   devise/controllers/helpers.ts#deviseGroup  +or +or +or                 3
+2026-12-09T20:29:46.2183309Z   devise/controllers/rememberable.ts#isRememberMeIsActive  +or           1
+2026-12-09T20:29:46.2184435Z   devise/delegator.ts#failureApp  -or +and                               2
+2026-12-09T20:29:46.2185578Z   devise/app/controllers/devise-controller.ts#deviseMapping  +or         1
+2026-12-09T20:29:46.2186821Z   devise/devise.ts#addModule  +and +and +and +and +and +or +and          7
+2026-12-09T20:29:46.2187775Z   devise/encryptor.ts#digest  +or                                        1
+2026-12-09T20:29:46.2188803Z   devise/encryptor.ts#compare  +or                                       1
+2026-12-09T20:29:46.2189817Z   devise/mapping.ts#constructor  +and +or +or +or                        4
+2026-12-09T20:29:46.2190794Z   devise/mapping.ts#strategies  +or                                      1
+2026-12-09T20:29:46.2191827Z   devise/mapping.ts#routes  +or                                          1
+2026-12-09T20:29:46.2193001Z   devise/mapping.ts#fullpath  +or                                        1
+2026-12-09T20:29:46.2194041Z   devise/mapping.ts#defaultUsedHelpers  +and                             1
+2026-12-09T20:29:46.2195019Z   devise/models.ts#devise  -or                                           1
+2026-12-09T20:29:46.2196267Z   devise/models/authenticatable.ts#serializableHash  -or +and            2
+2026-12-09T20:29:46.2197805Z   devise/models/authenticatable.ts#applyToAttributeOrVariable  +and      1
+2026-12-09T20:29:46.2198981Z   devise/models/authenticatable.ts#findOrInitializeWithErrors  -and      1
+2026-12-09T20:29:46.2200358Z   devise/models/confirmable.ts#isActiveForAuthentication  +and           1
+2026-12-09T20:29:46.2201680Z   devise/models/confirmable.ts#sendConfirmationInstructions  +and        1
+2026-12-09T20:29:46.2202684Z 
+2026-12-09T20:29:46.2203369Z Arm tokens — devise (19 row(s))
+2026-12-09T20:29:46.2204168Z   token   missing  invented  rows-missing  rows-invented
+2026-12-09T20:29:46.2204972Z   if      1        28        1             18
+2026-12-09T20:29:46.2205699Z   loop    0        3         0             1
+2026-12-09T20:29:46.2206616Z   rescue  0        0         0             0
+2026-12-09T20:29:46.2207309Z   throw   0        0         0             0
+2026-12-09T20:29:46.2207989Z   try     0        0         0             0
+2026-12-09T20:29:46.2208460Z 
+2026-12-09T20:29:46.2208821Z Mismatched pairs (19)
+2026-12-09T20:29:46.2209820Z   devise/controllers/helpers.ts#defineHelpers  count  +if                                              1
+2026-12-09T20:29:46.2211169Z   devise/controllers/helpers.ts#deviseGroup  count  +if +if +loop +if +loop +if +if +loop +if +if     10
+2026-12-09T20:29:46.2212334Z   devise/delegator.ts#failureApp  count  +if                                                           1
+2026-12-09T20:29:46.2213540Z   devise/app/controllers/devise-controller.ts#navigationalFormats  count  +if                          1
+2026-12-09T20:29:46.2214950Z   devise/app/controllers/devise-controller.ts#respondWithNavigational  count  +if +if                  2
+2026-12-09T20:29:46.2216458Z   devise/devise.ts#addModule  count  +if                                                               1
+2026-12-09T20:29:46.2217783Z   devise/app/controllers/devise/registrations-controller.ts#create  count  +if                         1
+2026-12-09T20:29:46.2219217Z   devise/models.ts#config  count  +if +if                                                              2
+2026-12-09T20:29:46.2220483Z   devise/models/authenticatable.ts#serializableHash  count  +if                                        1
+2026-12-09T20:29:46.2221891Z   devise/models/authenticatable.ts#findOrInitializeWithErrors  count  +if                              1
+2026-12-09T20:29:46.2224719Z   devise/models/authenticatable.ts#deviseParameterFilter  count  +if                                   1
+2026-12-09T20:29:46.2226318Z   devise/models/confirmable.ts#generateConfirmationTokenBang  count  +if                               1
+2026-12-09T20:29:46.2227832Z   devise/parameter-filter.ts#filteredHashByMethodForGivenKeys  count  +if                              1
+2026-12-09T20:29:46.2229436Z   devise/parameter-sanitizer.ts#permit  count  +if                                                     1
+2026-12-09T20:29:46.2230790Z   devise/parameter-sanitizer.ts#castToHash  count  +if                                                 1
+2026-12-09T20:29:46.2232154Z   devise/trails/routes.ts#authenticate  count  +if +if                                                 2
+2026-12-09T20:29:46.2233553Z   devise/trails/routes.ts#authenticated  count  +if +if                                                2
+2026-12-09T20:29:46.2235023Z   devise/strategies/authenticatable.ts#httpAuthenticationKey  count  -if                               1
+2026-12-09T20:29:46.2236595Z   devise/strategies/authenticatable.ts#parseAuthenticationKeyValues  count  +if                        1
+2026-12-09T20:29:46.2237553Z 
+2026-12-09T20:29:46.2238292Z [bg-gates] arms-report: exit 0, ran 1.3s (started 16.0s after launch; this step waited 0.0s)
+2026-12-09T20:29:46.2239562Z ##[endgroup]
+2026-12-09T20:29:46.2240435Z ##[group]arm-throws
+2026-12-09T20:29:47.7227156Z arm-throw gate: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:47.7227578Z arm-throw gate: OK ()
+2026-12-09T20:29:47.7227926Z 
+2026-12-09T20:29:47.7228737Z [bg-gates] arm-throws: exit 0, ran 1.6s (started 17.1s after launch; this step waited 1.5s)
+2026-12-09T20:29:47.7277490Z ##[endgroup]
+2026-12-09T20:29:47.7278210Z ##[group]params
+2026-12-09T20:29:47.7723067Z param-name gate: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:47.7743062Z param-name gate: OK ()
+2026-12-09T20:29:47.7743364Z 
+2026-12-09T20:29:47.7797393Z [bg-gates] params: exit 0, ran 0.5s (started 17.3s after launch; this step waited 0.0s)
+2026-12-09T20:29:47.7827244Z ##[endgroup]
+2026-12-09T20:29:47.7857383Z ##[group]blocks
+2026-12-09T20:29:47.8250271Z block-param gate: skipped 0 row(s) on a bump-ledgered pair
+2026-12-09T20:29:47.8264278Z block-param gate: OK (0 dropped block arm(s) under the mark)
+2026-12-09T20:29:47.8291149Z 
+2026-12-09T20:29:47.8313631Z [bg-gates] blocks: exit 0, ran 0.4s (started 17.8s after launch; this step waited 0.0s)
+2026-12-09T20:29:47.8339909Z ##[endgroup]
+2026-12-09T20:29:47.8347244Z ##[group]predicates
+2026-12-09T20:29:47.8707149Z predicate-kind gate: OK
+2026-12-09T20:29:47.8746465Z 
+2026-12-09T20:29:47.8777285Z [bg-gates] predicates: exit 0, ran 0.5s (started 18.2s after launch; this step waited 0.0s)
+2026-12-09T20:29:47.8778834Z ##[endgroup]
+2026-12-09T20:29:47.8779609Z ##[group]returns
+2026-12-09T20:29:49.1714436Z returns-block gate: OK
+2026-12-09T20:29:49.1715748Z 
+2026-12-09T20:29:49.1716605Z [bg-gates] returns: exit 0, ran 1.7s (started 18.7s after launch; this step waited 1.3s)
+2026-12-09T20:29:49.1758377Z ##[endgroup]
+2026-12-09T20:29:49.1759638Z ##[group]exports
+2026-12-09T20:29:49.2152169Z exports gate: 0 unexported name(s), at the mark.
+2026-12-09T20:29:49.2153896Z 
+2026-12-09T20:29:49.2154339Z [bg-gates] exports: exit 0, ran 0.6s (started 18.8s after launch; this step waited 0.0s)
+2026-12-09T20:29:49.2191695Z ##[endgroup]
+2026-12-09T20:29:49.2192573Z ##[group]parents
+2026-12-09T20:29:49.2485725Z ambiguous-parent gate: OK
+2026-12-09T20:29:49.2486497Z 
+2026-12-09T20:29:49.2487157Z [bg-gates] parents: exit 0, ran 0.5s (started 19.3s after launch; this step waited 0.0s)
+2026-12-09T20:29:49.2517701Z ##[endgroup]
+2026-12-09T20:29:49.2518955Z ##[group]inlined
+2026-12-09T20:29:49.2774247Z inlined-from gate: OK
+2026-12-09T20:29:49.2775173Z 
+2026-12-09T20:29:49.2776007Z [bg-gates] inlined: exit 0, ran 0.9s (started 19.4s after launch; this step waited 0.0s)
+2026-12-09T20:29:49.2802955Z ##[endgroup]
+2026-12-09T20:29:49.2803643Z ##[group]class-paths
+2026-12-09T20:29:54.0716079Z 
+2026-12-09T20:29:54.0717278Z [bg-gates] class-paths: exit 0, ran 5.5s (started 19.7s after launch; this step waited 4.8s)
+2026-12-09T20:29:54.0746519Z ##[endgroup]
+2026-12-09T20:29:54.0747360Z ##[group]privates-manifest
+2026-12-09T20:29:54.1028644Z Wrote /home/runner/work/trails/trails/packages/parity/eslint/rails-private-methods.json — 208 files (2549 names)
+2026-12-09T20:29:54.1029363Z 
+2026-12-09T20:29:54.1030040Z [bg-gates] privates-manifest: exit 0, ran 1.2s (started 8.4s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.1058914Z ##[endgroup]
+2026-12-09T20:29:54.1059732Z ##[group]rails-private
+2026-12-09T20:29:54.1329533Z 
+2026-12-09T20:29:54.1331152Z [bg-gates] rails-private: exit 0, ran 1.1s (started 9.6s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.1359441Z ##[endgroup]
+2026-12-09T20:29:54.1359884Z ##[group]detached-jsdoc
+2026-12-09T20:29:54.1634017Z parity:api:detached: 56 file(s) checked, no detached tag blocks.
+2026-12-09T20:29:54.1635140Z 
+2026-12-09T20:29:54.1635557Z [bg-gates] detached-jsdoc: exit 0, ran 1.8s (started 1.5s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.1665449Z ##[endgroup]
+2026-12-09T20:29:54.1666203Z ##[group]test-compare
+2026-12-09T20:29:54.1925378Z TS Test Extraction Summary:
+2026-12-09T20:29:54.1926042Z   devise: 32 files, 416 tests
+2026-12-09T20:29:54.1926316Z 
+2026-12-09T20:29:54.1926923Z Written to /home/runner/work/trails/trails/packages/parity/lib/test-compare/output/ts-tests.json
+2026-12-09T20:29:54.1927994Z test-compare: skipped 0 mismatch row(s) on a bump-ledgered test
+2026-12-09T20:29:54.1928457Z 
+2026-12-09T20:29:54.1929333Z   1 same-named test(s) across sibling classes in 1 Rails file(s) — keyed by (class, name):
+2026-12-09T20:29:54.1930587Z     (run with --sibling-classes for the file list)
+2026-12-09T20:29:54.1930950Z 
+2026-12-09T20:29:54.1931808Z   1 dynamically-named test(s) in 1 file(s) — matched only on the Ruby-collapsed title:
+2026-12-09T20:29:54.1932655Z     (run with --dynamic for the file list)
+2026-12-09T20:29:54.1932997Z 
+2026-12-09T20:29:54.1933473Z ==========================================================================================
+2026-12-09T20:29:54.1934683Z   devise  —  295/883 tests (1 permanent) (33.4%) (5 skipped)  |  18/58 files  |  0 misplaced
+2026-12-09T20:29:54.1935416Z ==========================================================================================
+2026-12-09T20:29:54.1935718Z 
+2026-12-09T20:29:54.1936343Z   Ruby file                                     Convention TS                                   OK Skip Desc Move Miss Extra  Tot
+2026-12-09T20:29:54.1937068Z   --------------------------------------------- --------------------------------------------- ---- ---- ---- ---- ---- ----- ----
+2026-12-09T20:29:54.1937948Z   models/confirmable_test.rb                    models/confirmable.test.ts                      65    2    0    0    0     0   67
+2026-12-09T20:29:54.1938859Z   models/lockable_test.rb                       models/lockable.test.ts                         42    0    0    0    0     0   42 ✓
+2026-12-09T20:29:54.1939747Z   models/database_authenticatable_test.rb       models/database-authenticatable.test.ts         39    2    0    0    0     0   41
+2026-12-09T20:29:54.1941091Z   models/recoverable_test.rb                    models/recoverable.test.ts                      29    0    0    0    0     0   29 ✓
+2026-12-09T20:29:54.1942365Z   models/rememberable_test.rb                   models/rememberable.test.ts                     21    0    0    0    0     0   21 ✓
+2026-12-09T20:29:54.1943303Z   controllers/internal_helpers_test.rb          controllers/internal-helpers.test.ts            16    1    0    0    0     0   17
+2026-12-09T20:29:54.1944113Z   models_test.rb                                models.test.ts                                  16    0    0    0    0     0   16 ✓
+2026-12-09T20:29:54.1944847Z   models/validatable_test.rb                    models/validatable.test.ts                      14    0    0    0    0     0   14 ✓
+2026-12-09T20:29:54.1945641Z   parameter_sanitizer_test.rb                   parameter-sanitizer.test.ts                     12    0    0    0    0     0   12 ✓
+2026-12-09T20:29:54.1946767Z   devise_test.rb                                devise.test.ts                                  10    0    0    0    0     0   10 ✓
+2026-12-09T20:29:54.1948127Z   models/timeoutable_test.rb                    models/timeoutable.test.ts                       8    0    0    0    0     0    8 ✓
+2026-12-09T20:29:54.1949607Z   models/authenticatable_test.rb                models/authenticatable.test.ts                   7    0    0    0    0     0    7 ✓
+2026-12-09T20:29:54.1951037Z   models/serializable_test.rb                   models/serializable.test.ts                      5    0    0    0    0     0    5 ✓
+2026-12-09T20:29:54.1952423Z   models/trackable_test.rb                      models/trackable.test.ts                         5    0    0    0    0     0    5 ✓
+2026-12-09T20:29:54.1953994Z   controllers/inherited_controller_i18n_messages_test.rb controllers/inherited-controller-i18n-messages.test.ts    2    0    0    0    2     0    4
+2026-12-09T20:29:54.1955559Z   rails_test.rb                                 trails.test.ts                                   2    0    0    0    0     0    2 ✓
+2026-12-09T20:29:54.1956945Z   models/omniauthable_test.rb                   models/omniauthable.test.ts                      1    0    0    0    0     0    1 ✓
+2026-12-09T20:29:54.1958018Z   models/registerable_test.rb                   models/registerable.test.ts                      1    0    0    0    0     0    1 ✓
+2026-12-09T20:29:54.1959337Z   controllers/custom_registrations_controller_test.rb controllers/custom-registrations-controller.test.ts    0    0    0    0    5     0    5 ✗
+2026-12-09T20:29:54.1960619Z   controllers/custom_strategy_test.rb           controllers/custom-strategy.test.ts              0    0    0    0    2     0    2 ✗
+2026-12-09T20:29:54.1961953Z   controllers/helper_methods_test.rb            controllers/helper-methods.test.ts               0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1962801Z   controllers/helpers_test.rb                   controllers/helpers.test.ts                      0    0    0    0   50     0   50 ✗
+2026-12-09T20:29:54.1963986Z   controllers/load_hooks_controller_test.rb     controllers/load-hooks-controller.test.ts        0    0    0    0    1     0    1 ✗
+2026-12-09T20:29:54.1964923Z   controllers/passwords_controller_test.rb      controllers/passwords-controller.test.ts         0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1965989Z   controllers/sessions_controller_test.rb       controllers/sessions-controller.test.ts          0    0    0    0    8     0    8 ✗
+2026-12-09T20:29:54.1966894Z   controllers/url_helpers_test.rb               controllers/url-helpers.test.ts                  0    0    0    0    5     0    5 ✗
+2026-12-09T20:29:54.1967728Z   delegator_test.rb                             delegator.test.ts                                0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1968439Z   failure_app_test.rb                           failure-app.test.ts                              0    0    0    0   46     0   46 ✗
+2026-12-09T20:29:54.1969255Z   generators/active_record_generator_test.rb    generators/active-record-generator.test.ts       0    0    0    0   10     0   10 ✗
+2026-12-09T20:29:54.1970165Z   generators/controllers_generator_test.rb      generators/controllers-generator.test.ts         0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1971049Z   generators/devise_generator_test.rb           generators/devise-generator.test.ts              0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1971909Z   generators/install_generator_test.rb          generators/install-generator.test.ts             0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1972794Z   generators/mongoid_generator_test.rb          generators/mongoid-generator.test.ts             0    0    0    0    2     0    2 ✗
+2026-12-09T20:29:54.1973660Z   generators/views_generator_test.rb            generators/views-generator.test.ts               0    0    0    0    9     0    9 ✗
+2026-12-09T20:29:54.1974480Z   helpers/devise_helper_test.rb                 helpers/devise-helper.test.ts                    0    0    0    0    2     0    2 ✗
+2026-12-09T20:29:54.1975335Z   integration/authenticatable_test.rb           integration/authenticatable.test.ts              0    0    0    0   77     0   77 ✗
+2026-12-09T20:29:54.1976356Z   integration/confirmable_test.rb               integration/confirmable.test.ts                  0    0    0    0   33     0   33 ✗
+2026-12-09T20:29:54.1977267Z   integration/database_authenticatable_test.rb  integration/database-authenticatable.test.ts     0    0    0    0   10     0   10 ✗
+2026-12-09T20:29:54.1978209Z   integration/http_authenticatable_test.rb      integration/http-authenticatable.test.ts         0    0    0    0   11     0   11 ✗
+2026-12-09T20:29:54.1979083Z   integration/lockable_test.rb                  integration/lockable.test.ts                     0    0    0    0   17     0   17 ✗
+2026-12-09T20:29:54.1979913Z   integration/mounted_engine_test.rb            integration/mounted-engine.test.ts               0    0    0    0    4     0    4 ✗
+2026-12-09T20:29:54.1980774Z   integration/omniauthable_test.rb              integration/omniauthable.test.ts                 0    0    0    0   12     0   12 ✗
+2026-12-09T20:29:54.1981616Z   integration/recoverable_test.rb               integration/recoverable.test.ts                  0    0    0    0   31     0   31 ✗
+2026-12-09T20:29:54.1982468Z   integration/registerable_test.rb              integration/registerable.test.ts                 0    0    0    0   33     0   33 ✗
+2026-12-09T20:29:54.1983501Z   integration/rememberable_test.rb              integration/rememberable.test.ts                 0    0    0    0   18     0   18 ✗
+2026-12-09T20:29:54.1984427Z   integration/timeoutable_test.rb               integration/timeoutable.test.ts                  0    0    0    0   18     0   18 ✗
+2026-12-09T20:29:54.1985261Z   integration/trackable_test.rb                 integration/trackable.test.ts                    0    0    0    0    7     0    7 ✗
+2026-12-09T20:29:54.1986326Z   mailers/confirmation_instructions_test.rb     mailers/confirmation-instructions.test.ts        0    0    0    0   16     0   16 ✗
+2026-12-09T20:29:54.1987224Z   mailers/email_changed_test.rb                 mailers/email-changed.test.ts                    0    0    0    0   14     0   14 ✗
+2026-12-09T20:29:54.1988028Z   mailers/mailer_test.rb                        mailers/mailer.test.ts                           0    0    0    0    2     0    2 ✗
+2026-12-09T20:29:54.1988914Z   mailers/reset_password_instructions_test.rb   mailers/reset-password-instructions.test.ts      0    0    0    0   13     0   13 ✗
+2026-12-09T20:29:54.1989841Z   mailers/unlock_instructions_test.rb           mailers/unlock-instructions.test.ts              0    0    0    0   12     0   12 ✗
+2026-12-09T20:29:54.1990646Z   mapping_test.rb                               mapping.test.ts                                  0    0    0    0   17     0   17 ✗
+2026-12-09T20:29:54.1991382Z   omniauth/config_test.rb                       omniauth/config.test.ts                          0    0    0    0    8     0    8 ✗
+2026-12-09T20:29:54.1992167Z   omniauth/url_helpers_test.rb                  omniauth/url-helpers.test.ts                     0    0    0    0    6     0    6 ✗
+2026-12-09T20:29:54.1992921Z   routes_test.rb                                routes.test.ts                                   0    0    0    0   45     0   45 ✗
+2026-12-09T20:29:54.1993685Z   test/controller_helpers_test.rb               test/controller-helpers.test.ts                  0    0    0    0   17     0   17 ✗
+2026-12-09T20:29:54.1994550Z   test/integration_helpers_test.rb              test/integration-helpers.test.ts                 0    0    0    0    3     0    3 ✗
+2026-12-09T20:29:54.1994966Z 
+2026-12-09T20:29:54.1995217Z ==========================================================================================
+2026-12-09T20:29:54.1995752Z   Overall: 295/883 tests (1 permanent) (33.4%) (5 skipped)  |  18/58 files  |  0 misplaced
+2026-12-09T20:29:54.1996685Z ==========================================================================================
+2026-12-09T20:29:54.1996935Z 
+2026-12-09T20:29:54.1996964Z 
+2026-12-09T20:29:54.1997305Z [bg-gates] test-compare: exit 0, ran 4.0s (started 3.3s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.1997979Z ##[endgroup]
+2026-12-09T20:29:54.1998370Z ##[group]assertions
+2026-12-09T20:29:54.2223534Z assertion-mismatch ratchet: comparing against 95339fb1448acd9bd3e2dd6006e5734f212834aa.
+2026-12-09T20:29:54.2224276Z assertion-mismatch ratchet: OK (no counter exceeds its base count).
+2026-12-09T20:29:54.2224844Z 
+2026-12-09T20:29:54.2225195Z [bg-gates] assertions: exit 0, ran 2.8s (started 7.3s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.2251824Z ##[endgroup]
+2026-12-09T20:29:54.2252246Z ##[group]reasons
+2026-12-09T20:29:54.2532285Z parity:api:reasons: 8285 file(s) checked, every @missingRailsCall carries a reason and every CONVERGEABLE receipt names a story.
+2026-12-09T20:29:54.2533094Z 
+2026-12-09T20:29:54.2533673Z [bg-gates] reasons: exit 0, ran 2.3s (started 10.1s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.2560060Z ##[endgroup]
+2026-12-09T20:29:54.2560692Z ##[group]legacy
+2026-12-09T20:29:54.2834818Z legacy compare-script spellings: OK (none reintroduced)
+2026-12-09T20:29:54.2836111Z 
+2026-12-09T20:29:54.2836516Z [bg-gates] legacy: exit 0, ran 8.6s (started 10.7s after launch; this step waited 0.0s)
+2026-12-09T20:29:54.2863689Z ##[endgroup]
+2026-12-09T20:29:54.3137785Z task                          start      ran  exit
+2026-12-09T20:29:54.3140757Z ts-api                          0.0s     9.1s  0
+2026-12-09T20:29:54.3141432Z ruby-api                        0.0s     8.4s  0
+2026-12-09T20:29:54.3142105Z ruby-tests                      0.0s     1.5s  0
+2026-12-09T20:29:54.3142944Z compare                         9.1s     2.8s  0
+2026-12-09T20:29:54.3143638Z extra-tags                     11.9s     2.0s  0
+2026-12-09T20:29:54.3144342Z extra-ratchet                  12.4s     1.9s  0
+2026-12-09T20:29:54.3145031Z body-pins                      13.9s     0.5s  0
+2026-12-09T20:29:54.3145732Z call-mismatches                14.3s     1.4s  0
+2026-12-09T20:29:54.3146935Z call-args                      14.4s     1.6s  0
+2026-12-09T20:29:54.3147448Z ruby-compat                    15.7s     1.5s  0
+2026-12-09T20:29:54.3156269Z arms-report                    16.0s     1.3s  0
+2026-12-09T20:29:54.3157047Z arm-throws                     17.1s     1.6s  0
+2026-12-09T20:29:54.3157842Z params                         17.3s     0.5s  0
+2026-12-09T20:29:54.3158644Z blocks                         17.8s     0.4s  0
+2026-12-09T20:29:54.3159375Z predicates                     18.2s     0.5s  0
+2026-12-09T20:29:54.3160206Z returns                        18.7s     1.7s  0
+2026-12-09T20:29:54.3160952Z exports                        18.8s     0.6s  0
+2026-12-09T20:29:54.3161640Z parents                        19.3s     0.5s  0
+2026-12-09T20:29:54.3162496Z inlined                        19.4s     0.9s  0
+2026-12-09T20:29:54.3163241Z class-paths                    19.7s     5.5s  0
+2026-12-09T20:29:54.3164028Z privates-manifest               8.4s     1.2s  0
+2026-12-09T20:29:54.3164808Z rails-private                   9.6s     1.1s  0
+2026-12-09T20:29:54.3165575Z detached-jsdoc                  1.5s     1.8s  0
+2026-12-09T20:29:54.3166600Z test-compare                    3.3s     4.0s  0
+2026-12-09T20:29:54.3167400Z assertions                      7.3s     2.8s  0
+2026-12-09T20:29:54.3168103Z reasons                        10.1s     2.3s  0
+2026-12-09T20:29:54.3168811Z legacy                         10.7s     8.6s  0
+2026-12-09T20:29:54.3219823Z ##[group]Run set -euo pipefail
+2026-12-09T20:29:54.3220193Z set -euo pipefail
+2026-12-09T20:29:54.3220496Z dir=$RUNNER_TEMP/ruby-extraction
+2026-12-09T20:29:54.3220813Z mkdir -p "$dir"
+2026-12-09T20:29:54.3221205Z pnpm --silent vendor:fetch --print-lib-paths > "$dir/lib-paths.json"
+2026-12-09T20:29:54.3221768Z pnpm --silent vendor:fetch --print-lib-entry-files > "$dir/lib-entry-files.json"
+2026-12-09T20:29:54.3222355Z pnpm --silent vendor:fetch --print-lib-extra-paths > "$dir/lib-extra-paths.json"
+2026-12-09T20:29:54.3222915Z pnpm --silent vendor:fetch --print-test-paths > "$dir/test-paths.json"
+2026-12-09T20:29:54.3223404Z ruby -e 'print RUBY_DESCRIPTION' > "$dir/ruby-version.txt"
+2026-12-09T20:29:54.3223872Z echo "hash=$(cat "$dir"/* | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+2026-12-09T20:29:54.3250431Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:29:54.3250715Z env:
+2026-12-09T20:29:54.3250999Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:54.3251326Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:54.3251660Z ##[endgroup]
+2026-12-09T20:29:55.1257254Z ##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+2026-12-09T20:29:55.1257679Z with:
+2026-12-09T20:29:55.1258190Z   path: packages/parity/lib/api-compare/output/rails-api.json
+packages/parity/lib/test-compare/output/rails-tests.json
+
+2026-12-09T20:29:55.1258983Z   key: ruby-extraction-988cec88a48d0df0-0994591bcd3437b681fd266a946f2527c69e9e45d658c709660e689ecdf65347
+2026-12-09T20:29:55.1259516Z   enableCrossOsArchive: false
+2026-12-09T20:29:55.1259799Z   fail-on-cache-miss: false
+2026-12-09T20:29:55.1260051Z   lookup-only: false
+2026-12-09T20:29:55.1260281Z env:
+2026-12-09T20:29:55.1260490Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:55.1260781Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:55.1261275Z ##[endgroup]
+2026-12-09T20:29:55.4647002Z Cache hit for: ruby-extraction-988cec88a48d0df0-0994591bcd3437b681fd266a946f2527c69e9e45d658c709660e689ecdf65347
+2026-12-09T20:29:56.5449322Z Received 6273487 of 6273487 (100.0%), 7.4 MBs/sec
+2026-12-09T20:29:56.5450192Z Cache Size: ~6 MB (6273487 B)
+2026-12-09T20:29:56.5479429Z [command]/usr/bin/tar -xf /home/runner/work/_temp/bf47d33c-ca43-4a48-a129-19e03808b617/cache.tzst -P -C /home/runner/work/trails/trails --use-compress-program unzstd
+2026-12-09T20:29:56.6592679Z Cache restored successfully
+2026-12-09T20:29:56.6671534Z Cache restored from key: ruby-extraction-988cec88a48d0df0-0994591bcd3437b681fd266a946f2527c69e9e45d658c709660e689ecdf65347
+2026-12-09T20:29:56.6753988Z ##[group]Run set -euo pipefail
+2026-12-09T20:29:56.6754337Z set -euo pipefail
+2026-12-09T20:29:56.6754651Z if [ "$RUBY_EXTRACTION_HIT" != true ]; then
+2026-12-09T20:29:56.6756451Z   (cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 LIB_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-paths.json") LIB_ENTRY_FILES_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-entry-files.json") LIB_EXTRA_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-extra-paths.json") LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb)
+2026-12-09T20:29:56.6758076Z fi
+2026-12-09T20:29:56.6758316Z pnpm parity:api:naming-shape
+2026-12-09T20:29:56.6784504Z shell: /usr/bin/bash -e {0}
+2026-12-09T20:29:56.6784817Z env:
+2026-12-09T20:29:56.6785123Z   SCOPED_PACKAGES: devise
+2026-12-09T20:29:56.6785462Z   PNPM_HOME: /home/runner/setup-pnpm/node_modules/.bin
+2026-12-09T20:29:56.6786069Z   RUBY_EXTRACTION_HIT: true
+2026-12-09T20:29:56.6786332Z ##[endgroup]
+2026-12-09T20:29:56.7330804Z $ parity api:naming-shape
+2026-12-09T20:30:01.9658019Z naming-shape gate: OK (15 changed file(s) in activerecord, actionpack, actionview, activemodel, activesupport, trailties, ruby-compat, warden, autolink, arel, actioncable, activejob, actionmailer, activestorage, actionmailbox, actiontext, rack, rack-session, rack-cors, rack-attack, rack-proxy, rack-protection, rack-test, rack-cache, rackup, did-you-mean, globalid, bcrypt, msgpack, mysql2, pg, sqlite3, marcel, builder, mini-magick, image-processing, rake, thor, zeitwerk, date, nokogiri, libxml-ruby, i18n, solid-cache, tzinfo, solid-queue, solid-cable, raabro, et-orbi, fugit, chronic, mail, mini-mime, net-smtp, listen, vite-assets, vite-trails, rqrcode-core, chunky-png, rqrcode, jwt, web-push, jbuilder, addressable, geared-pagination, html-sanitizer, tse-compiler, turbo, stimulus, lexxy, useragent, responders, orm-adapter, devise)
+2026-12-09T20:30:02.0370407Z Post job cleanup.
+2026-12-09T20:30:02.0374801Z ##[start-action display=Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9;id=__f4ce1508-8dce-4a3c-9750-44142722377a.__actions_cache_2]
+2026-12-09T20:30:02.0994941Z Post job cleanup.
+2026-12-09T20:30:02.2235686Z Cache hit occurred on the primary key tzinfo-data-v1-f960b0c8c06c4328cf8e5c7bad8ec9f71c0739848bb83b3d465e074b8e1e8132, not saving cache.
+2026-12-09T20:30:02.2286825Z ##[end-action id=__f4ce1508-8dce-4a3c-9750-44142722377a.__actions_cache_2;outcome=success;conclusion=success;duration_ms=191]
+2026-12-09T20:30:02.2289512Z ##[start-action display=Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9;id=__f4ce1508-8dce-4a3c-9750-44142722377a.__actions_cache]
+2026-12-09T20:30:05.2948823Z Post job cleanup.
+2026-12-09T20:30:05.4197518Z Cache hit occurred on the primary key build-v2-Linux-ad233e0a0de05458b8e51a6bc9a78b6d956b46d39aa66e164d01e3597f5e926e, not saving cache.
+2026-12-09T20:30:05.4249470Z ##[end-action id=__f4ce1508-8dce-4a3c-9750-44142722377a.__actions_cache;outcome=success;conclusion=success;duration_ms=3195]
+2026-12-09T20:30:05.4355257Z Post job cleanup.
+2026-12-09T20:30:05.4362980Z ##[start-action display=Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce;id=__e69406fa-ef3e-42ca-a848-4b42283351a4.__actions_setup-node]
+2026-12-09T20:30:05.4408580Z Post job cleanup.
+2026-12-09T20:30:05.5554041Z Cache hit occurred on the primary key node-cache-Linux-x64-pnpm-c246305d2c983a94a6b23301d688048e9ce51db7f2fc196228e6ab6faeb9221e, not saving cache.
+2026-12-09T20:30:05.5604584Z ##[end-action id=__e69406fa-ef3e-42ca-a848-4b42283351a4.__actions_setup-node;outcome=success;conclusion=success;duration_ms=123]
+2026-12-09T20:30:05.5607686Z ##[start-action display=Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115;id=__e69406fa-ef3e-42ca-a848-4b42283351a4.__pnpm_action-setup]
+2026-12-09T20:30:05.5643029Z Post job cleanup.
+2026-12-09T20:30:05.7124211Z Pruning is unnecessary.
+2026-12-09T20:30:05.7205606Z ##[end-action id=__e69406fa-ef3e-42ca-a848-4b42283351a4.__pnpm_action-setup;outcome=success;conclusion=success;duration_ms=159]
+2026-12-09T20:30:05.7320238Z Post job cleanup.
+2026-12-09T20:30:05.8282573Z [command]/usr/bin/git version
+2026-12-09T20:30:05.8327298Z git version 2.56.1
+2026-12-09T20:30:05.8365409Z Temporarily overriding HOME='/home/runner/work/_temp/3198f0f9-2142-4ceb-80af-6177434fb39b' before making global git config changes
+2026-12-09T20:30:05.8367485Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T20:30:05.8372010Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/trails/trails
+2026-12-09T20:30:05.8408392Z Removing SSH command configuration
+2026-12-09T20:30:05.8416588Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T20:30:05.8458329Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T20:30:05.8742871Z Removing HTTP extra header
+2026-12-09T20:30:05.8744080Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T20:30:05.8803787Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T20:30:05.9063563Z Removing includeIf entries pointing to credentials config files
+2026-12-09T20:30:05.9071631Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T20:30:05.9111039Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T20:30:05.9513807Z Cleaning up orphan processes

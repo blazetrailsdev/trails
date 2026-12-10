@@ -12,6 +12,9 @@
  * forever, not just until the next backfill.
  */
 export function classifyCompareStep(command: string): string | null {
+  // A `--package` run covers one package, so it is never a full-run step: the
+  // calls summary it prints would land in the whole-repo `"all"` row.
+  if (/(?:^|\s)--package(?:[\s=]|$)/.test(command)) return null;
   if (command.includes("api-compare/compare.ts")) {
     if (command.includes("--privates")) return "api_compare_privates";
     // `--wide-calls` is the pre-rename flag for the same run (CI step "API
