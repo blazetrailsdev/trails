@@ -330,7 +330,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       const sysFail = (error: Error): Error => {
         const code = (error as { code?: string }).code ?? "";
         const errno = (Errno as unknown as Record<string, new (m: string) => Error>)[code];
-        return errno ? new errno(file) : error;
+        return errno ? new errno(command) : error;
       };
       try {
         err =
