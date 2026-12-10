@@ -23,10 +23,12 @@ const SingletonClassMethods = {
  * @noRailsEquivalent PERMANENT
  */
 export const Singleton = {
+  /** @noRailsEquivalent PERMANENT */
   clone(this: object): never {
     throw new TypeError(`can't clone instance of singleton ${rbModName(this.constructor)}`);
   },
 
+  /** @noRailsEquivalent PERMANENT */
   dup(this: object): never {
     throw new TypeError(`can't dup instance of singleton ${rbModName(this.constructor)}`);
   },
