@@ -387,7 +387,8 @@ describe("virtualizeTse", () => {
     });
 
     it("maps a rewritten statement's columns past the inserted await and async", () => {
-      const src = '<% foo(bad) %>\n<% contentFor("s", (i) => { %>x<% }) %>';
+      const src =
+        '<% foo(bad) %>\n<% contentFor("s", (i) => { %>x<% }) %>\n<% assetPath(bad2) // c %>\n<% turboX(bad3) %>';
       const { ts, mappings } = virtualizeTseWithDeltas(src, scope);
       const lines = ts.split("\n");
       const at = (line: string, needle: string) => {
@@ -399,6 +400,8 @@ describe("virtualizeTse", () => {
         return src.split("\n")[m.srcLine].slice(m.srcCol! + genCol - m.genCol!);
       };
       expect(at("await foo(bad)", "bad")).toMatch(/^bad\)/);
+      expect(at("await assetPath(bad2)", "assetPath")).toMatch(/^assetPath\(bad2\)/);
+      expect(at("await turboX(bad3)", "turboX")).toMatch(/^turboX\(bad3\)/);
       expect(at("await contentFor(", "(i) =>")).toMatch(/^\(i\) =>/);
       expect(at("await contentFor(", '"s"')).toMatch(/^"s"/);
     });

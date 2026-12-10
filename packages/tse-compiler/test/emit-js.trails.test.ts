@@ -84,6 +84,9 @@ describe("awaited <% %> block helpers", () => {
     expect(code("<% turboExemptsPageFromCache() %>")).toContain(
       "await turboExemptsPageFromCache()",
     );
+    expect(code('<% provide("a", 1); provide("b", 2) %>')).toContain(
+      'await provide("a", 1); await provide("b", 2)',
+    );
     expect(code("<% const a = f() %>")).not.toContain("await");
     expect(code("<% f().g = 1 %>")).not.toContain("await");
   });

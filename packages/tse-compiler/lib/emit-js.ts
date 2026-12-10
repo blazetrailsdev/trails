@@ -281,22 +281,43 @@ function asyncBlock(value: string): string {
   );
 }
 
+function awaitedCall(value: string, mask: boolean[], start: number, end: number): string {
+  const segment = value.slice(start, end);
+  const m = STATEMENT_CALL_RE.exec(segment);
+  if (m === null || m[2] !== undefined) return segment;
+  const close = closingParen(value, mask, start + m[0].length - 1);
+  if (close === -1 || close >= end) return segment;
+  const tail = [...value.slice(close + 1, end)].filter((_, i) => mask[close + 1 + i]).join("");
+  if (!/^\s*$/.test(tail)) return segment;
+  return `${m[1]}await ${segment.slice(m[1].length)}`;
+}
+
 function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
   if (node.kind !== "code" || !awaits) return node;
-  const m = STATEMENT_CALL_RE.exec(node.value);
-  if (m === null) return node;
-  const mask = codeMask(node.value);
-  const close = closingParen(node.value, mask, m[0].length - 1);
-  const awaited = m[2] === undefined ? `${m[1]}await ${node.value.slice(m[1].length)}` : node.value;
-  if (FUNCTION_BLOCK_RE.test(node.value.trimEnd())) {
-    if (close !== -1 || !ASYNC_BLOCK_HELPER_RE.test(m[3])) return node;
+  const value = node.value;
+  const mask = codeMask(value);
+  if (FUNCTION_BLOCK_RE.test(value.trimEnd())) {
+    const m = STATEMENT_CALL_RE.exec(value);
+    if (m === null || !ASYNC_BLOCK_HELPER_RE.test(m[3])) return node;
+    if (closingParen(value, mask, m[0].length - 1) !== -1) return node;
+    const awaited = m[2] === undefined ? `${m[1]}await ${value.slice(m[1].length)}` : value;
     return { ...node, value: asyncBlock(awaited) };
   }
-  const tail = [...node.value.slice(close + 1)].filter((_, i) => mask[close + 1 + i]).join("");
-  if (m[2] !== undefined || close === -1 || !/^\s*;?\s*$/.test(tail)) {
-    return node;
+  let out = "";
+  let start = 0;
+  let depth = 0;
+  for (let i = 0; i <= value.length; i++) {
+    if (i < value.length) {
+      if (!mask[i]) continue;
+      const ch = value[i];
+      if (ch === "(" || ch === "[" || ch === "{") depth++;
+      else if (ch === ")" || ch === "]" || ch === "}") depth--;
+      if (ch !== ";" || depth !== 0) continue;
+    }
+    out += awaitedCall(value, mask, start, i) + (i < value.length ? ";" : "");
+    start = i + 1;
   }
-  return { ...node, value: awaited };
+  return out === value ? node : { ...node, value: out };
 }
 
 export function* emitSteps(

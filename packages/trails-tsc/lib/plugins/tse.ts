@@ -71,14 +71,19 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   const runs: [number, number][] = [];
   let i = 0;
   let inRun = false;
-  for (let j = 0; j < emitted.length; j++) {
-    if (i < source.length && emitted[j] === source[i]) {
-      if (!inRun) runs.push([i, j]);
-      inRun = true;
-      i++;
-    } else {
+  for (let j = 0; j < emitted.length; ) {
+    const inserted = ["await ", "async "].find(
+      (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
+    );
+    if (inserted !== undefined) {
       inRun = false;
+      j += inserted.length;
+      continue;
     }
+    if (!inRun) runs.push([i, j]);
+    inRun = true;
+    i++;
+    j++;
   }
   runs.push([i, emitted.length]);
   return runs;
