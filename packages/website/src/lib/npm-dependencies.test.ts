@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { npmDependencies, npmDependencyLines } from "./npm-dependencies.js";
+
+describe("npmDependencies", () => {
+  it("lists non-workspace dependencies, optional and peer ones marked", () => {
+    const deps = npmDependencies({
+      dependencies: { "@blazetrails/activesupport": "workspace:*", tinyglobby: "^0.2.16" },
+      optionalDependencies: { bcrypt: "^6.0.0" },
+      peerDependencies: { ioredis: ">=6.0.0", pg: ">=8.19.0", "local-thing": "workspace:^" },
+      peerDependenciesMeta: { ioredis: { optional: true } },
+    });
+    expect(deps).toEqual([
+      { name: "bcrypt", range: "^6.0.0", kind: "optional" },
+      { name: "ioredis", range: ">=6.0.0", kind: "optional peer" },
+      { name: "pg", range: ">=8.19.0", kind: "peer" },
+      { name: "tinyglobby", range: "^0.2.16", kind: "dependency" },
+    ]);
+  });
+
+  it("ignores devDependencies", () => {
+    expect(npmDependencies({ devDependencies: { vitest: "^3" } } as never)).toEqual([]);
+  });
+});
+
+describe("npmDependencyLines", () => {
+  it("says so when there are none", () => {
+    expect(npmDependencyLines([]).join("\n")).toContain(
+      "## npm dependencies\n\nNone: this package depends only on trails packages.",
+    );
+  });
+
+  it("links each package to npm and escapes pipes in ranges", () => {
+    const text = npmDependencyLines([
+      { name: "@aws-sdk/client-s3", range: "^15 || ^16", kind: "optional peer" },
+    ]).join("\n");
+    expect(text).toContain(
+      "| [`@aws-sdk/client-s3`](https://www.npmjs.com/package/@aws-sdk/client-s3) | `^15 \\|\\| ^16` | optional peer |",
+    );
+  });
+});
