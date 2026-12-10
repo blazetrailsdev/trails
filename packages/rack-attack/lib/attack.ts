@@ -70,7 +70,7 @@ export class Attack {
       DalliProxy._Dalli = await import("memjs");
     },
     redis: async () => {
-      RedisProxy._Redis = await import("ioredis");
+      RedisProxy._Redis = await import("@blazetrails/redis");
     },
     connection_pool: async () => {
       DalliProxy._ConnectionPool = await import("generic-pool");

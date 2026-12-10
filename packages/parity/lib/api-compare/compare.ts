@@ -3715,6 +3715,25 @@ export function flattenIncludedMethodInfos(
 }
 
 /**
+ * Whether an include-credited pair compares a flattened mixin method against
+ * an includer's own override.
+ *
+ * `Redis::Commands` flattens `Hashes#himport_prepare`
+ * (`vendor/redis/v6.1.1/lib/redis/commands/hashes.rb:591`) and the arm finds
+ * `Redis#himportPrepare` in `redis.ts`, but that member ports `Redis`'s own
+ * override (`vendor/redis/v6.1.1/lib/redis.rb:185`), which the file's own
+ * bucket already pairs. Holding the override to the mixin body charges it
+ * the calls and raises the override does not make.
+ */
+export function includeCreditPairsAnOverride(
+  mixinFile: string | undefined,
+  mirrorRubyNames: ReadonlySet<string> | undefined,
+  rubyName: string,
+): boolean {
+  return mixinFile !== undefined && mirrorRubyNames?.has(rubyName) === true;
+}
+
+/**
  * Whether a (flattened) Ruby method makes its host a separate owner of the
  * name. A same-file module's body flattened onto its includer is one body,
  * not a second owner: `TestCase::Behavior#controller_class_name` copied onto
@@ -6867,12 +6886,17 @@ function compareUnder(
               credit.compared.tsFile,
               rubyModule,
               credit.arm === "include" &&
-                writerPairedWithReader(
+                (includeCreditPairsAnOverride(
+                  mixinFile,
+                  rubyNamesByMirrorTs.get(credit.compared.tsFile),
                   rubyName,
-                  credit.compared.tsName,
-                  siblingRubyNames,
-                  conventions,
-                ),
+                ) ||
+                  writerPairedWithReader(
+                    rubyName,
+                    credit.compared.tsName,
+                    siblingRubyNames,
+                    conventions,
+                  )),
               false,
               level,
             );
