@@ -107,8 +107,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1118228,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1130393,
+      "reason": "Kernel#spawn, Singleton, Psych revive_hash merge keys and Enumerator#map ported (trails#11313)"
     },
     "unpacked": {
       "value": 5528808,
