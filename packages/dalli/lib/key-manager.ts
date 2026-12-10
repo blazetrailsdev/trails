@@ -145,10 +145,12 @@ export class KeyManager {
 
   truncatedKey(key: string): string {
     const digest = this.digestClass().hexdigest(key);
-    let prefix = key.slice(0, Math.max(this.prefixLength(digest), 0));
+    let prefix = Array.from(key)
+      .slice(0, Math.max(this.prefixLength(digest), 0))
+      .join("");
     let truncated = `${prefix}${KeyManager.TRUNCATED_KEY_SEPARATOR}${digest}`;
     while (this.wireLength(truncated) > KeyManager.MAX_KEY_LENGTH && prefix !== "") {
-      prefix = prefix.slice(0, -1);
+      prefix = Array.from(prefix).slice(0, -1).join("");
       truncated = `${prefix}${KeyManager.TRUNCATED_KEY_SEPARATOR}${digest}`;
     }
     if (this.wireLength(truncated) <= KeyManager.MAX_KEY_LENGTH) return truncated;
