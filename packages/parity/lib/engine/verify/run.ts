@@ -20,6 +20,7 @@ import { OLD_GATES, type OldGate } from "./adapters.js";
 import {
   type GateDiff,
   type GateOutput,
+  type Cost,
   type GateRun,
   diffGate,
   notPorted,
@@ -48,7 +49,7 @@ export interface Engines {
   runOld(gate: OldGate, scope: string | null): Promise<GateRun>;
   runNew(module: string, scope: string | null): Promise<GateRun>;
   /** Runs a gate an old gate reads the output of; once per verify. */
-  prepare(command: string, scope: string | null): Promise<void>;
+  prepare(command: string, scope: string | null): Promise<Cost>;
 }
 
 interface Options {
@@ -58,13 +59,14 @@ interface Options {
 }
 
 const OUTPUT_DIR = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output");
+const VERIFY_DIR = path.join(ROOT_DIR, "packages/parity/lib/engine/verify/output");
 const PARITY_BIN = "packages/parity/bin/parity.js";
 const CHILD = "packages/parity/lib/engine/verify/child.ts";
 
 export function parseArgs(argv: string[]): Options {
   const [verb, ...rest] = argv;
   if (verb !== "verify") throw new Error("usage: parity-next verify [gate…] [--package <pkg>]");
-  const options: Options = { gates: [], scope: null, out: path.join(OUTPUT_DIR, "verify.json") };
+  const options: Options = { gates: [], scope: null, out: path.join(VERIFY_DIR, "verify.json") };
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === "--package" || arg === "--out") {
@@ -87,7 +89,7 @@ export async function verify(
   engines: Engines,
 ): Promise<GateDiff[]> {
   const diffs: GateDiff[] = [];
-  const prepared = new Set<string>();
+  const prepared = new Map<string, Cost>();
   for (const gate of gates) {
     const old = Object.hasOwn(engines.old, gate) ? engines.old[gate] : undefined;
     const next = Object.hasOwn(engines.new, gate) ? engines.new[gate] : undefined;
@@ -96,16 +98,36 @@ export async function verify(
       continue;
     }
     const gateScope = old.scoped ? scope : null;
-    for (const command of old.requires) {
-      if (prepared.has(command)) continue;
-      prepared.add(command);
-      await engines.prepare(command, scope);
-    }
-    diffs.push(
-      diffGate(gate, await engines.runOld(old, gateScope), await engines.runNew(next, gateScope)),
-    );
+    const oldRun = { ...(await requiredFirst(old, scope, engines, prepared)) };
+    const run = await engines.runOld(old, gateScope);
+    run.wallMs += oldRun.wallMs;
+    run.peakRssKb = Math.max(run.peakRssKb, oldRun.peakRssKb);
+    diffs.push(diffGate(gate, run, await engines.runNew(next, gateScope)));
   }
   return diffs;
+}
+
+/**
+ * Runs the gates `old` reads the output of, once per verify, and answers their
+ * cost: a new gate's child does its own extraction, so the old side carries it too.
+ */
+async function requiredFirst(
+  old: OldGate,
+  scope: string | null,
+  engines: Engines,
+  prepared: Map<string, Cost>,
+): Promise<Cost> {
+  const total: Cost = { wallMs: 0, peakRssKb: 0 };
+  for (const command of old.requires) {
+    let cost = prepared.get(command);
+    if (cost === undefined) {
+      cost = await engines.prepare(command, scope);
+      prepared.set(command, cost);
+    }
+    total.wallMs += cost.wallMs;
+    total.peakRssKb = Math.max(total.peakRssKb, cost.peakRssKb);
+  }
+  return total;
 }
 
 /** Runs `args` under `/usr/bin/time`, whose `%M` is the tree's peak RSS, with its output in `log`. */
@@ -179,10 +201,11 @@ function runNew(module: string, scope: string | null, env: Env): Promise<GateRun
   });
 }
 
-async function prepare(command: string, scope: string | null, env: Env): Promise<void> {
-  await inTempDir(async (dir) => {
-    const { exit, text } = await timed(parityArgs([command], scope), env, dir);
+function prepare(command: string, scope: string | null, env: Env): Promise<Cost> {
+  return inTempDir(async (dir) => {
+    const { exit, text, wallMs, peakRssKb } = await timed(parityArgs([command], scope), env, dir);
     if (exit !== 0) throw new Error(`verify: ${command} exited ${exit}:\n${text}`);
+    return { wallMs, peakRssKb };
   });
 }
 

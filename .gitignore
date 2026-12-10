@@ -5,6 +5,7 @@ dist-test/
 packages/parity/lib/test-compare/output/
 packages/parity/lib/api-compare/output/
 packages/parity/lib/output/
+packages/parity/lib/engine/verify/output/
 scripts/test-deps/output/
 scripts/guides-typecheck/.tmp/
 packages/parity/lib/api-compare/.rack-source

@@ -5,6 +5,7 @@
  *
  * Pure apart from the `readOutput` the caller hands in: no `process`.
  */
+import { classifyCompareStep } from "../../sync-stats/classify-compare-step.js";
 import { type ContractValues, contractValues } from "../../sync-stats/contract-values.js";
 import type { Finding } from "../index/facts.js";
 import type { GateOutput, VerdictRow } from "./verify.js";
@@ -63,12 +64,16 @@ interface MismatchRow {
   rubyName: string;
   rubyModule?: string;
   position?: number;
+  tsFile: string;
+  tsName: string;
 }
 
 /**
  * One finding per artifact row. The subject keeps every field that tells two
  * rows apart: param-name rows differ by `position` and block-param rows by
- * `rubyModule` (`api-compare/compare.ts`, where each artifact is written).
+ * `rubyModule`, and a param-name row carries no module, so two same-named
+ * methods in one Ruby file differ only by their TS side (`api-compare/compare.ts`,
+ * where each artifact is written).
  */
 export function mismatchFindings(
   rows: readonly MismatchRow[],
@@ -82,7 +87,7 @@ export function mismatchFindings(
       gate,
       package: row.package,
       file: row.rubyFile,
-      subject: [row.rubyModule, row.rubyName, row.position]
+      subject: [row.rubyModule, row.rubyName, row.position, row.tsFile, row.tsName]
         .filter((part) => part !== undefined)
         .join("#"),
       kind,
@@ -95,11 +100,21 @@ export function mismatchFindings(
  * The stats contract's reading of a gate's printed output, or null when it
  * carries no stats line. The contract reads CI job logs, which split steps on
  * a `##[group]Run <command>` header, so the output is given the header its CI
- * step carries.
+ * step carries. Only the values the sync reads from that step are kept: a
+ * step's text alone would otherwise feed the whole-log fallbacks.
  */
 export function printedStats(command: string, text: string): ContractValues | null {
-  const values = contractValues(`##[group]Run ${command}\n${text}\n##[group]end\n`);
-  values.steps = [];
+  const all = contractValues(`##[group]Run ${command}\n${text}\n##[group]end\n`);
+  const step = classifyCompareStep(command);
+  const values: ContractValues = {
+    steps: [],
+    api: step === "api_compare" ? all.api : {},
+    privates: step === "api_compare_privates" ? all.privates : {},
+    tests: step === "test_compare" ? all.tests : {},
+    calls: step === "api_calls" ? all.calls : null,
+    callArgs: step === "api_calls" ? all.callArgs : null,
+    ledger: [],
+  };
   const empty =
     Object.keys(values.api).length === 0 &&
     Object.keys(values.privates).length === 0 &&

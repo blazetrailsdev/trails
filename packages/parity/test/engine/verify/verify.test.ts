@@ -68,6 +68,7 @@ function engines(old: GateOutput, next: GateOutput | null, prepared: string[] = 
     runNew: next === null ? run(BASE, 0) : run(next, 500),
     prepare: async (command) => {
       prepared.push(command);
+      return { wallMs: 1000, peakRssKb: 4096 };
     },
   };
 }
@@ -147,7 +148,7 @@ describe("equivalence harness", () => {
         status: "differs",
         diffCount: 1,
         differingIds: ["exit"],
-        old: { wallMs: 3000, peakRssKb: 2048 },
+        old: { wallMs: 4000, peakRssKb: 4096 },
         new: { wallMs: 500, peakRssKb: 2048 },
       },
     ]);
@@ -187,19 +188,39 @@ describe("old-gate adapters", () => {
     const steps = extractStepLogs(log);
     const expected = contractValues(log);
     const body = (step: string) => steps.get(step)!.split("\n").slice(1).join("\n");
-    expect(
-      printedStats("packages/parity/lib/api-compare/compare.ts --calls", body("api_calls")),
-    ).toMatchObject({ calls: expected.calls, callArgs: expected.callArgs });
-    expect(
-      printedStats("packages/parity/lib/api-compare/compare.ts", body("api_compare"))?.api,
-    ).toEqual(expected.api);
+    const none = {
+      steps: [],
+      api: {},
+      privates: {},
+      tests: {},
+      calls: null,
+      callArgs: null,
+      ledger: [],
+    };
+    const compare = "packages/parity/lib/api-compare/compare.ts";
+    expect(printedStats(`${compare} --calls`, body("api_calls"))).toEqual({
+      ...none,
+      calls: expected.calls,
+      callArgs: expected.callArgs,
+    });
+    expect(printedStats(`${compare} --privates`, body("api_compare_privates"))).toEqual({
+      ...none,
+      privates: expected.privates,
+    });
+    expect(printedStats(compare, body("api_compare"))).toEqual({ ...none, api: expected.api });
     expect(
       printedStats("packages/parity/lib/api-compare/compare.ts", "nothing printed"),
     ).toBeNull();
   });
 
   it("keeps rows that differ only by position or module distinct", () => {
-    const row = { package: "activerecord", rubyFile: "core.rb", rubyName: "find" };
+    const row = {
+      package: "activerecord",
+      rubyFile: "core.rb",
+      rubyName: "find",
+      tsFile: "core.ts",
+      tsName: "find",
+    };
     const params = mismatchFindings(
       [
         { ...row, position: 0 },
@@ -218,10 +239,17 @@ describe("old-gate adapters", () => {
       "block-param",
       "activerecord",
     );
-    expect(params.map((f) => f.subject)).toEqual(["find#0", "find#1"]);
+    const sameNamed = mismatchFindings(
+      [row, { ...row, tsFile: "core/class-methods.ts" }],
+      "parity:api:params",
+      "param-name",
+      null,
+    );
+    expect(params.map((f) => f.subject)).toEqual(["find#0#core.ts#find", "find#1#core.ts#find"]);
     expect(blocks.map((f) => f.subject)).toEqual([
-      "ActiveRecord::Core#find",
-      "ActiveRecord::Base#find",
+      "ActiveRecord::Core#find#core.ts#find",
+      "ActiveRecord::Base#find#core.ts#find",
     ]);
+    expect(new Set(sameNamed.map((f) => f.subject)).size).toBe(2);
   });
 });
