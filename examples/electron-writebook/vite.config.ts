@@ -1,10 +1,12 @@
 import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
+import { trailsPlugin } from "@blazetrails/vite-server-trails";
 import { defineConfig } from "vite";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig({
+  plugins: [trailsPlugin()],
   test: {
     root: path("."),
     include: process.env.TRAILS_SYSTEM_TESTS

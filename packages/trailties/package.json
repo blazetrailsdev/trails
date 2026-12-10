@@ -114,10 +114,6 @@
       "types": "./dist/testing/maintain-test-schema.d.ts",
       "default": "./dist/testing/maintain-test-schema.js"
     },
-    "./vite": {
-      "types": "./dist/server/vite-plugin.d.ts",
-      "default": "./dist/server/vite-plugin.js"
-    },
     "./template-builder": {
       "types": "./dist/template-builder/index.d.ts",
       "default": "./dist/template-builder/index.js"

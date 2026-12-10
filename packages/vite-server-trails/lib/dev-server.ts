@@ -3,7 +3,7 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { Handler } from "@blazetrails/rackup";
 import { createServer, type ViteDevServer } from "vite";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
-import { trailsPlugin } from "./vite-plugin.js";
+import { trailsPlugin } from "./plugin.js";
 
 export interface DevServerOptions {
   port: number;
@@ -12,10 +12,7 @@ export interface DevServerOptions {
   app?: RackApp | RackMiddleware;
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @noRailsEquivalent PERMANENT */
 export class DevServer {
   private port: number;
   private host: string;

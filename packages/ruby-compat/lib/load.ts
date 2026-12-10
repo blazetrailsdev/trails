@@ -77,10 +77,23 @@ export function registerCompiledFiles(
  * @noRailsEquivalent PERMANENT
  */
 export function isCompiledFile(fname: string): boolean {
-  const full = File.expandPath(fname);
+  return compiledFileEvaluation(File.expandPath(fname)) !== undefined;
+}
+
+/**
+ * The thunk {@link registerCompiledFiles} registered for the expanded path
+ * `full`, else for its `.js` sibling, the import `load_iseq_eval`
+ * (`vendor/ruby/v3.3.11/load.c:744`) makes of it. Zeitwerk reads it for a
+ * file a loader owns, so a table `@blazetrails/vite-server-trails`'s
+ * `import.meta.glob` registers serves both.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function compiledFileEvaluation(full: string): (() => Promise<unknown>) | undefined {
   return (
-    compiledFiles.has(full) ||
-    (full.endsWith(".ts") && compiledFiles.has(`${full.slice(0, -3)}.js`))
+    compiledFiles.get(full) ??
+    (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined)
   );
 }
 
@@ -195,8 +208,7 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
     (fresh ? undefined : fileEvaluation?.(full)) ??
     (fresh && loadedFiles.has(full) && (await File.isExistAsync(full))
       ? undefined
-      : (compiledFiles.get(full) ??
-        (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined)));
+      : compiledFileEvaluation(full));
   let exports: Record<string, unknown>;
   try {
     if (compiled !== undefined) {

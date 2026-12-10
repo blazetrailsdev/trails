@@ -528,6 +528,10 @@ const alias = {
   "@blazetrails/zeitwerk": path.resolve(__dirname, "packages/zeitwerk/lib/zeitwerk.ts"),
   "@blazetrails/vite-assets/": path.resolve(__dirname, "packages/vite-assets/lib") + "/",
   "@blazetrails/vite-assets": path.resolve(__dirname, "packages/vite-assets/lib/index.ts"),
+  "@blazetrails/vite-server-trails": path.resolve(
+    __dirname,
+    "packages/vite-server-trails/lib/index.ts",
+  ),
   "@blazetrails/vite-trails/": path.resolve(__dirname, "packages/vite-trails/lib") + "/",
   "@blazetrails/vite-trails": path.resolve(__dirname, "packages/vite-trails/lib/index.ts"),
   "@blazetrails/fugit": path.resolve(__dirname, "packages/fugit/lib/fugit.ts"),
@@ -960,6 +964,7 @@ export default defineConfig({
             "packages/zeitwerk/**",
             "packages/vite-assets/**",
             "packages/vite-trails/**",
+            "packages/vite-server-trails/**",
             "packages/stimulus/**",
             "packages/fugit/**",
             "packages/sqlite3/**",
@@ -1021,6 +1026,7 @@ export default defineConfig({
             : undefined,
           include: [
             "packages/trailties/test/**/*.test.ts",
+            "packages/vite-server-trails/test/**/*.test.ts",
             "packages/solid-cable/test/generators/**/*.test.ts",
             "packages/solid-queue/test/generators/**/*.test.ts",
             "packages/solid-queue/test/update-generator.test.ts",

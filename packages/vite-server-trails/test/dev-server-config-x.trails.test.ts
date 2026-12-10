@@ -3,9 +3,9 @@ import { Base } from "@blazetrails/activerecord";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../../lib/application.js";
-import { DevServer } from "../../lib/server/dev-server.js";
-import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
+import { Application } from "@blazetrails/trailties";
+import { DevServer } from "../lib/dev-server.js";
+import { Trails, _resetTrailsEnv } from "@blazetrails/trailties/trails";
 
 describe("the development server", () => {
   let savedEnv: string | undefined;
@@ -30,8 +30,9 @@ describe("the development server", () => {
     setEnv("DATABASE_URL", `sqlite3:${dir}/development.sqlite3`);
     _resetTrailsEnv();
 
-    await import("../fixtures/boot-app/config/application.js");
-    const root = new URL("../fixtures/boot-app", import.meta.url).pathname;
+    const app = new URL("../../trailties/test/fixtures/boot-app/", import.meta.url);
+    await import(new URL("config/application.ts", app).href);
+    const root = app.pathname.slice(0, -1);
     Trails.application!.config.setRoot(root);
     await Trails.initialize();
 
