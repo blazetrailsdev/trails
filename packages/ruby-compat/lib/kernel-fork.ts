@@ -150,7 +150,6 @@ export async function rbFSpawn(
   const options = typeof last === "object" ? (rest.pop() as typeof last) : {};
   let args: string[] | null = rest.length === 0 ? null : (rest as string[]);
   if (args === null) {
-    // `rb_exec_fill_args`' `use_shell` scan (`vendor/ruby/v3.3.11/process.c:2582-2667`).
     const prog = command;
     let firstStart = -1;
     let firstLen = 0;
