@@ -1029,6 +1029,7 @@ const TRAILS_PACKAGES: TrailsPackage[] = [
   ["@blazetrails/activerecord-cli"],
   ["@blazetrails/sqlite3", (g) => g.options.skipActiveRecord || g.database.name !== "sqlite3"],
   ["@blazetrails/trails-tsc"],
+  ["@blazetrails/vite-server-trails"],
 ];
 
 export class PackageEntry {

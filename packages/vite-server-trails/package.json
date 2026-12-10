@@ -1,0 +1,43 @@
+{
+  "name": "@blazetrails/vite-server-trails",
+  "version": "0.1.0-alpha0.10",
+  "description": "Vite plugin that hosts a Trails application: the autoload import graph and the Rack app as dev-server middleware",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/vite-server-trails"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "vite": "^7.0.0"
+  },
+  "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/zeitwerk": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

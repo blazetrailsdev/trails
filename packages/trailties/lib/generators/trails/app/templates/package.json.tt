@@ -1,5 +1,9 @@
 <%
-  const devDependencies = ["@blazetrails/activerecord-cli", "@blazetrails/trails-tsc"];
+  const devDependencies = [
+    "@blazetrails/activerecord-cli",
+    "@blazetrails/trails-tsc",
+    "@blazetrails/vite-server-trails",
+  ];
   const packages = (development) =>
     JSON.parse(
       `{${this.packageEntries()
