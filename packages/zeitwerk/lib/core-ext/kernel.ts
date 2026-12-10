@@ -2,6 +2,7 @@ import { Kernel } from "@blazetrails/ruby-compat/include";
 import {
   LOADED_FEATURES,
   compiledFileEvaluation,
+  loadImport,
   setFileEvaluation,
 } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -75,14 +76,15 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   if (loader == null || cref === undefined) return undefined;
 
   const thunk =
-    compiledFileEvaluation(fname) ??
-    (loader._generation === 1 ? loader.imports?.[cref.path()] : undefined);
+    loader._generation === 1
+      ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
+      : undefined;
   if (thunk !== undefined) return thunk;
 
   const url = getPath().pathToFileURL!(fname);
   if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
   const importer = loader.importer;
-  return importer !== null ? () => importer(url.href) : () => import(url.href);
+  return importer !== null ? () => importer(url.href) : () => loadImport(url.href);
 }
 
 setFileEvaluation(_evaluation);

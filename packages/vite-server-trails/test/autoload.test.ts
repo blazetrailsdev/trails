@@ -31,6 +31,7 @@ describe("virtual:trails/autoload", () => {
       "test/models/post.ts": "export {};\n",
       "node_modules/pkg/index.js": "export {};\n",
       "load-stub.js": [
+        "export function setLoadImporter() {}",
         "export function registerCompiledFiles(root, files) {",
         "  globalThis.__trailsAutoload = { root, files };",
         "}",
@@ -64,6 +65,7 @@ describe("virtual:trails/autoload", () => {
       "../config/initializers/inflections.ts",
       "../extras/money.ts",
       "../load-stub.js",
+      "../test/models/post.ts",
     ]);
     const post = (await files["../app/models/post.ts"]()) as { Post: unknown };
     expect(post.Post).toBe(
