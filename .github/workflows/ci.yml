@@ -1410,7 +1410,7 @@ jobs:
     name: Generated App Tests
     needs: changes
     if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') &&
       ((contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
       (needs.changes.outputs.docs_only != 'true' &&
       (needs.changes.outputs.trailties_affected == 'true' ||
@@ -3393,7 +3393,7 @@ jobs:
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
-    name: CI
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
     if: ${{ always() }}
     needs:
       - changes
@@ -3475,6 +3475,7 @@ jobs:
           MYSQL_PREPARED_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && !(github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'run-mysql-prepared') || needs.changes.outputs.release == 'true')) }}
           DB_ADAPTERS_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && needs.changes.outputs.db_adapter_affected != 'true' && !contains(github.event.pull_request.labels.*.name, 'run-db-adapters') && needs.changes.outputs.release != 'true' }}
           SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
+          VITE_BUNDLE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') }}
           QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
           PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}
           TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
@@ -3505,7 +3506,7 @@ jobs:
               [ "$result" = "skipped" ] || continue
               case "$job" in
                 unit-tests|leaf-tests|actionpack-tests|system-tests|trailties-tests|generated-app-tests|sqlite-tests)
-                  if [ "$SUITES_DRAFT_DEFERRED" = "true" ]; then
+                  if [ "$SUITES_DRAFT_DEFERRED" = "true" ] && { [ "$job" != generated-app-tests ] || [ "$VITE_BUNDLE_LABEL" != "true" ]; }; then
                     continue
                   fi
                   ;;
@@ -3720,7 +3721,7 @@ jobs:
           fi
           jq -r '
             .jobs[]
-            | select(.name != "CI")
+            | select(.name != "CI" and .name != "CI (draft)")
             | select(.started_at != null and .completed_at != null)
             | [
                 ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)),

@@ -1326,6 +1326,29 @@ describe("CI runs every tooling test suite", () => {
     }
   });
 
+  it("keeps the sharded-suite draft deferral and the ci aggregate allow-list in agreement", async () => {
+    const text = await readFile(CI_YML, "utf8");
+    const wf = parseYaml(text);
+    const clause =
+      "github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci')";
+    const gated = Object.entries(wf.jobs as Record<string, { if?: unknown }>)
+      .filter(
+        ([, job]) => typeof job.if === "string" && job.if.replace(/\s+/g, " ").includes(clause),
+      )
+      .map(([name]) => name)
+      .sort();
+    const allowed = /^ {16}([a-z|-]+)\)\n {18}if \[ "\$SUITES_DRAFT_DEFERRED" = "true" \]/m
+      .exec(text)![1]
+      .split("|")
+      .sort();
+    expect(gated.length).toBeGreaterThan(0);
+    expect(allowed).toEqual(gated);
+    expect(wf.jobs.ci.name).toContain(
+      wf.jobs.ci.steps[0].env.SUITES_DRAFT_DEFERRED.replace(/^\$\{\{ | \}\}$/g, ""),
+    );
+    expect(wf.jobs.ci.name).toContain("'CI (draft)'");
+  });
+
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
   // — the rule source, its exclude JSON, the eslint pin, a file a rule parses
   // for its data — would otherwise be re-run over a file set that cannot
