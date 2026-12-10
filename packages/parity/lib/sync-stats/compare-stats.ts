@@ -14,8 +14,9 @@ import { parseJobLog } from "./parse-job-log.js";
  */
 export const COMPARISON_JOB_NAME = "Rails API/Test Comparison";
 
-export function isComparisonJob(name: string): boolean {
-  return name === COMPARISON_JOB_NAME;
+/** The SQL predicate both queries select on: `column` names the full comparison job. */
+export function comparisonJob(column: string): string {
+  return `${column} = '${COMPARISON_JOB_NAME}'`;
 }
 
 export class TestCompareStat extends Base {
@@ -188,13 +189,13 @@ export async function syncCompareStats(
     SELECT rjl.job_id, rjl.merge_commit_sha, rjl.pr_number
     FROM raw_job_logs rjl
     JOIN workflow_jobs wj ON wj.id = rjl.job_id
-    WHERE wj.name = '${COMPARISON_JOB_NAME}'
+    WHERE ${comparisonJob("wj.name")}
     AND wj.conclusion = 'success'
     AND rjl.job_id = (
       SELECT rjl2.job_id FROM raw_job_logs rjl2
       JOIN workflow_jobs wj2 ON wj2.id = rjl2.job_id
       WHERE rjl2.merge_commit_sha = rjl.merge_commit_sha
-      AND wj2.name = '${COMPARISON_JOB_NAME}'
+      AND ${comparisonJob("wj2.name")}
       AND wj2.conclusion = 'success'
       ORDER BY wj2.completed_at DESC
       LIMIT 1

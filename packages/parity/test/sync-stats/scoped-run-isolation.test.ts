@@ -10,15 +10,26 @@ const SCHEMA = [
   `CREATE TABLE workflow_runs (id INTEGER PRIMARY KEY, head_sha TEXT, pr_number INTEGER)`,
   `CREATE TABLE workflow_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, name TEXT, conclusion TEXT, completed_at TEXT)`,
   `CREATE TABLE raw_job_logs (job_id INTEGER PRIMARY KEY, run_id INTEGER, job_name TEXT, merge_commit_sha TEXT, pr_number INTEGER, log_output TEXT)`,
-  `CREATE TABLE compare_logs (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, step_name TEXT, log_output TEXT, UNIQUE (merge_commit_sha, step_name))`,
-  `CREATE TABLE test_compare_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, skipped INTEGER DEFAULT 0, files_mapped INTEGER DEFAULT 0, files_total INTEGER DEFAULT 0, misplaced INTEGER DEFAULT 0, assertion_count_mismatch INTEGER DEFAULT 0, assertion_kind_mismatch INTEGER DEFAULT 0, UNIQUE (merge_commit_sha, package))`,
-  `CREATE TABLE api_compare_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, misplaced INTEGER DEFAULT 0, missing INTEGER DEFAULT 0, UNIQUE (merge_commit_sha, package))`,
-  `CREATE TABLE api_compare_privates_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, missing INTEGER DEFAULT 0, UNIQUE (merge_commit_sha, package))`,
+  `CREATE TABLE compare_logs (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, step_name TEXT, log_output TEXT)`,
+  `CREATE TABLE test_compare_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, skipped INTEGER DEFAULT 0, files_mapped INTEGER DEFAULT 0, files_total INTEGER DEFAULT 0, misplaced INTEGER DEFAULT 0, assertion_count_mismatch INTEGER DEFAULT 0, assertion_kind_mismatch INTEGER DEFAULT 0)`,
+  `CREATE TABLE api_compare_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, misplaced INTEGER DEFAULT 0, missing INTEGER DEFAULT 0)`,
+  `CREATE TABLE api_compare_privates_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, missing INTEGER DEFAULT 0)`,
   ...["api_calls_stats", "api_call_args_stats"].map(
     (t) =>
-      `CREATE TABLE ${t} (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, mismatched INTEGER DEFAULT 0, UNIQUE (merge_commit_sha, package))`,
+      `CREATE TABLE ${t} (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, package TEXT, matched INTEGER, total INTEGER, percent REAL, mismatched INTEGER DEFAULT 0)`,
   ),
-  `CREATE TABLE bump_ledger_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, source TEXT, package TEXT, kind TEXT, rows INTEGER, UNIQUE (merge_commit_sha, source, package, kind))`,
+  `CREATE TABLE bump_ledger_stats (id INTEGER PRIMARY KEY, merge_commit_sha TEXT, pr_number INTEGER, source TEXT, package TEXT, kind TEXT, rows INTEGER)`,
+  ...(
+    [
+      ["compare_logs", "merge_commit_sha, step_name"],
+      ["test_compare_stats", "merge_commit_sha, package"],
+      ["api_compare_stats", "merge_commit_sha, package"],
+      ["api_compare_privates_stats", "merge_commit_sha, package"],
+      ["api_calls_stats", "merge_commit_sha, package"],
+      ["api_call_args_stats", "merge_commit_sha, package"],
+      ["bump_ledger_stats", "merge_commit_sha, source, package, kind"],
+    ] as const
+  ).map(([t, cols]) => `CREATE UNIQUE INDEX index_${t}_unique ON ${t} (${cols})`),
 ];
 
 const STATS_TABLES = [
@@ -88,10 +99,40 @@ beforeEach(async () => {
 });
 
 describe("stats sync: a scoped run cannot touch the full-run series", () => {
-  it("accepts only the full comparison job", () => {
-    expect(compareStats.isComparisonJob("Rails API/Test Comparison")).toBe(true);
-    expect(compareStats.isComparisonJob("Rails API/Test Comparison (scoped)")).toBe(false);
-    expect(compareStats.isComparisonJob("Parity equivalence (advisory)")).toBe(false);
+  it("accepts only the full comparison job", async () => {
+    for (const [id, name] of [
+      "Rails API/Test Comparison",
+      "Rails API/Test Comparison (scoped)",
+      "Parity equivalence (advisory)",
+    ].entries()) {
+      await exec(`INSERT INTO workflow_jobs (id, name) VALUES (?, ?)`, [id + 1, name]);
+    }
+    const conn = await Base.leaseConnection();
+    const rows = await conn.selectAll(
+      `SELECT name FROM workflow_jobs WHERE ${compareStats.comparisonJob("name")}`,
+    );
+    expect(rows.toArray()).toEqual([{ name: "Rails API/Test Comparison" }]);
+  });
+
+  it("selects jobs through the predicate in both queries", async () => {
+    const dir = path.join(import.meta.dirname, "../../lib/sync-stats");
+    const sync = await readFile(path.join(dir, "sync.ts"), "utf-8");
+    const stats = await readFile(path.join(dir, "compare-stats.ts"), "utf-8");
+    expect(sync).toContain('AND ${comparisonJob("wj.name")}');
+    expect(stats).toContain('WHERE ${comparisonJob("wj.name")}');
+    expect(stats).toContain('AND ${comparisonJob("wj2.name")}');
+    expect(`${sync}${stats}`).not.toMatch(/wj2?\.name = '/);
+  });
+
+  it("rewrites the series from the same log under the full job name", async () => {
+    await seedJob(
+      148638760947,
+      compareStats.COMPARISON_JOB_NAME,
+      await readFile(SCOPED_LOG, "utf-8"),
+    );
+    const before = await snapshot();
+    await compareStats.syncCompareStats("reparse");
+    expect(await snapshot()).not.toEqual(before);
   });
 
   for (const name of ["Rails API/Test Comparison (scoped)", "Parity equivalence (advisory)"]) {
@@ -103,22 +144,27 @@ describe("stats sync: a scoped run cannot touch the full-run series", () => {
     });
   }
 
-  it("writes no all row from a --package calls step", async () => {
-    await exec(`DELETE FROM api_calls_stats`);
-    await exec(`DELETE FROM api_call_args_stats`);
-    const log = [
-      "2026-12-09T20:29:38.0000000Z ##[group]Run pnpm exec tsx packages/parity/lib/api-compare/compare.ts --calls --package devise",
-      "2026-12-09T20:29:40.0000000Z   Calls (advisory): 345 matched pairs checked, 0 omit a ported-method call Rails makes — see output/call-mismatches.json",
-      "2026-12-09T20:29:40.1000000Z   Call args (advisory): 300 call sites compared, 2 pass different arguments — see output/call-args-mismatches.json",
-      "2026-12-09T20:29:41.0000000Z ##[group]Run echo done",
-      "Post job cleanup.",
-    ].join("\n");
-    await seedJob(1, compareStats.COMPARISON_JOB_NAME, log);
-    await compareStats.syncCompareStats("reparse");
-    const conn = await Base.leaseConnection();
-    for (const table of ["api_calls_stats", "api_call_args_stats"]) {
-      const rows = await conn.selectAll(`SELECT * FROM ${table} WHERE package = 'all'`);
-      expect(rows.toArray()).toEqual([]);
-    }
-  });
+  for (const [flags, expected] of [
+    ["--calls --package devise", 0],
+    ["--calls", 1],
+  ] as const) {
+    it(`writes ${expected} all row(s) from a compare.ts ${flags} step`, async () => {
+      await exec(`DELETE FROM api_calls_stats`);
+      await exec(`DELETE FROM api_call_args_stats`);
+      const log = [
+        `2026-12-09T20:29:38.0000000Z ##[group]Run pnpm exec tsx packages/parity/lib/api-compare/compare.ts ${flags}`,
+        "2026-12-09T20:29:40.0000000Z   Calls (advisory): 345 matched pairs checked, 0 omit a ported-method call Rails makes — see output/call-mismatches.json",
+        "2026-12-09T20:29:40.1000000Z   Call args (advisory): 300 call sites compared, 2 pass different arguments — see output/call-args-mismatches.json",
+        "2026-12-09T20:29:41.0000000Z ##[group]Run echo done",
+        "Post job cleanup.",
+      ].join("\n");
+      await seedJob(1, compareStats.COMPARISON_JOB_NAME, log);
+      await compareStats.syncCompareStats("reparse");
+      const conn = await Base.leaseConnection();
+      for (const table of ["api_calls_stats", "api_call_args_stats"]) {
+        const rows = await conn.selectAll(`SELECT * FROM ${table} WHERE package = 'all'`);
+        expect(rows.toArray()).toHaveLength(expected);
+      }
+    });
+  }
 });

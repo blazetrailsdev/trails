@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { markVerdicts } from "../../../lib/engine/verify/adapters.js";
+import { readFile } from "fs/promises";
+import * as path from "path";
+
+import {
+  markVerdicts,
+  mismatchFindings,
+  printedStats,
+} from "../../../lib/engine/verify/adapters.js";
+import { extractStepLogs } from "../../../lib/sync-stats/extract-step-logs.js";
+import { contractValues } from "../../../lib/sync-stats/contract-values.js";
 import { type Engines, parseArgs, verify } from "../../../lib/engine/verify/run.js";
 import {
   type GateOutput,
@@ -44,17 +53,22 @@ const BASE: GateOutput = {
   stats: stats(7),
 };
 
-function engines(old: GateOutput, next: GateOutput | null): Engines {
+function engines(old: GateOutput, next: GateOutput | null, prepared: string[] = []): Engines {
   const run = (o: GateOutput, wallMs: number) => async (): Promise<GateRun> => ({
     ...o,
     wallMs,
     peakRssKb: 2048,
   });
   return {
-    old: { [GATE]: { command: GATE, scoped: true, adapt: async () => old } },
-    new: next === null ? {} : { [GATE]: { run: async () => next } },
+    old: {
+      [GATE]: { command: [GATE], scoped: true, requires: ["parity:api"], adapt: async () => old },
+    },
+    new: next === null ? {} : { [GATE]: "verify/stub.ts" },
     runOld: run(old, 3000),
     runNew: next === null ? run(BASE, 0) : run(next, 500),
+    prepare: async (command) => {
+      prepared.push(command);
+    },
   };
 }
 
@@ -114,6 +128,17 @@ describe("equivalence harness", () => {
     expect(renderVerify([diff])).toContain("0 equal");
   });
 
+  it("reports a gate with no old-gate adapter as not-ported", async () => {
+    const [diff] = await verify(["parity:api:calls"], null, engines(BASE, BASE));
+    expect(diff.status).toBe("not-ported");
+  });
+
+  it("runs a gate's required gate once, before it", async () => {
+    const prepared: string[] = [];
+    await verify([GATE, GATE], "activerecord", engines(BASE, BASE, prepared));
+    expect(prepared).toEqual(["parity:api"]);
+  });
+
   it("writes verify.json with the differing ids and both costs", async () => {
     const diffs = await verify([GATE], "activerecord", engines(BASE, { ...BASE, exit: 0 }));
     expect(JSON.parse(verifyJson(diffs))).toEqual([
@@ -151,6 +176,52 @@ describe("old-gate adapters", () => {
       { id: "activerecord|total", verdict: "over" },
       { id: "activemodel|lib/active_model/api.rb", verdict: "stale" },
       { id: "activerecord|activerecord/lib/active_record/core.rb:find", verdict: "converged" },
+    ]);
+  });
+
+  it("reads a gate's printed stats the way the stats sync reads its CI step", async () => {
+    const log = await readFile(
+      path.join(import.meta.dirname, "../../sync-stats/fixtures/logs/wide-calls-84317713050.log"),
+      "utf-8",
+    );
+    const steps = extractStepLogs(log);
+    const expected = contractValues(log);
+    const body = (step: string) => steps.get(step)!.split("\n").slice(1).join("\n");
+    expect(
+      printedStats("packages/parity/lib/api-compare/compare.ts --calls", body("api_calls")),
+    ).toMatchObject({ calls: expected.calls, callArgs: expected.callArgs });
+    expect(
+      printedStats("packages/parity/lib/api-compare/compare.ts", body("api_compare"))?.api,
+    ).toEqual(expected.api);
+    expect(
+      printedStats("packages/parity/lib/api-compare/compare.ts", "nothing printed"),
+    ).toBeNull();
+  });
+
+  it("keeps rows that differ only by position or module distinct", () => {
+    const row = { package: "activerecord", rubyFile: "core.rb", rubyName: "find" };
+    const params = mismatchFindings(
+      [
+        { ...row, position: 0 },
+        { ...row, position: 1 },
+      ],
+      "parity:api:params",
+      "param-name",
+      null,
+    );
+    const blocks = mismatchFindings(
+      [
+        { ...row, rubyModule: "ActiveRecord::Core" },
+        { ...row, rubyModule: "ActiveRecord::Base" },
+      ],
+      "parity:api:blocks",
+      "block-param",
+      "activerecord",
+    );
+    expect(params.map((f) => f.subject)).toEqual(["find#0", "find#1"]);
+    expect(blocks.map((f) => f.subject)).toEqual([
+      "ActiveRecord::Core#find",
+      "ActiveRecord::Base#find",
     ]);
   });
 });

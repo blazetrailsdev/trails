@@ -146,13 +146,8 @@ function ghJson<T>(args: string): T {
 
 await Base.establishConnection({ adapter: "sqlite3", database: DB_PATH });
 
-const {
-  ApiComparePrivatesStat,
-  ApiCompareStat,
-  COMPARISON_JOB_NAME,
-  TestCompareStat,
-  syncCompareStats,
-} = await import("./compare-stats.js");
+const { ApiComparePrivatesStat, ApiCompareStat, comparisonJob, TestCompareStat, syncCompareStats } =
+  await import("./compare-stats.js");
 
 // ---------------------------------------------------------------------------
 // Models
@@ -1946,7 +1941,7 @@ async function syncJobLogs(mode: "latest" | "refresh" | "backfill"): Promise<num
     FROM workflow_jobs wj
     JOIN workflow_runs wr ON wr.id = wj.run_id
     WHERE wj.conclusion IS NOT NULL
-    AND wj.name = '${COMPARISON_JOB_NAME}'
+    AND ${comparisonJob("wj.name")}
     AND NOT EXISTS (
       SELECT 1 FROM raw_job_logs rjl WHERE rjl.job_id = wj.id
     )

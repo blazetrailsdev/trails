@@ -18,10 +18,12 @@ export interface OldOutput {
 }
 
 export interface OldGate {
-  /** The `COMMANDS` key the old gate runs under (`packages/parity/lib/commands.ts`). */
-  command: string;
+  /** The `COMMANDS` key the old gate runs under (`packages/parity/lib/commands.ts`), and its arguments. */
+  command: readonly [string, ...string[]];
   /** Whether the gate takes `--package`. */
   scoped: boolean;
+  /** Gates whose output files this one reads; each is run first, once per verify. */
+  requires: readonly string[];
   adapt(out: OldOutput, scope: string | null): Promise<GateOutput>;
 }
 
@@ -55,34 +57,49 @@ export function markVerdicts(text: string): VerdictRow[] {
   return rows;
 }
 
-interface MismatchArtifact {
-  mismatches: { package: string; rubyFile: string; rubyName: string }[];
+interface MismatchRow {
+  package: string;
+  rubyFile: string;
+  rubyName: string;
+  rubyModule?: string;
+  position?: number;
 }
 
-async function mismatchFindings(
-  out: OldOutput,
-  file: string,
+/**
+ * One finding per artifact row. The subject keeps every field that tells two
+ * rows apart: param-name rows differ by `position` and block-param rows by
+ * `rubyModule` (`api-compare/compare.ts`, where each artifact is written).
+ */
+export function mismatchFindings(
+  rows: readonly MismatchRow[],
   gate: string,
   kind: string,
   scope: string | null,
-): Promise<Finding[]> {
-  const artifact = JSON.parse(await out.readOutput(file)) as MismatchArtifact;
-  return artifact.mismatches
+): Finding[] {
+  return rows
     .filter((row) => scope === null || row.package === scope)
     .map((row) => ({
       gate,
       package: row.package,
       file: row.rubyFile,
-      subject: row.rubyName,
+      subject: [row.rubyModule, row.rubyName, row.position]
+        .filter((part) => part !== undefined)
+        .join("#"),
       kind,
       line: null,
       message: "",
     }));
 }
 
-/** The stats contract's reading of a gate's printed output, or null when it carries no stats line. */
-export function printedStats(text: string): ContractValues | null {
-  const values = contractValues(text);
+/**
+ * The stats contract's reading of a gate's printed output, or null when it
+ * carries no stats line. The contract reads CI job logs, which split steps on
+ * a `##[group]Run <command>` header, so the output is given the header its CI
+ * step carries.
+ */
+export function printedStats(command: string, text: string): ContractValues | null {
+  const values = contractValues(`##[group]Run ${command}\n${text}\n##[group]end\n`);
+  values.steps = [];
   const empty =
     Object.keys(values.api).length === 0 &&
     Object.keys(values.privates).length === 0 &&
@@ -93,55 +110,54 @@ export function printedStats(text: string): ContractValues | null {
   return empty ? null : values;
 }
 
+function statsGate(command: readonly [string, ...string[]], step: string): OldGate {
+  return {
+    command,
+    scoped: true,
+    requires: [],
+    async adapt(out) {
+      return { findings: [], verdicts: [], exit: out.exit, stats: printedStats(step, out.text) };
+    },
+  };
+}
+
+function mismatchGate(command: string, file: string, kind: string): OldGate {
+  return {
+    command: [command],
+    scoped: true,
+    requires: ["parity:api"],
+    async adapt(out, scope) {
+      const artifact = JSON.parse(await out.readOutput(file)) as { mismatches: MismatchRow[] };
+      return {
+        findings: mismatchFindings(artifact.mismatches, command, kind, scope),
+        verdicts: markVerdicts(out.text),
+        exit: out.exit,
+        stats: null,
+      };
+    },
+  };
+}
+
+/** Keyed by the CI step's own command, so a stats gate reads as the step the stats sync parses. */
 export const OLD_GATES: Readonly<Record<string, OldGate>> = {
-  "parity:api": {
-    command: "parity:api",
-    scoped: true,
-    async adapt(out) {
-      return { findings: [], verdicts: [], exit: out.exit, stats: printedStats(out.text) };
-    },
-  },
-  "parity:test": {
-    command: "parity:test",
-    scoped: true,
-    async adapt(out) {
-      return { findings: [], verdicts: [], exit: out.exit, stats: printedStats(out.text) };
-    },
-  },
-  "parity:api:params": {
-    command: "parity:api:params",
-    scoped: true,
-    async adapt(out, scope) {
-      return {
-        findings: await mismatchFindings(
-          out,
-          "param-name-mismatches.json",
-          "parity:api:params",
-          "param-name",
-          scope,
-        ),
-        verdicts: markVerdicts(out.text),
-        exit: out.exit,
-        stats: null,
-      };
-    },
-  },
-  "parity:api:blocks": {
-    command: "parity:api:blocks",
-    scoped: true,
-    async adapt(out, scope) {
-      return {
-        findings: await mismatchFindings(
-          out,
-          "block-param-mismatches.json",
-          "parity:api:blocks",
-          "block-param",
-          scope,
-        ),
-        verdicts: markVerdicts(out.text),
-        exit: out.exit,
-        stats: null,
-      };
-    },
-  },
+  "parity:api": statsGate(["parity:api"], "packages/parity/lib/api-compare/compare.ts"),
+  "parity:api --privates": statsGate(
+    ["parity:api", "--privates"],
+    "packages/parity/lib/api-compare/compare.ts --privates",
+  ),
+  "parity:api --calls": statsGate(
+    ["parity:api", "--calls"],
+    "packages/parity/lib/api-compare/compare.ts --calls",
+  ),
+  "parity:test": statsGate(["parity:test"], "packages/parity/lib/test-compare/compare.ts"),
+  "parity:api:params": mismatchGate(
+    "parity:api:params",
+    "param-name-mismatches.json",
+    "param-name",
+  ),
+  "parity:api:blocks": mismatchGate(
+    "parity:api:blocks",
+    "block-param-mismatches.json",
+    "block-param",
+  ),
 };
