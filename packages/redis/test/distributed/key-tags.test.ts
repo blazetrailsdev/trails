@@ -25,7 +25,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
 
   it("allows clustering of keys", async () => {
     const r = build([...NODES]);
-    r.addNode(`redis://127.0.0.1:${PORT}/14`);
+    await r.addNode(`redis://127.0.0.1:${PORT}/14`);
     await r.flushdb();
 
     for (let i = 0; i < 100; i++) {
@@ -40,7 +40,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
   it("distributes keys if no clustering is used", async () => {
     const r = newDistributed();
     opened.push(r);
-    r.addNode(`redis://127.0.0.1:${PORT}/13`);
+    await r.addNode(`redis://127.0.0.1:${PORT}/13`);
     await r.flushdb();
 
     await r.set("users:1", 1);
@@ -53,7 +53,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
 
   it("allows passing a custom tag extractor", async () => {
     const r = build([...NODES], { tag: /^(.+?):/ });
-    r.addNode(`redis://127.0.0.1:${PORT}/14`);
+    await r.addNode(`redis://127.0.0.1:${PORT}/14`);
     await r.flushdb();
 
     for (let i = 0; i < 100; i++) {

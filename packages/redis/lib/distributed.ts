@@ -67,7 +67,14 @@ export class Distributed {
     );
     this._defaultOptions = { ...options };
     this._himportFieldsets = {};
-    for (const nodeConfig of nodeConfigs) this.addNode(nodeConfig);
+    for (const config of nodeConfigs) {
+      let options = typeof config === "string" ? { url: config } : config;
+      options = { ...this._defaultOptions, ...options } as DistributedOptions;
+      delete (options as DistributedOptions).tag;
+      delete (options as DistributedOptions).ring;
+      const nodeConfig = new Redis(options);
+      this.ring.addNode(nodeConfig);
+    }
     this._subscribedNode = null;
     this._watchKey = null;
   }
@@ -84,14 +91,19 @@ export class Distributed {
     return this.ring.nodes;
   }
 
-  addNode(options: string | RedisOptions): void {
+  /** @inventedArm if — PERMANENT */
+  addNode(options: string | RedisOptions): void | Promise<void> {
     if (typeof options === "string") options = { url: options };
     options = { ...this._defaultOptions, ...options } as DistributedOptions;
     delete (options as DistributedOptions).tag;
     delete (options as DistributedOptions).ring;
     const node = new Redis(options);
-    Object.assign(node._himportFieldsets, this._himportFieldsets);
-    this.ring.addNode(node);
+    const fieldsets = Object.entries(this._himportFieldsets);
+    if (fieldsets.length === 0) return this.ring.addNode(node);
+    return (async () => {
+      for (const [name, fields] of fieldsets) await node.himportPrepare(name, fields);
+      this.ring.addNode(node);
+    })();
   }
 
   select(db: number): Promise<unknown[]> {

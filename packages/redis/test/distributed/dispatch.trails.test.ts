@@ -1,5 +1,5 @@
-import { CannotDistribute, CommandError, Distributed } from "@blazetrails/redis";
-import { afterEach, describe, expect, it } from "vitest";
+import { CannotDistribute, CommandError, Distributed, Redis } from "@blazetrails/redis";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NODES, PORT } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
@@ -11,6 +11,7 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
   };
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     for (const redis of opened.splice(0)) await redis.close();
   });
 
@@ -43,5 +44,25 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
     await expect(r.fcallRo("f", keys, [])).rejects.toThrow(
       new CannotDistribute("fcall_ro").message,
     );
+  });
+
+  it("replays registered fieldsets on a node before add_node puts it on the ring", async () => {
+    const r = build();
+    const prepared: [number, string, unknown[]][] = [];
+    vi.spyOn(Redis.prototype, "himportPrepare").mockImplementation(async function (
+      this: Redis,
+      name: string,
+      ...fields: unknown[]
+    ) {
+      prepared.push([r.nodes.length, name, fields.flat(1)]);
+      return "OK";
+    });
+    await r.himportPrepare("fs", ["f1", "f2"]);
+    prepared.length = 0;
+
+    await r.addNode(`redis://127.0.0.1:${PORT}/13`);
+
+    expect(prepared).toEqual([[2, "fs", ["f1", "f2"]]]);
+    expect(r.nodes.length).toBe(3);
   });
 });

@@ -2,6 +2,7 @@ import "../constants.redis-cache-store.generated.js";
 import { ConnectionPool, type Wrapper } from "@blazetrails/connection-pool";
 import * as RedisGem from "@blazetrails/redis";
 import { Distributed, PipelinedConnection, Redis, type RedisOptions } from "@blazetrails/redis";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -103,13 +104,20 @@ export class RedisCacheStore extends Store implements CacheStore {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   private static buildRedisDistributedClient({
     urls,
     ...redisOptions
   }: { urls: string[] } & RedisOptions): Distributed {
     const dist = new Distributed([], { ...DEFAULT_REDIS_OPTIONS, ...redisOptions });
-    for (const u of urls) dist.addNode({ url: u });
+    for (const u of urls) {
+      if (dist.addNode({ url: u }) instanceof Promise)
+        throw new RuntimeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
+    }
     return dist;
   }
 
