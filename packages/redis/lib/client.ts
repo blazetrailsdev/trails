@@ -333,6 +333,7 @@ export class Client {
     return new Config({ protocol, ...kwargs });
   }
 
+  /** @missingRailsName class — PERMANENT */
   static translateErrorBang(
     error: RedisClientError,
     { mapping = Client.ERROR_MAPPING }: { mapping?: Map<string, typeof BaseError> } = {},

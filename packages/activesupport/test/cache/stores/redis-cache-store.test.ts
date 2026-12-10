@@ -118,10 +118,9 @@ describe("InitializationTest", () => {
     const cache = build({ url: REDIS_URLS });
     expect(cache.redis).toBeInstanceOf(Distributed);
 
-    expect(redisNew.mock.calls).toEqual([
-      [{ url: REDIS_URLS[0], ...defaults }],
-      [{ url: REDIS_URLS.at(-1), ...defaults }],
-    ]);
+    expect(redisNew).toHaveBeenNthCalledWith(1, { url: REDIS_URLS[0], ...defaults });
+    expect(redisNew).toHaveBeenNthCalledWith(2, { url: REDIS_URLS.at(-1), ...defaults });
+    expect(redisNew).toHaveBeenCalledTimes(2);
   });
 
   it("block argument uses yielded client", () => {
