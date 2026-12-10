@@ -5,7 +5,7 @@ import { OutputBuffer, StreamingBuffer } from "../lib/buffers.js";
 function sharedBufferTests(
   setup: () => { buffer: OutputBuffer | StreamingBuffer; output: () => SafeBuffer },
 ): void {
-  const capture = (buffer: OutputBuffer | StreamingBuffer, fn: () => void): SafeBuffer =>
+  const capture = (buffer: OutputBuffer | StreamingBuffer, fn: () => void): Promise<SafeBuffer> =>
     (buffer as OutputBuffer).capture(fn);
 
   it("#<< maintains HTML safety", () => {
@@ -33,10 +33,10 @@ function sharedBufferTests(
     expect(output().toString()).toBe("<script>alert('pwned!')</script>");
   });
 
-  it("#capture allow to intercept writes", () => {
+  it("#capture allow to intercept writes", async () => {
     const { buffer, output } = setup();
     buffer.append("Hello");
-    const result = capture(buffer, () => {
+    const result = await capture(buffer, () => {
       buffer.append("George!");
     });
     expect(result.toString()).toBe("George!");
@@ -46,11 +46,11 @@ function sharedBufferTests(
     expect(output().toString()).toBe("Hello World!");
   });
 
-  it("#raw respects #capture", () => {
+  it("#raw respects #capture", async () => {
     const { buffer, output } = setup();
     buffer.append("Hello");
     const rawBuffer = buffer.raw();
-    const result = capture(buffer, () => {
+    const result = await capture(buffer, () => {
       rawBuffer.append("George!");
     });
     expect(result.toString()).toBe("George!");

@@ -772,20 +772,20 @@ describe("FormTagHelperTest", () => {
     assertMatch(VALID_HTML_ID, labelElem["for"]);
   });
 
-  it("label tag with block", () => {
+  it("label tag with block", async () => {
     assertDomEqual(
       "<label>Blocked</label>",
-      view.labelTag(null, null, null, () => "Blocked"),
+      await view.labelTag(null, null, null, () => "Blocked"),
     );
   });
 
-  it("label tag with block and argument", () => {
-    const output = view.labelTag("clock", null, null, () => "Grandfather");
+  it("label tag with block and argument", async () => {
+    const output = await view.labelTag("clock", null, null, () => "Grandfather");
     assertDomEqual('<label for="clock">Grandfather</label>', output);
   });
 
-  it("label tag with block and argument and options", () => {
-    const output = view.labelTag("clock", { id: "label_clock" }, null, () => "Grandfather");
+  it("label tag with block and argument and options", async () => {
+    const output = await view.labelTag("clock", { id: "label_clock" }, null, () => "Grandfather");
     assertDomEqual('<label for="clock" id="label_clock">Grandfather</label>', output);
   });
 
@@ -960,15 +960,15 @@ describe("FormTagHelperTest", () => {
     );
   });
 
-  it("button tag with block", () => {
+  it("button tag with block", async () => {
     assertDomEqual(
       '<button name="button" type="submit">Content</button>',
-      view.buttonTag(() => "Content"),
+      await view.buttonTag(() => "Content"),
     );
   });
 
-  it("button tag with block and options", () => {
-    const output = view.buttonTag({ name: "temptation", type: "button" }, () =>
+  it("button tag with block and options", async () => {
+    const output = await view.buttonTag({ name: "temptation", type: "button" }, () =>
       view.contentTag("strong", "Do not press me"),
     );
     assertDomEqual(
@@ -977,8 +977,8 @@ describe("FormTagHelperTest", () => {
     );
   });
 
-  it("button tag defaults with block and options", () => {
-    const output = view.buttonTag({ name: "temptation", value: "within" }, () =>
+  it("button tag defaults with block and options", async () => {
+    const output = await view.buttonTag({ name: "temptation", value: "within" }, () =>
       view.contentTag("strong", "Do not press me"),
     );
     assertDomEqual(
@@ -1131,9 +1131,9 @@ describe("FormTagHelperTest", () => {
     assertEqual({ option: "random_option" }, options);
   });
 
-  it("button tag options symbolize keys side effects", () => {
+  it("button tag options symbolize keys side effects", async () => {
     const options = { option: "random_option" };
-    view.buttonTag("button value", options);
+    await view.buttonTag("button value", options);
     assertEqual({ option: "random_option" }, options);
   });
 
