@@ -12,7 +12,7 @@ import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import {
   IsolatedExecutionState,
-  LoadInterlockAwareMonitor,
+  Monitor,
   Notifications,
   NullLock,
 } from "@blazetrails/activesupport";
@@ -932,10 +932,10 @@ it("pin connection synchronize the connection", async () => {
   await pool.pinConnectionBang(true);
   expect((await pool.leaseConnection()).lock).not.toBe(NullLock);
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(Monitor);
 
   await pool.pinConnectionBang(false);
-  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(Monitor);
 });
 
 it("pin connection opens a transaction", async () => {
@@ -991,7 +991,7 @@ it("pin connection nesting lock", async () => {
   expect((await pool.leaseConnection()).lock).toBe(actualLock);
 
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(Monitor);
 });
 
 it("pin connection nesting lock inverse", async () => {
@@ -1006,7 +1006,7 @@ it("pin connection nesting lock inverse", async () => {
   expect((await pool.leaseConnection()).lock).toBe(actualLock);
 
   await pool.unpinConnectionBang();
-  expect((await pool.leaseConnection()).lock.constructor).toBe(LoadInterlockAwareMonitor);
+  expect((await pool.leaseConnection()).lock.constructor).toBe(Monitor);
 });
 
 it("inspect does not show secrets", async () => {

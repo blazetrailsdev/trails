@@ -7,7 +7,7 @@ import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executo
 import { tmpdir } from "os";
 import { join } from "path";
 import { describe, it, expect, vi } from "vitest";
-import { LoadInterlockAwareMonitor } from "@blazetrails/activesupport";
+import { Monitor } from "@blazetrails/activesupport";
 import { parse as yamlParse } from "@blazetrails/ruby-compat/psych-adapter";
 import { Result } from "../../lib/result.js";
 import { NoMethodError } from "@blazetrails/activemodel";
@@ -598,7 +598,7 @@ it("unpin connection leaves the checked-in connection under a monitor", async ()
     await pool.pinConnectionBang(true);
     await pool.unpinConnectionBang();
 
-    expect(leased.lock).toBeInstanceOf(LoadInterlockAwareMonitor);
+    expect(leased.lock).toBeInstanceOf(Monitor);
   } finally {
     await closePoolConnections(pool);
   }
