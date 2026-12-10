@@ -8,8 +8,9 @@
       "@blazetrails/ruby-compat/racc/parser": ["../../ruby-compat/lib/racc/parser.ts"],
       "@blazetrails/ruby-compat/*": ["../../ruby-compat/lib/*.ts"],
       "@blazetrails/ruby-compat": ["../../ruby-compat/lib/index.ts"],
+      "@blazetrails/connection-pool": ["../../connection-pool/lib/index.ts"],
       "@blazetrails/date": ["../../date/lib/index.ts"]
     }
   },
-  "include": ["./**/*.test-d.ts", "../../activesupport/lib/types/generic-pool-errors.d.ts"]
+  "include": ["./**/*.test-d.ts"]
 }

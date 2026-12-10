@@ -1331,6 +1331,9 @@ importers:
 
   packages/activesupport:
     dependencies:
+      '@blazetrails/connection-pool':
+        specifier: workspace:*
+        version: link:../connection-pool
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date
@@ -1368,9 +1371,6 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
-      generic-pool:
-        specifier: ^3.9.0
-        version: 3.9.0
       ioredis:
         specifier: ^6.0.0
         version: 6.1.1(supports-color@8.1.1)
@@ -1553,6 +1553,16 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
+  packages/connection-pool:
+    dependencies:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
@@ -2156,6 +2166,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/connection-pool':
+        specifier: workspace:*
+        version: link:../connection-pool
       '@blazetrails/rack-test':
         specifier: workspace:*
         version: link:../rack-test
@@ -3175,6 +3188,9 @@ importers:
       '@blazetrails/chunky-png':
         specifier: workspace:*
         version: link:../../packages/chunky-png
+      '@blazetrails/connection-pool':
+        specifier: workspace:*
+        version: link:../../packages/connection-pool
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date

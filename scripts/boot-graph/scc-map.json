@@ -290,6 +290,10 @@
       "module": "concurrent/map.js",
       "scc": null
     },
+    "ConditionVariable": {
+      "module": "mutex.js",
+      "scc": null
+    },
     "constDefined": {
       "module": "include.js",
       "scc": 2
