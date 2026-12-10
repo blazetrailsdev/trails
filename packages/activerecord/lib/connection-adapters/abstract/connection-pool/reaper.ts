@@ -48,7 +48,6 @@ export class Reaper {
     return new Thread(frequency, async (t: number) => {
       Thread.current().threadVariableSet("fork_safe", true);
       Thread.current().name = "AR Pool Reaper";
-      /** @inventedArm holdsProcess — PERMANENT */
       Thread.current().holdsProcess = false;
       let running = true;
       while (running) {
