@@ -149,8 +149,34 @@ export async function rbFSpawn(
   const last = rest.at(-1);
   const options = typeof last === "object" ? (rest.pop() as typeof last) : {};
   let args: string[] | null = rest.length === 0 ? null : (rest as string[]);
-  if (args === null && !isUseShell(command)) {
-    [command, ...args] = command.split(/[ \t]+/).filter((w) => w !== "");
+  if (args === null) {
+    // `rb_exec_fill_args`' `use_shell` scan (`vendor/ruby/v3.3.11/process.c:2582-2667`).
+    const prog = command;
+    let firstStart = -1;
+    let firstLen = 0;
+    let hasMeta = false;
+    let p = 0;
+    for (; p < prog.length; p++) {
+      const c = prog[p];
+      if (c === " " || c === "\t") {
+        if (firstStart !== -1 && !firstLen) firstLen = p - firstStart;
+      } else if (firstStart === -1) {
+        firstStart = p;
+      }
+      if (!hasMeta && "*?{}[]<>()~&|\\$;'`\"\n#".includes(c)) hasMeta = true;
+      if (!firstLen) {
+        if (c === "=") hasMeta = true;
+        else if (c === "/") firstLen = 0x100;
+      }
+      if (hasMeta) break;
+    }
+    if (!hasMeta && firstStart !== -1) {
+      if (!firstLen) firstLen = p - firstStart;
+      if (POSIX_SH_CMDS.includes(prog.slice(firstStart, firstStart + firstLen))) hasMeta = true;
+    }
+    if (!hasMeta) {
+      [command, ...args] = command.split(/[ \t]+/).filter((w) => w !== "");
+    }
   }
   const pid = await getChildProcess().spawn!(
     command,
@@ -197,30 +223,3 @@ const POSIX_SH_CMDS = [
   "until",
   "while",
 ];
-
-/** `rb_exec_fill_args`' `use_shell` scan (`vendor/ruby/v3.3.11/process.c:2582-2667`). */
-function isUseShell(prog: string): boolean {
-  let firstStart = -1;
-  let firstLen = 0;
-  let hasMeta = false;
-  let p = 0;
-  for (; p < prog.length; p++) {
-    const c = prog[p];
-    if (c === " " || c === "\t") {
-      if (firstStart !== -1 && !firstLen) firstLen = p - firstStart;
-    } else if (firstStart === -1) {
-      firstStart = p;
-    }
-    if (!hasMeta && "*?{}[]<>()~&|\\$;'`\"\n#".includes(c)) hasMeta = true;
-    if (!firstLen) {
-      if (c === "=") hasMeta = true;
-      else if (c === "/") firstLen = 0x100;
-    }
-    if (hasMeta) break;
-  }
-  if (!hasMeta && firstStart !== -1) {
-    if (!firstLen) firstLen = p - firstStart;
-    if (POSIX_SH_CMDS.includes(prog.slice(firstStart, firstStart + firstLen))) hasMeta = true;
-  }
-  return hasMeta;
-}
