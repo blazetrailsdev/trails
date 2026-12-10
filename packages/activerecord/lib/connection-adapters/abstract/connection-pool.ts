@@ -264,6 +264,8 @@ export class ConnectionPool implements ReapablePool {
   private _pinnedConnection: DatabaseAdapter | null = null;
   private _pinnedConnectionsDepth = 0;
   private _reaperLock: Monitor;
+  private _minConnections: number;
+  private _activated: boolean;
 
   static installExecutorHooks(
     executor: { registerHook(hooks: typeof ExecutorHooks): void } = Executor,
@@ -299,10 +301,12 @@ export class ConnectionPool implements ReapablePool {
     this.size = this.dbConfig.pool;
     this.checkoutTimeout = this.dbConfig.checkoutTimeout;
     this._idleTimeout = this.dbConfig.idleTimeout;
+    this._minConnections = this.dbConfig.minConnections;
     this._available = new ConnectionLeasingQueue();
 
     this.asyncExecutor = this.buildAsyncExecutor();
 
+    this._activated = false;
     this._reaperLock = new Monitor();
 
     this.reaper = new Reaper(this, this.dbConfig.reapingFrequency ?? 0);
@@ -341,6 +345,14 @@ export class ConnectionPool implements ReapablePool {
 
   get internalMetadata(): InternalMetadata {
     return new InternalMetadata(this);
+  }
+
+  activate(): void {
+    this._activated = true;
+  }
+
+  isActivated(): boolean {
+    return this._activated;
   }
 
   async leaseConnection(): Promise<DatabaseAdapter> {
@@ -506,13 +518,22 @@ export class ConnectionPool implements ReapablePool {
           for (const conn of this._connections!) {
             if (conn.isInUse()) {
               conn.stealBang();
-              this.checkin(conn);
+
+              ActiveSupport.errorReporter.handle({ source: "active_record.connection_pool" }, () =>
+                this.checkin(conn),
+              );
             }
-            await conn.disconnectBang();
+
+            await ActiveSupport.errorReporter.handle(
+              { source: "active_record.connection_pool" },
+              () => conn.disconnectBang(),
+            );
           }
           this._connections = this._pinnedConnection ? [this._pinnedConnection] : [];
           this._leases!.clear();
           this._available!.clear();
+
+          this._activated = false;
         }),
       );
     });
@@ -531,7 +552,6 @@ export class ConnectionPool implements ReapablePool {
           await conn.discardBang?.();
         }
         this._connections = null;
-        this._available?.clear();
         this._available = null;
         this._leases = null;
       }),
@@ -543,7 +563,11 @@ export class ConnectionPool implements ReapablePool {
   }
 
   isMaintainable(): boolean | Promise<boolean> {
-    return (synchronize<boolean>).call(this, () => (this._connections?.length ?? 0) > 0);
+    return (synchronize<boolean>).call(
+      this,
+      () =>
+        (this._connections?.length ?? 0) > 0 || (this.isActivated() && this._minConnections > 0),
+    );
   }
 
   reaperLock<T>(block: () => T | Promise<T>): T | Promise<T> {
