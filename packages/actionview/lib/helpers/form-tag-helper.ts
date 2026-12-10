@@ -203,7 +203,7 @@ export function buttonTag(
   contentOrOptions: unknown = null,
   options: Record<string, unknown> | (() => unknown) | null = null,
   block?: () => unknown,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (typeof contentOrOptions === "function") {
     [contentOrOptions, block] = [null, contentOrOptions as () => unknown];
   }
@@ -217,7 +217,7 @@ export function buttonTag(
   options = Object.assign({ name: "button", type: "submit" }, stringifyKeys(options));
 
   if (block !== undefined) {
-    return contentTag.call(this, "button", options, null, undefined, block);
+    return this.contentTag("button", options, null, undefined, block);
   } else {
     return contentTag.call(
       this,
@@ -238,25 +238,15 @@ export function imageSubmitTag(
   return tag.call(this, "input", Object.assign({ type: "image", src: src }, options)) as SafeBuffer;
 }
 
-/**
- * @inventedArm if — CONVERGEABLE output-buffer-capture-async-block-converge
- * @inventedArm then — CONVERGEABLE output-buffer-capture-async-block-converge
- */
-export function fieldSetTag(
+export async function fieldSetTag(
   this: FormTagHelperHost,
   legend: unknown = null,
   options: Record<string, unknown> | null = null,
   block?: () => unknown,
-): SafeBuffer | Promise<SafeBuffer> {
+): Promise<SafeBuffer> {
   const content: unknown[] = [];
   if (!isBlank(legend)) content.push(contentTag.call(this, "legend", legend));
-  if (block !== undefined) {
-    const captured = this.capture(block);
-    if (captured instanceof Promise) {
-      return captured.then((captured) => fieldSetTag.call(this, legend, options, () => captured));
-    }
-    content.push(captured);
-  }
+  if (block !== undefined) content.push(await this.capture(block));
   return contentTag.call(this, "fieldset", this.safeJoin(content), options);
 }
 export const fieldsetTag = fieldSetTag;
@@ -489,7 +479,6 @@ export function submitTag(
   options: Record<string, unknown> | Hash<string, unknown> = {},
 ): SafeBuffer {
   options = deepStringifyKeys(options) as Record<string, unknown> | Hash<string, unknown>;
-  // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options may be a Hash, which update converts through to_hash
   const tagOptions = update<unknown>({ type: "submit", name: "commit", value: value }, options);
   setDefaultDisableWith(value, tagOptions);
   return tag.call(this, "input", tagOptions) as SafeBuffer;

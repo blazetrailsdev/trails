@@ -1193,11 +1193,11 @@ describe("DateHelperTest", () => {
     assertDomEqual(expected, view.dateSelect("post", "written_on"));
   });
 
-  it("date select within fields for", () => {
+  it("date select within fields for", async () => {
     view.post = new Post();
     view.post.written_on = new RubyDate(2004, 6, 15);
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: any) =>
       (view as any).concat(f.dateSelect("written_on")),
     );
     const expected = dateSelects("written_on", 2004, 6, 15);
@@ -1374,12 +1374,12 @@ describe("DateHelperTest", () => {
     );
   });
 
-  it("date select within fields for with index", () => {
+  it("date select within fields for with index", async () => {
     view.post = new Post();
     view.post.written_on = new RubyDate(2004, 6, 15);
     const id = 27;
 
-    const outputBuffer = view.fieldsFor("post", view.post, { index: id }, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, { index: id }, (f: any) =>
       (view as any).concat(f.dateSelect("written_on")),
     );
 
@@ -1390,12 +1390,12 @@ describe("DateHelperTest", () => {
     assertDomEqual(expected, outputBuffer);
   });
 
-  it("date select within fields for with blank index", () => {
+  it("date select within fields for with blank index", async () => {
     view.post = new Post();
     view.post.written_on = new RubyDate(2004, 6, 15);
     const id = null;
 
-    const outputBuffer = view.fieldsFor("post", view.post, { index: id }, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, { index: id }, (f: any) =>
       (view as any).concat(f.dateSelect("written_on")),
     );
 
@@ -1598,11 +1598,11 @@ describe("DateHelperTest", () => {
     assertDomEqual(expected, view.dateSelect(`post`, `written_on`, {}, { class: `selector` }));
   });
 
-  it("date select with html options within fields for", () => {
+  it("date select with html options within fields for", async () => {
     view.post = new Post();
     view.post.written_on = new RubyDate(2004, 6, 15);
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: any) =>
       (view as any).concat(f.dateSelect("written_on", {}, { class: `selector` })),
     );
 
@@ -1918,11 +1918,11 @@ describe("DateHelperTest", () => {
     assertDomEqual(expected, view.timeSelect(`post`, `written_on`, {}, { class: `selector` }));
   });
 
-  it("time select with html options within fields for", () => {
+  it("time select with html options within fields for", async () => {
     view.post = new Post();
     view.post.written_on = Time.local(2004, 6, 15, 15, 16, 35);
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: any) =>
       (view as any).concat(f.timeSelect("written_on", {}, { class: `selector` })),
     );
 
@@ -2178,11 +2178,11 @@ describe("DateHelperTest", () => {
     );
   });
 
-  it("datetime select with html options within fields for", () => {
+  it("datetime select with html options within fields for", async () => {
     view.post = new Post();
     view.post.updated_at = Time.local(2004, 6, 15, 16, 35);
 
-    const outputBuffer = view.fieldsFor("post", view.post, {}, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, {}, (f: any) =>
       (view as any).concat(f.datetimeSelect("updated_at", {}, { class: `selector` })),
     );
 
@@ -2538,12 +2538,12 @@ describe("DateHelperTest", () => {
     assertDomEqual(expected, view.datetimeSelect(`post`, `updated_at`, { index: id }));
   });
 
-  it("datetime select within fields for with options index", () => {
+  it("datetime select within fields for with options index", async () => {
     view.post = new Post();
     view.post.updated_at = Time.local(2004, 6, 15, 16, 35);
     const id = 456;
 
-    const outputBuffer = view.fieldsFor("post", view.post, { index: id }, (f: any) =>
+    const outputBuffer = await view.fieldsFor("post", view.post, { index: id }, (f: any) =>
       (view as any).concat(f.datetimeSelect("updated_at")),
     );
 
@@ -3931,10 +3931,10 @@ describe("DateHelperTest", () => {
     expect(String(view.timeTag(Time.now(), "Right now"))).toMatch(/<time.*>Right now<\/time>/);
   });
 
-  it("time tag with given block", () => {
+  it("time tag with given block", async () => {
     expect(
       String(
-        view.timeTag(
+        await view.timeTag(
           Time.now(),
           block(() => view.raw("<span>Right now</span>")),
         ),

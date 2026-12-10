@@ -114,7 +114,7 @@ export function linkTo(
   options: unknown = null,
   htmlOptions: HtmlOptions | null = null,
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (block) [htmlOptions, options, name] = [options as HtmlOptions | null, name, block];
   if (!rtest(options)) options = {};
 
@@ -206,7 +206,7 @@ export function linkToUnlessCurrent(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToUnless.call(
     this,
     isCurrentPage.call(this, options),
@@ -224,7 +224,7 @@ export function linkToUnless(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   return linkToIf.call(this, !rtest(condition), name, options, htmlOptions, block);
 }
 
@@ -235,7 +235,7 @@ export function linkToIf(
   options: unknown = {},
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer | null {
+): SafeBuffer | null | Promise<SafeBuffer | null> {
   if (rtest(condition)) {
     return linkTo.call(this, name, options, htmlOptions);
   } else {
@@ -255,7 +255,7 @@ export function mailTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
@@ -320,7 +320,7 @@ export function smsTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 
@@ -342,7 +342,7 @@ export function phoneTo(
   name: unknown = null,
   htmlOptions: HtmlOptions | null = {},
   block?: Block,
-): SafeBuffer {
+): SafeBuffer | Promise<SafeBuffer> {
   if (isPlainObject(name)) [htmlOptions, name] = [name, null];
   htmlOptions = stringifyKeys(htmlOptions ?? {});
 

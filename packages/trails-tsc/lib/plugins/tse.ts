@@ -47,23 +47,89 @@ function destructureLines(locals: LocalEntry[]): string[] {
   return [`  const { ${pieces.join(", ")} } = locals;`, voids];
 }
 
-type EmittedLine = [code: string, node: TseAst["nodes"][number]];
+type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst["nodes"][number]];
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, bufRef, awaits, suffix } of emitSteps(nodes, "context.outputBuffer", true)) {
+  for (const { node, source, bufRef, awaits, suffix } of emitSteps(
+    nodes,
+    "context.outputBuffer",
+    true,
+  )) {
     if (node.kind === "blockExpr") {
       lines.push([`  ${bufRef}.append(${awaits ? "await (" : ""}${node.value.trim()}`, node]);
     } else if (suffix !== undefined) {
       lines.push([`  ${node.value.trim().replace(/;\s*$/, "")}${suffix}`, node]);
     } else {
-      lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node]);
+      lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
     }
   }
   return lines;
 }
 
-function lineMappings(genLine: number, code: string, node: TseAst["nodes"][number]): LineMapping[] {
+function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
+  const runs: [number, number][] = [];
+  let i = 0;
+  let inRun = false;
+  for (let j = 0; j < emitted.length; ) {
+    const inserted = ["await ", "async "].find(
+      (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
+    );
+    if (inserted !== undefined) {
+      inRun = false;
+      j += inserted.length;
+      continue;
+    }
+    if (!inRun) runs.push([i, j]);
+    inRun = true;
+    i++;
+    j++;
+  }
+  runs.push([i, emitted.length]);
+  return runs;
+}
+
+function lineMappings(
+  genLine: number,
+  code: string,
+  node: TseAst["nodes"][number],
+  source: TseAst["nodes"][number] = node,
+): LineMapping[] {
+  if (
+    source !== node &&
+    source.kind !== "text" &&
+    node.kind !== "text" &&
+    source.value !== node.value
+  ) {
+    const base = lineMappings(genLine, code, { ...node, value: source.value }, source);
+    const srcLines = source.value.trim().split("\n");
+    const genLines = node.value.trim().split("\n");
+    const first = base.find((m) => m.genLine === genLine);
+    const at = code.split("\n")[0].indexOf(genLines[0]);
+    return base.flatMap((m) => {
+      const i = m.genLine - genLine;
+      if (i === 0 && first !== undefined && at !== -1) {
+        return m === first
+          ? insertionRuns(srcLines[0], genLines[0]).map(([sc, gc]) => ({
+              genLine,
+              srcLine: m.srcLine,
+              genCol: at + gc,
+              srcCol: (first.srcCol ?? 0) + sc,
+            }))
+          : [];
+      }
+      if (i > 0 && m.genCol === 0 && srcLines[i] !== genLines[i]) {
+        return insertionRuns(srcLines[i] ?? "", genLines[i] ?? "").map(([sc, gc]) => ({
+          genLine: m.genLine,
+          srcLine: m.srcLine,
+          genCol: gc,
+          srcCol: sc,
+        }));
+      }
+      if (i > 0 && m.genCol !== 0 && srcLines[i] !== genLines[i]) return [];
+      return [m];
+    });
+  }
   const pieces = code.split("\n");
   const tagCol = node.kind === "text" ? 0 : (node.srcCol ?? 0);
   const lead = node.kind === "text" ? [""] : (/^\s*/.exec(node.value)?.[0] ?? "").split("\n");
@@ -181,11 +247,11 @@ function buildPreamble(
     "}",
     "interface RenderContext {",
     "  readonly outputBuffer: OutputBuffer;",
-    "  capture(callback: () => void): SafeString;",
+    "  capture(callback: () => unknown): Promise<SafeString | null>;",
     "  concat(value: unknown): void;",
     "  raw(value: unknown): SafeString;",
     "  yield(section?: string): SafeString;",
-    "  contentFor(name: string, callback: () => void): void;",
+    "  contentFor(name: string, callback: () => unknown): Promise<SafeString | null>;",
     "  render<O extends object = {}>(options?: O extends { partial: unknown } ? never : O, locals?: Record<string, unknown>, block?: () => unknown): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  render<P extends string, C = undefined>(options: { partial: P; collection?: C; as?: string; spacerTemplate?: string; cached?: unknown } & (",
     "    [C] extends [undefined] ? P extends keyof TemplateRegistry",
@@ -306,8 +372,8 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   ];
   const mappings: LineMapping[] = [];
   let genLine = headerLineCount;
-  for (const [code, node] of emitted) {
-    mappings.push(...lineMappings(genLine, code, node));
+  for (const [code, node, source] of emitted) {
+    mappings.push(...lineMappings(genLine, code, node, source));
     genLine += code.split("\n").length;
   }
   return { ts, deltas, mappings };
