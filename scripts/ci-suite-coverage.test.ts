@@ -1299,8 +1299,6 @@ describe("CI runs every tooling test suite", () => {
   it("keeps the draft deferral, its two jobs and the ci aggregate in agreement", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
 
-    // Both jobs read their own plan lane, and the plan defers them together:
-    // drift between the pair would leave one adapter deferred and the other not.
     expect(plannedLane(wf.jobs["postgres-tests"].if)).toBe("postgres-tests");
     expect(plannedLane(wf.jobs["maria-tests"].if)).toBe("maria-tests");
 
@@ -1345,8 +1343,6 @@ describe("CI runs every tooling test suite", () => {
       expect([lanes["postgres-tests"].run, lanes["maria-tests"].run], label).toEqual([runs, runs]);
     }
 
-    // The aggregate accepts a planned job's skip exactly when the plan says it
-    // does not run, so it cannot disagree with the job's own `if:`.
     const ci = wf.jobs.ci;
     expect(ci.needs).toContain("plan");
     expect(ci.steps[0].env.PLAN_LANES).toBe("${{ needs.plan.outputs.lanes }}");

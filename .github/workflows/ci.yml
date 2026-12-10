@@ -420,11 +420,6 @@ jobs:
             echo "lint_shards=$lint_shards"
           } >> "$GITHUB_OUTPUT"
 
-  # Which lanes run and with what matrix, as one `lanes` JSON keyed by job id
-  # (scripts/ci/plan.mjs, tested by scripts/ci/plan.test.mjs). A planned job
-  # gates on `fromJSON(needs.plan.outputs.lanes)['<job>'].run` and takes its
-  # matrix from `.matrix`; the `ci` aggregator accepts its skip exactly when the
-  # plan says it does not run.
   plan:
     name: Plan lanes
     needs: changes
