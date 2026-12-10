@@ -98,10 +98,10 @@ export async function verify(
       continue;
     }
     const gateScope = old.scoped ? scope : null;
-    const oldRun = { ...(await requiredFirst(old, scope, engines, prepared)) };
+    const prepareCost = await requiredFirst(old, scope, engines, prepared);
     const run = await engines.runOld(old, gateScope);
-    run.wallMs += oldRun.wallMs;
-    run.peakRssKb = Math.max(run.peakRssKb, oldRun.peakRssKb);
+    run.wallMs += prepareCost.wallMs;
+    run.peakRssKb = Math.max(run.peakRssKb, prepareCost.peakRssKb);
     diffs.push(diffGate(gate, run, await engines.runNew(next, gateScope)));
   }
   return diffs;
