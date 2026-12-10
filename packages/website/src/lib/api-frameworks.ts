@@ -67,6 +67,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "rack-protection" },
       { dir: "rack-attack" },
       { dir: "rack-proxy" },
+      { dir: "redis" },
     ],
   },
   {

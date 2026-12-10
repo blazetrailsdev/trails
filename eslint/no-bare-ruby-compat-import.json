@@ -38,6 +38,7 @@
   "rack-protection",
   "rack-proxy",
   "rackup",
+  "redis",
   "rqrcode",
   "rqrcode-core",
   "solid-cable",

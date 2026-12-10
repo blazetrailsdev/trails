@@ -17,6 +17,7 @@ import {
   flattenIncludedMethodInfos,
   bodyInDefiningFile,
   crossFileCredit,
+  includeCreditPairsAnOverride,
   mixinMethodCreditedToOwnFile,
   moduleInitializeCandidates,
   reopeningMethodCreditedToOwnFile,
@@ -5169,5 +5170,29 @@ describe("augmentsForeignClass", () => {
   it("does not answer a class outside the block", () => {
     expect(augmentsForeignClass(src, "Local")).toBe(false);
     expect(augmentsForeignClass(src, "Message")).toBe(false);
+  });
+});
+
+describe("includeCreditPairsAnOverride", () => {
+  it("skips a flattened mixin method whose credited file ports the includer's own override", () => {
+    expect(
+      includeCreditPairsAnOverride(
+        "commands/hashes.rb",
+        new Set(["himport_prepare"]),
+        "himport_prepare",
+      ),
+    ).toBe(true);
+  });
+
+  it("compares a flattened mixin method the credited file's Ruby mirror does not define", () => {
+    expect(
+      includeCreditPairsAnOverride("attribute_methods.rb", new Set(["save"]), "init_internals"),
+    ).toBe(false);
+  });
+
+  it("compares a method that is not flattened from a mixin", () => {
+    expect(
+      includeCreditPairsAnOverride(undefined, new Set(["himport_prepare"]), "himport_prepare"),
+    ).toBe(false);
   });
 });

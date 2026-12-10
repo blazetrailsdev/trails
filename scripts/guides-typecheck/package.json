@@ -31,6 +31,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-cache": "workspace:*",
     "@blazetrails/rack-attack": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
     "@blazetrails/rack-cors": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/rack-proxy": "workspace:*",
