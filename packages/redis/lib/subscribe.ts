@@ -1,5 +1,6 @@
 import { Client, RedisClientError, type PubSub } from "./client.js";
 import { SubscriptionError } from "./errors.js";
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
 
 type Callback = (...args: unknown[]) => unknown;
 
@@ -85,6 +86,12 @@ export class SubscribedClient {
 
     let event: unknown[] | null;
     while ((event = await this.nextEvent(timeout)) != null) {
+      if (event instanceof RedisClientError && event.klass === "RedisClient::CommandError") {
+        const redisError = Client.ERROR_MAPPING.get(event.klass);
+        if (redisError === undefined) throw new KeyError(`key not found: ${event.klass}`);
+        throw new redisError(event.message);
+      }
+
       const [type, ...rest] = event as [string, ...unknown[]];
       const callback = sub.callbacks[type];
       if (callback) await callback(...rest);
@@ -92,18 +99,14 @@ export class SubscribedClient {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsCall guarded_read — CONVERGEABLE port-redis-client-and-rebase-redis-on-it
-   * @missingRailsCall writer_priority_wait — CONVERGEABLE port-redis-client-and-rebase-redis-on-it
-   */
+  /** @internal */
   protected async nextEvent(timeout: number): Promise<unknown[] | null> {
     if (this._closed) throw new SubscriptionError("This client is closed");
     try {
       return await this._client.nextEvent(timeout > 0 ? timeout : null);
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   }
 }

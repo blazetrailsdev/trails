@@ -22,7 +22,7 @@ export const Transactions = {
       );
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   },
 
@@ -50,7 +50,7 @@ export const Transactions = {
       });
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   },
 

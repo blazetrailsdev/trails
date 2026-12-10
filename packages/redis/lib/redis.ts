@@ -42,7 +42,6 @@ export interface Redis extends AllCommands {}
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Redis {
   static readonly SERVER_URL_OPTIONS = SERVER_URL_OPTIONS;
-  static readonly VERSION = VERSION;
 
   static silenceDeprecations: boolean | null = null;
   static raiseDeprecations: boolean | null = null;
@@ -124,7 +123,7 @@ export class Redis {
       )) as unknown[];
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   }
 
@@ -155,6 +154,7 @@ export class Redis {
     };
   }
 
+  /** @missingRailsCall send_command — PERMANENT */
   himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<string> {
     fields = fields.flat(1);
     fields = fields.map((field) => Object.freeze(field));
@@ -170,6 +170,7 @@ export class Redis {
     }) as Promise<string>;
   }
 
+  /** @missingRailsCall send_command — PERMANENT */
   himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<number> {
     return this._monitor.synchronize(async () => {
       try {
@@ -199,6 +200,7 @@ export class Redis {
     }) as Promise<number>;
   }
 
+  /** @missingRailsCall send_command — PERMANENT */
   himportDiscard(fieldsetName: string): Promise<number> {
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(
@@ -211,6 +213,7 @@ export class Redis {
     }) as Promise<number>;
   }
 
+  /** @missingRailsCall send_command — PERMANENT */
   himportDiscardAll(): Promise<number> {
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(this, Redis.prototype.himportDiscardAll) as Promise<number>);
@@ -222,7 +225,7 @@ export class Redis {
   /** @internal */
   private buildClient(): Client {
     const client = this.initializeClient(this._options);
-    if (this._inheritSocket) client.inheritSocket();
+    if (this._inheritSocket) client.inheritSocketBang();
     return client;
   }
 
@@ -252,7 +255,7 @@ export class Redis {
       return (await this.synchronize((client) => client.callV(command, block))) as T;
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   }
 
@@ -268,7 +271,7 @@ export class Redis {
       )) as T;
     } catch (error) {
       if (!(error instanceof RedisClientError)) throw error;
-      Client.translateError(error);
+      Client.translateErrorBang(error);
     }
   }
 
@@ -325,7 +328,7 @@ export class Redis {
           return await subscriptionClient[name](...channels, block);
         }
       } catch (error) {
-        if (error instanceof RedisClientError) Client.translateError(error);
+        if (error instanceof RedisClientError) Client.translateErrorBang(error);
         throw error;
       } finally {
         this._subscriptionClient?.close();

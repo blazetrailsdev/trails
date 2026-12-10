@@ -4,8 +4,8 @@ import { Pool } from "generic-pool";
 import { BaseConnectionError, Client, CommandError, Distributed, Redis } from "@blazetrails/redis";
 
 const redisNew = vi.hoisted(() => vi.fn());
-vi.mock("@blazetrails/redis", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@blazetrails/redis")>();
+vi.mock("@blazetrails/redis/redis.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@blazetrails/redis/redis.js")>();
   class Redis extends actual.Redis {
     constructor(...args: ConstructorParameters<typeof actual.Redis>) {
       redisNew(...args);
@@ -114,9 +114,14 @@ describe("InitializationTest", () => {
   });
 
   it("multiple URLs uses Redis::Distributed client", () => {
+    redisNew.mockClear();
     const cache = build({ url: REDIS_URLS });
     expect(cache.redis).toBeInstanceOf(Distributed);
-    expect((cache.redis as Distributed).nodes).toHaveLength(REDIS_URLS.length);
+
+    expect(redisNew.mock.calls).toEqual([
+      [{ url: REDIS_URLS[0], ...defaults }],
+      [{ url: REDIS_URLS.at(-1), ...defaults }],
+    ]);
   });
 
   it("block argument uses yielded client", () => {
