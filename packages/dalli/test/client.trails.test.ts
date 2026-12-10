@@ -13,6 +13,7 @@ describe("Dalli::Client", () => {
   it("raises ArgumentError for an expires_in that has no to_i", () => {
     expect(() => new Client("127.0.0.1:11211", { expiresIn: true })).toThrow(ArgumentError);
     expect(() => new Client("127.0.0.1:11211", { expiresIn: [] })).toThrow(ArgumentError);
+    expect(() => new Client("127.0.0.1:11211", { expiresIn: 60n })).not.toThrow();
   });
 
   it("raises ArgumentError for a keepalive option outside what Linux accepts", () => {
