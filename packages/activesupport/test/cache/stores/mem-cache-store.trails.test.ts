@@ -45,4 +45,29 @@ describe("MemCacheStore read_multi", () => {
     expect(dropped).toBe(true);
     (cache as unknown as { _data: memjs.Client })._data.close();
   });
+
+  it("marks a dead server down and skips it on the next read under failover", async () => {
+    const cache = new MemCacheStore(MEMCACHE_SERVERS, {
+      namespace: SecureRandom.hex(8),
+      pool: false,
+      failover: true,
+      retries: 1,
+    });
+    let writes = 0;
+    vi.spyOn(Server.prototype, "write").mockImplementation(function (this: Server) {
+      writes++;
+      this.error(new Error("ECONNRESET"));
+    });
+
+    expect(await cache.readMulti("a", "b")).toEqual(new Map());
+    expect(writes).toBe(1);
+    const client = (cache as unknown as { _data: memjs.Client })._data;
+    expect((client.servers[0] as unknown as { wakeupAt?: number }).wakeupAt).toBeGreaterThan(
+      Date.now(),
+    );
+
+    expect(await cache.readMulti("a", "b")).toEqual(new Map());
+    expect(writes).toBe(1);
+    client.close();
+  });
 });

@@ -60,12 +60,13 @@ type MemjsServer = {
   write(request: Uint8Array): void;
   responseCallbacks: Record<number, unknown>;
   errorCallbacks: Record<number, unknown>;
+  wakeupAt?: number;
 };
 type MemjsClient = {
   seq: number;
   incrSeq(): void;
   server(key: string): MemjsServer | undefined;
-  options: { retries: number; retry_delay: number };
+  options: { retries: number; retry_delay: number; failover: boolean; failoverTime: number };
   serializer: {
     deserialize(opcode: number, value: Uint8Array, extras: Uint8Array): { value: unknown };
   };
@@ -90,13 +91,6 @@ const NOOP = 0x0a;
 /** @noRailsEquivalent PERMANENT */
 async function getMulti(client: Client, keys: string[]): Promise<Map<string, unknown>> {
   const c = client as unknown as MemjsClient;
-  const byServer = new Map<MemjsServer, string[]>();
-  for (const key of keys) {
-    const serv = c.server(key);
-    if (!serv) continue;
-    byServer.set(serv, [...(byServer.get(serv) ?? []), key]);
-  }
-
   const values = new Map<string, unknown>();
   const onHit = Object.assign(
     (response: MemjsResponse) => {
@@ -108,6 +102,17 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
     },
     { quiet: true },
   );
+  const processAll = async (keys: string[]): Promise<void> => {
+    const byServer = new Map<MemjsServer, string[]>();
+    for (const key of keys) {
+      const serv = c.server(key);
+      if (!serv) continue;
+      byServer.set(serv, [...(byServer.get(serv) ?? []), key]);
+    }
+    await Promise.all(
+      [...byServer].map(([serv, serverKeys]) => process(serv, serverKeys, c.options.retries)),
+    );
+  };
   const process = (serv: MemjsServer, serverKeys: string[], retries: number): Promise<void> =>
     new Promise<void>((resolve) => {
       const seqs: number[] = [];
@@ -140,6 +145,9 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
             () => resolve(process(serv, serverKeys, retries)),
             1000 * c.options.retry_delay,
           );
+        } else if (c.options.failover) {
+          serv.wakeupAt = Date.now() + c.options.failoverTime * 1000;
+          resolve(processAll(serverKeys));
         } else {
           resolve();
         }
@@ -147,9 +155,7 @@ async function getMulti(client: Client, keys: string[]): Promise<Map<string, unk
       serv.write(request);
     });
 
-  await Promise.all(
-    [...byServer].map(([serv, serverKeys]) => process(serv, serverKeys, c.options.retries)),
-  );
+  await processAll(keys);
   return values;
 }
 
