@@ -327,6 +327,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "redis",
+    origin: {
+      type: "git",
+      url: "https://github.com/redis/redis-rb.git",
+      ref: "v6.1.1",
+    },
+    packages: [
+      {
+        name: "redis",
+        libPath: "lib/redis",
+        libEntryFile: "lib/redis.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "rack-attack",
     origin: {
       type: "git",
