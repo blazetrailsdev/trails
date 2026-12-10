@@ -249,6 +249,7 @@ export function netUnclosedParens(code: string): number {
 
 export interface EmitStep {
   node: TseNode;
+  source?: TseNode;
   bufRef: string;
   awaits: boolean;
   suffix?: string;
@@ -271,6 +272,9 @@ function closingParen(value: string, mask: boolean[], openParen: number): number
 
 function asyncBlock(value: string): string {
   if (ARROW_BLOCK_RE.test(value.trimEnd())) return asyncArrow(value);
+  if (/(?<![\w$])async\s+function(?![\w$])(?![\s\S]*(?<![\w$])function(?![\w$]))/.test(value)) {
+    return value;
+  }
   return value.replace(
     /(?<![\w$])function(?![\w$])(?![\s\S]*(?<![\w$])function(?![\w$]))/,
     "async function",
@@ -288,7 +292,8 @@ function awaitedBlockCall(node: TseNode, awaits: boolean): TseNode {
     if (close !== -1 || !ASYNC_BLOCK_HELPER_RE.test(m[3])) return node;
     return { ...node, value: asyncBlock(awaited) };
   }
-  if (m[2] !== undefined || close === -1 || !/^\s*;?\s*$/.test(node.value.slice(close + 1))) {
+  const tail = [...node.value.slice(close + 1)].filter((_, i) => mask[close + 1 + i]).join("");
+  if (m[2] !== undefined || close === -1 || !/^\s*;?\s*$/.test(tail)) {
     return node;
   }
   return { ...node, value: awaited };
@@ -343,12 +348,12 @@ export function* emitSteps(
         innerDepths[innerDepths.length - 1] += netBraceDepth(node.value);
         const step = awaitedBlockCall(node, awaits);
         trackFunctions(node, step !== node);
-        yield { node: step, bufRef: bufvar, awaits };
+        yield { node: step, source: node, bufRef: bufvar, awaits };
       }
     } else {
       const step = awaitedBlockCall(node, awaits);
       trackFunctions(node, step !== node);
-      yield { node: step, bufRef, awaits };
+      yield { node: step, source: node, bufRef, awaits };
     }
   }
   if (innerDepths.length > 0) {

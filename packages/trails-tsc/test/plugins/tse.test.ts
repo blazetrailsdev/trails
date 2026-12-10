@@ -386,6 +386,23 @@ describe("virtualizeTse", () => {
       }
     });
 
+    it("maps a rewritten statement's columns past the inserted await and async", () => {
+      const src = '<% foo(bad) %>\n<% contentFor("s", (i) => { %>x<% }) %>';
+      const { ts, mappings } = virtualizeTseWithDeltas(src, scope);
+      const lines = ts.split("\n");
+      const at = (line: string, needle: string) => {
+        const genLine = lines.findIndex((l) => l.includes(line));
+        const genCol = lines[genLine].indexOf(needle);
+        const m = mappings
+          .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
+          .sort((x, y) => y.genCol! - x.genCol!)[0];
+        return src.split("\n")[m.srcLine].slice(m.srcCol! + genCol - m.genCol!);
+      };
+      expect(at("await foo(bad)", "bad")).toMatch(/^bad\)/);
+      expect(at("await contentFor(", "(i) =>")).toMatch(/^\(i\) =>/);
+      expect(at("await contentFor(", '"s"')).toMatch(/^"s"/);
+    });
+
     it("maps a yielded section to its column inside the tag", () => {
       const src = '<p><%= yield("sidebar") %></p>';
       const { ts, mappings } = virtualizeTseWithDeltas(src, scope);

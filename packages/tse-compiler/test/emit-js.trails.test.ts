@@ -61,4 +61,37 @@ describe("awaited <% %> block helpers", () => {
     expect(() => code("<% times(2, function (i) { %>x<% }) %>")).not.toThrow();
     expect(() => code('<% contentFor("s", function () { %>x<% }) %>')).not.toThrow();
   });
+
+  it("awaits a capture helper's function block as an async function, once", () => {
+    expect(code('<% contentFor("s", function () { %>x<% }) %>')).toContain(
+      'await contentFor("s", async function () {',
+    );
+    expect(code('<% contentFor("s", async function () { %>x<% }) %>')).toContain(
+      'await contentFor("s", async function () {',
+    );
+    expect(code("<% await capture(async function () { %>x<% }) %>")).not.toContain("async async");
+  });
+
+  it("skips parentheses inside a string when finding the block's call", () => {
+    expect(code('<% contentFor("a)", () => { %>x<% }) %>')).toContain(
+      'await contentFor("a)", async () => {',
+    );
+  });
+
+  it("awaits a whole-statement call that opens no block", () => {
+    expect(code('<% provide("t", "v") %>')).toContain('await provide("t", "v")');
+    expect(code('<% provide("t", "v") // note %>')).toContain('await provide("t", "v")');
+    expect(code("<% turboExemptsPageFromCache() %>")).toContain(
+      "await turboExemptsPageFromCache()",
+    );
+    expect(code("<% const a = f() %>")).not.toContain("await");
+    expect(code("<% f().g = 1 %>")).not.toContain("await");
+  });
+
+  it("orders a whole-statement async call's output before what follows", async () => {
+    const provide = async () => {
+      await Promise.resolve();
+    };
+    expect(await run("<% provide() %>A<%= 1 %>", { provide })).toBe("A1");
+  });
 });
