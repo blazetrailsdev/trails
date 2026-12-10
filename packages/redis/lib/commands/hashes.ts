@@ -1,0 +1,289 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import type { Block } from "../client.js";
+import { Boolify, Floatify, Hashify, Pairify, type CommandHost, type Key } from "../commands.js";
+import { Keys, type ScanOptions } from "./keys.js";
+
+type TtlOptions = {
+  ex?: number | null;
+  px?: number | null;
+  exat?: number | null;
+  pxat?: number | null;
+};
+
+type ExpireCondition = {
+  nx?: boolean | null;
+  xx?: boolean | null;
+  gt?: boolean | null;
+  lt?: boolean | null;
+};
+
+type HashesHost = CommandHost & {
+  hmset(key: Key, ...attrs: unknown[]): Promise<string>;
+  hmget(key: Key, ...fields: unknown[]): Promise<unknown>;
+  hscan(key: Key, cursor: unknown, options?: ScanOptions): Promise<[string, unknown[]]>;
+};
+
+/** @noRailsEquivalent PERMANENT */
+function _isHash(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !(value instanceof Uint8Array)
+  );
+}
+
+export const Hashes = {
+  hlen(this: CommandHost, key: Key): Promise<number> {
+    return this.sendCommand(["hlen", key]);
+  },
+
+  hset(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<number> {
+    if (attrs.length === 1 && _isHash(attrs[0])) attrs = Object.entries(attrs[0]).flat();
+    if (attrs.length === 0) return Promise.resolve(0);
+
+    return this.sendCommand(["hset", key, ...attrs]);
+  },
+
+  hsetnx(this: CommandHost, key: Key, field: unknown, value: unknown): Promise<boolean> {
+    return this.sendCommand(["hsetnx", key, field, value], Boolify);
+  },
+
+  hmset(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<string> {
+    return this.sendCommand(["hmset", key, ...attrs]);
+  },
+
+  mappedHmset(this: HashesHost, key: Key, hash: Record<string, unknown>): Promise<string> {
+    return this.hmset(key, Object.entries(hash).flat());
+  },
+
+  hget(this: CommandHost, key: Key, field: unknown): Promise<string | null> {
+    return this.sendCommand(["hget", key, field]);
+  },
+
+  hmget(this: CommandHost, key: Key, ...fields: unknown[]): Promise<unknown> {
+    const blk = typeof fields.at(-1) === "function" ? (fields.pop() as Block) : undefined;
+    fields = fields.flat(1);
+    return this.sendCommand(["hmget", key, ...fields], blk);
+  },
+
+  mappedHmget(this: HashesHost, key: Key, ...fields: unknown[]): Promise<unknown> {
+    fields = fields.flat(1);
+    return this.hmget(key, fields, (reply: unknown) => {
+      if (Array.isArray(reply)) {
+        return Object.fromEntries(fields.map((field, i) => [field, reply[i]]));
+      } else {
+        return reply;
+      }
+    });
+  },
+
+  hrandfield(
+    this: CommandHost,
+    key: Key,
+    count: number | null = null,
+    {
+      withvalues = false,
+      withValues = withvalues,
+    }: { withvalues?: boolean; withValues?: boolean } = {},
+  ): Promise<unknown> {
+    if (withValues && count == null) {
+      throw new ArgumentError("count argument must be specified");
+    }
+
+    const args: unknown[] = ["hrandfield", key];
+    if (count != null) args.push(count);
+    if (withValues) args.push("WITHVALUES");
+
+    const parser = withValues ? Pairify : undefined;
+    return this.sendCommand(args, parser);
+  },
+
+  hdel(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hdel", key, ...fields]);
+  },
+
+  hgetdel(this: CommandHost, key: Key, ...fields: unknown[]): Promise<unknown[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hgetdel", key, "FIELDS", fields.length, ...fields]);
+  },
+
+  hexists(this: CommandHost, key: Key, field: unknown): Promise<boolean> {
+    return this.sendCommand(["hexists", key, field], Boolify);
+  },
+
+  hincrby(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
+    return this.sendCommand(["hincrby", key, field, kernelInteger(increment)]);
+  },
+
+  hincrbyfloat(this: CommandHost, key: Key, field: unknown, increment: unknown): Promise<number> {
+    return this.sendCommand(["hincrbyfloat", key, field, kernelFloat(increment)], Floatify);
+  },
+
+  hkeys(this: CommandHost, key: Key): Promise<string[]> {
+    return this.sendCommand(["hkeys", key]);
+  },
+
+  hvals(this: CommandHost, key: Key): Promise<string[]> {
+    return this.sendCommand(["hvals", key]);
+  },
+
+  hgetall(this: CommandHost, key: Key): Promise<Record<string, string>> {
+    return this.sendCommand(["hgetall", key], Hashify);
+  },
+
+  hscan(
+    this: CommandHost,
+    key: Key,
+    cursor: unknown,
+    options: ScanOptions = {},
+  ): Promise<[string, unknown[]]> {
+    return Keys._scan.call(this, "hscan", cursor, [key], options, (reply) => {
+      if (options.novalues) {
+        return reply;
+      } else {
+        const [next, values] = reply as [string, unknown[]];
+        return [next, [...eachSlice(values, 2)]];
+      }
+    }) as Promise<[string, unknown[]]>;
+  },
+
+  async hscanEach(
+    this: HashesHost,
+    key: Key,
+    options: ScanOptions,
+    block: (value: unknown) => unknown,
+  ): Promise<void> {
+    let cursor: unknown = 0;
+    for (;;) {
+      let values: unknown[];
+      [cursor, values] = await this.hscan(key, cursor, options);
+      for (const value of values) await block(value);
+      if (cursor === "0") break;
+    }
+  },
+
+  hgetex(this: CommandHost, key: Key, ...fieldsAndOptions: unknown[]): Promise<unknown[]> {
+    const {
+      ex = null,
+      px = null,
+      exat = null,
+      pxat = null,
+      persist = false,
+    } = (_isHash(fieldsAndOptions.at(-1)) ? fieldsAndOptions.pop() : {}) as TtlOptions & {
+      persist?: boolean;
+    };
+    if (
+      [ex, px, exat, pxat, persist].filter((option) => option != null && option !== false).length >
+      1
+    ) {
+      throw new ArgumentError("ex, px, exat, pxat, and persist are mutually exclusive");
+    }
+
+    const fields = fieldsAndOptions.flat(1);
+    const args: unknown[] = ["hgetex", key];
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (persist) args.push("PERSIST");
+    args.push("FIELDS", fields.length, ...fields);
+
+    return this.sendCommand(args);
+  },
+
+  hexpire(
+    this: CommandHost,
+    key: Key,
+    ttl: unknown,
+    fields: unknown[],
+    { nx = null, xx = null, gt = null, lt = null }: ExpireCondition = {},
+  ): Promise<number[]> {
+    fields = fields.flat(1);
+    const args: unknown[] = ["hexpire", key, kernelInteger(ttl)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("FIELDS", fields.length, ...fields);
+
+    return this.sendCommand(args);
+  },
+
+  httl(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["httl", key, "FIELDS", fields.length, ...fields]);
+  },
+
+  hpexpire(
+    this: CommandHost,
+    key: Key,
+    ttl: unknown,
+    fields: unknown[],
+    { nx = null, xx = null, gt = null, lt = null }: ExpireCondition = {},
+  ): Promise<number[]> {
+    fields = fields.flat(1);
+    const args: unknown[] = ["hpexpire", key, kernelInteger(ttl)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("FIELDS", fields.length, ...fields);
+
+    return this.sendCommand(args);
+  },
+
+  hpttl(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hpttl", key, "FIELDS", fields.length, ...fields]);
+  },
+
+  hpersist(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hpersist", key, "FIELDS", fields.length, ...fields]);
+  },
+
+  himportPrepare(this: CommandHost, fieldsetName: string, ...fields: unknown[]): Promise<string> {
+    fields = fields.flat(1);
+    if (fields.length === 0) throw new ArgumentError("fields must not be empty");
+
+    return this.sendCommand(["himport", "PREPARE", fieldsetName, ...fields]);
+  },
+
+  himportSet(
+    this: CommandHost,
+    key: Key,
+    fieldsetName: string,
+    ...values: unknown[]
+  ): Promise<number> {
+    values = values.flat(1);
+    if (values.length === 0) throw new ArgumentError("values must not be empty");
+
+    return this.sendCommand(["himport", "SET", key, fieldsetName, ...values]);
+  },
+
+  himportDiscard(this: CommandHost, fieldsetName: string): Promise<number> {
+    return this.sendCommand(["himport", "DISCARD", fieldsetName]);
+  },
+
+  himportDiscardAll(this: CommandHost): Promise<number> {
+    return this.sendCommand(["himport", "DISCARDALL"]);
+  },
+
+  /** @internal */
+  hashFieldExpirationCondition(
+    nx: boolean | null,
+    xx: boolean | null,
+    gt: boolean | null,
+    lt: boolean | null,
+  ): string[] {
+    const condition: string[] = [];
+    if (nx) condition.push("NX");
+    if (xx) condition.push("XX");
+    if (gt) condition.push("GT");
+    if (lt) condition.push("LT");
+    if (condition.length > 1) {
+      throw new ArgumentError("only one of :nx, :xx, :gt, :lt can be specified");
+    }
+
+    return condition;
+  },
+};
