@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "rackup", version: "v2.2.1" }],
+  marks: ["extra-surface-internal", "unexported"],
   units: [{ name: "rackup", tsRoot: "packages/rackup/lib", testRoot: "packages/rackup/test/", privates: true }],
   unportedFiles: [
     {

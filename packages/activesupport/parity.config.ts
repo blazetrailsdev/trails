@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
+  marks: ["arm-throw", "block-param", "param-name"],
   units: [{ name: "activesupport", tsRoot: "packages/activesupport/lib", testRoot: "packages/activesupport/test/", privates: true }],
   unportedFiles: [
     {

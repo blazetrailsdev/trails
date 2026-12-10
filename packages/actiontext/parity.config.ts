@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
+  marks: ["promise-count"],
   units: [{ name: "actiontext", tsRoot: "packages/actiontext/lib", testRoot: "packages/actiontext/test/", privates: true }],
   unportedFiles: [
     {

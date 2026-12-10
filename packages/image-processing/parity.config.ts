@@ -1,6 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "image_processing", version: "v1.14.0" }],
   units: [{ name: "image-processing", tsRoot: "packages/image-processing/lib", testRoot: "packages/image-processing/test/" }],
   unportedFiles: [
     {

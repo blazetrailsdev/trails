@@ -3,6 +3,8 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const PARCEL_WATCHER = "PERMANENT: @parcel/watcher supplies listen's backends, event queue and change records; operator ruling 2026-11-22 (listen-wraps-parcel-watcher).";
 
 export default {
+  sources: [{ name: "listen", version: "v3.9.0" }],
+  marks: ["block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true }],
   unportedFiles: [
     {
