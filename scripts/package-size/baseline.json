@@ -107,12 +107,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1118228,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1129459,
+      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
     },
     "unpacked": {
-      "value": 5528808,
-      "reason": "NCONF config syntax and the sect571r1 binary curve ported in openssl (trails#11249), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 5539760,
+      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
     },
     "entries": {
       "value": 684,
