@@ -22,7 +22,8 @@ describe.runIf(REDIS_URL)(
       await store.clear();
       const redis = store.redis;
       if (redis instanceof Redis) redis.disconnect();
-      else await redis.drain().then(() => redis.clear());
+      else if ("poolShutdown" in redis) await redis.poolShutdown((c: Redis) => c.disconnect());
+      else await redis.shutdown((c: Redis) => c.disconnect());
     });
 
     itWorksForCacheBackedFeatures({

@@ -77,6 +77,7 @@ export const GATED_PACKAGES = [
   "thor",
   "trailties",
   "useragent",
+  "connection-pool",
   "warden",
   "responders",
   "devise",

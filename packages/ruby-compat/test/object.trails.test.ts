@@ -2177,4 +2177,26 @@ describe("to_yaml and undef_method", () => {
     });
     expect(rbObjRespondTo(new Undefined(), "toYaml")).toBe(true);
   });
+
+  it("rbObjRespondTo raises when an overridden respond_to? answers a promise", async () => {
+    const answer = Promise.resolve(true);
+    const receiver = { isRespondTo: () => answer };
+
+    expect(() => rbObjRespondTo(receiver, "fast")).toThrow(TypeError);
+    expect(await answer).toBe(true);
+  });
+
+  it("rbObjRespondTo hands a rejecting promise to a thread that reports it", async () => {
+    const answer = Promise.reject(new Error("checkout timed out"));
+    const receiver = { isRespondTo: () => answer };
+
+    let error: { cause: { join(): Promise<unknown> } } | undefined;
+    try {
+      rbObjRespondTo(receiver, "fast");
+    } catch (e) {
+      error = e as typeof error;
+    }
+
+    await expect(error!.cause.join()).rejects.toThrow("checkout timed out");
+  });
 });

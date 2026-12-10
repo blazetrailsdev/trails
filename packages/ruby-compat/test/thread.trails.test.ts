@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { stderr } from "../lib/process-adapter.js";
-import { Thread } from "../lib/thread.js";
+import { rbFSleep, Thread } from "../lib/thread.js";
 
 function spawn(): Thread {
   return new Thread(() => null);
@@ -120,5 +120,20 @@ describe("Thread (trails)", () => {
       );
       expect(Date.now() - start).toBeLessThan(15_000);
     });
+  });
+
+  it("reports sleep while blocked and run once woken", async () => {
+    const thread = new Thread(() => rbFSleep(0.01));
+    expect(thread.status).toBe("sleep");
+    await thread.join();
+    expect(thread.status).toBe("dead");
+  });
+
+  it("join answers a killed thread whose body has already settled", async () => {
+    const thread = new Thread(() => rbFSleep());
+    thread.kill();
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await thread.join()).toBe(thread);
   });
 });
