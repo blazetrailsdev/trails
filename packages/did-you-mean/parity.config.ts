@@ -1,6 +1,8 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "did_you_mean", version: "v1.6.3" }],
+  marks: ["arm-throw", "block-param", "extra-surface-internal", "param-name", "unexported"],
   units: [{ name: "did-you-mean", tsRoot: "packages/did-you-mean/lib", testRoot: "packages/did-you-mean/test/", privates: true }],
   unportedFiles: [
     {

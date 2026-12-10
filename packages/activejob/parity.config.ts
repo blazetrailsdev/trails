@@ -3,6 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const GEM_ADAPTER = "a thin shim over a Ruby gem's client with no Node counterpart; a port would be empty seats.";
 
 export default {
+  sources: [{ name: "rails", version: "v8.1.4.1" }],
   units: [{ name: "activejob", tsRoot: "packages/activejob/lib", testRoot: "packages/activejob/test/", privates: true }],
   unportedFiles: [
     {

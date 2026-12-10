@@ -790,6 +790,7 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
 };
 
 export default {
+  sources: [{ name: "addressable", version: "addressable-2.10.0" }],
   units: [{ name: "addressable", tsRoot: "packages/addressable/lib", testRoot: "packages/addressable/test/" }],
   unportedFiles: [
     { pattern: "/idna.rb", package: "addressable", reason: NOT_CALLED },

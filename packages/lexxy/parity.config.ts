@@ -1,6 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [{ name: "lexxy", version: "v0.9.24" }],
   units: [{ name: "lexxy", tsRoot: "packages/lexxy/lib", testRoot: "packages/lexxy/test/" }],
   unportedFiles: [
     {

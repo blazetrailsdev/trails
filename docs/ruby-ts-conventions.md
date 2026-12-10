@@ -402,12 +402,12 @@ not a real signature gap:
   - `validates_size_of`
 - `match?` is `delegate :match?, to: :@name` (forwards to String#match?), so the Ruby extractor records the delegation with zero positional params while the TS port spells the real `(pattern)` signature.
   - `match?`
-- `build_having_clause` is `alias :build_having_clause :build_where_clause` (query_methods.rb:1654), so the Ruby extractor records the alias with zero positional params while the TS port spells the real `(opts, rest)` signature it forwards to build_where_clause.
-  - `build_having_clause`
 - Static-host porting pattern (CLAUDE.md): these Rails instance/class methods are ported as free functions taking the host class explicitly as a leading `cls` param, so the TS arity is one higher than Rails. The receiver is the definitional self, not a real extra argument.
   - `apply_pending_attribute_modifications`, `reset_default_attributes`
 - The real `parse_float` port is `parseFloatRails(num, precision, scale?)`, bound to the validator via prototype assignment plus a `declare parseFloat` type member; the by-name candidate pool only sees the zero-arg `declare` form, not the implementation's arity.
   - `parse_float`
+- `build_having_clause` is `alias :build_having_clause :build_where_clause` (query_methods.rb:1654), so the Ruby extractor records the alias with zero positional params while the TS port spells the real `(opts, rest)` signature it forwards to build_where_clause.
+  - `build_having_clause`
 - `prepare_delete_statement` is `alias :prepare_delete_statement :prepare_update_statement` in both to_sql.rb and mysql.rb, so the Ruby extractor records the alias with zero positional params (the alias definition carries no signature) while the TS port spells the real `(o)` signature it forwards to.
   - `prepare_delete_statement`
 - Arel::Visitors::ToSql aliases a family of Ruby value classes to a shared visitor body (`alias :visit_X :unsupported`, `:visit_Set :visit_Array`, `:visit_Arel_Nodes_Quoted :visit_Arel_Nodes_Casted`), so the Ruby extractor records each alias with zero positional params (the alias definition carries no signature) while the TS port spells the real `(o)` / `(o, collector)` signature it forwards to. (ToSql-only names; aliases also defined in dot.rb live in the shared group below.)

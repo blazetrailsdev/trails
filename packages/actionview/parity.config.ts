@@ -1,6 +1,11 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
+  sources: [
+    { name: "rails", version: "v8.1.4.1" },
+    { name: "rails-dom-testing", version: "v2.3.0" },
+  ],
+  marks: ["arm-throw", "block-param", "extra-surface", "extra-surface-internal", "param-name", "promise-count"],
   units: [
     { name: "actionview", tsRoot: "packages/actionview/lib", testRoot: "packages/actionview/test/", privates: true },
     { name: "rails-dom-testing", tsRoot: "packages/actionview/lib/rails-dom-testing", testRoot: "packages/actionview/test/rails-dom-testing/assertions/", testGlobs: ["packages/actionview/test/rails-dom-testing/**/*.test.ts"] },
