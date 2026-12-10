@@ -6,7 +6,8 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { Gumbo } from "../gumbo.js";
 
 import { Document } from "./document.js";
-import { childNodes, Node } from "./node.js";
+import { Node } from "./node.js";
+import { childNodes } from "../xml/node/parse5.js";
 import { NodeSet } from "../xml/node-set.js";
 import { Node as XmlNode } from "../xml/node.js";
 import { isHash } from "../xml/searchable.js";
@@ -123,14 +124,6 @@ export class DocumentFragment extends XmlDocumentFragment {
     return nodeOrTags;
   }
 
-  get content(): string {
-    return Reflect.get(Node.prototype, "content", this) as string;
-  }
-
-  set content(string: unknown) {
-    Reflect.set(Node.prototype, "content", string, this);
-  }
-
   get children(): NodeSet {
     return new NodeSet(this.document, childNodes(this._node, this.document));
   }
@@ -148,18 +141,6 @@ export class DocumentFragment extends XmlDocumentFragment {
 
   override writeTo(io: StringIO, ...options: unknown[]): void {
     Node.prototype.writeTo.call(this, io, ...options);
-  }
-
-  /** @internal */
-  protected htmlStandardSerialize(
-    preserveNewline: boolean,
-    parseNoscriptContentAsText: boolean | null,
-  ): string {
-    return (
-      Node.prototype as unknown as {
-        htmlStandardSerialize: DocumentFragment["htmlStandardSerialize"];
-      }
-    ).htmlStandardSerialize.call(this, preserveNewline, parseNoscriptContentAsText);
   }
 
   /** @internal */
