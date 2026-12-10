@@ -428,6 +428,10 @@ TopLevel.Struct = Struct;
 export class Data {
   [member: string]: unknown;
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly _members: readonly string[] = [];
 
   /**

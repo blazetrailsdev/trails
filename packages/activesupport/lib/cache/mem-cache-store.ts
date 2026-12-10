@@ -62,7 +62,7 @@ type MemjsServer = {
   errorCallbacks: Record<number, unknown>;
   wakeupAt?: number;
 };
-type MemjsClient = {
+type MemjsClient = Client & {
   seq: number;
   incrSeq(): void;
   server(key: string): MemjsServer | undefined;
@@ -73,7 +73,7 @@ type MemjsClient = {
 };
 
 const { makeRequestBuffer } = (
-  memjs as unknown as {
+  memjs as typeof memjs & {
     Utils: {
       makeRequestBuffer(
         opcode: number,
@@ -90,7 +90,7 @@ const NOOP = 0x0a;
 
 /** @noRailsEquivalent PERMANENT */
 async function getMulti(client: Client, keys: string[]): Promise<Map<string, unknown>> {
-  const c = client as unknown as MemjsClient;
+  const c = client as MemjsClient;
   const values = new Map<string, unknown>();
   const onHit = Object.assign(
     (response: MemjsResponse) => {
