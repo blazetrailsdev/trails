@@ -62,8 +62,16 @@ export function computeType(
 }
 
 /** @noRailsEquivalent PERMANENT */
-function _klass(rows: ConstantTableRows, owner: string, className: string): string | undefined {
-  if (demodulize(owner) === className && rows.has(className)) return className;
+function _klass(
+  rows: ConstantTableRows,
+  owner: string,
+  className: string,
+  isModel: (fileName: string, exportName: string) => boolean,
+): string | undefined {
+  const top = rows.get(className);
+  if (demodulize(owner) === className && top != null && isModel(top.fileName, top.exportName)) {
+    return className;
+  }
   return computeType(rows, owner, className);
 }
 
@@ -104,7 +112,7 @@ export function constantTableTargets(
             call.name,
             call.kind === "hasMany" || call.kind === "hasAndBelongsToMany",
           );
-      const cpath = _klass(rows, owner, className);
+      const cpath = _klass(rows, owner, className, isModel);
       const row = cpath === undefined ? null : rows.get(cpath);
       if (row == null || !isModel(row.fileName, row.exportName)) continue;
       targets.set(

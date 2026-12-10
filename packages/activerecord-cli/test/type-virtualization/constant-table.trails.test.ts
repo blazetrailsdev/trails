@@ -189,4 +189,19 @@ describe("association targets through the constant table", () => {
     const draft = text.slice(text.indexOf("class Draft"));
     expect(draft).not.toMatch(/get author\(\)/);
   });
+
+  test("falls through _klass when the top-level name is not a model", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    const table = path.join(dir, ".trails/autoload/main/constants.generated.d.ts");
+    fs.writeFileSync(
+      table,
+      fs
+        .readFileSync(table, "utf8")
+        .replace(/ {4}"User": typeof import\([^)]*\)\.User;\n/, '    "User": object;\n'),
+    );
+    expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
+      /get user\(\): import\("\.\/user\.js"\)\.User \| null/,
+    );
+  });
 });
