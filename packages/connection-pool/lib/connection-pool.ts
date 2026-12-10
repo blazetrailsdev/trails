@@ -6,9 +6,9 @@ import { rbObjId, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
-import type { TimedStack } from "./connection-pool/timed-stack.js";
-import { VERSION } from "./connection-pool/version.js";
-import type { Wrapper } from "./connection-pool/wrapper.js";
+import type { TimedStack } from "./timed-stack.js";
+import { VERSION } from "./version.js";
+import type { Wrapper } from "./wrapper.js";
 
 type Kwargs = Record<string, unknown>;
 type Block<C, T> = (conn: C) => T | Promise<T>;

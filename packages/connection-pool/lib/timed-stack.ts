@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { ConditionVariable, Mutex } from "@blazetrails/ruby-compat/mutex";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { ConnectionPool } from "../connection-pool.js";
+import { ConnectionPool } from "./connection-pool.js";
 
 type Kwargs = Record<string, unknown>;
 
