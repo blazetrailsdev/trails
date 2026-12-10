@@ -75,9 +75,8 @@ export class Reaper {
       const pool = ref.deref();
       if (pool !== undefined) pools.push(pool);
     }
-    const maintainable: ReapablePool[] = [];
-    for (const pool of pools) if (await pool.isMaintainable()) maintainable.push(pool);
-    return maintainable;
+    const maintainable = await Promise.all(pools.map((pool) => pool.isMaintainable()));
+    return pools.filter((_pool, i) => maintainable[i]);
   }
 
   /**
