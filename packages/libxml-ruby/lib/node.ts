@@ -11,10 +11,6 @@ export class Node {
   static readonly ENTITY_REF_NODE = 5;
   static readonly COMMENT_NODE = 8;
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE naming-shape-invented-leading-underscore
-   */
   private readonly _xnode: XmlNode;
 
   constructor(xnode: XmlNode) {

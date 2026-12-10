@@ -28,7 +28,7 @@ interface TrailtieApp {
   keyGenerator(): KeyGenerator;
 }
 import { GlobalID } from "@blazetrails/globalid";
-import { SignedGlobalID, _resetSignedGlobalIDClassConfig } from "@blazetrails/globalid";
+import { SignedGlobalID } from "@blazetrails/globalid";
 import { Verifier } from "@blazetrails/globalid";
 
 const SECRET_KEY_BASE = "x".repeat(30);
@@ -63,7 +63,8 @@ async function initializeApp(app: TrailtieApp): Promise<void> {
 describe("RailtieTest", () => {
   afterEach(() => {
     GlobalID["_app"] = undefined;
-    _resetSignedGlobalIDClassConfig();
+    SignedGlobalID.verifier = undefined;
+    SignedGlobalID.expiresIn = undefined;
     resetLoadHooks();
   });
 
