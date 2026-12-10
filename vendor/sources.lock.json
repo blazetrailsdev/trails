@@ -32,6 +32,10 @@
       "ref": "v1.0.6",
       "sha": "87f642e80670dc1093eddf4d3a93cbd40a9551c6"
     },
+    "dalli": {
+      "ref": "v5.5.0",
+      "sha": "bbecddddd6519ea6435fce6a680cbcb6434414e8"
+    },
     "date": {
       "ref": "v3.4.1",
       "sha": "a3295ad262773a80ad61526beb500b29e770b817"

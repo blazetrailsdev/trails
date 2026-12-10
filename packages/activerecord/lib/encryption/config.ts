@@ -12,6 +12,7 @@ import { DerivedSecretKeyProvider } from "./derived-secret-key-provider.js";
 import { KeyGenerator } from "./key-generator.js";
 import { Scheme, type SchemeOptions } from "./scheme.js";
 
+/** @noRailsEquivalent PERMANENT */
 export interface Compressor {
   deflate(data: string | Bytes): Bytes;
   inflate(data: string | Bytes): Bytes;

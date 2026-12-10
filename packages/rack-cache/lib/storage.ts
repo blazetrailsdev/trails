@@ -65,7 +65,7 @@ export class Storage {
         throw new RuntimeError(`Unknown storage provider: ${String(uri)}`);
       }
     } else {
-      const Dalli = await import("memjs").catch((error: { code?: string }) => {
+      const Dalli = await import("@blazetrails/dalli").catch((error: { code?: string }) => {
         if (error.code === "ERR_MODULE_NOT_FOUND") return null;
         throw error;
       });

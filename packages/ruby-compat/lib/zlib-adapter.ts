@@ -247,10 +247,16 @@ function nodeZStream(stream: NodeZlibStream, inflate: boolean): ZStream {
       if (inflate && z.input.length > 0) finished = true;
       if (!inflate && flush === Z_FINISH) finished = true;
       z.totalIn += inOff;
+      const produced = chunks.reduce((n, chunk) => n + chunk.length, 0);
+      const buf = new Uint8Array(z.buf.length + produced);
+      buf.set(z.buf);
+      let at = z.buf.length;
       for (const chunk of chunks) {
-        z.totalOut += chunk.length;
-        z.buf = concat(z.buf, chunk);
+        buf.set(chunk, at);
+        at += chunk.length;
       }
+      z.totalOut += produced;
+      z.buf = buf;
     },
     appendBuffer(src) {
       z.buf = concat(z.buf, src);
