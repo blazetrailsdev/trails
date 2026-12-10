@@ -215,10 +215,7 @@ export class Document extends Node {
     return null;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE nokogiri-html4-document
-   */
+  /** @internal */
   private metaContentType(): Node | undefined {
     return (this.xpath("//meta[@http-equiv and boolean(@content)]") as unknown as Node[]).find(
       (node) => /^Content-Type$/i.test(node.get("http-equiv") ?? ""),

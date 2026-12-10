@@ -468,10 +468,7 @@ export class PluginGenerator extends AppBase {
       .filter((entry) => entry != null);
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   protected override trailsPackages(): string[] {
     return [
       "@blazetrails/activerecord",

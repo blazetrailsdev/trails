@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { Process } from "../lib/process.js";
-import { getProcessAdapter } from "../lib/process-adapter.js";
+import { rbFSpawn } from "../lib/kernel-fork.js";
+import { env, getProcessAdapter, setEnv } from "../lib/process-adapter.js";
+import { chmod, writeFile } from "node:fs/promises";
 import { Errno } from "../lib/errno.js";
+import { Dir } from "../lib/dir.js";
+import { File } from "../lib/file.js";
 
 describe("Process", () => {
   it("clock_gettime answers a non-decreasing float second reading", () => {
@@ -83,5 +87,64 @@ describe("Process", () => {
 
     expect(Process.kill(0, Process.pid)).toBe(1);
     expect(() => Process.kill(0, 4194305)).toThrow(Errno.ESRCH);
+  });
+
+  it("spawn starts a child without waiting, and wait answers once it exits", async () => {
+    const pid = await rbFSpawn({}, "exit 3");
+    expect(pid).toBeGreaterThan(0);
+    expect(await Process.wait(pid)).toBe(pid);
+    expect(Process.lastStatus!.exitstatus()).toBe(3);
+  });
+
+  it("spawn with pgroup: true lets kill signal the child's process group", async () => {
+    const pid = await rbFSpawn({}, "sleep", "30", { pgroup: true });
+    expect(Process.kill("-TERM", pid)).toBe(1);
+    await Process.wait(pid);
+    expect(Process.lastStatus!.termsig()).toBe(15);
+  });
+
+  it("spawn raises Errno::ENOENT for a program that cannot be run", async () => {
+    await expect(rbFSpawn({}, "no-such-cmd-trails", "x")).rejects.toThrow(Errno.ENOENT);
+  });
+
+  it("spawn raises Errno::ENOTDIR for a path through a file", async () => {
+    await expect(rbFSpawn({}, "/etc/passwd/x", "a")).rejects.toThrow(Errno.ENOTDIR);
+  });
+
+  it("spawn raises Errno::EACCES for a directory", async () => {
+    await expect(rbFSpawn({}, Dir.mktmpdir(), "x")).rejects.toThrow(Errno.EACCES);
+  });
+
+  it("spawn runs nothing when the child's PATH misses the program", async () => {
+    const dir = Dir.mktmpdir();
+    const marker = File.join(dir, "ran");
+    const probe = File.join(dir, "trails-spawn-probe");
+    await writeFile(probe, `#!/bin/sh\ntouch ${marker}\n`);
+    await chmod(probe, 0o755);
+    const path = env.PATH;
+    setEnv("PATH", `${dir}:${path}`);
+    try {
+      await expect(rbFSpawn({ PATH: "/nonexistent" }, "trails-spawn-probe", "x")).rejects.toThrow(
+        Errno.ENOENT,
+      );
+    } finally {
+      setEnv("PATH", path);
+    }
+    expect(await File.isExistAsync(marker)).toBe(false);
+  });
+
+  it("spawn execs a command line with no shell meta character directly", async () => {
+    const pid = await rbFSpawn({}, "sleep 30");
+    Process.kill("TERM", pid);
+    await Process.wait(pid);
+    expect(Process.lastStatus!.termsig()).toBe(15);
+  });
+
+  it("spawn opens one descriptor where out: and err: name the same file", async () => {
+    const dir = Dir.mktmpdir();
+    const log = File.join(dir, "log");
+    const pid = await rbFSpawn({}, "echo out; echo err >&2", { out: log, err: log });
+    await Process.wait(pid);
+    expect(await File.readAsync(log)).toBe("out\nerr\n");
   });
 });

@@ -462,4 +462,28 @@ describe("File.openAsync", () => {
   it("rejects with the errno a missing file raises", async () => {
     await expect(File.openAsync(join(fixture(), "missing"), "r")).rejects.toThrow(/ENOENT/);
   });
+
+  describe("File.statAsync", () => {
+    const root = mkdtempSync(join(tmpdir(), "trails-file-stat-"));
+
+    it("answers a File::Stat for a file and a directory", async () => {
+      const path = join(root, "five.txt");
+      writeFileSync(path, "12345");
+      const stat = await File.statAsync(path);
+      expect(stat.isDirectory()).toBe(false);
+      expect(stat.size).toBe(5);
+      expect(stat.mtime).toBeInstanceOf(Date);
+      expect((await File.statAsync(root)).isDirectory()).toBe(true);
+    });
+
+    it("answers readable? from the owner's read bit", async () => {
+      const path = join(root, "secret.txt");
+      writeFileSync(path, "x");
+      chmodSync(path, 0o644);
+      expect((await File.statAsync(path)).isReadable()).toBe(true);
+      chmodSync(path, 0o200);
+      const root_ = (globalThis as { process?: { geteuid?(): number } }).process?.geteuid?.() === 0;
+      expect((await File.statAsync(path)).isReadable()).toBe(root_);
+    });
+  });
 });

@@ -30,7 +30,6 @@ type Expectation = Query & {
   negate: boolean;
 };
 
-/** @noRailsEquivalent PERMANENT */
 function turboCableStreamSourceSelector(
   locator: unknown,
   { connected, channel, signedStreamName }: TurboCableStreamSourceOptions,
@@ -64,18 +63,15 @@ function turboCableStreamSourceSelector(
   return query;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function orConditions(conditions: SignedStreamNameConditions): string | null {
   return (reduce(conditions, (memo: unknown, condition: unknown) => `${memo} or ${condition}`) ??
     null) as string | null;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function where(query: Query, condition: string | null): void {
   if (condition !== null) query.xpath += `[${condition}]`;
 }
 
-/** @noRailsEquivalent PERMANENT */
 function addAttributeConditions(query: Query, name: string, value: AttributeValue): void {
   if (value instanceof RegExp) {
     where(query, `@${name}`);
@@ -89,7 +85,6 @@ function addAttributeConditions(query: Query, name: string, value: AttributeValu
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function stringLiteral(string: string): string {
   if (string.includes("'")) {
     return `concat(${string
@@ -101,7 +96,6 @@ function stringLiteral(string: string): string {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 function isSatisfied({ xpath, regexps, context, count, negate }: Expectation): boolean {
   const result = document.evaluate(
     xpath,
@@ -125,7 +119,6 @@ function isSatisfied({ xpath, regexps, context, count, negate }: Expectation): b
   return negate ? !matches : matches;
 }
 
-/** @noRailsEquivalent PERMANENT */
 async function assertSelector(
   host: SystemTestHost,
   locator: unknown,

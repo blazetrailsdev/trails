@@ -16,7 +16,6 @@ type ProcessorClass = typeof Processor & {
   saveImage(accumulator: unknown, destination: string, saver: Record<string, unknown>): unknown;
 };
 
-/** @noRailsEquivalent PERMANENT */
 function deleteAccumulator(accumulator: unknown): void {
   if (accumulator == null || typeof accumulator !== "object") return;
   const prototype = Object.getPrototypeOf(accumulator) as { delete?: unknown } | null;
