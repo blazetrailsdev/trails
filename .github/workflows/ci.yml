@@ -1102,6 +1102,7 @@ jobs:
           scripts/ci/bg-gates.test.mjs
           scripts/ci/plan.test.mjs
           scripts/ci/sql-lanes.test.mjs
+          scripts/ci/vitest-slice.test.mjs
           scripts/mixin-declaration-drift.test.ts
           scripts/mysql-grant-namespaces.test.ts
           scripts/stale-story-references.test.ts

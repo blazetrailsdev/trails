@@ -6,7 +6,7 @@ describe("vitest-slice", () => {
 
   it("deals every test into exactly one slice", () => {
     const slices = [1, 2, 3].map((k) => slice(names, k, 3));
-    expect(slices).toEqual([["T > a", "T > d"], ["T > b", "T > e"], ["T > c"]]);
+    expect(slices).toEqual([["T > a", "T > b"], ["T > c", "T > d"], ["T > e"]]);
     expect(slices.flat().sort()).toEqual(names);
   });
 

@@ -22,6 +22,7 @@ import {
   isBlank,
   MessageVerifiers,
   BroadcastLogger,
+  InheritableOptions,
   OrderedOptions,
   ParameterFilter,
   runLoadHooks,
@@ -315,6 +316,7 @@ describe("ConfigurationTest", () => {
     ] as const) {
       (config as unknown as OrderedOptions).clear().update(snapshot);
     }
+    ActiveStorageEngine.config.activeStorage.queues = new InheritableOptions();
     for (const key of Object.keys(ActiveSupportTrailtie.config.activeSupport)) {
       delete (ActiveSupportTrailtie.config.activeSupport as Record<string, unknown>)[key];
     }

@@ -3,10 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
-/** Slice `index` (1-based) of `count`, dealt round-robin. */
+/** Slice `index` (1-based) of `count`: a contiguous run of the file's tests, in file order. */
 export function slice(names, index, count) {
-  return names.filter((_, i) => i % count === index - 1);
+  const size = Math.ceil(names.length / count);
+  return names.slice((index - 1) * size, index * size);
 }
 
 /** An anchored `-t` pattern matching exactly `names`, as `vitest list` reports them. */
@@ -41,7 +43,12 @@ function main([spec, file]) {
     process.exit(2);
   }
   const [index, count] = [Number(match[1]), Number(match[2])];
-  const names = slice(list(file), index, count);
+  const all = list(file);
+  if (all.length === 0) {
+    console.error(`${file} has no tests`);
+    process.exit(1);
+  }
+  const names = slice(all, index, count);
   if (names.length === 0) {
     console.log(`slice ${spec} of ${file} is empty`);
     return;
@@ -53,4 +60,4 @@ function main([spec, file]) {
   process.exit(run.status ?? 1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));
