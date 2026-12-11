@@ -283,7 +283,6 @@ try {
     await answered(code, result);
   }
   console.log("the console answers a block's last expression and keeps its declarations");
-  // A modifier group fails at parse or boot; every code path that could hold one has run by here.
   behaviour: {
     if (bootOnly) break behaviour;
 
