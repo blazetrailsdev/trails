@@ -78,6 +78,7 @@
     "node": ">=26"
   },
   "devDependencies": {
+    "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/rack-cache": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

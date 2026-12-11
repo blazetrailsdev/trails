@@ -2,7 +2,17 @@ import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANES, NIGHTLY, plan } from "./plan.mjs";
+import {
+  LANES,
+  NIGHTLY,
+  OPT_IN_LABELS,
+  PACKAGE_GATES,
+  gates,
+  isAdditiveRegistration,
+  plan,
+  laneClosure,
+  planInput,
+} from "./plan.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "plan.mjs");
@@ -18,11 +28,23 @@ const changes = (over = {}) => ({
   ...over,
 });
 
+const SQL_JOBS = [
+  "sqlite-tests",
+  "sqlite-mem-tests",
+  "postgres-tests",
+  "maria-tests",
+  "maria-prepared-tests",
+  "mysql-tests",
+  "bun-tests",
+  "ar-sqlite-coverage",
+  "ar-cli-coverage",
+];
+
 /** The jobs the plan runs, sorted, each with its shard list when it has one. */
-function running(input) {
+function running(input, jobs = SQL_JOBS) {
   const { lanes } = plan(input);
   return Object.entries(lanes)
-    .filter(([, l]) => l.run)
+    .filter(([job, l]) => l.run && jobs.includes(job))
     .map(([job, l]) => (l.matrix ? `${job}${JSON.stringify(l.matrix.shard)}` : job))
     .sort();
 }
@@ -112,7 +134,9 @@ describe("plan: SQL lanes", () => {
 
   it("runs no gated lane when its gate output is false", () => {
     const exceptions = { "sqlite-mem-tests": { schedule: NIGHTLY } };
-    const gated = Object.entries(LANES).filter(([job]) => job !== "bun-tests");
+    const gated = Object.entries(LANES).filter(
+      ([job]) => SQL_JOBS.includes(job) && job !== "bun-tests",
+    );
     for (const [job, lane] of gated) {
       for (const event of ["pull_request", "push", "schedule", "workflow_dispatch"]) {
         const input = {
@@ -196,5 +220,454 @@ describe("plan CLI", () => {
     const lanes = JSON.parse(out.lanes);
     expect(lanes["postgres-tests"]).toEqual({ run: true, matrix: { shard: [1] } });
     expect(lanes["maria-prepared-tests"]).toEqual({ run: false });
+  });
+});
+
+/** Every gate on: what a cross-cutting diff produces on a pull_request. */
+const ALL_ON = {
+  docs_only: "false",
+  activerecord_affected: "true",
+  ar_scope: "",
+  sqlite_only: "false",
+  db_adapter_affected: "true",
+  actionpack_affected: "true",
+  actionview_affected: "true",
+  rack_affected: "true",
+  actioncable_affected: "true",
+  trailties_affected: "true",
+  trails_tsc_affected: "true",
+  tse_compiler_affected: "true",
+  unit_tests_affected: "true",
+  website_affected: "true",
+  comparison_affected: "true",
+  thor_only: "false",
+  actioncable_only: "false",
+  website_only: "false",
+  unit_packages: "",
+  release: "false",
+  website_label: "false",
+  parity_sqlite: "false",
+  papers_affected: "false",
+  promise_shards: '[{"shard":"rest","filter":"--except a"}]',
+  sat_lanes: "activestorage actioncable compat",
+  comparison_scope: "",
+  lint_files: "a.ts",
+};
+const ALL_OFF = Object.fromEntries(
+  Object.entries(ALL_ON).map(([k, v]) => [k, v === "true" ? "false" : v]),
+);
+
+/** One lane's `run`, per event shape. */
+function runs(job, changes, over = {}) {
+  return plan({ ...READY_PR, changes, ...over }).lanes[job].run;
+}
+
+const EVENTS = {
+  ready: READY_PR,
+  draft: DRAFT_PR,
+  push: { event: "push" },
+  schedule: { event: "schedule", schedule: "0 6 * * 1" },
+  dispatch: { event: "workflow_dispatch" },
+};
+
+/** `run` for each event shape, and with each opt-in label on a draft PR. */
+function matrixFor(job, changes) {
+  const out = {};
+  for (const [name, input] of Object.entries(EVENTS)) out[name] = runs(job, changes, input);
+  for (const label of OPT_IN_LABELS)
+    out[label] = runs(job, changes, { ...DRAFT_PR, labels: [label] });
+  return out;
+}
+
+const SUITE_DEFERRED = {
+  ready: true,
+  draft: false,
+  push: true,
+  schedule: true,
+  dispatch: true,
+  ...Object.fromEntries(OPT_IN_LABELS.map((l) => [l, l === "run-full-ci"])),
+};
+const UNDEFERRED = Object.fromEntries(Object.keys(SUITE_DEFERRED).map((k) => [k, true]));
+
+describe("plan: ci-plan-actionpack-actionview-lanes", () => {
+  it("defers actionpack-tests and system-tests on a draft, and runs them on their gate", () => {
+    for (const job of ["actionpack-tests", "system-tests"]) {
+      expect(matrixFor(job, ALL_ON), job).toEqual(SUITE_DEFERRED);
+      expect(runs(job, ALL_OFF), job).toBe(false);
+    }
+    const ap = { ...ALL_OFF, actionpack_affected: "true" };
+    expect(runs("actionpack-tests", ap)).toBe(true);
+    expect(runs("system-tests", { ...ALL_OFF, trailties_affected: "true" })).toBe(true);
+    expect(runs("system-tests", { ...ALL_OFF, activerecord_affected: "true" })).toBe(true);
+    expect(runs("actionpack-tests", { ...ap, docs_only: "true" })).toBe(false);
+    expect(runs("actionpack-tests", { ...ap, release: "true" }, DRAFT_PR)).toBe(true);
+  });
+
+  it("runs the actionview step and the system-tests compat smoke from their own gates", () => {
+    const av = plan({ ...READY_PR, changes: { ...ALL_OFF, actionview_affected: "true" } }).lanes;
+    expect(av["leaf-tests"]).toMatchObject({ run: true, steps: { actionview: true, rack: false } });
+    const sys = (sat) =>
+      plan({ ...READY_PR, changes: { ...ALL_ON, sat_lanes: sat } }).lanes["system-tests"].steps;
+    expect(sys("compat")).toEqual({ compat: true });
+    expect(sys("activestorage")).toEqual({ compat: false });
+  });
+});
+
+describe("plan: ci-plan-trailties-lanes", () => {
+  it("defers trailties-tests on a draft and narrows a thor-only or actioncable-only diff", () => {
+    expect(matrixFor("trailties-tests", ALL_ON)).toEqual(SUITE_DEFERRED);
+    const steps = (over) =>
+      plan({ ...READY_PR, changes: { ...ALL_ON, ...over } }).lanes["trailties-tests"];
+    expect(steps({}).steps).toEqual({ full: true, thor: false, actioncable: false });
+    expect(steps({ thor_only: "true" }).steps).toEqual({
+      full: false,
+      thor: true,
+      actioncable: false,
+    });
+    const cable = steps({ trailties_affected: "false", actioncable_only: "true" });
+    expect(cable).toEqual({
+      run: true,
+      steps: { full: false, thor: false, actioncable: true },
+    });
+    expect(runs("trailties-tests", ALL_OFF)).toBe(false);
+  });
+
+  it("runs generated-app-tests on its gates, and run-vite-bundle opts a draft in", () => {
+    const expected = { ...SUITE_DEFERRED, "run-vite-bundle": true };
+    expect(matrixFor("generated-app-tests", ALL_ON)).toEqual(expected);
+    expect(runs("generated-app-tests", ALL_OFF)).toBe(false);
+    expect(
+      runs(
+        "generated-app-tests",
+        { ...ALL_OFF, docs_only: "true" },
+        {
+          ...DRAFT_PR,
+          labels: ["run-vite-bundle"],
+        },
+      ),
+    ).toBe(true);
+    const vite = (input) =>
+      plan({ changes: ALL_ON, ...input }).lanes["generated-app-tests"].steps["vite-bundle"];
+    expect(vite(READY_PR)).toBe(false);
+    expect(vite(EVENTS.schedule)).toBe(true);
+    expect(vite({ ...READY_PR, labels: ["run-vite-bundle"] })).toBe(true);
+    expect(vite(EVENTS.push)).toBe(false);
+  });
+
+  it("runs trailties-postgres-tests on a sweep or its label only", () => {
+    const expected = Object.fromEntries(
+      Object.keys(SUITE_DEFERRED).map((k) => [
+        k,
+        ["schedule", "dispatch", "run-trailties-postgres"].includes(k),
+      ]),
+    );
+    expect(matrixFor("trailties-postgres-tests", ALL_ON)).toEqual(expected);
+  });
+});
+
+describe("plan: ci-plan-actioncable-lanes", () => {
+  it("runs both actioncable lanes on their gate and satellite lane, on every event", () => {
+    for (const job of ["actioncable-redis-tests", "actioncable-postgres-tests"]) {
+      expect(matrixFor(job, ALL_ON), job).toEqual(UNDEFERRED);
+      expect(runs(job, { ...ALL_ON, actioncable_affected: "false" }), job).toBe(false);
+      expect(runs(job, { ...ALL_ON, sat_lanes: "activestorage compat" }), job).toBe(false);
+      expect(runs(job, { ...ALL_ON, docs_only: "true" }), job).toBe(false);
+    }
+  });
+});
+
+describe("plan: ci-plan-rack-lanes", () => {
+  it("runs leaf-tests for a rack change alone, its rack step only", () => {
+    const rack = { ...ALL_OFF, rack_affected: "true" };
+    expect(matrixFor("leaf-tests", rack)).toEqual(SUITE_DEFERRED);
+    expect(plan({ ...READY_PR, changes: rack }).lanes["leaf-tests"].steps).toEqual({
+      rack: true,
+      actioncable: false,
+      actionview: false,
+      "tse-compiler": false,
+      "dx-types": false,
+    });
+    expect(runs("leaf-tests", ALL_OFF)).toBe(false);
+  });
+});
+
+describe("plan: ci-plan-lint-shards", () => {
+  it("lints the changed files on one shard, and every path on five", () => {
+    const lint = (lintFiles, input = READY_PR) =>
+      plan({ ...input, changes: { ...ALL_ON, lint_files: lintFiles } }).lanes.lint;
+    expect(lint("a.ts")).toEqual({ run: true, matrix: { shard: ["rest"] } });
+    expect(lint("__ALL__").matrix.shard).toEqual([
+      "activerecord",
+      "rails-and-scripts",
+      "rest-a",
+      "rest-b",
+      "rest",
+    ]);
+    expect(matrixFor("lint", ALL_ON)).toEqual(UNDEFERRED);
+    expect(runs("lint", { ...ALL_ON, docs_only: "true" })).toBe(false);
+  });
+
+  it("starts the promise-count shards pr_lanes chose, on a PR only", () => {
+    const entry = plan({ ...READY_PR, changes: ALL_ON }).lanes["promise-counts"];
+    expect(entry).toEqual({
+      run: true,
+      matrix: { include: [{ shard: "rest", filter: "--except a" }] },
+    });
+    const expected = Object.fromEntries(
+      Object.keys(UNDEFERRED).map((k) => [k, !["push", "schedule", "dispatch"].includes(k)]),
+    );
+    expect(matrixFor("promise-counts", ALL_ON)).toEqual(expected);
+    expect(runs("promise-counts", { ...ALL_ON, promise_shards: "[]" })).toBe(false);
+    expect(runs("promise-counts", { ...ALL_ON, website_only: "true" })).toBe(false);
+  });
+
+  it("lints everything on a non-PR event or a changed rule input", () => {
+    const lintFiles = (files, event = "pull_request") =>
+      gates({ files, event, manifests: readManifests() }).lint_files;
+    expect(lintFiles(["packages/a/lib/a.ts", "packages/a/README.md"])).toBe("packages/a/lib/a.ts");
+    expect(lintFiles(["packages/a/lib/a.ts"], "push")).toBe("__ALL__");
+    expect(lintFiles(["eslint/x.mjs"])).toBe("__ALL__");
+    expect(lintFiles(null)).toBe("__ALL__");
+  });
+});
+
+describe("plan: ci-plan-remaining-lanes", () => {
+  const CASES = {
+    "build-and-typecheck": UNDEFERRED,
+    "virtualized-dx-type-tests": UNDEFERRED,
+    "repo-checks": UNDEFERRED,
+    "unit-tests": SUITE_DEFERRED,
+    "leaf-tests": SUITE_DEFERRED,
+    "trails-tsc-tests": UNDEFERRED,
+    "standalone-ar-install": UNDEFERRED,
+    "activestorage-cloud-tests": UNDEFERRED,
+    website: UNDEFERRED,
+    "rails-comparison": UNDEFERRED,
+  };
+  it.each(Object.entries(CASES))("pins %s on every event and label", (job, expected) => {
+    expect(matrixFor(job, ALL_ON)).toEqual(expected);
+    expect(runs(job, { ...ALL_ON, docs_only: "true" })).toBe(false);
+  });
+
+  it("runs no gated lane when every gate is off", () => {
+    const off = Object.entries(plan({ ...READY_PR, changes: ALL_OFF }).lanes)
+      .filter(([, l]) => l.run)
+      .map(([job]) => job);
+    expect(off).toEqual(["build-and-typecheck", "lint", "promise-counts"]);
+  });
+
+  it("runs quickstart on a sweep or a release only", () => {
+    const expected = Object.fromEntries(
+      Object.keys(UNDEFERRED).map((k) => [k, ["schedule", "dispatch", "release"].includes(k)]),
+    );
+    expect(matrixFor("quickstart", ALL_OFF)).toEqual({ ...expected, release: false });
+    expect(runs("quickstart", { ...ALL_OFF, release: "true" }, DRAFT_PR)).toBe(true);
+  });
+
+  it("splits the comparison on comparison_scope", () => {
+    const scoped = { ...ALL_ON, comparison_scope: "jwt" };
+    expect(runs("rails-comparison", scoped)).toBe(false);
+    expect(runs("rails-comparison-scoped", scoped)).toBe(true);
+    expect(runs("rails-comparison-scoped", ALL_ON)).toBe(false);
+  });
+
+  it("shards unit-tests by how many packages it runs", () => {
+    const shards = (unit) =>
+      plan({ ...READY_PR, changes: { ...ALL_ON, unit_packages: unit } }).lanes["unit-tests"];
+    expect(shards("").matrix.shard).toEqual([1, 2]);
+    expect(shards("packages/a packages/b").matrix.shard).toEqual([1]);
+    expect(shards("none").run).toBe(false);
+  });
+
+  it("keeps the activestorage lanes to their scope and the S3 lane off a fork", () => {
+    const as = (over, input = READY_PR) =>
+      plan({ ...input, changes: { ...ALL_ON, ...over } }).lanes;
+    expect(as({ ar_scope: "packages/devise" })["activestorage-cloud-tests"].run).toBe(false);
+    expect(as({ ar_scope: "packages/activestorage" })["activestorage-cloud-tests"].run).toBe(true);
+    expect(as({}, { ...READY_PR, fork: true })["activestorage-s3-public-tests"].run).toBe(false);
+    expect(as({}, { event: "push", fork: true })["activestorage-s3-public-tests"].run).toBe(true);
+  });
+
+  it("runs the parity chain and papers on their own outputs", () => {
+    const lanes = plan({ ...READY_PR, changes: { ...ALL_OFF, parity_sqlite: "true" } }).lanes;
+    const parity = Object.keys(lanes).filter((j) => /^(schema|query)-parity-/.test(j));
+    expect(parity).toHaveLength(7);
+    expect(parity.every((j) => lanes[j].run)).toBe(true);
+    expect(runs("papers", { ...ALL_OFF, papers_affected: "true", docs_only: "true" })).toBe(true);
+  });
+});
+
+describe("gates: the changes job's outputs", () => {
+  const manifests = readManifests();
+  const at = (files, over = {}) => gates({ files, event: "pull_request", manifests, ...over });
+
+  it("forces every gate on a non-PR event or with no reliable diff", () => {
+    for (const input of [{ event: "push" }, { event: "schedule" }, { files: null }]) {
+      const out = at(["docs/a.md"], input);
+      expect(out.trailties_affected, JSON.stringify(input)).toBe("true");
+      expect(out.db_adapter_affected).toBe("true");
+    }
+  });
+
+  it.each([
+    "pnpm-lock.yaml",
+    "tsconfig.base.json",
+    "vitest.config.ts",
+    ".github/workflows/ci.yml",
+    ".github/actions/setup-pnpm/action.yml",
+    "package.json",
+    "scripts/start-worktree.sh",
+  ])("sweeps %s into every package gate", (file) => {
+    const out = at([file]);
+    for (const gate of Object.keys(PACKAGE_GATES)) expect(out[gate], gate).toBe("true");
+    expect(out.activerecord_affected).toBe("true");
+  });
+
+  it("does not sweep the carved-out scripts or vendor/ into the package gates", () => {
+    expect(at(["scripts/tasks/a.ts"]).trailties_affected).toBe("false");
+    expect(at(["vendor/rails/v8.1.4.1/a.rb"]).trailties_affected).toBe("false");
+  });
+
+  it("hands plan() the gates without the changed-file lists", () => {
+    const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
+    const out = at(files);
+    const input = JSON.stringify(planInput(out));
+    expect(input.length).toBeLessThan(8192);
+    expect(plan({ event: "pull_request", draft: false, changes: JSON.parse(input) }).lanes).toEqual(
+      plan({ event: "pull_request", draft: false, changes: out }).lanes,
+    );
+    expect(planInput(at(["eslint/no-raw-sql.mjs"])).lint_files).toBe("__ALL__");
+  });
+
+  it("merges the plan step's CHANGES_* values over the filter gates", () => {
+    const out = at(["packages/actioncable/lib/a.ts"]);
+    const run = (extra) =>
+      JSON.parse(
+        spawnSync("node", [fileURLToPath(new URL("./plan.mjs", import.meta.url))], {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            CHANGES: JSON.stringify(planInput(out)),
+            EVENT_NAME: "pull_request",
+            PR_DRAFT: "false",
+            ...extra,
+          },
+        })
+          .stdout.split("\n")
+          .find((l) => l.startsWith("lanes="))
+          .slice("lanes=".length),
+      );
+    expect(run({})["actioncable-redis-tests"].run).toBe(false);
+    const lanes = run({
+      CHANGES_SAT_LANES: "actioncable",
+      CHANGES_PROMISE_SHARDS: '[{"shard":"a"}]',
+      CHANGES_PAPERS_AFFECTED: "true",
+    });
+    expect(lanes["actioncable-redis-tests"].run).toBe(true);
+    expect(lanes["promise-counts"].run).toBe(true);
+    expect(lanes.papers.run).toBe(true);
+  });
+
+  it("sweeps a change to the gate logic itself into every package gate", () => {
+    const out = at(["scripts/ci/plan.mjs"]);
+    for (const gate of Object.keys(PACKAGE_GATES)) expect(out[gate], gate).toBe("true");
+    expect(at(["scripts/ci/plan.test.mjs"]).trailties_affected).toBe("false");
+  });
+
+  it("does not sweep an additive registration into the package gates", () => {
+    const out = at(["pnpm-lock.yaml", "packages/rack-proxy/package.json"], {
+      additive: (f) => f === "pnpm-lock.yaml",
+    });
+    expect(out.rack_affected).toBe("true");
+    expect(out.trailties_affected).toBe("false");
+  });
+
+  it("reads an additive hunk by its shape", () => {
+    const files = ["tsconfig.json", "packages/x/a.ts"];
+    expect(isAdditiveRegistration("tsconfig.json", '+    { "path": "packages/x" },', files)).toBe(
+      true,
+    );
+    expect(isAdditiveRegistration("tsconfig.json", '+    { "path": "packages/y" },', files)).toBe(
+      false,
+    );
+    expect(isAdditiveRegistration("tsconfig.json", '-  "strict": true', files)).toBe(false);
+    expect(isAdditiveRegistration("tsconfig.json", "", files)).toBe(false);
+    expect(isAdditiveRegistration("pnpm-lock.yaml", "", files)).toBe(true);
+    expect(isAdditiveRegistration("package.json", "+ x", files)).toBe(false);
+  });
+
+  it("marks a release by label or by a version bump, and opts the parity suites in", () => {
+    expect(at(["a.ts"], { labels: ["release"] })).toMatchObject({
+      release: "true",
+      website_label: "true",
+      parity_sqlite: "true",
+    });
+    expect(at(["a.ts"], { versionChanged: true }).release).toBe("true");
+    expect(at(["a.ts"], { labels: ["run-parity-mysql"] })).toMatchObject({
+      release: "false",
+      parity_sqlite: "false",
+      parity_mysql: "true",
+    });
+    expect(at(["a.ts"], { event: "push", labels: ["release"] }).release).toBe("false");
+  });
+
+  it("turns the nightly into a docs-only run with no parity", () => {
+    expect(at(["a.ts"], { event: "schedule", schedule: NIGHTLY })).toMatchObject({
+      docs_only: "true",
+      parity_sqlite: "false",
+    });
+  });
+});
+
+describe("graph-derived package gates", () => {
+  const manifests = readManifests();
+
+  const DROPPED = {
+    actionpack_affected: ["bcrypt"],
+    actionview_affected: [],
+    trailties_affected: [],
+    rack_affected: [],
+    actioncable_affected: ["bcrypt"],
+  };
+  const REGEX_LISTS = {
+    actionpack_affected:
+      "actionpack actionview activemodel bcrypt activesupport rack rack-cache rack-test date did-you-mean i18n msgpack nokogiri ruby-compat tzinfo vitest-matchers",
+    actionview_affected: "actionview autolink activesupport date vitest-matchers",
+    trailties_affected:
+      "trailties actioncable actionmailer actionpack actionview activerecord arel activejob activemodel bcrypt activesupport globalid rack rack-cache date did-you-mean thor trails-tsc tsc-core vitest-matchers",
+    rack_affected:
+      "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rackup redis warden activesupport dalli date vitest-matchers",
+    actioncable_affected:
+      "actioncable actionpack actionview activemodel activerecord arel activesupport bcrypt dalli date did-you-mean html-sanitizer i18n msgpack nokogiri rack rack-attack rack-session rack-test redis ruby-compat tse-compiler vitest-matchers",
+  };
+
+  it.each(Object.keys(PACKAGE_GATES))(
+    "%s covers its old hand list but the pinned drops",
+    (gate) => {
+      const derived = laneClosure(PACKAGE_GATES[gate], manifests);
+      const missing = REGEX_LISTS[gate].split(" ").filter((p) => !derived.has(p));
+      expect(missing.sort()).toEqual(DROPPED[gate]);
+    },
+  );
+
+  it("names only workspace packages as suites", () => {
+    for (const suites of Object.values(PACKAGE_GATES)) {
+      for (const suite of suites) expect(manifests.has(suite), suite).toBe(true);
+    }
+  });
+
+  it("needs no registration for a new package's dependents", () => {
+    const fake = new Map(manifests);
+    fake.set("actionpack", {
+      ...manifests.get("actionpack"),
+      dependencies: { ...manifests.get("actionpack").dependencies, "@blazetrails/brand-new": "*" },
+    });
+    fake.set("brand-new", {});
+    const out = gates({
+      files: ["packages/brand-new/lib/a.ts"],
+      event: "pull_request",
+      manifests: fake,
+    });
+    expect(out.actionpack_affected).toBe("true");
   });
 });
