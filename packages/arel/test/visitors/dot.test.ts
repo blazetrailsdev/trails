@@ -11,7 +11,7 @@ describe("TestDot", () => {
 
   type Ctor = new (...args: never[]) => Nodes.Node;
   const acceptFunction = (klass: Ctor) => {
-    const op = new klass(":a" as never, "z" as never);
+    const op = new klass(":a" as never);
     dot.accept(op, new Collectors.PlainString());
   };
   const acceptUnary = (klass: Ctor) => {

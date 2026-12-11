@@ -652,13 +652,11 @@ describe("Application::Configuration", () => {
     const c = new Configuration(new Pathname("/app"));
     c.set("activeRecord", {});
     c.set("actionController", {});
-    c.set("activeSupport", {});
 
     c.loadDefaults("5.0");
 
     expect(c.sslOptions).toEqual({ hsts: { subdomains: true } });
     expect(c.get("activeRecord")).toEqual({ belongsToRequiredByDefault: true });
-    expect(c.get("activeSupport")).toEqual({ toTimePreservesTimezone: ":offset" });
     expect(c.get("actionController")).toEqual({
       perFormCsrfTokens: true,
       forgeryProtectionOriginCheck: true,

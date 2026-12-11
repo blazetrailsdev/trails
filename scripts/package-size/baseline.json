@@ -9,20 +9,22 @@
       "reason": "ruby-compat barrel imports moved to longer subpath specifiers (RFC 0192)"
     },
     "entries": {
-      "value": 1149
+      "value": 1165,
+      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     }
   },
   "activemodel": {
     "tarball": {
-      "value": 112265,
-      "reason": "Serialized / SerializedJson type declarations for typed as_json (RFC typed-json-openapi)"
+      "value": 115007,
+      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "unpacked": {
-      "value": 574543,
-      "reason": "Serialized / SerializedJson type declarations for typed as_json (RFC typed-json-openapi)"
+      "value": 587551,
+      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "entries": {
-      "value": 227
+      "value": 231,
+      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     }
   },
   "activesupport": {
@@ -121,8 +123,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4707236,
-      "reason": "MRI's Unicode 15.0 unicode_normalize tables (decomposition, compatibility, composition, combining class) generated into unicode-normalize/tables.ts for String#unicode_normalize (trails#11175), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 4770750,
+      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "gzip": {
       "value": 1354835,

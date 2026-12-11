@@ -121,8 +121,15 @@ describe("DatabaseTasksCheckProtectedEnvironmentsTest", () => {
     await internalMetadata.createTable();
   };
 
-  beforeEach(recreateMetadataTables);
-  afterEach(recreateMetadataTables);
+  let beforeRoot: string;
+  beforeEach(async () => {
+    await recreateMetadataTables();
+    beforeRoot = DatabaseTasks.root = Dir.pwd();
+  });
+  afterEach(async () => {
+    await recreateMetadataTables();
+    DatabaseTasks.root = beforeRoot;
+  });
 
   it.skipIf(adapterType !== "sqlite" || inMemoryDb())(
     "raises an error when called with protected environment",
@@ -211,6 +218,13 @@ describe("DatabaseTasksCheckProtectedEnvironmentsTest", () => {
 
 describe("DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest", () => {
   fixtures({}, { useTransactionalTests: false });
+  let beforeRoot: string;
+  beforeEach(() => {
+    beforeRoot = DatabaseTasks.root = Dir.pwd();
+  });
+  afterEach(() => {
+    DatabaseTasks.root = beforeRoot;
+  });
   it.skipIf(adapterType !== "sqlite" || inMemoryDb())("with multiple databases", async () => {
     const env = DEFAULT_ENV();
 

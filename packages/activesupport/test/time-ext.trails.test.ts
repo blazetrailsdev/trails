@@ -1,50 +1,26 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { DateTime, Time as RubyTime } from "@blazetrails/date";
 import { toTime } from "../lib/core-ext/date-time/compatibility.js";
 import { advance, change } from "../lib/time-ext.js";
 import { offsetInSeconds, secondsSinceUnixEpoch } from "../lib/core-ext/date-time/conversions.js";
-import { setPreserveTimezone } from "../lib/core-ext/date-and-time/compatibility.js";
 import { withEnvTz } from "../lib/time-zone-test-helpers.js";
 
 describe("to_time over a receiver that carries an offset", () => {
-  afterEach(() => {
-    setPreserveTimezone(null);
-  });
-
-  it("Time#to_time returns self when preserve_timezone is set", () => {
-    setPreserveTimezone(true);
+  it("Time#to_time returns self", () => {
     const time = new RubyTime(2005, 2, 21, 17, 44, 30, 3600);
     const result = time.toTime();
     expect(result).toBe(time);
     expect(result.hour).toBe(17);
   });
 
-  it("Time#to_time returns getlocal when preserve_timezone is false", () => {
-    setPreserveTimezone(false);
-    const time = new RubyTime(2005, 2, 21, 17, 44, 30, 3600);
-    const result = time.toTime();
-    expect(result).not.toBe(time);
-    expect(result.toZonedDateTime().epochNanoseconds).toBe(time.toZonedDateTime().epochNanoseconds);
-  });
-
-  it("DateTime#to_time returns getlocal(utc_offset) when preserve_timezone is set", () => {
-    setPreserveTimezone(true);
+  it("DateTime#to_time returns getlocal(utc_offset)", () => {
     const datetime = DateTime.civil(2005, 2, 21, 10, 11, 12, "+05:00");
     const result = toTime(datetime);
     expect(result.utcOffset).toBe(18000);
     expect(result.hour).toBe(10);
   });
 
-  it("DateTime#to_time returns getlocal when preserve_timezone is false", () => {
-    setPreserveTimezone(false);
-    const datetime = DateTime.civil(2005, 2, 21, 10, 11, 12, "+05:00");
-    const result = toTime(datetime);
-    expect(result.zone).toBe(RubyTime.now().zone);
-    expect(result.toF()).toBe(RubyTime.utc(2005, 2, 21, 5, 11, 12).toF());
-  });
-
   it("DateTime#to_time reads a PlainDateTime as +00:00", () => {
-    setPreserveTimezone(true);
     const result = toTime(DateTime.civil(2005, 2, 21, 10, 11, 12));
     expect(result.utcOffset).toBe(0);
     expect(result.hour).toBe(10);
