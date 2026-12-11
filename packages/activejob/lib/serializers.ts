@@ -9,7 +9,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
-import { Arguments, SerializationError } from "./arguments.js";
+import { SerializationError } from "./arguments.js";
 import { ActiveJob, Serializers, type SerializerLike } from "./namespaces.js";
 import { deprecator } from "./deprecator.js";
 import { ObjectSerializer } from "./serializers/object-serializer.js";
@@ -22,6 +22,7 @@ import { TimeSerializer } from "./serializers/time-serializer.js";
 import { ModuleSerializer } from "./serializers/module-serializer.js";
 import { RangeSerializer } from "./serializers/range-serializer.js";
 import { BigDecimalSerializer } from "./serializers/big-decimal-serializer.js";
+import "./constants.generated.js";
 
 Serializers.autoload("ObjectSerializer");
 Serializers.autoload("TimeObjectSerializer");
@@ -49,7 +50,7 @@ export function serialize(argument: unknown): unknown {
 }
 
 export function deserialize(argument: Record<string, unknown> | Map<string, unknown>): unknown {
-  const serializerName = hashAref(argument, Arguments.OBJECT_SERIALIZER_KEY);
+  const serializerName = hashAref(argument, Serializers.OBJECT_SERIALIZER_KEY);
   if (!rtest(serializerName)) {
     throw new ArgumentError(
       `Serializer name is not present in the argument: ${rbInspect(argument)}`,

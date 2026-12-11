@@ -89,7 +89,6 @@ const GLOBALID_KEY = "_aj_globalid";
 const SYMBOL_KEYS_KEY = "_aj_symbol_keys";
 const RUBY2_KEYWORDS_KEY = "_aj_ruby2_keywords";
 const WITH_INDIFFERENT_ACCESS_KEY = "_aj_hash_with_indifferent_access";
-export const OBJECT_SERIALIZER_KEY = "_aj_serialized";
 
 const RESERVED_KEYS = [
   GLOBALID_KEY,
@@ -98,8 +97,8 @@ const RESERVED_KEYS = [
   stringToSym(SYMBOL_KEYS_KEY),
   RUBY2_KEYWORDS_KEY,
   stringToSym(RUBY2_KEYWORDS_KEY),
-  OBJECT_SERIALIZER_KEY,
-  stringToSym(OBJECT_SERIALIZER_KEY),
+  Serializers.OBJECT_SERIALIZER_KEY,
+  stringToSym(Serializers.OBJECT_SERIALIZER_KEY),
   WITH_INDIFFERENT_ACCESS_KEY,
   stringToSym(WITH_INDIFFERENT_ACCESS_KEY),
 ];
@@ -188,7 +187,7 @@ function deserializeGlobalId(hash: AnyHash): Promise<unknown> {
 
 /** @internal */
 function isCustomSerialized(hash: AnyHash): boolean {
-  return hasKey(hash, OBJECT_SERIALIZER_KEY);
+  return hasKey(hash, Serializers.OBJECT_SERIALIZER_KEY);
 }
 
 /** @internal */
@@ -266,5 +265,5 @@ function convertToGlobalIdHash(argument: GlobalIDModel): Record<string, unknown>
   }
 }
 
-export const Arguments = { serialize, deserialize, OBJECT_SERIALIZER_KEY };
+export const Arguments = { serialize, deserialize };
 ActiveJob.Arguments = Arguments;
