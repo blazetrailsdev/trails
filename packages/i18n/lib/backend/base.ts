@@ -29,6 +29,7 @@ import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
 import { File } from "@blazetrails/ruby-compat/file";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { strftime } from "@blazetrails/date";
 import { interpolate as interpolateString } from "../interpolate/ruby.js";
@@ -64,7 +65,9 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
   for (const filename of paths.flat()) {
     if (localeModules.has(filename)) continue;
     if ([".js", ".ts"].includes(File.extname(filename))) {
-      localeModules.set(filename, { ...((await import(filename)) as object) });
+      localeModules.set(filename, {
+        ...((await import(getPath().pathToFileURL?.(filename).href ?? filename)) as object),
+      });
       continue;
     }
     fileContents.set(filename, await readTranslationFile(filename));

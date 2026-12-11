@@ -1,4 +1,4 @@
-<h2>Edit <%= humanize(String(resourceName())) %></h2>
+<h2>Edit <%= ActiveSupport.Inflector.humanize(String(resourceName())) %></h2>
 
 <%= await formFor(resource(), { as: resourceName(), url: registrationPath(resourceName()), html: { method: "put" } }, async (f) => { %>
   <%= await render("devise/shared/error_messages", { resource: resource() }) %>
@@ -9,7 +9,7 @@
   </div>
 
   <% if (deviseMapping().isConfirmable() && resource().isPendingReconfirmation()) { %>
-    <div>Currently waiting confirmation for: <%= resource().unconfirmedEmail %></div>
+    <div>Currently waiting confirmation for: <%= resource().unconfirmed_email %></div>
   <% } %>
 
   <div class="field">
@@ -39,4 +39,4 @@
 
 <div>Unhappy? <%= buttonTo("Cancel my account", registrationPath(resourceName()), { data: { confirm: "Are you sure?", turboConfirm: "Are you sure?" }, method: "delete" }) %></div>
 
-<%= linkTo("Back", "back") %>
+<%= linkTo("Back", ":back") %>

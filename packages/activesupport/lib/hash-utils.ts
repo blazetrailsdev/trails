@@ -9,7 +9,7 @@ import {
   valuesAt,
 } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { isBlank } from "./core-ext/object/blank.js";
 import { isDuplicable } from "./core-ext/object/duplicable.js";
@@ -436,16 +436,16 @@ export function toParam(value: unknown): string | boolean | null {
       .join("/");
   }
   if (typeof value === "object") {
-    if (rbObjRespondTo(value, "toParam")) {
-      return (value as any).toParam();
-    }
-    if (value instanceof Map) return toQuery(value);
     if (isPlainObject(value)) {
       if (value.toString !== Object.prototype.toString) {
         return String(value);
       }
       return toQuery(value);
     }
+    if (rbObjRespondTo(value, "toParam")) {
+      return (value as any).toParam();
+    }
+    if (value instanceof Map) return toQuery(value);
   }
   if (isSymbol(value)) return symbolToS(value);
   return String(value);
@@ -524,3 +524,10 @@ export function compactBlankBang<T extends AnyObject>(hash: T): T {
 }
 
 export { toXml } from "./core-ext/hash/conversions.js";
+
+rbModDefineMethod(Hash, "toQuery", function (this: Hash<unknown, unknown>, namespace?: string) {
+  return toQuery(this, namespace);
+});
+rbModDefineMethod(Hash, "toParam", function (this: Hash<unknown, unknown>, namespace?: string) {
+  return toQuery(this, namespace);
+});

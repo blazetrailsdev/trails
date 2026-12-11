@@ -5,7 +5,7 @@
 
   <div class="field">
     <p><%= f.label("email") %></p>
-    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email", value: (resource().isPendingReconfirmation() ? resource().unconfirmedEmail : resource().email) }) %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email", value: (resource().isPendingReconfirmation() ? resource().unconfirmed_email : resource().email) }) %></p>
   </div>
 
   <div class="actions">
