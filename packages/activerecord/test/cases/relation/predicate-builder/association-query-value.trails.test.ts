@@ -11,7 +11,7 @@ describe("AssociationQueryValue", () => {
     it("extracts the id from a record-like value", () => {
       const value = { id: 7, title: "x" };
       const av = new AssociationQueryValue(
-        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" },
+        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" } as never,
         value,
       );
       expect(av.queries()).toEqual([{ author_id: [7] }]);
@@ -19,7 +19,7 @@ describe("AssociationQueryValue", () => {
 
     it("wraps a scalar value in a single-element array", () => {
       const av = new AssociationQueryValue(
-        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" },
+        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" } as never,
         42,
       );
       expect(av.queries()).toEqual([{ author_id: [42] }]);
@@ -29,7 +29,7 @@ describe("AssociationQueryValue", () => {
       const v1 = { id: 1 };
       const v2 = { id: 2 };
       const av = new AssociationQueryValue(
-        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" },
+        { joinForeignKey: "author_id", joinPrimaryKey: () => "id" } as never,
         [v1, v2],
       );
       expect(av.queries()).toEqual([{ author_id: [1, 2] }]);
@@ -43,7 +43,7 @@ describe("AssociationQueryValue", () => {
         {
           joinForeignKey: ["blog_id", "id"],
           joinPrimaryKey: () => ["blog_id", "blog_post_id"],
-        },
+        } as never,
         comment,
       );
       expect(queriesOf(av)).toEqual([{ blog_id: 11, id: 22 }]);
@@ -56,7 +56,7 @@ describe("AssociationQueryValue", () => {
         {
           joinForeignKey: ["blog_id", "id"],
           joinPrimaryKey: () => ["blog_id", "blog_post_id"],
-        },
+        } as never,
         [c1, c2],
       );
       expect(queriesOf(av)).toEqual([
@@ -75,7 +75,7 @@ describe("AssociationQueryValue", () => {
         {
           joinForeignKey: ["blog_id", "blog_post_id"],
           joinPrimaryKey: () => ["blog_id", "id"],
-        },
+        } as never,
         record,
       );
       expect(queriesOf(av)).toEqual([{ blog_id: 5, blog_post_id: 99 }]);
@@ -86,7 +86,7 @@ describe("AssociationQueryValue", () => {
         {
           joinForeignKey: ["blog_id", "id"],
           joinPrimaryKey: () => ["blog_id", "blog_post_id"],
-        },
+        } as never,
         [null],
       );
       expect(queriesOf(av)).toEqual([{ blog_id: null, id: null }]);

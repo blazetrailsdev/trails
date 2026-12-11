@@ -418,7 +418,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLStructureDumpTest", () => 
       {},
       null,
     );
-    expect(message).toMatch(/^failed to execute: `mysqldump`$/m);
+    expect(message).toMatch(/^failed to execute:\nmysqldump/);
   });
 
   it("structure dump with port number", async () => {

@@ -25,11 +25,7 @@ export class RoutesReloader {
   externalRoutes: Array<string | Pathname>;
   eagerLoad: boolean;
   loaded: boolean;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
-   */
-  runAfterLoadPaths: () => void = () => {};
+  runOnceAfterLoadPaths: (() => void) | null = null;
   private _updater?: FileUpdateChecker<void>;
   /** @internal */
   private _drawn: [RouteSetLike, DrawCallback][] | null = null;
@@ -156,7 +152,15 @@ export class RoutesReloader {
       throw new RuntimeError("routes files were not prefetched");
     }
     for (const [routes, block] of this._drawn ?? []) routes.draw(block);
-    this.runAfterLoadPaths();
+    this.runAfterLoadPathsCallback();
+  }
+
+  /** @internal */
+  private runAfterLoadPathsCallback(): void {
+    if (this.runOnceAfterLoadPaths) {
+      this.runOnceAfterLoadPaths();
+      this.runOnceAfterLoadPaths = null;
+    }
   }
 
   /** @internal */

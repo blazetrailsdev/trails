@@ -730,10 +730,14 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   }
 
   /** @internal */
-  extractValueFromDefault(default_: string | null): string | Uint8Array | null {
+  extractValueFromDefault(default_: string | null): string | boolean | Uint8Array | null {
     let m: RegExpExecArray | null;
     if (default_ == null || /^null$/im.test(default_)) {
       return null;
+    } else if (/^false$/im.test(default_)) {
+      return false;
+    } else if (/^true$/im.test(default_)) {
+      return true;
     } else if ((m = /^'([^|]*)'$/m.exec(default_))) {
       return m[1].replace(/''/g, "'");
     } else if ((m = /^"([^|]*)"$/m.exec(default_))) {

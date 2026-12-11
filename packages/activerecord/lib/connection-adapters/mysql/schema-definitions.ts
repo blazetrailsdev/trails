@@ -13,8 +13,6 @@ import type {
 } from "../abstract/schema-definitions.js";
 import type { SchemaStatementsLike } from "../abstract/schema-statements-like.js";
 import { type VisitorHostAdapter } from "./schema-creation.js";
-import { deprecator } from "../../deprecator.js";
-import { deprecate } from "@blazetrails/activesupport";
 import { include, included } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 
@@ -37,20 +35,6 @@ export interface ColumnMethods {
   unsignedInteger(...args: [...names: string[], options: ColumnOptions]): unknown;
   unsignedBigint(...names: string[]): unknown;
   unsignedBigint(...args: [...names: string[], options: ColumnOptions]): unknown;
-  /**
-   * @deprecated
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
-   */
-  unsignedFloat(...names: string[]): unknown;
-  /** @deprecated */
-  unsignedFloat(...args: [...names: string[], options: ColumnOptions]): unknown;
-  /**
-   * @deprecated
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
-   */
-  unsignedDecimal(...names: string[]): unknown;
-  /** @deprecated */
-  unsignedDecimal(...args: [...names: string[], options: ColumnOptions]): unknown;
 }
 
 export const ColumnMethods: { [included]?: (base: ColumnMethodsBase) => void } = {};
@@ -66,11 +50,7 @@ ColumnMethods[included] = function (base: ColumnMethodsBase): void {
     "longtext",
     "unsigned_integer",
     "unsigned_bigint",
-    "unsigned_float",
-    "unsigned_decimal",
   );
-
-  deprecate.call(base, "unsignedFloat", "unsignedDecimal", { deprecator: deprecator() });
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.

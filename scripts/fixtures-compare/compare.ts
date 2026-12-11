@@ -163,7 +163,7 @@ const CI_BASELINE = { match: 146, diff: 0, missing: 0 } as const;
 /**
  * Fixture files and models Rails changed at the v8.1.4.1 bump that the port has not yet
  * converged: reported as BUMP-PENDING and left out of the CI counts. Only-shrink; each entry
- * is retired by converge-rails-8-1-flip-skips-remainder.
+ * is retired by converge-8-1-test-fixtures-and-models.
  */
 export const BUMP_PENDING_FIXTURES: readonly string[] = [
   "cpk_books.yml",

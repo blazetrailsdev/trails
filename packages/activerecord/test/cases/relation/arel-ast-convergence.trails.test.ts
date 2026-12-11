@@ -61,7 +61,9 @@ describe("RFC 0022 arel-AST convergence (relation layer)", () => {
       const sub = Post.where({ author: "alice" });
       const sql = (Post.from(sub, "posts") as unknown as { toSql(): string }).toSql();
       const q = openQuote;
-      expect(sql).toMatch(new RegExp(`FROM \\(SELECT .* FROM ${q}posts${q} WHERE .*\\) posts`));
+      expect(sql).toMatch(
+        new RegExp(`FROM \\(SELECT .* FROM ${q}posts${q} WHERE .*\\) (AS )?posts`),
+      );
       expect(sql).toContain(`SELECT ${q}posts${q}.*`);
     });
 

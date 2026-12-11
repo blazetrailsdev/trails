@@ -7,6 +7,16 @@ import { ToSql } from "./to-sql.js";
 import type { ArelNode } from "../arel.js";
 
 export class SQLite extends ToSql {
+  protected override visitArelNodesTableAlias(
+    o: Nodes.TableAlias,
+    collector: SQLString,
+  ): SQLString {
+    collector = this.visit(o.relation, collector);
+    collector.append(" AS ");
+    collector.append(this.quoteTableName(o.name));
+    return collector;
+  }
+
   protected override visitArelNodesLock(_o: Nodes.Lock, collector: SQLString): SQLString {
     return collector;
   }
@@ -63,16 +73,6 @@ export class SQLite extends ToSql {
       this.groupingParentheses(right, collector, false);
     }
     if (!suppressParens) collector.append(" )");
-    return collector;
-  }
-
-  protected override visitArelNodesTableAlias(
-    o: Nodes.TableAlias,
-    collector: SQLString,
-  ): SQLString {
-    collector = this.visit(o.relation, collector);
-    collector.append(" AS ");
-    collector.append(this.quoteTableName(o.name));
     return collector;
   }
 

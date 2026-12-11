@@ -1,7 +1,6 @@
 import { camelize, underscore } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { ActiveRecord } from "./namespaces.js";
 
@@ -16,8 +15,8 @@ export function respondToMissing(this: DynamicMatchersHost, name: string, _: boo
   if ((this as unknown) === ActiveRecord.Base) {
     return false;
   } else {
-    const match = Method.match(this, name);
-    return (match !== null && match.isValid()) || false;
+    const match = Method.match(name);
+    return (match !== null && match !== false && match.isValid(this, name)) || false;
   }
 }
 
@@ -26,10 +25,10 @@ export function methodMissing(
   name: string,
   ...args: unknown[]
 ): unknown {
-  const match = Method.match(this, name);
+  const match = Method.match(name);
 
-  if (match !== null && match.isValid()) {
-    match.define();
+  if (match !== null && match !== false && match.isValid(this, name)) {
+    match.define(this, name);
     return rbFSend(this, name, ...args);
   } else {
     throw new NoMethodError(`undefined method '${name}' for class ${this.name}`);
@@ -39,72 +38,33 @@ export function methodMissing(
 export const DynamicMatchers = { respondToMissing, methodMissing };
 
 export class Method {
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
-  static matchers: (typeof Method)[] = [];
+  declare static pattern: RegExp;
+  declare static finder: () => string;
 
-  static match(model: DynamicMatchersHost, name: string): Method | null {
-    const klass = this.matchers.find((k) => k.pattern().test(name));
-    return klass ? new klass(model, name) : null;
+  static match(name: string): typeof FindBy | typeof FindByBang | false | null {
+    return FindBy.isMatch(name) || FindByBang.isMatch(name);
   }
 
-  private static _pattern?: RegExp;
-
-  static pattern(): RegExp {
-    if (!Object.hasOwn(this, "_pattern")) {
-      this._pattern = new RegExp(
-        `^${this.prefix()}([_a-zA-Z]\\w*)${this.suffix() || "(?<!Bang)"}$`,
-      );
-    }
-    return this._pattern!;
-  }
-
-  static prefix(): string {
-    // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/dynamic_matchers.rb:42
-    throw new NotImplementedError();
-  }
-
-  static suffix(): string {
-    return "";
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
-  readonly model: DynamicMatchersHost;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
-  readonly name: string;
-  /** @internal */
-  readonly attributeNames: string[];
-
-  constructor(model: DynamicMatchersHost, methodName: string) {
-    this.model = model;
-    this.name = methodName;
-    this.attributeNames = underscore(
-      this.name.match((this.constructor as typeof Method).pattern())![1],
-    ).split("_and_");
-    this.attributeNames = this.attributeNames.map(
-      (name) => this.model.attributeAliases[name] || name,
-    );
-  }
-
-  isValid(): boolean {
-    return this.attributeNames.every(
+  static isValid(model: DynamicMatchersHost, name: string): boolean {
+    return this.attributeNames(model, name).every(
       (name) =>
-        this.model.columnsHash()[name] != null ||
-        this.model.reflectOnAggregation(camelize(name, false)) != null,
+        model.columnsHash()[name] != null ||
+        model.reflectOnAggregation(camelize(name, false)) != null,
     );
   }
 
-  define(): void {
-    const arity = this.attributeNames.length;
-    Object.defineProperty(this.model, this.name, {
+  static define(model: DynamicMatchersHost, name: string): void {
+    const arity = this.attributeNames(model, name).length;
+    Object.defineProperty(model, name, {
       value: new Function(
         "ArgumentError",
-        `return function (${this.signature()}) {
+        `return function (${this.signature(model, name)}) {
           if (arguments.length !== ${arity}) {
             throw new ArgumentError(
               "wrong number of arguments (given " + arguments.length + ", expected ${arity})",
             );
           }
-          return this.${this.body()};
+          return this.${this.body(model, name)};
         };`,
       )(ArgumentError),
       writable: true,
@@ -113,48 +73,56 @@ export class Method {
   }
 
   /** @internal */
-  private body(): string {
-    return `${this.finder()}(${this.attributesHash()})`;
+  protected static makePattern(prefix: string, suffix: string): RegExp {
+    return new RegExp(`^${prefix}([_a-zA-Z]\\w*)${suffix || "(?<!Bang)"}$`);
   }
 
   /** @internal */
-  private signature(): string {
-    return this.attributeNames.map((name) => `_${name}`).join(", ");
+  private static attributeNames(model: DynamicMatchersHost, name: string): string[] {
+    const attributeNames = underscore(name.match(this.pattern)![1]).split("_and_");
+    return attributeNames.map((name) => model.attributeAliases[name] || name);
   }
 
   /** @internal */
-  private attributesHash(): string {
-    return "{" + this.attributeNames.map((name) => `${name}: _${name}`).join(",") + "}";
+  private static body(model: DynamicMatchersHost, methodName: string): string {
+    return `${this.finder()}(${this.attributesHash(model, methodName)})`;
   }
 
-  protected finder(): string {
-    // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/dynamic_matchers.rb:91
-    throw new NotImplementedError();
+  /** @internal */
+  private static signature(model: DynamicMatchersHost, methodName: string): string {
+    return this.attributeNames(model, methodName)
+      .map((name) => `_${name}`)
+      .join(", ");
+  }
+
+  /** @internal */
+  private static attributesHash(model: DynamicMatchersHost, methodName: string): string {
+    return (
+      "{" +
+      this.attributeNames(model, methodName)
+        .map((name) => `${name}: _${name}`)
+        .join(",") +
+      "}"
+    );
   }
 }
 
 export class FindBy extends Method {
-  static prefix(): string {
-    return "findBy";
+  static override pattern = this.makePattern("findBy", "");
+
+  static isMatch(name: string): typeof FindBy | false {
+    return this.pattern.test(name) && this;
   }
 
-  finder(): string {
-    return "findBy";
-  }
+  static override finder = (): string => "findBy";
 }
-Method.matchers.push(FindBy);
 
 export class FindByBang extends Method {
-  static prefix(): string {
-    return "findBy";
+  static override pattern = this.makePattern("findBy", "Bang");
+
+  static isMatch(name: string): typeof FindByBang | false {
+    return this.pattern.test(name) && this;
   }
 
-  static suffix(): string {
-    return "Bang";
-  }
-
-  finder(): string {
-    return "findByBang";
-  }
+  static override finder = (): string => "findByBang";
 }
-Method.matchers.push(FindByBang);

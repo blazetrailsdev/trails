@@ -319,10 +319,11 @@
     }
   },
   "activejob": {
-    "rows": 49,
-    "excluded": ["timezones.ts::Timezones", "translation.ts::Translation"],
+    "rows": 50,
+    "excluded": [],
     "unwalked": [
       "callbacks.ts::Callbacks",
+      "execution-state.ts::ExecutionState",
       "gem-version.ts::VERSION",
       "instrumentation.ts::Instrumentation",
       "logging.ts::Logging",
@@ -334,14 +335,10 @@
       "arguments.ts::SerializationError": "ActiveJob::SerializationError",
       "enqueuing.ts::EnqueueError": "ActiveJob::EnqueueError",
       "test-helper.ts::ClassMethods": "ActiveJob::TestHelper::TestQueueAdapter::ClassMethods"
-    },
-    "kept": {
-      "timezones.ts::Timezones": "ActiveJob::Timezones",
-      "translation.ts::Translation": "ActiveJob::Translation"
     }
   },
   "activemodel": {
-    "rows": 101,
+    "rows": 104,
     "excluded": [],
     "unwalked": [
       "gem-version.ts::VERSION",
@@ -365,6 +362,8 @@
       "attribute.ts::Uninitialized": "ActiveModel::Attribute::Uninitialized",
       "attribute.ts::WithCastValue": "ActiveModel::Attribute::WithCastValue",
       "attributes.ts::ClassMethods": "ActiveModel::Attributes::ClassMethods",
+      "attributes/normalization.ts::ClassMethods": "ActiveModel::Attributes::Normalization::ClassMethods",
+      "attributes/normalization.ts::NormalizedValueType": "ActiveModel::Attributes::Normalization::NormalizedValueType",
       "conversion.ts::ClassMethods": "ActiveModel::Conversion::ClassMethods",
       "secure-password.ts::InstanceMethodsOnActivation": "ActiveModel::SecurePassword::InstanceMethodsOnActivation",
       "type/big-integer.ts::BigIntegerType": "ActiveModel::Type::BigInteger",
@@ -389,15 +388,10 @@
     }
   },
   "activerecord": {
-    "rows": 576,
+    "rows": 577,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
-      "connection-adapters/abstract/connection-pool.ts::AbstractPool",
-      "explain-subscriber.ts::ExplainSubscriber",
-      "normalization.ts::ClassMethods",
-      "normalization.ts::Normalization",
-      "normalization.ts::NormalizedValueType",
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsIn",
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsNotIn",
       "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredPluck"
@@ -673,13 +667,6 @@
       "trailties/controller-runtime.ts::ClassMethods": "ActiveRecord::Trailties::ControllerRuntime::ClassMethods",
       "type/adapter-specific-registry.ts::TypeConflictError": "ActiveRecord::TypeConflictError",
       "type/time.ts::Value": "ActiveRecord::Type::Time::Value"
-    },
-    "kept": {
-      "connection-adapters/abstract/connection-pool.ts::AbstractPool": "ActiveRecord::ConnectionAdapters::AbstractPool",
-      "explain-subscriber.ts::ExplainSubscriber": "ActiveRecord::ExplainSubscriber",
-      "normalization.ts::ClassMethods": "ActiveRecord::Normalization::ClassMethods",
-      "normalization.ts::Normalization": "ActiveRecord::Normalization",
-      "normalization.ts::NormalizedValueType": "ActiveRecord::Normalization::NormalizedValueType"
     }
   },
   "activestorage": {
@@ -709,13 +696,11 @@
     }
   },
   "activesupport": {
-    "rows": 202,
+    "rows": 203,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
       "cache/store.ts::WriteOptions",
-      "concurrency/load-interlock-aware-monitor.ts::LoadInterlockAwareMonitorMixin",
-      "concurrency/load-interlock-aware-monitor.ts::ThreadLoadInterlockAwareMonitor",
       "core-ext/array/access.ts::Array",
       "core-ext/object/blank.ts::FalseClass",
       "core-ext/object/blank.ts::NilClass",
@@ -839,10 +824,6 @@
       "notifications/instrumenter.ts::Event": "ActiveSupport::Notifications::Event",
       "notifications/instrumenter.ts::Wrapper": "ActiveSupport::Notifications::Instrumenter::LegacyHandle::Wrapper",
       "ordered-options.ts::InheritableOptions": "ActiveSupport::InheritableOptions"
-    },
-    "kept": {
-      "concurrency/load-interlock-aware-monitor.ts::LoadInterlockAwareMonitorMixin": "ActiveSupport::Concurrency::LoadInterlockAwareMonitorMixin",
-      "concurrency/load-interlock-aware-monitor.ts::ThreadLoadInterlockAwareMonitor": "ActiveSupport::Concurrency::ThreadLoadInterlockAwareMonitor"
     }
   },
   "addressable": {
@@ -1828,7 +1809,6 @@
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
       "commands/openapi.ts::OpenapiCommand",
-      "generators/test-unit/plugin/plugin-generator.ts::PluginGenerator",
       "info.ts::PropertyList"
     ],
     "unwalked": [],
@@ -2016,9 +1996,6 @@
       "trailties/i18n.ts::Trailtie": "I18n::Railtie",
       "welcome-controller.ts::WelcomeController": "Trails::WelcomeController",
       "zeitwerk-checker.ts::ZeitwerkChecker": "Trails::ZeitwerkChecker"
-    },
-    "kept": {
-      "generators/test-unit/plugin/plugin-generator.ts::PluginGenerator": "TestUnit::Generators::PluginGenerator"
     }
   },
   "turbo": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },

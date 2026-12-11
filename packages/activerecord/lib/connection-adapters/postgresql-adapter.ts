@@ -1582,7 +1582,7 @@ export interface PostgreSQLAdapter {
 
   query(sql: string, name?: string | null): Promise<unknown[][]>;
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
+  /** @noRailsEquivalent CONVERGEABLE pg-adapter-execute-narrows-result-without-a-rails-override */
   execute(
     sql: string | null,
     name?: string | null,
@@ -1824,7 +1824,6 @@ export interface PostgreSQLAdapter {
   quotedIncludeColumnsForIndex(columnNames: string | string[]): Promise<string>;
 
   /** @internal */
-  columnNamesFromColumnNumbers(tableOid: number, columnNumbers: number[]): Promise<string[]>;
 
   /** @internal */
   newColumnFromField(tableName: string, field: unknown[], _definitions: unknown): Promise<Column>;

@@ -313,7 +313,7 @@ export async function isRowFormatDynamicByDefault(this: RowFormatHost): Promise<
 
 /** @internal */
 export interface MysqlColumnReflectionHost {
-  createTableInfo(tableName: string): Promise<string | null>;
+  isMariadb(): boolean;
   lookupCastType(sqlType: string | null): ValueType;
 }
 
@@ -338,7 +338,6 @@ export async function newColumnFromField(
   field: Record<string, string | null>,
   _definitions: unknown,
 ): Promise<Column> {
-  const fieldName = field["Field"] ?? "";
   const meta = fetchTypeMetadata.call(this, field["Type"] ?? "", field["Extra"] ?? "");
   let def: string | null = field["Default"] ?? null;
   let defFn: string | null = null;
@@ -347,16 +346,18 @@ export async function newColumnFromField(
     if (/on update CURRENT_TIMESTAMP/i.test(field["Extra"] ?? "")) def = `${def} ON UPDATE ${def}`;
     [def, defFn] = [null, def];
   } else if (meta.extra === "DEFAULT_GENERATED") {
-    if (def != null && !def.startsWith("(")) def = `(${def})`;
-    [def, defFn] = [null, def?.replace(/\\'/g, "'") ?? null];
+    if (this.isMariadb()) {
+      [def, defFn] = [null, def];
+    } else {
+      if (def != null && !def.startsWith("(")) def = `(${def})`;
+      def = def?.replace(/\\'/g, "'") ?? null;
+      [def, defFn] = [null, def];
+    }
   } else if (meta.type === "text" && def?.startsWith("'")) {
     def = def.slice(1, -1).replace(/\\'/g, "'");
-  } else if (def != null && /^\d/.test(def)) {
-  } else if (def != null && (await defaultType.call(this, tableName, fieldName)) === "function") {
-    [def, defFn] = [null, def];
   }
 
-  return new Column(fieldName, def, meta, field["Null"] === "YES", defFn, {
+  return new Column(field["Field"] ?? "", def, meta, field["Null"] === "YES", defFn, {
     collation: field["Collation"] ?? null,
     comment: presence(field["Comment"] as string | undefined) ?? null,
   });
@@ -473,25 +474,4 @@ export function integerToSql(limit: number | null | undefined): string {
         `No integer type has byte size ${limit}. Use a decimal with scale 0 instead.`,
       );
   }
-}
-
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
- */
-export async function defaultType(
-  this: MysqlColumnReflectionHost,
-  tableName: string,
-  fieldName: string,
-): Promise<"string" | "integer" | "function" | undefined> {
-  const createTableInfo = await this.createTableInfo(tableName);
-  if (!createTableInfo) return undefined;
-  const match = createTableInfo.match(
-    new RegExp("`" + fieldName + "` (.+) DEFAULT ('|\\d+|[A-z]+)"),
-  );
-  const defaultPre = match?.[2];
-  if (defaultPre === "'") return "string";
-  if (defaultPre?.match(/^\d+$/)) return "integer";
-  if (defaultPre?.match(/^[A-z]+$/)) return "function";
-  return undefined;
 }

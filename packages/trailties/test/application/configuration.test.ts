@@ -2192,21 +2192,6 @@ Trails.application!.config.actionDispatch.sslDefaultRedirectStatus = 308;
     expect(CacheRequest.strictFreshness).toBe(true);
   });
 
-  it("Rails.application.config.active_support.to_time_preserves_timezone can be configured in an initializer", async () => {
-    await appFile(
-      "config/initializers/new-framework-defaults-8-0.ts",
-      `import { Trails } from "@blazetrails/trailties";
-Trails.application!.config.activeSupport.toTimePreservesTimezone = ":zone";
-`,
-    );
-
-    const application = await app("development");
-    application.config.loadDefaults("7.2");
-    await application.initializeBang();
-
-    expect(ActiveSupport.toTimePreservesTimezone()).toBe(":zone");
-  });
-
   it("Rails.application.config.action_mailer.smtp_settings have open_timeout and read_timeout defined as 5 in 7.0 defaults", async () => {
     const application = await app("development");
     application.config.actionMailer.smtpSettings = { domain: "example.com" };
