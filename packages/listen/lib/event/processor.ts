@@ -14,7 +14,7 @@ export class Processor {
   static Stopped = Stopped;
 
   /** @internal */
-  readonly config: Config;
+  private readonly config: Config;
   private _listener: Listener;
   private _reasons: ThreadQueue<string>;
   private _latency = 0;
