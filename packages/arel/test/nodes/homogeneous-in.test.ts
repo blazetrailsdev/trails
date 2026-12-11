@@ -10,7 +10,7 @@ class TypedNode extends Nodes.NamedFunction {
   readonly typeCaster: unknown;
 
   constructor(name: string, expr: Nodes.NodeOrValue[], type: unknown) {
-    super(name, expr, undefined);
+    super(name, expr);
     this.typeCaster = type;
   }
 }

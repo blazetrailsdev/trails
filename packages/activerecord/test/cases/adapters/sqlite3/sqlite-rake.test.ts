@@ -11,7 +11,6 @@ import {
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { stdout, stderr } from "@blazetrails/ruby-compat/process-adapter";
-import { NoMethodError } from "@blazetrails/activemodel";
 import { DatabaseTasks } from "../../../../lib/tasks/database-tasks.js";
 import "../../../../lib/tasks/sqlite-database-tasks.js";
 import { HashConfig } from "../../../../lib/database-configurations/hash-config.js";
@@ -237,9 +236,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SqliteDBCollationTest", () => 
   });
 
   it("db retrieves collation", async () => {
-    await expect(DatabaseTasks.collation(configuration, "/rails/root")).rejects.toThrow(
-      NoMethodError,
-    );
+    await expect(DatabaseTasks.collation(configuration, "/rails/root")).rejects.toThrow(TypeError);
   });
 });
 

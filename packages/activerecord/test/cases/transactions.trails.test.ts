@@ -6,7 +6,7 @@ import {
   IsolatedExecutionState,
   Monitor,
   NullLock,
-  ThreadLoadInterlockAwareMonitor,
+  ThreadMonitor,
 } from "@blazetrails/activesupport";
 import { Base, transaction } from "../../lib/index.js";
 import { NullTransaction } from "../../lib/connection-adapters/abstract/transaction.js";
@@ -498,7 +498,7 @@ describe("a pinned connection's Thread monitor (lock_thread=, abstract_adapter.r
     await tm.withinNewTransaction({}, () => Promise.all([sibling("a"), sibling("b")]));
 
     expect(log).toEqual(["a:enter", "a:exit", "b:enter", "b:exit"]);
-    expect(adapter.lock).toBeInstanceOf(ThreadLoadInterlockAwareMonitor);
+    expect(adapter.lock).toBeInstanceOf(ThreadMonitor);
     adapter.setLockThread(Fiber.current());
     expect(adapter.lock).toBeInstanceOf(Monitor);
     adapter.setLockThread(null);

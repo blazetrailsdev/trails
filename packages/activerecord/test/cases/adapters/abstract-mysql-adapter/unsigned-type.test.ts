@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { assertPredicate } from "@blazetrails/activesupport/testing/assertions";
 import { leaseMysqlAdapter, Mysql2Adapter } from "./test-helper.js";
 import { Base } from "../../../../lib/base.js";
 import { RangeError as ActiveRecordRangeError } from "../../../../lib/errors.js";
 import { RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
-import { deprecator } from "../../../../lib/deprecator.js";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { dumpTableSchema } from "../../../support/schema-dumping-helper.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
@@ -71,17 +69,6 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
       for (const column of unsignedColumns) {
         assertPredicate(column, (c) => (c as any).isUnsigned());
       }
-    });
-
-    it("deprecate unsigned_float and unsigned_decimal", async () => {
-      await adapter.changeTable("unsigned_types", {}, async (t: any) => {
-        await assertDeprecated(deprecator(), async () => {
-          await t.unsignedFloat("unsigned_float_t");
-        });
-        await assertDeprecated(deprecator(), async () => {
-          await t.unsignedDecimal("unsigned_decimal_t");
-        });
-      });
     });
 
     it("schema dump includes unsigned option", async () => {

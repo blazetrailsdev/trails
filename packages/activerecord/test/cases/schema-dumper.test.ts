@@ -385,15 +385,15 @@ describe("SchemaDumperTest", () => {
     SchemaDumper.fkIgnorePattern = /^fk_rails_[0-9a-f]{10}$/;
   });
 
-  it("dump schema information with empty versions", async () => {
+  it("dump schema versions with empty versions", async () => {
     const schemaMigration = Base.connectionPool().schemaMigration;
     await schemaMigration.createTable();
     await schemaMigration.deleteAllVersions();
-    const schemaInfo = (await (await Base.leaseConnection()).dumpSchemaInformation!()) ?? "";
+    const schemaInfo = (await (await Base.leaseConnection()).dumpSchemaVersions!()) ?? "";
     expect(schemaInfo).not.toMatch(/INSERT INTO/);
   });
 
-  it("dump schema information outputs lexically reverse ordered versions regardless of database order", async () => {
+  it("dump schema versions outputs lexically reverse ordered versions regardless of database order", async () => {
     const schemaMigration = Base.connectionPool().schemaMigration;
     await schemaMigration.createTable();
     await schemaMigration.deleteAllVersions();
@@ -403,7 +403,7 @@ describe("SchemaDumperTest", () => {
     }
 
     try {
-      const schemaInfo = await (await Base.leaseConnection()).dumpSchemaInformation!();
+      const schemaInfo = await (await Base.leaseConnection()).dumpSchemaVersions!();
       const expected = [
         `INSERT INTO ${(await Base.leaseConnection()).quoteTableName("schema_migrations")} (version) VALUES`,
         "('20100301010101'),",

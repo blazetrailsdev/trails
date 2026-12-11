@@ -57,7 +57,6 @@ export { DisableJoinsAssociationRelation } from "./disable-joins-association-rel
 export type { AssociationOptions } from "./associations.js";
 export { Transaction } from "./transaction.js";
 export { LogSubscriber } from "./log-subscriber.js";
-export { ExplainSubscriber } from "./explain-subscriber.js";
 export { ExplainRegistry } from "./explain-registry.js";
 export { collectingQueriesForExplain, execExplain } from "./explain.js";
 
@@ -66,12 +65,6 @@ import "./migration/compatibility.js";
 import { LogSubscriber as _LogSubscriber } from "./log-subscriber.js";
 _LogSubscriber.attachTo("active_record");
 
-import { Notifications as _Notifications } from "@blazetrails/activesupport";
-import { ExplainSubscriber as _ExplainSubscriber } from "./explain-subscriber.js";
-const _explainSub = new _ExplainSubscriber();
-_Notifications.subscribe("sql.active_record", (event) => {
-  _explainSub.finish(event.name, event.transactionId, event.payload);
-});
 export {
   transaction,
   beforeCommittedBang,
