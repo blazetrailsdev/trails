@@ -278,6 +278,14 @@ export function pinPairs(
   );
 }
 
+/** The pins whose committed `tsFiles` differ from what `records` pairs them in. */
+export function unrecordedPins(records: BodyHashRecord[], pins: BodyPin[]): BodyPin[] {
+  const recorded = new Map(recordTsFiles(records, pins).map((p) => [keyOf(p), p]));
+  return pins.filter(
+    (p) => JSON.stringify(recorded.get(keyOf(p))?.tsFiles) !== JSON.stringify(p.tsFiles),
+  );
+}
+
 /**
  * Write each pin's `tsFiles` from the pairs `records` holds for it, leaving
  * its digest and `ref` alone; `select` limits which pins are rewritten. A pin
@@ -439,6 +447,15 @@ async function clearLedgerRows(
 }
 
 export async function main(args: string[]): Promise<number> {
+  if (args.includes("--ts-files")) {
+    const other = ["--pin", "--pin-all", "--prune", "--package", "--method", "--source"].filter(
+      (f) => args.includes(f),
+    );
+    if (other.length > 0) {
+      console.error(`body-pins: --ts-files takes no other flag (got ${other.join(", ")})`);
+      return 1;
+    }
+  }
   const artifact = await loadArtifact();
   const pins = await loadManifest();
 
@@ -464,13 +481,6 @@ export async function main(args: string[]): Promise<number> {
   }
 
   if (args.includes("--ts-files")) {
-    const other = ["--pin", "--pin-all", "--prune", "--package", "--method", "--source"].filter(
-      (f) => args.includes(f),
-    );
-    if (other.length > 0) {
-      console.error(`body-pins: --ts-files takes no other flag (got ${other.join(", ")})`);
-      return 1;
-    }
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
     console.log("Wrote packages/*/parity/body-pins.json: recorded each pin's cross-file tsFiles");

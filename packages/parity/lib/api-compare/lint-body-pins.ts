@@ -36,7 +36,7 @@ import { ROOT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
   diffPins,
-  recordTsFiles,
+  unrecordedPins,
   findDuplicateKeys,
   keyOf,
   loadArtifact,
@@ -123,10 +123,7 @@ export async function main(argv: string[]): Promise<number> {
     }
   }
 
-  const recorded = new Map(recordTsFiles(artifact.hashes, pins).map((p) => [keyOf(p), p]));
-  const unrecorded = pins.filter(
-    (p) => JSON.stringify(recorded.get(keyOf(p))?.tsFiles) !== JSON.stringify(p.tsFiles),
-  );
+  const unrecorded = unrecordedPins(artifact.hashes, pins);
   if (unrecorded.length > 0) {
     console.error(
       `\nbody-pins gate: ${unrecorded.length} pin(s) record stale cross-file tsFiles. Rewrite them:\n` +

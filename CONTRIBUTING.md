@@ -396,6 +396,10 @@ normalized digest of the vendored Rails body the TS method was ported against.
 `pnpm parity:api:pins` (CI: `Body-pins gate`) then reports **DRIFT** when a bump to
 `vendor/rails` changes a pinned body, and **STALE** when a pinned method is
 removed or renamed.
+A pin ported outside its Ruby file's convention path also records `tsFiles`,
+the TS files it is paired in, so the rails-private lints hold a ledgered pair
+there. The gate reds a pin whose `tsFiles` no longer match the latest
+`parity:api` (a moved port, say); `body-pins.ts --ts-files` rewrites them.
 
 **Floor policy: the `--pin-all` floor is taken.** The policy was organic until
 first release, but a vendor bump against an empty manifest reports no drift at

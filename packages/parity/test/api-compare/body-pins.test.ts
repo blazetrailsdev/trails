@@ -7,12 +7,14 @@ import {
   diffPins,
   findDuplicateKeys,
   keyOf,
+  main,
   missingScope,
   packagesOfRubyFile,
   pinPairs,
   prunePins,
   sourceRefOf,
   unmatchedMethods,
+  unrecordedPins,
 } from "../../lib/api-compare/body-pins.js";
 import { clearedRows, type LedgerRow } from "../../lib/api-compare/bump-ledger.js";
 import { SOURCES } from "../../../../vendor/sources.js";
@@ -306,5 +308,24 @@ describe("sourceRefOf", () => {
 
   it("answers undefined for a package no source vendors", () => {
     expect(sourceRefOf("nope")).toBeUndefined();
+  });
+});
+
+describe("cross-file tsFiles", () => {
+  const pin: BodyPin = {
+    package: "activerecord",
+    rubyFile: "active_record/core.rb",
+    rubyName: "hash",
+    digest: "d",
+  };
+  const moved = record({ ...pin, tsFile: "elsewhere.ts", tsName: "hash" });
+
+  it("reds a pin whose recorded tsFiles no longer match the pairs", () => {
+    expect(unrecordedPins([moved], [pin])).toEqual([pin]);
+    expect(unrecordedPins([moved], [{ ...pin, tsFiles: ["elsewhere.ts"] }])).toEqual([]);
+  });
+
+  it("--ts-files refuses another flag before reading anything", async () => {
+    expect(await main(["--ts-files", "--prune"])).toBe(1);
   });
 });

@@ -347,8 +347,9 @@ export function heldPairs(rows: readonly LedgerRow[]): Set<string> {
  * file that mixes the row's module in (`hosts`, from `rails-api.json`). A host
  * file that still defines an un-ledgered method of that name keeps its own
  * verdict. `paired` ({@link pairedTsFiles}) adds the cross-file TS files the
- * committed body pins record for the row's Ruby file, so the privates
- * manifest, built before `compare.ts` runs, holds what the ratchets hold.
+ * committed body pins record: a drift or signature row's own pin's, any other
+ * row's whole Ruby file's. The privates manifest, built before `compare.ts`
+ * runs, reads only the pins; the ratchet adds each unpinned match too.
  */
 export function ledgerTsFiles(
   r: LedgerRow,
@@ -455,12 +456,18 @@ export function ledgerScope(
   const ledgered = new Set(rows.filter((r) => r.kind !== "signature" && !unpinned(r)).map(keyOf));
   const signatures = new Set(rows.filter((r) => r.kind === "signature").map(keyOf));
   const held = heldPairs(rows);
+  const withMatches = new Map([...paired].map(([k, v]) => [k, new Set(v)]));
+  for (const h of hashes) {
+    if (h.tsFile === rubyFileToTs(h.rubyFile, h.package)) continue;
+    const f = `${h.package} ${h.rubyFile}`;
+    withMatches.set(f, (withMatches.get(f) ?? new Set()).add(h.tsFile));
+  }
   const removed = new Set<string>();
   const removedTsNames = new Set<string>();
   const removedTsFiles = new Set<string>();
   for (const r of rows.filter((x) => x.kind === "removed" || unpinned(x))) {
     removedTsFiles.add(`${r.package} ${rubyFileToTs(r.rubyFile, r.package)}`);
-    for (const tsFile of ledgerTsFiles(r, hosts, defined, held, paired)) {
+    for (const tsFile of ledgerTsFiles(r, hosts, defined, held, withMatches)) {
       removed.add(`${r.package} ${tsFile} ${r.rubyName}`);
       for (const n of rubyMethodToTs(r.rubyName, undefined, r.package) ?? [])
         removedTsNames.add(`${r.package} ${tsFile} ${n}`);
