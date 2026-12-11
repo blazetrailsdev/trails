@@ -60,6 +60,6 @@ export class Silencer {
     patterns.push(ignores);
     patterns.push(overrides);
 
-    return patterns.filter((x) => x != null).flat();
+    return patterns.filter((x) => x != null).flat(Infinity) as RegExp[];
   }
 }

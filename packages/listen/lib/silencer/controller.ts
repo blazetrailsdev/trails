@@ -20,7 +20,7 @@ export class Controller {
 
   appendIgnores(...regexps: (RegExp | RegExp[] | null)[]): void {
     const prevIgnores = [this._prevSilencerOptions.ignore ?? []].flat();
-    this._reconfigureSilencer({ ignore: [...prevIgnores, ...regexps.flat()] as RegExp[] });
+    this._reconfigureSilencer({ ignore: [[...prevIgnores, ...regexps]] as unknown as RegExp[] });
   }
 
   replaceWithBangIgnores(regexps: RegExp | RegExp[]): void {
@@ -35,7 +35,9 @@ export class Controller {
   private _reconfigureSilencer(extraOptions: SilencerOptions): void {
     const opts: SilencerOptions = {};
     for (const [key, value] of Object.entries(extraOptions)) {
-      opts[key as keyof SilencerOptions] = [value as RegExp[]].flat().filter((x) => x != null);
+      opts[key as keyof SilencerOptions] = [value as RegExp[]]
+        .flat(Infinity)
+        .filter((x) => x != null) as RegExp[];
     }
 
     if ("ignore" in opts && (opts.ignore as RegExp[]).length === 0) {
