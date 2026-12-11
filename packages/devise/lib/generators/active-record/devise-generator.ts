@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Generators::OrmHelpers` (`active_record/devise_generator.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Generators::OrmHelpers` (`active_record/devise_generator.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
 import { Base as ActiveRecordBase, Migration } from "@blazetrails/activerecord";
 import { include, type Included } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators/active-record";
@@ -9,14 +9,12 @@ import { OrmHelpers } from "../devise/orm-helpers.js";
 
 const __dir__ = import.meta.dirname;
 
-export interface DeviseGenerator extends Included<typeof OrmHelpers> {}
+export interface DeviseGenerator extends Included<typeof OrmHelpers> {
+  options: Base["options"] & { primaryKeyType?: string };
+  injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
+}
 
 export class DeviseGenerator extends Base {
-  /** @internal */
-  declare options: Base["options"] & { primaryKeyType?: string };
-  /** @internal */
-  declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
-
   static {
     this.argument("attributes", { type: "array", default: [], banner: "field:type field:type" });
     this.classOption("primaryKeyType", { type: "string", desc: "The type for primary key" });

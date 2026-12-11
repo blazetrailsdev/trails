@@ -8,10 +8,13 @@ const __dir__ = import.meta.dirname;
 
 export class MissingORMError extends ThorError {}
 
-export class InstallGenerator extends Base {
-  /** @internal */
-  declare options: Base["options"] & { orm?: string };
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface InstallGenerator {
+  options: Base["options"] & { orm?: string };
+}
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class InstallGenerator extends Base {
   static {
     this.sourceRoot(File.expandPath("../templates", __dir__));
     this.classOption("orm", { required: true });

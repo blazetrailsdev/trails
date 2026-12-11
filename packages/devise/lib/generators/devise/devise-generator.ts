@@ -13,7 +13,9 @@ import { File } from "@blazetrails/ruby-compat/file";
 const __dir__ = import.meta.dirname;
 
 export interface DeviseGenerator
-  extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {}
+  extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {
+  options: NamedBase["options"] & { routes?: boolean; modelName?: string; forcePlural?: boolean };
+}
 
 export class DeviseGenerator extends NamedBase {
   /** @internal */
@@ -22,12 +24,6 @@ export class DeviseGenerator extends NamedBase {
   declare controllerFileName: string;
   /** @internal */
   declare _controllerClassPath: string[];
-  /** @internal */
-  declare options: NamedBase["options"] & {
-    routes?: boolean;
-    modelName?: string;
-    forcePlural?: boolean;
-  };
 
   static {
     this.namespace("devise");
