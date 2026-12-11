@@ -20,8 +20,14 @@ export function autoloadPlugin(): Plugin {
     name: "trails:autoload",
     enforce: "post",
 
-    config() {
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: "1" } } } as Record<string, unknown>;
+    config(config) {
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: config.test?.root ?? config.root ?? "." } } };
+    },
+
+    configResolved(config) {
+      (globalThis as Record<symbol, string>)[
+        Symbol.for("@blazetrails/vite-server-trails:autoload-root")
+      ] = config.root;
     },
 
     resolveId(source, importer) {

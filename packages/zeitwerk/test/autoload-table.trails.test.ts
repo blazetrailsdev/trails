@@ -9,9 +9,9 @@ import { get, newLoader, teardown, withSetup } from "./support/loader-test.js";
 describe("the virtual:trails/autoload table", () => {
   let loader: Loader;
   const previous = env.TRAILS_AUTOLOAD_TABLE;
+  const dirs = ["app/models", "engine"];
 
   beforeEach(async () => {
-    setEnv("TRAILS_AUTOLOAD_TABLE", "1");
     loader = await newLoader({ setup: false });
   });
   afterEach(async () => {
@@ -21,26 +21,44 @@ describe("the virtual:trails/autoload table", () => {
   });
 
   it("raises when the plugin is active and no table was registered", async () => {
-    await withSetup(loader, [["user.ts", "export class User {}"]], {}, async () => {
+    const files: [string, string][] = [
+      ["app/config/environment.ts", "export {};"],
+      ["app/models/user.ts", "export class User {}"],
+    ];
+    await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
+      setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
       await expect(get(Object, "User")).rejects.toThrow(/no virtual:trails\/autoload table/);
     });
   });
 
   it("imports a file missing from the table by URL and logs once", async () => {
     const files: [string, string][] = [
-      ["user.ts", "export class User {}"],
-      ["post.ts", "export class Post {}"],
-      ["tag.ts", "export class Tag {}"],
+      ["app/config/environment.ts", "export {};"],
+      ["app/models/user.ts", "export class User {}"],
+      ["app/models/post.ts", "export class Post {}"],
+      ["app/models/tag.ts", "export class Tag {}"],
+      ["engine/note.ts", "export class Note {}"],
     ];
     const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
-    await withSetup(loader, files, {}, async () => {
-      registerCompiledFiles(File.expandPath("."), {
-        "tag.ts": () => import(File.expandPath("tag.ts")),
+    await withSetup(loader, files, { dirs }, async () => {
+      setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
+      registerCompiledFiles(File.expandPath("app"), {
+        "models/tag.ts": () => import(File.expandPath("app/models/tag.ts")),
       });
+      expect(await get(Object, "Note")).toBeTruthy();
+      expect(write).not.toHaveBeenCalled();
       expect(await get(Object, "User")).toBeTruthy();
       expect(await get(Object, "Post")).toBeTruthy();
       expect(write).toHaveBeenCalledTimes(1);
       expect(String(write.mock.calls[0][0])).toMatch(/user\.ts is missing from the/);
+    });
+  });
+
+  it("leaves a root with no config/environment alone", async () => {
+    const files: [string, string][] = [["app/models/user.ts", "export class User {}"]];
+    await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
+      setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
+      expect(await get(Object, "User")).toBeTruthy();
     });
   });
 });

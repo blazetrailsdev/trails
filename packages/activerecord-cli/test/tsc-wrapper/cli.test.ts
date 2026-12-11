@@ -14,6 +14,7 @@ import {
   remapDiagnostics,
 } from "../../lib/tsc-wrapper/ar-program.js";
 import { loadTimeZoneAwareAttributes, typecheck } from "../../lib/tsc-wrapper/cli.js";
+import { writeApp } from "../support/constant-table-app.js";
 
 const createProgramWithArPlugin = createArTrailsProgram;
 const createBuilderWithArPlugin = createArSolutionBuilder;
@@ -979,51 +980,8 @@ describe("trails-tsc --print-virtualized and the constant table", () => {
     "types Admin::Post#comments through .trails/autoload/main/constants.generated.d.ts",
     async () => {
       const { execFileSync } = await import("node:child_process");
-      const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "constant-table-")));
-      const write = (file: string, text: string) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), text);
-      };
-      const models: Record<string, [string, string, string]> = {
-        Comment: ["app/models/comment.ts", "Comment", ""],
-        "Admin::Comment": ["app/models/admin/comment.ts", "Comment", ""],
-        "Admin::Post": ["app/models/admin/post.ts", "Post", '    this.hasMany("comments");\n'],
-      };
+      const root = writeApp(true);
       try {
-        write(
-          "tsconfig.json",
-          JSON.stringify({
-            compilerOptions: { module: "nodenext", noEmit: true },
-            include: ["app", ".trails/autoload/*/constants.generated.d.ts"],
-          }),
-        );
-        write(
-          "node_modules/@blazetrails/activerecord/package.json",
-          JSON.stringify({ name: "@blazetrails/activerecord", types: "dist/index.d.ts" }),
-        );
-        write(
-          "node_modules/@blazetrails/activerecord/dist/base.d.ts",
-          "export declare class Base {}\n",
-        );
-        write(
-          "node_modules/@blazetrails/activerecord/dist/index.d.ts",
-          'export { Base } from "./base.js";\n',
-        );
-        for (const [file, name, body] of Object.values(models)) {
-          const block = body ? `  static {\n${body}  }\n` : "";
-          write(
-            file,
-            `import { Base } from "@blazetrails/activerecord";\nexport class ${name} extends Base {\n${block}}\n`,
-          );
-        }
-        const rows = Object.entries(models).map(
-          ([cpath, [file, name]]) =>
-            `    ${JSON.stringify(cpath)}: typeof import(${JSON.stringify(`../../../${file.replace(/\.ts$/, ".js")}`)}).${name};`,
-        );
-        write(
-          ".trails/autoload/main/constants.generated.d.ts",
-          `declare module "@blazetrails/ruby-compat/object" {\n  interface ConstantTable {\n    "Admin": object;\n${rows.join("\n")}\n  }\n}\n\nexport {};\n`,
-        );
         const out = execFileSync(
           "node",
           [CLI_BIN_PATH, "--print-virtualized", path.join(root, "app/models/admin/post.ts")],

@@ -1,4 +1,5 @@
 import { Kernel } from "@blazetrails/ruby-compat/include";
+import { File } from "@blazetrails/ruby-compat/file";
 import {
   LOADED_FEATURES,
   compiledFileEvaluation,
@@ -77,12 +78,19 @@ let _tableFallbackLogged = false;
 
 /** @noRailsEquivalent PERMANENT */
 function _tableFallback(loader: Loader, fname: string): void {
-  if (env.TRAILS_AUTOLOAD_TABLE === undefined || loader.imports != null) return;
-  const root = Object.keys(loader.roots).find((rootDir) =>
-    fname.startsWith(`${rootDir}${getPath().sep}`),
-  );
-  if (root === undefined) return;
-  if (compiledFilesIn(root).length === 0) {
+  const marked =
+    env.TRAILS_AUTOLOAD_TABLE ??
+    (globalThis as Record<symbol, string | undefined>)[
+      Symbol.for("@blazetrails/vite-server-trails:autoload-root")
+    ];
+  if (marked === undefined || loader.imports != null) return;
+  const appRoot = File.expandPath(marked);
+  const environment = `${appRoot}${getPath().sep}config${getPath().sep}environment`;
+  if (!File.isExist(`${environment}.ts`) && !File.isExist(`${environment}.js`)) return;
+  const sep = getPath().sep;
+  if (!fname.startsWith(appRoot.endsWith(sep) ? appRoot : `${appRoot}${sep}`)) return;
+  if (fname.includes(`${sep}node_modules${sep}`)) return;
+  if (compiledFilesIn(appRoot).length === 0) {
     throw new ZeitwerkError(
       `${fname} is autoloaded under @blazetrails/vite-server-trails, but no virtual:trails/autoload table was registered: import config/environment through Vite`,
     );

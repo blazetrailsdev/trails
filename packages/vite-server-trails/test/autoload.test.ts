@@ -78,4 +78,12 @@ describe("virtual:trails/autoload", () => {
     expect(plugin.transform("x", "/app/config/application.ts")).toBeNull();
     expect(plugin.transform("x", "/app/node_modules/a/config/environment.ts")).toBeNull();
   });
+
+  it("hands vitest workers the application root as TRAILS_AUTOLOAD_TABLE", () => {
+    const plugin = trailsPlugin() as { config(config: object): { test: { env: object } } };
+    expect(plugin.config({ test: { root: "/app" } }).test.env).toEqual({
+      TRAILS_AUTOLOAD_TABLE: "/app",
+    });
+    expect(plugin.config({ root: "/site" }).test.env).toEqual({ TRAILS_AUTOLOAD_TABLE: "/site" });
+  });
 });
