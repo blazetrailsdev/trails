@@ -1715,6 +1715,13 @@ describe("Mail::Message", () => {
       expect(sort([mail2, mail1])).toEqual([mail2, mail1]);
     });
     describe("==", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
       it("should be implemented", () => {
         expect(() => Mail.new().equals(Mail.new())).not.toThrow();
       });
