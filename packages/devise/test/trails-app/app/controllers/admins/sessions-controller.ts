@@ -1,7 +1,12 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { SessionsController as DeviseSessionsController } from "@blazetrails/devise/app/controllers/devise/sessions-controller";
+import { rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
+import { Devise } from "@blazetrails/devise";
+
+await rbAutoloadLoad(Devise, "SessionsController");
+const DeviseSessionsController = Devise.SessionsController!;
+type DeviseSessionsController = InstanceType<typeof DeviseSessionsController>;
 
 const Admins = ((TopLevel as Record<string, unknown>).Admins ??= constSet(TopLevel, "Admins", {
   name: "Admins",
