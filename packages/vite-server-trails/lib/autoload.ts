@@ -1,5 +1,4 @@
 import type { Plugin } from "vite";
-import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 
 const AUTOLOAD = "virtual:trails/autoload";
 const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
@@ -22,7 +21,7 @@ export function autoloadPlugin(): Plugin {
     enforce: "post",
 
     config() {
-      setEnv("TRAILS_AUTOLOAD_TABLE", "1");
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: "1" } } } as Record<string, unknown>;
     },
 
     resolveId(source, importer) {
