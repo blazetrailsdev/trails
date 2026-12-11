@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Runs slice <k> of <n> of one vitest file's tests:
-//
-//   node scripts/ci/vitest-slice.mjs <k>/<n> <file>
-//
-// `vitest --shard` splits by file, so a file that runs longer than a job's
-// budget bounds whichever job it lands in (trails' Trailties lanes: one
-// `bin/trails test` subprocess per test, 450-1000 s a file). This lists the
-// file's tests, deals them round-robin into <n> slices in file order, and
-// runs slice <k> with an anchored `-t` pattern of its full names, so every
-// test runs in exactly one slice.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

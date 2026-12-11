@@ -1385,10 +1385,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
-        # A file that alone runs past ~4 min (one `bin/trails` subprocess per
-        # test) would bound whichever job it lands in, so each is split across
-        # jobs by test (scripts/ci/vitest-slice.mjs) and excluded from the
-        # numbered shards below.
         include:
           - shard: routing-mailers-frameworks
             files: packages/trailties/test/application/routing.test.ts packages/trailties/test/application/initializers/frameworks.test.ts packages/trailties/test/application/middleware/exceptions.test.ts
