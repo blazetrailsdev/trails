@@ -84,3 +84,12 @@ describe("FormHelper records the modules it includes (form_helper.rb:117-120)", 
     expect(isModuleIncluded(Host, RecordIdentifier)).toBe(true);
   });
 });
+
+describe("Tags::Base auto index", () => {
+  it("answers a plain object's to_param, as Hash#to_param", () => {
+    const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
+    expect(String(view.textField("post[]", "title", { object: { title: "Hi" } }))).toBe(
+      '<input type="text" value="Hi" name="post[title=Hi][title]" id="post_title=Hi_title" />',
+    );
+  });
+});

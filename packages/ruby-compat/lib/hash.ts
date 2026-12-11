@@ -2007,14 +2007,6 @@ export class Hash<K, V> extends Map<K, V> {
   }
 
   /**
-   * `Hash#to_s`, an alias of `Hash#inspect` (`rb_hash_inspect`,
-   * `vendor/ruby/v3.3.11/hash.c:3483`, aliased at `:7197`).
-   */
-  toS(): string {
-    return rbInspect(this);
-  }
-
-  /**
    * `Hash#to_hash` (`vendor/ruby/v3.3.11/hash.c:3497` `rb_hash_to_hash`): the
    * receiver itself.
    *

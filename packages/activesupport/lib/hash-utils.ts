@@ -437,6 +437,7 @@ export function toParam(value: unknown): string | boolean | null {
   }
   if (typeof value === "object") {
     if (isPlainObject(value)) {
+      if (typeof value.toParam === "function") return value.toParam();
       if (value.toString !== Object.prototype.toString) {
         return String(value);
       }
