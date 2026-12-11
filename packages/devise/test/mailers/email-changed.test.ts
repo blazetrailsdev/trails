@@ -33,7 +33,7 @@ describe("EmailChangedTest", () => {
   const mail = async (): Promise<Message> => {
     if (_mail === undefined) {
       await user();
-      _mail = ActionMailer.Base.deliveries.at(-1);
+      _mail = ActionMailer.Base.deliveries.at(-1)!;
     }
     return _mail;
   };
@@ -144,7 +144,7 @@ describe("EmailChangedReconfirmationTest", () => {
   const mail = async (): Promise<Message> => {
     if (_mail === undefined) {
       await admin();
-      _mail = ActionMailer.Base.deliveries.at(-2);
+      _mail = ActionMailer.Base.deliveries.at(-2)!;
     }
     return _mail;
   };

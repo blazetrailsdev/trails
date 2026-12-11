@@ -31,7 +31,7 @@ describe("ResetPasswordInstructionsTest", () => {
   const mail = async (): Promise<Message> => {
     if (_mail === undefined) {
       await user();
-      _mail = ActionMailer.Base.deliveries.at(-1);
+      _mail = ActionMailer.Base.deliveries.at(-1)!;
     }
     return _mail;
   };
