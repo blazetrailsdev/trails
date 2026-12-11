@@ -8,6 +8,8 @@ interface OrmHelpersHost {
   dbMigratePath(): string;
   ext(): string;
   _modelPath?: string;
+  modelPath(): string;
+  migrationPath(): string;
 }
 
 export const OrmHelpers = {
@@ -25,13 +27,13 @@ export const OrmHelpers = {
 
   /** @internal */
   async isModelExists(this: OrmHelpersHost): Promise<boolean> {
-    return File.isExistAsync(File.join(this.destinationRoot, OrmHelpers.modelPath.call(this)));
+    return File.isExistAsync(File.join(this.destinationRoot, this.modelPath()));
   },
 
   /** @internal */
   async isMigrationExists(this: OrmHelpersHost, tableName: string): Promise<string | null> {
     const files = await Dir.globAsync(
-      `${File.join(this.destinationRoot, OrmHelpers.migrationPath.call(this))}/[0-9]*_*${this.ext()}`,
+      `${File.join(this.destinationRoot, this.migrationPath())}/[0-9]*_*${this.ext()}`,
     );
     const pattern = new RegExp(`\\d+_add_devise_to_${tableName}\\.\\w+$`);
     return files.find((f) => pattern.test(f)) ?? null;

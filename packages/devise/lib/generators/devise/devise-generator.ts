@@ -1,11 +1,19 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rails::Generators::ResourceHelpers` (`devise_generator.rb:8`); the class/interface merge is how a mixin surfaces on the type side. */
-import { include, pluralize, type Included } from "@blazetrails/activesupport";
-import { NamedBase, ResourceHelpers } from "@blazetrails/trailties/generators";
+/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rails::Generators::ResourceHelpers` (`devise_generator.rb:8`); the class/interface merge is how a mixin surfaces on the type side. */
+import {
+  include,
+  pluralize,
+  singularize,
+  underscore,
+  type Included,
+} from "@blazetrails/activesupport";
+import { Error, ModelHelpers, NamedBase, ResourceHelpers } from "@blazetrails/trailties/generators";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { File } from "@blazetrails/ruby-compat/file";
 
 const __dir__ = import.meta.dirname;
 
-export interface DeviseGenerator extends Included<typeof ResourceHelpers> {}
+export interface DeviseGenerator
+  extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {}
 
 export class DeviseGenerator extends NamedBase {
   /** @internal */
@@ -14,7 +22,11 @@ export class DeviseGenerator extends NamedBase {
   declare controllerFileName: string;
   /** @internal */
   declare _controllerClassPath: string[];
-  declare options: NamedBase["options"] & { routes?: boolean; modelName?: string };
+  declare options: NamedBase["options"] & {
+    routes?: boolean;
+    modelName?: string;
+    forcePlural?: boolean;
+  };
 
   static {
     this.namespace("devise");
@@ -24,7 +36,10 @@ export class DeviseGenerator extends NamedBase {
     this.methodAdded("addDeviseRoutes");
   }
 
-  /** @inlinedFrom Rails::Generators::ResourceHelpers#initialize rails/v8.1.4.1/railties/lib/rails/generators/resource_helpers.rb:17-26 */
+  /**
+   * @inlinedFrom Rails::Generators::ModelHelpers#initialize rails/v8.1.4.1/railties/lib/rails/generators/model_helpers.rb:26-45
+   * @inlinedFrom Rails::Generators::ResourceHelpers#initialize rails/v8.1.4.1/railties/lib/rails/generators/resource_helpers.rb:17-26
+   */
   constructor(
     args: unknown[] = [],
     localOptions: unknown = {},
@@ -38,6 +53,26 @@ export class DeviseGenerator extends NamedBase {
     }
 
     this.assignControllerNamesBang(pluralize(controllerName));
+
+    if (this.isPluralModelName(this.name) && !this.options.forcePlural) {
+      const singular = singularize(this.name);
+      if (!ModelHelpers.skipWarn) {
+        this.say(format(ModelHelpers.PLURAL_MODEL_NAME_WARN_MESSAGE, this.name, singular));
+      }
+      this.name = args[0] = singular;
+      this.assignNamesBang(this.name);
+    }
+    if (this.isInflectionImpossible(this.name)) {
+      const option1 = underscore(singularize(this.name));
+      const option2 = singularize(underscore(pluralize(this.name)));
+      throw new Error(
+        format(ModelHelpers.INFLECTION_IMPOSSIBLE_ERROR_MESSAGE, this.name, option1, option2),
+      );
+    }
+    if (this.isIrregularModelName(this.name) && !ModelHelpers.skipWarn) {
+      this.say(format(ModelHelpers.IRREGULAR_MODEL_NAME_WARN_MESSAGE, pluralize(this.name)));
+    }
+    ModelHelpers.skipWarn = true;
   }
 
   async addDeviseRoutes(): Promise<void> {

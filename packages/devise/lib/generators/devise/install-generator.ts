@@ -37,6 +37,7 @@ export class InstallGenerator extends Base {
     await this.template("devise.ts", "config/initializers/devise.ts");
   }
 
+  /** @missingRailsArgs copy_file — PERMANENT */
   async copyLocale(): Promise<void> {
     await this.copyFile("../../config/locales/en.ts", "config/locales/devise.en.ts");
   }

@@ -24,7 +24,6 @@ export class DeviseGenerator extends Base {
     this.methodAdded("injectDeviseContent");
   }
 
-  /** @missingRailsArgs migrationTemplate — PERMANENT */
   async copyDeviseMigration(): Promise<void> {
     if (
       (this.behavior === "invoke" && (await this.isModelExists())) ||
@@ -110,6 +109,7 @@ export class DeviseGenerator extends Base {
     return arConfig != null && arConfig["adapter"] === "postgresql";
   }
 
+  /** @missingRailsCall config — PERMANENT */
   arConfig(): Record<string, unknown> | undefined {
     return ActiveRecordBase.configurations().configsFor({ envName: Trails.env, name: "primary" })
       ?.configurationHash;
