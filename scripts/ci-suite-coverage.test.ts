@@ -18,6 +18,7 @@ import {
   PACKAGE_GATES,
   UNIT_TESTS_RE,
   gates,
+  planInput,
   isAdditiveRegistration,
   plan,
 } from "./ci/plan.mjs";
@@ -1297,9 +1298,20 @@ describe("CI runs every tooling test suite", () => {
       ...Object.values(LANES).flatMap((l) => (l.gate ? [l.gate] : [])),
       ...[...src.matchAll(/\bc\.out\.(\w+)/g)].map((m) => m[1]),
       ...[...src.matchAll(/\bc\.is\("(\w+)"\)/g)].map((m) => m[1]),
+      ...[...src.matchAll(/\bchanges\.([a-z_]+)\b/g)].map((m) => m[1]),
     ]);
-    const outputs = Object.keys(wf.jobs.changes.outputs);
-    expect([...reads].filter((r) => !outputs.includes(r))).toEqual([]);
+    const outputs: Record<string, string> = wf.jobs.changes.outputs;
+    const overrides = Object.entries(env as Record<string, string>).flatMap(([k, v]) => {
+      if (!k.startsWith("CHANGES_")) return [];
+      const key = k.slice("CHANGES_".length).toLowerCase();
+      expect(v).toBe(`\${{ needs.changes.outputs.${key} }}`);
+      return [key];
+    });
+    const fromFilter = Object.keys(planInput(gates({ files: ["packages/jwt/lib/a.ts"] })));
+    const carried = (r: string) =>
+      overrides.includes(r) ||
+      (fromFilter.includes(r) && outputs[r] === `\${{ steps.filter.outputs.${r} }}`);
+    expect([...reads].filter((r) => !carried(r))).toEqual([]);
   });
 
   it("keeps the draft deferral, its two jobs and the ci aggregate in agreement", async () => {

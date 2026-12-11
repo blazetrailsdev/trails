@@ -664,7 +664,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else {
     const draft = env.PR_DRAFT === "true" ? true : env.PR_DRAFT === "false" ? false : null;
     const result = plan({
-      changes: JSON.parse(env.CHANGES || readFileSync(0, "utf8")),
+      changes: {
+        ...JSON.parse(env.CHANGES || readFileSync(0, "utf8")),
+        ...Object.fromEntries(
+          Object.entries(env)
+            .filter(([k]) => k.startsWith("CHANGES_"))
+            .map(([k, v]) => [k.slice("CHANGES_".length).toLowerCase(), v]),
+        ),
+      },
       event: env.EVENT_NAME ?? "",
       schedule: env.EVENT_SCHEDULE ?? "",
       draft,
