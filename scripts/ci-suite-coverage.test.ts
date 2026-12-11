@@ -8,7 +8,19 @@ import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
 import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
-import { LANES, NIGHTLY, plan } from "./ci/plan.mjs";
+import {
+  DB_ADAPTER_RE,
+  LANES,
+  LINTABLE_RE,
+  LINT_ALL_RE,
+  NIGHTLY,
+  OPT_IN_LABELS,
+  PACKAGE_GATES,
+  UNIT_TESTS_RE,
+  gates,
+  isAdditiveRegistration,
+  plan,
+} from "./ci/plan.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -40,12 +52,8 @@ const KNOWN_UNRUN: Record<string, string> = {};
 // of these declares or renames a source; matching the test file alone is not
 // enough, because the file that drifts is the one it asserts over.
 //
-// This note lives here rather than in ci.yml because the changes job's inline
-// `run:` script is ~200 bytes under a hard Actions size limit — pushing it over
-// makes the whole workflow fail at startup, with no jobs and no checks reported
-// at all.
 const GATE_INPUTS: Record<string, string[]> = {
-  UNIT_TESTS_PKGS_RE: [
+  UNIT_TESTS_RE: [
     "vendor/sources.ts",
     "vendor/fetch.ts",
     "vendor/sources.lock.json",
@@ -145,24 +153,28 @@ function jobBlock(yml: string, job: string): string {
   return lines.slice(start, end === -1 ? undefined : end).join("\n");
 }
 
-/** The changed-path regex a gate name resolves to in the `changes` job. */
-function gateRegex(yml: string, name: string): RegExp {
-  const source = yml.match(new RegExp(`${name}='([^']+)'`))?.[1];
-  if (source === undefined) throw new Error(`no ${name} in ci.yml`);
-  return new RegExp(source);
+/** A changed-path regex the `changes` job's gates read, by its scripts/ci/plan.mjs name. */
+function gateRegex(name: string): RegExp {
+  const regexes: Record<string, RegExp> = {
+    DB_ADAPTER_RE,
+    LINTABLE_RE,
+    LINT_ALL_RE,
+    UNIT_TESTS_RE,
+  };
+  if (!(name in regexes)) throw new Error(`no ${name} in scripts/ci/plan.mjs`);
+  return regexes[name];
 }
 
 /**
  * Gate reference for the `changes` job's `- id: filter` step.
  *
- * The rationale for every `*_RE` in that step lives here rather than beside it:
- * the step is a single inline `run:` script under a hard GitHub Actions size
- * limit, crossing it fails the WHOLE workflow at startup — zero jobs, no checks
- * reported, no run created — and a comment costs exactly as many bytes as code.
- * This file already executes that gate block verbatim (see `gateRunner`), so it
- * is where the prose stays honest.
+ * The step runs `node scripts/ci/plan.mjs gates`; its `gates()` holds every
+ * `*_RE` this reference documents. The actionpack, actionview, trailties, rack
+ * and actioncable gates are no longer regexes: `PACKAGE_GATES` names the suites
+ * each runs, and the gate fires for any package in their runtime `dependencies`
+ * closure. Entries below that name a `*_PKGS_RE` describe that gate.
  *
- * Each entry is headed by the shell variable or line it documents.
+ * Each entry is headed by the constant or arm it documents.
  *
  *
  *  base/head fallback + INFRA_RE
@@ -192,16 +204,16 @@ function gateRegex(yml: string, name: string): RegExp {
  *  one backend without naming it (the latter carries the PG cursor
  *  statements in its read-only allowlist).
  *
- *  AP_PKGS_RE
+ *  AP_PKGS_RE (now PACKAGE_GATES)
  *  actionpack_affected gates actionpack-tests. True for actionpack +
  *  its runtime deps (actionview/activemodel/activesupport/rack/did-you-mean).
  *
- *  AV_PKGS_RE
+ *  AV_PKGS_RE (now PACKAGE_GATES)
  *  actionview_affected gates the actionview step of leaf-tests.
  *  ActionView's only
  *  workspace dependency is activesupport (see actionview/package.json).
  *
- *  TRAILTIES_PKGS_RE
+ *  TRAILTIES_PKGS_RE (now PACKAGE_GATES)
  *  trailties_affected gates trailties-tests. Trailties consumes
  *  actionpack/actionview/activerecord/rack/activesupport, so any of
  *  their workspace upstreams also flips this on.
@@ -258,7 +270,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  no workspace dependencies today (no activesupport import), so
  *  the gate matches the package path only.
  *
- *  RACK_PKGS_RE
+ *  RACK_PKGS_RE (now PACKAGE_GATES)
  *  rack_affected gates the rack step of leaf-tests (split out of
  *  unit-tests so a rack-only PR doesn't drag in
  *  arel/activemodel/activesupport tests). Rack's only workspace
@@ -571,17 +583,7 @@ function gateRegex(yml: string, name: string): RegExp {
  *  jq -e bases exit status on the last element of a stream.
  */
 
-/**
- * Runs the `changes` job's own gate block — the `*_RE` definitions plus the
- * `infra_files`/`set_gate` region lifted verbatim out of ci.yml — over a
- * changed-file list, under the same `set -euo pipefail` the job uses. Modelling
- * the regexes in JS instead would miss shell-level faults (an unbound `$3`
- * under `set -u` took the whole job down once).
- */
 type GateOpts = { cwd?: string; base?: string; head?: string };
-
-/** The filter step's last gate line; ci.yml names the script repo-relative. */
-const SCOPED_ONLY_CALL = "bash scripts/ci/scoped-only.sh";
 
 /** The SQL-lane suites trailties reaches at runtime, and so the scope of anything it carries. */
 const TRAILTIES_SUITES = [
@@ -627,45 +629,37 @@ const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
   "scripts/schema-compare/compare.ts": "reads the activerecord test schema only",
 };
 
+/**
+ * The `changes` job's gate outputs for a newline-separated changed-file list on
+ * a pull_request, through scripts/ci/plan.mjs `gates()`. With `opts`, an
+ * additive-registration candidate is judged by its hunk in that repo's
+ * `base...head` diff; without, by an empty hunk, as the job sees a file the
+ * diff does not touch.
+ */
 async function gateRunner(
-  yml: string,
+  packageGates: Record<string, string[]> = PACKAGE_GATES,
 ): Promise<(file: string, opts?: GateOpts) => Promise<Record<string, string>>> {
-  const lines = yml.split("\n").map((l) => l.trim());
-  const defs = lines.filter((l) => /^[A-Z_]+_RE='/.test(l));
-  const start = lines.findIndex((l) => l.startsWith("infra_files=$("));
-  // `infra_files` calls this helper, which is defined outside the sliced
-  // region; lift it in on its own rather than widening the slice over the
-  // half-open if/elif chain that sits between them.
-  const fnStart = lines.findIndex((l) => l.startsWith("is_additive_registration()"));
-  const fnEnd = lines.indexOf("}", fnStart);
-  if (fnStart === -1 || fnEnd === -1) throw new Error("no is_additive_registration in ci.yml");
-  const end = lines.findIndex((l) => l.startsWith(SCOPED_ONLY_CALL));
-  if (start === -1 || end === -1) throw new Error("no gate block in ci.yml");
-  const script = [
-    "set -euo pipefail",
-    ...defs,
-    'GITHUB_OUTPUT=$(mktemp)\nfiles="$1"\nbase="${2:-}"\nhead="${3:-}"',
-    ...lines.slice(fnStart, fnEnd + 1),
-    ...lines.slice(start, end),
-    lines[end].replace(
-      SCOPED_ONLY_CALL,
-      `bash ${path.join(REPO_ROOT, "scripts/ci/scoped-only.sh")}`,
-    ),
-    'cat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"',
-  ].join("\n");
-
   return async (file, opts = {}) => {
-    const { stdout } = await execFileAsync(
-      "bash",
-      ["-c", script, "gate", file, opts.base ?? "", opts.head ?? ""],
-      opts.cwd ? { cwd: opts.cwd } : {},
-    );
-    return Object.fromEntries(
-      stdout
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => l.split("=") as [string, string]),
-    );
+    const files = file.split("\n").filter(Boolean);
+    const bodies = new Map<string, string>();
+    for (const f of files) {
+      if (!opts.cwd) {
+        bodies.set(f, "");
+        continue;
+      }
+      const { stdout } = await execFileAsync(
+        "git",
+        ["diff", "--unified=0", `${opts.base}...${opts.head}`, "--", f],
+        { cwd: opts.cwd },
+      );
+      bodies.set(f, stdout);
+    }
+    return gates({
+      files,
+      event: "pull_request",
+      packageGates,
+      additive: (f: string) => isAdditiveRegistration(f, bodies.get(f) ?? "", files),
+    });
   };
 }
 
@@ -723,19 +717,34 @@ function plannedLane(ifText: string): string | undefined {
   return ifText.match(/^fromJSON\(needs\.plan\.outputs\.lanes\)\['([a-z0-9-]+)'\]\.run$/)?.[1];
 }
 
-function ciFiltersWithGates(yml: string): { filter: string; gates: string[][] }[] {
+/**
+ * Every plan reference in an `if:`: `['<job>'].run` and `['<job>'].steps.<name>`
+ * (or `.steps['<name>']`). Each must be true for the job or step to run; any
+ * other term (`!cancelled()`, `matrix.shard == 1`) is read as satisfiable.
+ */
+function planRefs(ifText: unknown): { job: string; step?: string }[] {
+  if (typeof ifText !== "string") return [];
+  return [
+    ...ifText.matchAll(
+      /fromJSON\(needs\.plan\.outputs\.lanes\)\['([a-z0-9-]+)'\]\.(?:run\b|steps(?:\.([\w-]+)|\['([\w-]+)'\]))/g,
+    ),
+  ].map((m) => ({ job: m[1], step: m[2] ?? m[3] }));
+}
+
+type CiFilter = { filter: string; refs: { job: string; step?: string }[] };
+
+function ciFiltersWithGates(yml: string): CiFilter[] {
   const wf = parseYaml(yml) as {
     jobs: Record<string, { if?: string; steps?: { if?: string; run?: string }[] }>;
   };
-  const out: { filter: string; gates: string[][] }[] = [];
+  const out: CiFilter[] = [];
   for (const job of Object.values(wf.jobs)) {
     if (isDeadIf(job.if)) continue;
-    const jobGates = gateNames(job.if);
     for (const step of job.steps ?? []) {
       if (typeof step.run !== "string" || isDeadIf(step.if)) continue;
-      const gates = [jobGates, gateNames(step.if)].filter((g) => g.length > 0);
+      const refs = [...planRefs(job.if), ...planRefs(step.if)];
       for (const filter of [...ciVitestFilters(step.run), ...ciPackageFilterDirs(step.run)]) {
-        out.push({ filter, gates });
+        out.push({ filter, refs });
       }
     }
   }
@@ -743,20 +752,53 @@ function ciFiltersWithGates(yml: string): { filter: string; gates: string[][] }[
 }
 
 /**
+ * The plans a ready pull_request and the weekly sweep get for a probe's gate
+ * outputs (the sweep starts the second-pass SQL lanes), with the
+ * narrowing outputs (`unit_packages`, `ar_scope`, `*_only`) un-narrowed: they
+ * say which of a lane's suites a diff confined to one package needs, and a
+ * package's own test file is the case they exist to keep.
+ */
+function plansFor(fired: Record<string, string>): ReturnType<typeof plan>["lanes"][] {
+  const changes = {
+    ...fired,
+    unit_packages: "",
+    ar_scope: "",
+    sqlite_only: "false",
+    thor_only: "false",
+    actioncable_only: "false",
+    website_only: "false",
+    sat_lanes: "activestorage actioncable compat",
+    promise_shards: "[]",
+  };
+  return [
+    plan({ event: "pull_request", draft: false, changes }).lanes,
+    plan({ event: "schedule", schedule: "0 6 * * 1", changes }).lanes,
+  ];
+}
+
+/** Does every plan reference a filter sits behind run under these lanes? */
+function filterLive(f: CiFilter, lanes: ReturnType<typeof plan>["lanes"]): boolean {
+  return f.refs.every(({ job, step }) =>
+    step === undefined ? lanes[job]?.run === true : lanes[job]?.steps?.[step] === true,
+  );
+}
+
+/**
  * The package half of the coverage guard, as a function of a ci.yml and a
  * package-directory list so the regression test can drive it over a synthetic
  * workflow instead of only over the real one.
  *
- * `ungated` holds a package whose every covering filter sits in a job the
- * package's own paths cannot wake — the filter is dead exactly when the
- * package it points at is the thing that changed.
+ * `ungated` holds a package whose every covering filter sits in a job or step
+ * the plan does not run for the package's own paths — the filter is dead
+ * exactly when the package it points at is the thing that changed.
  */
 async function packageCoverage(
   yml: string,
   dirs: string[],
+  packageGates: Record<string, string[]> = PACKAGE_GATES,
 ): Promise<{ uncovered: string[]; ungated: string[] }> {
   const filters = ciFiltersWithGates(yml);
-  const runGate = await gateRunner(yml);
+  const runGate = await gateRunner(packageGates);
   const uncovered: string[] = [];
   const ungated: string[] = [];
   for (const dir of dirs) {
@@ -765,11 +807,8 @@ async function packageCoverage(
       uncovered.push(dir);
       continue;
     }
-    const fired = await runGate(`${dir}/src/probe.test.ts`);
-    const live = covering.some((f) =>
-      f.gates.every((group) => group.some((name) => fired[name] === "true")),
-    );
-    if (!live) ungated.push(dir);
+    const plans = plansFor(await runGate(`${dir}/src/probe.test.ts`));
+    if (!covering.some((f) => plans.some((lanes) => filterLive(f, lanes)))) ungated.push(dir);
   }
   return { uncovered, ungated };
 }
@@ -848,33 +887,25 @@ describe("CI runs every tooling test suite", () => {
       const yml = await readFile(CI_YML, "utf8");
       const dirs = ["packages/rack", "packages/rack-session"];
 
-      const broken = yml
-        .replace(
-          "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli\n",
-          "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy\n",
-        )
-        .replace(
-          "RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|rack-session|",
-          "RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|",
-        );
+      const full =
+        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli\n";
+      const short =
+        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy\n";
+      const broken = yml.replace(full, short);
+      const unregistered = {
+        ...PACKAGE_GATES,
+        rack_affected: PACKAGE_GATES.rack_affected.filter((p) => p !== "rack-session"),
+      };
       expect(broken).not.toEqual(yml);
-      expect((await packageCoverage(broken, dirs)).uncovered).toEqual(["packages/rack-session"]);
+      expect((await packageCoverage(broken, dirs, unregistered)).uncovered).toEqual([
+        "packages/rack-session",
+      ]);
 
-      const filterOnly = broken.replace(
-        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy\n",
-        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli\n",
-      );
-      expect(filterOnly).not.toEqual(broken);
-      const halfFixed = await packageCoverage(filterOnly, dirs);
+      const halfFixed = await packageCoverage(yml, dirs, unregistered);
       expect(halfFixed.uncovered).toEqual([]);
       expect(halfFixed.ungated).toEqual(["packages/rack-session"]);
 
-      const fixed = filterOnly.replace(
-        "RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|",
-        "RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|rack-session|",
-      );
-      expect(fixed).not.toEqual(filterOnly);
-      expect(await packageCoverage(fixed, dirs)).toEqual({ uncovered: [], ungated: [] });
+      expect(await packageCoverage(yml, dirs)).toEqual({ uncovered: [], ungated: [] });
     },
   );
 
@@ -938,8 +969,7 @@ describe("CI runs every tooling test suite", () => {
   }
 
   it("does not sweep an additive workspace-package registration into the infra gate", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const runGate = await gateRunner(yml);
+    const runGate = await gateRunner();
     const registration = await diffRepo({
       "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
       "tsconfig.json": TSCONFIG_BEFORE.replace(
@@ -956,15 +986,15 @@ describe("CI runs every tooling test suite", () => {
       registration,
     );
     expect(fired.rack_affected).toBe("true");
-    expect(fired.trailties_affected).toBe("false");
+    expect(fired.actionview_affected).toBe("false");
     const alone = await runGate(INFRA_FILES.join("\n"), registration);
     expect(alone.activerecord_affected).toBe("true");
     expect(fired.db_adapter_affected).toBe("false");
-    expect(fired.actionpack_affected).toBe("false");
+    expect(fired.tse_compiler_affected).toBe("false");
   });
 
   it("reads a test-project reference and a regex alias as a registration too", async () => {
-    const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+    const runGate = await gateRunner();
     const fired = await runGate(
       [...INFRA_FILES, "packages/rack-session/package.json"].join("\n"),
       await diffRepo({
@@ -990,7 +1020,7 @@ describe("CI runs every tooling test suite", () => {
         ),
       }),
     );
-    expect(fired.trailties_affected).toBe("false");
+    expect(fired.actionview_affected).toBe("false");
 
     const excluded = await runGate(
       "vitest.config.ts\npackages/rack-session/package.json",
@@ -998,11 +1028,11 @@ describe("CI runs every tooling test suite", () => {
         "vitest.config.ts": `${VITEST_BEFORE}  "packages/rack-session/test/store.test.ts",\n`,
       }),
     );
-    expect(excluded.trailties_affected).toBe("true");
+    expect(excluded.actionview_affected).toBe("true");
   });
 
   it("does not sweep a vitest path filter added to ci.yml into the infra gate", async () => {
-    const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+    const runGate = await gateRunner();
     const files = ".github/workflows/ci.yml\npackages/rack-session/lib/index.ts";
     const registration = CI_YML_BEFORE.replace(
       "          packages/rack\n",
@@ -1026,9 +1056,9 @@ describe("CI runs every tooling test suite", () => {
         ),
       }),
     );
-    expect(suite.trailties_affected).toBe("false");
+    expect(suite.actionview_affected).toBe("false");
     expect(added.rack_affected).toBe("true");
-    expect(added.trailties_affected).toBe("false");
+    expect(added.actionview_affected).toBe("false");
 
     for (const after of [
       CI_YML_BEFORE.replace("packages/rack\n", "packages/rack-session\n"),
@@ -1037,13 +1067,12 @@ describe("CI runs every tooling test suite", () => {
     ]) {
       const edited = await runGate(files, await diffRepo({ ".github/workflows/ci.yml": after }));
       expect(edited.activerecord_affected, after).toBe("true");
-      expect(edited.trailties_affected, after).toBe("true");
+      expect(edited.actionview_affected, after).toBe("true");
     }
   });
 
   it("sweeps a real config edit to the same files into the infra gate", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const runGate = await gateRunner(yml);
+    const runGate = await gateRunner();
     const fired = await runGate(
       INFRA_FILES.join("\n"),
       await diffRepo({
@@ -1080,7 +1109,7 @@ describe("CI runs every tooling test suite", () => {
   // exactly when it is the thing that changed.
   it("matches every unit-tests filter against the gate that runs the job", async () => {
     const yml = await readFile(CI_YML, "utf8");
-    const gate = gateRegex(yml, "UNIT_TESTS_PKGS_RE");
+    const gate = gateRegex("UNIT_TESTS_RE");
 
     const filters = ciVitestFilters(
       jobBlock(yml, "unit-tests") + "\n" + jobBlock(yml, "repo-checks"),
@@ -1095,10 +1124,9 @@ describe("CI runs every tooling test suite", () => {
   });
 
   it("matches each gate against the non-test inputs its suites assert over", async () => {
-    const yml = await readFile(CI_YML, "utf8");
     const unmatched: string[] = [];
     for (const [name, inputs] of Object.entries(GATE_INPUTS)) {
-      const gate = gateRegex(yml, name);
+      const gate = gateRegex(name);
       unmatched.push(...inputs.filter((input) => !gate.test(input)));
     }
     expect(unmatched).toEqual([]);
@@ -1112,8 +1140,7 @@ describe("CI runs every tooling test suite", () => {
     "fires db_adapter_affected for PG/MySQL adapter paths and not for backend-neutral ones",
     { timeout: 60_000 },
     async () => {
-      const yml = await readFile(CI_YML, "utf8");
-      const runGate = await gateRunner(yml);
+      const runGate = await gateRunner();
 
       const runs = [
         "packages/activerecord/lib/connection-adapters/postgresql-adapter.ts",
@@ -1150,14 +1177,13 @@ describe("CI runs every tooling test suite", () => {
       // Anchor probe. Every path above starts at position 0, so none of them can
       // catch an alternation whose `^` covers only its first branch — the shape
       // a later edit to this regex is most likely to introduce.
-      const gate = gateRegex(yml, "DB_ADAPTER_RE");
+      const gate = gateRegex("DB_ADAPTER_RE");
       expect(runs.filter((f) => gate.test(`vendor/${f}`))).toEqual([]);
     },
   );
 
   it("keeps the db adapter draft deferral for a ci.yml-only diff", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const runGate = await gateRunner(yml);
+    const runGate = await gateRunner();
     const ciOnly = await runGate(".github/workflows/ci.yml");
     expect(ciOnly.db_adapter_affected).toBe("false");
     expect(ciOnly.activerecord_affected).toBe("true");
@@ -1169,7 +1195,7 @@ describe("CI runs every tooling test suite", () => {
 
   it("gate-trace.sh reports what the filter step's gate block sets", async () => {
     const file = "packages/thor/lib/thor.ts";
-    const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+    const runGate = await gateRunner();
     const { stdout } = await execFileAsync("bash", [
       path.join(REPO_ROOT, "scripts/ci/gate-trace.sh"),
       file,
@@ -1193,47 +1219,48 @@ describe("CI runs every tooling test suite", () => {
     expect(stdout).toContain("ok");
   });
 
-  it("fires only unit_tests_affected for i18n-only changes", { timeout: 60_000 }, async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const runGate = await gateRunner(yml);
+  // i18n is in the runtime closure of actionpack, actionview, trailties and
+  // actioncable (through activesupport), so those gates fire; nothing else
+  // outside unit-tests may.
+  it(
+    "fires only unit_tests_affected and its dependents' gates for i18n-only changes",
+    { timeout: 60_000 },
+    async () => {
+      const runGate = await gateRunner();
 
-    const paths = [
-      "packages/i18n/lib/config.ts",
-      "packages/i18n/lib/exceptions.ts",
-      "packages/i18n/lib/i18n.ts",
-      "packages/i18n/lib/interpolate/ruby.ts",
-    ];
-    const dependentGates = [
-      "actionview_affected",
-      "trailties_affected",
-      "rack_affected",
-      "db_adapter_affected",
-      "trails_tsc_affected",
-      "tse_compiler_affected",
-    ];
+      const paths = [
+        "packages/i18n/lib/config.ts",
+        "packages/i18n/lib/exceptions.ts",
+        "packages/i18n/lib/i18n.ts",
+        "packages/i18n/lib/interpolate/ruby.ts",
+      ];
+      const unrelatedGates = [
+        "rack_affected",
+        "db_adapter_affected",
+        "trails_tsc_affected",
+        "tse_compiler_affected",
+        "website_affected",
+      ];
 
-    const fired = await Promise.all(paths.map((f) => runGate(f)));
-    const ungated = paths.filter((_f, i) => fired[i].unit_tests_affected !== "true");
-    expect(ungated).toEqual([]);
+      const fired = await Promise.all(paths.map((f) => runGate(f)));
+      const ungated = paths.filter((_f, i) => fired[i].unit_tests_affected !== "true");
+      expect(ungated).toEqual([]);
 
-    const fannedOut = paths.flatMap((f, i) =>
-      dependentGates.filter((gate) => fired[i][gate] !== "false").map((gate) => `${f} -> ${gate}`),
-    );
-    expect(fannedOut).toEqual([]);
+      const fannedOut = paths.flatMap((f, i) =>
+        unrelatedGates
+          .filter((gate) => fired[i][gate] !== "false")
+          .map((gate) => `${f} -> ${gate}`),
+      );
+      expect(fannedOut).toEqual([]);
+      expect(fired.every((f) => f.sqlite_only === "true")).toBe(true);
+      expect(fired.every((f) => f.actionview_affected === "true")).toBe(true);
 
-    // Structural form of the same claim, so a failure names the gate that grew
-    // the membership rather than only the path that fanned out.
-    expect(fired.every((f) => f.sqlite_only === "true")).toBe(true);
-    const dependentRegexes = ["AV_PKGS_RE", "TRAILTIES_PKGS_RE", "RACK_PKGS_RE"];
-    expect(
-      dependentRegexes.filter((name) => gateRegex(yml, name).test("packages/i18n/lib/config.ts")),
-    ).toEqual([]);
-
-    // Anchor probe: every path above starts at position 0, so none of them can
-    // catch an alternation whose `^` covers only its first branch.
-    const unitGate = gateRegex(yml, "UNIT_TESTS_PKGS_RE");
-    expect(paths.filter((f) => unitGate.test(`vendor/${f}`))).toEqual([]);
-  });
+      // Anchor probe: every path above starts at position 0, so none of them can
+      // catch an alternation whose `^` covers only its first branch.
+      const unitGate = gateRegex("UNIT_TESTS_RE");
+      expect(paths.filter((f) => unitGate.test(`vendor/${f}`))).toEqual([]);
+    },
+  );
 
   it("runs the guides typecheck for a guide-only or checker-only PR", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
@@ -1298,20 +1325,16 @@ describe("CI runs every tooling test suite", () => {
 
   it("passes the plan step every changes output plan.mjs reads", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const template = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan").env.CHANGES;
-    const pairs = [...template.matchAll(/"(\w+)": "\$\{\{ needs\.changes\.outputs\.(\w+) \}\}"/g)];
-    expect(pairs.length).toBeGreaterThan(0);
-    for (const [, key, output] of pairs) {
-      expect(output, key).toBe(key);
-      expect(Object.keys(wf.jobs.changes.outputs), key).toContain(key);
-    }
+    const env = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan").env;
+    expect(env.CHANGES).toBe("${{ toJSON(needs.changes.outputs) }}");
     const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
     const reads = new Set([
-      ...Object.values(LANES).map((l) => l.gate),
-      ...[...src.matchAll(/\b(?:c\.out|changes)\.(\w+)/g)].map((m) => m[1]),
+      ...Object.values(LANES).flatMap((l) => (l.gate ? [l.gate] : [])),
+      ...[...src.matchAll(/\bc\.out\.(\w+)/g)].map((m) => m[1]),
+      ...[...src.matchAll(/\bc\.is\("(\w+)"\)/g)].map((m) => m[1]),
     ]);
-    const passed = pairs.map(([, key]) => key);
-    expect([...reads].filter((r) => !passed.includes(r))).toEqual([]);
+    const outputs = Object.keys(wf.jobs.changes.outputs);
+    expect([...reads].filter((r) => !outputs.includes(r))).toEqual([]);
   });
 
   it("keeps the draft deferral, its two jobs and the ci aggregate in agreement", async () => {
@@ -1389,27 +1412,47 @@ describe("CI runs every tooling test suite", () => {
     expect(ci.steps[0].run).toContain(".[$j].run == false");
   });
 
-  it("keeps the sharded-suite draft deferral and the ci aggregate allow-list in agreement", async () => {
-    const text = await readFile(CI_YML, "utf8");
-    const wf = parseYaml(text);
-    const clause =
-      "github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci')";
-    const gated = Object.entries(wf.jobs as Record<string, { if?: unknown }>)
-      .filter(
-        ([, job]) => typeof job.if === "string" && job.if.replace(/\s+/g, " ").includes(clause),
-      )
-      .map(([name]) => name)
+  it("keeps the sharded-suite draft deferral and the CI (draft) check name in agreement", async () => {
+    const wf = parseYaml(await readFile(CI_YML, "utf8"));
+    const changes = {
+      docs_only: "false",
+      activerecord_affected: "true",
+      actionpack_affected: "true",
+      trailties_affected: "true",
+      rack_affected: "true",
+      unit_tests_affected: "true",
+      unit_packages: "",
+      release: "false",
+    };
+    const lanes = (input: Partial<Parameters<typeof plan>[0]>) =>
+      plan({ event: "pull_request", changes, ...input }).lanes;
+    const draft = lanes({ draft: true });
+    const deferred = Object.keys(draft)
+      .filter((job) => !draft[job].run && lanes({ draft: false })[job].run)
+      .filter((job) => !LANES[job].gate?.startsWith("activerecord"))
       .sort();
-    const allowed = /^ {16}([a-z|-]+)\)\n {18}if \[ "\$SUITES_DRAFT_DEFERRED" = "true" \]/m
-      .exec(text)![1]
-      .split("|")
-      .sort();
-    expect(gated.length).toBeGreaterThan(0);
-    expect(allowed).toEqual(gated);
-    expect(wf.jobs.ci.name).toContain(
-      wf.jobs.ci.steps[0].env.SUITES_DRAFT_DEFERRED.replace(/^\$\{\{ | \}\}$/g, ""),
+    expect(deferred).toEqual([
+      "actionpack-tests",
+      "generated-app-tests",
+      "leaf-tests",
+      "system-tests",
+      "trailties-tests",
+      "unit-tests",
+    ]);
+    const optedIn = lanes({ draft: true, labels: ["run-full-ci"] });
+    expect(deferred.filter((job) => !optedIn[job].run)).toEqual([]);
+    const released = plan({
+      event: "pull_request",
+      draft: true,
+      changes: { ...changes, release: "true" },
+    });
+    expect(deferred.filter((job) => !released.lanes[job].run)).toEqual([]);
+    expect(wf.jobs.ci.steps[0].run).not.toContain("SUITES_DRAFT_DEFERRED");
+    expect(wf.jobs.ci.name).toBe(
+      "${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && " +
+        "!contains(github.event.pull_request.labels.*.name, 'run-full-ci') && " +
+        "needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}",
     );
-    expect(wf.jobs.ci.name).toContain("'CI (draft)'");
   });
 
   // The `lint` job lints only the changed files, so a rule whose INPUT changed
@@ -1418,8 +1461,7 @@ describe("CI runs every tooling test suite", () => {
   // contain the newly-reported violation. LINT_ALL_RE is the escape hatch, and
   // a scoped run is only as sound as this list.
   it("falls back to linting everything when a rule's own inputs change", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const lintAll = gateRegex(yml, "LINT_ALL_RE");
+    const lintAll = gateRegex("LINT_ALL_RE");
 
     for (const input of [
       "eslint.config.mjs",
@@ -1458,10 +1500,9 @@ describe("CI runs every tooling test suite", () => {
   it("lints the whole tree on every non-pull_request event", async () => {
     const yml = await readFile(CI_YML, "utf8");
 
-    expect(yml).toContain(
-      `if [ "\${{ github.event_name }}" != "pull_request" ]; then
-` + `              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"`,
-    );
+    for (const event of ["push", "schedule", "workflow_dispatch"]) {
+      expect(gates({ files: ["packages/a/lib/a.ts"], event }).lint_files, event).toBe("__ALL__");
+    }
 
     const wf = parseYaml(yml) as { on: Record<string, unknown> };
     expect(Object.keys(wf.on)).toContain("schedule");
@@ -1470,8 +1511,7 @@ describe("CI runs every tooling test suite", () => {
   });
 
   it("keeps the lint file filter to extensions eslint is configured for", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    const lintable = gateRegex(yml, "LINTABLE_RE");
+    const lintable = gateRegex("LINTABLE_RE");
 
     for (const f of ["a.ts", "a.tsx", "a.mts", "a.cts", "a.js", "a.mjs", "a.cjs", "a.jsx"]) {
       expect(lintable.test(f), `${f} is lintable`).toBe(true);
@@ -1573,7 +1613,7 @@ describe("CI runs every tooling test suite", () => {
     "sets thor_only only when every changed path is in the thor-only set",
     { timeout: 60_000 },
     async () => {
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
 
       const thorOnly = await runGate(
         [
@@ -1612,7 +1652,7 @@ describe("CI runs every tooling test suite", () => {
     "sets website_only only when every changed path is under packages/website/",
     { timeout: 60_000 },
     async () => {
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
 
       const siteOnly = await runGate(
         "packages/website/src/routes/+page.svelte\npackages/website/docs/guides/active-record-basics.md",
@@ -1644,7 +1684,7 @@ describe("CI runs every tooling test suite", () => {
     "sets actioncable_only only when every changed path is in the actioncable-only set",
     { timeout: 60_000 },
     async () => {
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
       const cable = "packages/actioncable/lib/server/base.ts";
 
       const cableOnly = await runGate(
@@ -1689,61 +1729,52 @@ describe("CI runs every tooling test suite", () => {
       for (const dep of ["i18n", "nokogiri", "rack-session", "rack-test", "html-sanitizer"]) {
         expect((await runGate(`packages/${dep}/src/index.ts`)).actioncable_affected).toBe("true");
       }
-      expect((await runGate("packages/trailties/lib/index.ts")).actioncable_affected).toBe("false");
+      // actioncable depends on trailties at runtime.
+      expect((await runGate("packages/trailties/lib/index.ts")).actioncable_affected).toBe("true");
       expect((await runGate(cable)).actionpack_affected).toBe("false");
     },
   );
 
-  it("never sets thor_only outside the pull_request gate arm", async () => {
-    const yml = await readFile(CI_YML, "utf8");
-    expect(yml.split(SCOPED_ONLY_CALL).length - 1).toBe(1);
-
-    const lines = yml.split("\n").map((l) => l.trim());
-    const forced = lines.indexOf("push|schedule|workflow_dispatch)");
-    const forcedEnd = lines.indexOf(";;", forced);
-    const call = lines.findIndex((l) => l.startsWith(SCOPED_ONLY_CALL));
-    expect(forced).toBeGreaterThan(-1);
-    expect(lines.slice(forced, forcedEnd).some((l) => l.includes("scoped-only"))).toBe(false);
-    expect(call).toBeGreaterThan(forcedEnd);
+  it("never sets thor_only outside the pull_request gate arm", () => {
+    for (const event of ["push", "schedule", "workflow_dispatch"]) {
+      const out = gates({ files: ["packages/thor/lib/actions.ts"], event });
+      expect(out.thor_only, event).toBeUndefined();
+      expect(out.actioncable_only, event).toBeUndefined();
+    }
+    expect(
+      gates({ files: ["packages/thor/lib/actions.ts"], event: "pull_request" }).thor_only,
+    ).toBe("true");
   });
 
   it("keeps the thor_only skips and the ci aggregate in agreement", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const flat = (x: string): string => x.replace(/\\\n/g, " ").replace(/\s+/g, " ");
-    const aggregate = flat(wf.jobs.ci.steps[0].run);
-
-    expect(flat(wf.jobs["virtualized-dx-type-tests"].if)).toContain(
-      "(needs.changes.outputs.trailties_affected == 'true' && needs.changes.outputs.thor_only != 'true'",
-    );
-    expect(flat(wf.jobs["leaf-tests"].if)).toContain(
-      "(needs.changes.outputs.trailties_affected == 'true' && needs.changes.outputs.thor_only != 'true'",
-    );
-    expect(wf.jobs.ci.steps[0].env.THOR_ONLY).toBe("${{ needs.changes.outputs.thor_only }}");
-    expect(wf.jobs.ci.steps[0].env.ACTIONCABLE_ONLY).toBe(
-      "${{ needs.changes.outputs.actioncable_only }}",
-    );
-    for (const job of ["virtualized-dx-type-tests", "leaf-tests"]) {
-      expect(flat(wf.jobs[job].if)).toContain(
-        "needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true'))",
-      );
+    const base = {
+      docs_only: "false",
+      activerecord_affected: "false",
+      trails_tsc_affected: "false",
+      trailties_affected: "true",
+    };
+    const lanes = (over: Record<string, string>) =>
+      plan({ event: "pull_request", draft: false, changes: { ...base, ...over } }).lanes;
+    for (const narrowed of [{ thor_only: "true" }, { actioncable_only: "true" }]) {
+      const l = lanes(narrowed);
+      expect(l["virtualized-dx-type-tests"].run, JSON.stringify(narrowed)).toBe(false);
+      expect(l["leaf-tests"].steps?.["dx-types"]).toBe(false);
+      expect(l["trailties-tests"].run).toBe(true);
     }
-    expect(aggregate.split('|| [ "$ACTIONCABLE_ONLY" = "true" ]; }').length - 1).toBe(2);
-    expect(flat(wf.jobs["trailties-tests"].if)).toContain(
-      "needs.changes.outputs.trailties_affected == 'true' || needs.changes.outputs.actioncable_only == 'true'",
+    expect(lanes({})["virtualized-dx-type-tests"].run).toBe(true);
+    // The aggregate reads every skip off the plan; no job keeps its own arm.
+    const arms = [...wf.jobs.ci.steps[0].run.matchAll(/^\s+([a-z|-]+)\)(?: |$)/gm)].map(
+      (m) => m[1],
     );
-    expect(aggregate).toContain(
-      '[ "$TRAILS_TSC_AFFECTED" = "false" ] && { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }',
-    );
-    expect(aggregate).toContain(
-      '{ [ "$AR_AFFECTED" = "false" ] || [ "$AR_SCOPED_DX" = "true" ]; } && { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }',
-    );
+    expect(arms).toEqual(["changes|ci", "preflight"]);
   });
 
   it(
     "narrows the database lanes to the satellite packages a diff is confined to",
     { timeout: 60_000 },
     async () => {
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
       const storage = await runGate("packages/activestorage/lib/app/models/active-storage/blob.ts");
       expect(storage.activerecord_affected).toBe("true");
       expect(storage.ar_scope).toBe(TRAILTIES_SUITES);
@@ -1792,11 +1823,12 @@ describe("CI runs every tooling test suite", () => {
     { timeout: 60_000 },
     async () => {
       const wf = parseYaml(await readFile(CI_YML, "utf8"));
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
       for (const pkg of ["ruby-compat", "i18n", "msgpack", "tzinfo", "nokogiri"]) {
         const fired = await runGate(`packages/${pkg}/src/a.ts`);
         expect(fired.activerecord_affected).toBe("true");
-        expect(fired.actionpack_affected).toBe("true");
+        // msgpack is an activesupport peer, outside actionpack's runtime closure.
+        expect(fired.actionpack_affected).toBe(String(pkg !== "msgpack"));
         expect(fired.sqlite_only).toBe("true");
       }
       const { lanes } = plan({
@@ -1815,7 +1847,7 @@ describe("CI runs every tooling test suite", () => {
     "selects unit packages by reverse closure and runs everything on infra",
     { timeout: 60_000 },
     async () => {
-      const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+      const runGate = await gateRunner();
       expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe("packages/zeitwerk");
       expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe("none");
       expect((await runGate("scripts/tasks/a.ts")).unit_packages).toBe("none");
@@ -1826,9 +1858,9 @@ describe("CI runs every tooling test suite", () => {
       expect((await runGate("scripts/ci/unit-packages.mjs")).unit_packages).toBe("");
       expect((await runGate("eslint/no-raw-sql.mjs")).unit_packages).toBe("");
       expect((await runGate("vendor/sources.ts")).unit_packages).toBe("");
-      expect(
-        (await runGate("packages/solid-queue/lib/a.ts\nscripts/ci/scoped-only.sh")).ar_scope,
-      ).toBe("");
+      expect((await runGate("packages/solid-queue/lib/a.ts\nscripts/ci/plan.mjs")).ar_scope).toBe(
+        "",
+      );
     },
   );
 
@@ -1890,30 +1922,27 @@ describe("CI runs every tooling test suite", () => {
     expect(mem({ event: "pull_request", draft: false, changes })).toBe(false);
     expect(mem({ event: "push", changes })).toBe(false);
     expect(wf.jobs.preflight.if).toBe(`github.event.schedule != '${nightly}'`);
-    const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter").run;
-    expect(filter).toContain(`if [ "\${{ github.event.schedule }}" = "${nightly}" ]`);
+    const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
+    expect(filter.env.EVENT_SCHEDULE).toBe("${{ github.event.schedule }}");
+    expect(gates({ files: ["a.ts"], event: "schedule", schedule: nightly }).docs_only).toBe("true");
   });
 
   it("runs exactly one comparison job on either side of comparison_scope", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const flat = (x: string): string => x.replace(/\s+/g, " ").trim();
-    const aggregate = flat(wf.jobs.ci.steps[0].run);
-    const gated =
-      "needs.changes.outputs.docs_only != 'true' && " +
-      "needs.changes.outputs.comparison_affected == 'true' && " +
-      "needs.changes.outputs.comparison_scope";
-
-    expect(flat(wf.jobs["rails-comparison"].if)).toBe(`${gated} == ''`);
-    expect(flat(wf.jobs["rails-comparison-scoped"].if)).toBe(`${gated} != ''`);
-    expect(wf.jobs.ci.needs).toContain("rails-comparison");
-    expect(wf.jobs.ci.needs).toContain("rails-comparison-scoped");
-    expect(aggregate).toContain(
-      'if [ "$COMPARISON_AFFECTED" = "false" ] || [ -n "$COMPARISON_SCOPE" ]; then continue',
-    );
-    expect(aggregate).toContain(
-      'rails-comparison-scoped) if [ "$COMPARISON_AFFECTED" = "false" ] || ' +
-        '[ -z "$COMPARISON_SCOPE" ]; then continue',
-    );
+    for (const job of ["rails-comparison", "rails-comparison-scoped"]) {
+      expect(plannedLane(flat(wf.jobs[job].if))).toBe(job);
+      expect(wf.jobs.ci.needs).toContain(job);
+    }
+    const base = { docs_only: "false", comparison_affected: "true" };
+    for (const scope of ["", "jwt"]) {
+      const { lanes } = plan({
+        event: "pull_request",
+        changes: { ...base, comparison_scope: scope },
+      });
+      const both = [lanes["rails-comparison"].run, lanes["rails-comparison-scoped"].run];
+      expect(both, scope).toEqual([scope === "", scope !== ""]);
+    }
     expect(wf.jobs.changes.outputs.comparison_scope).toBe(
       "${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}",
     );
@@ -1940,8 +1969,7 @@ describe("CI runs every tooling test suite", () => {
     const prLanes = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "pr_lanes");
     expect(prLanes.if).toBe("github.event_name == 'pull_request'");
     expect(wf.jobs.changes.outputs.comparison_scope).toContain("steps.pr_lanes.outputs.");
-    const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter").run;
-    expect(filter).toMatch(/push\|schedule\|workflow_dispatch\)\s+force_all_affected/);
+    expect(gates({ files: ["docs/a.md"], event: "push" }).comparison_affected).toBe("true");
     const steps = job.steps as {
       name?: string;
       if?: string;
@@ -1991,10 +2019,8 @@ describe("CI runs every tooling test suite", () => {
     );
   });
 
-  it("keeps each satellite lane's gate and the ci aggregate in agreement", async () => {
+  it("keeps each satellite lane's gate and the plan in agreement", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const flat = (x: string): string => x.replace(/\s+/g, " ").trim();
-    const aggregate = flat(wf.jobs.ci.steps[0].run);
     const jobs: Record<string, string> = {
       "activestorage-cloud-tests": "activestorage",
       "activestorage-s3-public-tests": "activestorage",
@@ -2002,22 +2028,28 @@ describe("CI runs every tooling test suite", () => {
       "actioncable-postgres-tests": "actioncable",
     };
     for (const job of ["standalone-ar-install", "generated-app-tests"]) {
-      expect(wf.jobs[job].if, job).not.toContain("sat_lanes");
+      expect(LANES[job].sat, job).toBeUndefined();
     }
+    const changes = {
+      docs_only: "false",
+      activerecord_affected: "true",
+      actioncable_affected: "true",
+      ar_scope: "",
+    };
     for (const [job, lane] of Object.entries(jobs)) {
-      expect(flat(wf.jobs[job].if), job).toContain(
-        `contains(needs.changes.outputs.sat_lanes, '${lane}') &&`,
-      );
-    }
-    for (const lane of new Set(Object.values(jobs))) {
-      expect(aggregate, lane).toContain(`|| ! sat ${lane}; then continue`);
+      expect(plannedLane(wf.jobs[job].if), job).toBe(job);
+      expect(LANES[job].sat, job).toBe(lane);
+      const runs = (sat: string) =>
+        plan({ event: "push", changes: { ...changes, sat_lanes: sat } }).lanes[job].run;
+      expect(runs(lane), job).toBe(true);
+      expect(runs("compat"), job).toBe(false);
     }
     const smoke = (wf.jobs["system-tests"].steps as { run?: string; if?: string }[]).filter(
       (step) => step.run?.includes("playground:smoke"),
     );
     expect(smoke.map((step) => step.if)).toEqual([
       undefined,
-      "contains(needs.changes.outputs.sat_lanes, 'compat')",
+      "fromJSON(needs.plan.outputs.lanes)['system-tests'].steps.compat",
     ]);
   });
 
@@ -2027,9 +2059,7 @@ describe("CI runs every tooling test suite", () => {
     for (const [job, def] of Object.entries(
       wf.jobs as Record<string, { if?: string; steps?: { run?: string }[] }>,
     )) {
-      const lane = /contains\(needs\.changes\.outputs\.sat_lanes, '([a-z]+)'\)/.exec(
-        def.if ?? "",
-      )?.[1];
+      const lane = typeof def.if === "string" ? LANES[plannedLane(def.if) ?? ""]?.sat : undefined;
       if (lane === undefined) continue;
       for (const step of def.steps ?? []) {
         if (!step.run?.includes("vitest run")) continue;
@@ -2053,29 +2083,63 @@ describe("CI runs every tooling test suite", () => {
 
   it("starts only the lint and promise-count shards that have work", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    expect(wf.jobs.lint.strategy.matrix.shard).toBe(
-      "${{ fromJSON(needs.changes.outputs.lint_shards) }}",
+    expect(wf.jobs.lint.strategy.matrix).toBe(
+      "${{ fromJSON(needs.plan.outputs.lanes)['lint'].matrix }}",
     );
-    const shardsStep = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "shards");
-    expect(shardsStep.env.LINT_FILES).toBe("${{ steps.filter.outputs.lint_files }}");
-    const lintAll = /if \[ "\$LINT_FILES" = "__ALL__" \]; then\s+lint_shards='(\[[^']+\])'/.exec(
-      shardsStep.run,
-    );
-    const shards = JSON.parse(lintAll?.[1] ?? "[]") as string[];
-    expect(shardsStep.run).toContain(`lint_shards='["rest"]'`);
-    expect(shards).toContain("rest");
-    for (const shard of shards) {
+    expect(wf.jobs.lint.env.LINT_FILES).toBe("${{ needs.changes.outputs.lint_files }}");
+    const shards = (lintFiles: string) =>
+      plan({ event: "pull_request", changes: { docs_only: "false", lint_files: lintFiles } }).lanes
+        .lint.matrix?.shard as string[];
+    expect(shards("a.ts")).toEqual(["rest"]);
+    const all = shards("__ALL__");
+    expect(all).toContain("rest");
+    for (const shard of all) {
       await execFileAsync("bash", [path.join(REPO_ROOT, "scripts/ci/lint-shard-paths.sh"), shard]);
     }
 
     const promise = wf.jobs["promise-counts"];
-    expect(promise.strategy.matrix.include).toBe(
-      "${{ fromJSON(needs.changes.outputs.promise_shards || '[]') }}",
+    expect(promise.strategy.matrix).toBe(
+      "${{ fromJSON(needs.plan.outputs.lanes)['promise-counts'].matrix }}",
     );
-    expect(promise.if).toContain("needs.changes.outputs.promise_shards != '[]'");
-    expect(wf.jobs.ci.steps[0].env.PROMISE_COUNTS_NOT_REQUIRED).toContain(
-      "needs.changes.outputs.promise_shards == '[]'",
+    const lane = (promiseShards: string) =>
+      plan({
+        event: "pull_request",
+        changes: { docs_only: "false", promise_shards: promiseShards },
+      }).lanes["promise-counts"];
+    expect(lane("[]").run).toBe(false);
+    expect(lane('[{"shard":"rest"}]')).toEqual({
+      run: true,
+      matrix: { include: [{ shard: "rest" }] },
+    });
+  });
+
+  // Only an opt-in label changes what CI runs. Any other `labeled` event (the
+  // review-cycle labels) runs in a concurrency group of its own, so it cannot
+  // cancel the run already in progress on the same SHA; it still runs in
+  // full, so its CI check is never a green with nothing run.
+  it("keeps a non-opt-in label from cancelling the run in progress", async () => {
+    const yml = await readFile(CI_YML, "utf8");
+    const wf = parseYaml(yml);
+    const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
+    const read = new Set([
+      ...[...yml.matchAll(/labels\.\*\.name, '([a-z-]+)'\)/g)].map((m) => m[1]),
+      ...[...src.matchAll(/\b(?:c\.label|labels\.includes)\("([a-z-]+)"\)/g)].map((m) => m[1]),
+      ...[...src.matchAll(/`(run-parity-)\$\{adapter\}`/g)].flatMap(() =>
+        ["sqlite", "postgres", "mysql"].map((a) => `run-parity-${a}`),
+      ),
+    ]);
+    expect([...read].sort()).toEqual([...OPT_IN_LABELS].sort());
+    expect(
+      OPT_IN_LABELS.every((l) => l.startsWith("run-") || ["website", "release"].includes(l)),
+    ).toBe(true);
+    expect(wf.concurrency.group).toBe(
+      "ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && " +
+        "!(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || " +
+        "github.event.label.name == 'release') && '-label' || '' }}",
     );
+    expect(wf.on.pull_request.types).toContain("labeled");
+    const ci = wf.jobs.ci;
+    expect(ci.if).toBe("${{ always() }}");
   });
 
   it("measures every package for the paths promise-count.ts re-measures every package for", async () => {
@@ -2199,7 +2263,7 @@ describe("CI runs every tooling test suite", () => {
   });
 
   it("keeps comparison_affected off for website-only changes", async () => {
-    const runGate = await gateRunner(await readFile(CI_YML, "utf8"));
+    const runGate = await gateRunner();
     expect((await runGate("packages/website/src/app.ts")).comparison_affected).toBe("false");
     expect((await runGate("packages/activerecord/lib/relation.ts")).comparison_affected).toBe(
       "true",
