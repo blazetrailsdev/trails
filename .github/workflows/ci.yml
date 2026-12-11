@@ -450,8 +450,8 @@ jobs:
 
   build-and-typecheck:
     name: Build & Type Check
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1030,14 +1030,8 @@ jobs:
 
   virtualized-dx-type-tests:
     name: Virtualized DX Type Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.activerecord_affected == 'true' ||
-      needs.changes.outputs.trails_tsc_affected == 'true' ||
-      (needs.changes.outputs.trailties_affected == 'true' &&
-      needs.changes.outputs.thor_only != 'true' &&
-      needs.changes.outputs.actioncable_only != 'true'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['virtualized-dx-type-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1050,10 +1044,8 @@ jobs:
 
   repo-checks:
     name: Repo Checks
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.unit_tests_affected == 'true'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1140,18 +1132,13 @@ jobs:
 
   unit-tests:
     name: Unit Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.unit_tests_affected == 'true' &&
-      needs.changes.outputs.unit_packages != 'none'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['unit-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.unit_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['unit-tests'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1246,19 +1233,8 @@ jobs:
   # rounding win.
   leaf-tests:
     name: Leaf Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.rack_affected == 'true' ||
-      needs.changes.outputs.actioncable_affected == 'true' ||
-      needs.changes.outputs.actionview_affected == 'true' ||
-      needs.changes.outputs.tse_compiler_affected == 'true' ||
-      needs.changes.outputs.actionpack_affected == 'true' ||
-      (needs.changes.outputs.activerecord_affected == 'true' && needs.changes.outputs.ar_scope == '') ||
-      (needs.changes.outputs.trailties_affected == 'true' &&
-      needs.changes.outputs.thor_only != 'true' &&
-      needs.changes.outputs.actioncable_only != 'true'))
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['leaf-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1291,13 +1267,7 @@ jobs:
         run: pnpm vitest run packages/tse-compiler
       # Runs when a package with a dx-tests project is affected.
       - name: DX type tests
-        if: >-
-          ${{ !cancelled() && steps.install.outcome == 'success' &&
-          (needs.changes.outputs.actionpack_affected == 'true' ||
-          (needs.changes.outputs.activerecord_affected == 'true' && needs.changes.outputs.ar_scope == '') ||
-          (needs.changes.outputs.trailties_affected == 'true' &&
-          needs.changes.outputs.thor_only != 'true' &&
-          needs.changes.outputs.actioncable_only != 'true')) }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['dx-types'] }}
         run: pnpm test:types
 
   actionpack-tests:
@@ -1507,8 +1477,8 @@ jobs:
   # its printed and generated blocks compared to what the run produces.
   quickstart:
     name: Quickstart
-    needs: changes
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.release == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['quickstart'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1847,13 +1817,10 @@ jobs:
 
   trails-tsc-tests:
     name: trails-tsc Tests
-    needs: changes
+    needs: plan
     # Gated like trails-tsc-coverage below: trails-tsc is the covered source and
     # tse-compiler is what its tests exercise.
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trails_tsc_affected == 'true' ||
-      needs.changes.outputs.tse_compiler_affected == 'true')
+    if: fromJSON(needs.plan.outputs.lanes)['trails-tsc-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -1877,15 +1844,12 @@ jobs:
 
   standalone-ar-install:
     name: Standalone activerecord install
-    needs: changes
+    needs: plan
     # RFC 0264's third boundary guard: a package.json edge or a lint rule can be
     # defeated by a transitive dependency, so pack activerecord-cli's runtime
     # closure, install it into an empty directory, and type-check a two-model
     # app with no views stack present.
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.activerecord_affected == 'true' ||
-      needs.changes.outputs.trails_tsc_affected == 'true')
+    if: fromJSON(needs.plan.outputs.lanes)['standalone-ar-install'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -2115,12 +2079,8 @@ jobs:
   # with docker run. SQLite-backed; gated as sqlite-tests' activestorage step is.
   activestorage-cloud-tests:
     name: Active Storage Cloud Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['activestorage-cloud-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -2175,14 +2135,8 @@ jobs:
   # aggregator's needs: an AWS outage cannot red a merge.
   activestorage-s3-public-tests:
     name: Active Storage S3 Public Tests
-    needs: changes
-    if: >-
-      vars.AWS_S3_PUBLIC_ROLE_ARN != '' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['activestorage-s3-public-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -2569,11 +2523,8 @@ jobs:
 
   website:
     name: Website
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.website_affected == 'true' ||
-      needs.changes.outputs.website_label == 'true')
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['website'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -2605,11 +2556,8 @@ jobs:
 
   rails-comparison:
     name: Rails API/Test Comparison
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.comparison_affected == 'true' &&
-      needs.changes.outputs.comparison_scope == ''
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['rails-comparison'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -3084,11 +3032,8 @@ jobs:
 
   rails-comparison-scoped:
     name: Rails API/Test Comparison (scoped)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.comparison_affected == 'true' &&
-      needs.changes.outputs.comparison_scope != ''
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['rails-comparison-scoped'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3168,10 +3113,8 @@ jobs:
 
   schema-parity-rails:
     name: Schema Parity (Rails side)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-rails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3209,10 +3152,8 @@ jobs:
 
   schema-parity-trails:
     name: Schema Parity (trails side)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-trails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3234,14 +3175,10 @@ jobs:
   schema-parity-diff:
     name: Schema Parity (diff)
     needs:
-      - changes
+      - plan
       - schema-parity-rails
       - schema-parity-trails
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true' &&
-      needs.schema-parity-rails.result == 'success' &&
-      needs.schema-parity-trails.result == 'success'
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-diff'].run && needs.schema-parity-rails.result == 'success' && needs.schema-parity-trails.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3263,10 +3200,8 @@ jobs:
 
   query-parity-frozen-at:
     name: Query Parity (compute frozen-at)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-frozen-at'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -3284,11 +3219,9 @@ jobs:
   query-parity-rails:
     name: Query Parity (Rails side)
     needs:
-      - changes
+      - plan
       - query-parity-frozen-at
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-rails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3322,11 +3255,9 @@ jobs:
   query-parity-trails:
     name: Query Parity (trails side)
     needs:
-      - changes
+      - plan
       - query-parity-frozen-at
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-trails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3350,14 +3281,10 @@ jobs:
   query-parity-diff:
     name: Query Parity (diff)
     needs:
-      - changes
+      - plan
       - query-parity-rails
       - query-parity-trails
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true' &&
-      needs.query-parity-rails.result == 'success' &&
-      needs.query-parity-trails.result == 'success'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-diff'].run && needs.query-parity-rails.result == 'success' && needs.query-parity-trails.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3379,8 +3306,8 @@ jobs:
 
   papers:
     name: Papers
-    needs: changes
-    if: needs.changes.outputs.papers_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['papers'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3454,36 +3381,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           PLAN_LANES: ${{ needs.plan.outputs.lanes }}
-          SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
-          VITE_BUNDLE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          AR_AFFECTED: ${{ needs.changes.outputs.activerecord_affected }}
-          AP_AFFECTED: ${{ needs.changes.outputs.actionpack_affected }}
-          AV_AFFECTED: ${{ needs.changes.outputs.actionview_affected }}
-          RACK_AFFECTED: ${{ needs.changes.outputs.rack_affected }}
-          TRAILTIES_AFFECTED: ${{ needs.changes.outputs.trailties_affected }}
-          TRAILS_TSC_AFFECTED: ${{ needs.changes.outputs.trails_tsc_affected }}
-          TSE_COMPILER_AFFECTED: ${{ needs.changes.outputs.tse_compiler_affected }}
-          UNIT_TESTS_AFFECTED: ${{ needs.changes.outputs.unit_tests_affected }}
-          PAPERS_AFFECTED: ${{ needs.changes.outputs.papers_affected }}
-          WEBSITE_AFFECTED: ${{ needs.changes.outputs.website_affected }}
-          COMPARISON_AFFECTED: ${{ needs.changes.outputs.comparison_affected }}
-          THOR_ONLY: ${{ needs.changes.outputs.thor_only }}
-          ACTIONCABLE_ONLY: ${{ needs.changes.outputs.actioncable_only }}
-          WEBSITE_ONLY: ${{ needs.changes.outputs.website_only }}
-          ACTIONCABLE_AFFECTED: ${{ needs.changes.outputs.actioncable_affected }}
-          SAT_LANES: ${{ needs.changes.outputs.sat_lanes }}
-          COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
-          ACTIVESTORAGE_SCOPED_OUT: ${{ needs.changes.outputs.ar_scope != '' && !contains(needs.changes.outputs.ar_scope, 'packages/activestorage') }}
-          WEBSITE_LABEL: ${{ needs.changes.outputs.website_label }}
-          PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
-          PARITY_POSTGRES: ${{ needs.changes.outputs.parity_postgres }}
-          PARITY_MYSQL: ${{ needs.changes.outputs.parity_mysql }}
-          UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
-          AR_SCOPED_DX: ${{ needs.changes.outputs.ar_scope != '' }}
-          QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
-          PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}
-          TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON"
@@ -3494,169 +3392,31 @@ jobs:
             echo "$bad"
             exit 1
           fi
-          # Allow-list jobs that may legitimately skip, conditioned on the
-          # gate that produced the skip. Anything else skipping means a gate
-          # mis-evaluated and downstream silently passed.
+          # A planned job may skip exactly when scripts/ci/plan.mjs says it does
+          # not run. Anything else skipping means a gate mis-evaluated and
+          # downstream silently passed.
           unexpected=0
-          sat() { case " $SAT_LANES " in *" $1 "*) return 0 ;; esac; return 1; }
           # Docs-only legitimately skips every gated downstream.
           if [ "$DOCS_ONLY" = "true" ]; then
             echo "docs_only=true — all downstream skips are expected."
           else
-            any_parity=false
-            for v in "$PARITY_SQLITE" "$PARITY_POSTGRES" "$PARITY_MYSQL"; do
-              [ "$v" = "true" ] && any_parity=true
-            done
             while read -r job result; do
               [ "$result" = "skipped" ] || continue
               if jq -e --arg j "$job" 'has($j) and .[$j].run == false' <<<"$PLAN_LANES" >/dev/null; then
                 continue
               fi
               case "$job" in
-                unit-tests|leaf-tests|actionpack-tests|system-tests|trailties-tests|generated-app-tests)
-                  if [ "$SUITES_DRAFT_DEFERRED" = "true" ] && { [ "$job" != generated-app-tests ] || [ "$VITE_BUNDLE_LABEL" != "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-              esac
-              case "$job" in
                 changes|ci) continue ;;
                 preflight)
                   # Always runs (its prettier / docs-AR-freeze / pr-attribution
                   # steps self-gate via per-step `if:`, so an inapplicable check
                   # no-ops rather than skipping the job). A whole-job skip only
-                  # happens if `changes` itself failed — already caught above —
-                  # so treat any skip here as legitimate.
+                  # happens on the nightly or if `changes` itself failed —
+                  # already caught above — so treat any skip here as legitimate.
                   continue
-                  ;;
-                papers)
-                  if [ "$PAPERS_AFFECTED" != "true" ]; then
-                    continue
-                  fi
-                  ;;
-                build-and-typecheck)
-                  if [ "$WEBSITE_ONLY" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                actioncable-postgres-tests|actioncable-redis-tests)
-                  if [ "$ACTIONCABLE_AFFECTED" = "false" ] || ! sat actioncable; then
-                    continue
-                  fi
-                  ;;
-                activestorage-cloud-tests)
-                  if [ "$AR_AFFECTED" = "false" ] || [ "$ACTIVESTORAGE_SCOPED_OUT" = "true" ] || ! sat activestorage; then
-                    continue
-                  fi
-                  ;;
-                trailties-postgres-tests)
-                  if [ "$TRAILTIES_POSTGRES_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                actionpack-tests)
-                  # Actionpack test skip is legitimate when no actionpack-affecting paths changed.
-                  if [ "$AP_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                system-tests)
-                  if [ "$AP_AFFECTED" = "false" ] && [ "$TRAILTIES_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                trailties-tests)
-                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$ACTIONCABLE_ONLY" != "true" ]; then
-                    continue
-                  fi
-                  ;;
-                quickstart)
-                  if [ "$QUICKSTART_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                generated-app-tests)
-                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                leaf-tests)
-                  # Consolidated rack/actionview/tse-compiler/dx-type job.
-                  # A skip is legitimate only when EVERY member flag is false
-                  # (the DX type step is gated on activerecord OR trailties).
-                  if [ "$RACK_AFFECTED" = "false" ] && \
-                     [ "$ACTIONCABLE_AFFECTED" = "false" ] && \
-                     [ "$AV_AFFECTED" = "false" ] && \
-                     [ "$TSE_COMPILER_AFFECTED" = "false" ] && \
-                     { [ "$AR_AFFECTED" = "false" ] || [ "$AR_SCOPED_DX" = "true" ]; } && \
-                     { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-                promise-counts)
-                  if [ "$PROMISE_COUNTS_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                repo-checks)
-                  if [ "$UNIT_TESTS_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                unit-tests)
-                  if [ "$UNIT_TESTS_AFFECTED" = "false" ] || [ "$UNIT_PACKAGES" = "none" ]; then
-                    continue
-                  fi
-                  ;;
-                rails-comparison)
-                  # Legitimate skip when no comparison-relevant path changed
-                  # (no packages/**, scripts/{api,test,fixtures,schema}-compare/**,
-                  # comparison-consumed manifest builders, vendor/**, or
-                  # cross-cutting infra — see COMPARISON_RE).
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -n "$COMPARISON_SCOPE" ]; then
-                    continue
-                  fi
-                  ;;
-                rails-comparison-scoped)
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -z "$COMPARISON_SCOPE" ]; then
-                    continue
-                  fi
-                  ;;
-                website)
-                  # Temporarily disabled (if: false) — its skip is always
-                  # legitimate until the job is re-enabled. On re-enable,
-                  # replace this `continue` with the original guard:
-                  #   if [ "$WEBSITE_AFFECTED" = "false" ] && [ "$WEBSITE_LABEL" != "true" ]; then
-                  #     continue
-                  #   fi
-                  continue
-                  ;;
-                standalone-ar-install)
-                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                trails-tsc-tests)
-                  # Legitimate skip when neither trails-tsc nor tse-compiler changed.
-                  if [ "$TRAILS_TSC_AFFECTED" = "false" ] && [ "$TSE_COMPILER_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                virtualized-dx-type-tests)
-                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ] && \
-                     { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-                schema-parity-rails|schema-parity-trails|schema-parity-diff|\
-                query-parity-frozen-at|query-parity-rails|query-parity-trails|query-parity-diff)
-                  # Parity skip is legitimate when no parity gate is on.
-                  if [ "$any_parity" = "false" ]; then
-                    continue
-                  fi
                   ;;
               esac
-              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL)"
+              echo "Unexpectedly skipped job: $job (plan: $(jq -c --arg j "$job" '.[$j]' <<<"$PLAN_LANES"))"
               unexpected=1
             done < <(echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key) \(.value.result)"')
           fi
