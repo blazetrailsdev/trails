@@ -97,8 +97,8 @@ fills the page the `get` returned, as webrat does.
 | `click_button "x"`                   | submit the form of the first of `getAllByRole(doc, "button")` whose value matches `/^\W*x/i`, whose id is `x`, or whose inner HTML matches `/x/i`, then follow redirects |
 | `click_button` (no value)            | submit the first button's form                                                                                                                                           |
 | `click_link "x"`                     | `get` the `href` of the shortest-text link among `getAllByRole(doc, "link")` whose text or title matches `/x/i` or whose id is `x`, then follow redirects                |
-| `assert_contain "x"`                 | `expect(doc.body.textContent.replace(/\s+/g, " ")).toContain("x")`                                                                                                       |
-| `assert_contain /re/`                | `expect(doc.body.textContent).toMatch(/re/)`                                                                                                                             |
+| `assert_contain "x"`                 | `expect(doc.documentElement.textContent.replace(/\s+/g, " ")).toContain("x")`                                                                                            |
+| `assert_contain /re/`                | `expect(doc.documentElement.textContent).toMatch(/re/)`                                                                                                                  |
 | `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                                                                                      |
 | `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                                                                                            |
 | `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                                                                                         |
@@ -111,8 +111,10 @@ fills the page the `get` returned, as webrat does.
   `/^\W*x(\b|$)/i` (webrat's Ruby `\Z` is JS `$`): the first of `getAllByLabelText(doc, re("x"))` sorted by label text length. `re("x")` is that
   pattern with `x` regex-escaped; so is `x` in the button and link patterns.
 - **Following redirects** is webrat's `Session#request_page` loop, not
-  `followRedirectBang()`: while the response is a 301, 302, 303 or 307 to the
-  same host, `get` its `Location` with the custom `header`s, always as GET.
+  `followRedirectBang()`: while the response is a 301, 302, 303 or 307 to a
+  host whose last two labels match the current host (`internal_redirect?`;
+  the current host is the recorded URL's, else a `Host` custom header, else
+  `www.example.com`, never the session's `host!`), `get` its `Location` with the custom `header`s, always as GET.
 - **The test support records a URL**: the URL of the last request a row
   made, redirects included. A direct `get` / `post` / `delete` does not change
   it (`authenticatable_test.rb:524-532`). `current_url`, `Referer` and a blank
