@@ -21,3 +21,6 @@ export class ModuleSerializer extends ObjectSerializer {
   }
 }
 Serializers.ModuleSerializer = ModuleSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ModuleSerializer, null, "ActiveJob::Serializers::ModuleSerializer"]]);

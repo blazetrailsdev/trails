@@ -267,3 +267,10 @@ function convertToGlobalIdHash(argument: GlobalIDModel): Record<string, unknown>
 
 export const Arguments = { serialize, deserialize };
 ActiveJob.Arguments = Arguments;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Arguments, null, "ActiveJob::Arguments"],
+  [() => DeserializationError, null, "ActiveJob::DeserializationError"],
+  [() => SerializationError, null, "ActiveJob::SerializationError"],
+]);

@@ -58,3 +58,9 @@ Concern.included.call(Callbacks, null, function (this: CallbacksClass) {
 });
 
 ActiveJob.Callbacks = Callbacks;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Callbacks, null, "ActiveJob::Callbacks"],
+  [() => ClassMethods, null, "ActiveJob::Callbacks::ClassMethods"],
+]);

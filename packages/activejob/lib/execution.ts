@@ -72,3 +72,9 @@ include(Execution, Rescuable);
 Object.defineProperty(Execution, "ClassMethods", { value: ClassMethods });
 
 ActiveJob.Execution = Execution;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Execution, null, "ActiveJob::Execution"],
+  [() => ClassMethods, null, "ActiveJob::Execution::ClassMethods"],
+]);

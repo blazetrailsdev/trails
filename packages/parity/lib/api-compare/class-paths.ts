@@ -65,6 +65,7 @@ const SKIPPED = new Set(["activerecord-test-support", ...Object.keys(APP_PACKAGE
  * barrel table and no extra module.
  */
 const SEATED_PACKAGES = new Set([
+  "activejob",
   "activesupport",
   "tzinfo",
   "vite-assets",

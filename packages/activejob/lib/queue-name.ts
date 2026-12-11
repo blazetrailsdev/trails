@@ -84,3 +84,9 @@ Object.defineProperty(QueueName, "ClassMethods", { value: ClassMethods });
 });
 
 ActiveJob.QueueName = QueueName;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => QueueName, null, "ActiveJob::QueueName"],
+  [() => ClassMethods, null, "ActiveJob::QueueName::ClassMethods"],
+]);

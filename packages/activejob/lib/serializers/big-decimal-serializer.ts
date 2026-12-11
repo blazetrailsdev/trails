@@ -17,3 +17,8 @@ export class BigDecimalSerializer extends ObjectSerializer {
   }
 }
 Serializers.BigDecimalSerializer = BigDecimalSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => BigDecimalSerializer, null, "ActiveJob::Serializers::BigDecimalSerializer"],
+]);

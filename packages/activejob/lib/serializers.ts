@@ -126,3 +126,6 @@ addSerializers(
 );
 ActiveJob.Serializers = Serializers;
 export { Serializers };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Serializers, null, "ActiveJob::Serializers"]]);

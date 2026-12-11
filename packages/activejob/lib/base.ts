@@ -144,3 +144,6 @@ include(Base, Translation);
 ActiveJob.Base = Base;
 
 runLoadHooks("active_job", Base);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Base, null, "ActiveJob::Base"]]);

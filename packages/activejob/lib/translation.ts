@@ -21,3 +21,6 @@ Concern.included.call(Translation, null, function (this: TranslationClass) {
     }),
   );
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Translation, null, "ActiveJob::Translation"]]);

@@ -66,3 +66,6 @@ Concern.included.call(Logging, null, function (this: LoggingClass) {
     }),
   );
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Logging, null, "ActiveJob::Logging"]]);

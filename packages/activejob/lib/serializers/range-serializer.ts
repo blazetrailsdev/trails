@@ -28,3 +28,6 @@ export class RangeSerializer extends ObjectSerializer {
   }
 }
 Serializers.RangeSerializer = RangeSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => RangeSerializer, null, "ActiveJob::Serializers::RangeSerializer"]]);
