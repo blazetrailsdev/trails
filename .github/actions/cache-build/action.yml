@@ -33,18 +33,38 @@ description: Restores the per-package dist/ + tsc --build incremental state so p
 # parity dump) would save an incomplete `dist/` under this shared key and
 # poison it for every full-build consumer until the source hash changes —
 # so the partial-build parity jobs intentionally do NOT use this action.
+# The exception is `restore-only: true`, which never saves: the website docs
+# jobs restore a full build and run only `tsc --build` on top of it.
+
+inputs:
+  restore-only:
+    description: Restore a saved build but never save one.
+    default: "false"
 
 runs:
   using: composite
   steps:
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - id: key
+      shell: bash
+      run: echo "key=build-v2-${{ runner.os }}-${{ hashFiles('packages/**/src/**', 'tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+    - if: inputs.restore-only != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           packages/*/dist
           packages/*/tsconfig.tsbuildinfo
           packages/*/dist-test
           packages/*/tsconfig.test.tsbuildinfo
-        key: build-v2-${{ runner.os }}-${{ hashFiles('packages/**/src/**', 'tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml') }}
+        key: ${{ steps.key.outputs.key }}
+    - if: inputs.restore-only == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          packages/*/dist
+          packages/*/tsconfig.tsbuildinfo
+          packages/*/dist-test
+          packages/*/tsconfig.test.tsbuildinfo
+        key: ${{ steps.key.outputs.key }}
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: vendor/tzinfo-data

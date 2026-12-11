@@ -55,6 +55,7 @@ export default defineConfig({
   },
   markdown: {
     theme: "github-dark",
+    languageAlias: { tse: "html" },
     config(md) {
       md.core.ruler.push("archived-api-links", (state) => {
         for (const token of state.tokens) {

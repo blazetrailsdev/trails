@@ -44,6 +44,10 @@ jobs:
         if: env.HAS_TOKEN == 'true'
       - if: env.HAS_TOKEN == 'true'
         run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+        if: env.HAS_TOKEN == 'true'
+        with:
+          restore-only: true
       - name: Download parity summary
         if: env.HAS_TOKEN == 'true'
         env:

@@ -6,7 +6,16 @@ import { apiPackageDirs } from "./src/lib/api-frameworks.ts";
 // is machinery, not user documentation: declare the tags so TypeDoc does not
 // warn on them, and exclude them so they never render. Both options replace
 // TypeDoc's defaults rather than extending them, hence the spreads.
-const apiCompareTags = ["@missingRailsCall", "@noRailsEquivalent"];
+const apiCompareTags = [
+  "@missingRailsCall",
+  "@missingRailsArgs",
+  "@missingRailsName",
+  "@noRailsEquivalent",
+  "@nativeForm",
+  "@inventedArm",
+  "@inlinedFrom",
+  "@perf",
+];
 
 /** @type {Partial<import("typedoc").TypeDocOptions>} */
 export default {
@@ -18,9 +27,8 @@ export default {
   readme: "none",
   githubPages: false,
   excludeInternal: true,
-  blockTags: [...OptionDefaults.blockTags, ...apiCompareTags],
-  excludeTags: [...OptionDefaults.excludeTags, ...apiCompareTags],
   outputFileStrategy: "members",
+  membersWithOwnFile: ["Class", "Interface"],
   expandObjects: true,
   parametersFormat: "table",
   enumMembersFormat: "table",
@@ -28,5 +36,8 @@ export default {
     entryPoints: ["lib/index.ts"],
     skipErrorChecking: true,
     excludeInternal: true,
+    blockTags: [...OptionDefaults.blockTags, ...apiCompareTags],
+    excludeTags: [...OptionDefaults.excludeTags, ...apiCompareTags],
+    validation: { notExported: false },
   },
 };
