@@ -2,29 +2,33 @@ import { describe, expect, it } from "vitest";
 
 import { Silencer, type SilencerOptions } from "../../lib/silencer.js";
 
-const accepts = (options: SilencerOptions, type: "dir" | "file", path: string) =>
-  !new Silencer(options).isSilenced(path, type);
+type Example = [accept: boolean, type: "dir" | "file", path: string];
+
+const examples = (options: SilencerOptions, rows: Example[]) => {
+  for (const [accept, type, path] of rows) {
+    it(`should${accept ? "" : " not"} accept :${type}, ${JSON.stringify(path)}`, () => {
+      expect(!new Silencer(options).isSilenced(path, type)).toBe(accept);
+    });
+  }
+};
 
 describe("Listen::Silencer", () => {
   describe("#silenced?", () => {
     it('should accept :file, Pathname("some_dir").join("some_file.rb")', () => {
-      expect(accepts({}, "file", "some_dir/some_file.rb")).toBe(true);
+      expect(new Silencer().isSilenced("some_dir/some_file.rb", "file")).toBe(false);
     });
 
     describe("with default ignore", () => {
       const hiddenIgnored = [".git", ".svn", ".hg", ".rbx", ".bundle"];
       const otherIgnored = ["bundle", "vendor/bundle", "log", "tmp", "vendor/ruby"];
-      for (const dir of [...hiddenIgnored, ...otherIgnored]) {
-        it(`should not accept :dir, ${JSON.stringify(dir)}`, () => {
-          expect(accepts({}, "dir", dir)).toBe(false);
-        });
-        it(`should accept :dir, ${JSON.stringify(`${dir}foo`)}`, () => {
-          expect(accepts({}, "dir", `${dir}foo`)).toBe(true);
-        });
-        it(`should accept :dir, ${JSON.stringify(`foo${dir}`)}`, () => {
-          expect(accepts({}, "dir", `foo${dir}`)).toBe(true);
-        });
-      }
+      examples(
+        {},
+        [...hiddenIgnored, ...otherIgnored].flatMap((dir): Example[] => [
+          [false, "dir", dir],
+          [true, "dir", `${dir}foo`],
+          [true, "dir", `foo${dir}`],
+        ]),
+      );
 
       const ignored = [
         ".DS_Store",
@@ -47,11 +51,10 @@ describe("Listen::Silencer", () => {
         ".mutagen-temporary-cross-device-rename0",
         ".mutagen-temporary-unicode-test-éntry0",
       ];
-      for (const path of ignored) {
-        it(`should not accept :file, ${JSON.stringify(path)}`, () => {
-          expect(accepts({}, "file", path)).toBe(false);
-        });
-      }
+      examples(
+        {},
+        ignored.map((path): Example => [false, "file", path]),
+      );
 
       const accepted = [
         "foo.tmpl",
@@ -68,78 +71,53 @@ describe("Listen::Silencer", () => {
         "sediments",
         "sedan2014",
       ];
-      for (const path of accepted) {
-        it(`should accept :file, ${JSON.stringify(path)}`, () => {
-          expect(accepts({}, "file", path)).toBe(true);
-        });
-      }
+      examples(
+        {},
+        accepted.map((path): Example => [true, "file", path]),
+      );
     });
 
     describe("when ignoring *.pid", () => {
-      const options = { ignore: /\.pid$/ };
-      it('should not accept :file, "foo.pid"', () => {
-        expect(accepts(options, "file", "foo.pid")).toBe(false);
-      });
+      examples({ ignore: /\.pid$/ }, [[false, "file", "foo.pid"]]);
     });
 
     describe("when ignoring foo/bar* and *.pid", () => {
-      const options = { ignore: [/^foo\/bar/, /\.pid$/] };
-      it('should not accept :file, "foo/bar/baz"', () => {
-        expect(accepts(options, "file", "foo/bar/baz")).toBe(false);
-      });
-      it('should not accept :file, "foo.pid"', () => {
-        expect(accepts(options, "file", "foo.pid")).toBe(false);
-      });
+      examples({ ignore: [/^foo\/bar/, /\.pid$/] }, [
+        [false, "file", "foo/bar/baz"],
+        [false, "file", "foo.pid"],
+      ]);
     });
 
     describe("when ignoring only *.pid", () => {
-      const options = { ignoreBang: /\.pid$/ };
-      it('should not accept :file, "foo.pid"', () => {
-        expect(accepts(options, "file", "foo.pid")).toBe(false);
-      });
-      it('should accept :file, ".git"', () => {
-        expect(accepts(options, "file", ".git")).toBe(true);
-      });
+      examples({ ignoreBang: /\.pid$/ }, [
+        [false, "file", "foo.pid"],
+        [true, "file", ".git"],
+      ]);
     });
 
     describe("when accepting only *foo*", () => {
-      const options = { only: /foo/ };
-      it('should accept :file, "foo"', () => {
-        expect(accepts(options, "file", "foo")).toBe(true);
-      });
-      it('should not accept :file, "bar"', () => {
-        expect(accepts(options, "file", "bar")).toBe(false);
-      });
+      examples({ only: /foo/ }, [
+        [true, "file", "foo"],
+        [false, "file", "bar"],
+      ]);
     });
 
     describe("when accepting only foo/* and *.txt", () => {
-      const options = { only: [/^foo\//, /\.txt$/] };
-      it('should accept :file, "foo/bar.rb"', () => {
-        expect(accepts(options, "file", "foo/bar.rb")).toBe(true);
-      });
-      it('should accept :file, "bar.txt"', () => {
-        expect(accepts(options, "file", "bar.txt")).toBe(true);
-      });
-      it('should not accept :file, "bar/baz.rb"', () => {
-        expect(accepts(options, "file", "bar/baz.rb")).toBe(false);
-      });
-      it('should not accept :file, "bar.rb"', () => {
-        expect(accepts(options, "file", "bar.rb")).toBe(false);
-      });
+      examples({ only: [/^foo\//, /\.txt$/] }, [
+        [true, "file", "foo/bar.rb"],
+        [true, "file", "bar.txt"],
+        [false, "file", "bar/baz.rb"],
+        [false, "file", "bar.rb"],
+      ]);
     });
 
     describe("when accepting only *.pid", () => {
       describe("when ignoring bar*", () => {
-        const options = { only: /\.pid$/, ignore: /^bar/ };
-        it('should not accept :file, "foo.rb"', () => {
-          expect(accepts(options, "file", "foo.rb")).toBe(false);
-        });
-        it('should not accept :file, "bar.pid"', () => {
-          expect(accepts(options, "file", "bar.pid")).toBe(false);
-        });
-        it('should accept :file, "foo.pid"', () => {
-          expect(accepts(options, "file", "foo.pid")).toBe(true);
-        });
+        examples({ only: /\.pid$/, ignore: /^bar/ }, [
+          [false, "file", "foo.rb"],
+          [false, "file", "bar.pid"],
+          [true, "file", "foo.pid"],
+        ]);
       });
     });
   });
