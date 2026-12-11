@@ -51,3 +51,24 @@ describe("when encoding a bogus object", () => {
     }).toThrow(TypeError);
   });
 });
+
+describe("when a setter is given an object that answers only toStr", () => {
+  const str = (s: string) => ({ toStr: () => s }) as unknown as string;
+
+  it("stores the object's string", () => {
+    uri = URI.parse("ftp://x/")!;
+    uri.scheme = str("http");
+    uri.authority = str("user:pass@example.com:8080");
+    uri.path = str("/a");
+    uri.query = str("q=1");
+    uri.fragment = str("f");
+    expect(uri.toString()).toBe("http://user:pass@example.com:8080/a?q=1#f");
+    uri.userinfo = str("u:p");
+    uri.host = str("example.org");
+    uri.port = str("81");
+    expect(uri.toString()).toBe("http://u:p@example.org:81/a?q=1#f");
+    uri.user = str("v");
+    uri.password = str("w");
+    expect(uri.userinfo).toBe("v:w");
+  });
+});

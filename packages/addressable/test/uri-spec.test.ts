@@ -369,6 +369,10 @@ describe("when initialized from individual components", () => {
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
+
+  it("returns #hash", () => {
+    expect(uri.hash()).not.toBe(null);
+  });
 });
 
 describe("when initialized from frozen individual components", () => {
@@ -432,6 +436,10 @@ describe("when initialized from frozen individual components", () => {
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
+
+  it("returns #hash", () => {
+    expect(uri.hash()).not.toBe(null);
+  });
 });
 
 describe("when parsed from a frozen string", () => {
@@ -485,6 +493,10 @@ describe("when parsed from a frozen string", () => {
 
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
+  });
+
+  it("returns #hash", () => {
+    expect(uri.hash()).not.toBe(null);
   });
 });
 
@@ -564,6 +576,10 @@ describe("when parsed from ''", () => {
   it("should have a path of ''", () => {
     expect(uri.path).toBe("");
   });
+
+  it("should have a request URI of '/'", () => {
+    expect(uri.requestUri).toBe("/");
+  });
 });
 
 describe("when parsed from 'ftp://ftp.is.co.za/rfc/rfc1808.txt'", () => {
@@ -586,6 +602,10 @@ describe("when parsed from 'ftp://ftp.is.co.za/rfc/rfc1808.txt'", () => {
   it("should have a path of '/rfc/rfc1808.txt'", () => {
     expect(uri.path).toBe("/rfc/rfc1808.txt");
   });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
+  });
 });
 
 describe("when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'", () => {
@@ -607,6 +627,10 @@ describe("when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'", () => {
 
   it("should have a path of '/rfc/rfc2396.txt'", () => {
     expect(uri.path).toBe("/rfc/rfc2396.txt");
+  });
+
+  it("should have a request URI of '/rfc/rfc2396.txt'", () => {
+    expect(uri.requestUri).toBe("/rfc/rfc2396.txt");
   });
 });
 
@@ -652,6 +676,10 @@ describe("when parsed from 'mailto:John.Doe@example.com'", () => {
   it("should have a path of 'John.Doe@example.com'", () => {
     expect(uri.path).toBe("John.Doe@example.com");
   });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
+  });
 });
 
 describe("when parsed from 'mailto:?to=addr1@an.example,addr2@an.example'", () => {
@@ -669,6 +697,10 @@ describe("when parsed from 'mailto:?to=addr1@an.example,addr2@an.example'", () =
 
   it("should have a path of ''", () => {
     expect(uri.path).toBe("");
+  });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
   });
 });
 
@@ -688,6 +720,10 @@ describe("when parsed from 'news:comp.infosystems.www.servers.unix'", () => {
   it("should have a path of 'comp.infosystems.www.servers.unix'", () => {
     expect(uri.path).toBe("comp.infosystems.www.servers.unix");
   });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
+  });
 });
 
 describe("when parsed from 'tel:+1-816-555-1212'", () => {
@@ -705,6 +741,10 @@ describe("when parsed from 'tel:+1-816-555-1212'", () => {
 
   it("should have a path of '+1-816-555-1212'", () => {
     expect(uri.path).toBe("+1-816-555-1212");
+  });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
   });
 });
 
@@ -732,6 +772,10 @@ describe("when parsed from 'telnet://192.0.2.16:80/'", () => {
   it("should have a path of '/'", () => {
     expect(uri.path).toBe("/");
   });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
+  });
 });
 
 describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'", () => {
@@ -749,6 +793,10 @@ describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'
 
   it("should have a path of 'oasis:names:specification:docbook:dtd:xml:4.1.2'", () => {
     expect(uri.path).toBe("oasis:names:specification:docbook:dtd:xml:4.1.2");
+  });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
   });
 });
 
@@ -886,6 +934,18 @@ describe("when parsed from 'http://example.com'", () => {
       query: null,
       fragment: null,
     });
+  });
+
+  it("should have a request URI of '/'", () => {
+    expect(uri.requestUri).toBe("/");
+  });
+
+  it("should have the same hash as http://example.com", () => {
+    expect(uri.hash()).toBe(URI.parse("http://example.com")!.hash());
+  });
+
+  it("should have a different hash from http://EXAMPLE.com", () => {
+    expect(uri.hash()).not.toBe(URI.parse("http://EXAMPLE.com")!.hash());
   });
 });
 

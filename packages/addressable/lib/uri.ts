@@ -499,7 +499,8 @@ export class URI {
     if (newScheme != null && !rbObjRespondTo(newScheme, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newScheme)} into String.`);
     } else if (newScheme != null) {
-      newScheme = String(newScheme);
+      newScheme =
+        typeof newScheme === "string" ? newScheme : (newScheme as { toStr(): string }).toStr();
     }
     if (newScheme != null && !/^[a-z][a-z0-9.+-]*$/i.test(newScheme)) {
       throw new URI.InvalidURIError(`Invalid scheme format: '${newScheme}'`);
@@ -526,7 +527,12 @@ export class URI {
     if (newUser != null && !rbObjRespondTo(newUser, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newUser)} into String.`);
     }
-    this._user = newUser != null ? String(newUser) : null;
+    this._user =
+      newUser != null
+        ? typeof newUser === "string"
+          ? newUser
+          : (newUser as { toStr(): string }).toStr()
+        : null;
 
     if (this.password != null) {
       if (this.user == null) this._user = EMPTY_STR;
@@ -550,7 +556,12 @@ export class URI {
     if (newPassword != null && !rbObjRespondTo(newPassword, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newPassword)} into String.`);
     }
-    this._password = newPassword != null ? String(newPassword) : null;
+    this._password =
+      newPassword != null
+        ? typeof newPassword === "string"
+          ? newPassword
+          : (newPassword as { toStr(): string }).toStr()
+        : null;
 
     if (this._password != null) {
       if (this.user == null) this.user = EMPTY_STR;
@@ -588,11 +599,17 @@ export class URI {
     let newPassword: string | null;
     if (newUserinfo != null) {
       newUser =
-        String(newUserinfo)
+        (typeof newUserinfo === "string"
+          ? newUserinfo
+          : (newUserinfo as { toStr(): string }).toStr()
+        )
           .trim()
           .match(/^([^:]*):?/m)?.[1] ?? null;
       newPassword =
-        String(newUserinfo)
+        (typeof newUserinfo === "string"
+          ? newUserinfo
+          : (newUserinfo as { toStr(): string }).toStr()
+        )
           .trim()
           .match(/:(.*)$/m)?.[1] ?? null;
     } else {
@@ -617,7 +634,12 @@ export class URI {
     if (newHost != null && !rbObjRespondTo(newHost, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newHost)} into String.`);
     }
-    this._host = newHost != null ? String(newHost) : null;
+    this._host =
+      newHost != null
+        ? typeof newHost === "string"
+          ? newHost
+          : (newHost as { toStr(): string }).toStr()
+        : null;
 
     this._authority = null;
     this._normalizedHost = null;
@@ -651,7 +673,10 @@ export class URI {
       if (!rbObjRespondTo(newAuthority, "toStr")) {
         throw new TypeError(`Can't convert ${rbObjClassname(newAuthority)} into String.`);
       }
-      newAuthority = String(newAuthority);
+      newAuthority =
+        typeof newAuthority === "string"
+          ? newAuthority
+          : (newAuthority as { toStr(): string }).toStr();
       const newUserinfo = newAuthority.match(/^([^[\]]*)@/m)?.[1] ?? null;
       if (newUserinfo != null) {
         newUser = newUserinfo.trim().match(/^([^:]*):?/m)?.[1] ?? null;
@@ -689,7 +714,9 @@ export class URI {
 
   set port(newPort: string | number | null) {
     if (newPort != null && rbObjRespondTo(newPort, "toStr")) {
-      newPort = URI.unencodeComponent(String(newPort)) as string;
+      newPort = URI.unencodeComponent(
+        typeof newPort === "string" ? newPort : (newPort as { toStr(): string }).toStr(),
+      ) as string;
     }
 
     if (typeof newPort === "string" && newPort.includes("\uFFFD")) {
@@ -753,7 +780,12 @@ export class URI {
     if (newPath != null && !rbObjRespondTo(newPath, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newPath)} into String.`);
     }
-    this._path = String(newPath ?? EMPTY_STR);
+    this._path =
+      newPath == null
+        ? EMPTY_STR
+        : typeof newPath === "string"
+          ? newPath
+          : (newPath as { toStr(): string }).toStr();
     if (this._path !== "" && this._path.slice(0, 1) !== URI.SLASH && this.host != null) {
       this._path = `/${this._path}`;
     }
@@ -772,7 +804,12 @@ export class URI {
     if (newQuery != null && !rbObjRespondTo(newQuery, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newQuery)} into String.`);
     }
-    this._query = newQuery != null ? String(newQuery) : null;
+    this._query =
+      newQuery != null
+        ? typeof newQuery === "string"
+          ? newQuery
+          : (newQuery as { toStr(): string }).toStr()
+        : null;
 
     this._normalizedQuery = NONE;
     this.removeCompositeValues();
@@ -898,7 +935,12 @@ export class URI {
     if (newFragment != null && !rbObjRespondTo(newFragment, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newFragment)} into String.`);
     }
-    this._fragment = newFragment != null ? String(newFragment) : null;
+    this._fragment =
+      newFragment != null
+        ? typeof newFragment === "string"
+          ? newFragment
+          : (newFragment as { toStr(): string }).toStr()
+        : null;
 
     this._normalizedFragment = NONE;
     this.removeCompositeValues();
