@@ -4,4 +4,4 @@
 
 <p>Click the link below to unlock your account:</p>
 
-<p><%= linkTo("Unlock my account", unlockUrl(this.resource, { unlockToken: this.token })) %></p>
+<p><%= linkTo("Unlock my account", unlockUrl(this.resource, { unlock_token: this.token })) %></p>

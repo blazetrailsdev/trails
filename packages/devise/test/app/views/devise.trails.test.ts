@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ActionController } from "@blazetrails/actionpack";
 import { useDeviseSchema } from "../../orm/active-record.js";
 import { createAdmin, createUser } from "../../support/helpers.js";
+import { DeviseController } from "../../../lib/app/controllers/devise-controller.js";
 import { IntegrationTest } from "../../support/http-method-compatibility.js";
 
 class DeviseViewsTest extends IntegrationTest {}
@@ -50,5 +51,20 @@ describe("app/views/devise", () => {
       assigns: { resource: admin, email: admin.email },
     });
     expect(String(html)).toContain("is being changed to new@test.com.");
+  });
+
+  it("links each token email with the token under its wire param name", async () => {
+    const user = await createUser();
+    for (const [template, href] of [
+      ["confirmation-instructions", "/users/confirmation?confirmation_token=TOK"],
+      ["reset-password-instructions", "/users/password/edit?reset_password_token=TOK"],
+      ["unlock-instructions", "/users/unlock?unlock_token=TOK"],
+    ]) {
+      const html = await DeviseController.render({
+        template: `devise/mailer/${template}`,
+        assigns: { resource: user, email: user.email, token: "TOK" },
+      });
+      expect(String(html)).toContain(href);
+    }
   });
 });
