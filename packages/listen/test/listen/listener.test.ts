@@ -148,7 +148,7 @@ describe("Listener", () => {
       it("sets options", () => {
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith(options);
+        expect(configure).toHaveBeenNthCalledWith(2, options);
       });
     });
 

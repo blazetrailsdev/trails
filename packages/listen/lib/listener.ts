@@ -76,10 +76,7 @@ export class Listener {
     this._queue = new Queue(new Queue.Config(this._options.relative === true));
 
     this._silencer = new Silencer();
-    const rules: ListenerOptions = {};
-    for (const option of ["only", "ignore", "ignoreBang"] as const) {
-      if (option in this._options) rules[option] = this._options[option];
-    }
+    const rules = this._options;
     this._silencerController = new Silencer.Controller(this._silencer, rules);
 
     const optimizerConfig = new QueueOptimizer.Config(null, this._silencer);
@@ -162,7 +159,6 @@ export class Listener {
         await this._stopBackend();
         if (this._timer != null) clearTimeout(this._timer);
         this._timer = null;
-        this._queue.close();
         break;
     }
   }
@@ -187,16 +183,18 @@ export class Listener {
     const subscriptions = this._subscriptions;
     this._subscriptions = [];
     await Promise.all(subscriptions.map((s) => s.unsubscribe()));
+    this._queue.close();
   }
 
   private async _queueChanges(root: string, events: Event[]): Promise<void> {
+    const types = await Promise.all(events.map((event) => File.isDirectoryAsync(event.path)));
     if (this._state === "stopped") return;
-    for (const event of events) {
+    events.forEach((event, i) => {
       const relativePath = event.path.slice(root.length + 1);
-      const type = (await File.isDirectoryAsync(event.path)) ? "dir" : "file";
-      if (this._silencer.isSilenced(relativePath, type)) continue;
+      const type = types[i] ? "dir" : "file";
+      if (this._silencer.isSilenced(relativePath, type)) return;
       this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
-    }
+    });
     if (this._state === "processingEvents") this._scheduleProcessChanges();
   }
 
@@ -210,7 +208,7 @@ export class Listener {
       }
       new Thread(async () => {
         try {
-          const event = this._queue.pop();
+          const event = await this._queue.pop();
           if (event != null) await this._processor._processChanges(event);
         } finally {
           this._timer = null;

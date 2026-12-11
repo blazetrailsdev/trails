@@ -76,6 +76,11 @@ export default {
       package: "listen",
       reason: PARCEL_WATCHER,
     },
+    {
+      testFile: "/event/processor_spec.rb",
+      package: "listen",
+      reason: "CONVERGEABLE listen-port-event-processor-loop",
+    },
     { pattern: "/file.rb", testFile: "/file_spec.rb", package: "listen", reason: PARCEL_WATCHER },
     { pattern: "/fsm.rb", testFile: "/fsm_spec.rb", package: "listen", reason: PARCEL_WATCHER },
     {

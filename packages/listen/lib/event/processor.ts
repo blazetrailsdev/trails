@@ -12,7 +12,7 @@ export class Processor {
   /** @internal */
   async _processChanges(event: QueueEvent): Promise<void> {
     const changes = [event];
-    while (!this.config.eventQueue.isEmpty()) changes.push(this.config.eventQueue.pop()!);
+    while (!this.config.eventQueue.isEmpty()) changes.push((await this.config.eventQueue.pop())!);
 
     if (!this.config.isCallable()) return;
 

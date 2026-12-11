@@ -557,6 +557,8 @@ export interface ClassInfo {
    * `attr_internal`. Absent when there are none.
    */
   classIvars?: string[];
+  /** `@ivar` / `@@cvar` names, without sigils, a module's own body assigns on the module. */
+  moduleIvars?: string[];
   extends: string[];
   /**
    * TS-side only: for each `include()`/`extend()` edge recorded on `extends` by

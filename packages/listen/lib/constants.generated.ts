@@ -11,8 +11,10 @@ defineConstants([
   [() => m0, "Config", "Listen::Event::Config"],
   [() => m1, "Processor", "Listen::Event::Processor"],
   [() => m2, "Queue", "Listen::Event::Queue"],
+  [() => m2, "Config", "Listen::Event::Queue::Config"],
   [() => m3, "Listener", "Listen::Listener"],
   [() => m4, "QueueOptimizer", "Listen::QueueOptimizer"],
+  [() => m4, "Config", "Listen::QueueOptimizer::Config"],
   [() => m5, "Silencer", "Listen::Silencer"],
   [() => m6, "Controller", "Listen::Silencer::Controller"],
 ]);

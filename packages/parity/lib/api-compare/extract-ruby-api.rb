@@ -5756,7 +5756,11 @@ class ApiExtractor
     return unless lhs.is_a?(Array) && lhs[0] == :var_field && lhs[1].is_a?(Array) &&
                   %i[@ivar @cvar].include?(lhs[1][0])
     target = @classes[current_fqn] || @modules[current_fqn]
-    (target[:classIvars] ||= Set.new) << lhs[1][1].sub(/\A@@?/, "") if target
+    return unless target
+
+    name = lhs[1][1].sub(/\A@@?/, "")
+    (target[:classIvars] ||= Set.new) << name
+    (target[:moduleIvars] ||= Set.new) << name if @modules[current_fqn].equal?(target)
   end
 
   def record_attr_ivars(args, prefix, on_singleton = false)
@@ -6149,6 +6153,7 @@ def normalize_class_info(info)
     out[:bootMixins] = info[:bootMixins] if info[:bootMixins]&.any?
     out[:ivars] = info[:ivars].to_a.sort if info[:ivars]&.any?
     out[:classIvars] = info[:classIvars].to_a.sort if info[:classIvars]&.any?
+    out[:moduleIvars] = info[:moduleIvars].to_a.sort if info[:moduleIvars]&.any?
   end
 end
 

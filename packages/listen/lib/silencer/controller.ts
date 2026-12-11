@@ -18,9 +18,9 @@ export class Controller {
     this._reconfigureSilencer(rules);
   }
 
-  appendIgnores(...regexps: (RegExp | RegExp[])[]): void {
+  appendIgnores(...regexps: (RegExp | RegExp[] | null)[]): void {
     const prevIgnores = [this._prevSilencerOptions.ignore ?? []].flat();
-    this._reconfigureSilencer({ ignore: [...prevIgnores, ...regexps.flat()] });
+    this._reconfigureSilencer({ ignore: [...prevIgnores, ...regexps.flat()] as RegExp[] });
   }
 
   replaceWithBangIgnores(regexps: RegExp | RegExp[]): void {

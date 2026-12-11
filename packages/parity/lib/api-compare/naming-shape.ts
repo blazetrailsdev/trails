@@ -20,7 +20,7 @@ export interface RubyPairing {
   moduleIvars?: ReadonlySet<string>;
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
-  /** Every `_`-leading Ruby method in the package (`class_attribute :_queue_adapter`), for a host typed in another file. */
+  /** Every `_`-leading Ruby method in the package (`class_attribute :_queue_adapter`), for a bodyless member typing a host in another file. */
   underscores?: ReadonlySet<string>;
   /**
    * `_`-leading Symbols the paired Ruby bodies read off an options hash
@@ -78,11 +78,11 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
     ) {
       return "rails-underscore";
     }
-    for (const rubyName of [...ruby.methods.keys(), ...(ruby.underscores ?? [])]) {
+    for (const rubyName of ruby.methods.keys()) {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
     }
     if (decl.bodyless === true) {
-      for (const rubyName of ruby.optionKeys ?? []) {
+      for (const rubyName of [...(ruby.optionKeys ?? []), ...(ruby.underscores ?? [])]) {
         if (pairsWith(rubyName, name)) return "rails-underscore";
       }
     }
@@ -448,7 +448,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         moduleIvars: new Set(
           roots
             .filter((fqn) => !rubyClasses.has(fqn))
-            .flatMap((fqn) => entities.get(fqn)?.classIvars ?? []),
+            .flatMap((fqn) => entities.get(fqn)?.moduleIvars ?? []),
         ),
         predicates,
         underscores,

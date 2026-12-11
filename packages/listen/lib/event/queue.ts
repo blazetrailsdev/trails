@@ -2,12 +2,13 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
 /** @noRailsEquivalent PERMANENT */
 export type QueueEvent = ["dir" | "file", string, string, string, Record<string, unknown> | null];
 
-class Config {
+export class Config {
   private _relative: boolean;
 
   constructor(relative: boolean) {
@@ -22,11 +23,11 @@ class Config {
 export class Queue {
   static Config = Config;
 
-  private _eventQueue: QueueEvent[];
+  private _eventQueue: ThreadQueue<QueueEvent>;
   private _config: Config;
 
   constructor(config: Config) {
-    this._eventQueue = [];
+    this._eventQueue = new ThreadQueue();
     this._config = config;
   }
 
@@ -43,15 +44,15 @@ export class Queue {
   }
 
   isEmpty(): boolean {
-    return this._eventQueue.length === 0;
+    return this._eventQueue.isEmpty();
   }
 
-  pop(): QueueEvent | null {
-    return this._eventQueue.shift() ?? null;
+  pop(): Promise<QueueEvent | null> {
+    return this._eventQueue.pop() as Promise<QueueEvent | null>;
   }
 
-  close(): void {
-    this._eventQueue = [];
+  close(): ThreadQueue<QueueEvent> {
+    return this._eventQueue.close();
   }
 
   /** @internal */

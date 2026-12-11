@@ -1,5 +1,7 @@
 import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { File } from "@blazetrails/ruby-compat/file";
+import { fetch, type Hash } from "@blazetrails/ruby-compat/hash";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
 import type { QueueEvent } from "./event/queue.js";
@@ -10,7 +12,7 @@ export type SquashedChanges = Record<"modified" | "added" | "removed", string[]>
 
 type Change = [string, string, string];
 
-class Config {
+export class Config {
   private _adapterClass: unknown;
   private _silencer: Silencer;
 
@@ -34,13 +36,7 @@ export class QueueOptimizer {
   private _config: Config;
 
   async smooshChanges(changes: QueueEvent[]): Promise<SquashedChanges> {
-    const cookies = new Map<unknown, QueueEvent[]>();
-    for (const change of changes) {
-      const key = (change[4] ?? {})["cookie"];
-      const group = cookies.get(key);
-      if (group) group.push(change);
-      else cookies.set(key, [change]);
-    }
+    const cookies = groupBy(changes, ([, , , , options]) => (options ?? {})["cookie"]);
     return this._squashChanges(this._reinterpretRelatedChanges(cookies));
   }
 
@@ -50,17 +46,20 @@ export class QueueOptimizer {
 
   /** @internal */
   private async _squashChanges(changes: Change[]): Promise<SquashedChanges> {
-    const grouped = new Map<string, string[]>();
-    for (const [change, dir, path] of changes) {
-      const full = new Pathname(dir).plusOp(path).toString();
-      const list = grouped.get(full);
-      if (list) list.push(change);
-      else grouped.set(full, [change]);
-    }
+    const combined = changes.map(([change, dir, path]): [string, string] => [
+      change,
+      new Pathname(dir).plusOp(path).toString(),
+    ]);
 
     const actions: [string | null, string][] = [];
-    for (const [path, actionList] of grouped) {
-      actions.push([await this._logicalActionFor(path, actionList), path]);
+    for (const [path, actionList] of groupBy(combined, (c) => c.at(-1)!)) {
+      actions.push([
+        await this._logicalActionFor(
+          path,
+          actionList.map((a) => a[0]),
+        ),
+        path,
+      ]);
     }
 
     const squashed: SquashedChanges = { modified: [], added: [], removed: [] };
@@ -103,9 +102,9 @@ export class QueueOptimizer {
   }
 
   /** @internal */
-  private _reinterpretRelatedChanges(cookies: Map<unknown, QueueEvent[]>): Change[] {
+  private _reinterpretRelatedChanges(cookies: Hash<unknown, QueueEvent[]>): Change[] {
     const table: Record<string, string> = { moved_to: "added", moved_from: "removed" };
-    return [...cookies.values()].flatMap((changes) => {
+    return [...cookies].flatMap(([, changes]) => {
       const editorModified = this.isEditorModified(changes);
       if (editorModified != null) {
         return [["modified", ...editorModified] as Change];
@@ -114,7 +113,7 @@ export class QueueOptimizer {
           ([type, , , path]) => !this._config.isSilenced(path, type),
         );
         return notSilenced.map(
-          ([, change, dir, path]): Change => [table[change] ?? change, dir, path],
+          ([, change, dir, path]): Change => [fetch(table, change, change), dir, path],
         );
       }
     });
