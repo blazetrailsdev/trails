@@ -3,6 +3,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { ConditionVariable, Mutex } from "@blazetrails/ruby-compat/mutex";
+import { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
 import { Config as EventConfig } from "./event/config.js";
@@ -10,6 +12,7 @@ import { Processor } from "./event/processor.js";
 import { Queue } from "./event/queue.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
+import { Thread as ListenThread } from "./thread.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ListenerOptions {
@@ -61,9 +64,17 @@ export class Listener {
   private _queue: Queue;
   private _silencer: Silencer;
   private _silencerController: InstanceType<typeof Silencer.Controller>;
-  private _processor: Processor;
-  private _timer: ReturnType<typeof setTimeout> | null = null;
+  private _config: EventConfig;
+  private _reasons: ThreadQueue<string> = new ThreadQueue();
+  private _waitThread: Thread | null = null;
   private _queueThread: Thread | null = null;
+  private _mutex = new Mutex();
+  private _stateChanged = new ConditionVariable();
+
+  /** @noRailsEquivalent CONVERGEABLE listen-port-fsm-event-loop-and-adapter-warn */
+  static states(): Record<State, State[]> {
+    return STATES;
+  }
 
   /** @missingRailsArgs new — PERMANENT */
   constructor(...dirs: (string | ListenerOptions | ListenerBlock)[]) {
@@ -90,7 +101,7 @@ export class Listener {
       block,
     );
 
-    this._processor = new Processor(pconfig);
+    this._config = pconfig;
   }
 
   async start(): Promise<void> {
@@ -139,6 +150,16 @@ export class Listener {
     this._silencerController.replaceWithOnly(regexps);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE listen-port-fsm-event-loop-and-adapter-warn */
+  async waitForState(...waitForStates: string[]): Promise<boolean> {
+    return this._mutex.synchronize(async () => {
+      if (!waitForStates.includes(this._state)) {
+        await this._stateChanged.wait(this._mutex, null);
+      }
+      return waitForStates.includes(this._state);
+    });
+  }
+
   /** @internal */
   async _transition(newState: State): Promise<void> {
     if (this._state === newState) return;
@@ -148,18 +169,24 @@ export class Listener {
         `Listener can't change state from '${this._state}' to '${newState}', only to: ${valid}`,
       );
     }
-    this._state = newState;
+    await this._mutex.synchronize(() => {
+      this._state = newState;
+      this._stateChanged.broadcast();
+    });
     switch (newState) {
       case "backendStarted":
         await this._startBackend();
         break;
       case "processingEvents":
-        if (!this._queue.isEmpty()) this._scheduleProcessChanges();
+        this._waitThread ??= ListenThread.new("wait_thread", () => {
+          const processor = new Processor(this._config, this._reasons);
+          return processor.loopFor(this._config.minDelayBetweenEvents);
+        });
         break;
       case "stopped":
         await this._stopBackend();
-        if (this._timer != null) clearTimeout(this._timer);
-        this._timer = null;
+        await this._waitThread?.join();
+        this._waitThread = null;
         break;
     }
   }
@@ -200,26 +227,5 @@ export class Listener {
       if (this._silencer.isSilenced(relativePath, type)) return;
       this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
     });
-    if (this._state === "processingEvents") this._scheduleProcessChanges();
-  }
-
-  private _scheduleProcessChanges(): void {
-    if (this._timer != null || this._queue.isEmpty()) return;
-    const latency = this._processor.config.minDelayBetweenEvents;
-    this._timer = setTimeout(() => {
-      if (this._state !== "processingEvents") {
-        this._timer = null;
-        return;
-      }
-      new Thread(async () => {
-        try {
-          const event = await this._queue.pop();
-          if (event != null) await this._processor._processChanges(event);
-        } finally {
-          this._timer = null;
-          if (this._state === "processingEvents") this._scheduleProcessChanges();
-        }
-      });
-    }, latency * 1000);
   }
 }

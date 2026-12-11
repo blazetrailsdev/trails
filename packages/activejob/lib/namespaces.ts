@@ -74,6 +74,7 @@ export interface SerializerLike {
   isSerialize(argument: unknown): boolean;
   serialize(argument: unknown): unknown;
   deserialize(argument: Record<string, unknown> | Map<string, unknown>): unknown;
+  klass?(): unknown;
 }
 
 export const ActiveJob = { name: "ActiveJob", loadPath } as AutoloadModule & {
@@ -134,10 +135,14 @@ export const QueueAdapters = {
 extend(QueueAdapters, Autoload);
 
 export const Serializers = { name: "ActiveJob::Serializers", loadPath } as AutoloadModule & {
-  _additionalSerializers: Set<SerializerLike>;
+  /** @internal */
+  _serializers: Set<SerializerLike>;
+  /** @internal */
+  _serializersIndex: Map<unknown, SerializerLike>;
   serialize: typeof SerializersModule.serialize;
   deserialize: typeof SerializersModule.deserialize;
   serializers: typeof SerializersModule.serializers;
+  setSerializers: typeof SerializersModule.setSerializers;
   addSerializers: typeof SerializersModule.addSerializers;
   ObjectSerializer: typeof ObjectSerializer;
   TimeObjectSerializer: typeof TimeObjectSerializer;

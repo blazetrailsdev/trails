@@ -23,8 +23,7 @@ export class RangeSerializer extends ObjectSerializer {
     );
   }
 
-  /** @internal */
-  protected klass(): typeof Range {
+  klass(): typeof Range {
     return Range;
   }
 }

@@ -1831,7 +1831,7 @@ Trails.application!.configure(function () {
     application.config.activeJob.customSerializers.push(DummySerializer);
     await application.initializeBang();
 
-    expect(Serializers.serializers()).toContain(DummySerializer);
+    expect(Serializers.serializers()).toContain(DummySerializer.instance());
   });
 
   it(

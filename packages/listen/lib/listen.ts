@@ -6,6 +6,7 @@ import { Config } from "./event/config.js";
 import { Processor } from "./event/processor.js";
 import { Queue } from "./event/queue.js";
 import { Listener, type ListenerOptions } from "./listener.js";
+import { logger, setLogger } from "./logger.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
 
@@ -18,6 +19,8 @@ export const Listen = {
   Listener,
   QueueOptimizer,
   Silencer,
+  logger,
+  setLogger,
 
   to(...args: (string | ListenerOptions | ListenerBlock)[]): Listener {
     const listener = new Listen.Listener(...args);

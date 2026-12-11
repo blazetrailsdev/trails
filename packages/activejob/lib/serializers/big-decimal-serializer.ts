@@ -12,8 +12,7 @@ export class BigDecimalSerializer extends ObjectSerializer {
     return new BigDecimal(hashAref(hash, "value") as string);
   }
 
-  /** @internal */
-  protected klass(): typeof BigDecimal {
+  klass(): typeof BigDecimal {
     return BigDecimal;
   }
 }

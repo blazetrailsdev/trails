@@ -101,7 +101,10 @@ export const Helpers = {
     return File.isDirectoryAsync(path);
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   _isExist(this: Loader, path: string): Promise<boolean> {
     if (this._manifestChildren != null) {
       return Promise.resolve(Object.hasOwn(this._manifestChildren, path));

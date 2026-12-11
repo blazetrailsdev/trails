@@ -25,7 +25,7 @@ export class ObjectSerializer {
   }
 
   isSerialize(argument: unknown): boolean {
-    return rbObjIsKindOf(argument, this.klass());
+    return rbObjIsKindOf(argument, (this as this & { klass(): unknown }).klass());
   }
 
   serialize(hash: unknown): Record<string, unknown> {
@@ -37,11 +37,6 @@ export class ObjectSerializer {
   }
 
   deserialize(_json: Record<string, unknown> | Map<string, unknown>): unknown {
-    throw new NotImplementedError();
-  }
-
-  /** @internal */
-  protected klass(): unknown {
     throw new NotImplementedError();
   }
 }

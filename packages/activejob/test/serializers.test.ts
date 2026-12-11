@@ -3,12 +3,15 @@ import {
   assert,
   assertEqual,
   assertNoDifference,
+  assertNot,
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError, rbInspect, constSet, TopLevel } from "@blazetrails/ruby-compat";
 import { ActiveJob } from "../lib/namespaces.js";
 import { ObjectSerializer } from "../lib/serializers/object-serializer.js";
 import type { SerializerLike } from "../lib/namespaces.js";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
+import { deprecator } from "../lib/deprecator.js";
 import "./helper.js";
 
 class SerializersTest {
@@ -40,12 +43,14 @@ class DummySerializer extends ObjectSerializer {
     return new DummyValueObject(hash["value"]);
   }
 
-  /** @internal */
-  protected klass(): typeof DummyValueObject {
+  klass(): typeof DummyValueObject {
     return DummyValueObject;
   }
 }
 constSet(SerializersTest, "DummySerializer", DummySerializer);
+
+class TestSerializerWithoutKlass extends ObjectSerializer {}
+constSet(SerializersTest, "TestSerializerWithoutKlass", TestSerializerWithoutKlass);
 
 describe("SerializersTest", () => {
   let valueObject: DummyValueObject;
@@ -57,7 +62,7 @@ describe("SerializersTest", () => {
   });
 
   afterEach(() => {
-    ActiveJob.Serializers._additionalSerializers = originalSerializers;
+    ActiveJob.Serializers.setSerializers(originalSerializers);
   });
 
   it("can't serialize unknown object", async () => {
@@ -100,9 +105,21 @@ describe("SerializersTest", () => {
     assertEqual(new DummyValueObject(123), ActiveJob.Serializers.deserialize(hash));
   });
 
+  it("resets serializers when directly setting", () => {
+    class DummySerializerAlt extends DummySerializer {
+      klass(): typeof DummyValueObject {
+        return DummySerializer as never;
+      }
+    }
+    ActiveJob.Serializers.addSerializers(DummySerializer);
+    ActiveJob.Serializers.setSerializers([DummySerializerAlt]);
+    assert(ActiveJob.Serializers.serializers().has(DummySerializerAlt.instance()));
+    assertNot(ActiveJob.Serializers.serializers().has(DummySerializer.instance()));
+  });
+
   it("adds new serializer", () => {
     ActiveJob.Serializers.addSerializers(DummySerializer);
-    assert(ActiveJob.Serializers.serializers().has(DummySerializer));
+    assert(ActiveJob.Serializers.serializers().has(DummySerializer.instance()));
   });
 
   it("can't add serializer with the same key twice", async () => {
@@ -114,5 +131,14 @@ describe("SerializersTest", () => {
         ActiveJob.Serializers.addSerializers(DummySerializer);
       },
     );
+  });
+
+  it("raises a deprecation warning if the klass method doesn't exist", async () => {
+    const expectedMessage =
+      "TestSerializerWithoutKlass should implement a public #klass method. This will raise an error in Rails 8.2";
+
+    await assertDeprecated(expectedMessage, deprecator(), () => {
+      ActiveJob.Serializers.addSerializers(TestSerializerWithoutKlass);
+    });
   });
 });

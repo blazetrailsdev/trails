@@ -8,8 +8,7 @@ export class DateTimeSerializer extends TimeObjectSerializer {
     return dtNewByFrags(Date._iso8601(hashAref(hash, "value") as string));
   }
 
-  /** @internal */
-  protected klass(): typeof DateTime {
+  klass(): typeof DateTime {
     return DateTime;
   }
 }
