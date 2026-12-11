@@ -5,8 +5,7 @@ import { dasherize } from "@blazetrails/activesupport";
 
 interface OrmHelpersHost {
   destinationRoot: string;
-  fileName: string;
-  classPath(): string[];
+  filePath(): string;
   dbMigratePath(): string;
   ext(): string;
   _modelPath?: string;
@@ -51,8 +50,7 @@ export const OrmHelpers = {
     return (this._modelPath ??= File.join(
       "app",
       "models",
-      ...this.classPath(),
-      `${dasherize(this.fileName)}${this.ext()}`,
+      `${this.filePath().replace(/[^/]+$/, (fileName) => dasherize(fileName))}${this.ext()}`,
     ));
   },
 };
