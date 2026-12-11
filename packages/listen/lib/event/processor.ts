@@ -11,7 +11,6 @@ import type { QueueEvent } from "./queue.js";
 class Stopped extends RuntimeError {}
 
 export class Processor {
-  /** @internal */
   static Stopped = Stopped;
 
   /** @internal */
