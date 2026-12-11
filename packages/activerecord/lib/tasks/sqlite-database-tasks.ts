@@ -20,9 +20,9 @@ import { NoDatabaseError, DatabaseAlreadyExists } from "../errors.js";
 
 export class SQLiteDatabaseTasks extends AbstractTasks {
   /** @internal */
-  private readonly root: string;
+  private readonly root: string | null;
 
-  constructor(dbConfig: DatabaseConfig, root: string = DatabaseTasks.root) {
+  constructor(dbConfig: DatabaseConfig, root: string | null = DatabaseTasks.root) {
     super(dbConfig);
     this.root = root;
   }
@@ -37,7 +37,7 @@ export class SQLiteDatabaseTasks extends AbstractTasks {
   async drop(): Promise<void> {
     try {
       const dbPath = this.dbConfig.database as string;
-      const file = File.isAbsolutePath(dbPath) ? dbPath : File.join(this.root, dbPath);
+      const file = File.isAbsolutePath(dbPath) ? dbPath : File.join(this.root!, dbPath);
       FileUtils.rm(file);
       FileUtils.rmF([`${file}-shm`, `${file}-wal`]);
     } catch (error: unknown) {

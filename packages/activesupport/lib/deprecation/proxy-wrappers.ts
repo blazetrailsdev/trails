@@ -5,7 +5,6 @@ import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
-import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbMethodName } from "@blazetrails/ruby-compat/symbol";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ArgumentError } from "../hash-utils.js";
@@ -49,7 +48,10 @@ export abstract class DeprecationProxy {
     const target = this.target;
     if (called === "equals") return rbEqual(target, args[0]);
     if (typeof target === "string") return rbStrSend(target, called, ...args)[0];
-    return rbObjMethod(target, called).call(...args);
+    const value = (target as Record<string, unknown>)[called];
+    return typeof value === "function"
+      ? (value as (...a: unknown[]) => unknown).apply(target, args)
+      : value;
   }
 }
 
@@ -196,7 +198,10 @@ export class DeprecatedConstantProxy {
     const target = this.target;
     if (called === "equals") return rbEqual(target, args[0]);
     if (typeof target === "string") return rbStrSend(target, called, ...args)[0];
-    return rbObjMethod(target, called).call(...args);
+    const value = (target as Record<string, unknown>)[called];
+    return typeof value === "function"
+      ? (value as (...a: unknown[]) => unknown).apply(target, args)
+      : value;
   }
 }
 

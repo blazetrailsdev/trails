@@ -89,11 +89,11 @@ export class DatabaseTasks {
   static fixturesPath: string = "test/fixtures";
   private static _root: string | null = null;
 
-  static get root(): string {
-    return (this._root ??= TopLevel.Trails!.root()!.toString());
+  static get root(): string | null {
+    return (this._root ??= TopLevel.Trails!.root()?.toString() ?? null);
   }
 
-  static set root(value: string) {
+  static set root(value: string | null) {
     this._root = value;
   }
 
