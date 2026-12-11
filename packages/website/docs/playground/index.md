@@ -2,6 +2,10 @@
 title: How the playground works
 ---
 
+<script setup>
+const playground = `${__DOCS_ROOT__}../playground/`;
+</script>
+
 <style>
 .pg-fig { margin: 24px 0; }
 .pg-fig svg { width: 100%; height: auto; font-family: var(--vp-font-family-base); }
@@ -25,7 +29,7 @@ title: How the playground works
 
 # How the playground works
 
-The <a href="../../playground/" target="_self">playground</a> runs a real trails application in your browser tab. There is no
+The <a :href="playground" target="_self">playground</a> runs a real trails application in your browser tab. There is no
 server behind it: the framework packages, the app's code, its SQLite database and the HTTP
 requests the preview makes all stay on your machine. This page explains how the pieces fit
 together.
@@ -148,7 +152,7 @@ sqlite3 blog.sqlite "PRAGMA application_id"   # 1414679635, "TRLS"
   <text class="sub" x="294" y="118">trails (framework version)</text>
   <text class="sub" x="294" y="136">name, open</text>
   <text class="sub" x="294" y="154">forked_from, forked_hash</text>
-  <text class="sub" x="294" y="172">seed_pending (code-only fork)</text>
+  <text class="sub" x="294" y="172">seed_pending (code-only copy)</text>
 
   <rect class="box" x="500" y="50" width="230" height="170" rx="8" />
   <text x="514" y="74" font-weight="600">The app's own tables</text>
@@ -186,12 +190,13 @@ worker. The stock `SQLite3Adapter` runs unchanged on top of the shim.
 - **A second tab on the same app** asks the tab that holds the pool for a copy over a
   `BroadcastChannel`. It runs on that copy in memory and warns that its changes are not saved.
 - **No OPFS** (an older browser, or a private window without OPFS): the shim falls back to
-  in-memory [sql.js](https://sql.js.org) and a banner explains that this browser cannot save apps.
+  in-memory [sql.js](https://sql.js.org) and the console warns that the database cannot be saved in place.
+  Edited files are still kept in `localStorage`.
 - **Starters** (Blog, Bookshelf, New) are images built at deploy time. They are migrated and seeded
   under Node, then fetched as `images/<id>.sqlite` and installed with `importDb`.
-- **Fork** copies an image into a new pool, by default with its data. **Fork code only** sets
-  `seed_pending`. At its first boot the fork then empties every app table and runs `db:seed`.
-  `forked_hash` is a SHA-256 over the parent's `sqlar` rows and records which code the fork
+- **Duplicate…** in the app menu copies an image into a new pool, with its data or with code
+  only. A code-only copy sets `seed_pending`. At its first boot the copy then empties every app table and runs `db:seed`.
+  `forked_hash` is a SHA-256 over the parent's `sqlar` rows and records which code the copy
   started from.
 - **Export** downloads the image's bytes. The worker takes them between two statements, so the file
   is a consistent snapshot even while the app is running. `PRAGMA integrity_check` passes on it.
@@ -203,7 +208,8 @@ migrator use it, and so does `log/development.log`. In the browser that adapter 
 (`browser-runtime/lib/vfs.ts`), an in-memory map:
 
 1. At boot the runtime fills the `VirtualFs` from `sqlar`. Framework files the runtime adds
-   itself, and anything under `/tmp`, stay out of the image.
+   itself, and anything under `/tmp` or `/log` (so
+   `log/development.log` too), stay out of the image.
 2. Every app write, from an edit in the editor or a generator in **Generate**, calls the VFS's
    `onWrite` hook. The hook upserts or deletes the `sqlar` row in the same database.
 3. The runtime is the only process that writes to the image. The editor's edits arrive as
@@ -254,7 +260,8 @@ migrator use it, and so does `log/development.log`. In the browser that adapter 
   tokens work as they would against a real server.
 - **Action Cable.** The preview's WebSocket is replaced by a transport inside the tab
   (`tab-socket.ts`, `preview-cable.ts`), so Turbo Streams broadcasts reach the page.
-- **Stateless.** The worker keeps nothing between requests. If the browser stops it, the next
+- **No routing state.** The worker keeps no request or routing state; it only holds a
+  versioned Cache Storage precache of the playground's own files, which it serves offline. If the browser stops it, the next
   request starts it again and the preview keeps working.
 
 ## Sharing an app over WebRTC
@@ -338,13 +345,13 @@ on its next request. Action Cable does not run over a share.
 | Package                                                                                                                      | Version       | Used for                                                                           | Why this one                                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | [`@sqlite.org/sqlite-wasm`](https://sqlite.org/wasm)                                                                         | 3.54.1-build1 | The app image's database, in a Worker on the `opfs-sahpool` VFS                    | SQLite's official build. It writes to disk without exporting the file after each request, and needs no `SharedArrayBuffer`. |
-| [`sql.js`](https://sql.js.org)                                                                                               | 1.13          | Fallback in-memory database where OPFS is unavailable                              | Runs SQLite in any browser, with no worker or OPFS.                                                                         |
-| [`monaco-editor`](https://microsoft.github.io/monaco-editor/)                                                                | 0.58.0        | The code editor: one model per file, find and replace, problem markers             | The VS Code editor, with TypeScript and HTML language support built in.                                                     |
+| [`sql.js`](https://sql.js.org)                                                                                               | 1.17.0        | Fallback in-memory database where OPFS is unavailable                              | Runs SQLite in any browser, with no worker or OPFS.                                                                         |
+| [`monaco-editor`](https://microsoft.github.io/monaco-editor/)                                                                | 0.58.0        | The code editor: one model per file, find and replace, problem markers             | The VS Code editor, loading only its TypeScript and HTML highlighting; problems come from the type-check worker.            |
 | `typescript-5` (TypeScript 5.9)                                                                                              | 5.9.3         | `transpileModule` for app files, and the type checker in its own Worker            | The 5.x API runs in a browser. The workspace's TypeScript 7 compiler is a native binary.                                    |
 | [`@noble/hashes`](https://github.com/paulmillr/noble-hashes), [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) | 2.x           | Synchronous PBKDF2 and AES-256-GCM for `KeyGenerator` and the encrypted cookie jar | Web Crypto is async only, and these trails code paths are synchronous.                                                      |
 | [`@js-temporal/polyfill`](https://github.com/js-temporal/temporal-polyfill)                                                  | 0.5           | `Temporal`, which trails' date and time types are built on                         | Not every browser has `Temporal` yet.                                                                                       |
 | [`buffer`](https://github.com/feross/buffer), `path-browserify`                                                              | 6.x, 1.x      | `Buffer` and `path` for packages written against Node                              | Small, standard browser versions of the Node modules.                                                                       |
-| [`yaml`](https://eemeli.org/yaml/)                                                                                           | 2.8           | Psych's backend (`config/*.yml`, fixtures, locales)                                | The same YAML backend trails uses under Node.                                                                               |
+| [`yaml`](https://eemeli.org/yaml/)                                                                                           | 2.9.1         | Psych's backend (`config/*.yml`, fixtures, locales)                                | The same YAML backend trails uses under Node.                                                                               |
 | `@hotwired/turbo-rails`, `@rails/actioncable`                                                                                | 8.0.x         | Turbo Drive, Frames and Streams in the preview, and the Action Cable client        | The npm packages a trails app uses on any server.                                                                           |
 | Cloudflare Workers, Durable Objects and Calls TURN                                                                           | —             | Signaling and relays for **Share app**                                             | Holds no app data. One Durable Object per share keeps each exchange separate.                                               |
 
