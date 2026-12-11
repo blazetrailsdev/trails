@@ -105,9 +105,10 @@ import {
   heldPairs,
   ledgerPath,
   ledgeredTsNames,
+  pairedTsFiles,
   mixinHosts,
 } from "./bump-ledger.js";
-import { keyOf } from "./body-pins.js";
+import { keyOf, loadManifestSync } from "./body-pins.js";
 import { SOURCES } from "../../../../vendor/sources.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -320,7 +321,12 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   };
 
   const ledger = ledgerRows(loaded.root);
-  for (const k of ledgeredTsNames(ledger, mixinHosts(railsApi), definedMethods(railsApi))) {
+  for (const k of ledgeredTsNames(
+    ledger,
+    mixinHosts(railsApi),
+    definedMethods(railsApi),
+    pairedTsFiles(loadManifestSync(loaded.root)),
+  )) {
     const pkgDir = loaded.packageDirs[k.package];
     if (!pkgDir) continue;
     const tsRel = path.posix.join(pkgDir, k.tsFile.split(path.sep).join("/"));

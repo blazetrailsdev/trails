@@ -242,7 +242,7 @@
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"generate_name","digest":"fbdee7724ecb6104","ref":"v13.2.1"},
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"get_description","digest":"4e28f1d967b03c72","ref":"v13.2.1"},
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"in_namespace","digest":"59d92ab3b069ac0f","ref":"v13.2.1"},
-{"package":"rake","rubyFile":"task_manager.rb","rubyName":"initialize","digest":"3b06a4dd0b2fb975","ref":"v13.2.1"},
+{"package":"rake","rubyFile":"task_manager.rb","rubyName":"initialize","digest":"3b06a4dd0b2fb975","ref":"v13.2.1","tsFiles":["application.ts"]},
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"intern","digest":"e99a59ed83ff1087","ref":"v13.2.1"},
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"lookup","digest":"e760982d01fa6c75","ref":"v13.2.1"},
 {"package":"rake","rubyFile":"task_manager.rb","rubyName":"lookup_in_scope","digest":"5bbbadba5d777f73","ref":"v13.2.1"},

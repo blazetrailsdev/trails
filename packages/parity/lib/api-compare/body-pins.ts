@@ -67,6 +67,7 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { SOURCES } from "../../../../vendor/sources.js";
 import { OUTPUT_DIR, PACKAGE_DIR_OVERRIDES, PACKAGES, ROOT_DIR } from "./config.js";
+import { rubyFileToTs } from "../conventions.js";
 
 export const description = "pin each matched pair's Rails and TS body digests (--pin, --pin-all)";
 
@@ -89,9 +90,10 @@ export function manifestFile(pkg: string): string {
 }
 
 /** Every committed shard, `packages/<dir>/parity/body-pins.json`. */
-export function manifestFiles(): string[] {
-  return readdirSync(path.join(ROOT_DIR, "packages"))
-    .map((dir) => path.join(ROOT_DIR, "packages", dir, "parity", "body-pins.json"))
+export function manifestFiles(root = ROOT_DIR): string[] {
+  if (!existsSync(path.join(root, "packages"))) return [];
+  return readdirSync(path.join(root, "packages"))
+    .map((dir) => path.join(root, "packages", dir, "parity", "body-pins.json"))
     .filter((file) => existsSync(file));
 }
 
@@ -128,6 +130,13 @@ export interface BodyPin {
    */
   ref?: string;
   reason?: string;
+  /**
+   * The TS files `compare.ts` paired this Ruby method in, other than its Ruby
+   * file's convention path (`rubyFileToTs`): a cross-file port. Committed so a
+   * reader built before `body-hashes.json` (the privates manifest) holds a
+   * ledgered pair where the ratchets do.
+   */
+  tsFiles?: string[];
 }
 
 /**
@@ -259,7 +268,39 @@ export function pinPairs(
       reason: prior?.reason,
     });
   }
-  return sortPins([...byKey.values()]);
+  return recordTsFiles(records, [...byKey.values()], (p) =>
+    "all" in select
+      ? !select.packages || select.packages.has(p.package)
+      : p.rubyFile === select.rubyFile &&
+        (select.package === undefined || p.package === select.package),
+  );
+}
+
+/**
+ * Write each pin's `tsFiles` from the pairs `records` holds for it, leaving
+ * its digest and `ref` alone; `select` limits which pins are rewritten. A pin
+ * whose pair `records` lacks keeps what it had.
+ */
+export function recordTsFiles(
+  records: BodyHashRecord[],
+  pins: BodyPin[],
+  select: (p: BodyPin) => boolean = () => true,
+): BodyPin[] {
+  const off = new Map<string, Set<string>>();
+  for (const r of records) {
+    const key = keyOf(r);
+    const files = off.get(key) ?? new Set<string>();
+    if (r.tsFile !== rubyFileToTs(r.rubyFile, r.package)) files.add(r.tsFile);
+    off.set(key, files);
+  }
+  return sortPins(
+    pins.map((p) => {
+      const files = off.get(keyOf(p));
+      if (!files || !select(p)) return p;
+      const { tsFiles: _prior, ...rest } = p;
+      return files.size === 0 ? rest : { ...rest, tsFiles: [...files].sort() };
+    }),
+  );
 }
 
 // Drop pins whose pair no longer resolves (the STALE set the gate fails on).
@@ -301,9 +342,9 @@ export async function readJson<T>(file: string): Promise<T> {
 }
 
 /** Synchronous `loadManifest`, for compare.ts's synchronous report. */
-export function loadManifestSync(): BodyPin[] {
+export function loadManifestSync(root = ROOT_DIR): BodyPin[] {
   return sortPins(
-    manifestFiles().flatMap((f) => JSON.parse(readFileSync(f, "utf-8")) as BodyPin[]),
+    manifestFiles(root).flatMap((f) => JSON.parse(readFileSync(f, "utf-8")) as BodyPin[]),
   );
 }
 
@@ -418,6 +459,13 @@ export async function main(args: string[]): Promise<number> {
   if (packageName !== undefined && !artifact.hashes.some((r) => r.package === packageName)) {
     console.error(`body-pins: unknown package ${packageName}`);
     return 1;
+  }
+
+  if (args.includes("--ts-files")) {
+    const next = recordTsFiles(artifact.hashes, pins);
+    await saveManifest(next);
+    console.log("Wrote packages/*/parity/body-pins.json: recorded each pin's cross-file tsFiles");
+    return 0;
   }
 
   if (args.includes("--prune")) {

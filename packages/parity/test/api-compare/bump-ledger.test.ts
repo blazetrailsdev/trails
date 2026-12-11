@@ -7,6 +7,7 @@ import {
   type BodyPin,
   loadManifestAt,
   manifestFile,
+  recordTsFiles,
 } from "../../lib/api-compare/body-pins.js";
 import {
   type LedgerRow,
@@ -27,6 +28,7 @@ import {
   heldPairs,
   ledgeredTsNames,
   ledgerTsFiles,
+  pairedTsFiles,
   mixinHosts,
   saveLedgerFile,
   ledgerScope,
@@ -809,7 +811,7 @@ describe("ledgerTsFiles", () => {
     });
   });
 
-  it("holds a removed row at a TS file a surviving pair of its Ruby file is recorded in", () => {
+  it("holds a removed row at a TS file a surviving pin of its Ruby file records, for the ratchet and both lints", () => {
     const pair = {
       package: pkg,
       rubyFile,
@@ -818,9 +820,25 @@ describe("ledgerTsFiles", () => {
       tsName: "kept",
       digest: "d",
     };
+    const pins = recordTsFiles([pair], [{ package: pkg, rubyFile, rubyName: "kept", digest: "d" }]);
+    expect(pins[0].tsFiles).toEqual(["elsewhere.ts"]);
+    const paired = pairedTsFiles(pins);
     const at = { package: pkg, tsFile: "elsewhere.ts", tsName: "goneMethod" };
-    expect(ledgerScope([row], [pair]).removedTsName(at)).toBe(true);
-    expect(ledgerScope([row], []).removedTsName(at)).toBe(false);
+    expect(ledgerScope([row], [pair], new Map(), new Set(), paired).removedTsName(at)).toBe(true);
+    expect(ledgerScope([row], [pair]).removedTsName(at)).toBe(false);
+    expect(ledgeredTsNames([row], new Map(), new Set(), paired)).toContainEqual({
+      package: pkg,
+      ...at,
+    });
+    expect(ledgeredTsNames([row], new Map(), new Set()).map((k) => k.tsFile)).not.toContain(
+      "elsewhere.ts",
+    );
+  });
+
+  it("records no tsFiles for a pin paired at its convention path", () => {
+    const pair = { package: pkg, rubyFile, rubyName: "kept", tsFile, tsName: "kept", digest: "d" };
+    const pin = { package: pkg, rubyFile, rubyName: "kept", digest: "d", tsFiles: ["old.ts"] };
+    expect(recordTsFiles([pair], [pin])[0]).not.toHaveProperty("tsFiles");
   });
 
   it("applies the host-file veto to the extra-surface ratchet too", () => {

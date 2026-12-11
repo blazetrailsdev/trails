@@ -106,7 +106,7 @@
 {"package":"actionmailer","rubyFile":"preview.rb","rubyName":"unregister_preview_interceptors","digest":"cf6f35f6a1a5b9fe","ref":"v8.0.2"},
 {"package":"actionmailer","rubyFile":"rescuable.rb","rubyName":"handle_exception","digest":"50b6fb57b096b43f","ref":"v8.0.2"},
 {"package":"actionmailer","rubyFile":"rescuable.rb","rubyName":"handle_exceptions","digest":"98caec48bd5ae56e","ref":"v8.0.2"},
-{"package":"actionmailer","rubyFile":"rescuable.rb","rubyName":"process","digest":"9d671a2f172e17db","ref":"v8.0.2"},
+{"package":"actionmailer","rubyFile":"rescuable.rb","rubyName":"process","digest":"9d671a2f172e17db","ref":"v8.0.2","tsFiles":["base.ts"]},
 {"package":"actionmailer","rubyFile":"test_case.rb","rubyName":"charset","digest":"003687cbe7a9ada7","ref":"v8.0.2"},
 {"package":"actionmailer","rubyFile":"test_case.rb","rubyName":"clear_test_deliveries","digest":"423db7e4021b3e9a","ref":"v8.0.2"},
 {"package":"actionmailer","rubyFile":"test_case.rb","rubyName":"determine_default_mailer","digest":"87578dbe3d0e326f","ref":"v8.0.2"},
