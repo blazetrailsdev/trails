@@ -1,5 +1,5 @@
 import "../../constants.trails-responders-controller-generator.generated.js";
-import { isBlank } from "@blazetrails/activesupport";
+import { camelize, isBlank } from "@blazetrails/activesupport";
 import { ScaffoldControllerGenerator } from "@blazetrails/trailties/generators";
 import { Trails } from "@blazetrails/trailties";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -34,6 +34,6 @@ export class RespondersControllerGenerator extends ScaffoldControllerGenerator {
 
   /** @internal */
   protected attributesParams(): string {
-    return `this.${this.singularTableName()}Params()`;
+    return `this.${camelize(this.singularTableName(), false)}Params()`;
   }
 }

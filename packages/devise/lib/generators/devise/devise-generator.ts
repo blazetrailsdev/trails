@@ -27,6 +27,7 @@ export class DeviseGenerator extends NamedBase {
   declare _controllerClassPath: string[];
 
   static {
+    include(this, ResourceHelpers);
     Object.defineProperty(this, "name", { value: "Devise::Generators::DeviseGenerator" });
     this.namespace("devise");
     this.sourceRoot(File.expandPath("../templates", __dir__));
@@ -85,7 +86,6 @@ export class DeviseGenerator extends NamedBase {
   }
 }
 
-include(DeviseGenerator, ResourceHelpers);
 await DeviseGenerator.desc(
   "Generates a model with the given NAME (if one does not exist) with devise " +
     "configuration plus a migration file and devise routes.",

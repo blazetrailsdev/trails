@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging */
+import { aryDelete } from "@blazetrails/ruby-compat/array";
 import "../../constants.devise-views-generator.generated.js";
 import { pluralize, presence, underscore } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators";
@@ -91,6 +92,7 @@ export interface SharedViewsGenerator extends Host {}
 
 export class SharedViewsGenerator extends Base {
   static {
+    include(this, ViewPathTemplates);
     Object.defineProperty(this, "name", { value: "Devise::Generators::SharedViewsGenerator" });
     this.sourceRoot(File.expandPath("../../../app/views/devise", __dir__));
     this.hideBang();
@@ -100,23 +102,23 @@ export class SharedViewsGenerator extends Base {
     await this.viewDirectory("shared");
   }
 }
-include(SharedViewsGenerator, ViewPathTemplates);
 
 export interface FormForGenerator extends Host {}
 
 export class FormForGenerator extends Base {
   static {
+    include(this, ViewPathTemplates);
     Object.defineProperty(this, "name", { value: "Devise::Generators::FormForGenerator" });
     this.sourceRoot(File.expandPath("../../../app/views/devise", __dir__));
     this.hideBang();
   }
 }
-include(FormForGenerator, ViewPathTemplates);
 
 export interface SimpleFormForGenerator extends Host {}
 
 export class SimpleFormForGenerator extends Base {
   static {
+    include(this, ViewPathTemplates);
     Object.defineProperty(this, "name", { value: "Devise::Generators::SimpleFormForGenerator" });
     this.sourceRoot(File.expandPath("../templates/simple-form-for", __dir__));
     this.hideBang();
@@ -125,18 +127,17 @@ export class SimpleFormForGenerator extends Base {
   async copyViews(): Promise<void> {
     const views = (this.options as { views?: string[] }).views;
     if (views) {
-      const index = views.indexOf("mailer");
-      if (index !== -1) views.splice(index, 1);
+      aryDelete(views, "mailer");
     }
     await rbCallSuper(this, SimpleFormForGenerator.prototype.copyViews);
   }
 }
-include(SimpleFormForGenerator, ViewPathTemplates);
 
 export interface TseGenerator extends Host {}
 
 export class TseGenerator extends Base {
   static {
+    include(this, ViewPathTemplates);
     Object.defineProperty(this, "name", { value: "Devise::Generators::TseGenerator" });
     this.sourceRoot(File.expandPath("../../../app/views/devise", __dir__));
     this.hideBang();
@@ -149,12 +150,12 @@ export class TseGenerator extends Base {
     }
   }
 }
-include(TseGenerator, ViewPathTemplates);
 
 export interface MarkerbGenerator extends Host {}
 
 export class MarkerbGenerator extends Base {
   static {
+    include(this, ViewPathTemplates);
     Object.defineProperty(this, "name", { value: "Devise::Generators::MarkerbGenerator" });
     this.sourceRoot(File.expandPath("../templates", __dir__));
     this.hideBang();
@@ -171,7 +172,6 @@ export class MarkerbGenerator extends Base {
     return `app/views/${this.pluralScope() ?? "devise"}/mailer`;
   }
 }
-include(MarkerbGenerator, ViewPathTemplates);
 
 export class ViewsGenerator extends Base {
   static {

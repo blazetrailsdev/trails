@@ -1,7 +1,8 @@
 import { Concern, camelize } from "@blazetrails/activesupport";
 import { extend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbObjIvarGet, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { isPlainHash, rbObjIvarGet, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Manager, Proxy as WardenProxy, type Config as WardenConfig } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
 
@@ -81,7 +82,7 @@ export const ControllerHelpers = {
       } else {
         return result;
       }
-    } else if (Object.getPrototypeOf(result) === Object.prototype) {
+    } else if (isPlainHash(result) || result instanceof Hash) {
       return await this._processUnauthenticated(env, result as Options);
     } else {
       return result;

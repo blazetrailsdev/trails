@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging */
 import "../../constants.active-record-devise-generator.generated.js";
-import { Base as ActiveRecordBase, Migration } from "@blazetrails/activerecord";
+import { Base as ActiveRecordBase } from "@blazetrails/activerecord";
+import { format } from "@blazetrails/ruby-compat/kernel-format";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { include, type Included } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators/active-record";
 import { Trails } from "@blazetrails/trailties";
@@ -21,6 +23,7 @@ export class DeviseGenerator extends Base {
     Object.defineProperty(this, "name", { value: "ActiveRecord::Generators::DeviseGenerator" });
     this.argument("attributes", { type: "array", default: [], banner: "field:type field:type" });
     this.classOption("primaryKeyType", { type: "string", desc: "The type for primary key" });
+    include(this, OrmHelpers);
     this.sourceRoot(File.expandPath("templates", __dir__));
     this.methodAdded("copyDeviseMigration");
     this.methodAdded("generateModel");
@@ -35,11 +38,13 @@ export class DeviseGenerator extends Base {
       await this.migrationTemplate(
         "migration_existing.ts",
         `${this.migrationPath()}/add_devise_to_${this.tableName()}${this.ext()}`,
+        { migrationVersion: this.migrationVersion() },
       );
     } else {
       await this.migrationTemplate(
         "migration.ts",
         `${this.migrationPath()}/devise_create_${this.tableName()}${this.ext()}`,
+        { migrationVersion: this.migrationVersion() },
       );
     }
   }
@@ -104,11 +109,18 @@ export class DeviseGenerator extends Base {
   }
 
   ipColumn(): string {
-    return this.isInet() ? "inet" : "string";
+    return format("%-8s", this.isInet() ? "inet" : "string");
   }
 
   isInet(): boolean {
     return this.isPostgresql();
+  }
+
+  isRails61AndUp(): boolean {
+    return (
+      Trails.RAILS_VERSION.MAJOR > 6 ||
+      (Trails.RAILS_VERSION.MAJOR === 6 && Trails.RAILS_VERSION.MINOR >= 1)
+    );
   }
 
   isPostgresql(): boolean {
@@ -116,14 +128,30 @@ export class DeviseGenerator extends Base {
     return arConfig != null && arConfig["adapter"] === "postgresql";
   }
 
-  /** @missingRailsCall config — PERMANENT */
   arConfig(): Record<string, unknown> | undefined {
-    return ActiveRecordBase.configurations().configsFor({ envName: Trails.env, name: "primary" })
-      ?.configurationHash;
+    if (rbObjRespondTo(ActiveRecordBase.configurations(), "configsFor")) {
+      if (this.isRails61AndUp()) {
+        return ActiveRecordBase.configurations().configsFor({
+          envName: Trails.env,
+          name: "primary",
+        })!.configurationHash;
+      } else {
+        return (
+          ActiveRecordBase.configurations().configsFor({
+            envName: Trails.env,
+            specName: "primary",
+          } as never) as unknown as { config: Record<string, unknown> }
+        ).config;
+      }
+    } else {
+      return (
+        ActiveRecordBase.configurations() as unknown as Record<string, Record<string, unknown>>
+      )[String(Trails.env)];
+    }
   }
 
   migrationVersion(): string {
-    return String(Migration.currentVersion());
+    return `${Trails.RAILS_VERSION.MAJOR}.${Trails.RAILS_VERSION.MINOR}`;
   }
 
   override primaryKeyType = (): string | undefined => this.primaryKeyString();
@@ -133,5 +161,3 @@ export class DeviseGenerator extends Base {
     if (keyString) return `, { id: "${keyString}" }`;
   }
 }
-
-include(DeviseGenerator, OrmHelpers);

@@ -19,6 +19,7 @@ export type CreateMigrationConfig = {
   verbose?: boolean;
   force?: boolean;
   skip?: boolean;
+  [key: string]: unknown;
 };
 
 export type MigrationRenderer = string | (() => string | Promise<string>);

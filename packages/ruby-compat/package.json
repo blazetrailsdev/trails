@@ -152,6 +152,7 @@
     "./dist/resolv.js",
     "./dist/runtime-error.js",
     "./dist/s-sin.js",
+    "./dist/secure-random.js",
     "./dist/set.js",
     "./dist/signal-exception.js",
     "./dist/singleton.js",

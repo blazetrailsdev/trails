@@ -1,6 +1,7 @@
 import "../../constants.devise-orm-helpers.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { dasherize } from "@blazetrails/activesupport";
 
 interface OrmHelpersHost {
   destinationRoot: string;
@@ -36,7 +37,7 @@ export const OrmHelpers = {
     const files = await Dir.globAsync(
       `${File.join(this.destinationRoot, this.migrationPath())}/[0-9]*_*${this.ext()}`,
     );
-    const pattern = new RegExp(`\\d+_add_devise_to_${tableName}\\.\\w+$`);
+    const pattern = new RegExp(`\\d+_add_devise_to_${tableName}${this.ext()}$`);
     return files.find((f) => pattern.test(f)) ?? null;
   },
 
@@ -51,7 +52,7 @@ export const OrmHelpers = {
       "app",
       "models",
       ...this.classPath(),
-      `${this.fileName.replace(/_/g, "-")}${this.ext()}`,
+      `${dasherize(this.fileName)}${this.ext()}`,
     ));
   },
 };

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Base } from "@blazetrails/activerecord";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
@@ -20,6 +21,7 @@ ActiveRecordEngineGeneratorTest.destination(Dir.mktmpdir());
 registerSpecType(/^ActiveRecordEngineGeneratorTest$/, ActiveRecordEngineGeneratorTest);
 
 let t: TestCase;
+let configurations: ReturnType<typeof Base.configurations>;
 
 beforeEach(async (context) => {
   t = context.testCase as TestCase;
@@ -27,6 +29,12 @@ beforeEach(async (context) => {
   t.prepareDestination();
   File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
   await Trails.application.loadGenerators();
+  configurations = Base.configurations();
+  Base.configurations({ [String(Trails.env)]: { adapter: "sqlite3", database: ":memory:" } });
+});
+
+afterEach(() => {
+  Base.configurations(configurations);
 });
 
 describe("ActiveRecordGeneratorTest", () => {
@@ -87,11 +95,11 @@ describe("ActiveRecordGeneratorTest", () => {
     await t.runGenerator(["monster"]);
     await t.assertMigration(
       "db/migrate/devise_create_monsters.ts",
-      /t\.string\("current_sign_in_ip"\)/,
+      /t\.string {2}\("current_sign_in_ip"\)/,
     );
     await t.assertMigration(
       "db/migrate/devise_create_monsters.ts",
-      /t\.string\("last_sign_in_ip"\)/,
+      /t\.string {2}\("last_sign_in_ip"\)/,
     );
   });
 

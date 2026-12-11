@@ -43,7 +43,7 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
     this.<%= singular %> = await <%= this.ormClass().find(modelClassName, 'this.params.get("id")') %>;
   }
 
-  private <%= this.singularTableName() %>Params() {
+  private <%= singular %>Params() {
 <% if (this.attributesNames().length === 0) { -%>
     return this.params.get("<%= this.singularTableName() %>");
 <% } else { -%>
