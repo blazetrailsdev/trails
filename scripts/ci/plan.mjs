@@ -155,29 +155,19 @@ export function isAdditiveRegistration(file, body, files) {
   const changed = body.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
   const lines = changed.length > 0 ? changed : [""];
   if (lines.some((l) => l.startsWith("-"))) return false;
-  const only = (re) => lines.every((l) => re.test(l));
-  if (file === "pnpm-lock.yaml") {
-    // a lockfile hunk is additive by shape
-  } else if (/^tsconfig[^/]*\.json$/.test(file)) {
-    if (
-      !only(
-        /^\+\s*([\]{}[,]*|\{\s*"path"\s*:\s*"packages\/[a-z0-9-]+(\/tsconfig[a-z.]*\.json)?"\s*\},?)$/,
-      )
-    )
-      return false;
+  let shape = null;
+  if (/^tsconfig[^/]*\.json$/.test(file)) {
+    shape =
+      /^\+\s*([\]{}[,]*|\{\s*"path"\s*:\s*"packages\/[a-z0-9-]+(\/tsconfig[a-z.]*\.json)?"\s*\},?)$/;
   } else if (/^vitest[^/]*\.config\.ts$/.test(file)) {
-    if (
-      !only(
-        /^\+\s*([\]{}[(),]*|"@blazetrails\/[a-z0-9/-]+"\s*:.*|find:\s*\/\^@blazetrails\\\/[^/]+\/,|replacement:\s*path\.resolve\(.*|__dirname,|"packages\/[a-z0-9-]+\/((lib|src)\/[^"*]*|test\/\*\*\/\*\.test\.ts)",?)$/,
-      )
-    )
-      return false;
+    shape =
+      /^\+\s*([\]{}[(),]*|"@blazetrails\/[a-z0-9/-]+"\s*:.*|find:\s*\/\^@blazetrails\\\/[^/]+\/,|replacement:\s*path\.resolve\(.*|__dirname,|"packages\/[a-z0-9-]+\/((lib|src)\/[^"*]*|test\/\*\*\/\*\.test\.ts)",?)$/;
   } else if (file === ".github/workflows/ci.yml") {
-    if (!only(/^\+\s*(packages\/[a-z0-9-]+|scripts\/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$/))
-      return false;
-  } else {
+    shape = /^\+\s*(packages\/[a-z0-9-]+|scripts\/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$/;
+  } else if (file !== "pnpm-lock.yaml") {
     return false;
   }
+  if (shape !== null && !lines.every((l) => shape.test(l))) return false;
   const named = new Set();
   for (const l of lines) {
     for (const m of l.matchAll(
@@ -232,8 +222,6 @@ export function gates({
     } else {
       out.prettier_files = acmr.join("\n");
     }
-    // A type-aware rule reads declarations in OTHER files, so every non-PR
-    // event lints the whole tree.
     if (!pr || files.some((f) => LINT_ALL_RE.test(f)) || acmr === null) {
       out.lint_files = "__ALL__";
     } else {
@@ -600,7 +588,7 @@ function diffNames(base, head, filter, cwd) {
 }
 
 /** The `changes` job's filter step: gate outputs for BASE...HEAD. */
-export function gatesFromGit({ base, head, event, schedule, labels, cwd }) {
+function gatesFromGit({ base, head, event, schedule, labels, cwd }) {
   const zero = !base || /^0+$/.test(base);
   const files = zero ? null : diffNames(base, head, [], cwd);
   if (files === null && !zero) {
@@ -626,7 +614,7 @@ export function gatesFromGit({ base, head, event, schedule, labels, cwd }) {
 }
 
 /** GITHUB_OUTPUT lines, with a heredoc for a multi-line value. */
-export function outputLines(outputs) {
+function outputLines(outputs) {
   return Object.entries(outputs)
     .map(([k, v]) =>
       String(v).includes("\n") ? `${k}<<__PLAN_EOF__\n${v}\n__PLAN_EOF__` : `${k}=${v}`,

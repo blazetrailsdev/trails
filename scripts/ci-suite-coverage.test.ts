@@ -1219,9 +1219,6 @@ describe("CI runs every tooling test suite", () => {
     expect(stdout).toContain("ok");
   });
 
-  // i18n is in the runtime closure of actionpack, actionview, trailties and
-  // actioncable (through activesupport), so those gates fire; nothing else
-  // outside unit-tests may.
   it(
     "fires only unit_tests_affected and its dependents' gates for i18n-only changes",
     { timeout: 60_000 },
@@ -1729,7 +1726,6 @@ describe("CI runs every tooling test suite", () => {
       for (const dep of ["i18n", "nokogiri", "rack-session", "rack-test", "html-sanitizer"]) {
         expect((await runGate(`packages/${dep}/src/index.ts`)).actioncable_affected).toBe("true");
       }
-      // actioncable depends on trailties at runtime.
       expect((await runGate("packages/trailties/lib/index.ts")).actioncable_affected).toBe("true");
       expect((await runGate(cable)).actionpack_affected).toBe("false");
     },
@@ -1763,7 +1759,6 @@ describe("CI runs every tooling test suite", () => {
       expect(l["trailties-tests"].run).toBe(true);
     }
     expect(lanes({})["virtualized-dx-type-tests"].run).toBe(true);
-    // The aggregate reads every skip off the plan; no job keeps its own arm.
     const arms = [...wf.jobs.ci.steps[0].run.matchAll(/^\s+([a-z|-]+)\)(?: |$)/gm)].map(
       (m) => m[1],
     );
@@ -1827,7 +1822,6 @@ describe("CI runs every tooling test suite", () => {
       for (const pkg of ["ruby-compat", "i18n", "msgpack", "tzinfo", "nokogiri"]) {
         const fired = await runGate(`packages/${pkg}/src/a.ts`);
         expect(fired.activerecord_affected).toBe("true");
-        // msgpack is an activesupport peer, outside actionpack's runtime closure.
         expect(fired.actionpack_affected).toBe(String(pkg !== "msgpack"));
         expect(fired.sqlite_only).toBe("true");
       }
@@ -2113,10 +2107,6 @@ describe("CI runs every tooling test suite", () => {
     });
   });
 
-  // Only an opt-in label changes what CI runs. Any other `labeled` event (the
-  // review-cycle labels) runs in a concurrency group of its own, so it cannot
-  // cancel the run already in progress on the same SHA; it still runs in
-  // full, so its CI check is never a green with nothing run.
   it("keeps a non-opt-in label from cancelling the run in progress", async () => {
     const yml = await readFile(CI_YML, "utf8");
     const wf = parseYaml(yml);
