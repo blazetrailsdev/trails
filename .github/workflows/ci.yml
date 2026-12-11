@@ -165,6 +165,12 @@ jobs:
       - id: plan
         env:
           CHANGES: ${{ needs.changes.outputs.plan_input }}
+          CHANGES_PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
+          CHANGES_SQLITE_MEM_AFFECTED: ${{ needs.changes.outputs.sqlite_mem_affected }}
+          CHANGES_PAPERS_AFFECTED: ${{ needs.changes.outputs.papers_affected }}
+          CHANGES_PROMISE_SHARDS: ${{ needs.changes.outputs.promise_shards }}
+          CHANGES_SAT_LANES: ${{ needs.changes.outputs.sat_lanes }}
+          CHANGES_COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}

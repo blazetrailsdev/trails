@@ -539,6 +539,35 @@ describe("gates: the changes job's outputs", () => {
     expect(planInput(at(["eslint/no-raw-sql.mjs"])).lint_files).toBe("__ALL__");
   });
 
+  it("merges the plan step's CHANGES_* values over the filter gates", () => {
+    const out = at(["packages/actioncable/lib/a.ts"]);
+    const run = (extra) =>
+      JSON.parse(
+        spawnSync("node", [fileURLToPath(new URL("./plan.mjs", import.meta.url))], {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            CHANGES: JSON.stringify(planInput(out)),
+            EVENT_NAME: "pull_request",
+            PR_DRAFT: "false",
+            ...extra,
+          },
+        })
+          .stdout.split("\n")
+          .find((l) => l.startsWith("lanes="))
+          .slice("lanes=".length),
+      );
+    expect(run({})["actioncable-redis-tests"].run).toBe(false);
+    const lanes = run({
+      CHANGES_SAT_LANES: "actioncable",
+      CHANGES_PROMISE_SHARDS: '[{"shard":"a"}]',
+      CHANGES_PAPERS_AFFECTED: "true",
+    });
+    expect(lanes["actioncable-redis-tests"].run).toBe(true);
+    expect(lanes["promise-counts"].run).toBe(true);
+    expect(lanes.papers.run).toBe(true);
+  });
+
   it("sweeps a change to the gate logic itself into every package gate", () => {
     const out = at(["scripts/ci/plan.mjs"]);
     for (const gate of Object.keys(PACKAGE_GATES)) expect(out[gate], gate).toBe("true");
