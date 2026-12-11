@@ -96,7 +96,8 @@ export const ControllerHelpers = {
   ): Promise<unknown> {
     if (options.action == null || options.action === false) options.action = "unauthenticated";
     const proxy = this.request.env["warden"] as WardenProxy;
-    const result = options.result ?? proxy.result();
+    const result =
+      options.result != null && options.result !== false ? options.result : proxy.result();
 
     let ret: unknown;
     switch (result) {
@@ -114,13 +115,13 @@ export const ControllerHelpers = {
         this.request.env["warden.options"] = options;
         await Manager._runCallbacks("beforeFailure", env, options);
 
-        const response = await rbProcCall(Devise.wardenConfig!.failureApp, env);
-        const [status, headers, body] = (
-          Array.isArray(response) ? response : (response as { toA(): unknown[] }).toA()
-        ) as [number, RackHeaders, { body: unknown }];
+        const [status, headers, response] = (await rbProcCall(
+          Devise.wardenConfig!.failureApp,
+          env,
+        )) as [number, RackHeaders, { body: unknown }];
         (this.controller.response as { headers: RackHeaders }).headers.mergeBang(headers);
         this.controller.status = status;
-        await this.controller.setResponseBody(body.body);
+        await this.controller.setResponseBody(response.body);
         ret = null;
       }
     }

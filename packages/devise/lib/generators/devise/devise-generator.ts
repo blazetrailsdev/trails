@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rails::Generators::ResourceHelpers` (`devise_generator.rb:8`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 import "../../constants.devise-devise-generator.generated.js";
 import {
   include,

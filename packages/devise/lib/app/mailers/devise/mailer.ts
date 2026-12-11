@@ -9,10 +9,10 @@ type Options = Record<string, unknown>;
 
 const ParentMailer = constantize(Devise.parentMailer) as typeof ActionMailer.Base;
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Mailers::Helpers` (`app/mailers/devise/mailer.rb:5`); the class/interface merge is how a mixin surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
 export interface Mailer extends Helpers {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Mailer extends ParentMailer {
   static {
     include(this, Helpers);

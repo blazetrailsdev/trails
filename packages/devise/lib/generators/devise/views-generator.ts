@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ViewPathTemplates` (`views_generator.rb:62`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging */
 import "../../constants.devise-views-generator.generated.js";
 import { pluralize, presence, underscore } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators";
