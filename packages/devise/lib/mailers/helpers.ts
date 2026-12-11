@@ -73,7 +73,8 @@ export class Helpers {
       templateName: dasherize(underscore(action)),
     };
     if (this.defaultParams.from != null && this.defaultParams.from !== false) delete headers.from;
-    if (this.defaultParams.replyTo) delete headers.replyTo;
+    if (this.defaultParams.replyTo != null && this.defaultParams.replyTo !== false)
+      delete headers.replyTo;
 
     Object.assign(headers, opts);
 
