@@ -319,7 +319,10 @@ export class Metal extends AbstractControllerBase {
     return this.responseBody != null || this.response.committed;
   }
 
-  /** @inventedArm isArray — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm isArray — PERMANENT
+   */
   toA(): RackResponse {
     const response = this.response as Response | RackResponse;
     return (Array.isArray(response) ? response : response.toA()) as RackResponse;
