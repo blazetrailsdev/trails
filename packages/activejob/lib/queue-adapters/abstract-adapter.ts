@@ -11,3 +11,6 @@ export class AbstractAdapter {
   }
 }
 QueueAdapters.AbstractAdapter = AbstractAdapter;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => AbstractAdapter, null, "ActiveJob::QueueAdapters::AbstractAdapter"]]);

@@ -31,8 +31,8 @@ describe("Listener", () => {
           dir,
           block((...args: string[][]) => myblock(...args)),
         );
-        expect(listener["_config"].isCallable()).toBeTruthy();
-        await listener["_config"].call([], [], []);
+        expect(listener["_processor"]["_config"].isCallable()).toBeTruthy();
+        await listener["_processor"]["_config"].call([], [], []);
         expect(myblock).toHaveBeenCalled();
       });
     });

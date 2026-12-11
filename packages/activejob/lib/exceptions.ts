@@ -219,3 +219,9 @@ extend(Exceptions, Concern);
 Object.defineProperty(Exceptions, "ClassMethods", { value: ClassMethods });
 
 ActiveJob.Exceptions = Exceptions;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Exceptions, null, "ActiveJob::Exceptions"],
+  [() => ClassMethods, null, "ActiveJob::Exceptions::ClassMethods"],
+]);

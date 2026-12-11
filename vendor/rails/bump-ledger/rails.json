@@ -220,7 +220,6 @@
 {"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"translate_location","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actionview","rubyFile":"test_case.rb","rubyName":"render","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"actionview","rubyFile":"test_case.rb","rubyName":"setup_with_controller","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
-{"package":"activejob","rubyFile":"arguments.rb","rubyName":"OBJECT_SERIALIZER_KEY","kind":"constant","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"activejob","rubyFile":"arguments.rb","rubyName":"custom_serialized?","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"activejob","rubyFile":"arguments.rb","rubyName":"serialize_argument","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"activejob","rubyFile":"arguments.rb","rubyName":"serialize_hash_key","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1"},

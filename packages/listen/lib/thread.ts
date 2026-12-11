@@ -1,6 +1,8 @@
 import { block as rbBlock, type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { excBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Thread as RubyThread } from "@blazetrails/ruby-compat/thread";
 
 import { logger } from "./logger.js";
@@ -32,7 +34,12 @@ export const Thread = {
     try {
       return await (block as unknown as (...args: unknown[]) => unknown)(...argsAndBlock);
     } catch (exception) {
-      if (!(exception instanceof Error)) throw exception;
+      if (
+        !(exception instanceof Error) ||
+        (exception instanceof Exception && !(exception instanceof StandardError))
+      ) {
+        throw exception;
+      }
       return Thread._logException(exception, methodName, callerStack);
     }
   },

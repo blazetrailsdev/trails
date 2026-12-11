@@ -25,3 +25,6 @@ export class ConfiguredJob {
   }
 }
 ActiveJob.ConfiguredJob = ConfiguredJob;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ConfiguredJob, null, "ActiveJob::ConfiguredJob"]]);

@@ -18,3 +18,6 @@ export class SymbolSerializer extends ObjectSerializer {
   }
 }
 Serializers.SymbolSerializer = SymbolSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => SymbolSerializer, null, "ActiveJob::Serializers::SymbolSerializer"]]);

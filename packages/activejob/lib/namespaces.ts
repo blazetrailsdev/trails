@@ -134,7 +134,12 @@ export const QueueAdapters = {
 } as AutoloadModule & QueueAdaptersNamespace;
 extend(QueueAdapters, Autoload);
 
-export const Serializers = { name: "ActiveJob::Serializers", loadPath } as AutoloadModule & {
+export const Serializers = {
+  name: "ActiveJob::Serializers",
+  loadPath,
+  OBJECT_SERIALIZER_KEY: "_aj_serialized",
+} as AutoloadModule & {
+  OBJECT_SERIALIZER_KEY: "_aj_serialized";
   /** @internal */
   _serializers: Set<SerializerLike>;
   /** @internal */

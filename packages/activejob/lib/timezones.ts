@@ -20,3 +20,6 @@ Concern.included.call(Timezones, null, function (this: TimezonesClass) {
     }),
   );
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Timezones, null, "ActiveJob::Timezones"]]);

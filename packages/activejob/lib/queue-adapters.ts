@@ -21,3 +21,6 @@ export function lookup(name: string): unknown {
 Object.assign(QueueAdapters, { lookup });
 
 ActiveJob.QueueAdapters = QueueAdapters;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => QueueAdapters, null, "ActiveJob::QueueAdapters"]]);

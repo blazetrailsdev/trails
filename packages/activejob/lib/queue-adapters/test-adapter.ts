@@ -130,3 +130,6 @@ export class TestAdapter extends AbstractAdapter {
   }
 }
 QueueAdapters.TestAdapter = TestAdapter;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TestAdapter, null, "ActiveJob::QueueAdapters::TestAdapter"]]);
