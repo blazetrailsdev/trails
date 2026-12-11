@@ -115,6 +115,8 @@ fills the page the `get` returned, as webrat does.
   host whose last two labels match the current host (`internal_redirect?`;
   the current host is the recorded URL's, else a `Host` custom header, else
   `www.example.com`, never the session's `host!`), `get` its `Location` with the custom `header`s, always as GET.
+- **Every request a row makes asserts a status in 200..499**, as
+  `request_page` raises `Webrat::PageLoadError` otherwise (`success_code?`).
 - **The test support records a URL**: the URL of the last request a row
   made, redirects included. A direct `get` / `post` / `delete` does not change
   it (`authenticatable_test.rb:524-532`). `current_url`, `Referer` and a blank
