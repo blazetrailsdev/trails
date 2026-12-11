@@ -917,8 +917,7 @@
         "@blazetrails/tse-compiler",
         "@blazetrails/tzinfo",
         "@blazetrails/zeitwerk",
-        "typescript@7.1.1-rc",
-        "vite@7.3.1"
+        "typescript@7.1.1-rc"
       ],
       "upstreams": [
         "rails@v8.1.4.1"
@@ -991,6 +990,16 @@
       "upstreams": [
         "vite_ruby@v3.11.1"
       ]
+    },
+    "@blazetrails/vite-server-trails": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/rack",
+        "@blazetrails/rackup",
+        "@blazetrails/ruby-compat",
+        "vite@7.3.1"
+      ],
+      "upstreams": []
     },
     "@blazetrails/vite-trails": {
       "license": "MIT",

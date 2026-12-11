@@ -86,6 +86,7 @@
     "@blazetrails/rqrcode-core": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/vite-assets": "workspace:*",
+    "@blazetrails/vite-server-trails": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   }

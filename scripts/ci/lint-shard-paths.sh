@@ -18,7 +18,7 @@ rest_b=(
   packages/fugit packages/i18n packages/image-processing packages/libxml-ruby
   packages/mini-magick packages/raabro packages/connection-pool packages/rack-attack packages/rack-cache packages/rack-cors packages/redis
   packages/rack-protection packages/solid-queue packages/turbo packages/tzinfo
-  packages/vite-trails
+  packages/vite-trails packages/vite-server-trails
 )
 
 case "$shard" in

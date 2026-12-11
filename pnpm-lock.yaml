@@ -305,6 +305,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -434,6 +437,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -608,6 +614,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -798,6 +807,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -2777,9 +2789,6 @@ importers:
       typescript:
         specifier: 7.1.1-rc
         version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
-      vite:
-        specifier: ^7.0.0
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/actioncable':
         specifier: workspace:*
@@ -2814,6 +2823,9 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/tsc-core:
     dependencies:
@@ -2938,6 +2950,31 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/vite-server-trails:
+    dependencies:
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:../rackup
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
+    devDependencies:
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/zeitwerk':
+        specifier: workspace:*
+        version: link:../zeitwerk
 
   packages/vite-trails:
     dependencies:
@@ -3378,6 +3415,9 @@ importers:
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../../packages/vite-trails

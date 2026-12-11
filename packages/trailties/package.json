@@ -114,10 +114,6 @@
       "types": "./dist/testing/maintain-test-schema.d.ts",
       "default": "./dist/testing/maintain-test-schema.js"
     },
-    "./vite": {
-      "types": "./dist/server/vite-plugin.d.ts",
-      "default": "./dist/server/vite-plugin.js"
-    },
     "./template-builder": {
       "types": "./dist/template-builder/index.d.ts",
       "default": "./dist/template-builder/index.js"
@@ -162,7 +158,6 @@
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/tzinfo": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",
-    "vite": "^7.0.0",
     "typescript": "7.1.1-rc"
   },
   "devDependencies": {
@@ -176,7 +171,8 @@
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/warden": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.11",
+    "vite": "^7.0.0"
   },
   "peerDependencies": {
     "@blazetrails/actioncable": "workspace:*",

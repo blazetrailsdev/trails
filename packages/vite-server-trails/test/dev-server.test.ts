@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import type { RackApp } from "@blazetrails/rack";
 import type { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { build } from "vite";
-import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
-import { DevServer } from "../../lib/server/dev-server.js";
+import { AppGenerator } from "@blazetrails/trailties/generators";
+import { DevServer } from "../lib/dev-server.js";
 
 const rackApp: RackApp = async (env) => {
   if (env["rack.hijack?"] && env.HTTP_UPGRADE === "websocket") {
@@ -55,7 +55,7 @@ afterEach(async () => {
 
 async function generateApp(): Promise<string> {
   tmpDir = fs.mkdtempSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "trails-dev-server-"),
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "trails-dev-server-"),
   );
   await new AppGenerator(
     ["my-app"],
@@ -63,7 +63,13 @@ async function generateApp(): Promise<string> {
     { destinationRoot: tmpDir },
   ).invokeAll();
   process.chdir(startDir);
-  return path.join(tmpDir, "my-app");
+  const app = path.join(tmpDir, "my-app");
+  fs.mkdirSync(path.join(app, "node_modules", "@blazetrails"), { recursive: true });
+  fs.symlinkSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
+    path.join(app, "node_modules", "@blazetrails", "vite-server-trails"),
+  );
+  return app;
 }
 
 async function startOn(cwd: string): Promise<string> {

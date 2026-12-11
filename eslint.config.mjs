@@ -153,6 +153,9 @@ const typescriptEslintRecommended = tseslint.configs.recommended.map((config) =>
 const VITE_APP_ASSETS_MESSAGE =
   "@blazetrails/vite-assets and @blazetrails/vite-trails serve only an app's browser assets and never mix with trails' toolchain Vite (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
 
+const VITE_SERVER_TRAILS_MESSAGE =
+  "@blazetrails/vite-server-trails hosts a trails application in Vite; an application's vite config imports it, and no framework package does (RFC 0286).";
+
 export default defineConfig(
   {
     ignores: [
@@ -1441,7 +1444,11 @@ export default defineConfig(
       "scripts/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
       "*.config.{ts,mts,cts,js,mjs,cjs}",
     ],
-    ignores: ["packages/vite-assets/**", "packages/vite-trails/**"],
+    ignores: [
+      "packages/vite-assets/**",
+      "packages/vite-trails/**",
+      "packages/vite-server-trails/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -1459,6 +1466,62 @@ export default defineConfig(
                 "**/vite-trails/dist/**",
               ],
               message: VITE_APP_ASSETS_MESSAGE,
+            },
+            {
+              group: [
+                "@blazetrails/vite-server-trails",
+                "**/vite-server-trails/lib/**",
+                "**/vite-server-trails/dist/**",
+              ],
+              message: VITE_SERVER_TRAILS_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["vitest.config.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@blazetrails/vite-assets",
+                "@blazetrails/vite-assets/*",
+                "@blazetrails/vite-trails",
+                "@blazetrails/vite-trails/*",
+                "**/vite-assets/lib/**",
+                "**/vite-trails/lib/**",
+                "**/vite-assets/dist/**",
+                "**/vite-trails/dist/**",
+              ],
+              message: VITE_APP_ASSETS_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "packages/vite-assets/**/*.{ts,mts,js,mjs}",
+      "packages/vite-trails/**/*.{ts,mts,js,mjs}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@blazetrails/vite-server-trails",
+                "**/vite-server-trails/lib/**",
+                "**/vite-server-trails/dist/**",
+              ],
+              message: VITE_SERVER_TRAILS_MESSAGE,
             },
           ],
         },

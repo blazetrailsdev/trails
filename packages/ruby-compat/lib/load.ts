@@ -26,6 +26,18 @@ export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null):
   importer = fn;
 }
 
+/**
+ * The import {@link setLoadImporter} set, else this package's own `import()`:
+ * the read `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`) makes of a
+ * file by URL, which Zeitwerk shares for a file its table does not hold.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function loadImport(url: string): Promise<unknown> {
+  return importer !== null ? importer(url) : import(url);
+}
+
 let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | null = null;
 
 /**
@@ -77,10 +89,23 @@ export function registerCompiledFiles(
  * @noRailsEquivalent PERMANENT
  */
 export function isCompiledFile(fname: string): boolean {
-  const full = File.expandPath(fname);
+  return compiledFileEvaluation(File.expandPath(fname)) !== undefined;
+}
+
+/**
+ * The thunk {@link registerCompiledFiles} registered for the expanded path
+ * `full`, else for its `.js` sibling, the import `load_iseq_eval`
+ * (`vendor/ruby/v3.3.11/load.c:744`) makes of it. Zeitwerk reads it for a
+ * file a loader owns, so a table `@blazetrails/vite-server-trails`'s
+ * `import.meta.glob` registers serves both.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function compiledFileEvaluation(full: string): (() => Promise<unknown>) | undefined {
   return (
-    compiledFiles.has(full) ||
-    (full.endsWith(".ts") && compiledFiles.has(`${full.slice(0, -3)}.js`))
+    compiledFiles.get(full) ??
+    (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined)
   );
 }
 
@@ -195,8 +220,7 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
     (fresh ? undefined : fileEvaluation?.(full)) ??
     (fresh && loadedFiles.has(full) && (await File.isExistAsync(full))
       ? undefined
-      : (compiledFiles.get(full) ??
-        (full.endsWith(".ts") ? compiledFiles.get(`${full.slice(0, -3)}.js`) : undefined)));
+      : compiledFileEvaluation(full));
   let exports: Record<string, unknown>;
   try {
     if (compiled !== undefined) {
@@ -206,10 +230,7 @@ export async function loadIseqEval(fname: string, fresh = false): Promise<Record
       if (pathToFileURL === undefined) throw new LoadError(`cannot load such file -- ${fname}`);
       const path = pathToFileURL(fname);
       if (fresh) path.search = `?${(loads += 1)}`;
-      exports = (await (importer !== null ? importer(path.href) : import(path.href))) as Record<
-        string,
-        unknown
-      >;
+      exports = (await loadImport(path.href)) as Record<string, unknown>;
     }
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code !== "ERR_MODULE_NOT_FOUND") throw e;

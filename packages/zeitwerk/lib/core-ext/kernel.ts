@@ -1,5 +1,10 @@
 import { Kernel } from "@blazetrails/ruby-compat/include";
-import { LOADED_FEATURES, setFileEvaluation } from "@blazetrails/ruby-compat/load";
+import {
+  LOADED_FEATURES,
+  compiledFileEvaluation,
+  loadImport,
+  setFileEvaluation,
+} from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
@@ -70,13 +75,16 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const cref = loader?.autoloads[fname];
   if (loader == null || cref === undefined) return undefined;
 
-  const thunk = loader._generation === 1 ? loader.imports?.[cref.path()] : undefined;
+  const thunk =
+    loader._generation === 1
+      ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
+      : undefined;
   if (thunk !== undefined) return thunk;
 
   const url = getPath().pathToFileURL!(fname);
   if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
   const importer = loader.importer;
-  return importer !== null ? () => importer(url.href) : () => import(url.href);
+  return importer !== null ? () => importer(url.href) : () => loadImport(url.href);
 }
 
 setFileEvaluation(_evaluation);

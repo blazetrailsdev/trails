@@ -1,10 +1,12 @@
 import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
+import { trailsPlugin } from "@blazetrails/vite-server-trails";
 import { defineConfig } from "vite";
 
 // Builds app/javascript/application.js (which imports the stylesheet) to
 // public/assets/application.{js,css}; the layouts link those paths directly.
 export default defineConfig({
+  plugins: [trailsPlugin()],
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
     include: ["test/**/*.test.ts"],
