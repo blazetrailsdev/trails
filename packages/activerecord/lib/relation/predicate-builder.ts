@@ -66,7 +66,7 @@ export class PredicateBuilder {
     attributes: Attributes,
     block?: (tableName: string) => unknown,
   ): (Nodes.Node | Nodes.SqlLiteral)[] {
-    if (entriesOf(attributes).length === 0) return [sql("1=0")];
+    if (entriesOf(attributes).length === 0) return [sql("1=0", { retryable: true })];
 
     return entriesOf(attributes).flatMap(([key, value]) => {
       let associatedReflection: AssociationReflection | ThroughReflection | null;

@@ -84,15 +84,10 @@ export class AbstractTasks {
   }
 
   /** @internal */
-  protected async runCmd(cmd: string, ...args: RunCmdArg[]): Promise<void> {
-    if (!(await rbFSystem(cmd, ...args))) {
-      throw new RuntimeError(
-        this.runCmdError(
-          cmd,
-          args.filter((a) => typeof a === "string"),
-        ),
-      );
-    }
+  protected async runCmd(cmd: string, ...rest: RunCmdArg[]): Promise<void> {
+    const opts = typeof rest.at(-1) === "object" ? rest.pop()! : {};
+    const args = rest as string[];
+    if (!(await rbFSystem(cmd, ...args, opts))) throw new RuntimeError(this.runCmdError(cmd, args));
   }
 
   /** @internal */
