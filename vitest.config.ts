@@ -346,6 +346,8 @@ const alias = {
     "packages/activerecord-cli/lib/index.ts",
   ),
   "@blazetrails/activerecord": path.resolve(__dirname, "packages/activerecord/lib/index.ts"),
+  "@blazetrails/dalli/": path.resolve(__dirname, "packages/dalli/lib") + "/",
+  "@blazetrails/dalli": path.resolve(__dirname, "packages/dalli/lib/index.ts"),
   "@blazetrails/rack-cache/": path.resolve(__dirname, "packages/rack-cache/lib") + "/",
   "@blazetrails/rack-cache": path.resolve(__dirname, "packages/rack-cache/lib/index.ts"),
   "@blazetrails/redis/": path.resolve(__dirname, "packages/redis/lib") + "/",
@@ -982,6 +984,7 @@ export default defineConfig({
               : [
                   "packages/activesupport/test/cache/stores/mem-cache-store.test.ts",
                   "packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts",
+                  "packages/dalli/test/integration/**",
                 ]),
             ...SHARED_EXCLUDE,
           ],

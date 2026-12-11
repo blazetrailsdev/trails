@@ -67,7 +67,7 @@ export class Attack {
   /** @noRailsEquivalent PERMANENT */
   static readonly loadPath: Record<string, () => Promise<unknown>> = {
     dalli: async () => {
-      DalliProxy._Dalli = await import("memjs");
+      DalliProxy._Dalli = await import("@blazetrails/dalli");
     },
     redis: async () => {
       RedisProxy._Redis = await import("@blazetrails/redis");
