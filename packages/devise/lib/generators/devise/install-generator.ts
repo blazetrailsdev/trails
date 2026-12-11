@@ -8,12 +8,6 @@ const __dir__ = import.meta.dirname;
 
 export class MissingORMError extends ThorError {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface InstallGenerator {
-  options: Base["options"] & { orm?: string };
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class InstallGenerator extends Base {
   static {
     this.sourceRoot(File.expandPath("../templates", __dir__));
@@ -24,7 +18,7 @@ export class InstallGenerator extends Base {
   }
 
   async copyInitializer(): Promise<void> {
-    if (!this.options.orm) {
+    if (!(this.options as { orm?: string }).orm) {
       throw new MissingORMError(
         stripHeredoc(`          An ORM must be set to install Devise in your application.
 

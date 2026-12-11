@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Generators::OrmHelpers` (`active_record/devise_generator.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Generators::OrmHelpers` (`active_record/devise_generator.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
 import { Base as ActiveRecordBase, Migration } from "@blazetrails/activerecord";
 import { include, type Included } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators/active-record";
@@ -7,12 +7,13 @@ import { File } from "@blazetrails/ruby-compat/file";
 import type * as ThorActions from "@blazetrails/thor/actions";
 import { OrmHelpers } from "../devise/orm-helpers.js";
 
+type ThorInsertHost = {
+  injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
+};
+
 const __dir__ = import.meta.dirname;
 
-export interface DeviseGenerator extends Included<typeof OrmHelpers> {
-  options: Base["options"] & { primaryKeyType?: string };
-  injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
-}
+export interface DeviseGenerator extends Included<typeof OrmHelpers> {}
 
 export class DeviseGenerator extends Base {
   static {
@@ -60,7 +61,11 @@ export class DeviseGenerator extends Base {
         .join("\n") + "\n";
 
     if (await this.isModelExists()) {
-      await this.injectIntoClass(this.modelPath(), classPath.at(-1), content);
+      await (this as unknown as ThorInsertHost).injectIntoClass(
+        this.modelPath(),
+        classPath.at(-1),
+        content,
+      );
     }
   }
 
@@ -122,7 +127,7 @@ export class DeviseGenerator extends Base {
   override primaryKeyType = (): string | undefined => this.primaryKeyString();
 
   primaryKeyString(): string | undefined {
-    const keyString = this.options.primaryKeyType;
+    const keyString = (this.options as { primaryKeyType?: string }).primaryKeyType;
     if (keyString) return `, { id: "${keyString}" }`;
   }
 }

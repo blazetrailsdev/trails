@@ -10,12 +10,12 @@ import { Error, ModelHelpers, NamedBase, ResourceHelpers } from "@blazetrails/tr
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { File } from "@blazetrails/ruby-compat/file";
 
+type Options = { routes?: boolean; modelName?: string; forcePlural?: boolean };
+
 const __dir__ = import.meta.dirname;
 
 export interface DeviseGenerator
-  extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {
-  options: NamedBase["options"] & { routes?: boolean; modelName?: string; forcePlural?: boolean };
-}
+  extends Included<typeof ResourceHelpers>, Included<typeof ModelHelpers> {}
 
 export class DeviseGenerator extends NamedBase {
   /** @internal */
@@ -44,14 +44,14 @@ export class DeviseGenerator extends NamedBase {
   ) {
     super(args, localOptions, config);
     const controllerName = this.name;
-    if (this.options.modelName != null) {
-      this.name = this.options.modelName;
+    if ((this.options as Options).modelName != null) {
+      this.name = (this.options as Options).modelName!;
       this.assignNamesBang(this.name);
     }
 
     this.assignControllerNamesBang(pluralize(controllerName));
 
-    if (this.isPluralModelName(this.name) && !this.options.forcePlural) {
+    if (this.isPluralModelName(this.name) && !(this.options as Options).forcePlural) {
       const singular = singularize(this.name);
       if (!ModelHelpers.skipWarn) {
         this.say(format(ModelHelpers.PLURAL_MODEL_NAME_WARN_MESSAGE, this.name, singular));
@@ -76,7 +76,7 @@ export class DeviseGenerator extends NamedBase {
     let deviseRoute = `this.deviseFor("${this.pluralName()}"`;
     const options: string[] = [];
     if (this.className().includes("::")) options.push(`className: "${this.className()}"`);
-    if (!this.options.routes) options.push(`skip: "all"`);
+    if (!(this.options as Options).routes) options.push(`skip: "all"`);
     if (options.length > 0) deviseRoute += `, { ${options.join(", ")} }`;
     deviseRoute += ");";
     await this.route(deviseRoute);
