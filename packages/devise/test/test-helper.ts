@@ -12,7 +12,6 @@ await import("./trails-app/config/environment.js");
 Trails.logger = new Logger(null);
 setTrailsRoot(TopLevel.Trails!.root()!.toString());
 await import("./trails-app/app/controllers/application-with-fake-engine.js");
-await import("../lib/app/controllers/devise/sessions-controller.js");
 Trails.application!.reloadRoutesUnlessLoaded();
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();

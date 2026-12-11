@@ -58,6 +58,7 @@ import { Engine } from "../engine.js";
 export type ActiveRecordEncryptionConfig = Parameters<typeof Encryption.configure>[0];
 
 export interface ActiveRecordConfig {
+  [key: string]: unknown;
   encryption: ActiveRecordEncryptionConfig;
   useSchemaCacheDump: boolean;
   checkSchemaCacheDumpVersion: boolean;

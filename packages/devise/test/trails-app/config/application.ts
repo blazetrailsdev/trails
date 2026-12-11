@@ -24,9 +24,7 @@ export class Application extends TrailsApplication {
 
     if (DEVISE_ORM === "active_record") {
       if (Test.isRails70()) {
-        (
-          this.config.activeRecord as { legacyConnectionHandling?: boolean }
-        ).legacyConnectionHandling = false;
+        this.config.activeRecord.legacyConnectionHandling = false;
       }
     }
 

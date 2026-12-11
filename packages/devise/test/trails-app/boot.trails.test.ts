@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
-import { I18n } from "@blazetrails/activesupport";
+import { I18n, constantize } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
@@ -35,5 +35,13 @@ describe("trails app boot", () => {
     expect(user._skipConfirmationNotification).toBe(false);
     expect(user._rawConfirmationToken).toBeNull();
     expect(user._skipPasswordChangeNotification).toBe(false);
+  });
+
+  it("autoloads the engine's app/controllers", () => {
+    for (const name of ["Sessions", "Registrations", "Passwords", "Confirmations", "Unlocks"]) {
+      const klass = constantize(`Devise::${name}Controller`) as { name: string };
+      expect(klass.name).toBe(`${name}Controller`);
+    }
+    expect((constantize("DeviseController") as { name: string }).name).toBe("DeviseController");
   });
 });
