@@ -1386,12 +1386,59 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
         include:
-          - shard: configuration-multi-dbs
-            files: packages/trailties/test/application/configuration.test.ts packages/trailties/test/application/rake/multi-dbs.test.ts
           - shard: routing-mailers-frameworks
             files: packages/trailties/test/application/routing.test.ts packages/trailties/test/application/initializers/frameworks.test.ts packages/trailties/test/application/middleware/exceptions.test.ts
-          - shard: test-runner
+          - shard: test-runner-1
+            slice: 1/4
             files: packages/trailties/test/application/test-runner.test.ts
+          - shard: test-runner-2
+            slice: 2/4
+            files: packages/trailties/test/application/test-runner.test.ts
+          - shard: test-runner-3
+            slice: 3/4
+            files: packages/trailties/test/application/test-runner.test.ts
+          - shard: test-runner-4
+            slice: 4/4
+            files: packages/trailties/test/application/test-runner.test.ts
+          - shard: configuration-1
+            slice: 1/3
+            files: packages/trailties/test/application/configuration.test.ts
+          - shard: configuration-2
+            slice: 2/3
+            files: packages/trailties/test/application/configuration.test.ts
+          - shard: configuration-3
+            slice: 3/3
+            files: packages/trailties/test/application/configuration.test.ts
+          - shard: multi-dbs-1
+            slice: 1/3
+            files: packages/trailties/test/application/rake/multi-dbs.test.ts
+          - shard: multi-dbs-2
+            slice: 2/3
+            files: packages/trailties/test/application/rake/multi-dbs.test.ts
+          - shard: multi-dbs-3
+            slice: 3/3
+            files: packages/trailties/test/application/rake/multi-dbs.test.ts
+          - shard: dbs-1
+            slice: 1/3
+            files: packages/trailties/test/application/rake/dbs.test.ts
+          - shard: dbs-2
+            slice: 2/3
+            files: packages/trailties/test/application/rake/dbs.test.ts
+          - shard: dbs-3
+            slice: 3/3
+            files: packages/trailties/test/application/rake/dbs.test.ts
+          - shard: test-1
+            slice: 1/2
+            files: packages/trailties/test/application/test.test.ts
+          - shard: test-2
+            slice: 2/2
+            files: packages/trailties/test/application/test.test.ts
+          - shard: rake-1
+            slice: 1/2
+            files: packages/trailties/test/application/rake.test.ts
+          - shard: rake-2
+            slice: 2/2
+            files: packages/trailties/test/application/rake.test.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1402,11 +1449,13 @@ jobs:
       - run: pnpm build
       - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && !matrix.files
         env:
-          TRAILTIES_EXCLUDE: packages/trailties/test/application/configuration.test.ts,packages/trailties/test/application/routing.test.ts,packages/trailties/test/application/initializers/frameworks.test.ts,packages/trailties/test/application/middleware/exceptions.test.ts,packages/trailties/test/application/rake/multi-dbs.test.ts,packages/trailties/test/application/test-runner.test.ts
+          TRAILTIES_EXCLUDE: packages/trailties/test/application/configuration.test.ts,packages/trailties/test/application/routing.test.ts,packages/trailties/test/application/initializers/frameworks.test.ts,packages/trailties/test/application/middleware/exceptions.test.ts,packages/trailties/test/application/rake/multi-dbs.test.ts,packages/trailties/test/application/test-runner.test.ts,packages/trailties/test/application/rake/dbs.test.ts,packages/trailties/test/application/test.test.ts,packages/trailties/test/application/rake.test.ts
           VITEST_SHARD_DURATIONS: trailties
         run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.files
+      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.files && !matrix.slice
         run: pnpm vitest run ${{ matrix.files }}
+      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.slice
+        run: node scripts/ci/vitest-slice.mjs ${{ matrix.slice }} ${{ matrix.files }}
       - if: needs.changes.outputs.actioncable_only == 'true' && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
