@@ -9,6 +9,7 @@ const __dir__ = import.meta.dirname;
 export class MissingORMError extends ThorError {}
 
 export class InstallGenerator extends Base {
+  /** @internal */
   declare options: Base["options"] & { orm?: string };
 
   static {

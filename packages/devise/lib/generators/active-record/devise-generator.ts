@@ -12,7 +12,9 @@ const __dir__ = import.meta.dirname;
 export interface DeviseGenerator extends Included<typeof OrmHelpers> {}
 
 export class DeviseGenerator extends Base {
+  /** @internal */
   declare options: Base["options"] & { primaryKeyType?: string };
+  /** @internal */
   declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
 
   static {

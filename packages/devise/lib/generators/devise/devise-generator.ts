@@ -22,6 +22,7 @@ export class DeviseGenerator extends NamedBase {
   declare controllerFileName: string;
   /** @internal */
   declare _controllerClassPath: string[];
+  /** @internal */
   declare options: NamedBase["options"] & {
     routes?: boolean;
     modelName?: string;
