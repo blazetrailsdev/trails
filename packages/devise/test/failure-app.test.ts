@@ -77,6 +77,10 @@ class FakeEngineApp extends FailureApp {
 class RequestWithoutFlashSupport extends ActionDispatch.Request {}
 Object.defineProperty(RequestWithoutFlashSupport.prototype, "flash", { value: undefined });
 
+function stubEverything(): object {
+  return new Proxy({}, { get: (_target, name) => (name === "then" ? undefined : () => null) });
+}
+
 let response: RackResponse;
 let request: InstanceType<typeof ActionDispatch.Request>;
 
@@ -92,7 +96,7 @@ async function callFailure(envParams: Env = {}): Promise<void> {
       ? formats
       : [formats ?? Mime.get("html")],
     "rack.input": "",
-    warden: { message: null },
+    warden: { message: () => null },
   };
   Object.assign(env, envParams);
 
@@ -211,47 +215,56 @@ describe("FailureTest", () => {
     });
 
     it("uses the proxy failure message as symbol", async () => {
-      await callFailure({ warden: { message: ":invalid" } });
+      await callFailure({ warden: { message: () => ":invalid" } });
       expect(await flashAlert()).toBe("Invalid email or password.");
       expect(response[1].get("Location")).toBe("http://test.host/users/sign-in");
     });
 
     it("supports authentication_keys as a Hash for the flash message", async () => {
       await swap(Devise, { authenticationKeys: { email: true, login: true } }, async () => {
-        await callFailure({ warden: { message: ":invalid" } });
+        await callFailure({ warden: { message: () => ":invalid" } });
         expect(await flashAlert()).toBe("Invalid email, login or password.");
       });
     });
 
     it("downcases authentication_keys for the flash message", async () => {
-      await callFailure({ warden: { message: ":invalid" } });
+      await callFailure({ warden: { message: () => ":invalid" } });
       expect(await flashAlert()).toBe("Invalid email or password.");
     });
 
     it("humanizes the flash message", async () => {
-      await callFailure({ warden: { message: ":invalid" } });
+      await callFailure({ warden: { message: () => ":invalid" } });
       expect(await flashAlert()).toBe(humanize((await flashAlert()) as string));
     });
 
     it("uses custom i18n options", async () => {
-      await callFailure({ warden: { message: ":does_not_exist" }, app: FailureWithI18nOptions });
+      await callFailure({
+        warden: { message: () => ":does_not_exist" },
+        app: FailureWithI18nOptions,
+      });
       expect(await flashAlert()).toBe("User Steve does not exist");
     });
 
     it("respects the i18n locale passed via warden options when redirecting", async () => {
-      await callFailure({ warden: { message: ":invalid" }, "warden.options": { locale: "pt-BR" } });
+      await callFailure({
+        warden: { message: () => ":invalid" },
+        "warden.options": { locale: "pt-BR" },
+      });
 
       expect(await flashAlert()).toBe("Email ou senha inválidos.");
       expect(response[1].get("Location")).toBe("http://test.host/users/sign-in");
 
-      await callFailure({ warden: { message: ":invalid" }, "warden.options": { locale: "de" } });
+      await callFailure({
+        warden: { message: () => ":invalid" },
+        "warden.options": { locale: "de" },
+      });
 
       expect(await flashAlert()).toBe("E-Mail oder Passwort ist ungültig.");
       expect(response[1].get("Location")).toBe("http://test.host/users/sign-in");
     });
 
     it("uses the proxy failure message as string", async () => {
-      await callFailure({ warden: { message: "Hello world" } });
+      await callFailure({ warden: { message: () => "Hello world" } });
       expect(await flashAlert()).toBe("Hello world");
       expect(response[1].get("Location")).toBe("http://test.host/users/sign-in");
     });
@@ -324,14 +337,14 @@ describe("FailureTest", () => {
     });
 
     it("uses the failure message as response body", async () => {
-      await callFailure({ formats: Mime.get("xml"), warden: { message: ":invalid" } });
+      await callFailure({ formats: Mime.get("xml"), warden: { message: () => ":invalid" } });
       expect(response[2].body).toMatch("<error>Invalid email or password.</error>");
     });
 
     it("respects the i18n locale passed via warden options when responding to HTTP request", async () => {
       await callFailure({
         formats: Mime.get("json"),
-        warden: { message: ":invalid" },
+        warden: { message: () => ":invalid" },
         "warden.options": { locale: "pt-BR" },
       });
 
@@ -383,6 +396,115 @@ describe("FailureTest", () => {
             expect(response[1].get("WWW-Authenticate")).toBeUndefined();
           });
         });
+      });
+    });
+  });
+
+  describe("With recall", () => {
+    it("calls the original controller if invalid email or password", async () => {
+      const env = {
+        "warden.options": { recall: "devise/sessions#new", attemptedPath: "/users/sign-in" },
+        "devise.mapping": Devise.mappings["user"],
+        warden: stubEverything(),
+      };
+      await callFailure(env);
+      expect(response[2].body).toContain("<h2>Log in</h2>");
+      expect(response[2].body).toContain("Invalid email or password.");
+    });
+
+    it("calls the original controller if not confirmed email", async () => {
+      const env = {
+        "warden.options": {
+          recall: "devise/sessions#new",
+          attemptedPath: "/users/sign-in",
+          message: ":unconfirmed",
+        },
+        "devise.mapping": Devise.mappings["user"],
+        warden: stubEverything(),
+      };
+      await callFailure(env);
+      expect(response[2].body).toContain("<h2>Log in</h2>");
+      expect(response[2].body).toContain(
+        "You have to confirm your email address before continuing.",
+      );
+    });
+
+    it("calls the original controller if inactive account", async () => {
+      const env = {
+        "warden.options": {
+          recall: "devise/sessions#new",
+          attemptedPath: "/users/sign-in",
+          message: ":inactive",
+        },
+        "devise.mapping": Devise.mappings["user"],
+        warden: stubEverything(),
+      };
+      await callFailure(env);
+      expect(response[2].body).toContain("<h2>Log in</h2>");
+      expect(response[2].body).toContain("Your account is not activated yet.");
+    });
+
+    it("calls the original controller with the proper environment considering the relative url root", async () => {
+      await swap(TopLevel.Trails!.application!.config, { relativeUrlRoot: "/sample" }, async () => {
+        const env = {
+          "warden.options": {
+            recall: "devise/sessions#new",
+            attemptedPath: "/sample/users/sign-in",
+          },
+          "devise.mapping": Devise.mappings["user"],
+          warden: stubEverything(),
+        };
+        await callFailure(env);
+        expect(response[2].body).toContain("<h2>Log in</h2>");
+        expect(response[2].body).toContain("Invalid email or password.");
+        expect(request.env["SCRIPT_NAME"]).toBe("/sample");
+        expect(request.env["PATH_INFO"]).toBe("/users/sign-in");
+      });
+    });
+
+    it("respects the i18n locale passed via warden options when recalling original controller", async () => {
+      const env = {
+        "warden.options": {
+          recall: "devise/sessions#new",
+          attemptedPath: "/users/sign-in",
+          locale: "pt-BR",
+        },
+        "devise.mapping": Devise.mappings["user"],
+        warden: stubEverything(),
+      };
+      await callFailure(env);
+
+      expect(response[2].body).toContain("<h2>Log in</h2>");
+      expect(response[2].body).toContain("Email ou senha inválidos.");
+    });
+
+    it("respects the configured responder `error_status` for the status code", async () => {
+      await swap(Devise.responder as object, { errorStatus: ":unprocessable_entity" }, async () => {
+        const env = {
+          "warden.options": { recall: "devise/sessions#new", attemptedPath: "/users/sign-in" },
+          "devise.mapping": Devise.mappings["user"],
+          warden: stubEverything(),
+        };
+        await callFailure(env);
+
+        expect(response[0]).toBe(422);
+        expect(response[2].body).toContain("Invalid email or password.");
+      });
+    });
+
+    it("respects the configured responder `redirect_status` if the recall app returns a redirect status code", async () => {
+      await swap(Devise.responder as object, { redirectStatus: ":see_other" }, async () => {
+        const env = {
+          "warden.options": {
+            recall: "devise/registrations#cancel",
+            attemptedPath: "/users/cancel",
+          },
+          "devise.mapping": Devise.mappings["user"],
+          warden: stubEverything(),
+        };
+        await callFailure(env);
+
+        expect(response[0]).toBe(303);
       });
     });
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { RouteSet } from "@blazetrails/actionpack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
@@ -7,6 +7,8 @@ import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { swap } from "../support/helpers.js";
+
+beforeAll(() => Devise.mappings);
 
 interface Constraints {
   constraints: unknown[];

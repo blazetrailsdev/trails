@@ -62,6 +62,7 @@ describe("app/views/devise", () => {
     ]) {
       const html = await DeviseController.render({
         template: `devise/mailer/${template}`,
+        layout: false,
         assigns: { resource: user, email: user.email, token: "TOK" },
       });
       expect(String(html)).toContain(href);
