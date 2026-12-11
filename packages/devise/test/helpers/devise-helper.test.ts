@@ -41,7 +41,7 @@ describe("DeviseHelperTest", () => {
       params: { user: { password: "new_user123", passwordConfirmation: "new_user123" } },
     });
 
-    expect(t.response.body).toMatch(/id="error_explanation"/);
+    t.assertSelect("#error_explanation");
     expect(t.response.body).toContain("Can&#39;t save the user because of 1 error");
   });
 
@@ -58,7 +58,7 @@ describe("DeviseHelperTest", () => {
       },
     });
 
-    expect(t.response.body).toMatch(/id="error_explanation"/);
+    t.assertSelect("#error_explanation");
     expect(t.response.body).toContain("Can&#39;t save the user because of 2 errors");
   });
 });

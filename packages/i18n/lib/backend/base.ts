@@ -63,7 +63,7 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
   const paths = filenames.length === 0 ? config().loadPath : filenames;
   for (const filename of paths.flat()) {
     if (localeModules.has(filename)) continue;
-    if (isLocaleModule(filename)) {
+    if ([".js", ".ts"].includes(File.extname(filename))) {
       localeModules.set(filename, { ...((await import(filename)) as object) });
       continue;
     }
@@ -77,14 +77,16 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
 
 /** @noRailsEquivalent PERMANENT */
 export async function reloadTranslationFiles(): Promise<void> {
-  if (!fileReader) return preloadTranslationFiles(config().loadPath.flat().filter(isLocaleModule));
+  if (!fileReader) {
+    return preloadTranslationFiles(
+      config()
+        .loadPath.flat()
+        .filter((filename) => [".js", ".ts"].includes(File.extname(filename))),
+    );
+  }
   fileContents.clear();
   fileMtimes.clear();
   await preloadTranslationFiles();
-}
-
-function isLocaleModule(filename: string): boolean {
-  return [".js", ".ts"].includes(File.extname(filename)) && !filename.endsWith(".d.ts");
 }
 
 function readTranslationFile(filename: string): Promise<string> {
@@ -94,15 +96,6 @@ function readTranslationFile(filename: string): Promise<string> {
     );
   }
   return fileReader(filename);
-}
-
-function readLocaleModule(filename: string): unknown {
-  if (!localeModules.has(filename)) {
-    throw new Error(
-      `I18n cannot evaluate ${filename}: importing a module is async, so register it with I18n.registerLocaleModule() before putting it on I18n.load_path.`,
-    );
-  }
-  return localeModules.get(filename);
 }
 
 /**
@@ -560,8 +553,12 @@ export abstract class Base {
   }
 
   protected loadJs(filename: string): [unknown, boolean] {
-    const translations = readLocaleModule(filename);
-    return [translations, false];
+    if (!localeModules.has(filename)) {
+      throw new Error(
+        `I18n cannot evaluate ${filename}: importing a module is async, so register it with I18n.registerLocaleModule() before putting it on I18n.load_path.`,
+      );
+    }
+    return [localeModules.get(filename), false];
   }
 
   /** @noRailsEquivalent PERMANENT */

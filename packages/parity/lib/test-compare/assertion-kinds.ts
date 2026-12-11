@@ -338,6 +338,13 @@ const AREL_HELPER_ALIAS: Record<string, string> = {
   // actual[key]` over each expected header
   // (vendor/rails/v8.1.4.1/actionpack/test/abstract_unit.rb:490-495).
   assert_headers: "assert_equal",
+  // webrat's Rails-mode matchers, which devise's integration suite asserts
+  // with (vendor/devise/v5.0.4/test/helpers/devise_helper_test.rb:33-34):
+  // `assert_have_selector` matches a CSS selector against the response body,
+  // as `assert_select` does, and `assert_contain` asserts the body's text
+  // includes the content.
+  assert_have_selector: "assert_select",
+  assert_contain: "assert_includes",
 };
 
 /**
