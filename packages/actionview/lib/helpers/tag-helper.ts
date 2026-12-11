@@ -179,7 +179,6 @@ export function contentTag(
   escape?: boolean,
   block?: undefined,
 ): SafeBuffer;
-/** @inventedArm then — CONVERGEABLE helper-async-block-promise-arms */
 export function contentTag(
   this: TagHelperHost,
   name: string,
@@ -195,9 +194,10 @@ export function contentTag(
     if (isPlainObject(contentOrOptionsWithBlock) || contentOrOptionsWithBlock instanceof Hash) {
       options = contentOrOptionsWithBlock as Record<string, unknown> | Hash<string, unknown>;
     }
-    return capture
-      .call(this, block)
-      .then((content) => tagBuilder.call(this).contentTagString(name, content, options, escape));
+    return (async () =>
+      tagBuilder
+        .call(this)
+        .contentTagString(name, await capture.call(this, block), options, escape))();
   }
 
   return tagBuilder.call(this).contentTagString(name, contentOrOptionsWithBlock, options, escape);

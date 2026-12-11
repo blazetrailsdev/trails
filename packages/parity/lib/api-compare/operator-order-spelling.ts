@@ -142,6 +142,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "MiniMagick::Image": { "[]": ["get"] },
   "MiniMagick::Image::Info": { "[]": ["get"] },
   "MiniMagick::Tool": { "<<": ["append"] },
+  "Listen::Event::Queue": { "<<": ["append"] },
   "Mail::AddressContainer": { "<<": ["append"] },
   "Mail::CommonAddressField": { "<<": ["append"] },
   // mail/matchers/attachment_matchers.rb:17,29,40 `def ===(other)` →

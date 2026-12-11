@@ -2,14 +2,22 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 import type { ListenerBlock } from "./listener.js";
 
+import { Config } from "./event/config.js";
+import { Processor } from "./event/processor.js";
+import { Queue } from "./event/queue.js";
 import { Listener, type ListenerOptions } from "./listener.js";
+import { QueueOptimizer } from "./queue-optimizer.js";
+import { Silencer } from "./silencer.js";
 
 export { Listener, type ListenerBlock, type ListenerOptions } from "./listener.js";
 
 const listeners: WeakRef<Listener>[] = [];
 
 export const Listen = {
+  Event: { Config, Processor, Queue },
   Listener,
+  QueueOptimizer,
+  Silencer,
 
   to(...args: (string | ListenerOptions | ListenerBlock)[]): Listener {
     const listener = new Listen.Listener(...args);

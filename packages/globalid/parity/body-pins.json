@@ -7,7 +7,6 @@
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"create","digest":"c4ff0570f9112726","ref":"v1.3.0"},
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"default_locator","digest":"e7711c998b70d271","ref":"v1.3.0"},
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"deprecator","digest":"cef7c7ba0723e3ca","ref":"v1.3.0"},
-{"package":"globalid","rubyFile":"global_id.rb","rubyName":"eager_load!","digest":"142cf4f02e7fc646","ref":"v1.3.0"},
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"find","digest":"937736ced3c1706e","ref":"v1.3.0"},
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"hash","digest":"f5b800fe7d400fcd","ref":"v1.3.0"},
 {"package":"globalid","rubyFile":"global_id.rb","rubyName":"initialize","digest":"2e54851f39bc3f6f","ref":"v1.3.0"},

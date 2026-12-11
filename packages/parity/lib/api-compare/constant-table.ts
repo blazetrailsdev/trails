@@ -68,6 +68,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   fugit: { root: "Fugit" },
   globalid: { root: "GlobalID" },
   i18n: { root: "I18n", siblings: true },
+  listen: { root: "Listen" },
   mail: { root: "Mail", collapse: ["fields", "elements"] },
   marcel: { root: "Marcel", siblings: true },
   "mini-magick": { root: "MiniMagick", siblings: true },

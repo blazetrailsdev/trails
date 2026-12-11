@@ -145,10 +145,12 @@ export class BlockLocator {
   }
 }
 
-const _appLocators = new Map<string, LocatorLike>();
-let _defaultLocator: LocatorLike = new UnscopedLocator();
-
 export class Locator {
+  static defaultLocator: LocatorLike = new UnscopedLocator();
+
+  /** @internal */
+  static _locators = new Map<string, LocatorLike>();
+
   static async locate(
     gid: string | GlobalID,
     options: LocateOptions = {},
@@ -201,13 +203,6 @@ export class Locator {
     );
   }
 
-  static get defaultLocator(): LocatorLike {
-    return _defaultLocator;
-  }
-  static set defaultLocator(locator: LocatorLike) {
-    _defaultLocator = locator;
-  }
-
   static use(app: string, locator?: LocatorLike | LocatorBlock): void {
     const locatorBlock = typeof locator === "function" ? locator : undefined;
     if (locator == null) {
@@ -218,7 +213,7 @@ export class Locator {
 
     GID.validateApp(app);
 
-    _appLocators.set(
+    Locator._locators.set(
       Locator.normalizeApp(app),
       locatorBlock === undefined ? (locator as LocatorLike) : new BlockLocator(locatorBlock),
     );
@@ -226,7 +221,7 @@ export class Locator {
 
   /** @internal */
   static locatorFor(gid: GlobalID): LocatorLike {
-    return _appLocators.get(Locator.normalizeApp(gid.app)) ?? _defaultLocator;
+    return Locator._locators.get(Locator.normalizeApp(gid.app)) ?? Locator.defaultLocator;
   }
 
   /** @internal */
@@ -248,12 +243,6 @@ export class Locator {
   static normalizeApp(app: string): string {
     return String(app).toLowerCase();
   }
-}
-
-/** @internal */
-export function _resetLocators(): void {
-  _appLocators.clear();
-  _defaultLocator = new UnscopedLocator();
 }
 
 type LocatorInvalidModelIdError = typeof InvalidModelIdError;

@@ -69,18 +69,15 @@ export class CheckBox extends Base {
     }
   }
 
-  /** @missingRailsName merge! — PERMANENT */
   private hiddenFieldForCheckbox(options: Record<string, unknown>): SafeBuffer {
-    return this._uncheckedValue != null && this._uncheckedValue !== false
-      ? (this.tag(
-          "input",
-          Object.assign(slice(options, "name", "disabled", "form"), {
-            type: "hidden",
-            value: this._uncheckedValue,
-            autocomplete: "off",
-          }),
-        ) as SafeBuffer)
-      : htmlSafe("");
+    if (this._uncheckedValue != null && this._uncheckedValue !== false) {
+      const tagOptions = slice(options, "name", "disabled", "form");
+      Object.assign(tagOptions, { type: "hidden", value: this._uncheckedValue });
+      tagOptions["autocomplete"] = "off";
+      return this.tag("input", tagOptions) as SafeBuffer;
+    } else {
+      return htmlSafe("");
+    }
   }
 }
 

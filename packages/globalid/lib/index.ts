@@ -8,7 +8,6 @@ export { GID, MissingModelIdError, InvalidModelIdError } from "./uri/gid.js";
 export type { GidComponents } from "./uri/gid.js";
 export { Locator, BaseLocator, UnscopedLocator, BlockLocator } from "./locator.js";
 /** @internal */
-export { _resetLocators } from "./locator.js";
 export type {
   LocatorModel,
   LocateOptions,
