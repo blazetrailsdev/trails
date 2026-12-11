@@ -3163,6 +3163,9 @@ importers:
       '@types/path-browserify':
         specifier: ^1.0.3
         version: 1.0.3
+      miniflare:
+        specifier: 5.20261203.0-beta
+        version: 5.20261203.0-beta(@types/node@26.6.11)
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0

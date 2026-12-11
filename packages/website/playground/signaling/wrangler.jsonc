@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "trails-share-signaling",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "SHARES", "class_name": "Share" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Share"] }],
+  // TURN_KEY_ID and TURN_KEY_API_TOKEN are Worker secrets, set by the deploy workflow.
+}
