@@ -743,15 +743,19 @@ describe("example and website gates on a pull request", () => {
 
 describe("pickNightlyBase", () => {
   it("diffs from the newest scheduled run that ran to the end", () => {
+    const runs = [
+      { databaseId: 4, headSha: "d", conclusion: null },
+      { databaseId: 3, headSha: "c", conclusion: "cancelled" },
+      { databaseId: 2, headSha: "b", conclusion: "failure" },
+      { databaseId: 1, headSha: "a", conclusion: "failure" },
+      { databaseId: 0, headSha: "z", conclusion: "success" },
+    ];
+    expect(pickNightlyBase(runs, () => true)).toBe("b");
+    expect(pickNightlyBase(runs, (r) => r.databaseId !== 2)).toBe("a");
+    expect(pickNightlyBase(runs, () => false)).toBe("z");
     expect(
-      pickNightlyBase([
-        { headSha: "c", conclusion: null },
-        { headSha: "b", conclusion: "cancelled" },
-        { headSha: "a", conclusion: "failure" },
-        { headSha: "z", conclusion: "success" },
-      ]),
-    ).toBe("a");
-    expect(pickNightlyBase([{ headSha: "b", conclusion: "cancelled" }])).toBe("");
-    expect(pickNightlyBase([])).toBe("");
+      pickNightlyBase([{ databaseId: 3, headSha: "c", conclusion: "cancelled" }], () => true),
+    ).toBe("");
+    expect(pickNightlyBase([], () => true)).toBe("");
   });
 });

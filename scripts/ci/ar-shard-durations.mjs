@@ -6,8 +6,8 @@
 //   node scripts/ci/ar-shard-durations.mjs --latest <n>
 //
 // Each <run-id> is a green `CI` run on main that ran every lane; `--latest <n>`
-// takes, per lane, the n most recent green main runs (push, nightly or sweep)
-// whose legs of that lane all passed, newest first. MariaDB runs on the
+// takes, per lane, the n most recent main runs (a green push, or any completed
+// nightly or sweep) whose legs of that lane all passed, newest first. MariaDB runs on the
 // nightly and the sweep only, not on a push, so its runs differ from the
 // others'. A table holds only the files the newest run reports,
 // so a deleted or renamed file drops out. A file's time is the
@@ -56,22 +56,23 @@ const greenLanes = (jobs) =>
 if (args[0] === "--latest") {
   const n = Number(args[1]);
   if (!(n > 0)) throw new Error("--latest takes a positive count");
-  const candidates = JSON.parse(
-    await gh([
-      "run",
-      "list",
-      "-w",
-      "ci.yml",
-      "-b",
-      "main",
-      "-s",
-      "success",
-      "-L",
-      "200",
-      "--json",
-      "databaseId",
-    ]),
-  );
+  const list = async (event, status, limit) =>
+    JSON.parse(
+      await gh(
+        ["run", "list", "-w", "ci.yml", "-b", "main", "-e", event, "-s", status].concat([
+          "-L",
+          String(limit),
+          "--json",
+          "databaseId,createdAt",
+        ]),
+      ),
+    );
+  // A scheduled run is the only MariaDB source, and one red lane fails the
+  // whole run, so its green legs are read from completed runs, not green ones.
+  const candidates = [
+    ...(await list("push", "success", 200)),
+    ...(await list("schedule", "completed", 60)),
+  ].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   const count = Object.fromEntries(Object.keys(LANES).map((adapter) => [adapter, 0]));
   for (const { databaseId } of candidates) {
     const { jobs } = JSON.parse(await gh(["run", "view", String(databaseId), "--json", "jobs"]));
@@ -83,7 +84,7 @@ if (args[0] === "--latest") {
   const short = Object.entries(count).filter(([, c]) => c < n);
   if (short.length > 0)
     throw new Error(
-      `of the last 200 green main runs, too few ran: ${short.map(([a, c]) => `${a} (${c})`).join(", ")}`,
+      `of the last 200 green pushes and 60 scheduled runs on main, too few ran: ${short.map(([a, c]) => `${a} (${c})`).join(", ")}`,
     );
 } else {
   for (const runId of args) {

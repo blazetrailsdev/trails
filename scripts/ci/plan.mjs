@@ -716,12 +716,17 @@ function diffNames(base, head, filter, cwd) {
 /**
  * The head of the newest scheduled run that ran to the end (a nightly or the
  * weekly sweep, which runs everything), newest first, or "" when none did: a
- * cancelled run tested nothing, so its commits stay in the next window.
+ * cancelled run tested nothing, and neither did a failed one whose plan never
+ * ran, so their commits stay in the next window.
  *
- * @param {{ headSha: string, conclusion: string | null }[]} runs
+ * @param {{ databaseId: number, headSha: string, conclusion: string | null }[]} runs
+ * @param {(run: { databaseId: number }) => boolean} planned the run's `Plan lanes` job passed
  */
-export function pickNightlyBase(runs) {
-  return runs.find((r) => r.conclusion === "success" || r.conclusion === "failure")?.headSha ?? "";
+export function pickNightlyBase(runs, planned) {
+  return (
+    runs.find((r) => r.conclusion === "success" || (r.conclusion === "failure" && planned(r)))
+      ?.headSha ?? ""
+  );
 }
 
 /** main as the last completed scheduled run tested it, or "" (run everything). */
@@ -732,12 +737,19 @@ function lastNightlyBase(head, cwd) {
         "gh",
         ["run", "list", "-w", "ci.yml", "-e", "schedule", "-b", "main", "-L", "30"].concat([
           "--json",
-          "headSha,conclusion",
+          "databaseId,headSha,conclusion",
         ]),
         { cwd, encoding: "utf8" },
       ),
     );
-    const base = pickNightlyBase(runs);
+    const planned = ({ databaseId }) =>
+      JSON.parse(
+        execFileSync("gh", ["run", "view", String(databaseId), "--json", "jobs"], {
+          cwd,
+          encoding: "utf8",
+        }),
+      ).jobs.some((job) => job.name === "Plan lanes" && job.conclusion === "success");
+    const base = pickNightlyBase(runs, planned);
     if (base) git(["merge-base", "--is-ancestor", base, head], cwd);
     return base;
   } catch {
