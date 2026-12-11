@@ -477,7 +477,7 @@ export function integerToSql(limit: number | null | undefined): string {
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
  */
 export async function defaultType(
   this: MysqlColumnReflectionHost,

@@ -4,7 +4,7 @@ import { Base } from "../../test-unit.js";
 
 const __dir__ = import.meta.dirname;
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export class PluginGenerator extends Base {
   static {
     this.sourceRoot(File.expandPath("templates", __dir__));

@@ -934,7 +934,7 @@ export async function eachCurrentEnvironment(
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
  */
 export async function checkCurrentProtectedEnvironmentBang(dbConfig: HashConfig): Promise<void> {
   const { NoDatabaseError } = await import("../errors.js");

@@ -101,9 +101,7 @@ import {
   quoteTableName,
   quoteColumnName,
   quoteTableNameForAssignment as sqliteQuoteTableNameForAssignment,
-  quotedTrue as sqliteQuotedTrue,
   unquotedTrue as sqliteUnquotedTrue,
-  quotedFalse as sqliteQuotedFalse,
   unquotedFalse as sqliteUnquotedFalse,
   quotedBinary as sqliteQuotedBinary,
   quotedTime as sqliteQuotedTime,
@@ -1272,9 +1270,7 @@ SQLite3Adapter.prototype.quoteString = sqliteQuoteString;
 SQLite3Adapter.prototype.quoteDefaultExpression = sqliteQuoteDefaultExpression;
 SQLite3Adapter.prototype.quoteTableNameForAssignment = sqliteQuoteTableNameForAssignment;
 SQLite3Adapter.prototype.quotedBinary = sqliteQuotedBinary;
-SQLite3Adapter.prototype.quotedTrue = sqliteQuotedTrue;
 SQLite3Adapter.prototype.unquotedTrue = sqliteUnquotedTrue;
-SQLite3Adapter.prototype.quotedFalse = sqliteQuotedFalse;
 SQLite3Adapter.prototype.unquotedFalse = sqliteUnquotedFalse;
 SQLite3Adapter.prototype.quotedTime = sqliteQuotedTime;
 SQLite3Adapter.prototype.typeCast = sqliteTypeCast;
@@ -1323,11 +1319,7 @@ export interface SQLite3Adapter {
   quoteDefaultExpression: typeof sqliteQuoteDefaultExpression;
   quoteTableNameForAssignment: typeof sqliteQuoteTableNameForAssignment;
   quotedBinary: typeof sqliteQuotedBinary;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  quotedTrue: typeof sqliteQuotedTrue;
   unquotedTrue: typeof sqliteUnquotedTrue;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  quotedFalse: typeof sqliteQuotedFalse;
   unquotedFalse: typeof sqliteUnquotedFalse;
   quotedTime: typeof sqliteQuotedTime;
   typeCast: typeof sqliteTypeCast;

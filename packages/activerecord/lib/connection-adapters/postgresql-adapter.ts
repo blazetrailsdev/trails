@@ -1582,7 +1582,7 @@ export interface PostgreSQLAdapter {
 
   query(sql: string, name?: string | null): Promise<unknown[][]>;
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   execute(
     sql: string | null,
     name?: string | null,

@@ -66,19 +66,14 @@ export class SQLite extends ToSql {
     return collector;
   }
 
-  protected override visitArelNodesTrue(_o: Nodes.True, collector: SQLString): SQLString {
-    collector.append("1");
+  protected override visitArelNodesTableAlias(
+    o: Nodes.TableAlias,
+    collector: SQLString,
+  ): SQLString {
+    collector = this.visit(o.relation, collector);
+    collector.append(" AS ");
+    collector.append(this.quoteTableName(o.name));
     return collector;
-  }
-
-  protected override visitArelNodesFalse(_o: Nodes.False, collector: SQLString): SQLString {
-    collector.append("0");
-    return collector;
-  }
-
-  protected override quote(value: unknown): string {
-    if (typeof value === "boolean") return value ? "1" : "0";
-    return super.quote(value);
   }
 
   private unwrapGrouping(node: ArelNode): ArelNode {

@@ -53,7 +53,6 @@ import {
   lastQuarter,
   lastWeek,
 } from "../../lib/core-ext/date-and-time/calculations.js";
-import { preserveTimezone } from "../../lib/core-ext/date-and-time/compatibility.js";
 import { isBlank } from "../../lib/core-ext/object/blank.js";
 import { assertNotPredicate, assertPredicate, assertNil } from "../../lib/testing/assertions.js";
 import { DATE_FORMATS } from "../../lib/core-ext/time/conversions.js";
@@ -245,25 +244,13 @@ describe("DateTimeExtCalculationsTest", () => {
     withEnvTz("US/Eastern", () => {
       expect(toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0))).toBeInstanceOf(Time);
 
-      if (preserveTimezone()) {
-        sameInstant(
-          Time.local(2005, 2, 21, 5, 11, 12).getlocal(0),
-          toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).toZonedDateTime(),
-        );
-        // eslint-disable-next-line vitest/no-conditional-expect
-        expect(toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).utcOffset).toBe(
-          Time.local(2005, 2, 21, 5, 11, 12).getlocal(0).utcOffset,
-        );
-      } else {
-        sameInstant(
-          Time.local(2005, 2, 21, 5, 11, 12),
-          toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).toZonedDateTime(),
-        );
-        // eslint-disable-next-line vitest/no-conditional-expect
-        expect(toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).utcOffset).toBe(
-          Time.local(2005, 2, 21, 5, 11, 12).utcOffset,
-        );
-      }
+      sameInstant(
+        Time.local(2005, 2, 21, 5, 11, 12).getlocal(0),
+        toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).toZonedDateTime(),
+      );
+      expect(toTime(DateTime.civil(2005, 2, 21, 10, 11, 12, 0)).utcOffset).toBe(
+        Time.local(2005, 2, 21, 5, 11, 12).getlocal(0).utcOffset,
+      );
     });
   });
 

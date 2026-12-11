@@ -29,7 +29,7 @@ export function normalizeAttribute(this: NormalizationRecord, name: string): voi
   this.writeAttribute(name, this.readAttribute(name));
 }
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export const ClassMethods = {
   normalizes(this: NormalizationClass, ...args: NormalizesArgs): void {
     const options = args[args.length - 1] as {
@@ -59,7 +59,7 @@ export const ClassMethods = {
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+ * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
  */
 export function normalizeChangedInPlaceAttributes(
   this: NormalizationRecord & { normalizeAttribute(name: string): void },
@@ -69,7 +69,7 @@ export function normalizeChangedInPlaceAttributes(
   }
 }
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export const Normalization = {
   normalizeAttribute,
   normalizeChangedInPlaceAttributes,
@@ -82,16 +82,16 @@ export const Normalization = {
   },
 };
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export class NormalizedValueType extends DelegateClass(ValueType) {
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   declare static serializeCastValueCompatible: () => boolean;
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   readonly castType: ValueType;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   readonly normalizer: (value: unknown) => unknown;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   readonly normalizeNil: boolean;
 
   constructor({
@@ -121,7 +121,7 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     return SerializeCastValue.serialize(this.castType, value);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   equals(other: ValueType): boolean {
     return (
       this.constructor === (other as object)?.constructor &&
@@ -131,14 +131,14 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
     );
   }
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   declare eql: NormalizedValueType["equals"];
 
   hash(): number {
     return rbHash([this.constructor, this.castType, this.normalizer, this.normalizeNil]);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   inspect(): string {
     return rbObjInspect(this);
   }
