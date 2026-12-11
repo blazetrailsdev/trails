@@ -2338,7 +2338,7 @@ describeIfSupports("bulk_alter", "BulkAlterTableMigrationsTest", () => {
 
     const classname = (await Base.leaseConnection()).constructor.name;
     const expectedQueryCount = fetch(
-      { Mysql2Adapter: 7, TrilogyAdapter: 7, PostgreSQLAdapter: 5 },
+      { Mysql2Adapter: 6, TrilogyAdapter: 6, PostgreSQLAdapter: 5 },
       classname,
       block((): number => {
         throw new Error(`need an expected query count for ${classname}`);

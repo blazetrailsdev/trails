@@ -91,7 +91,9 @@ export class PredicateBuilder {
             throw new ArgumentError(`Expected corresponding value for ${toS(cols)} to be an Array`);
           }
           return this.expandFromHash(
-            Object.fromEntries(cols.map((col, i) => [col, idsSet[i] ?? null])),
+            this.convertDotNotationToHash(
+              Object.fromEntries(cols.map((col, i) => [col, idsSet[i] ?? null])),
+            ),
           );
         });
         return this.groupingQueries(queries);
