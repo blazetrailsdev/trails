@@ -1,3 +1,5 @@
+// eslint-disable-next-line unused-imports/no-unused-imports -- names the FSM hook key in the emitted declaration of Listen (TS4023)
+import type { included } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 import type { ListenerBlock } from "./listener.js";
