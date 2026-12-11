@@ -1,0 +1,20 @@
+import { Migration } from "@blazetrails/activerecord";
+
+export class DeviseCreate<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.createTable("<%= this.tableName() %>"<%= this.primaryKeyType() ?? "" %>, (t) => {
+<%= this.migrationData() -%>
+
+<% for (const attribute of this.attributes) { -%>
+      t.<%= attribute.type %>("<%= attribute.name %>");
+<% } -%>
+
+      t.timestamps({ null: false });
+    });
+
+    await this.addIndex("<%= this.tableName() %>", "email",                { unique: true });
+    await this.addIndex("<%= this.tableName() %>", "reset_password_token", { unique: true });
+    // await this.addIndex("<%= this.tableName() %>", "confirmation_token",   { unique: true });
+    // await this.addIndex("<%= this.tableName() %>", "unlock_token",         { unique: true });
+  }
+}
