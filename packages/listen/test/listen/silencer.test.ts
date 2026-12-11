@@ -30,47 +30,19 @@ describe("Listen::Silencer", () => {
         ]),
       );
 
-      const ignored = [
-        ".DS_Store",
-        "foo.tmp",
-        "foo~",
-        ".goutputstream-S3FBGX",
-        "foo.rbo54321.new",
-        "foo.rbB22583.new",
-        "foo.rb.kate-swp",
-        "foo.rb___jb_bak___",
-        "foo.rb___jb_old___",
-        "foo.swp",
-        "foo.swx",
-        "foo.swpx",
-        "4913",
-        "#hello.rb#",
-        ".#hello.rb",
-        "sedq7eVAR",
-        "sed86w1kB",
-        ".mutagen-temporary-cross-device-rename0",
-        ".mutagen-temporary-unicode-test-éntry0",
-      ];
+      const ignored =
+        `.DS_Store foo.tmp foo~ .goutputstream-S3FBGX foo.rbo54321.new foo.rbB22583.new foo.rb.kate-swp foo.rb___jb_bak___ foo.rb___jb_old___ foo.swp foo.swx foo.swpx 4913 #hello.rb# .#hello.rb sedq7eVAR sed86w1kB .mutagen-temporary-cross-device-rename0 .mutagen-temporary-unicode-test-éntry0`.split(
+          " ",
+        );
       examples(
         {},
         ignored.map((path): Example => [false, "file", path]),
       );
 
-      const accepted = [
-        "foo.tmpl",
-        "file.new",
-        "file54321.new",
-        "a.swf",
-        "14913",
-        "49131",
-        "sed_ABCDE",
-        "sedabcdefg",
-        ".sedq7eVAR",
-        "foo.sedq7eVAR",
-        "sedatives",
-        "sediments",
-        "sedan2014",
-      ];
+      const accepted =
+        `foo.tmpl file.new file54321.new a.swf 14913 49131 sed_ABCDE sedabcdefg .sedq7eVAR foo.sedq7eVAR sedatives sediments sedan2014`.split(
+          " ",
+        );
       examples(
         {},
         accepted.map((path): Example => [true, "file", path]),

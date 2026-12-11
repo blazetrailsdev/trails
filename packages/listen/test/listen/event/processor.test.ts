@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
@@ -16,21 +16,17 @@ describe("Listen::Event::Processor", () => {
   const event = ["file", "modified", "foo", "bar", null] as QueueEvent;
   let sequence: Record<number, Status>;
   let state: { monotonicTime: number };
-  let eventQueue: { isEmpty: () => boolean; pop: ReturnType<typeof vi.fn> };
-  let listener: {
-    isStopped(): boolean;
-    isPaused(): boolean;
-    waitForState: ReturnType<typeof vi.fn>;
-  };
-  let config: {
+  let eventQueue: { isEmpty: () => boolean; pop: Mock };
+  let listener: { isStopped(): boolean; isPaused(): boolean; waitForState: Mock };
+  let config: Record<"sleep" | "call" | "isCallable" | "optimizeChanges", Mock> & {
     listener: typeof listener;
     eventQueue: typeof eventQueue;
-    sleep: ReturnType<typeof vi.fn>;
-    call: ReturnType<typeof vi.fn>;
-    isCallable: ReturnType<typeof vi.fn>;
-    optimizeChanges: ReturnType<typeof vi.fn>;
   };
-  let reasons: { isEmpty: () => boolean; pop: ReturnType<typeof vi.fn> };
+  let reasons: { isEmpty: () => boolean; pop: Mock };
+  const sleepsUntil = (time: number) =>
+    config.sleep.mockImplementation(() => {
+      state.monotonicTime = time;
+    });
   const subject = () => new Processor(config as unknown as Config, reasons as never);
 
   const statusForTime = (time: number) => {
@@ -43,7 +39,7 @@ describe("Listen::Event::Processor", () => {
   beforeEach(() => {
     sequence = {};
     state = { monotonicTime: 0.0 };
-    eventQueue = { isEmpty: () => true, pop: vi.fn() };
+    eventQueue = { isEmpty: () => true, pop: vi.fn().mockResolvedValue(event) };
     listener = {
       isStopped: () => statusForTime(state.monotonicTime) === "stopped",
       isPaused: () => statusForTime(state.monotonicTime) === "paused",
@@ -78,13 +74,11 @@ describe("Listen::Event::Processor", () => {
         });
 
         it("does not change the event queue", async () => {
-          eventQueue.pop.mockResolvedValue(event);
           await subject().loopFor(1);
           expect(eventQueue.pop).toHaveBeenCalledTimes(1);
         });
 
         it("does not sleep", async () => {
-          eventQueue.pop.mockResolvedValue(event);
           const t = MonotonicTime.now();
           await subject().loopFor(1);
           const diff = MonotonicTime.now() - t;
@@ -107,20 +101,14 @@ describe("Listen::Event::Processor", () => {
           });
 
           it("sleeps, waiting to be woken up", async () => {
-            config.sleep.mockImplementation(() => {
-              state.monotonicTime = 0.6;
-            });
-            eventQueue.pop.mockResolvedValue(event);
+            sleepsUntil(0.6);
             await subject().loopFor(1);
             expect(config.sleep).toHaveBeenCalledTimes(1);
             expect(eventQueue.pop).toHaveBeenCalledTimes(1);
           });
 
           it("breaks", async () => {
-            eventQueue.pop.mockResolvedValue(event);
-            config.sleep.mockImplementation(() => {
-              state.monotonicTime = 0.6;
-            });
+            sleepsUntil(0.6);
             await subject().loopFor(1);
             expect(config.call).not.toHaveBeenCalled();
             expect(eventQueue.pop).toHaveBeenCalledTimes(1);
@@ -137,8 +125,6 @@ describe("Listen::Event::Processor", () => {
               config.sleep.mockImplementation((seconds: number) => {
                 state.monotonicTime += seconds === 1.0 ? 1.0 : 0.6;
               });
-
-              eventQueue.pop.mockResolvedValue(event);
               await subject().loopFor(1);
               expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
@@ -161,8 +147,6 @@ describe("Listen::Event::Processor", () => {
                 state.monotonicTime += 3.0;
                 throw new ScriptError("done");
               });
-
-              eventQueue.pop.mockResolvedValue(event);
               await expect(subject().loopFor(1)).rejects.toThrow(new ScriptError("done"));
               expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
@@ -182,10 +166,7 @@ describe("Listen::Event::Processor", () => {
             });
 
             it("sleeps, waiting to be woken up", async () => {
-              eventQueue.pop.mockResolvedValue(event);
-              config.sleep.mockImplementation(() => {
-                state.monotonicTime = 0.6;
-              });
+              sleepsUntil(0.6);
 
               await subject().loopFor(1);
               expect(config.sleep).toHaveBeenCalledTimes(1);
@@ -193,11 +174,7 @@ describe("Listen::Event::Processor", () => {
             });
 
             it("breaks", async () => {
-              config.sleep.mockImplementation(() => {
-                state.monotonicTime = 0.6;
-              });
-
-              eventQueue.pop.mockResolvedValue(event);
+              sleepsUntil(0.6);
               await subject().loopFor(1);
               expect(config.call).not.toHaveBeenCalled();
               expect(eventQueue.pop).toHaveBeenCalledTimes(1);
