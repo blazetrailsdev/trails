@@ -15,6 +15,7 @@ import { Callbacks, ClassMethods as CallbacksClassMethods } from "./callbacks.js
 import { ClassMethods, Core } from "./core.js";
 import { Enqueuing, ClassMethods as EnqueuingClassMethods } from "./enqueuing.js";
 import { ClassMethods as ExceptionsClassMethods, Exceptions } from "./exceptions.js";
+import { ExecutionState } from "./execution-state.js";
 import { ClassMethods as ExecutionClassMethods, Execution } from "./execution.js";
 import "./configured-job.js";
 import { Instrumentation } from "./instrumentation.js";
@@ -25,8 +26,6 @@ import { ClassMethods as QueueAdapterClassMethods, QueueAdapter } from "./queue-
 import "./queue-adapters.js";
 import { ClassMethods as QueueNameClassMethods, QueueName } from "./queue-name.js";
 import { ClassMethods as QueuePriorityClassMethods, QueuePriority } from "./queue-priority.js";
-import { Timezones } from "./timezones.js";
-import { Translation } from "./translation.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
@@ -139,8 +138,7 @@ include(Base, Callbacks);
 include(Base, Exceptions);
 include(Base, Instrumentation);
 include(Base, Logging);
-include(Base, Timezones);
-include(Base, Translation);
+include(Base, ExecutionState);
 ActiveJob.Base = Base;
 
 runLoadHooks("active_job", Base);
