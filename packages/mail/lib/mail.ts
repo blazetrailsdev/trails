@@ -96,7 +96,9 @@ export interface MailConstants {
   unregisterInterceptor(interceptor: DeliveryInterceptor): void;
   informObservers(mail: Message): void;
   informInterceptors(mail: Message): void;
+  /** @internal */
   _deliveryNotificationObservers: DeliveryObserver[];
+  /** @internal */
   _deliveryInterceptors: DeliveryInterceptor[];
   /** @noRailsEquivalent PERMANENT */
   loadPath: Record<string, () => Promise<unknown>>;

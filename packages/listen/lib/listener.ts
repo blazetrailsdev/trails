@@ -1,11 +1,15 @@
 import { subscribe, type AsyncSubscription, type Event } from "@parcel/watcher";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+
+import { Config as EventConfig } from "./event/config.js";
+import { Processor } from "./event/processor.js";
+import { Queue } from "./event/queue.js";
+import { QueueOptimizer } from "./queue-optimizer.js";
+import { Silencer } from "./silencer.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ListenerOptions {
@@ -42,15 +46,7 @@ const DEFAULTS: ListenerOptions = {
 
 const WAIT_FOR_DELAY = 0.1;
 
-const DEFAULT_IGNORED_FILES =
-  /^(?:\.git|\.svn|\.hg|\.rbx|\.bundle|bundle|vendor\/bundle|log|tmp|vendor\/ruby|#.+#|\.#.+)(\/|$)/;
-
-const DEFAULT_IGNORED_EXTENSIONS =
-  /(?:\..*\d+\.new|\.kate-swp|\.goutputstream-.{6}|___jb_bak___|___jb_old___|\.sw[px]|\.swpx|^4913|(?:^sed(?:[A-Z][a-zA-Z0-9]{5}|[a-zA-Z0-9][A-Z][a-zA-Z0-9]{4}|[a-zA-Z0-9]{2}[A-Z][a-zA-Z0-9]{3}|[a-zA-Z0-9]{3}[A-Z][a-zA-Z0-9]{2}|[a-zA-Z0-9]{4}[A-Z][a-zA-Z0-9]|[a-zA-Z0-9]{5}[A-Z]))|\.mutagen-temporary.*|\.DS_Store|\.tmp|~)$/;
-
-type Action = "modified" | "added" | "removed";
-
-const ACTIONS: Record<Event["type"], Action> = {
+const ACTIONS: Record<Event["type"], string> = {
   update: "modified",
   create: "added",
   delete: "removed",
@@ -59,17 +55,17 @@ const ACTIONS: Record<Event["type"], Action> = {
 export class Listener {
   private _dirs: string[];
   private _options: ListenerOptions;
-  private _block: ListenerBlock | null;
   /** @internal */
   _state: State = "initializing";
   private _subscriptions: AsyncSubscription[] = [];
-  private _changes: [Action, string, string][] = [];
-  private _onlyPatterns: RegExp[] | null = null;
-  private _ignorePatterns: RegExp[] = [];
-  private _prevSilencerOptions: ListenerOptions = {};
+  private _queue: Queue;
+  private _silencer: Silencer;
+  private _silencerController: InstanceType<typeof Silencer.Controller>;
+  private _processor: Processor;
   private _timer: ReturnType<typeof setTimeout> | null = null;
+  private _queueThread: Thread | null = null;
 
-  /** @missingRailsCall new — PERMANENT */
+  /** @missingRailsArgs new — PERMANENT */
   constructor(...dirs: (string | ListenerOptions | ListenerBlock)[]) {
     const block = rbBlockGivenP(dirs.at(-1)) ? (dirs.pop() as ListenerBlock) : null;
     const last = dirs.at(-1);
@@ -77,12 +73,24 @@ export class Listener {
 
     this._options = { ...DEFAULTS, ...options };
     this._dirs = dirs as string[];
-    this._block = block;
-    const rules: ListenerOptions = {};
-    for (const option of ["only", "ignore", "ignoreBang"] as const) {
-      if (option in this._options) rules[option] = this._options[option];
-    }
-    this._reconfigureSilencer(rules);
+
+    this._queue = new Queue(new Queue.Config(this._options.relative === true));
+
+    this._silencer = new Silencer();
+    const rules = this._options;
+    this._silencerController = new Silencer.Controller(this._silencer, rules);
+
+    const optimizerConfig = new QueueOptimizer.Config(null, this._silencer);
+
+    const pconfig = new EventConfig(
+      this,
+      this._queue,
+      new QueueOptimizer(optimizerConfig),
+      this._options.waitForDelay ?? WAIT_FOR_DELAY,
+      block,
+    );
+
+    this._processor = new Processor(pconfig);
   }
 
   async start(): Promise<void> {
@@ -120,16 +128,15 @@ export class Listener {
   }
 
   ignore(regexps: RegExp | RegExp[]): void {
-    const prevIgnores = [this._prevSilencerOptions.ignore ?? []].flat();
-    this._reconfigureSilencer({ ignore: [...prevIgnores, regexps].flat() });
+    this._silencerController.appendIgnores(regexps);
   }
 
   ignoreBang(regexps: RegExp | RegExp[]): void {
-    this._reconfigureSilencer({ ignoreBang: regexps });
+    this._silencerController.replaceWithBangIgnores(regexps);
   }
 
   only(regexps: RegExp | RegExp[]): void {
-    this._reconfigureSilencer({ only: regexps });
+    this._silencerController.replaceWithOnly(regexps);
   }
 
   /** @internal */
@@ -147,13 +154,12 @@ export class Listener {
         await this._startBackend();
         break;
       case "processingEvents":
-        if (this._changes.length > 0) this._scheduleProcessChanges();
+        if (!this._queue.isEmpty()) this._scheduleProcessChanges();
         break;
       case "stopped":
         await this._stopBackend();
         if (this._timer != null) clearTimeout(this._timer);
         this._timer = null;
-        this._changes = [];
         break;
     }
   }
@@ -168,7 +174,11 @@ export class Listener {
           });
           return;
         }
-        this._queueChanges(root, events);
+        const previous = this._queueThread;
+        this._queueThread = new Thread(async () => {
+          await previous?.join();
+          await this._queueChanges(root, events);
+        });
       });
       this._subscriptions.push(subscription);
     }
@@ -178,35 +188,24 @@ export class Listener {
     const subscriptions = this._subscriptions;
     this._subscriptions = [];
     await Promise.all(subscriptions.map((s) => s.unsubscribe()));
+    this._queue.close();
   }
 
-  private _queueChanges(root: string, events: Event[]): void {
+  private async _queueChanges(root: string, events: Event[]): Promise<void> {
+    const types = await Promise.all(events.map((event) => File.isDirectoryAsync(event.path)));
     if (this._state === "stopped") return;
-    for (const event of events) {
+    events.forEach((event, i) => {
       const relativePath = event.path.slice(root.length + 1);
-      if (this._isIgnore(relativePath)) continue;
-      const dir = this._options.relative ? this._safeRelativeFromCwd(root) : root;
-      this._changes.push([
-        ACTIONS[event.type],
-        new Pathname(dir).plusOp(relativePath).toString(),
-        relativePath,
-      ]);
-    }
+      const type = types[i] ? "dir" : "file";
+      if (this._silencer.isSilenced(relativePath, type)) return;
+      this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
+    });
     if (this._state === "processingEvents") this._scheduleProcessChanges();
   }
 
-  private _safeRelativeFromCwd(dir: string): string {
-    try {
-      return new Pathname(dir).relativePathFrom(new Pathname(Dir.pwd())).toString();
-    } catch (e) {
-      if (e instanceof ArgumentError) return dir;
-      throw e;
-    }
-  }
-
   private _scheduleProcessChanges(): void {
-    if (this._timer != null || this._changes.length === 0) return;
-    const latency = this._options.waitForDelay ?? WAIT_FOR_DELAY;
+    if (this._timer != null || this._queue.isEmpty()) return;
+    const latency = this._processor.config.minDelayBetweenEvents;
     this._timer = setTimeout(() => {
       if (this._state !== "processingEvents") {
         this._timer = null;
@@ -214,101 +213,13 @@ export class Listener {
       }
       new Thread(async () => {
         try {
-          await this._processChanges();
+          const event = await this._queue.pop();
+          if (event != null) await this._processor._processChanges(event);
         } finally {
           this._timer = null;
           if (this._state === "processingEvents") this._scheduleProcessChanges();
         }
       });
     }, latency * 1000);
-  }
-
-  private async _processChanges(): Promise<void> {
-    const changes = this._changes;
-    this._changes = [];
-
-    if (this._block == null) return;
-
-    const hash = await this._squashChanges(changes);
-    const result: [string[], string[], string[]] = [hash.modified, hash.added, hash.removed];
-    if (result.every((a) => a.length === 0)) return;
-
-    await this._block(...result);
-  }
-
-  private async _squashChanges(
-    changes: [Action, string, string][],
-  ): Promise<Record<Action, string[]>> {
-    const actions = new Map<string, Action[]>();
-    for (const [change, path, relativePath] of changes) {
-      const type = (await File.isDirectoryAsync(path)) ? "dir" : "file";
-      if (this._isSilenced(relativePath, type)) continue;
-      const list = actions.get(path);
-      if (list) list.push(change);
-      else actions.set(path, [change]);
-    }
-    const squashed: Record<Action, string[]> = { modified: [], added: [], removed: [] };
-    for (const [path, actionList] of actions) {
-      const type = this._logicalActionFor(path, actionList);
-      if (type != null) squashed[type].push(path);
-    }
-    return squashed;
-  }
-
-  private _logicalActionFor(path: string, actions: Action[]): Action | null {
-    const modified = actions.find((x) => x === "modified") ?? null;
-    return this._calculateAddRemoveDifference(actions, path, modified);
-  }
-
-  private _calculateAddRemoveDifference(
-    actions: Action[],
-    _path: string,
-    defaultIfExists: Action | null,
-  ): Action | null {
-    const added = actions.filter((x) => x === "added").length;
-    const removed = actions.filter((x) => x === "removed").length;
-    const diff = added - removed;
-
-    if (actions.at(-1) !== "removed") {
-      if (diff > 0) {
-        return "added";
-      } else if (diff === 0 && added > 0) {
-        return "modified";
-      } else {
-        return defaultIfExists;
-      }
-    } else {
-      return diff < 0 ? "removed" : null;
-    }
-  }
-
-  private _isSilenced(path: string, type: "dir" | "file"): boolean {
-    return (
-      this._isIgnore(path) || (this._onlyPatterns != null && type === "file" && !this._isOnly(path))
-    );
-  }
-
-  private _isIgnore(path: string): boolean {
-    return this._ignorePatterns.some((pattern) => path.search(pattern) !== -1);
-  }
-
-  private _isOnly(path: string): boolean {
-    return (this._onlyPatterns ?? []).some((pattern) => path.search(pattern) !== -1);
-  }
-
-  private _reconfigureSilencer(extraOptions: ListenerOptions): void {
-    const opts: ListenerOptions = {};
-    for (const [key, value] of Object.entries(extraOptions)) {
-      opts[key as "ignore"] = [value as RegExp[]].flat().filter((x) => x != null);
-    }
-    if ("ignore" in opts && (opts.ignore as RegExp[]).length === 0) delete opts.ignore;
-    this._prevSilencerOptions = opts;
-
-    this._onlyPatterns = opts.only != null ? [opts.only].flat() : null;
-    const patterns: RegExp[] = [];
-    if (opts.ignoreBang == null) {
-      patterns.push(DEFAULT_IGNORED_FILES, DEFAULT_IGNORED_EXTENSIONS);
-    }
-    this._ignorePatterns = [...patterns, opts.ignore ?? [], opts.ignoreBang ?? []].flat();
   }
 }

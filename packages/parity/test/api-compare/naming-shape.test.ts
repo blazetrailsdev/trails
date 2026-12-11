@@ -160,6 +160,26 @@ describe("nameShape", () => {
     expect(nameShape({ name: "_columnsHash", isStatic: true }, ruby)).toBe("ivar");
     expect(nameShape({ name: "_columnsHash" }, ruby)).toBe("invented");
   });
+
+  it("labels a module object's member mirroring the module's own ivar or cvar ivar", () => {
+    const ruby = {
+      methods: new Map(),
+      ivars: new Set<string>(),
+      moduleIvars: new Set(["delivery_interceptors"]),
+    };
+    expect(nameShape({ name: "_deliveryInterceptors" }, ruby)).toBe("ivar");
+    expect(nameShape({ name: "_other" }, ruby)).toBe("invented");
+  });
+
+  it("pairs a bodyless member with a package underscore class_attribute, and no other declaration", () => {
+    const ruby = {
+      methods: new Map(),
+      ivars: new Set<string>(),
+      underscores: new Set(["_queue_adapter"]),
+    };
+    expect(nameShape({ name: "_queueAdapter", bodyless: true }, ruby)).toBe("rails-underscore");
+    expect(nameShape({ name: "_queueAdapter" }, ruby)).toBe("invented");
+  });
 });
 
 const method = (name: string, extra: Partial<MethodInfo> = {}): MethodInfo => ({

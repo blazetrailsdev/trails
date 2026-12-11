@@ -16,8 +16,12 @@ export interface RubyPairing {
   ivars: ReadonlySet<string>;
   /** `@ivar` names, without `@`, the paired Ruby class object sets (`classIvars`). */
   classIvars?: ReadonlySet<string>;
+  /** `@ivar` / `@@cvar` names a paired Ruby module sets on itself, read by its object's members. */
+  moduleIvars?: ReadonlySet<string>;
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
+  /** Every `_`-leading `class_attribute` in the package (`:_queue_adapter`), for a bodyless member typing its host in another file. */
+  underscores?: ReadonlySet<string>;
   /**
    * `_`-leading Symbols the paired Ruby bodies read off an options hash
    * (`option_keys`) or pass to a call on `options` / `opts`
@@ -78,11 +82,14 @@ function unreceiptedShape(decl: ShapeInput, ruby: RubyPairing): NameShape {
       if (rubyName.startsWith("_") && pairsWith(rubyName, name)) return "rails-underscore";
     }
     if (decl.bodyless === true) {
-      for (const rubyName of ruby.optionKeys ?? []) {
+      for (const rubyName of [...(ruby.optionKeys ?? []), ...(ruby.underscores ?? [])]) {
         if (pairsWith(rubyName, name)) return "rails-underscore";
       }
     }
-    const ivars = decl.isStatic === true ? [...ruby.ivars, ...(ruby.classIvars ?? [])] : ruby.ivars;
+    const ivars =
+      decl.isStatic === true
+        ? [...ruby.ivars, ...(ruby.classIvars ?? [])]
+        : [...ruby.ivars, ...(ruby.moduleIvars ?? [])];
     for (const ivar of ivars) {
       const field = `_${snakeToCamel(ivar.replace(/^_/, ""))}`;
       if (field === name) return "ivar";
@@ -323,9 +330,11 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
     );
     const entities = new Map([...everyEntity, ...own]);
     const predicates = new Set<string>();
+    const underscores = new Set<string>();
     for (const info of own.values()) {
       for (const m of [...info.instanceMethods, ...info.classMethods]) {
         if (m.name.endsWith("?")) predicates.add(m.name);
+        if (m.name.startsWith("_") && m.notes === "class_attribute") underscores.add(m.name);
       }
     }
     const rubyClasses = everyClass;
@@ -382,6 +391,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
         return {
           ...(vendored ? vendoredPairing(vendored) : EMPTY_PAIRING),
           predicates,
+          underscores,
         };
       }
       const matching =
@@ -435,7 +445,13 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
           ...(extension?.ivars ?? []),
         ]),
         classIvars: new Set(withHosts.flatMap((info) => info.classIvars ?? [])),
+        moduleIvars: new Set(
+          roots
+            .filter((fqn) => !rubyClasses.has(fqn))
+            .flatMap((fqn) => entities.get(fqn)?.moduleIvars ?? []),
+        ),
         predicates,
+        underscores,
         optionKeys: new Set([...paired.flatMap(underscoreSymbols), ...(extension?.hashKeys ?? [])]),
       };
     };

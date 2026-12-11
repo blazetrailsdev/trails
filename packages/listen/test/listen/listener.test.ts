@@ -2,6 +2,7 @@ import { block, Dir, File, FileUtils } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Listener, type ListenerOptions } from "../../lib/listen.js";
+import { Silencer } from "../../lib/silencer.js";
 
 describe("Listener", () => {
   let dir: string;
@@ -30,8 +31,8 @@ describe("Listener", () => {
           dir,
           block((...args: string[][]) => myblock(...args)),
         );
-        expect(listener["_block"]).toBeTruthy();
-        await listener["_block"]!([], [], []);
+        expect(listener["_processor"].config.isCallable()).toBeTruthy();
+        await listener["_processor"].config.call([], [], []);
         expect(myblock).toHaveBeenCalled();
       });
     });
@@ -64,12 +65,9 @@ describe("Listener", () => {
     });
 
     it("starts adapter", async () => {
-      const startBackend = vi.spyOn(
-        subject() as unknown as { _startBackend(): Promise<void> },
-        "_startBackend",
-      );
+      const start = vi.spyOn(File, "realpathAsync");
       await subject().start();
-      expect(startBackend).toHaveBeenCalled();
+      expect(start).toHaveBeenCalledWith(dir);
     });
   });
 
@@ -119,11 +117,7 @@ describe("Listener", () => {
     });
   });
 
-  const spyConfigure = () =>
-    vi.spyOn(
-      Listener.prototype as unknown as { _reconfigureSilencer(o: object): void },
-      "_reconfigureSilencer",
-    );
+  const spyConfigure = () => vi.spyOn(Silencer.prototype, "configure");
 
   describe("#ignore", () => {
     describe("with existing ignore options", () => {
@@ -131,7 +125,7 @@ describe("Listener", () => {
         options = { ignore: /bar/ };
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith({ ignore: /bar/ });
+        expect(configure).toHaveBeenCalledWith({ ignore: [/bar/] });
         subject().ignore(/foo/);
         expect(configure).toHaveBeenCalledWith({ ignore: [/bar/, /foo/] });
       });
@@ -154,7 +148,7 @@ describe("Listener", () => {
       it("sets options", () => {
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith(options);
+        expect(configure).toHaveBeenNthCalledWith(2, options);
       });
     });
 
@@ -163,7 +157,7 @@ describe("Listener", () => {
         options = { ignoreBang: /bar/ };
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith({ ignoreBang: /bar/ });
+        expect(configure).toHaveBeenCalledWith({ ignoreBang: [/bar/] });
         subject().ignoreBang([/foo/]);
         expect(configure).toHaveBeenCalledWith({ ignoreBang: [/foo/] });
       });
@@ -174,7 +168,7 @@ describe("Listener", () => {
         options = { ignore: /bar/ };
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith({ ignore: /bar/ });
+        expect(configure).toHaveBeenCalledWith({ ignore: [/bar/] });
         subject().ignoreBang([/foo/]);
         expect(configure).toHaveBeenCalledWith({ ignoreBang: [/foo/] });
       });
@@ -187,7 +181,7 @@ describe("Listener", () => {
         options = { only: /bar/ };
         const configure = spyConfigure();
         subject();
-        expect(configure).toHaveBeenCalledWith({ only: /bar/ });
+        expect(configure).toHaveBeenCalledWith({ only: [/bar/] });
         subject().only([/foo/]);
         expect(configure).toHaveBeenCalledWith({ only: [/foo/] });
       });

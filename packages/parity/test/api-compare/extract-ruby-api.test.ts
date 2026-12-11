@@ -270,6 +270,26 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(classIvars["Configuration"]).toEqual(["app_generators", "eager_load_namespaces"]);
   });
 
+  it("records a class variable a module body assigns under classIvars", () => {
+    const classIvars = rubyIncludes(
+      {
+        "mail.rb": `
+          module Mail
+            @@delivery_interceptors = []
+            @locators = {}
+          end
+        `,
+      },
+      "classIvars",
+    );
+    expect(classIvars["Mail"]).toEqual(["delivery_interceptors", "locators"]);
+    const moduleIvars = rubyIncludes(
+      { "mail.rb": "module Mail\n  @@delivery_interceptors = []\nend\n" },
+      "moduleIvars",
+    );
+    expect(moduleIvars["Mail"]).toEqual(["delivery_interceptors"]);
+  });
+
   it("does not file a def on a constant's object as a class method", () => {
     const fixtures = {
       "execution_wrapper.rb": `
@@ -2250,6 +2270,22 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Pkg::Relation#in_groups_of"]).toMatchObject({ params: [], notes: "delegate" });
     expect(r["Pkg::Relation#grouped"]).toMatchObject({ params: [], notes: "alias" });
     expect(r["Pkg::Relation#grouped"].aliasResolved).toBeFalsy();
+  });
+
+  it("records Forwardable's hash-form delegate as delegated methods", () => {
+    const r = aliasParams({
+      "queue.rb": `
+        module Pkg
+          class Queue
+            extend Forwardable
+            delegate empty?: :@event_queue
+            delegate pop: :@event_queue
+          end
+        end
+      `,
+    });
+    expect(r["Pkg::Queue#empty?"]).toMatchObject({ params: [], notes: "delegate" });
+    expect(r["Pkg::Queue#pop"]).toMatchObject({ params: [], notes: "delegate" });
   });
 
   it("leaves an alias to an out-of-package target empty (best effort)", () => {

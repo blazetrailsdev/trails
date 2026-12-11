@@ -2479,7 +2479,17 @@ class ApiExtractor
         nm = symbol_name(node)
         names << nm if nm
       when :bare_assoc_hash
-        has_to = true if assoc_has_key?(node, "to:")
+        if assoc_has_key?(node, "to:")
+          has_to = true
+        else
+          # Forwardable's `delegate empty?: :@event_queue` (`listen/event/queue.rb:42`):
+          # each label is a delegated method name.
+          (node[1] || []).each do |a|
+            next unless a.is_a?(Array) && a[0] == :assoc_new && a[1].is_a?(Array) && a[1][0] == :@label
+            names << a[1][1].delete_suffix(":")
+            has_to = true
+          end
+        end
       when :args_add_star
         # [:args_add_star, before_list, star_arg, *after_args]
         node[1].each { |e| visit.call(e) } if node[1].is_a?(Array)
@@ -5831,9 +5841,14 @@ class ApiExtractor
 
   def record_class_body_ivar(node)
     lhs = node[1]
-    return unless lhs.is_a?(Array) && lhs[0] == :var_field && lhs[1].is_a?(Array) && lhs[1][0] == :@ivar
+    return unless lhs.is_a?(Array) && lhs[0] == :var_field && lhs[1].is_a?(Array) &&
+                  %i[@ivar @cvar].include?(lhs[1][0])
     target = @classes[current_fqn] || @modules[current_fqn]
-    (target[:classIvars] ||= Set.new) << lhs[1][1].delete_prefix("@") if target
+    return unless target
+
+    name = lhs[1][1].sub(/\A@@?/, "")
+    (target[:classIvars] ||= Set.new) << name
+    (target[:moduleIvars] ||= Set.new) << name if @modules[current_fqn].equal?(target)
   end
 
   def record_attr_ivars(args, prefix, on_singleton = false)
@@ -6227,6 +6242,7 @@ def normalize_class_info(info)
     out[:bootMixins] = info[:bootMixins] if info[:bootMixins]&.any?
     out[:ivars] = info[:ivars].to_a.sort if info[:ivars]&.any?
     out[:classIvars] = info[:classIvars].to_a.sort if info[:classIvars]&.any?
+    out[:moduleIvars] = info[:moduleIvars].to_a.sort if info[:moduleIvars]&.any?
   end
 end
 

@@ -6,7 +6,7 @@ import { Enumerable, include, resetConstants, TopLevel, constSet } from "@blazet
 import { GlobalID } from "../lib/global-id.js";
 import { SignedGlobalID } from "../lib/signed-global-id.js";
 import { Identification } from "../lib/identification.js";
-import { Locator, BlockLocator, _resetLocators, type LocatorModel } from "../lib/locator.js";
+import { Locator, BlockLocator, type LocatorModel } from "../lib/locator.js";
 
 const TEST_APP = "bcx";
 const UUID = "7ef9b614-353c-43a1-a203-ab2307851990";
@@ -423,7 +423,7 @@ describe("GlobalLocatorTest", () => {
       const found = await Locator.locate("gid://foo/Person/1");
       expect(found).toBe(":foo");
     } finally {
-      _resetLocators();
+      Locator._locators.clear();
     }
   });
 
@@ -447,7 +447,7 @@ describe("GlobalLocatorTest", () => {
         "2",
       ]);
     } finally {
-      _resetLocators();
+      Locator._locators.clear();
     }
   });
 
@@ -456,7 +456,7 @@ describe("GlobalLocatorTest", () => {
     try {
       expect(await Locator.locate("gid://InSeNsItIvE/Person/1")).toBe(":insensitive");
     } finally {
-      _resetLocators();
+      Locator._locators.clear();
     }
   });
 
@@ -567,7 +567,7 @@ describe("GlobalLocatorTest", () => {
         await Locator.locateMany(["gid://deprecated/Person/1", "gid://deprecated/Person/2"]),
       ).toEqual(["1", "2"]);
     } finally {
-      _resetLocators();
+      Locator._locators.clear();
     }
   });
 });

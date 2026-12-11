@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetConstants, TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { GlobalID } from "../lib/global-id.js";
-import { Locator, BlockLocator, _resetLocators } from "../lib/locator.js";
+import { Locator, BlockLocator } from "../lib/locator.js";
 
 const TEST_APP = "bcx";
 
@@ -50,7 +50,7 @@ describe("Locator non-Rails coverage — per-app dispatch helpers", () => {
   afterEach(() => {
     GlobalID["_app"] = undefined;
     resetConstants();
-    _resetLocators();
+    Locator._locators.clear();
   });
 
   it("falls back to the default locator when no app-specific locator is registered", async () => {
