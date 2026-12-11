@@ -1,4 +1,5 @@
 import type { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 import { Listener } from "../listener.js";
@@ -129,10 +130,13 @@ export class Processor {
 
     const blockStart = MonotonicTime.now();
     let exceptionNote: string | null = " (exception)";
-    await Thread.rescueAndLog("_process_changes", async () => {
-      await this.config.call(...result);
-      exceptionNote = null;
-    });
+    await Thread.rescueAndLog(
+      "_process_changes",
+      block(async () => {
+        await this.config.call(...result);
+        exceptionNote = null;
+      }),
+    );
     logger().debug(`Callback${exceptionNote ?? ""} took ${MonotonicTime.now() - blockStart} sec`);
   }
 }

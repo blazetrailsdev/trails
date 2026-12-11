@@ -1,30 +1,36 @@
+import { block as rbBlock, type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { excBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
 import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Thread as RubyThread } from "@blazetrails/ruby-compat/thread";
 
 import { logger } from "./logger.js";
 
-type Block = (...args: never[]) => unknown;
-
 export const Thread = {
   new(name: string, block: () => unknown): RubyThread {
     const threadName = `listen-${name}`;
     const callerStack = rbFCaller();
 
-    const thread = new RubyThread(() => Thread.rescueAndLog(threadName, { callerStack }, block));
+    const thread = new RubyThread(() =>
+      Thread.rescueAndLog(threadName, { callerStack }, rbBlock(block)),
+    );
     thread.name = threadName;
     return thread;
   },
 
-  async rescueAndLog(methodName: string, ...argsAndBlock: unknown[]): Promise<unknown> {
-    const block = argsAndBlock.pop() as Block;
+  async rescueAndLog(
+    methodName: string,
+    ...argsAndBlock: unknown[] | [...unknown[], Block<unknown>]
+  ): Promise<unknown> {
+    const block = rbBlockGivenP(argsAndBlock.at(-1))
+      ? (argsAndBlock.pop() as Block<unknown>)
+      : null;
     const last = argsAndBlock.at(-1);
     let callerStack: string[] | null = null;
     if (last != null && typeof last === "object" && Object.hasOwn(last, "callerStack")) {
       callerStack = (argsAndBlock.pop() as { callerStack: string[] | null }).callerStack;
     }
     try {
-      return await (block as (...args: unknown[]) => unknown)(...argsAndBlock);
+      return await (block as unknown as (...args: unknown[]) => unknown)(...argsAndBlock);
     } catch (exception) {
       if (!(exception instanceof Error)) throw exception;
       return Thread._logException(exception, methodName, callerStack);
