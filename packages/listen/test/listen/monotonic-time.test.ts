@@ -22,12 +22,12 @@ describe("Listen::MonotonicTime", () => {
       });
 
       describe("when CLOCK_MONOTONIC not defined but CLOCK_MONOTONIC_RAW defined", () => {
-        // PERMANENT-SKIP: CLAUDE.md, "Call-time constant resolution (Ruby autoload → ES imports)".
+        // BLOCKED: listen-monotonic-time-port-clock-fallback-arms
         it.skip("returns the floating point Time.now", () => {});
       });
 
       describe("when neither CLOCK_MONOTONIC nor CLOCK_MONOTONIC_RAW defined", () => {
-        // PERMANENT-SKIP: CLAUDE.md, "Call-time constant resolution (Ruby autoload → ES imports)".
+        // BLOCKED: listen-monotonic-time-port-clock-fallback-arms
         it.skip("returns the floating point Time.now", () => {});
       });
     });
