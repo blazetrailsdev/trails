@@ -51,8 +51,13 @@ on:
 # dispatches);
 # keep main push/schedule runs intact so
 # post-merge sweeps and timing reports aren't lost.
+# A `labeled` event for a label that is not an opt-in (OPT_IN_LABELS in
+# scripts/ci/plan.mjs: `run-*`, `website`, `release`) changes nothing CI runs,
+# so it gets a group of its own: it cannot cancel the run already in progress
+# on the same SHA. It still runs in full, so its `CI` check is never a green
+# with nothing run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && !(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || github.event.label.name == 'release') && '-label' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref != 'refs/heads/main') }}
 
 permissions:
