@@ -2056,6 +2056,12 @@ the test files that drive it: `test_racc_command.rb` (every test goes through
 `test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`. Ruled by the
 operator on 2026-11-23.
 
+## orm_adapter's non-ActiveRecord adapters are not ported (`DataMapper`, `MongoMapper`, `Mongoid`)
+
+Ratified in [packages/orm-adapter/CLAUDE.md](packages/orm-adapter/CLAUDE.md#orm_adapters-non-activerecord-adapters-are-not-ported-datamapper-mongomapper-mongoid).
+The one-line rule: the DataMapper, MongoMapper and Mongoid adapters and their
+specs are never ported, and their unported-files rows are permanent.
+
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 
 `railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
