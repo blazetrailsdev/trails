@@ -86,4 +86,20 @@ describe("virtual:trails/autoload", () => {
     });
     expect(plugin.config({ root: "/site" }).test.env).toEqual({ TRAILS_AUTOLOAD_TABLE: "/site" });
   });
+
+  it("seats the resolved root for an in-process server and clears it on close", async () => {
+    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const root = await app();
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      server: { middlewareMode: true, hmr: false },
+      plugins: [trailsPlugin()],
+    });
+    expect((globalThis as Record<symbol, unknown>)[key]).toBe(root);
+    await server.close();
+    server = undefined;
+    expect((globalThis as Record<symbol, unknown>)[key]).toBeUndefined();
+  });
 });

@@ -61,4 +61,22 @@ describe("the virtual:trails/autoload table", () => {
       expect(await get(Object, "User")).toBeTruthy();
     });
   });
+
+  it("reads the root a Vite dev server resolved when no worker env is set", async () => {
+    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const seat = globalThis as Record<symbol, string | undefined>;
+    const files: [string, string][] = [
+      ["app/config/environment.ts", "export {};"],
+      ["app/models/user.ts", "export class User {}"],
+    ];
+    setEnv("TRAILS_AUTOLOAD_TABLE", undefined);
+    try {
+      await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
+        seat[key] = File.expandPath("app");
+        await expect(get(Object, "User")).rejects.toThrow(/no virtual:trails\/autoload table/);
+      });
+    } finally {
+      delete seat[key];
+    }
+  });
 });
