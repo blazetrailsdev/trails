@@ -47,7 +47,6 @@ export interface ActiveSupportConfig {
   disallowedDeprecationWarnings?: Deprecation["disallowedWarnings"];
   executorAroundTestCase?: boolean | null;
   messageSerializer?: string | typeof Codec.defaultSerializer | null;
-  toTimePreservesTimezone?: string;
   isolationLevel?: typeof IsolatedExecutionState.isolationLevel;
   raiseOnInvalidCacheExpirationTime?: boolean;
   useAuthenticatedMessageEncryption?: boolean | null;
@@ -154,12 +153,6 @@ export class Trailtie extends BaseTrailtie {
      */
     this.initializer("active_support.initialize_time_zone", (app) => {
       setZoneDefault(findZoneBang(app.config.timeZone));
-    });
-
-    this.initializer("active_support.to_time_preserves_timezone", (app) => {
-      this.config.afterInitialize(() => {
-        ActiveSupport.setToTimePreservesTimezone(app.config.activeSupport.toTimePreservesTimezone);
-      });
     });
 
     this.initializer("active_support.initialize_beginning_of_week", (app) => {

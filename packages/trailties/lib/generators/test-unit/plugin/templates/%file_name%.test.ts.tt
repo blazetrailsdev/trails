@@ -1,8 +1,0 @@
-import "./test_helper.js";
-import { ActiveSupport } from "@blazetrails/activesupport";
-
-export class <%= this.className().split("::").join("") %>Test extends ActiveSupport.TestCase! {
-  // test("the truth", () => {
-  //   assert(true);
-  // });
-}

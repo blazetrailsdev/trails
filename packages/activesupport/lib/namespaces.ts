@@ -92,7 +92,7 @@ export const ActiveSupport = {
   errorReporter: ErrorReporter;
   cacheFormatVersion(): number;
   setCacheFormatVersion(value: number): void;
-  toTimePreservesTimezone(): boolean | string;
+  toTimePreservesTimezone(): boolean | string | null;
   setToTimePreservesTimezone(value: boolean | string | null | undefined): void;
   /** @noRailsEquivalent PERMANENT */
   fsAdapter: string | null;

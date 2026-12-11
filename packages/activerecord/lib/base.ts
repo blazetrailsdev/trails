@@ -196,8 +196,7 @@ import {
   set as _set,
   attributeForInspect as _attributeForInspect,
 } from "./attribute-methods.js";
-import * as Normalization from "./normalization.js";
-import type { NormalizesArgs } from "./normalization.js";
+import { Normalization, type NormalizesArgs } from "@blazetrails/activemodel";
 import * as Marshalling from "./marshalling.js";
 import {
   toKey as _toKey,
@@ -2095,7 +2094,6 @@ extend(Base, _PresenceClassMethods);
 extend(Base, _AbsenceClassMethods);
 extend(Base, _LengthClassMethods);
 extend(Base, _NumericalityClassMethods);
-extend(Base, Normalization.ClassMethods);
 extend(Base, _EnumModule.Enum);
 extend(Base, DelegatedType);
 extend(Base, {
@@ -2360,7 +2358,7 @@ include(Base, {
 });
 include(Base, _TokenFor);
 include(Base, SignedId.SignedId);
-include(Base, Normalization.Normalization);
+include(Base, Normalization);
 include(Base, Marshalling.Methods);
 extend(Base, {
   defineAttribute: _defineAttribute,

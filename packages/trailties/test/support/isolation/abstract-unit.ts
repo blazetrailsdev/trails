@@ -225,7 +225,6 @@ export class Generation {
     app.config.activeSupport.deprecation = "log";
     app.config.logLevel = "error";
     app.config.secretKeyBase = "b3c631c314c0bbca50c1b2843150fe33";
-    app.config.activeSupport.toTimePreservesTimezone = ":zone";
 
     if (block) await block(app);
     await app.instance().initializeBang();

@@ -12,16 +12,16 @@ describe("TestNamedFunction", () => {
 
   it("equality with same ivars", () => {
     const array = [
-      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[], "wth"),
-      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[], "wth"),
+      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[]),
+      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[]),
     ];
     expect(uniq(array).length).toBe(1);
   });
 
   it("inequality with different ivars", () => {
     const array = [
-      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[], "wth"),
-      new Nodes.NamedFunction("zomg", "zomg" as unknown as Node[], "wth"),
+      new Nodes.NamedFunction("omg", "zomg" as unknown as Node[]),
+      new Nodes.NamedFunction("zomg", "zomg" as unknown as Node[]),
     ];
     expect(uniq(array).length).toBe(2);
   });
