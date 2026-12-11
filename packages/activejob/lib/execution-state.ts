@@ -1,6 +1,7 @@
 import { useZone } from "@blazetrails/activesupport";
 import { withLocale } from "@blazetrails/i18n";
 import { defineModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { ActiveJob } from "./namespaces.js";
 
 interface ExecutionStateJob {
   locale: string | null;
@@ -14,3 +15,5 @@ async function performNow(this: ExecutionStateJob): Promise<unknown> {
 }
 
 export const ExecutionState = defineModule({ performNow });
+
+ActiveJob.ExecutionState = ExecutionState;

@@ -27,17 +27,19 @@ export class AbstractTasks {
   constructor(dbConfig: DatabaseConfig) {
     this.dbConfig = dbConfig;
     this.configurationHash = {
-      ...(dbConfig as unknown as { configurationHash: ConfigHash }).configurationHash,
+      ...(dbConfig as HashConfig).configurationHash,
     };
   }
 
   async charset(): Promise<string | null> {
-    return ((await this.connection()) as unknown as { encoding(): Promise<string> }).encoding();
+    return (
+      (await this.connection()) as AbstractAdapter & { encoding(): Promise<string> }
+    ).encoding();
   }
 
   async collation(): Promise<string | null> {
     return (
-      (await this.connection()) as unknown as { collation(): Promise<string | null> }
+      (await this.connection()) as AbstractAdapter & { collation(): Promise<string | null> }
     ).collation();
   }
 

@@ -338,7 +338,6 @@
     "./dist/encryption/scheme.js",
     "./dist/enum.js",
     "./dist/errors.js",
-    "./dist/explain-registry.js",
     "./dist/fixture-set/file.js",
     "./dist/fixtures.js",
     "./dist/future-result.js",

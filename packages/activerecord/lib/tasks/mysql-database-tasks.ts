@@ -14,7 +14,7 @@ export class MySQLDatabaseTasks extends AbstractTasks {
 
   async create(): Promise<ConnectionPool> {
     await this.establishConnection(this.configurationHashWithoutDatabase());
-    await ((await this.connection()) as unknown as Mysql2Adapter).createDatabase(
+    await ((await this.connection()) as Mysql2Adapter).createDatabase(
       this.dbConfig.database as string,
       this.creationOptions(),
     );
@@ -23,14 +23,14 @@ export class MySQLDatabaseTasks extends AbstractTasks {
 
   async drop(): Promise<void> {
     await this.establishConnection();
-    await ((await this.connection()) as unknown as Mysql2Adapter).dropDatabase(
+    await ((await this.connection()) as Mysql2Adapter).dropDatabase(
       this.dbConfig.database as string,
     );
   }
 
   async purge(): Promise<void> {
     await this.establishConnection(this.configurationHashWithoutDatabase());
-    await ((await this.connection()) as unknown as Mysql2Adapter).recreateDatabase(
+    await ((await this.connection()) as Mysql2Adapter).recreateDatabase(
       this.dbConfig.database as string,
       this.creationOptions(),
     );
@@ -38,7 +38,7 @@ export class MySQLDatabaseTasks extends AbstractTasks {
   }
 
   override async charset(): Promise<string | null> {
-    return ((await this.connection()) as unknown as Mysql2Adapter).charset();
+    return ((await this.connection()) as Mysql2Adapter).charset();
   }
 
   async structureDump(filename: string, extraFlags: string | string[] | null): Promise<void> {

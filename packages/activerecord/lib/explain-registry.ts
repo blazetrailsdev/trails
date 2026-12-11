@@ -1,5 +1,4 @@
 import { IsolatedExecutionState, Notifications } from "@blazetrails/activesupport";
-import { Mutex } from "@blazetrails/ruby-compat/mutex";
 
 const REGISTRY_KEY = "active_record_explain_registry";
 
@@ -13,7 +12,11 @@ export interface ExplainPayload {
 }
 
 class Subscriber {
-  static readonly MUTEX = new Mutex();
+  static readonly MUTEX = {
+    synchronize<T>(block: () => T): T {
+      return block();
+    },
+  };
   /** @internal */
   static _subscribed = false;
 
