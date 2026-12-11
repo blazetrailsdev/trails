@@ -48,7 +48,8 @@ export interface DeviseNamespace extends AutoloadModule {
     UrlHelpers?: typeof import("./controllers/url-helpers.js").UrlHelpers;
   };
   Hooks: AutoloadModule & { Proxy?: typeof import("./hooks/proxy.js").Proxy };
-  Mailers: AutoloadModule;
+  Mailers: AutoloadModule & { Helpers?: typeof import("./mailers/helpers.js").Helpers };
+  Mailer?: typeof import("./app/mailers/devise/mailer.js").Mailer;
   Strategies: AutoloadModule & {
     Base?: typeof import("./strategies/base.js").Base;
     Authenticatable?: typeof import("./strategies/authenticatable.js").Authenticatable;
