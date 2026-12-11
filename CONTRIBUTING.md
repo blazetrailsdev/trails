@@ -72,28 +72,50 @@ that assertion permanently. Record it with a row in
 
 webrat is not ported or vendored, as Capybara is not
 ([packages/actionpack/CLAUDE.md § "System testing runs on Vitest"](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting)).
-A gem test that drives pages through webrat (devise's
-`test/integration/**`) runs on the `SystemTestCase` carrier, and each call is
-written as the Playwright `page` locator or `expect.element` assertion that
-holds the same fact. No `visit` / `fillIn` / `assertContain` helper is added
-under any name.
+A gem test that drives pages through webrat (devise's `test/integration/**`)
+drives them with Playwright instead, and each call is written as the Playwright
+locator or assertion that holds the same fact. No `visit` / `fillIn` /
+`assertContain` helper is added under any name.
 
-| webrat                    | Playwright                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `visit path`              | `await page.goto(path)`                                                              |
-| `fill_in "x", with: v`    | `await page.getByLabel("x").fill(v)`; `#x` / `[name="x"]` where `x` is an id or name |
-| `check "x"`               | `await page.getByLabel("x").check()`, located as `fill_in`                           |
-| `click_button "x"`        | `await page.getByRole("button", { name: "x" }).click()`                              |
-| `click_button` (no value) | `await page.getByRole("button").first().click()`                                     |
-| `click_link "x"`          | `await page.getByRole("link", { name: "x" }).click()`                                |
-| `assert_contain "x"`      | `await expect.element(page.locator("body")).toHaveTextContent("x")`                  |
-| `assert_not_contain "x"`  | `await expect.element(page.locator("body")).not.toHaveTextContent("x")`              |
-| `assert_have_selector s`  | `await expect.element(page.locator(s)).toBeInTheDocument()`                          |
-| `within s do … end`       | locators scoped to `page.locator(s)`                                                 |
+**The browser's requests go through the integration session.** webrat's
+`:rails` mode drives `ActionDispatch::Integration::Session`, so those tests also
+read `response.body`, `assert_response`, `assert_template`,
+`request.env["warden"]` and `current_url` after each step. The test therefore
+stays an `IntegrationTest`, and its Playwright context routes every request
+(`context.route("**/*", …)`) through that session's `process` with the
+request's method, path, body and headers. It fulfils the route with the
+session's response, so the integration session's last request is the
+browser's. No Vite server is started. `page` is the test's Playwright page,
+and `base` is the session's `http://www.example.com`.
 
-`assert_contain` reads the page's text as a case-sensitive substring (or a
-Regexp, passed through as-is), whether or not the element is visible, so it is
-`toHaveTextContent` on `body`, not `getByText(...).toBeVisible()`.
+| webrat                               | Playwright                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `visit path`                         | `await page.goto(new URL(path, base).href)`                                               |
+| `fill_in "x", with: v`               | `await field("x").fill(v)`, `field` as below                                              |
+| `check "x"` / `uncheck "x"`          | `await field("x").check()` / `.uncheck()`                                                 |
+| `click_button "x"`                   | `await page.getByRole("button", { name: /^\W*x(\b\|$)/i }).first().click()`               |
+| `click_button` (no value)            | `await page.getByRole("button").first().click()`                                          |
+| `click_link "x"`                     | `await page.getByRole("link", { name: /^\W*x(\b\|$)/i }).first().click()`                 |
+| `assert_contain "x"`                 | `expect((await page.locator("body").textContent())!.replace(/\s+/g, " ")).toContain("x")` |
+| `assert_contain /re/`                | `expect(await page.locator("body").textContent()).toMatch(/re/)`                          |
+| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                       |
+| `assert_have_selector s`             | `expect(await page.locator(s).count()).toBeGreaterThan(0)`                                |
+| `within s do … end`                  | locators taken from `page.locator(s)` instead of `page`                                   |
+| `assert_raise Webrat::NotFoundError` | `expect(await <the locator the step would use>.count()).toBe(0)`                          |
+| `current_url`                        | `page.url()`                                                                              |
+
+`field("x")` is webrat's field lookup (`field_locator.rb`): the element whose
+id is `x`, else whose name is `x`, else the shortest label matching
+`/^\W*x(\b|\Z)/i`. Write it as `page.locator("#x")` / `[name="x"]` where
+the template gives an id or name, and otherwise as
+`page.getByLabel(/^x$/i)`. A bare string to `getByLabel` is a substring match,
+so `"password"` also hits "Password confirmation".
+
+`assert_contain`'s String arm collapses whitespace before matching
+(`@element.gsub(/\s+/, " ").include?(@content)`, `core/matchers/have_content.rb`);
+its Regexp arm does not. Every page is already loaded when the route fulfils,
+so these are plain reads and need no polling. A Playwright `click` on a
+missing element waits for it, which is why `NotFoundError` is a count.
 
 Ruled by the operator on 2026-12-11.
 
