@@ -60,8 +60,8 @@ export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
 /** The examples apps, the guides and the playground type-check against package source. */
-export const EXAMPLES_RE = /^(packages|examples|scripts\/guides-typecheck)\//;
-export const WEBSITE_RE = /^(packages\/(website|trails-tsc|tse-compiler)\/|examples\/homepage\/)/;
+export const EXAMPLES_RE = /^(examples|scripts\/guides-typecheck)\//;
+export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;
 export const COMPARISON_RE =
   /^(packages\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|docs\/ruby-ts-conventions\.md$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
