@@ -3,8 +3,6 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { describe, expect, it } from "vitest";
 import {
-  FLIP_FIXES,
-  LEDGERED_STEPS,
   NOT_EXERCISED,
   offLedgerReds,
   STEPS,
@@ -67,35 +65,95 @@ describe("bump dry-run steps", () => {
 });
 
 describe("offLedgerReds", () => {
-  it("names only ledgered steps", () => {
-    for (const f of FLIP_FIXES) expect(LEDGERED_STEPS.has(f.step)).toBe(true);
-  });
-
-  it("lists a visibility flip on an unchanged body with its fix", () => {
-    const { listed, unaccounted } = offLedgerReds(
-      "Rails-private JSDoc lint",
-      "packages/activerecord/lib/core.ts\n  12:3  error  missing @internal  blazetrails/rails-private-jsdoc\n",
-    );
-    expect(unaccounted).toEqual(["packages/activerecord/lib/core.ts"]);
-    expect(listed).toHaveLength(1);
-    expect(listed[0].fix).toMatch(/lint --fix/);
-  });
-
-  it("lists an assertion receipt on a removed test", () => {
-    const r = offLedgerReds(
-      "Assertion-mismatch ratchet",
-      "activerecord base_test.rb: receipt names a removed test",
-    );
+  it("lists a stale tag section's rows under its header (lint-arm-throws, renderStaleTags)", () => {
+    const log = [
+      "",
+      "arm-throw gate: 1 STALE @inventedArm receipt(s).",
+      "Each names an arm or call the body no longer adds to Rails'. Delete the tag:",
+      "",
+      "  - activerecord/relation.ts load: if",
+      "",
+      "call-mismatches ratchet: 1 STALE @missingRailsCall tag(s) whose call is no longer flagged.",
+      "A justification only shrinks, exactly like a baseline entry.",
+      "",
+      "  - activerecord  core.ts  inspect  inspection_filter",
+    ].join("\n");
+    const r = offLedgerReds("Missing-throw arm ratchet", log);
     expect(r.unaccounted).toEqual([]);
-    expect(r.listed[0].fix).toMatch(/assertion-receipts\.ts/);
+    expect(r.listed.map((l) => l.fix)).toEqual([
+      "delete the stale `@inventedArm` tag",
+      "delete the stale `@missingRailsCall` tag",
+    ]);
+    expect(r.listed[0].line).toMatch(/relation\.ts load: if$/);
   });
 
-  it("tells a red nothing accounts for apart from a listed fix", () => {
-    expect(offLedgerReds("Exports ratchet", "lib/x.ts: 3 new unexported").unaccounted).toEqual([
-      "lib/x.ts: 3 new unexported",
+  it("lists a stale mark with its tighten command, and leaves a GREW mark unaccounted", () => {
+    const stale = [
+      "",
+      "extra-surface ratchet: 1 STALE mark dimension(s) above the current measurement.",
+      "Slack above the measurement lets a regression of that size pass. Narrow it:",
+      "  pnpm parity:api:extra:tighten",
+      "",
+      "  - activerecord  total: mark 5 → current 3",
+    ].join("\n");
+    expect(offLedgerReds("Extra-surface ratchet", stale).listed).toEqual([
+      {
+        line: "extra-surface ratchet: 1 STALE mark dimension(s) above the current measurement. - activerecord  total: mark 5 → current 3",
+        fix: "`pnpm parity:api:extra:tighten`",
+      },
     ]);
-    expect(offLedgerReds("Body-pins gate", "FAILED").unaccounted).toEqual([
-      "Body-pins gate: red with no row in its log",
+    const grew = [
+      "",
+      "extra-surface gate: 1 dimension(s) GREW past the committed mark.",
+      "`@noRailsEquivalent <PERMANENT|CONVERGEABLE> <reason>`. Do NOT raise the mark.",
+      "members to the file mirroring their `.rb`.",
+      "  pnpm parity:api:extra --package <pkg> --novel-only",
+      "  + activerecord  total: mark 5 → current 7",
+    ].join("\n");
+    const r = offLedgerReds("Extra-surface ratchet", grew);
+    expect(r.listed).toEqual([]);
+    expect(r.unaccounted).toEqual([
+      "extra-surface gate: 1 dimension(s) GREW past the committed mark. + activerecord  total: mark 5 → current 7",
+    ]);
+  });
+
+  it("lists a visibility flip and an unbacked tag apart, with no unaccounted file line", () => {
+    const log = [
+      "",
+      "/repo/packages/activerecord/lib/core.ts",
+      "  12:3  error  `inspect` is private in Rails: tag it @internal  blazetrails/rails-private-jsdoc",
+      "  20:3  error  `x` carries @internal but Rails does not back it  blazetrails/unbacked-internal-needs-receipt",
+      "",
+      "✖ 2 problems (2 errors, 0 warnings)",
+    ].join("\n");
+    const r = offLedgerReds("Rails-private JSDoc lint", log);
+    expect(r.listed.map((l) => l.fix)).toEqual([
+      "visibility flip on an unchanged body: `pnpm lint --fix` adds the `@internal` tag",
+      "add a `@noRailsEquivalent` receipt, or delete the `@internal` tag",
+    ]);
+    expect(r.unaccounted).toEqual([]);
+  });
+
+  it("reads only the failure lines of the test-compare report", () => {
+    const log = [
+      "activerecord  base_test.rb → base.test.ts  12/14",
+      "  missing: test_find (finder_test.rb)",
+      "STALE assertion receipt: activerecord finder_test.rb test_gone",
+    ].join("\n");
+    expect(offLedgerReds("Test comparison", log)).toEqual({
+      listed: [
+        {
+          line: "STALE assertion receipt: activerecord finder_test.rb test_gone",
+          fix: "delete the receipt row in `packages/<pkg>/parity/assertion-receipts.ts`",
+        },
+      ],
+      unaccounted: [],
+    });
+  });
+
+  it("a red with no failure section is unaccounted", () => {
+    expect(offLedgerReds("Body-pins gate", "TypeError: boom").unaccounted).toEqual([
+      "Body-pins gate: red with no failure section in its log",
     ]);
   });
 });

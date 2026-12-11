@@ -263,85 +263,79 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The row shapes a ledgered step can still red on once the seed is the ledger,
- * each with the edit the flip PR makes to clear it. No ledger row holds these:
- * a stale receipt tag, a stale mark or table, a Rails-private visibility flip
- * on an unchanged body (no pin drifts, so nothing is seeded) and an assertion
- * receipt on a test the new tree removes (the tests ledger has `changed` and
- * `moved` rows only).
+ * The failure sections a ledgered step can still print once the seed is the
+ * ledger, each with the edit the flip PR makes to clear it. No ledger row holds
+ * these: a stale receipt tag, mark, baseline row or constant table, a
+ * Rails-private visibility flip on an unchanged body (no pin drifts, so nothing
+ * is seeded) and an assertion receipt on a test the new tree removes (the tests
+ * ledger has `changed` and `moved` rows only). `match` reads a section's header
+ * as its gate prints it, or an eslint row's rule name.
  */
-export const FLIP_FIXES: { step: string; match: RegExp; fix: string }[] = [
+export const FLIP_FIXES: { match: RegExp; fix: (section: readonly string[]) => string }[] = [
   {
-    step: "Missing-throw arm ratchet",
-    match: /@inventedArm/,
-    fix: "delete the stale `@inventedArm` tag",
+    match: /STALE mark dimension/,
+    fix: (section) =>
+      `\`${section.find((l) => /^pnpm \S+:tighten/.test(l)) ?? "pnpm <gate>:tighten"}\``,
+  },
+  { match: /STALE (@\w+)/, fix: ([h]) => `delete the stale \`${/STALE (@\w+)/.exec(h)![1]}\` tag` },
+  { match: /STALE baseline entr/, fix: () => "delete the baseline row" },
+  { match: /^Stale constant tables/, fix: () => "`pnpm parity:class-paths` (regenerate)" },
+  {
+    match: /^STALE assertion receipt:/,
+    fix: () => "delete the receipt row in `packages/<pkg>/parity/assertion-receipts.ts`",
+  },
+  { match: /^STALE bump-ledger test row:/, fix: () => "delete the tests-ledger row" },
+  {
+    match: /blazetrails\/rails-private-jsdoc$/,
+    fix: () => "visibility flip on an unchanged body: `pnpm lint --fix` adds the `@internal` tag",
   },
   {
-    step: "Call-mismatches ratchet",
-    match: /@missingRailsCall/,
-    fix: "delete the stale `@missingRailsCall` tag",
-  },
-  {
-    step: "Call-argument ratchet",
-    match: /@missingRailsArgs/,
-    fix: "delete the stale `@missingRailsArgs` tag",
-  },
-  {
-    step: "Extra-surface ratchet",
-    match: /mark|below|tighten/i,
-    fix: "`pnpm parity:api:extra:tighten`",
-  },
-  {
-    step: "Class-path table gate",
-    match: /stale|out of date|class.?path/i,
-    fix: "`pnpm parity:class-paths` (regenerate)",
-  },
-  {
-    step: "Rails-private manifest",
-    match: /stale|out of date|ledgered/i,
-    fix: "`pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts` (regenerate)",
-  },
-  {
-    step: "Rails-private JSDoc lint",
-    match: /rails-private-jsdoc|@internal/,
-    fix: "visibility flip on an unchanged body: `pnpm lint --fix` adds or drops the `@internal` tag",
-  },
-  {
-    step: "Assertion-mismatch ratchet",
-    match: /receipt|removed|no longer/i,
-    fix: "delete the assertion receipt row for the removed test in `packages/<pkg>/parity/assertion-receipts.ts`",
-  },
-  {
-    step: "Test comparison",
-    match: /receipt|removed|no longer/i,
-    fix: "delete the assertion receipt row for the removed test in `packages/<pkg>/parity/assertion-receipts.ts`",
+    match: /blazetrails\/unbacked-internal-needs-receipt$/,
+    fix: () => "add a `@noRailsEquivalent` receipt, or delete the `@internal` tag",
   },
 ];
 
-/** A log line that names a gate row: a TS or Ruby file, or a JSDoc tag. */
-const ROW_LINE = /\.(ts|rb|json)\b|@[a-zA-Z]+/;
+/** A gate's failure header, as the ratchets print it; report lines are not one. */
+const FAILURE = /\b(STALE|GREW|UNMATCHED|PARTIAL)\b|^✗|^Stale |^[\w -]+(ratchet|gate|audit): \d/;
+const ESLINT_ROW = /^\d+:\d+\s+(error|warning)\s/;
 
 /**
- * Every row line of a red ledgered step's log, split into those a
- * {@link FLIP_FIXES} entry accounts for (with its fix) and those nothing does.
- * A red step with no row line at all is one unaccounted entry: its summary.
+ * Each failure section of a red ledgered step's log (a header the gate prints,
+ * then its `- ` / `+ ` rows; an eslint error under its file), split into rows a
+ * {@link FLIP_FIXES} entry accounts for, with its fix, and rows nothing does.
+ * A red step with no failure section at all is one unaccounted entry.
  */
 export function offLedgerReds(
   step: string,
   log: string,
 ): { listed: { line: string; fix: string }[]; unaccounted: string[] } {
-  const fixes = FLIP_FIXES.filter((f) => f.step === step);
   const listed: { line: string; fix: string }[] = [];
   const unaccounted: string[] = [];
-  const rows = log
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && ROW_LINE.test(l) && !/^at |node_modules|DeprecationWarning/.test(l));
-  for (const line of rows) {
-    const fix = fixes.find((f) => f.match.test(line));
-    if (fix) listed.push({ line, fix: fix.fix });
-    else unaccounted.push(line);
+  const sections: string[][] = [];
+  let file = "";
+  let section: string[] | null = null;
+  for (const raw of log.split("\n")) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (ESLINT_ROW.test(t)) {
+      if (/^\S+\s+error\s/.test(t)) sections.push([`${file} ${t}`]);
+      continue;
+    }
+    if (!/^\s/.test(raw)) {
+      if (FAILURE.test(t)) sections.push((section = [t]));
+      else if (/\.(ts|mjs|js)$/.test(t)) file = t;
+      continue;
+    }
+    section?.push(t);
   }
-  if (rows.length === 0) unaccounted.push(`${step}: red with no row in its log`);
+  for (const s of sections) {
+    const entry = FLIP_FIXES.find((f) => f.match.test(s[0]));
+    const rows = s.filter((l) => /^[-+] /.test(l));
+    for (const line of rows.length > 0 ? rows.map((r) => `${s[0]} ${r}`) : [s[0]]) {
+      if (entry) listed.push({ line, fix: entry.fix(s) });
+      else unaccounted.push(line);
+    }
+  }
+  if (sections.length === 0) unaccounted.push(`${step}: red with no failure section in its log`);
   return { listed, unaccounted };
 }

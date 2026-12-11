@@ -809,6 +809,20 @@ describe("ledgerTsFiles", () => {
     });
   });
 
+  it("holds a removed row at a TS file a surviving pair of its Ruby file is recorded in", () => {
+    const pair = {
+      package: pkg,
+      rubyFile,
+      rubyName: "kept",
+      tsFile: "elsewhere.ts",
+      tsName: "kept",
+      digest: "d",
+    };
+    const at = { package: pkg, tsFile: "elsewhere.ts", tsName: "goneMethod" };
+    expect(ledgerScope([row], [pair]).removedTsName(at)).toBe(true);
+    expect(ledgerScope([row], []).removedTsName(at)).toBe(false);
+  });
+
   it("applies the host-file veto to the extra-surface ratchet too", () => {
     const hosts = new Map([[`${pkg} ${rubyFile}`, new Set(["host.rb"])]]);
     const at = { package: pkg, tsFile: rubyFileToTs("host.rb", pkg), tsName: "goneMethod" };
