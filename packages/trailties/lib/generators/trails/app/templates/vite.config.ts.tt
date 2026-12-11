@@ -9,12 +9,12 @@ export default defineConfig({
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
 <% if (this.dependsOnSystemTest()) { -%>
-    globalSetup: ["test/global-setup.ts"],
     projects: [
       {
         extends: true,
         test: {
           name: "unit",
+          globalSetup: ["test/global-setup.ts"],
           include: ["test/**/*.test.ts"],
           exclude: ["test/{system,dummy,fixtures}/**/*.test.ts"],
         },
@@ -23,6 +23,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "system",
+          globalSetup: ["test/global-setup.ts"],
           include: ["test/system/**/*.test.ts"],
           pool: "forks",
           provide: { screenshotDirectory: "tmp/screenshots" },
