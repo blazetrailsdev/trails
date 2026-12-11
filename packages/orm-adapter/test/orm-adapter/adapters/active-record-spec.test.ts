@@ -49,7 +49,7 @@ constSet(TopLevel, "User", User);
 constSet(TopLevel, "Note", Note);
 
 describe("[ActiveRecord orm adapter]", () => {
-  fixtures({}, { useTransactionalTests: false });
+  const { canonicalTables } = fixtures({}, { useTransactionalTests: false });
 
   beforeAll(async () => {
     await Schema.get(8.0).define({ version: 0 }, async (schema) => {
@@ -67,6 +67,7 @@ describe("[ActiveRecord orm adapter]", () => {
     const connection = await ambientConnection();
     await connection.dropTable("notes");
     await connection.dropTable("users");
+    await canonicalTables(connection, ["users"]);
   });
 
   beforeEach(async () => {
