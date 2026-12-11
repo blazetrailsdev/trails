@@ -51,11 +51,6 @@ on:
 # dispatches);
 # keep main push/schedule runs intact so
 # post-merge sweeps and timing reports aren't lost.
-# A `labeled` event for a label that is not an opt-in (OPT_IN_LABELS in
-# scripts/ci/plan.mjs: `run-*`, `website`, `release`) changes nothing CI runs,
-# so it gets a group of its own: it cannot cancel the run already in progress
-# on the same SHA. It still runs in full, so its `CI` check is never a green
-# with nothing run.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && !(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || github.event.label.name == 'release') && '-label' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref != 'refs/heads/main') }}
@@ -108,8 +103,7 @@ jobs:
       # Same shape as prettier_files, narrowed to the extensions ESLint is
       # configured for. `__ALL__` additionally covers every non-PR event (a
       # type-aware rule can break a file no PR touched) and the case where a
-      # changed file feeds a rule's inputs rather than being linted itself —
-      # see LINT_ALL_RE in scripts/ci/plan.mjs.
+      # changed file feeds a rule's inputs rather than being linted itself.
       lint_files: ${{ steps.filter.outputs.lint_files }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
@@ -130,7 +124,6 @@ jobs:
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         shell: bash -euo pipefail {0}
-        # Gate rationale: scripts/ci-suite-coverage.test.ts ("Gate reference").
         run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
@@ -3073,9 +3066,6 @@ jobs:
             echo "$bad"
             exit 1
           fi
-          # A planned job may skip exactly when scripts/ci/plan.mjs says it does
-          # not run. Anything else skipping means a gate mis-evaluated and
-          # downstream silently passed.
           unexpected=0
           # Docs-only legitimately skips every gated downstream.
           if [ "$DOCS_ONLY" = "true" ]; then
@@ -3092,8 +3082,8 @@ jobs:
                   # Always runs (its prettier / docs-AR-freeze / pr-attribution
                   # steps self-gate via per-step `if:`, so an inapplicable check
                   # no-ops rather than skipping the job). A whole-job skip only
-                  # happens on the nightly or if `changes` itself failed —
-                  # already caught above — so treat any skip here as legitimate.
+                  # happens if `changes` itself failed — already caught above —
+                  # so treat any skip here as legitimate.
                   continue
                   ;;
               esac

@@ -575,10 +575,6 @@ describe("gates: the changes job's outputs", () => {
 describe("graph-derived package gates", () => {
   const manifests = readManifests();
 
-  // The hand lists the regexes held before the gates moved here, less what the
-  // runtime-dependency graph does not reach: devDependency-only edges
-  // (vitest-matchers, bcrypt), peer edges (redis, msgpack under activesupport)
-  // and stale entries.
   const DROPPED = {
     actionpack_affected: ["bcrypt", "msgpack", "rack-cache", "vitest-matchers"],
     actionview_affected: ["vitest-matchers"],
