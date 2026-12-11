@@ -1668,7 +1668,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "responders",
         libPath: "lib/responders",
         libEntryFile: "lib/responders.rb",
-        extraLibPaths: ["lib/./action_controller"],
+        extraLibPaths: ["lib/./action_controller", "lib/./generators"],
         testPath: "test",
       },
     ],

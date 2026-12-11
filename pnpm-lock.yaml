@@ -1643,6 +1643,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
@@ -2405,6 +2408,15 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/rqrcode:
     dependencies:

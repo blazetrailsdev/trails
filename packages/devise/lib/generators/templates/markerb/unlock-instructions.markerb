@@ -1,0 +1,7 @@
+Hello <%= this.resource.email %>!
+
+Your account has been locked due to an excessive number of unsuccessful sign in attempts.
+
+Click the link below to unlock your account:
+
+[Unlock my account](<%= unlockUrl(this.resource, { unlock_token: this.token }) %>)

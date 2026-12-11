@@ -16,9 +16,11 @@ export class Customer extends Struct.new("name", "id") {
     return ActiveSupportJSON.encode(this.toH());
   }
 
-  toXml(options: { builder?: { name(name: string): unknown } } = {}): unknown {
+  toXml(
+    options: { builder?: { tagBang(name: string, content?: unknown): unknown } } = {},
+  ): unknown {
     if (options.builder) {
-      return options.builder.name(this.name);
+      return options.builder.tagBang("name", this.name);
     } else {
       return `<name>${this.name}</name>`;
     }

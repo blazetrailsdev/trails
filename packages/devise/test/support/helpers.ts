@@ -1,3 +1,4 @@
+import { I18n } from "@blazetrails/activesupport";
 import { Devise } from "../../lib/index.js";
 import { Admin } from "../trails-app/app/active-record/admin.js";
 import { User } from "../trails-app/app/active-record/user.js";
@@ -88,5 +89,19 @@ export async function swapModelConfig(
     for (const key of Object.keys(newValues)) {
       delete (model as Values)[`_${key}`];
     }
+  }
+}
+
+export async function storeTranslations(
+  locale: string,
+  translations: Values,
+  block: () => void | Promise<void>,
+): Promise<void> {
+  try {
+    I18n.availableLocales();
+    I18n.backend().storeTranslations(locale, translations);
+    await block();
+  } finally {
+    await I18n.reloadBang();
   }
 }

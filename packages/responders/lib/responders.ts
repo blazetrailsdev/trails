@@ -12,6 +12,8 @@ import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import { include } from "@blazetrails/ruby-compat/include";
 import { RespondWith } from "./action-controller/respond-with.js";
 import "./controller-method.js";
+import { Responder } from "./action-controller/responder.js";
+import { FlashResponder } from "./flash-responder.js";
 import { en } from "./responders/locales/en.js";
 import { Responders } from "./namespaces.js";
 
@@ -54,6 +56,15 @@ export class Trailtie extends BaseTrailtie {
     );
     I18n.registerLocaleModule(enPath, { en });
     I18n.loadPath().push(enPath);
+
+    this.initializer("responders.flash_responder", (app) => {
+      const responders = (app as { config: { responders: RespondersConfig } }).config.responders;
+      (FlashResponder as unknown as { flashKeys: string[] }).flashKeys = responders.flashKeys;
+      (FlashResponder as unknown as { namespaceLookup: boolean }).namespaceLookup =
+        responders.namespaceLookup;
+      Responder.errorStatus = responders.errorStatus;
+      Responder.redirectStatus = responders.redirectStatus;
+    });
   }
 }
 
