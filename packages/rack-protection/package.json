@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rack-protection",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "Rack middleware protecting against typical web attacks, mirroring Ruby's rack-protection",
   "license": "MIT",
   "repository": {

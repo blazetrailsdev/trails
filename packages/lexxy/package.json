@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/lexxy",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "The Lexxy editor engine for Trails, mirroring the lexxy gem",
   "license": "MIT",
   "repository": {

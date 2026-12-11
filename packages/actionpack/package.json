@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/actionpack",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "ActionController and ActionDispatch — mirroring Rails ActionPack",
   "license": "MIT",
   "repository": {

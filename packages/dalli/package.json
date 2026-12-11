@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/dalli",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "A memcached client for Trails, mirroring Ruby's dalli gem",
   "license": "MIT",
   "repository": {
