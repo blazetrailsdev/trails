@@ -617,7 +617,8 @@ function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }
         return undefined;
       }
     };
-    versionChanged = version(base) !== version(head);
+    const [before, after] = [version(base), version(head)];
+    versionChanged = before !== undefined && after !== undefined && before !== after;
   }
   const additive = (file) => {
     if (zero) return false;
