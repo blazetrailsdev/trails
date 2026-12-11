@@ -68,6 +68,30 @@ A Rails test that asserts on a Minitest failure message or `diff` output loses
 that assertion permanently. Record it with a row in
 `packages/<pkg>/parity/assertion-receipts.ts`.
 
+## Porting a webrat call
+
+webrat is not ported or vendored, as Capybara is not
+([packages/actionpack/CLAUDE.md § "System testing runs on Vitest"](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting)).
+A gem test that drives pages through webrat (devise's
+`test/integration/**`) runs on the `SystemTestCase` carrier, and each call is
+written as the Playwright `page` locator or `expect.element` assertion that
+holds the same fact. No `visit` / `fillIn` / `assertContain` helper is added
+under any name.
+
+| webrat                   | Playwright                                                          |
+| ------------------------ | ------------------------------------------------------------------- |
+| `visit path`             | `await page.goto(path)`                                             |
+| `fill_in "x", with: v`   | `await page.getByLabel("x").fill(v)`                                |
+| `check "x"`              | `await page.getByLabel("x").check()`                                |
+| `click_button "x"`       | `await page.getByRole("button", { name: "x" }).click()`             |
+| `click_link "x"`         | `await page.getByRole("link", { name: "x" }).click()`               |
+| `assert_contain "x"`     | `await expect.element(page.getByText("x")).toBeVisible()`           |
+| `assert_not_contain "x"` | `await expect.element(page.getByText("x")).not.toBeInTheDocument()` |
+| `assert_have_selector s` | `await expect.element(page.locator(s)).toBeInTheDocument()`         |
+| `within s do … end`      | locators scoped to `page.locator(s)`                                |
+
+Ruled by the operator on 2026-12-11.
+
 ## Rails-private helpers and `@internal` JSDoc
 
 **Rails-private helpers must carry `@internal` JSDoc.** The website's
