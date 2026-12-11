@@ -1,6 +1,7 @@
 import type { ActionMailer } from "@blazetrails/actionmailer";
 import { constantize } from "@blazetrails/activesupport";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import { Helpers } from "../../../mailers/helpers.js";
 import { Devise } from "../../../namespaces.js";
 
@@ -17,20 +18,18 @@ export class Mailer extends ParentMailer {
     include(this, Helpers);
   }
 
-  declare token: unknown;
-
   confirmationInstructions(record: object, token: unknown, opts: Options = {}): Promise<unknown> {
-    this.token = token;
+    rbObjIvarSet(this, "@token", token);
     return this.deviseMail(record, "confirmationInstructions", opts);
   }
 
   resetPasswordInstructions(record: object, token: unknown, opts: Options = {}): Promise<unknown> {
-    this.token = token;
+    rbObjIvarSet(this, "@token", token);
     return this.deviseMail(record, "resetPasswordInstructions", opts);
   }
 
   unlockInstructions(record: object, token: unknown, opts: Options = {}): Promise<unknown> {
-    this.token = token;
+    rbObjIvarSet(this, "@token", token);
     return this.deviseMail(record, "unlockInstructions", opts);
   }
 

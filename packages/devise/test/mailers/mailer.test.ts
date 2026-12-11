@@ -2,7 +2,7 @@ import "../test-helper.js";
 import { describe, expect, it } from "vitest";
 import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import { Mailer as DeviseMailer } from "../../lib/app/mailers/devise/mailer.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { createUser } from "../support/helpers.js";
@@ -21,7 +21,7 @@ describe("MailerTest", () => {
       }
 
       override confirmationInstructions(record: object, token: unknown, opts = {}) {
-        this.token = token;
+        rbObjIvarSet(this, "@token", token);
         return this.deviseMail(record, "confirmationInstructions", opts, (format: unknown) =>
           (format as { html(options: Record<string, unknown>): unknown }).html({
             contentTransferEncoding: "7bit",
@@ -54,7 +54,7 @@ describe("MailerTest", () => {
       }
 
       override confirmationInstructions(record: object, token: unknown, opts = {}) {
-        this.token = token;
+        rbObjIvarSet(this, "@token", token);
         return this.deviseMail(record, "confirmationInstructions", opts);
       }
 
