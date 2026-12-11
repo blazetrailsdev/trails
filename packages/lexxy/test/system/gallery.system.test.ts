@@ -39,6 +39,7 @@ describe("GalleryTest", () => {
 
     await assertGalleryWithImages({ count: 2 });
 
+    await page.locator("lexxy-editor:valid").waitFor();
     await page.getByRole("button", { name: "Update Post" }).click();
     await page.waitForURL(t.postUrl(await fx.posts("empty")));
 

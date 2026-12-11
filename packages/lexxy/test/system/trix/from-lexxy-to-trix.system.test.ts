@@ -93,6 +93,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await assertSelector(page, ".attachment-gallery");
     await findEditor(page).send("With gallery");
 
+    await page.locator("lexxy-editor:valid").waitFor();
     await page.getByRole("button", { name: "Create Post" }).click();
 
     await assertText(page, "Post was successfully created.");
