@@ -12,8 +12,8 @@ export interface ExplainHost {
 export async function collectingQueriesForExplain(
   fn: () => Promise<unknown>,
 ): Promise<[string, unknown[]][]> {
-  ExplainRegistry.collect = true;
   try {
+    ExplainRegistry.start();
     await fn();
     return ExplainRegistry.queries;
   } finally {

@@ -99,6 +99,10 @@ return type.
   (`:144`). Both bodies are synchronous and are reached from `new`, so the
   awaited monitor cannot wrap them. `LOCK.synchronize` calls its block in
   line, as the queue's does, and the `:109` re-check stays inside it.
+- **A bare `block()`, too**: `ExplainRegistry::Subscriber::MUTEX`
+  (`activerecord/lib/active_record/explain_registry.rb:12-23`).
+  `ensure_subscribed` is synchronous and reached from `start`, so `MUTEX`
+  calls its block in line and the `@subscribed` re-check stays inside it.
 
 This is a genuine language shortcoming, ratified repo-wide here. If one of those
 bodies ever gains an `await`, it gains the monitor in the same change.

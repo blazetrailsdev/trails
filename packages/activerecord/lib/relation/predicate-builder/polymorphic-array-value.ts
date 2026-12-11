@@ -1,30 +1,20 @@
 import type { Base } from "../../base.js";
+import type { BelongsToReflection } from "../../reflection.js";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ActiveRecord } from "../../namespaces.js";
 export class PolymorphicArrayValue {
-  private readonly _associatedTable: {
-    joinForeignKey: string | string[];
-    joinForeignType: string;
-    joinPrimaryKey(klass?: unknown): string | string[];
-  };
+  private readonly _reflection: BelongsToReflection;
   private readonly _values: unknown[];
 
-  constructor(
-    associatedTable: {
-      joinForeignKey: string | string[];
-      joinForeignType: string;
-      joinPrimaryKey(klass?: unknown): string | string[];
-    },
-    values: unknown[],
-  ) {
-    this._associatedTable = associatedTable;
+  constructor(reflection: BelongsToReflection, values: unknown[]) {
+    this._reflection = reflection;
     this._values = values;
   }
 
   /** @internal */
-  private get associatedTable() {
-    return this._associatedTable;
+  private get reflection() {
+    return this._reflection;
   }
 
   /** @internal */
@@ -34,13 +24,13 @@ export class PolymorphicArrayValue {
 
   queries(): Map<unknown, unknown>[] {
     if (this.values.length === 0) {
-      return [new Map([[this.associatedTable.joinForeignKey, this.values]])];
+      return [new Map([[this.reflection.joinForeignKey, this.values]])];
     }
 
     return Array.from(this.typeToIdsMapping(), ([type, ids]) => {
       const query = new Map<unknown, unknown>();
-      if (type != null) query.set(this.associatedTable.joinForeignType, type);
-      query.set(this.associatedTable.joinForeignKey, ids);
+      if (type != null) query.set(this.reflection.joinForeignType, type);
+      query.set(this.reflection.joinForeignKey, ids);
       return query;
     });
   }
@@ -59,7 +49,7 @@ export class PolymorphicArrayValue {
 
   /** @internal */
   private primaryKey(value: unknown): string | string[] {
-    return this.associatedTable.joinPrimaryKey(this.klass(value));
+    return this.reflection.joinPrimaryKey(this.klass(value));
   }
 
   /** @internal */

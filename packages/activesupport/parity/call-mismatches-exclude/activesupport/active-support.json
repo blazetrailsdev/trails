@@ -1,9 +1,0 @@
-[
-  {
-    "package": "activesupport",
-    "tsFile": "active-support.ts",
-    "rubyName": "to_time_preserves_timezone",
-    "call": "warn",
-    "reason": "Rails 8.1 deprecates the reader and keeps its own ivar; the 8.0 compatibility tests still drive preserve_timezone through it. CONVERGEABLE converge-rails-8-1-flip-skips."
-  }
-]

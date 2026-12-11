@@ -38,9 +38,9 @@ describe("Quoting interface", () => {
   it("SQLite3Adapter dispatches quote/quotedTrue to its own dialect", async () => {
     const adapter = new SQLite3Adapter({ database: ":memory:" });
     try {
-      expect(adapter.quotedTrue()).toBe("1");
-      expect(adapter.quotedFalse()).toBe("0");
-      expect(adapter.quote(true)).toBe("1");
+      expect(adapter.quotedTrue()).toBe("TRUE");
+      expect(adapter.quotedFalse()).toBe("FALSE");
+      expect(adapter.quote(true)).toBe("TRUE");
       expect(adapter.quoteColumnName("foo")).toBe('"foo"');
     } finally {
       await adapter.disconnectBang();

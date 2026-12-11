@@ -31,10 +31,7 @@ import {
 import { deprecator } from "./deprecator.js";
 import { ActiveSupport } from "./namespaces.js";
 import { inTimeZone, type DateOrTime } from "./core-ext/date-and-time/zones.js";
-import {
-  preserveTimezone,
-  utcToLocalReturnsUtcOffsetTimes,
-} from "./core-ext/date-and-time/compatibility.js";
+import { utcToLocalReturnsUtcOffsetTimes } from "./core-ext/date-and-time/compatibility.js";
 
 export interface ChangeOptions extends TimeChangeOptions {
   zone?: unknown;
@@ -114,8 +111,6 @@ export class TimeWithZone {
   private _timeZone!: TimeZone | Timezone;
   private _period?: TimezonePeriod;
   private _toTimeWithTimezone?: Time;
-  private _toTimeWithInstanceOffset?: Time;
-  private _toTimeWithSystemOffset?: Time;
 
   constructor(
     utcTime: TimeLike | TemporalTime | null,
@@ -391,13 +386,7 @@ export class TimeWithZone {
   }
 
   toTime(): Time {
-    if (this.preserveTimezone() === ":zone") {
-      return (this._toTimeWithTimezone ??= this.getlocal(this.timeZone));
-    } else if (this.preserveTimezone()) {
-      return (this._toTimeWithInstanceOffset ??= this.getlocal(this.utcOffset));
-    } else {
-      return (this._toTimeWithSystemOffset ??= this.getlocal());
-    }
+    return (this._toTimeWithTimezone ??= this.getlocal(this.timeZone));
   }
 
   toA(): [
@@ -858,10 +847,6 @@ export class TimeWithZone {
 
   private durationOfVariableLength(obj: unknown): boolean {
     return obj instanceof Duration && obj.isVariable();
-  }
-
-  preserveTimezone(): boolean | string {
-    return preserveTimezone();
   }
 
   utcToLocalReturnsUtcOffsetTimes(): boolean {
