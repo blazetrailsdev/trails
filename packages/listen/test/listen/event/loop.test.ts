@@ -36,20 +36,23 @@ describe("Listen::Event::Loop", () => {
 
   describe("#start", () => {
     it("is started", async () => {
-      threadRunsBlock();
+      const threadNew = threadRunsBlock();
       const loop = subject();
       await loop.start();
       expect(loopFor).toHaveBeenCalledWith(1.234);
-      expect(loop.isStarted()).toBe(true);
+      expect(threadNew).toHaveBeenCalledWith("waitThread", expect.anything());
+      expect(loop.isStarted()).toBeTruthy();
     });
 
     describe("when start is called again", () => {
       it("returns silently", async () => {
-        threadRunsBlock();
+        const threadNew = threadRunsBlock();
         const loop = subject();
         await loop.start();
         expect(loopFor).toHaveBeenCalledWith(1.234);
-        await expect(loop.start()).resolves.toBeUndefined();
+        expect(threadNew).toHaveBeenCalledWith("waitThread", expect.anything());
+        await loop.start();
+        expect(threadNew).toHaveBeenCalledTimes(1);
       });
     });
 

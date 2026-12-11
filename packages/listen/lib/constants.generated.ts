@@ -13,6 +13,7 @@ import * as m10 from "./silencer/controller.js";
 import * as m11 from "./thread.js";
 
 defineConstants([
+  [() => m0, "Error", "Listen::Error"],
   [() => m0, "INotifyMaxWatchesExceeded", "Listen::Error::INotifyMaxWatchesExceeded"],
   [() => m0, "NotStarted", "Listen::Error::NotStarted"],
   [() => m0, "SymlinkLoop", "Listen::Error::SymlinkLoop"],
@@ -21,7 +22,9 @@ defineConstants([
   [() => m3, "Processor", "Listen::Event::Processor"],
   [() => m4, "Queue", "Listen::Event::Queue"],
   [() => m4, "Config", "Listen::Event::Queue::Config"],
-  [() => m5, "State", "Listen::Fsm::State"],
+  [() => m5, "FSM", "Listen::FSM"],
+  [() => m5, "ClassMethods", "Listen::FSM::ClassMethods"],
+  [() => m5, "State", "Listen::FSM::State"],
   [() => m6, "Listener", "Listen::Listener"],
   [() => m7, "MonotonicTime", "Listen::MonotonicTime"],
   [() => m8, "QueueOptimizer", "Listen::QueueOptimizer"],

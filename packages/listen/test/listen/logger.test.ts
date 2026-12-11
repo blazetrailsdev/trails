@@ -201,6 +201,7 @@ describe("logger.rb", () => {
 
           subject();
 
+          expect(warn).not.toHaveBeenCalledWith(`${message}\n`);
           expect(warn).not.toHaveBeenCalled();
         });
       });
@@ -212,6 +213,7 @@ describe("logger.rb", () => {
 
             subject();
 
+            expect(warn).not.toHaveBeenCalledWith(`${message}\n`);
             expect(warn).not.toHaveBeenCalled();
           });
         });

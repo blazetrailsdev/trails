@@ -2,7 +2,9 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 import type { ListenerBlock } from "./listener.js";
 
+import { Error } from "./error.js";
 import { Config } from "./event/config.js";
+import { Loop } from "./event/loop.js";
 import { Processor } from "./event/processor.js";
 import { Queue } from "./event/queue.js";
 import { Listener, type ListenerOptions } from "./listener.js";
@@ -13,6 +15,7 @@ import {
   setAdapterWarnBehavior,
   setLogger,
 } from "./logger.js";
+import { FSM } from "./fsm.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
 import { VERSION } from "./version.js";
@@ -25,7 +28,9 @@ export { Listener, type ListenerBlock, type ListenerOptions } from "./listener.j
 const listeners: WeakRef<Listener>[] = [];
 
 export const Listen = {
-  Event: { Config, Processor, Queue },
+  Error,
+  Event: { Config, Loop, Processor, Queue },
+  FSM,
   Listener,
   QueueOptimizer,
   Silencer,

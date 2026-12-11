@@ -3,7 +3,7 @@ import { subscribe, type AsyncSubscription, type Event } from "@parcel/watcher";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { type Extended, include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
@@ -50,10 +50,6 @@ export interface Listener extends Included<typeof FSM> {
 }
 
 export class Listener {
-  declare static startState: typeof ClassMethods.startState;
-  declare static states: typeof ClassMethods.states;
-  declare static state: typeof ClassMethods.state;
-
   private _dirs: string[];
   private _options: ListenerOptions;
   private _subscriptions: AsyncSubscription[] = [];
@@ -181,12 +177,13 @@ export class Listener {
   }
 }
 include(Listener, FSM);
+const ListenerFSM = Listener as typeof Listener & Extended<typeof ClassMethods>;
 
-Listener.startState(":initializing");
+ListenerFSM.startState(":initializing");
 
-Listener.state(":initializing", { to: [":backendStarted", ":stopped"] });
+ListenerFSM.state(":initializing", { to: [":backendStarted", ":stopped"] });
 
-Listener.state(
+ListenerFSM.state(
   ":backendStarted",
   { to: [":processingEvents", ":stopped"] },
   async function (this: Listener) {
@@ -194,7 +191,7 @@ Listener.state(
   },
 );
 
-Listener.state(
+ListenerFSM.state(
   ":processingEvents",
   { to: [":paused", ":stopped"] },
   async function (this: Listener) {
@@ -202,11 +199,11 @@ Listener.state(
   },
 );
 
-Listener.state(":paused", { to: [":processingEvents", ":stopped"] }, function (this: Listener) {
+ListenerFSM.state(":paused", { to: [":processingEvents", ":stopped"] }, function (this: Listener) {
   this._processor.pause();
 });
 
-Listener.state(":stopped", { to: [":backendStarted"] }, async function (this: Listener) {
+ListenerFSM.state(":stopped", { to: [":backendStarted"] }, async function (this: Listener) {
   await this._stopBackend();
   await this._processor.stop();
 });

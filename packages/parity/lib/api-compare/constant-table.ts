@@ -153,6 +153,7 @@ async function buildLoader(dir: string): Promise<Loader> {
   const inflector = new GeneratorsInflector();
   inflector.inflect({
     gem_version: "VERSION",
+    fsm: "FSM",
     ...Object.fromEntries(
       Object.values(TOKEN_RENAMES)
         .filter((to) => to.toLowerCase() !== "trails")

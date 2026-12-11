@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { type Extended, include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
 import type { Thread } from "@blazetrails/ruby-compat/thread";
@@ -20,10 +20,6 @@ export class Loop {
   static NotStarted = ListenError.NotStarted;
 
   static MAX_STARTUP_SECONDS = 5.0;
-
-  declare static startState: typeof ClassMethods.startState;
-  declare static states: typeof ClassMethods.states;
-  declare static state: typeof ClassMethods.state;
 
   private _config: Config;
   private _waitThread: Thread | null;
@@ -51,7 +47,7 @@ export class Loop {
 
     await this._transitionBang(":starting");
 
-    this._waitThread = ListenThread.new("wait_thread", () => this._processChanges());
+    this._waitThread = ListenThread.new("waitThread", () => this._processChanges());
 
     logger().debug("Waiting for processing to start...");
 
@@ -93,9 +89,10 @@ export class Loop {
   }
 }
 include(Loop, FSM);
+const LoopFSM = Loop as typeof Loop & Extended<typeof ClassMethods>;
 
-Loop.startState(":preStart");
-Loop.state(":preStart");
-Loop.state(":starting");
-Loop.state(":started");
-Loop.state(":stopped");
+LoopFSM.startState(":preStart");
+LoopFSM.state(":preStart");
+LoopFSM.state(":starting");
+LoopFSM.state(":started");
+LoopFSM.state(":stopped");

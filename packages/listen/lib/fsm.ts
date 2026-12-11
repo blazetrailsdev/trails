@@ -8,7 +8,7 @@ import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbo
 export type StateBlock = (this: never) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
-interface FSMClass {
+export interface FSMClass {
   /** @internal */
   _startState?: string;
   /** @internal */
@@ -18,7 +18,7 @@ interface FSMClass {
 }
 
 /** @noRailsEquivalent PERMANENT */
-interface FSMHost {
+export interface FSMHost {
   constructor: FSMClass;
   /** @internal */
   _fsmInitialized?: boolean;
@@ -52,8 +52,8 @@ export class State {
         : null;
   }
 
-  async call(obj: object): Promise<void> {
-    if (this._block != null) await (this._block as (this: object) => unknown).call(obj);
+  async call(obj: object): Promise<unknown> {
+    return this._block != null ? await (this._block as (this: object) => unknown).call(obj) : null;
   }
 
   isValidTransition(newState: string): boolean {

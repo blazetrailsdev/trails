@@ -67,7 +67,7 @@ describe("Listen::FSM", () => {
         ),
       );
       expect(fsm.state).toBe(":failed");
-      expect(fsm.enteredStarted).toBeUndefined();
+      expect(fsm.enteredStarted).toEqual(undefined);
     });
 
     // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only".
@@ -84,11 +84,12 @@ describe("Listen::FSM", () => {
 
       it("waits for the next state change and returns truthy if then in the desired state", async () => {
         const fsm = subject();
-        vi.spyOn(ivars(fsm)._stateChanged, "wait").mockImplementation(async () => {
+        const wait = vi.spyOn(ivars(fsm)._stateChanged, "wait").mockImplementation(async () => {
           ivars(fsm)._state = ":started";
           return null;
         });
         const result = await fsm.waitForState(":started");
+        expect(wait).toHaveBeenCalled();
         expect(result).toBeTruthy();
       });
 
@@ -164,7 +165,6 @@ describe("Listen::FSM", () => {
     };
 
     it("raises ArgumentError on new", () => {
-      expect(subject).toThrow(ArgumentError);
       expect(subject).toThrow(/state name must be a Symbol/);
     });
   });

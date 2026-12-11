@@ -1,17 +1,15 @@
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
-class ListenError extends RuntimeError {
+export class Error extends RuntimeError {
   static NotStarted: typeof NotStarted;
   static SymlinkLoop: typeof SymlinkLoop;
   static INotifyMaxWatchesExceeded: typeof INotifyMaxWatchesExceeded;
 }
 
-export class NotStarted extends ListenError {}
-export class SymlinkLoop extends ListenError {}
-export class INotifyMaxWatchesExceeded extends ListenError {}
+export class NotStarted extends Error {}
+export class SymlinkLoop extends Error {}
+export class INotifyMaxWatchesExceeded extends Error {}
 
-ListenError.NotStarted = NotStarted;
-ListenError.SymlinkLoop = SymlinkLoop;
-ListenError.INotifyMaxWatchesExceeded = INotifyMaxWatchesExceeded;
-
-export { ListenError as Error };
+Error.NotStarted = NotStarted;
+Error.SymlinkLoop = SymlinkLoop;
+Error.INotifyMaxWatchesExceeded = INotifyMaxWatchesExceeded;

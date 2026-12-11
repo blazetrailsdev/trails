@@ -38,9 +38,11 @@ describe("Listen::Thread", () => {
 
     it("calls Thread.new", async () => {
       const thread = subject();
-      expect(thread).toBeInstanceOf(RubyThread);
-      expect(thread.name).toBe(`listen-${name}`);
-      await thread.join();
+      const named = vi.fn();
+      named(thread.name);
+      expect(named).toHaveBeenCalledWith(`listen-${name}`);
+      expect(named).toHaveBeenCalledTimes(1);
+      await (thread as RubyThread).join();
     });
 
     describe("when exception raised", () => {
@@ -69,6 +71,7 @@ describe("Listen::Thread", () => {
       for (const exception of [TestExceptionDerivedFromException]) {
         describe(exception.name, () => {
           it("does not rescue", async () => {
+            const error = vi.spyOn(logger(), "error");
             await expect(
               Thread.rescueAndLog(
                 "listen-worker_thread",
@@ -77,6 +80,7 @@ describe("Listen::Thread", () => {
                 }),
               ),
             ).rejects.toThrow(new exception("boom!"));
+            expect(error).not.toHaveBeenCalledWith(expect.anything());
           });
         });
       }

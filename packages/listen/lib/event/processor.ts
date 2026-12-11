@@ -1,3 +1,5 @@
+import { type Extended } from "@blazetrails/ruby-compat/include";
+import type { ClassMethods } from "../fsm.js";
 import type { Queue as ThreadQueue } from "@blazetrails/ruby-compat/queue";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -60,7 +62,9 @@ export class Processor {
   /** @internal */
   private async _waitUntilNoLongerPaused(): Promise<void> {
     await this._listener.waitForState(
-      ...Object.keys(Listener.states()).filter((s) => s !== ":paused"),
+      ...Object.keys((Listener as typeof Listener & Extended<typeof ClassMethods>).states()).filter(
+        (s) => s !== ":paused",
+      ),
     );
   }
 

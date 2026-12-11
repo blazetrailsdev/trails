@@ -1219,7 +1219,7 @@
       "sax-parser.ts::SaxParser": "LibXML::XML::SaxParser"
     }
   },
-  "listen": { "rows": 11, "excluded": [], "unwalked": [], "residue": {} },
+  "listen": { "rows": 19, "excluded": [], "unwalked": ["fsm.ts::FSM"], "residue": {} },
   "mail": {
     "rows": 132,
     "excluded": ["multibyte/encoding-error.ts::EncodingError"],
