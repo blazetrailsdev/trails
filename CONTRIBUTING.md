@@ -78,17 +78,22 @@ written as the Playwright `page` locator or `expect.element` assertion that
 holds the same fact. No `visit` / `fillIn` / `assertContain` helper is added
 under any name.
 
-| webrat                   | Playwright                                                          |
-| ------------------------ | ------------------------------------------------------------------- |
-| `visit path`             | `await page.goto(path)`                                             |
-| `fill_in "x", with: v`   | `await page.getByLabel("x").fill(v)`                                |
-| `check "x"`              | `await page.getByLabel("x").check()`                                |
-| `click_button "x"`       | `await page.getByRole("button", { name: "x" }).click()`             |
-| `click_link "x"`         | `await page.getByRole("link", { name: "x" }).click()`               |
-| `assert_contain "x"`     | `await expect.element(page.getByText("x")).toBeVisible()`           |
-| `assert_not_contain "x"` | `await expect.element(page.getByText("x")).not.toBeInTheDocument()` |
-| `assert_have_selector s` | `await expect.element(page.locator(s)).toBeInTheDocument()`         |
-| `within s do … end`      | locators scoped to `page.locator(s)`                                |
+| webrat                    | Playwright                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `visit path`              | `await page.goto(path)`                                                              |
+| `fill_in "x", with: v`    | `await page.getByLabel("x").fill(v)`; `#x` / `[name="x"]` where `x` is an id or name |
+| `check "x"`               | `await page.getByLabel("x").check()`, located as `fill_in`                           |
+| `click_button "x"`        | `await page.getByRole("button", { name: "x" }).click()`                              |
+| `click_button` (no value) | `await page.getByRole("button").first().click()`                                     |
+| `click_link "x"`          | `await page.getByRole("link", { name: "x" }).click()`                                |
+| `assert_contain "x"`      | `await expect.element(page.locator("body")).toHaveTextContent("x")`                  |
+| `assert_not_contain "x"`  | `await expect.element(page.locator("body")).not.toHaveTextContent("x")`              |
+| `assert_have_selector s`  | `await expect.element(page.locator(s)).toBeInTheDocument()`                          |
+| `within s do … end`       | locators scoped to `page.locator(s)`                                                 |
+
+`assert_contain` reads the page's text as a case-sensitive substring (or a
+Regexp, passed through as-is), whether or not the element is visible, so it is
+`toHaveTextContent` on `body`, not `getByText(...).toBeVisible()`.
 
 Ruled by the operator on 2026-12-11.
 
