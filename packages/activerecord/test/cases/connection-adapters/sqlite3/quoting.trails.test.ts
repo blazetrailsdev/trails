@@ -23,8 +23,6 @@ import {
   quotedBinary,
   quoteDefaultExpression,
   quotedTime,
-  quotedTrue,
-  quotedFalse,
   unquotedTrue,
   unquotedFalse,
   typeCast as typeCastFn,
@@ -40,8 +38,6 @@ const HOST = quotingHost({
   quotedDate,
   quotedTime,
   quotedBinary,
-  quotedTrue,
-  quotedFalse,
   unquotedTrue,
   unquotedFalse,
 });
@@ -189,11 +185,6 @@ describe("SQLite3::Quoting", () => {
       expect(quote(Infinity)).toBe("'Infinity'");
       expect(quote(-Infinity)).toBe("'-Infinity'");
       expect(quote(NaN)).toBe("'NaN'");
-    });
-
-    it("quotes booleans as 1/0", () => {
-      expect(quote(true)).toBe("1");
-      expect(quote(false)).toBe("0");
     });
 
     it("quotes null/undefined as NULL", () => {

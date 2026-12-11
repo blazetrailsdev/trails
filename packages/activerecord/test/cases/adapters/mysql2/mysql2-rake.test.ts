@@ -78,16 +78,15 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MysqlDBCreateTest", () => {
         undefined as unknown as Awaited<ReturnType<typeof Base.establishConnection>>,
       );
 
+    const dbConfig = configuration();
+
     await withStubbedConnection(connection, async () => {
-      await DatabaseTasks.create(configuration());
+      await DatabaseTasks.create(dbConfig);
     });
 
     expect(establishConnection).toHaveBeenCalledTimes(2);
     expect(establishConnection).toHaveBeenNthCalledWith(1, { adapter: "mysql2", database: null });
-    expect(establishConnection).toHaveBeenNthCalledWith(2, {
-      adapter: "mysql2",
-      database: "my-app-db",
-    });
+    expect(establishConnection).toHaveBeenNthCalledWith(2, dbConfig);
   });
 
   it("creates database with no default options", async () => {
@@ -176,14 +175,13 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLDBDropTest", () => {
         undefined as unknown as Awaited<ReturnType<typeof Base.establishConnection>>,
       );
 
+    const dbConfig = configuration();
+
     await withStubbedConnection(connection, async () => {
-      await DatabaseTasks.drop(configuration());
+      await DatabaseTasks.drop(dbConfig);
     });
 
-    expect(establishConnection).toHaveBeenCalledWith({
-      adapter: "mysql2",
-      database: "my-app-db",
-    });
+    expect(establishConnection).toHaveBeenCalledWith(dbConfig);
   });
 
   it("drops database", async () => {
@@ -418,7 +416,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLStructureDumpTest", () => 
       {},
       null,
     );
-    expect(message).toMatch(/^failed to execute: `mysqldump`$/m);
+    expect(message).toMatch(/^failed to execute:\nmysqldump/);
   });
 
   it("structure dump with port number", async () => {

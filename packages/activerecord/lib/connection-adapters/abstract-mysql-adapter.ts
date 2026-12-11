@@ -203,6 +203,10 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     return this.findCmdAndExec(databaseCli()["mysql"], ...args);
   }
 
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return AbstractMysqlAdapter.NATIVE_DATABASE_TYPES;
+  }
+
   override async getDatabaseVersion(): Promise<Version> {
     const fullVersionString = await this.getFullVersion();
     const versionString = this.versionString(fullVersionString);
@@ -316,10 +320,6 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
 
   override async releaseAdvisoryLock(lockName: number | bigint | string): Promise<boolean> {
     return (await this.queryValue(`SELECT RELEASE_LOCK(${this.quote(String(lockName))})`)) === 1;
-  }
-
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return AbstractMysqlAdapter.NATIVE_DATABASE_TYPES;
   }
 
   indexAlgorithms(): Record<string, string> {
@@ -1254,11 +1254,46 @@ WHERE fk.referenced_column_name IS NOT NULL
 
   /** @internal */
   async columnDefinitions(tableName: string): Promise<Record<string, unknown>[]> {
-    const result = await this.internalExecQuery(
-      `SHOW FULL FIELDS FROM ${this.quoteTableName(tableName)}`,
-      "SCHEMA",
-    );
-    return result.toArray();
+    const fields = (
+      await this.internalExecQuery(
+        `SHOW FULL FIELDS FROM ${this.quoteTableName(tableName)}`,
+        "SCHEMA",
+        [],
+        { allowRetry: true },
+      )
+    ).toArray();
+
+    if (this.isMariadb()) await this.updateFieldsForMariadb(tableName, fields);
+
+    return fields;
+  }
+
+  /** @internal */
+  async updateFieldsForMariadb(
+    tableName: string,
+    fields: Record<string, unknown>[],
+  ): Promise<void> {
+    const hasFunctionDefaultCandidate = fields.some((field) => {
+      const default_ = field["Default"] as string | null;
+      return (
+        default_ != null && /[a-zA-Z_]\w*\(/.test(default_) && !/^CURRENT_TIMESTAMP/i.test(default_)
+      );
+    });
+
+    if (hasFunctionDefaultCandidate) {
+      const tableInfo = await this.createTableInfo(tableName);
+      for (const field of fields) {
+        const default_ = field["Default"] as string | null;
+        if (!(default_ != null && /[a-zA-Z_]\w*\(/.test(default_))) continue;
+        if (/^CURRENT_TIMESTAMP/i.test(default_)) continue;
+
+        const fieldName = field["Field"] as string;
+        const match = tableInfo?.match(new RegExp(`\`${fieldName}\` .+ DEFAULT ('|\\d+|[A-z]+)`));
+        if (match && /^[A-z]/.test(match[1]!)) {
+          field["Extra"] = "DEFAULT_GENERATED";
+        }
+      }
+    }
   }
 
   static override readonly EXTENDED_TYPE_MAPS: InstanceType<

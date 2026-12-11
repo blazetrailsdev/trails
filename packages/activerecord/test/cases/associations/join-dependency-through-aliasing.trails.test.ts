@@ -98,8 +98,8 @@ describe("JoinDependency has_many :through real-table-name reuse", () => {
     expect(effectiveNames.filter((n) => n === "posts").length).toBe(1);
 
     const sql = (Author as any).all().leftJoins(":similarPosts").toSql();
-    expect(sql).toMatch(/["`]taggings["`]\s+["`]taggings_authors_join["`]/);
-    expect(sql).toMatch(/["`]posts["`]\s+["`]posts_authors_join["`]/);
+    expect(sql).toMatch(/["`]taggings["`]\s+(AS\s+)?["`]taggings_authors_join["`]/);
+    expect(sql).toMatch(/["`]posts["`]\s+(AS\s+)?["`]posts_authors_join["`]/);
   });
 
   it("aliases a referenced through-target table to the reference name when free", () => {

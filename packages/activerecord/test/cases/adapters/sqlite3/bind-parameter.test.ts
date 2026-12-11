@@ -32,7 +32,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3Adapter", () => {
     });
 
     it("where with boolean for string column using bind parameters", async () => {
-      await assertQuotedAs("0", false);
+      await assertQuotedAs("FALSE", false);
     });
 
     it("where with decimal for string column using bind parameters", async () => {

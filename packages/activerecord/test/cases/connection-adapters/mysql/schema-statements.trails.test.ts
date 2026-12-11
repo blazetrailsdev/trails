@@ -9,7 +9,6 @@ import {
 import {
   isRowFormatDynamicByDefault,
   defaultRowFormat,
-  defaultType,
   newColumnFromField,
   type MysqlColumnReflectionHost,
   fetchTypeMetadata,
@@ -122,28 +121,11 @@ describe("MySQL::SchemaStatements", () => {
   };
 
   const reflectionHost = (
-    createTableInfo: string | null = null,
+    isMariadb = false,
     lookupCastType: MysqlColumnReflectionHost["lookupCastType"] = baseLookupCastType,
   ): MysqlColumnReflectionHost => ({
-    createTableInfo: () => Promise.resolve(createTableInfo),
+    isMariadb: () => isMariadb,
     lookupCastType,
-  });
-
-  it("defaultType: parses string/integer/function defaults", async () => {
-    expect(
-      await defaultType.call(reflectionHost("`name` varchar(255) DEFAULT 'admin'"), "t", "name"),
-    ).toBe("string");
-    expect(await defaultType.call(reflectionHost("`count` int DEFAULT 42"), "t", "count")).toBe(
-      "integer",
-    );
-    expect(
-      await defaultType.call(
-        reflectionHost("`updated_at` datetime DEFAULT NOW"),
-        "t",
-        "updated_at",
-      ),
-    ).toBe("function");
-    expect(await defaultType.call(reflectionHost(null), "t", "name")).toBeUndefined();
   });
 
   it("newColumnFromField: builds Column from SHOW COLUMNS field hash", async () => {
@@ -293,7 +275,7 @@ describe("MySQL::SchemaStatements", () => {
 
   it("fetchTypeMetadata: uses lookupCastType for limit/precision/scale", () => {
     const lookup = () => castTypeNamed("integer", 8);
-    const meta = fetchTypeMetadata.call(reflectionHost(null, lookup), "bigint unsigned", "");
+    const meta = fetchTypeMetadata.call(reflectionHost(false, lookup), "bigint unsigned", "");
     expect(meta.type).toBe("integer");
     expect(meta.limit).toBe(8);
   });
@@ -301,7 +283,7 @@ describe("MySQL::SchemaStatements", () => {
   it("newColumnFromField: limit from lookupCastType is preserved on Column", async () => {
     const lookup = () => castTypeNamed("integer", 8);
     const col = await newColumnFromField.call(
-      reflectionHost(null, lookup),
+      reflectionHost(false, lookup),
       "t",
       {
         Field: "id",
@@ -317,7 +299,7 @@ describe("MySQL::SchemaStatements", () => {
 
   it("fetchTypeMetadata: lookupCastType boolean mapping (tinyint(1) emulation)", () => {
     const lookup = () => castTypeNamed("boolean");
-    const meta = fetchTypeMetadata.call(reflectionHost(null, lookup), "tinyint(1)", "");
+    const meta = fetchTypeMetadata.call(reflectionHost(false, lookup), "tinyint(1)", "");
     expect(meta.type).toBe("boolean");
   });
 
