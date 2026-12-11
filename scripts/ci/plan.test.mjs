@@ -679,3 +679,24 @@ describe("graph-derived package gates", () => {
     expect(out.actionpack_affected).toBe("true");
   });
 });
+
+describe("example and website gates on a pull request", () => {
+  const at = (files, event = "pull_request") => gates({ files, event, manifests: readManifests() });
+
+  it("a package-only change fires neither", () => {
+    const out = at(["packages/activerecord/src/base.ts", "packages/trails-tsc/src/index.ts"]);
+    expect(out.examples_affected).toBe("false");
+    expect(out.website_affected).toBe("false");
+  });
+
+  it("their own paths fire them", () => {
+    expect(at(["examples/chat/app/x.ts"]).examples_affected).toBe("true");
+    expect(at(["packages/website/docs/x.ts"]).website_affected).toBe("true");
+  });
+
+  it("a push fires both", () => {
+    const out = at(["packages/activerecord/src/base.ts"], "push");
+    expect(out.examples_affected).toBe("true");
+    expect(out.website_affected).toBe("true");
+  });
+});
