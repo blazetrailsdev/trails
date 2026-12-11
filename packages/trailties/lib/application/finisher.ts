@@ -61,7 +61,7 @@ export interface FinisherConfig {
 
 export interface FinisherRoutesReloader {
   eagerLoad: boolean;
-  runAfterLoadPaths: () => void;
+  runOnceAfterLoadPaths: (() => void) | null;
   prefetchBang(): Promise<void>;
   execute(): void;
   executeUnlessLoaded(): true | null;
@@ -239,7 +239,7 @@ Finisher.initializer("add_internal_routes", async function (this: FinisherHost) 
     this.get("/trails/info", { to: "trails/info#index", internal: true });
   });
 
-  this.routesReloader().runAfterLoadPaths = () => {
+  this.routesReloader().runOnceAfterLoadPaths = () => {
     this.routes().append(function () {
       this.get("/", { to: "trails/welcome#index", internal: true });
     });

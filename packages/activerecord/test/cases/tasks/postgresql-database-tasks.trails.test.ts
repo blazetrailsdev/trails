@@ -148,10 +148,10 @@ describe("PostgreSQLDatabaseTasks", () => {
     let args: string[] = [];
     vi.spyOn(
       tasks as unknown as {
-        runCmd: (cmd: string, args: string[], action: string) => Promise<void>;
+        runCmd: (cmd: string, ...args: string[]) => Promise<void>;
       },
       "runCmd",
-    ).mockImplementation(async (_cmd, passed) => {
+    ).mockImplementation(async (_cmd, ...passed) => {
       args = passed;
     });
     vi.spyOn(

@@ -124,7 +124,6 @@ describe("RailtieTest", () => {
       deprecation: "raise",
       disallowedDeprecation: "raise",
       disallowedDeprecationWarnings: ["bad"],
-      toTimePreservesTimezone: ":zone",
     } satisfies ActiveSupportConfig);
     const savedBehavior = deprecator.behavior;
     const savedDisallowed = deprecator.disallowedBehavior;

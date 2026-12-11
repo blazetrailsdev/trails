@@ -14,7 +14,7 @@ export class Column extends BaseColumn {
   /** @inventedArm if — PERMANENT */
   constructor(
     name: string,
-    defaultValue: string | Uint8Array | null,
+    defaultValue: string | boolean | Uint8Array | null,
     sqlTypeMetadata: SqlTypeMetadata | null = null,
     null_: boolean = true,
     defaultFunction: string | null = null,

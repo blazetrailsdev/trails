@@ -1,7 +1,6 @@
 import { deprecator } from "./deprecator.js";
 import { ErrorReporter, currentErrorReporter, _setErrorReporter } from "./error-reporter.js";
 import { ActiveSupport } from "./namespaces.js";
-import { preserveTimezone, setPreserveTimezone } from "./core-ext/date-and-time/compatibility.js";
 import * as Compatibility from "./core-ext/date-and-time/compatibility.js";
 import * as Autoload from "./dependencies/autoload.js";
 import type { Extended } from "@blazetrails/ruby-compat/include";
@@ -50,24 +49,21 @@ export function setCacheFormatVersion(value: number): void {
   ActiveSupport.Cache.formatVersion = value;
 }
 
-export function toTimePreservesTimezone(): boolean | string {
-  return preserveTimezone();
+let _toTimePreservesTimezone: boolean | string | null = null;
+
+export function toTimePreservesTimezone(): boolean | string | null {
+  deprecator().warn(
+    "`config.active_support.to_time_preserves_timezone` is deprecated and will be removed in Rails 8.2",
+  );
+  return _toTimePreservesTimezone;
 }
 
 export function setToTimePreservesTimezone(value: boolean | string | null | undefined): void {
-  if (value == null || value === false) {
-    deprecator().warn(
-      "`to_time` will always preserve the receiver timezone rather than system local time in Rails 8.1. " +
-        "To opt in to the new behavior, set `config.active_support.to_time_preserves_timezone = :zone`.",
-    );
-  } else if (value !== ":zone") {
-    deprecator().warn(
-      "`to_time` will always preserve the full timezone rather than offset of the receiver in Rails 8.1. " +
-        "To opt in to the new behavior, set `config.active_support.to_time_preserves_timezone = :zone`.",
-    );
-  }
+  deprecator().warn(
+    "`config.active_support.to_time_preserves_timezone` is deprecated and will be removed in Rails 8.2",
+  );
 
-  setPreserveTimezone(value ?? null);
+  _toTimePreservesTimezone = value ?? null;
 }
 
 export function utcToLocalReturnsUtcOffsetTimes(): boolean {

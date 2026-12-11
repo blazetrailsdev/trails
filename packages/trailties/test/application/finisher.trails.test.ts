@@ -109,7 +109,7 @@ class TestApp {
   reloaders: unknown[] = [];
   private _routesReloader: FinisherRoutesReloader = {
     eagerLoad: false,
-    runAfterLoadPaths: () => {},
+    runOnceAfterLoadPaths: null,
     prefetchBang: async () => {
       this.routesReloaderCalls.push("prefetch!");
     },
@@ -266,12 +266,12 @@ describe("Finisher", () => {
     ]);
   });
 
-  it("add_internal_routes appends the welcome route via run_after_load_paths", async () => {
+  it("add_internal_routes appends the welcome route via run_once_after_load_paths", async () => {
     Trails.env = "development";
     const app = new TestApp();
     await run(app, "add_internal_routes");
     app.internalRoutes.length = 0;
-    await app.routesReloader().runAfterLoadPaths();
+    app.routesReloader().runOnceAfterLoadPaths!();
     expect(app.internalRoutes).toEqual(["get / -> trails/welcome#index (internal)"]);
   });
 

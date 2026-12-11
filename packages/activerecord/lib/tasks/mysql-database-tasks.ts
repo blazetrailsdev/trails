@@ -1,56 +1,44 @@
 import "../constants.mysql-database-tasks.generated.js";
-import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
-import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { kernelArray } from "@blazetrails/activesupport";
 import type { Mysql2Adapter } from "../connection-adapters/mysql2-adapter.js";
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { HashConfig } from "../database-configurations/hash-config.js";
-import { Base } from "../base.js";
+import { AbstractTasks } from "./abstract-tasks.js";
 import { Tasks } from "../namespaces.js";
 
 type ConfigHash = Record<string, unknown>;
 
-export class MySQLDatabaseTasks {
-  private readonly dbConfig: HashConfig;
-  private readonly configurationHash: ConfigHash;
-
-  static usingDatabaseConfigurations(): boolean {
-    return true;
-  }
-
-  constructor(dbConfig: HashConfig) {
-    this.dbConfig = dbConfig;
-    this.configurationHash = { ...dbConfig.configurationHash };
-  }
+export class MySQLDatabaseTasks extends AbstractTasks {
+  declare protected readonly dbConfig: HashConfig;
 
   async create(): Promise<ConnectionPool> {
     await this.establishConnection(this.configurationHashWithoutDatabase());
-    await (
-      await this.connection()
-    ).createDatabase(this.dbConfig.database as string, this.creationOptions());
-    return await this.establishConnection();
+    await ((await this.connection()) as Mysql2Adapter).createDatabase(
+      this.dbConfig.database as string,
+      this.creationOptions(),
+    );
+    return (await this.establishConnection()) as ConnectionPool;
   }
 
   async drop(): Promise<void> {
     await this.establishConnection();
-    await (await this.connection()).dropDatabase(this.dbConfig.database as string);
+    await ((await this.connection()) as Mysql2Adapter).dropDatabase(
+      this.dbConfig.database as string,
+    );
   }
 
   async purge(): Promise<void> {
     await this.establishConnection(this.configurationHashWithoutDatabase());
-    await (
-      await this.connection()
-    ).recreateDatabase(this.dbConfig.database as string, this.creationOptions());
+    await ((await this.connection()) as Mysql2Adapter).recreateDatabase(
+      this.dbConfig.database as string,
+      this.creationOptions(),
+    );
     await this.establishConnection();
   }
 
-  async charset(): Promise<string | null> {
-    return (await this.connection()).charset();
-  }
-
-  async collation(): Promise<string | null> {
-    return (await this.connection()).collation();
+  override async charset(): Promise<string | null> {
+    return ((await this.connection()) as Mysql2Adapter).charset();
   }
 
   async structureDump(filename: string, extraFlags: string | string[] | null): Promise<void> {
@@ -75,7 +63,7 @@ export class MySQLDatabaseTasks {
     args.push(String(this.dbConfig.database));
     if (extraFlags != null) args.unshift(...kernelArray(extraFlags));
 
-    await this.runCmd("mysqldump", args, "dumping");
+    await this.runCmd("mysqldump", ...args);
   }
 
   async structureLoad(filename: string, extraFlags: string | string[] | null): Promise<void> {
@@ -87,7 +75,7 @@ export class MySQLDatabaseTasks {
     args.push("--database", this.dbConfig.database as string);
     if (extraFlags != null) args.unshift(...kernelArray(extraFlags));
 
-    await this.runCmd("mysql", args, "loading");
+    await this.runCmd("mysql", ...args);
   }
 
   private creationOptions(): { charset?: string; collation?: string } {
@@ -121,34 +109,6 @@ export class MySQLDatabaseTasks {
     });
 
     return args;
-  }
-
-  private async connection(): Promise<Mysql2Adapter> {
-    return (await Base.connectionPool().leaseConnection()) as Mysql2Adapter;
-  }
-
-  private async runCmd(cmd: string, args: string[], action: string): Promise<void> {
-    if (!(await rbFSystem(cmd, ...args)))
-      throw new RuntimeError(this.runCmdError(cmd, args, action));
-  }
-
-  private runCmdError(cmd: string, args: string[], action: string): string {
-    return (
-      `failed to execute: \`${cmd}\`\n` +
-      `Please check the output above for any errors and make sure that \`${cmd}\` is installed in your PATH and has proper permissions.\n\n`
-    );
-  }
-
-  /** @internal */
-  private async establishConnection(
-    config: Record<string, unknown> = this.dbConfig.configurationHash,
-  ): Promise<ConnectionPool> {
-    return await Base.establishConnection({ ...config });
-  }
-
-  /** @internal */
-  private configurationHashWithoutDatabase(): ConfigHash {
-    return { ...this.configurationHash, database: null };
   }
 }
 

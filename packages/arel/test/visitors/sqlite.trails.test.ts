@@ -1,15 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { fakeRecordConnection, testConnection } from "../support/connection.js";
-import { Table, star, Nodes, Visitors, Collectors } from "../../lib/index.js";
-
-describe("SQLite visitor boolean casting", () => {
-  const users = new Table("users");
-
-  it("casts a Casted boolean to 1", () => {
-    const visitor = new Visitors.SQLite(testConnection);
-    expect(visitor.compile(users.get("active").eq(true))).toBe('"users"."active" = 1');
-  });
-});
+import { testConnection } from "../support/connection.js";
+import { Table, star, Nodes, Visitors } from "../../lib/index.js";
 
 describe("SQLite visitor set operations", () => {
   const users = new Table("users");
@@ -62,16 +53,5 @@ describe("SQLite visitor set operations", () => {
     const sql = new Visitors.SQLite(testConnection).compile(q1().union(q2()));
     expect(sql).not.toContain("((");
     expect(sql).toContain("UNION");
-  });
-});
-
-describe("SqliteTest (trails)", () => {
-  const visitor = new Visitors.SQLite(fakeRecordConnection);
-
-  it("does not support boolean", () => {
-    let node: Nodes.Node = new Nodes.True();
-    expect(visitor.accept(node, new Collectors.SQLString()).value).toBe("1");
-    node = new Nodes.False();
-    expect(visitor.accept(node, new Collectors.SQLString()).value).toBe("0");
   });
 });

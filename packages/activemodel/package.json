@@ -48,6 +48,7 @@
     "./dist/attribute.js",
     "./dist/attribute/user-provided-default.js",
     "./dist/attributes.js",
+    "./dist/attributes/normalization.js",
     "./dist/constants.generated.js",
     "./dist/conversion.js",
     "./dist/deprecator.js",

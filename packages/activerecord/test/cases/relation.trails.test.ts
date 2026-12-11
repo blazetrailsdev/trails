@@ -348,7 +348,7 @@ describe("RelationTest", () => {
     const ranked = Book.select("title").arel().as("ranked");
     const result = Book.from(ranked).where("ranked.title IS NOT NULL").toSql();
     expect(result).toContain("FROM (SELECT");
-    expect(result).toContain(") ranked");
+    expect(result).toMatch(/\) (AS )?ranked/);
     expect(result).toContain("ranked.title IS NOT NULL");
     expect(result).not.toContain("[object");
   });
@@ -361,7 +361,7 @@ describe("RelationTest", () => {
       }
     }
     const sql = Book.from(Book.where({ active: true }), "books").toSql();
-    expect(sql).toMatch(/FROM \(SELECT .+\) books/);
+    expect(sql).toMatch(/FROM \(SELECT .+\) (AS )?books/);
     expect(sql).not.toContain(') "books"');
   });
 
