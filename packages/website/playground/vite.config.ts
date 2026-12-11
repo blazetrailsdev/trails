@@ -130,7 +130,11 @@ export default defineConfig(
           hostId.includes("type-check") ? [] : deps,
       },
       rollupOptions: {
-        input: { index: resolve("index.html"), runtime: resolve("runtime.html") },
+        input: {
+          index: resolve("index.html"),
+          runtime: resolve("runtime.html"),
+          share: resolve("share.html"),
+        },
         output: {
           chunkFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
         },

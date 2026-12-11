@@ -1,0 +1,49 @@
+name: Share signaling
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/website/playground/signaling/**"
+      - ".github/workflows/share-signaling.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: share-signaling
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the share signaling Worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - name: Skip without Cloudflare credentials
+        if: env.HAS_TOKEN != 'true'
+        run: echo "No CLOUDFLARE_API_TOKEN secret; the Worker is not deployed."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_TOKEN == 'true'
+        with:
+          persist-credentials: false
+      - name: Deploy with wrangler
+        if: env.HAS_TOKEN == 'true'
+        working-directory: packages/website/playground/signaling
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.171.1 deploy
+          for name in TURN_KEY_ID TURN_KEY_API_TOKEN; do
+            if [ -n "${!name}" ]; then
+              printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name"
+            fi
+          done

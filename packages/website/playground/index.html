@@ -59,6 +59,9 @@
           <button id="hint-close" aria-label="Dismiss this hint">Got it</button>
         </p>
         <span class="spacer"></span>
+        <button id="share-app" title="Let someone else use this app from their browser" hidden>
+          Share app
+        </button>
         <nav aria-label="Site">
           <a href="../docs/guides/">Guides</a>
           <a href="https://github.com/blazetrailsdev/trails/tree/main/packages/website/playground"
@@ -242,6 +245,28 @@
         <menu>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="ok" id="path-dialog-ok" class="primary"></button>
+        </menu>
+      </form>
+    </dialog>
+    <dialog id="share-dialog" class="modal" aria-labelledby="share-dialog-title">
+      <form method="dialog">
+        <h2 id="share-dialog-title">Share app</h2>
+        <p>
+          Anyone with this link uses the running app from their own browser: its pages only, not the
+          editor, console or database tab. Each guest gets their own cookies and session.
+        </p>
+        <label class="field"
+          >Link
+          <input id="share-link" readonly spellcheck="false" />
+        </label>
+        <p id="share-guests" role="status">No one is connected.</p>
+        <p class="note">
+          The app runs in this tab, so keep it open: closing or reloading it ends the share, and a
+          background tab may be slowed by the browser. Guests see changes on their next request.
+        </p>
+        <menu>
+          <button value="end" id="share-end" class="danger" formnovalidate>End share</button>
+          <button value="close" class="primary" autofocus>Close</button>
         </menu>
       </form>
     </dialog>

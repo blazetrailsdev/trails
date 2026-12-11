@@ -1,0 +1,112 @@
+import { type Exchange, gathered, iceServers, receive, send, signaling } from "./frames.ts";
+
+const query = new URLSearchParams(location.search);
+const share = query.get("share") ?? "";
+const tab = query.get("tab") ?? "";
+const guest = crypto.randomUUID();
+const base = import.meta.env.BASE_URL;
+const status = document.getElementById("share-status")!;
+const view = document.getElementById("share-view") as HTMLIFrameElement;
+
+let channel: RTCDataChannel | null = null;
+let ended = false;
+let next = 1;
+const pending = new Map<number, MessagePort>();
+
+function stopped(port: MessagePort): void {
+  const body = new TextEncoder().encode(
+    '<p style="font-family:system-ui">The host stopped sharing.</p>',
+  );
+  port.postMessage({ status: 503, headers: [["content-type", "text/html; charset=utf-8"]], body });
+}
+
+function end(): void {
+  if (ended) return;
+  ended = true;
+  channel?.close();
+  for (const port of pending.values()) stopped(port);
+  pending.clear();
+  view.hidden = true;
+  view.removeAttribute("src");
+  document.getElementById("share-bar")!.hidden = true;
+  document.getElementById("share-ended")!.hidden = false;
+}
+
+navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
+  const [port] = event.ports;
+  if (event.data?.type === "sw:socket") {
+    port.postMessage({ type: "close", code: 1006, reason: "Action Cable does not reach a share." });
+    return;
+  }
+  if (event.data?.type !== "sw:request") return;
+  if (ended || channel?.readyState !== "open") return stopped(port);
+  const { method, url, headers, body } = event.data as {
+    method: string;
+    url: string;
+    headers: [string, string][];
+    body: ArrayBuffer | null;
+  };
+  const id = next++;
+  pending.set(id, port);
+  send(channel, { t: "req", id, method, url, headers }, body ? new Uint8Array(body) : null).catch(
+    () => end(),
+  );
+});
+navigator.serviceWorker.startMessages();
+
+function answered(exchange: Exchange): void {
+  if (exchange.t !== "res") return;
+  const port = pending.get(exchange.id);
+  pending.delete(exchange.id);
+  port?.postMessage({ status: exchange.status, headers: exchange.headers, body: exchange.body });
+}
+
+async function serviceWorker(): Promise<void> {
+  await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+  const registration = await navigator.serviceWorker.ready;
+  if (navigator.serviceWorker.controller) return;
+  const claimed = new Promise((resolve) =>
+    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
+  );
+  registration.active?.postMessage({ type: "sw:claim" });
+  await claimed;
+}
+
+async function connect(): Promise<void> {
+  if (!signaling || !share || !tab) throw new Error("this share link is incomplete");
+  await serviceWorker();
+  const pc = new RTCPeerConnection({ iceServers: await iceServers(share) });
+  channel = pc.createDataChannel("app");
+  receive(channel, answered, end);
+  channel.addEventListener("close", end);
+  pc.addEventListener("connectionstatechange", () => {
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") end();
+  });
+  await pc.setLocalDescription(await pc.createOffer());
+  await fetch(`${signaling}/shares/${share}/offers/${guest}`, {
+    method: "PUT",
+    body: await gathered(pc),
+  });
+  status.textContent = "waiting for the host…";
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(`${signaling}/shares/${share}/answers/${guest}`);
+    if (response.status === 200) {
+      const { sdp } = (await response.json()) as { sdp: string };
+      await pc.setRemoteDescription(JSON.parse(sdp) as RTCSessionDescriptionInit);
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (!pc.remoteDescription) throw new Error("the host did not answer; is its tab still open?");
+  if (channel.readyState !== "open") {
+    await new Promise((resolve) => channel!.addEventListener("open", resolve, { once: true }));
+  }
+  status.textContent = "connected. Changes show on your next request.";
+  view.src = `${base}preview/${tab}${query.get("path") ?? "/"}`;
+  view.hidden = false;
+}
+
+connect().catch((e: unknown) => {
+  status.textContent = `could not connect: ${e instanceof Error ? e.message : String(e)}`;
+});

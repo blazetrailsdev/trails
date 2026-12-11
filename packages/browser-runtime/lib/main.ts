@@ -21,6 +21,7 @@ type SwRequest =
       url: string;
       headers: [string, string][];
       body: ArrayBuffer | null;
+      guest?: string;
     }
   | { type: "sw:socket"; url: string; protocols: string[] };
 
@@ -32,6 +33,13 @@ navigator.serviceWorker.addEventListener("message", (event) => {
   else waiting.push([event.data as SwRequest, event.ports[0]]);
 });
 navigator.serviceWorker.startMessages();
+addEventListener("message", (event: MessageEvent) => {
+  if (event.origin !== location.origin || event.source !== parent) return;
+  if (event.data?.type !== "host:request") return;
+  const request = { ...event.data, type: "sw:request" } as SwRequest;
+  if (answer) answer(request, event.ports[0]);
+  else waiting.push([request, event.ports[0]]);
+});
 
 type HostMessage = {
   type: "host:image";
@@ -262,6 +270,9 @@ const { generate, generatorModule, generators } = await load(import("./generate.
 
 const { CookieJar } = await load(import("./cookie-jar.ts"));
 const cookies = new CookieJar(files.cookies ?? {});
+const guestJars = new Map<string, InstanceType<typeof CookieJar>>();
+const guestJar = (guest: string) =>
+  guestJars.get(guest) ?? guestJars.set(guest, new CookieJar({})).get(guest)!;
 
 const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
 const asyncContext = getAsyncContext();
@@ -455,13 +466,15 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       });
     try {
       const env = rackEnv(request.method, request.url, request.headers, request.body, previewPath);
-      const cookie = cookies.header();
+      const jar = request.guest ? guestJar(request.guest) : cookies;
+      const cookie = jar.header();
       if (cookie) env.HTTP_COOKIE = cookie;
+      else delete env.HTTP_COOKIE;
       const response = await rackResult((await app!.call(env)) as RackResponse);
       const setCookies = response.headers.filter(([name]) => name.toLowerCase() === "set-cookie");
       if (setCookies.length) {
-        for (const [, line] of setCookies) cookies.store(line);
-        post({ type: "cookies", cookies: cookies.entries() });
+        for (const [, line] of setCookies) jar.store(line);
+        if (!request.guest) post({ type: "cookies", cookies: cookies.entries() });
       }
       const html = response.headers.some(
         ([name, value]) => name.toLowerCase() === "content-type" && /^text\/html\b/i.test(value),

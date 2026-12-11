@@ -5,6 +5,11 @@ import { createServer, preview } from "vite";
 let server;
 let url = process.argv[2];
 const dist = process.env.DIST;
+const signaling =
+  !dist && (process.env.BROWSER ?? "chromium") === "chromium"
+    ? await (await import("../signaling/local.ts")).localSignaling()
+    : null;
+if (signaling) process.env.VITE_SHARE_SIGNALING_URL = (await signaling.ready).origin;
 const port = Number(process.env.PORT ?? 4179);
 if (dist) {
   const base = process.env.BASE ?? "/";
@@ -312,6 +317,52 @@ try {
     await shot("database");
     await page.locator("#tab-console").click();
     console.log("the database tab lists the tables and their rows");
+
+    if (signaling) {
+      await page.locator("#share-app").click();
+      const link = await page.locator("#share-link").inputValue();
+      await page.locator("#share-dialog button[value=close]").click();
+      const guests = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      const guest = await guests.newPage();
+      await guest.goto(link);
+      const shared = guest.frameLocator("#share-view");
+      await shared.locator("h1", { hasText: "Edited posts" }).waitFor({ timeout: 60_000 });
+      if (await guest.locator("#tree, #code, #console, #database").count())
+        throw new Error("the guest page shows the editor");
+      await page.locator("#share-app", { hasText: "Sharing (1)" }).waitFor();
+      const tab = new URL(link).searchParams.get("tab");
+      for (const path of ["trails/info/routes", "trails/info/properties"]) {
+        const code = await guest.evaluate(
+          async (href) => (await fetch(href)).status,
+          new URL(`preview/${tab}/${path}`, link).href,
+        );
+        if (code !== 403) throw new Error(`a guest reached /${path}: ${code}`);
+      }
+      await shared.locator("nav a", { hasText: "New post" }).click();
+      await shared.locator("input[name='post[title]']").fill("Shared from a guest");
+      await shared.locator("input[type=submit]").click();
+      await shared.locator(".notice", { hasText: "Post was successfully created." }).waitFor();
+      await page.locator("#url").fill("/posts");
+      await page.locator("#url").press("Enter");
+      await see("article", "Shared from a guest");
+      await page.locator("#tab-database").click();
+      await page.locator("#database .tables button", { hasText: "posts (8)" }).click();
+      await page.locator("#database td", { hasText: "Shared from a guest" }).waitFor();
+      await page.locator("#tab-console").click();
+      console.log(
+        "a guest created a post through the shared app; the host's preview and database show it",
+      );
+      await page.locator("#share-app").click();
+      await page.locator("#share-end").click();
+      await guest.locator("#share-ended", { hasText: "The host stopped sharing" }).waitFor();
+      await guests.close();
+      console.log("ending the share shows the guest that the host stopped sharing");
+      const destroy =
+        'await (await Post.findBy({ title: "Shared from a guest" })).destroy(); await Post.count()';
+      await page.locator("#repl-input").fill(destroy);
+      await page.locator("#repl-input").press("Enter");
+      await answered(destroy, /^7$/);
+    }
 
     await page.locator("#tree .file", { hasText: "post.ts" }).click();
     const model = await source();
@@ -1113,4 +1164,5 @@ try {
   }
   await bounded(browser.close(), "browser.close").catch((e) => console.error(e.message));
   await server?.close();
+  await signaling?.dispose();
 }

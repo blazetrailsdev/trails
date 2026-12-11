@@ -1,32 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
-import { transform } from "esbuild";
-import { Miniflare } from "miniflare";
-
-const source = new URL("../signaling/worker.ts", import.meta.url);
-
-async function start(ttl: number): Promise<Miniflare> {
-  const { code } = await transform(await readFile(source, "utf8"), { loader: "ts" });
-  return new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "signaling",
-          compatibilityDate: "2026-11-01",
-          manifest: {
-            mainModule: "worker.js",
-            modules: { "worker.js": { type: "esm", contents: code } },
-          },
-          env: {
-            SHARES: { type: "durable-object", worker: "signaling", exportName: "Share" },
-            SHARE_TTL_MS: { type: "text", value: String(ttl) },
-          },
-          exports: { Share: { type: "durable-object", storage: "sqlite" } },
-        },
-      },
-    ],
-  });
-}
+import type { Miniflare } from "miniflare";
+import { localSignaling as start } from "../signaling/local.ts";
 
 describe("share signaling", () => {
   let mf: Miniflare;

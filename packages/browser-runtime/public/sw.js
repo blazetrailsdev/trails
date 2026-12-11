@@ -2,6 +2,7 @@ const base = new URL("./", self.location.href).pathname;
 const previewRoot = `${base}preview/`;
 const moduleRoot = `${base}rt/`;
 const runtimePage = `${base}runtime.html`;
+const sharePage = `${base}share.html`;
 const pingPath = `${base}sw-ping`;
 const ANSWER_TIMEOUT = 120_000;
 
@@ -89,7 +90,8 @@ async function runtimeFor(tab) {
   let newest = -1;
   for (const client of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
     const url = new URL(client.url);
-    if (url.pathname !== runtimePage || url.searchParams.get("tab") !== tab) continue;
+    if (url.pathname !== runtimePage && url.pathname !== sharePage) continue;
+    if (url.searchParams.get("tab") !== tab) continue;
     const session = Number(url.searchParams.get("session"));
     if (session > newest) [found, newest] = [client, session];
   }
