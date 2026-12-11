@@ -33,6 +33,8 @@ description: Restores the per-package dist/ + tsc --build incremental state so p
 # parity dump) would save an incomplete `dist/` under this shared key and
 # poison it for every full-build consumer until the source hash changes —
 # so the partial-build parity jobs intentionally do NOT use this action.
+# The exception is `restore-only: true`, which never saves: the website docs
+# jobs restore a full build and run only `tsc --build` on top of it.
 
 inputs:
   restore-only:
