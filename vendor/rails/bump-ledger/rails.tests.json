@@ -183,7 +183,5 @@
 {"package":"trailties","rubyFile":"generators/scaffold_generator_test.rb","path":"ScaffoldGeneratorTest > scaffold generator password digest","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"generators/scaffold_generator_test.rb","path":"ScaffoldGeneratorTest > scaffold generator rich text","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"generators/scaffold_generator_test.rb","path":"ScaffoldGeneratorTest > scaffold on invoke","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"},
-{"package":"trailties","rubyFile":"generators_test.rb","path":"GeneratorsTest > fallbacks for generators on find by namespace","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"},
-{"package":"trailties","rubyFile":"generators_test.rb","path":"GeneratorsTest > fallbacks for generators on find by namespace with context","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"rails_info_controller_test.rb","path":"InfoControllerTest > info controller search returns exact matches for route names","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1"}
 ]
