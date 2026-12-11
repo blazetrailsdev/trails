@@ -2561,8 +2561,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
-      # docs:typedoc runs the whole-workspace `tsc --build`; a build a sibling
-      # job saved turns it into an up-to-date check.
       - uses: ./.github/actions/cache-build
         with:
           restore-only: true

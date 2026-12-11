@@ -55,7 +55,6 @@ export default defineConfig({
   },
   markdown: {
     theme: "github-dark",
-    // TSE templates are HTML with embedded tags; Shiki has no grammar for them.
     languageAlias: { tse: "html" },
     config(md) {
       md.core.ruler.push("archived-api-links", (state) => {

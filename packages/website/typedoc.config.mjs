@@ -28,9 +28,6 @@ export default {
   githubPages: false,
   excludeInternal: true,
   outputFileStrategy: "members",
-  // A class or interface keeps its own page; functions, type aliases and
-  // variables are sections of their module's page. VitePress's bundle and
-  // render phases scale with the page count.
   membersWithOwnFile: ["Class", "Interface"],
   expandObjects: true,
   parametersFormat: "table",
@@ -39,13 +36,8 @@ export default {
     entryPoints: ["lib/index.ts"],
     skipErrorChecking: true,
     excludeInternal: true,
-    // Under `entryPointStrategy: "packages"` each package is its own TypeDoc
-    // run, which reads these from packageOptions, not from the root options.
     blockTags: [...OptionDefaults.blockTags, ...apiCompareTags],
     excludeTags: [...OptionDefaults.excludeTags, ...apiCompareTags],
-    // A type referenced from the public surface but not exported from its
-    // package's entry point renders as plain text; warning on each such
-    // reference was ~1,700 lines of log.
     validation: { notExported: false },
   },
 };
