@@ -1,0 +1,1 @@
+<customer-name><%= this.customer.name %></customer-name>

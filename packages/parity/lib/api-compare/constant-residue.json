@@ -970,13 +970,14 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 51,
+    "rows": 64,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "controllers/helpers.ts::ClassMethods": "Devise::Controllers::Helpers::ClassMethods",
       "controllers/helpers.ts::MissingWarden": "Devise::MissingWarden",
       "controllers/scoped-views.ts::ClassMethods": "Devise::Controllers::ScopedViews::ClassMethods",
+      "generators/active-record/devise-generator.ts::DeviseGenerator": "ActiveRecord::Generators::DeviseGenerator",
       "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
       "models/authenticatable.ts::ClassMethods": "Devise::Models::Authenticatable::ClassMethods",
       "models/confirmable.ts::ClassMethods": "Devise::Models::Confirmable::ClassMethods",
@@ -1673,13 +1674,15 @@
     }
   },
   "responders": {
-    "rows": 7,
+    "rows": 10,
     "excluded": [],
     "unwalked": [],
     "residue": {
       "action-controller/respond-with.ts::ClassMethods": "ActionController::RespondWith::ClassMethods",
       "action-controller/respond-with.ts::RespondWith": "ActionController::RespondWith",
-      "action-controller/responder.ts::Responder": "ActionController::Responder"
+      "action-controller/responder.ts::Responder": "ActionController::Responder",
+      "generators/responders/install-generator.ts::InstallGenerator": "Responders::Generators::InstallGenerator",
+      "generators/trails/responders-controller-generator.ts::RespondersControllerGenerator": "Trails::Generators::RespondersControllerGenerator"
     }
   },
   "rqrcode": {

@@ -13,6 +13,9 @@ await import("./trails-app/config/environment.js");
 Trails.logger = new Logger(null);
 setTrailsRoot(TopLevel.Trails!.root()!.toString());
 await import("./trails-app/app/controllers/application-with-fake-engine.js");
+await import("./trails-app/app/controllers/home-controller.js");
+await import("./trails-app/app/controllers/streaming-controller.js");
+await import("./trails-app/app/controllers/users-controller.js");
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
 await DatabaseTasks.purge(
