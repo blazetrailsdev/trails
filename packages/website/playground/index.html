@@ -252,15 +252,10 @@
       <form method="dialog">
         <h2 id="share-dialog-title">Share app</h2>
         <p>Anyone with this link uses the running app, not its editor, console or data.</p>
-        <label class="field"
-          >Link
-          <input id="share-link" readonly spellcheck="false" />
-        </label>
+        <input id="share-link" aria-label="Link" readonly spellcheck="false" />
         <p id="share-guests" role="status">No one is connected.</p>
-        <p class="note">
-          The app runs in this tab, so keep it open: closing or reloading it ends the share, and a
-          background tab may be slowed by the browser. Guests see changes on their next request.
-        </p>
+        <p class="note">Keep this tab open: closing or reloading it ends the share.</p>
+        <p class="note">Guests see changes on their next request; background tabs may lag.</p>
         <menu>
           <button value="end" id="share-end" class="danger" formnovalidate>End share</button>
           <button value="close" class="primary" autofocus>Close</button>

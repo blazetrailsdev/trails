@@ -10,21 +10,23 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: share-signaling
+  cancel-in-progress: false
+
 jobs:
   deploy:
+    name: Deploy the share signaling Worker
+    if: vars.SHARE_SIGNALING_URL != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.HAS_TOKEN == 'true'
         with:
           persist-credentials: false
       - name: Deploy with wrangler
-        if: env.HAS_TOKEN == 'true'
         working-directory: packages/website/playground/signaling
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -36,7 +38,5 @@ jobs:
           set -euo pipefail
           npx --yes wrangler@4.171.1 deploy ${ALLOWED_ORIGINS:+--var "ALLOWED_ORIGINS:$ALLOWED_ORIGINS"}
           for name in TURN_KEY_ID TURN_KEY_API_TOKEN; do
-            if [ -n "${!name}" ]; then
-              printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name"
-            fi
+            [ -z "${!name}" ] || printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name"
           done

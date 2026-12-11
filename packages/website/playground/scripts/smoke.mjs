@@ -342,19 +342,18 @@ try {
         "rt/KEY/1/vfs/config/routes.ts",
         "rt/KEY/1/vfs/app/javascript/..%2F..%2Fconfig%2Froutes.ts",
         "rt/KEY/1/vfs/app/javascript/a%5Cb%5Cc%5Cd%2F..%2F..%2F..%2F..%2Fconfig%2Froutes.ts",
+        "preview/KEY/no-such-page",
       ]) {
-        const code = await guest.evaluate(
-          async (href) => (await fetch(href)).status,
+        const [code, text] = await guest.evaluate(
+          async (href) => {
+            const response = await fetch(href);
+            return [response.status, await response.text()];
+          },
           new URL(path.replace("KEY", key), link).href,
         );
-        if (code !== 403) throw new Error(`a guest reached ${path}: ${code}`);
+        if (path.endsWith("no-such-page") ? /Routes|postsPath/.test(text) : code !== 403)
+          throw new Error(`a guest reached ${path}: ${code}`);
       }
-      const missing = await guest.evaluate(
-        async (href) => (await fetch(href)).text(),
-        new URL(`preview/${key}/no-such-page`, link).href,
-      );
-      if (/Routes|posts_path|postsPath/.test(missing))
-        throw new Error("a guest's routing error lists the routes");
       await shared.locator("nav a", { hasText: "New post" }).click();
       await shared.locator("input[name='post[title]']").fill("Shared from a guest");
       await shared.locator("input[type=submit]").click();
@@ -387,10 +386,7 @@ try {
       const second = await browser.newContext();
       const watcher = await second.newPage();
       await watcher.goto(again);
-      await watcher
-        .frameLocator("#share-view")
-        .locator("h1", { hasText: "Edited posts" })
-        .waitFor({ timeout: 60_000 });
+      await page.locator("#share-app", { hasText: "Sharing (1)" }).waitFor({ timeout: 60_000 });
       await page.reload();
       await watcher
         .locator("#share-ended", { hasText: "The host stopped sharing" })

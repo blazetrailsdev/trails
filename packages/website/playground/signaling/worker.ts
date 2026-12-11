@@ -47,6 +47,7 @@ function reply(
     "access-control-allow-origin": request.headers.get("origin") ?? "*",
     "access-control-allow-methods": "GET, PUT, OPTIONS",
     "access-control-allow-headers": `content-type, ${HOST_HEADER}`,
+    vary: "origin",
   };
   if (body != null) headers["content-type"] = type;
   return new Response(body, { status, headers });
@@ -90,12 +91,13 @@ export default {
 /** One share: `PUT /`, `GET ice`, `PUT|GET offers[/:guest]`, `PUT|GET answers/:guest`. */
 export class Share {
   private storage: Storage;
-  private env: Env;
   private ttl: number;
 
-  constructor(state: { storage: Storage }, env: Env) {
+  constructor(
+    state: { storage: Storage },
+    private env: Env,
+  ) {
     this.storage = state.storage;
-    this.env = env;
     this.ttl = Number(env.SHARE_TTL_MS ?? 5 * 60_000);
   }
 
@@ -103,10 +105,6 @@ export class Share {
     const [, , , kind, guest] = new URL(request.url).pathname.split("/");
     const token = request.headers.get(HOST_HEADER);
     let host = await this.storage.get<Host>("host");
-    if (host && Date.now() - host.at >= CLAIM_TTL) {
-      await this.storage.delete("host");
-      host = undefined;
-    }
     const isHost = !!host && host.token === token;
     if (kind === undefined && request.method === "PUT") {
       if (!token || !ID.test(token) || (host && !isHost)) return reply(request, 403);
@@ -173,9 +171,9 @@ export class Share {
   }
 
   private async schedule(): Promise<void> {
-    if ((await this.storage.getAlarm()) === null) {
+    const at = await this.storage.getAlarm();
+    if (at === null || at > Date.now() + this.ttl)
       await this.storage.setAlarm(Date.now() + this.ttl);
-    }
   }
 
   private async expire(slots: Map<string, Slot>): Promise<[string, Slot][]> {

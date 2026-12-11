@@ -102,15 +102,11 @@ async function connect(): Promise<void> {
     body: await gathered(pc),
   });
   status.textContent = "waiting for the host…";
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline) {
+  for (let tries = 0; !pc.remoteDescription && tries < 120; tries++) {
     const response = await fetch(`${signaling}/shares/${share}/answers/${guest}`);
-    if (response.status === 200) {
-      const { sdp } = (await response.json()) as { sdp: string };
-      await pc.setRemoteDescription(JSON.parse(sdp) as RTCSessionDescriptionInit);
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (response.status !== 200) await new Promise((resolve) => setTimeout(resolve, 1000));
+    else
+      await pc.setRemoteDescription(JSON.parse(((await response.json()) as { sdp: string }).sdp));
   }
   if (!pc.remoteDescription) throw new Error("the host did not answer; is its tab still open?");
   if (channel.readyState !== "open") {
