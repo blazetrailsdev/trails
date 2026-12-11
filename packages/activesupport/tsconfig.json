@@ -11,6 +11,7 @@
     { "path": "../ruby-compat" },
     { "path": "../connection-pool" },
     { "path": "../redis" },
+    { "path": "../dalli" },
     { "path": "../date" },
     { "path": "../tzinfo" },
     { "path": "../i18n" },

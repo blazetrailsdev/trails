@@ -81,7 +81,10 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   },
   { text: "Mail", packages: [{ dir: "mail", includes: ["mini-mime", "net-smtp"] }] },
   { text: "Nokogiri", packages: [{ dir: "nokogiri" }, { dir: "libxml-ruby" }] },
-  { text: "Databases", packages: [{ dir: "sqlite3" }, { dir: "pg" }, { dir: "mysql2" }] },
+  {
+    text: "Databases",
+    packages: [{ dir: "sqlite3" }, { dir: "pg" }, { dir: "mysql2" }, { dir: "dalli" }],
+  },
   {
     text: "Images",
     packages: [

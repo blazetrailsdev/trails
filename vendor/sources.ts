@@ -343,6 +343,26 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "dalli",
+    origin: {
+      type: "git",
+      url: "https://github.com/petergoldstein/dalli.git",
+      // v5.5.0 is the latest release on rubygems.org; Rails 8.1.4.1's
+      // Gemfile.lock pins 4.3.3. Every Dalli::Client call in
+      // activesupport/lib/active_support/cache/mem_cache_store.rb survives 5.0's
+      // removal of the binary protocol and SASL.
+      ref: "v5.5.0",
+    },
+    packages: [
+      {
+        name: "dalli",
+        libPath: "lib/dalli",
+        libEntryFile: "lib/dalli.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "rack-attack",
     origin: {
       type: "git",
