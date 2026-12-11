@@ -56,5 +56,6 @@ export declare function plan(input: {
   schedule?: string;
   draft?: boolean | null;
   fork?: boolean;
+  s3PublicRole?: boolean;
   labels?: string[];
 }): { lanes: Record<string, Lane>; ar_scope: string };

@@ -174,6 +174,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          S3_PUBLIC_ROLE: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN != '' }}
           PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         shell: bash -euo pipefail {0}

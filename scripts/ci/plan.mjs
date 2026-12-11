@@ -416,7 +416,7 @@ export const LANES = {
   "activestorage-s3-public-tests": {
     gate: "activerecord_affected",
     sat: "activestorage",
-    run: (c) => (!c.pr || !c.fork) && activestorage(c),
+    run: (c) => c.s3PublicRole && (!c.pr || !c.fork) && activestorage(c),
   },
   "actioncable-redis-tests": {
     gate: "actioncable_affected",
@@ -553,7 +553,15 @@ function dbAdaptersOptIn(c) {
  * @param {boolean} [input.fork] the PR's head is another repository
  * @param {string[]} [input.labels] the PR's label names
  */
-export function plan({ changes, event, schedule = "", draft = null, fork = false, labels = [] }) {
+export function plan({
+  changes,
+  event,
+  schedule = "",
+  draft = null,
+  fork = false,
+  labels = [],
+  s3PublicRole = true,
+}) {
   const satLanes = ` ${changes.sat_lanes ?? ""} `;
   const c = {
     out: changes,
@@ -567,6 +575,7 @@ export function plan({ changes, event, schedule = "", draft = null, fork = false
     schedule,
     draft,
     fork,
+    s3PublicRole,
     label: (name) => labels.includes(name),
     sat: (lane) => satLanes.includes(` ${lane} `),
   };
@@ -676,6 +685,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       schedule: env.EVENT_SCHEDULE ?? "",
       draft,
       fork: env.PR_FORK === "true",
+      s3PublicRole: env.S3_PUBLIC_ROLE !== "false",
       labels,
     });
     console.log(`lanes=${JSON.stringify(result.lanes)}`);

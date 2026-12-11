@@ -1294,6 +1294,7 @@ describe("CI runs every tooling test suite", () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const env = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan").env;
     expect(env.CHANGES).toBe("${{ needs.changes.outputs.plan_input }}");
+    expect(env.S3_PUBLIC_ROLE).toBe("${{ vars.AWS_S3_PUBLIC_ROLE_ARN != '' }}");
     const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
     const reads = new Set([
       ...Object.values(LANES).flatMap((l) => (l.gate ? [l.gate] : [])),

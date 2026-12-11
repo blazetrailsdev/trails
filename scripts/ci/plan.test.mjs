@@ -539,6 +539,14 @@ describe("gates: the changes job's outputs", () => {
     expect(planInput(at(["eslint/no-raw-sql.mjs"])).lint_files).toBe("__ALL__");
   });
 
+  it("skips the public-bucket S3 lane where its role variable is unset", () => {
+    const changes = { ...ALL_ON, sat_lanes: "activestorage" };
+    const lane = (s3PublicRole) =>
+      plan({ event: "push", changes, s3PublicRole }).lanes["activestorage-s3-public-tests"].run;
+    expect(lane(true)).toBe(true);
+    expect(lane(false)).toBe(false);
+  });
+
   it("merges the plan step's CHANGES_* values over the filter gates", () => {
     const out = at(["packages/actioncable/lib/a.ts"]);
     const run = (extra) =>
