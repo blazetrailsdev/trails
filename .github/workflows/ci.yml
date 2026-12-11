@@ -1277,19 +1277,19 @@ jobs:
       # multi-leaf PR surfaces all failures in one run instead of discovering
       # them one re-run at a time. The job still fails if any step fails.
       - name: Build rackup
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.rack }}
         run: pnpm --filter "@blazetrails/rackup..." build
       - name: Rack tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.rack }}
         run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli
       - name: Action Cable tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.actioncable_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actioncable }}
         run: pnpm vitest run packages/actioncable
       - name: Action View tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.actionview_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actionview }}
         run: pnpm vitest run packages/actionview packages/autolink
       - name: TSE Compiler tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.tse_compiler_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['tse-compiler'] }}
         run: pnpm vitest run packages/tse-compiler
       # Runs when a package with a dx-tests project is affected.
       - name: DX type tests
