@@ -755,7 +755,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       ? "Ledgered pass: green."
       : unaccountedReds === 0
         ? "**Ledgered pass: every red is a listed flip fix.**"
-        : `**Ledgered pass: ${unaccountedReds} red row(s) nothing accounts for.**`,
+        : `**Ledgered pass: ${unaccountedReds} line(s) of red output nothing accounts for.**`,
     ...offLedger.flatMap((s) => [
       "",
       `### ${s.step}`,

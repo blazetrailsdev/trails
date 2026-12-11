@@ -230,6 +230,20 @@ describe("offLedgerReds", () => {
     });
   });
 
+  it("a one-line listed section does not absorb the failure after it", () => {
+    expect(
+      offLedgerReds("Test comparison", "", "STALE assertion receipt: x\nTypeError: boom"),
+    ).toEqual({
+      listed: [
+        {
+          line: "STALE assertion receipt: x",
+          fix: "delete the receipt row in `packages/<pkg>/parity/assertion-receipts.ts`",
+        },
+      ],
+      unaccounted: ["TypeError: boom"],
+    });
+  });
+
   it("a red with no failure section is unaccounted", () => {
     expect(offLedgerReds("Body-pins gate", "TypeError: boom", "").unaccounted).toEqual([
       "Body-pins gate: red with no failure section in its log",

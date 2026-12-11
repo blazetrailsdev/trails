@@ -270,13 +270,14 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
  * is seeded) and an assertion receipt on a test the new tree removes (the tests
  * ledger has `changed` and `moved` rows only). `match` reads a section's header
  * as its gate prints it, or an eslint row's rule name; `trailer` is prose a gate
- * prints after its rows. A `null` fix names a section whose rows are reds no
+ * prints after its rows; a `oneLine` section is its header alone. A `null` fix names a section whose rows are reds no
  * flip edit clears (receipt-audit prints them on stdout).
  */
 export const FLIP_FIXES: {
   match: RegExp;
   fix: ((section: readonly string[]) => string) | null;
   trailer?: RegExp;
+  oneLine?: boolean;
 }[] = [
   {
     match: /STALE mark dimension|STALE high-water mark/,
@@ -292,11 +293,13 @@ export const FLIP_FIXES: {
   {
     match: /STALE (signature|constant) ledger row|^(STALE|UNMATCHED) bump-ledger test row:/,
     fix: () => "delete the ledger row",
+    oneLine: true,
   },
   { match: /^Stale constant tables/, fix: () => "`pnpm parity:class-paths` (regenerate)" },
   {
     match: /^STALE assertion receipt:/,
     fix: () => "delete the receipt row in `packages/<pkg>/parity/assertion-receipts.ts`",
+    oneLine: true,
   },
   {
     match: /blazetrails\/rails-private-jsdoc$/,
@@ -357,7 +360,13 @@ function sections(text: string): string[][] {
     }
     const entry = section && FLIP_FIXES.find((f) => f.match.test(section![0]));
     if (section && rows > 0 && entry?.trailer?.test(t)) continue;
-    if (!section || wasBlank || rows > 0 || FLIP_FIXES.some((f) => f.match.test(t))) {
+    if (
+      !section ||
+      wasBlank ||
+      rows > 0 ||
+      entry?.oneLine ||
+      FLIP_FIXES.some((f) => f.match.test(t))
+    ) {
       out.push((section = [t]));
       rows = 0;
     } else section.push(t);
