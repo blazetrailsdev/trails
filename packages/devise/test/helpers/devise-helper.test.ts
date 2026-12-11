@@ -42,7 +42,7 @@ describe("DeviseHelperTest", () => {
     });
 
     t.assertSelect("#error_explanation");
-    expect(t.response.body).toContain("Can&#39;t save the user because of 1 error");
+    expect(t.htmlDocument.text()).toContain("Can't save the user because of 1 error");
   });
 
   it("test errors.messages.not_saved with multiple errors from i18n", async () => {
@@ -59,6 +59,6 @@ describe("DeviseHelperTest", () => {
     });
 
     t.assertSelect("#error_explanation");
-    expect(t.response.body).toContain("Can&#39;t save the user because of 2 errors");
+    expect(t.htmlDocument.text()).toContain("Can't save the user because of 2 errors");
   });
 });
