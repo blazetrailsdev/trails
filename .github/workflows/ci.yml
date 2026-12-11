@@ -1304,11 +1304,8 @@ jobs:
 
   actionpack-tests:
     name: Action Pack Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.actionpack_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actionpack-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1325,13 +1322,8 @@ jobs:
   # webkit, firefox and webdriverio are not installed.
   system-tests:
     name: System Tests (chromium)
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.actionpack_affected == 'true' ||
-      needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1365,7 +1357,7 @@ jobs:
           pnpm --filter @blazetrails/website exec playwright install chromium
           pnpm --filter @blazetrails/website run playground:smoke
       - name: Boot the browser playground without regex modifier groups
-        if: contains(needs.changes.outputs.sat_lanes, 'compat')
+        if: fromJSON(needs.plan.outputs.lanes)['system-tests'].steps.compat
         run: REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
 
   trailties-tests:
