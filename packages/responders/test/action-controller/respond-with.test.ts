@@ -4,6 +4,7 @@ import { TestCase } from "@blazetrails/actionpack/testing";
 import { MissingTemplate } from "@blazetrails/actionview";
 import { ActiveSupportJSON, toXml } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjIvarGet } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -857,11 +858,9 @@ describe("RespondWithControllerTest", () => {
 
   it("api behavior error is not caused by missing template", async () => {
     tc.controller = new CsvRespondWithController();
-    const error = await tc.get("index", { format: "csv" }).then(
-      () => expect.fail("expected ActionController::MissingRenderer"),
-      (e: Error) => e,
-    );
-    expect(error).toBeInstanceOf(ActionController.MissingRenderer);
+    const error = await assertRaises([ActionController.MissingRenderer], {}, async () => {
+      await tc.get("index", { format: "csv" });
+    });
     expect(error.cause).toBeNil();
   });
 

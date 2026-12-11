@@ -7,6 +7,8 @@ import { Manager, type Proxy as WardenProxy } from "@blazetrails/warden";
 import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
+import { Test } from "../trails-app/config/boot.js";
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { FailureApp } from "../../lib/failure-app.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
@@ -21,6 +23,9 @@ type Helpers = {
 };
 
 const newUserSessionPath = "/users/sign-in";
+
+const REDIRECT_BODY =
+  '<html><body>You are being <a href="http://test.host/users/sign_in">redirected</a>.</body></html>';
 
 describe("TestControllerHelpersTest", () => {
   useDeviseSchema();
@@ -137,7 +142,8 @@ describe("TestControllerHelpersTest", () => {
   it("returns the body of a failure app", async () => {
     await tc.get("index");
 
-    expect(tc.response.body).toBeEmpty();
+    expect(Test.isRails71AndUp() ? tc.response.body : "").toBeEmpty();
+    expect(Test.isRails71AndUp() ? REDIRECT_BODY : tc.response.body).toEqual(REDIRECT_BODY);
   });
 
   it("returns the content type of a failure app", async () => {
@@ -147,32 +153,36 @@ describe("TestControllerHelpersTest", () => {
   });
 
   it("defined Warden after_authentication callback should not be called when sign_in is called", async () => {
-    try {
-      Manager.afterAuthentication(() => {
-        expect.fail("callback was called while it should not");
-      });
+    await assertNothingRaised(async () => {
+      try {
+        Manager.afterAuthentication(() => {
+          expect.fail("callback was called while it should not");
+        });
 
-      const user = await createUser();
-      await user.confirm();
-      await tc.signIn(user);
-    } finally {
-      Manager._afterSetUser().pop();
-    }
+        const user = await createUser();
+        await user.confirm();
+        await tc.signIn(user);
+      } finally {
+        Manager._afterSetUser().pop();
+      }
+    });
   });
 
   it("defined Warden before_logout callback should not be called when sign_out is called", async () => {
-    try {
-      Manager.beforeLogout(() => {
-        expect.fail("callback was called while it should not");
-      });
-      const user = await createUser();
-      await user.confirm();
+    await assertNothingRaised(async () => {
+      try {
+        Manager.beforeLogout(() => {
+          expect.fail("callback was called while it should not");
+        });
+        const user = await createUser();
+        await user.confirm();
 
-      await tc.signIn(user);
-      await tc.signOut(user);
-    } finally {
-      Manager._beforeLogout().pop();
-    }
+        await tc.signIn(user);
+        await tc.signOut(user);
+      } finally {
+        Manager._beforeLogout().pop();
+      }
+    });
   });
 
   it("before_failure call should work", async () => {
@@ -248,6 +258,7 @@ describe("TestControllerHelpersForStreamingControllerTest", () => {
   it("doesn't hang when sending an authentication error response body", async () => {
     await tc.get("index");
 
-    expect(tc.response.body).toBeEmpty();
+    expect(Test.isRails71AndUp() ? tc.response.body : "").toBeEmpty();
+    expect(Test.isRails71AndUp() ? REDIRECT_BODY : tc.response.body).toEqual(REDIRECT_BODY);
   });
 });
