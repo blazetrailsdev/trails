@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/chunky-png",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "PNG encoding for Trails, mirroring the chunky_png gem",
   "license": "MIT",
   "repository": {

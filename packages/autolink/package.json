@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/autolink",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "auto_link for Action View, mirroring the rails_autolink gem",
   "license": "MIT",
   "repository": {
