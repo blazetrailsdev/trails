@@ -24,7 +24,8 @@ export function autoloadPlugin(): Plugin {
     enforce: "post",
 
     config(config) {
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: config.test?.root ?? config.root ?? "." } } };
+      const root = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: root } } } as Record<string, unknown>;
     },
 
     configResolved(config) {
