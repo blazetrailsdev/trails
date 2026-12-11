@@ -60,7 +60,7 @@ export class Processor {
   /** @internal */
   private async _waitUntilNoLongerPaused(): Promise<void> {
     await this._listener.waitForState(
-      ...Object.keys(Listener.states()).filter((s) => s !== "paused"),
+      ...Object.keys(Listener.states()).filter((s) => s !== ":paused"),
     );
   }
 

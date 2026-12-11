@@ -6,9 +6,19 @@ import { Config } from "./event/config.js";
 import { Processor } from "./event/processor.js";
 import { Queue } from "./event/queue.js";
 import { Listener, type ListenerOptions } from "./listener.js";
-import { logger, setLogger } from "./logger.js";
+import {
+  adapterWarn,
+  adapterWarnBehavior,
+  logger,
+  setAdapterWarnBehavior,
+  setLogger,
+} from "./logger.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
+import { VERSION } from "./version.js";
+
+logger().info(`Listen loglevel set to: ${logger().level}`);
+logger().info(`Listen version: ${VERSION}`);
 
 export { Listener, type ListenerBlock, type ListenerOptions } from "./listener.js";
 
@@ -19,8 +29,12 @@ export const Listen = {
   Listener,
   QueueOptimizer,
   Silencer,
+  VERSION,
   logger,
   setLogger,
+  adapterWarnBehavior,
+  setAdapterWarnBehavior,
+  adapterWarn,
 
   to(...args: (string | ListenerOptions | ListenerBlock)[]): Listener {
     const listener = new Listen.Listener(...args);
