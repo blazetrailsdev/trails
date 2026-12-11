@@ -23,6 +23,7 @@ export declare const DB_ADAPTER_RE: RegExp;
 export declare const TRAILS_TSC_RE: RegExp;
 export declare const TSE_COMPILER_RE: RegExp;
 export declare const UNIT_TESTS_RE: RegExp;
+export declare const EXAMPLES_RE: RegExp;
 export declare const WEBSITE_RE: RegExp;
 export declare const COMPARISON_RE: RegExp;
 export declare const LINT_ALL_RE: RegExp;

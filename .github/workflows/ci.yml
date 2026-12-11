@@ -85,6 +85,7 @@ jobs:
       unit_tests_affected: ${{ steps.filter.outputs.unit_tests_affected }}
       website_affected: ${{ steps.filter.outputs.website_affected }}
       comparison_affected: ${{ steps.filter.outputs.comparison_affected }}
+      examples_affected: ${{ steps.filter.outputs.examples_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -193,15 +194,41 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
-      - run: pnpm build
-      - run: pnpm typecheck
+      - id: build
+        run: pnpm build
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm typecheck
       # RFC 0100: package-size / bundle-size budget (~30s on the build above)
       # and the minified-bundle runtime smoke for the sideEffects arrays.
-      - run: pnpm tsx scripts/package-size/measure.ts
-      - run: pnpm tsx scripts/package-size/bundle-smoke.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/package-size/measure.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/package-size/bundle-smoke.ts
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
-      - run: pnpm tsx scripts/boot-graph/measure.mts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/boot-graph/measure.mts
+      - name: Examples type check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        env:
+          SKIP: ""
+        run: |
+          status=0
+          for dir in examples/*/; do
+            app=$(basename "$dir")
+            case " $SKIP " in *" $app "*) echo "skip $app"; continue ;; esac
+            node -e "process.exit(require('./${dir}package.json').scripts?.typecheck ? 0 : 1)" || continue
+            echo "::group::$app"
+            (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
+            echo "::endgroup::"
+          done
+          echo "::group::guides"
+          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
+          echo "::endgroup::"
+          echo "::group::website playground"
+          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
+          echo "::endgroup::"
+          exit $status
   lint:
     name: Lint (${{ matrix.shard }})
     needs: [changes, plan]
@@ -641,51 +668,6 @@ jobs:
               echo "::warning::Could not cancel this run (see the error above). The remaining lanes will run to completion; the preflight failure above is still the only thing wrong."
             fi
           fi
-
-  examples-typecheck:
-    name: Examples Type Check
-    needs: changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      SKIP: ""
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples|scripts/guides-typecheck)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        run: |
-          status=0
-          for dir in examples/*/; do
-            app=$(basename "$dir")
-            case " $SKIP " in *" $app "*) echo "skip $app"; continue ;; esac
-            node -e "process.exit(require('./${dir}package.json').scripts?.typecheck ? 0 : 1)" || continue
-            echo "::group::$app"
-            (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
-            echo "::endgroup::"
-          done
-          echo "::group::guides"
-          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
-          echo "::endgroup::"
-          echo "::group::website playground"
-          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
-          echo "::endgroup::"
-          exit $status
 
   chat-tests:
     name: Chat Tests
@@ -2358,6 +2340,12 @@ jobs:
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
           key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+      - name: Fetch origin/main and the merge base
+        run: |
+          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
+            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
+          fi
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
@@ -2387,6 +2375,7 @@ jobs:
           schema: pnpm exec tsx scripts/schema-compare/compare.ts
           missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
           conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
+          class-paths after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
           SPEC
       - name: Extract Ruby API
         id: extract-ruby-api
@@ -2410,11 +2399,7 @@ jobs:
         # `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-body-pins.ts
       - name: Bump-ledger gate
-        run: |
-          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
-            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
-          fi
-          pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
       - name: API comparison (calls)
         # Writes the call-set artifact (output/call-mismatches.json) over
         # SIGNIFICANT_CALLS (all ported names except `super` and the
@@ -2533,17 +2518,6 @@ jobs:
         # `pnpm parity:api:inlined:fix`. The missing-tag arm gates the packages
         # in MISSING_TAG_PACKAGES (lint-inlined-from.ts), an only-grow set.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-inlined-from.ts
-      - name: Class-path table gate
-        # RFC 0213. Each package's src/constants.generated.ts is written from
-        # the walk and constant-residue.json by `pnpm parity:class-paths`; this
-        # cross-checks both against the rails-api.json pairing. A stale table or
-        # record, a paired class no table can import, or a generated path that
-        # disagrees with a const_set-bound one is red. `excluded` only shrinks
-        # against the record at the merge-base with origin/main, so fetch it.
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
-          pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
       - name: Naming-shape gate
         run: |
           set -euo pipefail
@@ -2588,6 +2562,15 @@ jobs:
           git --no-pager diff --stat -- "$baseline" "$mark"
           git --no-pager diff -- "$baseline" "$mark"
           exit 1
+      - name: Class-path table gate
+        # RFC 0213. Each package's src/constants.generated.ts is written from
+        # the walk and constant-residue.json by `pnpm parity:class-paths`; this
+        # cross-checks both against the rails-api.json pairing. A stale table or
+        # record, a paired class no table can import, or a generated path that
+        # disagrees with a const_set-bound one is red. `excluded` only shrinks
+        # against the record at the merge-base with origin/main, fetched by
+        # "Fetch origin/main and the merge base".
+        run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate
         # RFC 0092. Fails on any retired compare-script spelling reintroduced
         # anywhere outside vendor/rails and build output — the aliases in the
@@ -3069,7 +3052,6 @@ jobs:
       - standalone-ar-install
       - promise-counts
       - preflight
-      - examples-typecheck
       - chat-tests
       - chat-system-tests
       - leaf-tests

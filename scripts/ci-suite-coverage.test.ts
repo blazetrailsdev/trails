@@ -17,6 +17,7 @@ import {
   OPT_IN_LABELS,
   PACKAGE_GATES,
   UNIT_TESTS_RE,
+  EXAMPLES_RE,
   gates,
   planInput,
   isAdditiveRegistration,
@@ -158,6 +159,7 @@ function jobBlock(yml: string, job: string): string {
 function gateRegex(name: string): RegExp {
   const regexes: Record<string, RegExp> = {
     DB_ADAPTER_RE,
+    EXAMPLES_RE,
     LINTABLE_RE,
     LINT_ALL_RE,
     UNIT_TESTS_RE,
@@ -223,7 +225,8 @@ function gateRegex(name: string): RegExp {
  *  All three gate on plain `activerecord_affected` and so run on every
  *  AR PR. The audit asked whether their real source closure is narrower
  *  than the gate. It is not, for any of them — the gates stay as they
- *  are. What each suite actually reads:
+ *  are (re-checked for virtualized-dx-type-tests under NON-SQL JOBS
+ *  READING activerecord_affected below). What each suite actually reads:
  *
  *  - virtualized-dx-type-tests runs `pnpm test:types:virtualized`
  *    (package.json:20), which is `tsc -b packages/activerecord-cli`
@@ -256,6 +259,31 @@ function gateRegex(name: string): RegExp {
  *    gate below that union would skip a step that should have run; the
  *    per-step gates already keep the unaffected leaves from executing,
  *    so the measured burn is install cost, not suite cost.
+ *
+ *  NON-SQL JOBS READING activerecord_affected
+ *  Since activerecord_affected answers "some SQL-lane suite is upstream-
+ *  affected" (sql-lanes.mjs), each non-SQL job reading it picks one answer:
+ *  - virtualized-dx-type-tests: the full graph. Its activerecord tsconfig
+ *    maps actiontext, actionmailbox, activestorage, solid-queue,
+ *    solid-cable and their closures, and `test:types:virtualized` also
+ *    runs trails-tsc over packages/trailties/virtualized-dx-tests, which
+ *    reads trailties and thor.
+ *  - standalone-ar-install: activerecord-cli's own closure (ar_scope ''
+ *    or naming packages/activerecord-cli). run.sh packs the workspace
+ *    `dependencies` of activerecord-cli, transitively; a change to a
+ *    downstream suite (lexxy, turbo) reaches none of them.
+ *  - system-tests: the full graph. It runs actiontext, lexxy, turbo and
+ *    activestorage system tests, all SQL-lane suites, on trailties apps.
+ *  - generated-app-tests: the full graph. A generated app loads every
+ *    framework package and is built by trailties' thor generators.
+ *  - sqlite-mem-tests: the full graph. It runs every SQL-lane suite but
+ *    the CLI on in-memory SQLite.
+ *
+ *  EXAMPLES_RE
+ *  examples_affected gates Build & Type Check's "Examples type check"
+ *  step (every examples/* app, the guides and the website playground) and
+ *  wakes that job on a website-only PR, which otherwise skips it. The
+ *  step reuses the job's install and build instead of a job of its own.
  *
  *  TSE_COMPILER_RE
  *  tse_compiler_affected gates the tse-compiler step of leaf-tests.
@@ -1243,20 +1271,43 @@ describe("CI runs every tooling test suite", () => {
 
   it("runs the guides typecheck for a guide-only or checker-only PR", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const job = wf.jobs["examples-typecheck"];
-    const gate = job.steps.find((s: { id?: string }) => s.id === "gate").run as string;
-    const pattern = new RegExp(gate.match(/grep -qE '([^']+)'/)![1]);
+    const job = wf.jobs["build-and-typecheck"];
+    const step = job.steps.find((s: { name?: string }) => s.name === "Examples type check");
+    expect(step.if).toContain("['build-and-typecheck'].steps.examples");
+    expect(step.run).toContain("pnpm guides:typecheck");
+    expect(wf.jobs["examples-typecheck"]).toBeUndefined();
+    const examples = gateRegex("EXAMPLES_RE");
     for (const path of [
       "packages/website/docs/guides/active-record-basics.md",
       "scripts/guides-typecheck/check.ts",
       "packages/activestorage/package.json",
     ]) {
-      expect(pattern.test(path)).toBe(true);
+      expect(examples.test(path)).toBe(true);
     }
-    expect(job.if).toBeUndefined();
-    expect(job.steps.some((s: { run?: string }) => s.run?.includes("pnpm guides:typecheck"))).toBe(
-      true,
-    );
+    expect(examples.test("docs/README.md")).toBe(false);
+    const siteOnly = plan({
+      event: "pull_request",
+      draft: false,
+      changes: { website_only: "true", examples_affected: "true" },
+    }).lanes["build-and-typecheck"];
+    expect(siteOnly).toMatchObject({ run: true, steps: { typecheck: false, examples: true } });
+    for (const event of ["pull_request", "push"]) {
+      const examplesOnly = plan({
+        event,
+        draft: false,
+        changes: planInput(gates({ files: ["examples/chat/src/x.ts"], event })),
+      }).lanes["build-and-typecheck"];
+      expect(examplesOnly, event).toMatchObject({
+        run: true,
+        steps: { typecheck: false, examples: true },
+      });
+    }
+    const nightly = plan({
+      event: "schedule",
+      schedule: NIGHTLY,
+      changes: planInput(gates({ files: [], event: "schedule", schedule: NIGHTLY })),
+    }).lanes["build-and-typecheck"];
+    expect(nightly.run).toBe(false);
   });
 
   // These suites import activerecord — scripts/test-deps from src (the
@@ -1624,6 +1675,42 @@ describe("CI runs every tooling test suite", () => {
       expect(withLockfile.actionpack_affected).toBe("true");
 
       expect((await runGate("packages/thorough/src/x.ts")).thor_only).toBe("false");
+    },
+  );
+
+  it(
+    "a thor-only change fires the non-SQL jobs that read its graph, not the core-only ones",
+    { timeout: 60_000 },
+    async () => {
+      const runGate = await gateRunner();
+      const lanesFor = async (file: string) =>
+        plan({
+          event: "pull_request",
+          draft: false,
+          changes: { ...(await runGate(file)), sat_lanes: "activestorage actioncable compat" },
+        }).lanes;
+
+      const thor = await lanesFor("packages/thor/lib/actions.ts");
+      expect(thor["virtualized-dx-type-tests"].run).toBe(true);
+      expect(thor["standalone-ar-install"].run).toBe(true);
+      expect(thor["system-tests"].run).toBe(true);
+      expect(thor["generated-app-tests"].run).toBe(true);
+
+      const turbo = await lanesFor("packages/turbo/lib/index.ts");
+      expect(turbo["standalone-ar-install"].run).toBe(false);
+      expect(turbo["virtualized-dx-type-tests"].run).toBe(true);
+      expect(turbo["system-tests"].run).toBe(true);
+
+      const mem = plan({
+        event: "pull_request",
+        draft: false,
+        labels: ["run-sqlite-mem"],
+        changes: await runGate("packages/thor/lib/actions.ts"),
+      }).lanes;
+      expect(mem["sqlite-mem-tests"].run).toBe(true);
+
+      const core = await lanesFor("packages/activerecord/lib/base.ts");
+      expect(core["standalone-ar-install"].run).toBe(true);
     },
   );
 
