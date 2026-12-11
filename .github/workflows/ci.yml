@@ -472,14 +472,13 @@ jobs:
       - run: pnpm tsx scripts/boot-graph/measure.mts
   lint:
     name: Lint (${{ matrix.shard }})
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['lint'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.lint_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['lint'].matrix }}
     env:
       LINT_FILES: ${{ needs.changes.outputs.lint_files }}
     steps:
@@ -512,14 +511,13 @@ jobs:
         run: pnpm parity:lint:counts:ci
   promise-counts:
     name: Promise finding counts (${{ matrix.shard }})
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true' && needs.changes.outputs.promise_shards != '[]'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['promise-counts'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.promise_shards || '[]') }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['promise-counts'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
