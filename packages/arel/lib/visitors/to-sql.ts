@@ -483,10 +483,11 @@ export class ToSql extends Visitor {
     return this.aggregate("AVG", o, collector);
   }
 
+  /** @internal */
   protected visitArelNodesTableAlias(o: Nodes.TableAlias, collector: SQLString): SQLString {
-    this.visit(o.relation, collector);
-    collector.append(` ${this.quoteTableName(o.name)}`);
-    return collector;
+    collector = this.visit(o.relation, collector);
+    collector.append(" ");
+    return collector.append(this.quoteTableName(o.name));
   }
 
   private visitArelNodesBetween(o: Nodes.Between, collector: SQLString): SQLString {

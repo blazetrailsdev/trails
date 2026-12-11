@@ -26,9 +26,7 @@ export class AbstractTasks {
 
   constructor(dbConfig: DatabaseConfig) {
     this.dbConfig = dbConfig;
-    this.configurationHash = {
-      ...(dbConfig as HashConfig).configurationHash,
-    };
+    this.configurationHash = (dbConfig as HashConfig).configurationHash;
   }
 
   async charset(): Promise<string | null> {
@@ -85,7 +83,7 @@ export class AbstractTasks {
 
   /** @internal */
   protected async runCmd(cmd: string, ...rest: RunCmdArg[]): Promise<void> {
-    const opts = typeof rest.at(-1) === "object" ? rest.pop()! : {};
+    const opts = typeof rest.at(-1) === "string" || rest.length === 0 ? {} : rest.pop()!;
     const args = rest as string[];
     if (!(await rbFSystem(cmd, ...args, opts))) throw new RuntimeError(this.runCmdError(cmd, args));
   }

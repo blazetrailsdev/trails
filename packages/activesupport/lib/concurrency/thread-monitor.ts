@@ -18,6 +18,10 @@ export class ThreadMonitor {
     this.mutex = new Mutex();
   }
 
+  /**
+   * @inventedArm synchronize — PERMANENT
+   * @inventedArm then — PERMANENT
+   */
   synchronize<T>(block: () => T | Promise<T>): T | Promise<T> {
     return Thread.handleInterrupt(EXCEPTION_NEVER, () => {
       const held = (): T | Promise<T> => {
