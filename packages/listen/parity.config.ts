@@ -81,16 +81,6 @@ export default {
       package: "listen",
       reason: "CONVERGEABLE listen-port-event-processor-loop",
     },
-    {
-      testFile: "/queue_optimizer_spec.rb",
-      package: "listen",
-      reason: "CONVERGEABLE listen-port-queue-optimizer-and-silencer-specs",
-    },
-    {
-      testFile: "/silencer_spec.rb",
-      package: "listen",
-      reason: "CONVERGEABLE listen-port-queue-optimizer-and-silencer-specs",
-    },
     { pattern: "/file.rb", testFile: "/file_spec.rb", package: "listen", reason: PARCEL_WATCHER },
     { pattern: "/fsm.rb", testFile: "/fsm_spec.rb", package: "listen", reason: PARCEL_WATCHER },
     {
