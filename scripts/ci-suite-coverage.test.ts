@@ -169,10 +169,7 @@ function gateRegex(name: string): RegExp {
  * Gate reference for the `changes` job's `- id: filter` step.
  *
  * The step runs `node scripts/ci/plan.mjs gates`; its `gates()` holds every
- * `*_RE` this reference documents. The actionpack, actionview, trailties, rack
- * and actioncable gates are no longer regexes: `PACKAGE_GATES` names the suites
- * each runs, and the gate fires for any package in their runtime `dependencies`
- * closure. Entries below that name a `*_PKGS_RE` describe that gate.
+ * `*_RE` this reference documents.
  *
  * Each entry is headed by the constant or arm it documents.
  *
@@ -204,21 +201,16 @@ function gateRegex(name: string): RegExp {
  *  one backend without naming it (the latter carries the PG cursor
  *  statements in its read-only allowlist).
  *
- *  AP_PKGS_RE (now PACKAGE_GATES)
- *  actionpack_affected gates actionpack-tests. True for actionpack +
- *  its runtime deps (actionview/activemodel/activesupport/rack/did-you-mean).
+ *  PACKAGE_GATES (laneClosure)
+ *  actionpack_affected, actionview_affected, trailties_affected,
+ *  rack_affected and actioncable_affected each name the suites their lanes
+ *  run. A gate fires for a change to a suite, to any package a suite declares
+ *  in package.json (dev and peer edges included, since they are what its tests
+ *  import), or to the runtime `dependencies` closure of those. Dev and peer
+ *  edges past that first hop would close the graph into one cycle, as for
+ *  ar_scope. A package joins a gate by being declared, never by a ci.yml edit.
  *
- *  AV_PKGS_RE (now PACKAGE_GATES)
- *  actionview_affected gates the actionview step of leaf-tests.
- *  ActionView's only
- *  workspace dependency is activesupport (see actionview/package.json).
- *
- *  TRAILTIES_PKGS_RE (now PACKAGE_GATES)
- *  trailties_affected gates trailties-tests. Trailties consumes
- *  actionpack/actionview/activerecord/rack/activesupport, so any of
- *  their workspace upstreams also flips this on.
- *
- *  TRAILS_TSC_PKGS_RE
+ *  TRAILS_TSC_RE
  *  trails_tsc_affected gates the virtualized DX type tests, the
  *  blocking trails-tsc-tests job, and trails-tsc-coverage.
  *  Workspace consumers of @blazetrails/trails-tsc today: activerecord-cli
@@ -244,7 +236,7 @@ function gateRegex(name: string): RegExp {
  *    AR's type-virtualization/tsc-wrapper subtrees) would drop coverage
  *    of every AR type change the suite exists to catch.
  *    It has the opposite defect instead: @blazetrails/i18n is in the
- *    tsconfig's paths but not in TRAILS_TSC_PKGS_RE,
+ *    tsconfig's paths but not in TRAILS_TSC_RE,
  *    so an i18n-only PR type-checks against it without running it.
  *    Filed as a separate story rather than fixed here — closing it
  *    widens the gate, which is a burn decision, not an audit finding.
@@ -254,7 +246,7 @@ function gateRegex(name: string): RegExp {
  *    (trailties/package.json) imported by src/database.ts,
  *    src/migration-loader.ts, src/commands/db.ts
  *    and the generators — all of which have their own .test.ts. The AR
- *    clause in TRAILTIES_PKGS_RE is load-bearing.
+ *    edge in trailties_affected is load-bearing.
  *
  *  - leaf-tests' job-level `if` is exactly the union of its five
  *    per-step `if`s, and AR appears there only through the "DX type
@@ -264,25 +256,13 @@ function gateRegex(name: string): RegExp {
  *    per-step gates already keep the unaffected leaves from executing,
  *    so the measured burn is install cost, not suite cost.
  *
- *  TSE_COMPILER_PKGS_RE
+ *  TSE_COMPILER_RE
  *  tse_compiler_affected gates the tse-compiler step of leaf-tests.
  *  The package has
  *  no workspace dependencies today (no activesupport import), so
  *  the gate matches the package path only.
  *
- *  RACK_PKGS_RE (now PACKAGE_GATES)
- *  rack_affected gates the rack step of leaf-tests (split out of
- *  unit-tests so a rack-only PR doesn't drag in
- *  arel/activemodel/activesupport tests). Rack's only workspace
- *  dependency is activesupport. `rack-session` rides the same flag
- *  rather than getting its own: it is a leaf of the same size that
- *  depends on rack, so a rack-session change correctly runs the rack
- *  suite too, and one shared step keeps the billed-minute win the
- *  consolidated leaf job exists for. Note the alternation is spelled
- *  out — `^packages/(rack|...)/ ` does NOT match `packages/rack-session/`,
- *  because after `rack` it demands a `/`.
- *
- *  UNIT_TESTS_PKGS_RE
+ *  UNIT_TESTS_RE
  *  unit_tests_affected gates the bundled vitest run for the small
  *  leaf packages (arel/activemodel/activesupport/i18n) and the
  *  scripts/guides-typecheck self-test. Rack is excluded here — it
@@ -319,7 +299,7 @@ function gateRegex(name: string): RegExp {
  *  its byte set and the ESLint rule's, and scripts/ci/ is carved out
  *  of the infra sweep (INFRA_CARVEOUT_RE).
  *
- *  WEBSITE_PKGS_RE
+ *  WEBSITE_RE
  *  website_affected gates the Website build (SvelteKit + typedoc +
  *  VitePress) and the home page hero check. Scoped to packages/website/,
  *  examples/homepage/, and the two compilers whose output the hero
@@ -433,12 +413,12 @@ function gateRegex(name: string): RegExp {
  *  each carved subtree still flips its own consuming job's gate
  *  via that gate's regex.
  *
- *  thor_only (scripts/ci/scoped-only.sh)
+ *  thor_only
  *  True only on a pull_request whose EVERY changed path is in the thor-only
  *  set: packages/thor/ (its call-mismatch shards and parity.config.ts
  *  included) and the vendor/thor/ tree. Any other path
- *  — INFRA_RE included — leaves it false, and the push/schedule/
- *  workflow_dispatch arm never runs the script, so the flag is unset there.
+ *  — INFRA_RE included — leaves it false, and it is false on every
+ *  push/schedule/workflow_dispatch.
  *  Thor imports nothing outside packages/thor/, but trailties imports Thor
  *  (generators/base.ts includes Thor::Actions), so the flag narrows rather
  *  than skips:
@@ -457,7 +437,7 @@ function gateRegex(name: string): RegExp {
  *    non-transactional-row-writes are not kept: they read only
  *    packages/activerecord/.
  *
- *  ar_scope (scripts/ci/scoped-only.sh, scripts/ci/sql-lanes.mjs)
+ *  ar_scope (scripts/ci/sql-lanes.mjs)
  *  The SQL-lane suites are activerecord plus the packages ar-shard-queue.mts
  *  runs beside it and activerecord-cli (SUITES in sql-lanes.mjs). A suite is
  *  affected when a changed package is in its upstream: the suite, its own
@@ -470,15 +450,15 @@ function gateRegex(name: string): RegExp {
  *  the affected suites, which each database lane runs on one shard with no DX
  *  type step. No affected suite makes activerecord_affected false. An infra
  *  file, or a change to the gate scripts, eslint or vendor/, leaves it empty.
- *  The push arm never runs the script, so main, the sweeps and
+ *  It is empty on every non-PR event, so main, the sweeps and
  *  workflow_dispatch are full.
  *
- *  sqlite_only (scripts/ci/scoped-only.sh, scripts/ci/sql-lanes.mjs)
+ *  sqlite_only (scripts/ci/sql-lanes.mjs)
  *  True when every changed package upstream of a SQL-lane suite is
  *  ruby-compat, i18n, msgpack, tzinfo, nokogiri or html-sanitizer. postgres-tests and
  *  maria-tests skip; main runs them.
  *
- *  unit_packages (scripts/ci/scoped-only.sh, scripts/ci/unit-packages.mjs)
+ *  unit_packages (scripts/ci/unit-packages.mjs)
  *  The changed packages plus their reverse closure over package.json
  *  @blazetrails dependencies, peerDependencies and devDependencies, intersected
  *  with the unit-tests list. `none` skips the job, empty runs the whole list.
@@ -491,13 +471,12 @@ function gateRegex(name: string): RegExp {
  *  so it runs neither Query/Schema Parity nor the rest of the sweep. Preflight
  *  has its own `if:` for the same cron.
  *
- *  actioncable_only (scripts/ci/scoped-only.sh)
- *  The same script answers it, over its own set: packages/actioncable/, its
+ *  actioncable_only
+ *  The same check as thor_only, over its own set: packages/actioncable/, its
  *  parity.config.ts included. vendor/ is not in it, being
  *  shared with every Rails package. The two sets are disjoint, so a diff
  *  touching both is neither and runs the full matrix. When it is true:
- *  - actioncable_affected (ACTIONCABLE_PKGS_RE: actioncable and the packages
- *    it depends on, never its dependents) runs leaf-tests' Action Cable step.
+ *  - actioncable_affected (PACKAGE_GATES) runs leaf-tests' Action Cable step.
  *  - trailties-tests runs `vitest related` over the actioncable sources, so a
  *    trailties test that imports Action Cable is selected rather than skipped.
  *  - virtualized-dx-type-tests and leaf-tests' DX type step skip, and
@@ -509,7 +488,7 @@ function gateRegex(name: string): RegExp {
  *  path on a diff that then ran every package lane. scripts/bench/ is read by
  *  perf.yml and release-perf.yml alone; boot-graph/ and package-size/ run in
  *  build-and-typecheck, which no package gate guards, and their tests ride
- *  UNIT_TESTS_PKGS_RE's `scripts/`; papers/ has its own papers_affected gate.
+ *  UNIT_TESTS_RE's `scripts/`; papers/ has its own papers_affected gate.
  *  scripts/boot-graph/scc-map.json is in LINT_ALL_RE because
  *  eslint/no-node-builtins.mjs imports it.
  *
@@ -518,7 +497,7 @@ function gateRegex(name: string): RegExp {
  *  scripts/generate-tzinfo-data.ts is not among them: it is tzinfo's
  *  `build:data` step, so it stays infra. Their
  *  freshness tests run in rails-comparison (COMPARISON_RE's `scripts/generate-`)
- *  and repo-checks (UNIT_TESTS_PKGS_RE's `scripts/`).
+ *  and repo-checks (UNIT_TESTS_RE's `scripts/`).
  *
  *  is_additive_registration: .github/workflows/ci.yml
  *  A hunk that only adds `packages/<name>` or `scripts/**.test.ts` lines is a
@@ -529,7 +508,7 @@ function gateRegex(name: string): RegExp {
  *  an infra change. vitest.config.ts admits a test path only as a package's
  *  whole-suite glob.
  *
- *  lint_shards (the `shards` step)
+ *  the lint lane's matrix (LANES.lint)
  *  Only `rest` lints a changed-files list, so the four path shards are in the
  *  matrix only under the `__ALL__` fallback. Each one used to bill a minute
  *  on every PR to check out nothing.
@@ -885,25 +864,25 @@ describe("CI runs every tooling test suite", () => {
     { timeout: 60_000 },
     async () => {
       const yml = await readFile(CI_YML, "utf8");
-      const dirs = ["packages/rack", "packages/rack-session"];
+      const dirs = ["packages/rack", "packages/rack-proxy"];
 
       const full =
         "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli\n";
       const short =
-        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy\n";
+        "run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection\n";
       const broken = yml.replace(full, short);
       const unregistered = {
         ...PACKAGE_GATES,
-        rack_affected: PACKAGE_GATES.rack_affected.filter((p) => p !== "rack-session"),
+        rack_affected: PACKAGE_GATES.rack_affected.filter((p) => p !== "rack-proxy"),
       };
       expect(broken).not.toEqual(yml);
       expect((await packageCoverage(broken, dirs, unregistered)).uncovered).toEqual([
-        "packages/rack-session",
+        "packages/rack-proxy",
       ]);
 
       const halfFixed = await packageCoverage(yml, dirs, unregistered);
       expect(halfFixed.uncovered).toEqual([]);
-      expect(halfFixed.ungated).toEqual(["packages/rack-session"]);
+      expect(halfFixed.ungated).toEqual(["packages/rack-proxy"]);
 
       expect(await packageCoverage(yml, dirs)).toEqual({ uncovered: [], ungated: [] });
     },
@@ -971,18 +950,18 @@ describe("CI runs every tooling test suite", () => {
   it("does not sweep an additive workspace-package registration into the infra gate", async () => {
     const runGate = await gateRunner();
     const registration = await diffRepo({
-      "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
+      "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-proxy: {}\n",
       "tsconfig.json": TSCONFIG_BEFORE.replace(
         '    { "path": "packages/rack" },',
-        '    { "path": "packages/rack" },\n    { "path": "packages/rack-session" },',
+        '    { "path": "packages/rack" },\n    { "path": "packages/rack-proxy" },',
       ),
       "vitest.config.ts": VITEST_BEFORE.replace(
         '  "@blazetrails/rack": ',
-        '  "@blazetrails/rack-session/": "packages/rack-session/lib/",\n  "@blazetrails/rack": ',
+        '  "@blazetrails/rack-proxy/": "packages/rack-proxy/lib/",\n  "@blazetrails/rack": ',
       ),
     });
     const fired = await runGate(
-      [...INFRA_FILES, "packages/rack-session/package.json"].join("\n"),
+      [...INFRA_FILES, "packages/rack-proxy/package.json"].join("\n"),
       registration,
     );
     expect(fired.rack_affected).toBe("true");
@@ -996,25 +975,25 @@ describe("CI runs every tooling test suite", () => {
   it("reads a test-project reference and a regex alias as a registration too", async () => {
     const runGate = await gateRunner();
     const fired = await runGate(
-      [...INFRA_FILES, "packages/rack-session/package.json"].join("\n"),
+      [...INFRA_FILES, "packages/rack-proxy/package.json"].join("\n"),
       await diffRepo({
-        "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-session: {}\n",
+        "pnpm-lock.yaml": "packages:\n  packages/rack: {}\n  packages/rack-proxy: {}\n",
         "tsconfig.json": TSCONFIG_BEFORE.replace(
           '    { "path": "packages/rack" },',
-          '    { "path": "packages/rack" },\n    { "path": "packages/rack-session/tsconfig.test.json" },',
+          '    { "path": "packages/rack" },\n    { "path": "packages/rack-proxy/tsconfig.test.json" },',
         ),
         "vitest.config.ts": VITEST_BEFORE.replace(
           '  "@blazetrails/rack": ',
           [
-            '  "@blazetrails/rack-session/store": path.resolve(',
+            '  "@blazetrails/rack-proxy/store": path.resolve(',
             "    __dirname,",
-            '    "packages/rack-session/lib/store.ts",',
+            '    "packages/rack-proxy/lib/store.ts",',
             "  ),",
             "  {",
-            "    find: /^@blazetrails\\/rack-session$/,",
-            '    replacement: path.resolve(__dirname, "packages/rack-session/lib/index.ts"),',
+            "    find: /^@blazetrails\\/rack-proxy$/,",
+            '    replacement: path.resolve(__dirname, "packages/rack-proxy/lib/index.ts"),',
             "  },",
-            '  "packages/rack-session/test/**/*.test.ts",',
+            '  "packages/rack-proxy/test/**/*.test.ts",',
             '  "@blazetrails/rack": ',
           ].join("\n"),
         ),
@@ -1023,9 +1002,9 @@ describe("CI runs every tooling test suite", () => {
     expect(fired.actionview_affected).toBe("false");
 
     const excluded = await runGate(
-      "vitest.config.ts\npackages/rack-session/package.json",
+      "vitest.config.ts\npackages/rack-proxy/package.json",
       await diffRepo({
-        "vitest.config.ts": `${VITEST_BEFORE}  "packages/rack-session/test/store.test.ts",\n`,
+        "vitest.config.ts": `${VITEST_BEFORE}  "packages/rack-proxy/test/store.test.ts",\n`,
       }),
     );
     expect(excluded.actionview_affected).toBe("true");
@@ -1033,10 +1012,10 @@ describe("CI runs every tooling test suite", () => {
 
   it("does not sweep a vitest path filter added to ci.yml into the infra gate", async () => {
     const runGate = await gateRunner();
-    const files = ".github/workflows/ci.yml\npackages/rack-session/lib/index.ts";
+    const files = ".github/workflows/ci.yml\npackages/rack-proxy/lib/index.ts";
     const registration = CI_YML_BEFORE.replace(
       "          packages/rack\n",
-      "          packages/rack\n          packages/rack-session\n",
+      "          packages/rack\n          packages/rack-proxy\n",
     );
     const alone = await runGate(
       ".github/workflows/ci.yml",
@@ -1061,7 +1040,7 @@ describe("CI runs every tooling test suite", () => {
     expect(added.actionview_affected).toBe("false");
 
     for (const after of [
-      CI_YML_BEFORE.replace("packages/rack\n", "packages/rack-session\n"),
+      CI_YML_BEFORE.replace("packages/rack\n", "packages/rack-proxy\n"),
       CI_YML_BEFORE.replace("pnpm vitest run\n", "pnpm vitest run\n          --bail=1\n"),
       `${CI_YML_BEFORE}  other:\n    runs-on: ubuntu-24.04\n`,
     ]) {
@@ -1104,7 +1083,7 @@ describe("CI runs every tooling test suite", () => {
 
   // A path filter in a gated job only runs when the gate fires. unit-tests is
   // gated on `unit_tests_affected`, which the changes job computes from
-  // UNIT_TESTS_PKGS_RE — so a filter naming a tree the regex does not match is
+  // UNIT_TESTS_RE — so a filter naming a tree the regex does not match is
   // dead for any PR confined to that tree: the suite it points at is skipped
   // exactly when it is the thing that changed.
   it("matches every unit-tests filter against the gate that runs the job", async () => {
@@ -1206,7 +1185,9 @@ describe("CI runs every tooling test suite", () => {
         .filter(Boolean)
         .map((l) => l.split("=") as [string, string]),
     );
-    expect(traced).toEqual(await runGate(file));
+    const { plan_input: planInput, ...gateOutputs } = traced;
+    expect(gateOutputs).toEqual(await runGate(file));
+    expect(JSON.parse(planInput).thor_only).toBe("true");
     expect(traced.thor_only).toBe("true");
     expect(traced.db_adapter_affected).toBe("false");
   });
@@ -1232,7 +1213,6 @@ describe("CI runs every tooling test suite", () => {
         "packages/i18n/lib/interpolate/ruby.ts",
       ];
       const unrelatedGates = [
-        "rack_affected",
         "db_adapter_affected",
         "trails_tsc_affected",
         "tse_compiler_affected",
@@ -1277,18 +1257,6 @@ describe("CI runs every tooling test suite", () => {
     );
   });
 
-  // GitHub compiles each `run:` block as one template expression and rejects
-  // anything over 21,000 characters. Crossing it fails the WHOLE workflow at
-  // startup: zero jobs, no checks on the PR, and — because the `on:` filters
-  // can't be read either — a stray push-event run on a feature branch. The
-  // YAML stays valid, so nothing local catches it. Comments cost the same as
-  // code here, so keep prose out of that step.
-  it("keeps the changes-job filter script clear of the Actions expression limit", async () => {
-    const wf = parseYaml(await readFile(CI_YML, "utf8"));
-    const filter = wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "filter");
-    expect(filter.run.length).toBeLessThan(20_500);
-  });
-
   // These suites import activerecord — scripts/test-deps from src (the
   // adapter-graph TDZ guard enters the graph from outside the AR vitest project
   // by design), packages/parity/lib/pipeline/query/node through the dump runners it spawns —
@@ -1323,7 +1291,7 @@ describe("CI runs every tooling test suite", () => {
   it("passes the plan step every changes output plan.mjs reads", async () => {
     const wf = parseYaml(await readFile(CI_YML, "utf8"));
     const env = wf.jobs.plan.steps.find((s: { id?: string }) => s.id === "plan").env;
-    expect(env.CHANGES).toBe("${{ toJSON(needs.changes.outputs) }}");
+    expect(env.CHANGES).toBe("${{ needs.changes.outputs.plan_input }}");
     const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
     const reads = new Set([
       ...Object.values(LANES).flatMap((l) => (l.gate ? [l.gate] : [])),
@@ -1822,7 +1790,7 @@ describe("CI runs every tooling test suite", () => {
       for (const pkg of ["ruby-compat", "i18n", "msgpack", "tzinfo", "nokogiri"]) {
         const fired = await runGate(`packages/${pkg}/src/a.ts`);
         expect(fired.activerecord_affected).toBe("true");
-        expect(fired.actionpack_affected).toBe(String(pkg !== "msgpack"));
+        expect(fired.actionpack_affected).toBe("true");
         expect(fired.sqlite_only).toBe("true");
       }
       const { lanes } = plan({

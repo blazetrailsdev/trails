@@ -72,6 +72,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
+      plan_input: ${{ steps.filter.outputs.plan_input }}
       activerecord_affected: ${{ steps.filter.outputs.activerecord_affected }}
       db_adapter_affected: ${{ steps.filter.outputs.db_adapter_affected }}
       actionpack_affected: ${{ steps.filter.outputs.actionpack_affected }}
@@ -163,7 +164,7 @@ jobs:
           sparse-checkout: scripts/ci
       - id: plan
         env:
-          CHANGES: ${{ toJSON(needs.changes.outputs) }}
+          CHANGES: ${{ needs.changes.outputs.plan_input }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
