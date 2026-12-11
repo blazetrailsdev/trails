@@ -1030,7 +1030,7 @@ Ruled by the operator on 2026-11-16 (trails#10171).
 comments from the `.d.ts` it emits and keeps block comments, so a line-comment
 directive silences the source while the published declaration still fails
 every app that type-checks without `skipLibCheck`. `examples/browser-sqlite`
-does, and CI's examples-typecheck holds it.
+does, and CI's Examples type check step holds it.
 
 ### Override signature on the instance side
 
