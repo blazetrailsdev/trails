@@ -52,7 +52,7 @@ on:
 # keep main push/schedule runs intact so
 # post-merge sweeps and timing reports aren't lost.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && !(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || github.event.label.name == 'release') && '-label' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref != 'refs/heads/main') }}
 
 permissions:
@@ -72,6 +72,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
+      plan_input: ${{ steps.filter.outputs.plan_input }}
       activerecord_affected: ${{ steps.filter.outputs.activerecord_affected }}
       db_adapter_affected: ${{ steps.filter.outputs.db_adapter_affected }}
       actionpack_affected: ${{ steps.filter.outputs.actionpack_affected }}
@@ -103,12 +104,9 @@ jobs:
       # Same shape as prettier_files, narrowed to the extensions ESLint is
       # configured for. `__ALL__` additionally covers every non-PR event (a
       # type-aware rule can break a file no PR touched) and the case where a
-      # changed file feeds a rule's inputs rather than being linted itself —
-      # see LINT_ALL_RE below.
+      # changed file feeds a rule's inputs rather than being linted itself.
       lint_files: ${{ steps.filter.outputs.lint_files }}
-      unit_shards: ${{ steps.shards.outputs.unit_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
-      lint_shards: ${{ steps.shards.outputs.lint_shards }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
       sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable compat' || steps.pr_lanes.outputs.sat_lanes }}
       comparison_scope: ${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}
@@ -119,271 +117,15 @@ jobs:
           persist-credentials: false
       - id: filter
         env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
           # Labels live on the PR even when the firing event is `labeled`,
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-            head="${{ github.event.pull_request.head.sha }}"
-          else
-            base="${{ github.event.before }}"
-            head="${{ github.sha }}"
-          fi
-          # Gate rationale: scripts/ci-suite-coverage.test.ts ("Gate reference").
-          # Additive-registration narrowing: see the gate reference.
-          ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|\.github/workflows/ci\.yml)$'
-          INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
-          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)'
-          DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
-          AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
-          AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
-          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|tsc-core|vitest-matchers)/'
-          TRAILS_TSC_PKGS_RE='^packages/(trails-tsc|tsc-core)/'
-          TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
-          RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|rack-session|rack-cache|rack-test|rackup|redis|warden|activesupport|dalli|date|vitest-matchers)/'
-          ACTIONCABLE_PKGS_RE='^packages/(actioncable|actionpack|actionview|activemodel|activerecord|arel|activesupport|bcrypt|dalli|date|did-you-mean|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-attack|rack-session|rack-test|redis|ruby-compat|tse-compiler|vitest-matchers)/'
-          # `packages/`, `scripts/` and `eslint/` are listed whole rather than
-          # enumerated, because several tests in this lane report on the WHOLE
-          # tree rather than on their own package: stale-story-references
-          # scans exactly those three SOURCE_ROOTS
-          # (scripts/stale-story-references.ts:31), as do
-          # non-transactional-row-writes and mixin-declaration-drift. Listing
-          # only the packages whose own tests live here let a citation under
-          # packages/activerecord/ invalidate a guard result in a lane that
-          # never ran — #6980 closed a story cited in
-          # connection-adapters/column.ts, and the red surfaced a push later
-          # on main against an unrelated diff (#6989).
-          UNIT_TESTS_PKGS_RE='^(packages/|examples/[^/]+/packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
-          WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
-          # Files that make a scoped ESLint run unsound, so the whole tree is
-          # linted instead. Three classes, all "the changed file is an INPUT to
-          # a rule rather than a file the rule reports on":
-          #   - eslint.config.mjs / eslint/ — every rule implementation, every
-          #     per-rule exclude JSON, and every path-scoped override.
-          #   - the eslint version pin: package.json declares it,
-          #     pnpm-lock.yaml resolves it. Mirrors the Prettier fallback's
-          #     reasoning about its own pin.
-          #   - stubbed-ddl-methods.ts, whose STUBBED_DDL_METHODS array
-          #     no-load-schema-with-stubbed-ddl parses out of the source
-          #     (eslint/no-load-schema-with-stubbed-ddl.mjs:38).
-          #   - vendor/, which expected-fixtures reads the Rails-declared
-          #     fixture sets from (packages/parity/eslint/expected-fixtures.mjs).
-          # tsconfig changes also land here: typed rules resolve their program
-          # from it, so a project-shape change can move results in files the
-          # diff never touched.
-          LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$|scripts/boot-graph/scc-map\.json$)'
-          LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-|vendor/|docs/ruby-ts-conventions\.md$)'
-          is_additive_registration() {
-            local f="$1" body
-            body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
-            if grep -qE '^-' <<<"$body"; then return 1; fi
-            case "$f" in
-              pnpm-lock.yaml) return 0 ;;
-              tsconfig*.json)
-                if grep -qvE '^\+[[:space:]]*([]{}[,]*|\{[[:space:]]*"path"[[:space:]]*:[[:space:]]*"packages/[a-z0-9-]+(/tsconfig[a-z.]*\.json)?"[[:space:]]*\},?)$' <<<"$body"; then return 1; fi
-                ;;
-              vitest*.config.ts)
-                if grep -qvE '^\+[[:space:]]*([]{}[(),]*|"@blazetrails/[a-z0-9/-]+"[[:space:]]*:.*|find:[[:space:]]*/\^@blazetrails\\/[^/]+/,|replacement:[[:space:]]*path\.resolve\(.*|__dirname,|"packages/[a-z0-9-]+/((lib|src)/[^"*]*|test/\*\*/\*\.test\.ts)",?)$' <<<"$body"; then return 1; fi
-                ;;
-              .github/workflows/ci.yml)
-                if grep -qvE '^\+[[:space:]]*(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$' <<<"$body"; then return 1; fi
-                ;;
-              *) return 1 ;;
-            esac
-            local p
-            while IFS= read -r p; do
-              if [ -n "$p" ] && ! grep -qE "^$p(/|\$)" <<<"$files"; then return 1; fi
-            done < <(grep -oE '(^\+[[:space:]]*|")(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))' <<<"$body" | sed -E 's/^[+"[:space:]]*//' | sort -u)
-            return 0
-          }
-          force_all_affected() {
-            echo "activerecord_affected=true" >> "$GITHUB_OUTPUT"
-            echo "db_adapter_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "actionpack_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "actionview_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "rack_affected=true"         >> "$GITHUB_OUTPUT"
-            echo "actioncable_affected=true"  >> "$GITHUB_OUTPUT"
-            echo "trailties_affected=true"    >> "$GITHUB_OUTPUT"
-            echo "trails_tsc_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "tse_compiler_affected=true" >> "$GITHUB_OUTPUT"
-            echo "unit_tests_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "website_affected=true"      >> "$GITHUB_OUTPUT"
-            echo "comparison_affected=true"   >> "$GITHUB_OUTPUT"
-          }
-
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            force_all_affected
-          elif ! files=$(git diff --name-only "$base"..."$head" 2>/dev/null); then
-            echo "git diff failed (base may be unreachable after force-push) — running full matrix"
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            force_all_affected
-          else
-            echo "Changed files:"
-            echo "$files"
-            if grep -qE '^(\.prettierrc\.json|\.prettierignore|package\.json)$' <<<"$files"; then
-              echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif pfiles=$(git diff --name-only --diff-filter=ACMR "$base"..."$head" 2>/dev/null); then
-              {
-                echo "prettier_files<<__PRETTIER_EOF__"
-                echo "$pfiles"
-                echo "__PRETTIER_EOF__"
-              } >> "$GITHUB_OUTPUT"
-            else
-              echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            fi
-            # A type-aware rule (no-unnecessary-type-assertion &c.) reads
-            # declarations in OTHER files, so narrowing a return type in one PR
-            # can make an assertion in a file NO PR touched redundant. That file
-            # is never re-linted, CI stays green, and `main` carries a lint error
-            # every agent then hits locally. Lint the whole tree on every non-PR
-            # event — the push to main that landed it, the weekly sweep,
-            # workflow_dispatch — so the break surfaces with its file and rule in
-            # the run itself. The per-PR changed-files scope is deliberately
-            # untouched; a full-tree lint on every PR is what the scope exists to
-            # avoid.
-            if [ "${{ github.event_name }}" != "pull_request" ]; then
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif grep -qE "$LINT_ALL_RE" <<<"$files"; then
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif lfiles=$(git diff --name-only --diff-filter=ACMR "$base"..."$head" 2>/dev/null); then
-              {
-                echo "lint_files<<__LINT_EOF__"
-                echo "$lfiles" | grep -E "$LINTABLE_RE" || true
-                echo "__LINT_EOF__"
-              } >> "$GITHUB_OUTPUT"
-            else
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            fi
-            if [ -z "$files" ]; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            elif grep -qvE '^docs/|^examples/|^README\.md$|^(packages/[^/]+/)?CLAUDE\.md$' <<<"$files"; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            elif grep -qxF 'docs/ruby-ts-conventions.md' <<<"$files"; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            fi
-            case "${{ github.event_name }}" in
-              push|schedule|workflow_dispatch)
-                force_all_affected
-                ;;
-              *)
-                if [ -z "$files" ]; then
-                  echo "activerecord_affected=false" >> "$GITHUB_OUTPUT"
-                  echo "db_adapter_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "actionpack_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "actionview_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "rack_affected=false"         >> "$GITHUB_OUTPUT"
-                  echo "actioncable_affected=false"  >> "$GITHUB_OUTPUT"
-                  echo "trailties_affected=false"    >> "$GITHUB_OUTPUT"
-                  echo "trails_tsc_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "tse_compiler_affected=false" >> "$GITHUB_OUTPUT"
-                  echo "unit_tests_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "website_affected=false"      >> "$GITHUB_OUTPUT"
-                  echo "comparison_affected=false"   >> "$GITHUB_OUTPUT"
-                else
-                  infra_files=$(echo "$files" | grep -vE "$INFRA_CARVEOUT_RE" || true)
-                  kept=""
-                  while IFS= read -r f; do
-                    [ -n "$f" ] || continue
-                    if grep -qE "$ADDITIVE_CANDIDATE_RE" <<<"$f" && is_additive_registration "$f"; then
-                      echo "additive registration: $f"
-                      continue
-                    fi
-                    kept="${kept}${f}"$'\n'
-                  done <<<"$infra_files"
-                  infra_files="$kept"
-                  # Herestrings, not `echo … | grep -q`: `grep -q` exits on its
-                  # first match, so on a large diff `echo` is still writing when
-                  # the reader vanishes and takes EPIPE. Under `pipefail` that
-                  # makes the pipeline report failure BECAUSE the regex matched,
-                  # and the gate silently inverts to false — a 756-file PR
-                  # skipped Unit Tests and every AR lane that way (#7132).
-                  set_gate() {
-                    local name="$1" re="$2" excl="${3:-}" gate_files="$files"
-                    if [ -n "$excl" ]; then gate_files=$(echo "$files" | grep -vE "$excl" || true); fi
-                    if grep -qE "$INFRA_RE" <<<"$infra_files" || grep -qE "$re" <<<"$gate_files"; then
-                      echo "${name}=true"  >> "$GITHUB_OUTPUT"
-                    else
-                      echo "${name}=false" >> "$GITHUB_OUTPUT"
-                    fi
-                  }
-                  infra_all="$infra_files"
-                  infra_files=$(grep -vxF .github/workflows/ci.yml <<<"$infra_all" || true)
-                  set_gate db_adapter_affected   "$DB_ADAPTER_RE"
-                  infra_files="$infra_all"
-                  set_gate actionpack_affected   "$AP_PKGS_RE"
-                  set_gate actionview_affected   "$AV_PKGS_RE"
-                  set_gate rack_affected         "$RACK_PKGS_RE"
-                  set_gate actioncable_affected  "$ACTIONCABLE_PKGS_RE"
-                  set_gate trailties_affected    "$TRAILTIES_PKGS_RE"
-                  set_gate trails_tsc_affected   "$TRAILS_TSC_PKGS_RE"
-                  set_gate tse_compiler_affected "$TSE_COMPILER_PKGS_RE"
-                  set_gate unit_tests_affected   "$UNIT_TESTS_PKGS_RE"
-                  set_gate website_affected      "$WEBSITE_PKGS_RE"
-                  set_gate comparison_affected   "$COMPARISON_RE" '^packages/website/'
-                  bash scripts/ci/scoped-only.sh - "$(grep -E "$INFRA_RE" <<<"$infra_files" || true)" <<<"$files" >> "$GITHUB_OUTPUT"
-                fi
-                ;;
-            esac
-          fi
-          case "${{ github.event_name }}" in
-            pull_request)
-              release=false
-              if echo "$PR_LABELS" | jq -e 'any(.[]; .name == "release")' >/dev/null ||
-                [ "$(git show "$base:packages/trails/package.json" 2>/dev/null | jq -r .version)" != "$(git show "$head:packages/trails/package.json" | jq -r .version)" ]; then
-                release=true
-              fi
-              echo "release=$release" >> "$GITHUB_OUTPUT"
-              if [ "$release" = true ] || echo "$PR_LABELS" | jq -e 'any(.[]; .name == "website")' >/dev/null; then
-                echo "website_label=true"  >> "$GITHUB_OUTPUT"
-              else
-                echo "website_label=false" >> "$GITHUB_OUTPUT"
-              fi
-              ;;
-            *)
-              echo "release=false" >> "$GITHUB_OUTPUT"
-              echo "website_label=false" >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-          release_event=${{ github.event_name }}
-          if grep -qx 'release=true' "$GITHUB_OUTPUT"; then release_event=workflow_dispatch; fi
-          case "$release_event" in
-            schedule|workflow_dispatch)
-              echo "parity_sqlite=true"   >> "$GITHUB_OUTPUT"
-              echo "parity_postgres=true" >> "$GITHUB_OUTPUT"
-              echo "parity_mysql=true"    >> "$GITHUB_OUTPUT"
-              ;;
-            pull_request)
-              for adapter in sqlite postgres mysql; do
-                label="run-parity-${adapter}"
-                if echo "$PR_LABELS" | jq -e --arg l "$label" 'any(.[]; .name == $l)' >/dev/null; then
-                  echo "parity_${adapter}=true"  >> "$GITHUB_OUTPUT"
-                else
-                  echo "parity_${adapter}=false" >> "$GITHUB_OUTPUT"
-                fi
-              done
-              ;;
-            *)
-              echo "parity_sqlite=false"   >> "$GITHUB_OUTPUT"
-              echo "parity_postgres=false" >> "$GITHUB_OUTPUT"
-              echo "parity_mysql=false"    >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-          if [ "${{ github.event.schedule }}" = "0 7 * * *" ]; then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "parity_sqlite=false" >> "$GITHUB_OUTPUT"
-            echo "parity_postgres=false" >> "$GITHUB_OUTPUT"
-            echo "parity_mysql=false" >> "$GITHUB_OUTPUT"
-          fi
+        shell: bash -euo pipefail {0}
+        run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -407,23 +149,6 @@ jobs:
           scripts/ci/pr-lanes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
           scripts/ci/pr-scope.sh --self-test
           scripts/ci/pr-scope.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
-      - id: shards
-        env:
-          UNIT_PACKAGES: ${{ steps.filter.outputs.unit_packages }}
-          LINT_FILES: ${{ steps.filter.outputs.lint_files }}
-        run: |
-          lint_shards='["rest"]'
-          if [ "$LINT_FILES" = "__ALL__" ]; then
-            lint_shards='["activerecord", "rails-and-scripts", "rest-a", "rest-b", "rest"]'
-          fi
-          unit_shards='[1, 2]'
-          if [ -n "$UNIT_PACKAGES" ] && [ "$(wc -w <<<"$UNIT_PACKAGES")" -le 5 ]; then
-            unit_shards='[1]'
-          fi
-          {
-            echo "unit_shards=$unit_shards"
-            echo "lint_shards=$lint_shards"
-          } >> "$GITHUB_OUTPUT"
 
   plan:
     name: Plan lanes
@@ -439,19 +164,26 @@ jobs:
           sparse-checkout: scripts/ci
       - id: plan
         env:
-          CHANGES: >-
-            {"docs_only": "${{ needs.changes.outputs.docs_only }}", "activerecord_affected": "${{ needs.changes.outputs.activerecord_affected }}", "ar_scope": "${{ needs.changes.outputs.ar_scope }}", "sqlite_only": "${{ needs.changes.outputs.sqlite_only }}", "db_adapter_affected": "${{ needs.changes.outputs.db_adapter_affected }}", "sqlite_mem_affected": "${{ needs.changes.outputs.sqlite_mem_affected }}", "release": "${{ needs.changes.outputs.release }}"}
+          CHANGES: ${{ needs.changes.outputs.plan_input }}
+          CHANGES_PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
+          CHANGES_SQLITE_MEM_AFFECTED: ${{ needs.changes.outputs.sqlite_mem_affected }}
+          CHANGES_PAPERS_AFFECTED: ${{ needs.changes.outputs.papers_affected }}
+          CHANGES_PROMISE_SHARDS: ${{ needs.changes.outputs.promise_shards }}
+          CHANGES_SAT_LANES: ${{ needs.changes.outputs.sat_lanes }}
+          CHANGES_COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          S3_PUBLIC_ROLE: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN != '' }}
+          PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         shell: bash -euo pipefail {0}
         run: node scripts/ci/plan.mjs | tee -a "$GITHUB_OUTPUT"
 
   build-and-typecheck:
     name: Build & Type Check
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -472,14 +204,13 @@ jobs:
       - run: pnpm tsx scripts/boot-graph/measure.mts
   lint:
     name: Lint (${{ matrix.shard }})
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['lint'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.lint_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['lint'].matrix }}
     env:
       LINT_FILES: ${{ needs.changes.outputs.lint_files }}
     steps:
@@ -512,14 +243,13 @@ jobs:
         run: pnpm parity:lint:counts:ci
   promise-counts:
     name: Promise finding counts (${{ matrix.shard }})
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.website_only != 'true' && needs.changes.outputs.promise_shards != '[]'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['promise-counts'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.promise_shards || '[]') }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['promise-counts'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1032,14 +762,8 @@ jobs:
 
   virtualized-dx-type-tests:
     name: Virtualized DX Type Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.activerecord_affected == 'true' ||
-      needs.changes.outputs.trails_tsc_affected == 'true' ||
-      (needs.changes.outputs.trailties_affected == 'true' &&
-      needs.changes.outputs.thor_only != 'true' &&
-      needs.changes.outputs.actioncable_only != 'true'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['virtualized-dx-type-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1052,10 +776,8 @@ jobs:
 
   repo-checks:
     name: Repo Checks
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.unit_tests_affected == 'true'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1142,18 +864,13 @@ jobs:
 
   unit-tests:
     name: Unit Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.unit_tests_affected == 'true' &&
-      needs.changes.outputs.unit_packages != 'none'
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['unit-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.unit_shards) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['unit-tests'].matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1248,19 +965,8 @@ jobs:
   # rounding win.
   leaf-tests:
     name: Leaf Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.rack_affected == 'true' ||
-      needs.changes.outputs.actioncable_affected == 'true' ||
-      needs.changes.outputs.actionview_affected == 'true' ||
-      needs.changes.outputs.tse_compiler_affected == 'true' ||
-      needs.changes.outputs.actionpack_affected == 'true' ||
-      (needs.changes.outputs.activerecord_affected == 'true' && needs.changes.outputs.ar_scope == '') ||
-      (needs.changes.outputs.trailties_affected == 'true' &&
-      needs.changes.outputs.thor_only != 'true' &&
-      needs.changes.outputs.actioncable_only != 'true'))
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['leaf-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1277,38 +983,29 @@ jobs:
       # multi-leaf PR surfaces all failures in one run instead of discovering
       # them one re-run at a time. The job still fails if any step fails.
       - name: Build rackup
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.rack }}
         run: pnpm --filter "@blazetrails/rackup..." build
       - name: Rack tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.rack_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.rack }}
         run: pnpm vitest run packages/rack packages/rack-attack packages/rack-cors packages/rack-protection packages/rack-proxy packages/rack-session packages/rack-test packages/rackup packages/rack-cache packages/warden packages/dalli
       - name: Action Cable tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.actioncable_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actioncable }}
         run: pnpm vitest run packages/actioncable
       - name: Action View tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.actionview_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actionview }}
         run: pnpm vitest run packages/actionview packages/autolink
       - name: TSE Compiler tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.tse_compiler_affected == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['tse-compiler'] }}
         run: pnpm vitest run packages/tse-compiler
       # Runs when a package with a dx-tests project is affected.
       - name: DX type tests
-        if: >-
-          ${{ !cancelled() && steps.install.outcome == 'success' &&
-          (needs.changes.outputs.actionpack_affected == 'true' ||
-          (needs.changes.outputs.activerecord_affected == 'true' && needs.changes.outputs.ar_scope == '') ||
-          (needs.changes.outputs.trailties_affected == 'true' &&
-          needs.changes.outputs.thor_only != 'true' &&
-          needs.changes.outputs.actioncable_only != 'true')) }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['dx-types'] }}
         run: pnpm test:types
 
   actionpack-tests:
     name: Action Pack Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.actionpack_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actionpack-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1325,13 +1022,8 @@ jobs:
   # webkit, firefox and webdriverio are not installed.
   system-tests:
     name: System Tests (chromium)
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.actionpack_affected == 'true' ||
-      needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1365,17 +1057,13 @@ jobs:
           pnpm --filter @blazetrails/website exec playwright install chromium
           pnpm --filter @blazetrails/website run playground:smoke
       - name: Boot the browser playground without regex modifier groups
-        if: contains(needs.changes.outputs.sat_lanes, 'compat')
+        if: fromJSON(needs.plan.outputs.lanes)['system-tests'].steps.compat
         run: REGEXP_MODIFIERS=off pnpm --filter @blazetrails/website run playground:smoke
 
   trailties-tests:
     name: Trailties Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.actioncable_only == 'true')
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -1448,35 +1136,30 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && !matrix.files
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && !matrix.files
         env:
           TRAILTIES_EXCLUDE: packages/trailties/test/application/configuration.test.ts,packages/trailties/test/application/routing.test.ts,packages/trailties/test/application/initializers/frameworks.test.ts,packages/trailties/test/application/middleware/exceptions.test.ts,packages/trailties/test/application/rake/multi-dbs.test.ts,packages/trailties/test/application/test-runner.test.ts,packages/trailties/test/application/rake/dbs.test.ts,packages/trailties/test/application/test.test.ts,packages/trailties/test/application/rake.test.ts
           VITEST_SHARD_DURATIONS: trailties
         run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.files && !matrix.slice
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.files && !matrix.slice
         run: pnpm vitest run ${{ matrix.files }}
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.slice
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.slice
         run: node scripts/ci/vitest-slice.mjs ${{ matrix.slice }} ${{ matrix.files }}
-      - if: needs.changes.outputs.actioncable_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/actioncable/lib/*.ts')
-      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: pnpm vitest run packages/thor
-      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/thor/lib/*.ts')
 
   generated-app-tests:
     name: Generated App Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') &&
-      ((contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
-      (needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')))
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1491,9 +1174,9 @@ jobs:
       # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
       # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
       # `run-vite-bundle` label.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
+      - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda build
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
+      - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
   bun-tests:
@@ -1526,8 +1209,8 @@ jobs:
   # its printed and generated blocks compared to what the run produces.
   quickstart:
     name: Quickstart
-    needs: changes
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.release == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['quickstart'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1866,13 +1549,10 @@ jobs:
 
   trails-tsc-tests:
     name: trails-tsc Tests
-    needs: changes
+    needs: plan
     # Gated like trails-tsc-coverage below: trails-tsc is the covered source and
     # tse-compiler is what its tests exercise.
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trails_tsc_affected == 'true' ||
-      needs.changes.outputs.tse_compiler_affected == 'true')
+    if: fromJSON(needs.plan.outputs.lanes)['trails-tsc-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -1896,15 +1576,12 @@ jobs:
 
   standalone-ar-install:
     name: Standalone activerecord install
-    needs: changes
+    needs: plan
     # RFC 0264's third boundary guard: a package.json edge or a lint rule can be
     # defeated by a transitive dependency, so pack activerecord-cli's runtime
     # closure, install it into an empty directory, and type-check a two-model
     # app with no views stack present.
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.activerecord_affected == 'true' ||
-      needs.changes.outputs.trails_tsc_affected == 'true')
+    if: fromJSON(needs.plan.outputs.lanes)['standalone-ar-install'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -2134,12 +1811,8 @@ jobs:
   # with docker run. SQLite-backed; gated as sqlite-tests' activestorage step is.
   activestorage-cloud-tests:
     name: Active Storage Cloud Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['activestorage-cloud-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -2194,14 +1867,8 @@ jobs:
   # aggregator's needs: an AWS outage cannot red a merge.
   activestorage-s3-public-tests:
     name: Active Storage S3 Public Tests
-    needs: changes
-    if: >-
-      vars.AWS_S3_PUBLIC_ROLE_ARN != '' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'activestorage') &&
-      needs.changes.outputs.activerecord_affected == 'true' &&
-      (needs.changes.outputs.ar_scope == '' || contains(needs.changes.outputs.ar_scope, 'packages/activestorage'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['activestorage-s3-public-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -2226,11 +1893,8 @@ jobs:
 
   actioncable-redis-tests:
     name: Action Cable Redis Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
-      needs.changes.outputs.actioncable_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actioncable-redis-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -2283,11 +1947,8 @@ jobs:
   # there, see vitest.config.ts). CI=true makes a refused connection fail.
   actioncable-postgres-tests:
     name: Action Cable PostgreSQL Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
-      needs.changes.outputs.actioncable_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actioncable-postgres-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -2325,12 +1986,8 @@ jobs:
 
   trailties-postgres-tests:
     name: Trailties PostgreSQL Tests
-    needs: changes
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (needs.changes.outputs.docs_only != 'true' &&
-      contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['trailties-postgres-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -2598,11 +2255,8 @@ jobs:
 
   website:
     name: Website
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.website_affected == 'true' ||
-      needs.changes.outputs.website_label == 'true')
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['website'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -2634,11 +2288,8 @@ jobs:
 
   rails-comparison:
     name: Rails API/Test Comparison
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.comparison_affected == 'true' &&
-      needs.changes.outputs.comparison_scope == ''
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['rails-comparison'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -3113,11 +2764,8 @@ jobs:
 
   rails-comparison-scoped:
     name: Rails API/Test Comparison (scoped)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.comparison_affected == 'true' &&
-      needs.changes.outputs.comparison_scope != ''
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['rails-comparison-scoped'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3197,10 +2845,8 @@ jobs:
 
   schema-parity-rails:
     name: Schema Parity (Rails side)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-rails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3238,10 +2884,8 @@ jobs:
 
   schema-parity-trails:
     name: Schema Parity (trails side)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-trails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3263,14 +2907,10 @@ jobs:
   schema-parity-diff:
     name: Schema Parity (diff)
     needs:
-      - changes
+      - plan
       - schema-parity-rails
       - schema-parity-trails
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true' &&
-      needs.schema-parity-rails.result == 'success' &&
-      needs.schema-parity-trails.result == 'success'
+    if: fromJSON(needs.plan.outputs.lanes)['schema-parity-diff'].run && needs.schema-parity-rails.result == 'success' && needs.schema-parity-trails.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3292,10 +2932,8 @@ jobs:
 
   query-parity-frozen-at:
     name: Query Parity (compute frozen-at)
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-frozen-at'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -3313,11 +2951,9 @@ jobs:
   query-parity-rails:
     name: Query Parity (Rails side)
     needs:
-      - changes
+      - plan
       - query-parity-frozen-at
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-rails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3351,11 +2987,9 @@ jobs:
   query-parity-trails:
     name: Query Parity (trails side)
     needs:
-      - changes
+      - plan
       - query-parity-frozen-at
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-trails'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -3379,14 +3013,10 @@ jobs:
   query-parity-diff:
     name: Query Parity (diff)
     needs:
-      - changes
+      - plan
       - query-parity-rails
       - query-parity-trails
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      needs.changes.outputs.parity_sqlite == 'true' &&
-      needs.query-parity-rails.result == 'success' &&
-      needs.query-parity-trails.result == 'success'
+    if: fromJSON(needs.plan.outputs.lanes)['query-parity-diff'].run && needs.query-parity-rails.result == 'success' && needs.query-parity-trails.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3408,8 +3038,8 @@ jobs:
 
   papers:
     name: Papers
-    needs: changes
-    if: needs.changes.outputs.papers_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['papers'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -3483,36 +3113,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           PLAN_LANES: ${{ needs.plan.outputs.lanes }}
-          SUITES_DRAFT_DEFERRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true' }}
-          VITE_BUNDLE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          AR_AFFECTED: ${{ needs.changes.outputs.activerecord_affected }}
-          AP_AFFECTED: ${{ needs.changes.outputs.actionpack_affected }}
-          AV_AFFECTED: ${{ needs.changes.outputs.actionview_affected }}
-          RACK_AFFECTED: ${{ needs.changes.outputs.rack_affected }}
-          TRAILTIES_AFFECTED: ${{ needs.changes.outputs.trailties_affected }}
-          TRAILS_TSC_AFFECTED: ${{ needs.changes.outputs.trails_tsc_affected }}
-          TSE_COMPILER_AFFECTED: ${{ needs.changes.outputs.tse_compiler_affected }}
-          UNIT_TESTS_AFFECTED: ${{ needs.changes.outputs.unit_tests_affected }}
-          PAPERS_AFFECTED: ${{ needs.changes.outputs.papers_affected }}
-          WEBSITE_AFFECTED: ${{ needs.changes.outputs.website_affected }}
-          COMPARISON_AFFECTED: ${{ needs.changes.outputs.comparison_affected }}
-          THOR_ONLY: ${{ needs.changes.outputs.thor_only }}
-          ACTIONCABLE_ONLY: ${{ needs.changes.outputs.actioncable_only }}
-          WEBSITE_ONLY: ${{ needs.changes.outputs.website_only }}
-          ACTIONCABLE_AFFECTED: ${{ needs.changes.outputs.actioncable_affected }}
-          SAT_LANES: ${{ needs.changes.outputs.sat_lanes }}
-          COMPARISON_SCOPE: ${{ needs.changes.outputs.comparison_scope }}
-          ACTIVESTORAGE_SCOPED_OUT: ${{ needs.changes.outputs.ar_scope != '' && !contains(needs.changes.outputs.ar_scope, 'packages/activestorage') }}
-          WEBSITE_LABEL: ${{ needs.changes.outputs.website_label }}
-          PARITY_SQLITE: ${{ needs.changes.outputs.parity_sqlite }}
-          PARITY_POSTGRES: ${{ needs.changes.outputs.parity_postgres }}
-          PARITY_MYSQL: ${{ needs.changes.outputs.parity_mysql }}
-          UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
-          AR_SCOPED_DX: ${{ needs.changes.outputs.ar_scope != '' }}
-          QUICKSTART_NOT_REQUIRED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.release != 'true' }}
-          PROMISE_COUNTS_NOT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.website_only == 'true' || needs.changes.outputs.promise_shards == '[]' }}
-          TRAILTIES_POSTGRES_NOT_REQUIRED: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres')) }}
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON"
@@ -3523,31 +3124,16 @@ jobs:
             echo "$bad"
             exit 1
           fi
-          # Allow-list jobs that may legitimately skip, conditioned on the
-          # gate that produced the skip. Anything else skipping means a gate
-          # mis-evaluated and downstream silently passed.
           unexpected=0
-          sat() { case " $SAT_LANES " in *" $1 "*) return 0 ;; esac; return 1; }
           # Docs-only legitimately skips every gated downstream.
           if [ "$DOCS_ONLY" = "true" ]; then
             echo "docs_only=true — all downstream skips are expected."
           else
-            any_parity=false
-            for v in "$PARITY_SQLITE" "$PARITY_POSTGRES" "$PARITY_MYSQL"; do
-              [ "$v" = "true" ] && any_parity=true
-            done
             while read -r job result; do
               [ "$result" = "skipped" ] || continue
               if jq -e --arg j "$job" 'has($j) and .[$j].run == false' <<<"$PLAN_LANES" >/dev/null; then
                 continue
               fi
-              case "$job" in
-                unit-tests|leaf-tests|actionpack-tests|system-tests|trailties-tests|generated-app-tests)
-                  if [ "$SUITES_DRAFT_DEFERRED" = "true" ] && { [ "$job" != generated-app-tests ] || [ "$VITE_BUNDLE_LABEL" != "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-              esac
               case "$job" in
                 changes|ci) continue ;;
                 preflight)
@@ -3558,134 +3144,8 @@ jobs:
                   # so treat any skip here as legitimate.
                   continue
                   ;;
-                papers)
-                  if [ "$PAPERS_AFFECTED" != "true" ]; then
-                    continue
-                  fi
-                  ;;
-                build-and-typecheck)
-                  if [ "$WEBSITE_ONLY" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                actioncable-postgres-tests|actioncable-redis-tests)
-                  if [ "$ACTIONCABLE_AFFECTED" = "false" ] || ! sat actioncable; then
-                    continue
-                  fi
-                  ;;
-                activestorage-cloud-tests)
-                  if [ "$AR_AFFECTED" = "false" ] || [ "$ACTIVESTORAGE_SCOPED_OUT" = "true" ] || ! sat activestorage; then
-                    continue
-                  fi
-                  ;;
-                trailties-postgres-tests)
-                  if [ "$TRAILTIES_POSTGRES_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                actionpack-tests)
-                  # Actionpack test skip is legitimate when no actionpack-affecting paths changed.
-                  if [ "$AP_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                system-tests)
-                  if [ "$AP_AFFECTED" = "false" ] && [ "$TRAILTIES_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                trailties-tests)
-                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$ACTIONCABLE_ONLY" != "true" ]; then
-                    continue
-                  fi
-                  ;;
-                quickstart)
-                  if [ "$QUICKSTART_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                generated-app-tests)
-                  if [ "$TRAILTIES_AFFECTED" = "false" ] && [ "$AR_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                leaf-tests)
-                  # Consolidated rack/actionview/tse-compiler/dx-type job.
-                  # A skip is legitimate only when EVERY member flag is false
-                  # (the DX type step is gated on activerecord OR trailties).
-                  if [ "$RACK_AFFECTED" = "false" ] && \
-                     [ "$ACTIONCABLE_AFFECTED" = "false" ] && \
-                     [ "$AV_AFFECTED" = "false" ] && \
-                     [ "$TSE_COMPILER_AFFECTED" = "false" ] && \
-                     { [ "$AR_AFFECTED" = "false" ] || [ "$AR_SCOPED_DX" = "true" ]; } && \
-                     { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-                promise-counts)
-                  if [ "$PROMISE_COUNTS_NOT_REQUIRED" = "true" ]; then
-                    continue
-                  fi
-                  ;;
-                repo-checks)
-                  if [ "$UNIT_TESTS_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                unit-tests)
-                  if [ "$UNIT_TESTS_AFFECTED" = "false" ] || [ "$UNIT_PACKAGES" = "none" ]; then
-                    continue
-                  fi
-                  ;;
-                rails-comparison)
-                  # Legitimate skip when no comparison-relevant path changed
-                  # (no packages/**, scripts/{api,test,fixtures,schema}-compare/**,
-                  # comparison-consumed manifest builders, vendor/**, or
-                  # cross-cutting infra — see COMPARISON_RE).
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -n "$COMPARISON_SCOPE" ]; then
-                    continue
-                  fi
-                  ;;
-                rails-comparison-scoped)
-                  if [ "$COMPARISON_AFFECTED" = "false" ] || [ -z "$COMPARISON_SCOPE" ]; then
-                    continue
-                  fi
-                  ;;
-                website)
-                  # Temporarily disabled (if: false) — its skip is always
-                  # legitimate until the job is re-enabled. On re-enable,
-                  # replace this `continue` with the original guard:
-                  #   if [ "$WEBSITE_AFFECTED" = "false" ] && [ "$WEBSITE_LABEL" != "true" ]; then
-                  #     continue
-                  #   fi
-                  continue
-                  ;;
-                standalone-ar-install)
-                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                trails-tsc-tests)
-                  # Legitimate skip when neither trails-tsc nor tse-compiler changed.
-                  if [ "$TRAILS_TSC_AFFECTED" = "false" ] && [ "$TSE_COMPILER_AFFECTED" = "false" ]; then
-                    continue
-                  fi
-                  ;;
-                virtualized-dx-type-tests)
-                  if [ "$AR_AFFECTED" = "false" ] && [ "$TRAILS_TSC_AFFECTED" = "false" ] && \
-                     { [ "$TRAILTIES_AFFECTED" = "false" ] || [ "$THOR_ONLY" = "true" ] || [ "$ACTIONCABLE_ONLY" = "true" ]; }; then
-                    continue
-                  fi
-                  ;;
-                schema-parity-rails|schema-parity-trails|schema-parity-diff|\
-                query-parity-frozen-at|query-parity-rails|query-parity-trails|query-parity-diff)
-                  # Parity skip is legitimate when no parity gate is on.
-                  if [ "$any_parity" = "false" ]; then
-                    continue
-                  fi
-                  ;;
               esac
-              echo "Unexpectedly skipped job: $job (docs_only=$DOCS_ONLY ar_affected=$AR_AFFECTED ap_affected=$AP_AFFECTED av_affected=$AV_AFFECTED rack_affected=$RACK_AFFECTED trailties_affected=$TRAILTIES_AFFECTED trails_tsc_affected=$TRAILS_TSC_AFFECTED tse_compiler_affected=$TSE_COMPILER_AFFECTED unit_tests_affected=$UNIT_TESTS_AFFECTED website_affected=$WEBSITE_AFFECTED comparison_affected=$COMPARISON_AFFECTED website_label=$WEBSITE_LABEL parity_sqlite=$PARITY_SQLITE parity_postgres=$PARITY_POSTGRES parity_mysql=$PARITY_MYSQL)"
+              echo "Unexpectedly skipped job: $job (plan: $(jq -c --arg j "$job" '.[$j]' <<<"$PLAN_LANES"))"
               unexpected=1
             done < <(echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key) \(.value.result)"')
           fi
