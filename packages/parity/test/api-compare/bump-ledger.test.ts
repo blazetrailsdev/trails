@@ -472,14 +472,16 @@ describe("ledgerScope", () => {
   });
 
   it("rails-private lints: names every TS spelling a ledgered pair may be declared at", () => {
-    const names = ledgeredTsNames(rows, new Map(), new Set()).map((k) => `${k.tsFile} ${k.tsName}`);
+    const names = ledgeredTsNames(rows, new Map(), new Set(), []).map(
+      (k) => `${k.tsFile} ${k.tsName}`,
+    );
     expect(names).toEqual(expect.arrayContaining(["core.ts inspect", "gone.ts gone"]));
     expect(names).not.toContain("core.ts hash");
   });
 
   it("rails-private lints: a signature row holds no name and no deprecation", () => {
     const sig: LedgerRow = { ...rows[0], rubyName: "hash", kind: "signature" };
-    expect(ledgeredTsNames([sig], new Map(), new Set())).toEqual([]);
+    expect(ledgeredTsNames([sig], new Map(), new Set(), [])).toEqual([]);
     expect([...heldPairs([sig, rows[0]])]).toEqual(["activerecord core.rb inspect"]);
   });
 });
@@ -636,7 +638,7 @@ describe("member rows and mixin hosts", () => {
 
   it("ledgeredTsNames holds a host file unless it defines an un-ledgered method of that name", () => {
     const files = (defined: string[], rows = [memberRow]) =>
-      ledgeredTsNames(rows, mixinHosts(ruby), new Set(defined))
+      ledgeredTsNames(rows, mixinHosts(ruby), new Set(defined), [])
         .filter((k) => k.tsName === "lookupCastType")
         .map((k) => k.tsFile);
     const own = "connection-adapters/abstract/quoting.ts";
@@ -804,7 +806,7 @@ describe("ledgerTsFiles", () => {
     expect(tsFile).not.toBe(rubyFileToTs(rubyFile, pkg, false));
     expect(ledgerTsFiles(row, new Map(), new Set(), new Set())).toEqual([tsFile]);
     expect(off(ledgerScope([row], []))).toBe(true);
-    expect(ledgeredTsNames([row], new Map(), new Set())).toContainEqual({
+    expect(ledgeredTsNames([row], new Map(), new Set(), [])).toContainEqual({
       package: pkg,
       tsFile,
       tsName: "goneMethod",
@@ -826,10 +828,21 @@ describe("ledgerTsFiles", () => {
     const at = { package: pkg, tsFile: "elsewhere.ts", tsName: "goneMethod" };
     expect(ledgerScope([row], [pair], new Map(), new Set(), paired).removedTsName(at)).toBe(true);
     expect(ledgerScope([row], [pair]).removedTsName(at)).toBe(false);
-    expect(ledgeredTsNames([row], new Map(), new Set(), paired)).toContainEqual(at);
-    expect(ledgeredTsNames([row], new Map(), new Set()).map((k) => k.tsFile)).not.toContain(
+    expect(ledgeredTsNames([row], new Map(), new Set(), pins)).toContainEqual(at);
+    expect(ledgeredTsNames([row], new Map(), new Set(), []).map((k) => k.tsFile)).not.toContain(
       "elsewhere.ts",
     );
+  });
+
+  it("holds a drift row at its own pin's tsFiles, not a sibling's", () => {
+    const pins: BodyPin[] = [
+      { package: pkg, rubyFile, rubyName: "kept", digest: "d", tsFiles: ["elsewhere.ts"] },
+      { package: pkg, rubyFile, rubyName: "drifted", digest: "d", tsFiles: ["own.ts"] },
+    ];
+    const drift: LedgerRow = { ...row, rubyName: "drifted", kind: "drift" };
+    const files = ledgeredTsNames([drift], new Map(), new Set(), pins).map((k) => k.tsFile);
+    expect(files).toContain("own.ts");
+    expect(files).not.toContain("elsewhere.ts");
   });
 
   it("records no tsFiles for a pin paired at its convention path", () => {
@@ -844,6 +857,6 @@ describe("ledgerTsFiles", () => {
     expect(ledgerScope([row], [], hosts).removedTsName(at)).toBe(true);
     const live = new Set([`${pkg} host.rb gone_method`]);
     expect(ledgerScope([row], [], hosts, live).removedTsName(at)).toBe(false);
-    expect(ledgeredTsNames([row], hosts, live).map((k) => k.tsFile)).not.toContain(at.tsFile);
+    expect(ledgeredTsNames([row], hosts, live, []).map((k) => k.tsFile)).not.toContain(at.tsFile);
   });
 });

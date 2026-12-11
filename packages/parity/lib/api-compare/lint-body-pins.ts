@@ -36,6 +36,7 @@ import { ROOT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
   diffPins,
+  recordTsFiles,
   findDuplicateKeys,
   keyOf,
   loadArtifact,
@@ -122,6 +123,18 @@ export async function main(argv: string[]): Promise<number> {
     }
   }
 
+  const recorded = new Map(recordTsFiles(artifact.hashes, pins).map((p) => [keyOf(p), p]));
+  const unrecorded = pins.filter(
+    (p) => JSON.stringify(recorded.get(keyOf(p))?.tsFiles) !== JSON.stringify(p.tsFiles),
+  );
+  if (unrecorded.length > 0) {
+    console.error(
+      `\nbody-pins gate: ${unrecorded.length} pin(s) record stale cross-file tsFiles. Rewrite them:\n` +
+        "  tsx packages/parity/lib/api-compare/body-pins.ts --ts-files\n",
+    );
+    for (const p of unrecorded) console.error(`  ~ ${p.package}  ${p.rubyFile}:${p.rubyName}`);
+  }
+
   let red = stale;
   if (scope !== null && stale.length > 0) {
     const tags = await inlinedFromOutside(scope);
@@ -140,7 +153,7 @@ export async function main(argv: string[]): Promise<number> {
     }
   }
 
-  if (drift.length === 0 && red.length === 0) {
+  if (drift.length === 0 && red.length === 0 && unrecorded.length === 0) {
     console.log(`body-pins gate: OK (${pins.length} pinned)`);
     return 0;
   }

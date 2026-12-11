@@ -365,18 +365,25 @@ export function ledgerTsFiles(
   return [
     ...new Set([
       ...[r.rubyFile, ...files].map((f) => rubyFileToTs(f, r.package)),
-      ...(paired.get(`${r.package} ${r.rubyFile}`) ?? []),
+      ...(paired.get(
+        r.kind === "drift" || r.kind === "signature" ? keyOf(r) : `${r.package} ${r.rubyFile}`,
+      ) ?? []),
     ]),
   ];
 }
 
-/** `<package> <rubyFile>` → every cross-file TS file a pin of that Ruby file records. */
+/**
+ * The cross-file TS files the pins record: under a pin's key, its own; under
+ * `<package> <rubyFile>`, every pin of that Ruby file's. A drift row is held
+ * at its own pair, as the ratchet's `byTsName` holds it; a removed row, whose
+ * pair is gone, at its Ruby file's.
+ */
 export function pairedTsFiles(pins: readonly BodyPin[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const p of pins) {
     if (!p.tsFiles) continue;
-    const k = `${p.package} ${p.rubyFile}`;
-    out.set(k, new Set([...(out.get(k) ?? []), ...p.tsFiles]));
+    for (const k of [keyOf(p), `${p.package} ${p.rubyFile}`])
+      out.set(k, new Set([...(out.get(k) ?? []), ...p.tsFiles]));
   }
   return out;
 }
@@ -386,8 +393,9 @@ export function ledgeredTsNames(
   rows: readonly LedgerRow[],
   hosts: ReadonlyMap<string, ReadonlySet<string>>,
   defined: ReadonlySet<string>,
-  paired: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  pins: readonly BodyPin[],
 ): { package: string; tsFile: string; tsName: string }[] {
+  const paired = pairedTsFiles(pins);
   const ledgered = heldPairs(rows);
   const held = rows.filter((r) => ledgered.has(keyOf(r)));
   const out = new Map<string, { package: string; tsFile: string; tsName: string }>();

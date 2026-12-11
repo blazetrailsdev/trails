@@ -105,7 +105,6 @@ import {
   heldPairs,
   ledgerPath,
   ledgeredTsNames,
-  pairedTsFiles,
   mixinHosts,
 } from "./bump-ledger.js";
 import { keyOf, loadManifestSync } from "./body-pins.js";
@@ -325,7 +324,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     ledger,
     mixinHosts(railsApi),
     definedMethods(railsApi),
-    pairedTsFiles(loadManifestSync(loaded.root)),
+    loadManifestSync(loaded.root),
   )) {
     const pkgDir = loaded.packageDirs[k.package];
     if (!pkgDir) continue;

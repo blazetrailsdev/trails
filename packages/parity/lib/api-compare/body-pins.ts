@@ -52,6 +52,7 @@
  *   tsx body-pins.ts --pin-all           # pin/re-pin every matched pair (floor)
  *   tsx body-pins.ts --pin-all --source <name>  # only that vendor source's pairs (a gem floor)
  *   tsx body-pins.ts --prune [--package <pkg>]  # drop pins whose pair no longer matches
+ *   tsx body-pins.ts --ts-files          # rewrite every pin's cross-file tsFiles, digests untouched
  *   tsx body-pins.ts                      # list pin/unpinned counts (no writes)
  *
  * (Run `pnpm parity:api` first so output/body-hashes.json is fresh.)
@@ -272,7 +273,8 @@ export function pinPairs(
     "all" in select
       ? !select.packages || select.packages.has(p.package)
       : p.rubyFile === select.rubyFile &&
-        (select.package === undefined || p.package === select.package),
+        (select.package === undefined || p.package === select.package) &&
+        (!select.methods || select.methods.has(p.rubyName)),
   );
 }
 
@@ -462,6 +464,13 @@ export async function main(args: string[]): Promise<number> {
   }
 
   if (args.includes("--ts-files")) {
+    const other = ["--pin", "--pin-all", "--prune", "--package", "--method", "--source"].filter(
+      (f) => args.includes(f),
+    );
+    if (other.length > 0) {
+      console.error(`body-pins: --ts-files takes no other flag (got ${other.join(", ")})`);
+      return 1;
+    }
     const next = recordTsFiles(artifact.hashes, pins);
     await saveManifest(next);
     console.log("Wrote packages/*/parity/body-pins.json: recorded each pin's cross-file tsFiles");
