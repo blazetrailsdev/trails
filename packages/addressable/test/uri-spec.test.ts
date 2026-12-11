@@ -367,7 +367,7 @@ describe("when initialized from individual components", () => {
   });
 
   it("returns #hash", () => {
-    expect(uri.hash()).not.toBe(null);
+    expect(uri.hash()).not.toBeNull();
   });
 
   it("returns #to_s", () => {
@@ -434,7 +434,7 @@ describe("when initialized from frozen individual components", () => {
   });
 
   it("returns #hash", () => {
-    expect(uri.hash()).not.toBe(null);
+    expect(uri.hash()).not.toBeNull();
   });
 
   it("returns #to_s", () => {
@@ -492,7 +492,7 @@ describe("when parsed from a frozen string", () => {
   });
 
   it("returns #hash", () => {
-    expect(uri.hash()).not.toBe(null);
+    expect(uri.hash()).not.toBeNull();
   });
 
   it("returns #to_s", () => {
