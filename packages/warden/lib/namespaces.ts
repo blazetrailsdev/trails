@@ -18,6 +18,7 @@ export interface WardenNamespace
   NotAuthenticated?: typeof import("./warden.js").NotAuthenticated;
   Test?: typeof Test;
   testModeBang?(): boolean;
+  testResetBang?(): void;
 }
 
 export const Warden = { name: "Warden" } as WardenNamespace;

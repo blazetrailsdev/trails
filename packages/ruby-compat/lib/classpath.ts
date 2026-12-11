@@ -242,6 +242,7 @@ export interface TopLevelConstants {
   URI?: typeof import("./uri/common.js").URI;
   TSREPL?: typeof import("./repl-adapter.js").TSREPL;
   ArgumentError?: typeof import("./argument-error.js").ArgumentError;
+  SecureRandom?: typeof import("./secure-random.js").SecureRandom;
   RuntimeError?: typeof import("./runtime-error.js").RuntimeError;
   BasicObject?: typeof import("./object.js").rbCBasicObject;
   Array?: ArrayConstructor;

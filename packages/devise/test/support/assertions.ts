@@ -1,34 +1,9 @@
 import { expect } from "vitest";
 import { isBlank, isPresent } from "@blazetrails/activesupport";
-import { constSet } from "@blazetrails/ruby-compat/include";
-import { Devise } from "../../lib/index.js";
-
-interface Delivery {
-  notification: string;
-  to: unknown;
-  args: unknown[];
-}
-
-export const deliveries: Delivery[] = [];
-
-function deliver(notification: string) {
-  return (record: { email: unknown }, ...args: unknown[]) => ({
-    deliverNow: async () => {
-      const opts = args.at(-1) as { to?: unknown } | undefined;
-      deliveries.push({ notification, to: opts?.to ?? record.email, args });
-    },
-  });
-}
+import { ActionMailer } from "@blazetrails/actionmailer";
 
 export function setupMailer(): void {
-  deliveries.length = 0;
-  constSet(Devise, "Mailer", {
-    confirmationInstructions: deliver("confirmationInstructions"),
-    resetPasswordInstructions: deliver("resetPasswordInstructions"),
-    unlockInstructions: deliver("unlockInstructions"),
-    emailChanged: deliver("emailChanged"),
-    passwordChange: deliver("passwordChange"),
-  });
+  ActionMailer.Base.deliveries = [];
 }
 
 export function assertBlank(assertion: unknown): void {
@@ -64,16 +39,16 @@ export async function assertEmailSent(
   block?: () => unknown,
 ): Promise<void> {
   if (typeof address === "function") [address, block] = [null, address];
-  const before = deliveries.length;
+  const before = ActionMailer.Base.deliveries.length;
   await block!();
-  expect(deliveries.length).toEqual(before + 1);
+  expect(ActionMailer.Base.deliveries.length).toEqual(before + 1);
   if (isPresent(address)) {
-    expect(String(deliveries.at(-1)!.to)).toEqual(address);
+    expect(String(ActionMailer.Base.deliveries.at(-1)!.get("to"))).toEqual(address);
   }
 }
 
 export async function assertEmailNotSent(block: () => unknown): Promise<void> {
-  const before = deliveries.length;
+  const before = ActionMailer.Base.deliveries.length;
   await block();
-  expect(deliveries.length).toEqual(before);
+  expect(ActionMailer.Base.deliveries.length).toEqual(before);
 }

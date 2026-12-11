@@ -73,6 +73,14 @@ export class Responder {
   private _defaultResponse: unknown;
   /** @internal */
   protected _httpCache: unknown;
+  /** @internal */
+  protected _flash: unknown;
+  /** @internal */
+  protected _notice: unknown;
+  /** @internal */
+  protected _alert: unknown;
+  /** @internal */
+  protected _flashNow: unknown;
 
   static {
     classAttribute.call(this, "errorStatus", {
@@ -96,6 +104,7 @@ export class Responder {
 
   /**
    * @inlinedFrom Responders::HttpCacheResponder#initialize responders/v3.2.1/lib/responders/http_cache_responder.rb:14-17
+   * @inlinedFrom Responders::FlashResponder#initialize responders/v3.2.1/lib/responders/flash_responder.rb:95-101
    * @inventedArm if — PERMANENT
    */
   constructor(controller: Controller, resources: unknown[], options: Options = {}) {
@@ -114,8 +123,15 @@ export class Responder {
       if (!this.hasErrors()) options.location = rbProcCall(location);
     }
 
-    if (isModuleIncluded(new.target, Responders.HttpCacheResponder as never)) {
+    if (isModuleIncluded(new.target, Responders.HttpCacheResponder)) {
       this._httpCache = hashDelete(options, "httpCache");
+    }
+
+    if (isModuleIncluded(new.target, Responders.FlashResponder)) {
+      this._flash = hashDelete(options, "flash");
+      this._notice = hashDelete(options, "notice");
+      this._alert = hashDelete(options, "alert");
+      this._flashNow = hashDelete(options, "flashNow", () => "onFailure");
     }
   }
 

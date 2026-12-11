@@ -33,7 +33,7 @@
   ],
   "scripts": {
     "build": "tsc && pnpm build:templates",
-    "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place"
+    "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales/en.ts', 'dist/config/locales/en.ts')\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
@@ -46,6 +46,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/responders": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/warden": "workspace:*"
   },

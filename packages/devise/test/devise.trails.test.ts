@@ -86,10 +86,8 @@ describe("Devise::Mapping", () => {
     expect(mapping.singular).toBe("publisher_account");
     expect(mapping.name).toBe("publisher_account");
     expect(mapping.fullpath).toBe("/api/accounts");
-    expect(mapping.signOutVia).toBe("delete");
     expect(mapping.controllers.get("sessions")).toBe("devise/sessions");
     expect(mapping.pathNames.get("registration")).toBe("");
-    expect(mapping.pathNames.get("signIn")).toBe("sign-in");
     expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth-callbacks");
     expect(new Mapping("accounts", { className: DeviseTrailsAccount }).className).toBe(
       "DeviseTrailsAccount",

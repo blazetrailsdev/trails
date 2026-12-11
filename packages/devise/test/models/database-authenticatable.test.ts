@@ -299,8 +299,7 @@ describe("DatabaseAuthenticatableTest", () => {
     });
   });
 
-  // BLOCKED: devise-mailer
-  it.skip("should notify previous email on email change when configured", async () => {
+  it("should notify previous email on email change when configured", async () => {
     await swap(Devise, { sendEmailChangedNotification: true }, async () => {
       const user = await createUser();
       const originalEmail = user.email;
@@ -311,8 +310,7 @@ describe("DatabaseAuthenticatableTest", () => {
     });
   });
 
-  // BLOCKED: devise-mailer
-  it.skip("should notify email on password change when configured", async () => {
+  it("should notify email on password change when configured", async () => {
     await swap(Devise, { sendPasswordChangeNotification: true }, async () => {
       const user = await createUser();
       await assertEmailSent(user.email, async () => {
