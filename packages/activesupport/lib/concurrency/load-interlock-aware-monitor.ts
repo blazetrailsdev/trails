@@ -15,7 +15,7 @@ interface LoadInterlockAwareMonitorHost {
 const EXCEPTION_NEVER = Object.freeze({ Exception: ":never" });
 const EXCEPTION_IMMEDIATE = Object.freeze({ Exception: ":immediate" });
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export const LoadInterlockAwareMonitorMixin = {
   monEnter(this: LoadInterlockAwareMonitorHost): unknown {
     return (
@@ -63,7 +63,7 @@ export class LoadInterlockAwareMonitor extends Monitor {}
 
 include(LoadInterlockAwareMonitor, LoadInterlockAwareMonitorMixin);
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
 export class ThreadLoadInterlockAwareMonitor {
   private owner: Fiber | null;
   private count: number;

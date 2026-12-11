@@ -27,7 +27,7 @@ export class RoutesReloader {
   loaded: boolean;
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
    */
   runAfterLoadPaths: () => void = () => {};
   private _updater?: FileUpdateChecker<void>;

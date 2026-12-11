@@ -182,7 +182,7 @@ describe("Table.engine", () => {
     expect(mgr.toSql()).toContain("END = 0");
     expect(mgr.toSql()).not.toContain("IS NOT DISTINCT FROM");
     const sqlite = mgr.toSql(sqliteEngine);
-    expect(sqlite).toContain('"users"."active" IS 1');
+    expect(sqlite).toContain(`"users"."active" IS 't'`);
     expect(sqlite).not.toContain("IS NOT DISTINCT FROM");
   });
 

@@ -1576,7 +1576,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
+   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder
    */
   async columnNamesFromColumnNumbers(tableOid: number, columnNumbers: number[]): Promise<string[]> {
     if (columnNumbers.length === 0) return [];

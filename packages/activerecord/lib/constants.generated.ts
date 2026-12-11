@@ -114,7 +114,6 @@ import * as m111 from "./encryption/scheme.js";
 import * as m112 from "./enum.js";
 import * as m113 from "./errors.js";
 import * as m114 from "./explain-registry.js";
-import * as m115 from "./explain-subscriber.js";
 import * as m116 from "./explain.js";
 import * as m117 from "./future-result.js";
 import * as m118 from "./gem-version.js";
@@ -547,7 +546,6 @@ defineConstants([
   [() => m113, "ExclusiveConnectionTimeoutError", "ActiveRecord::ExclusiveConnectionTimeoutError"],
   [() => m116, "Explain", "ActiveRecord::Explain"],
   [() => m114, "ExplainRegistry", "ActiveRecord::ExplainRegistry"],
-  [() => m115, "ExplainSubscriber", "ActiveRecord::ExplainSubscriber"],
   [() => m155, "FinderMethods", "ActiveRecord::FinderMethods"],
   [() => m117, "FutureResult", "ActiveRecord::FutureResult"],
   [() => m117, "Canceled", "ActiveRecord::FutureResult::Canceled"],

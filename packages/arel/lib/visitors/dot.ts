@@ -23,7 +23,6 @@ export class Dot extends Visitor {
   protected visitArelNodesFunction(o: Nodes.Function): void {
     this.visitEdge(o, "expressions");
     this.visitEdge(o, "distinct");
-    this.visitEdge(o, "alias");
   }
 
   protected visitArelNodesUnary(o: Nodes.Unary): void {
@@ -107,14 +106,12 @@ export class Dot extends Visitor {
 
   protected visitArelNodesExtract(o: Nodes.Extract): void {
     this.visitEdge(o, "expressions");
-    this.visitEdge(o, "alias");
   }
 
   protected visitArelNodesNamedFunction(o: Nodes.NamedFunction): void {
     this.visitEdge(o, "name");
     this.visitEdge(o, "expressions");
     this.visitEdge(o, "distinct");
-    this.visitEdge(o, "alias");
   }
 
   protected visitArelNodesInsertStatement(o: Nodes.InsertStatement): void {
@@ -339,11 +336,6 @@ export class Dot extends Visitor {
     });
     const edgeLines = this.edges.map((e) => `${e.from.id} -> ${e.to!.id} [label="${e.name}"];`);
     return [header, ...nodeLines, ...edgeLines, "}"].join("\n");
-  }
-
-  protected visitArelNodesExists(o: Nodes.Exists): void {
-    this.visitEdge(o, "expressions");
-    this.visitEdge(o, "alias");
   }
 }
 

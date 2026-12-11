@@ -758,7 +758,7 @@ export interface AbstractAdapter
 
   explain(arel: unknown, binds?: unknown[], options?: ExplainOption[]): Promise<string>;
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
+  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips-remainder */
   dumpSchemaInformation?(): Promise<string | null>;
 
   /** @internal */

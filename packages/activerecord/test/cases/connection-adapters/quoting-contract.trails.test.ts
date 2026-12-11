@@ -40,7 +40,7 @@ describe("Quoting interface", () => {
     try {
       expect(adapter.quotedTrue()).toBe("TRUE");
       expect(adapter.quotedFalse()).toBe("FALSE");
-      expect(adapter.quote(true)).toBe("1");
+      expect(adapter.quote(true)).toBe("TRUE");
       expect(adapter.quoteColumnName("foo")).toBe('"foo"');
     } finally {
       await adapter.disconnectBang();
