@@ -80,7 +80,7 @@ describe("Listen::Event::Processor", () => {
         it("does not change the event queue", async () => {
           eventQueue.pop.mockResolvedValue(event);
           await subject().loopFor(1);
-          expect(eventQueue.pop).toHaveBeenCalled();
+          expect(eventQueue.pop).toHaveBeenCalledTimes(1);
         });
 
         it("does not sleep", async () => {
@@ -90,7 +90,7 @@ describe("Listen::Event::Processor", () => {
           const diff = MonotonicTime.now() - t;
           expect(diff).toBeLessThan(0.02);
           expect(config.sleep).not.toHaveBeenCalled();
-          expect(eventQueue.pop).toHaveBeenCalled();
+          expect(eventQueue.pop).toHaveBeenCalledTimes(1);
         });
       });
     });
@@ -113,7 +113,7 @@ describe("Listen::Event::Processor", () => {
             eventQueue.pop.mockResolvedValue(event);
             await subject().loopFor(1);
             expect(config.sleep).toHaveBeenCalledTimes(1);
-            expect(eventQueue.pop).toHaveBeenCalled();
+            expect(eventQueue.pop).toHaveBeenCalledTimes(1);
           });
 
           it("breaks", async () => {
@@ -123,7 +123,7 @@ describe("Listen::Event::Processor", () => {
             });
             await subject().loopFor(1);
             expect(config.call).not.toHaveBeenCalled();
-            expect(eventQueue.pop).toHaveBeenCalled();
+            expect(eventQueue.pop).toHaveBeenCalledTimes(1);
           });
         });
 
@@ -140,7 +140,7 @@ describe("Listen::Event::Processor", () => {
 
               eventQueue.pop.mockResolvedValue(event);
               await subject().loopFor(1);
-              expect(eventQueue.pop).toHaveBeenCalled();
+              expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
           });
 
@@ -164,7 +164,7 @@ describe("Listen::Event::Processor", () => {
 
               eventQueue.pop.mockResolvedValue(event);
               await expect(subject().loopFor(1)).rejects.toThrow(new ScriptError("done"));
-              expect(eventQueue.pop).toHaveBeenCalled();
+              expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
           });
         });
@@ -189,7 +189,7 @@ describe("Listen::Event::Processor", () => {
 
               await subject().loopFor(1);
               expect(config.sleep).toHaveBeenCalledTimes(1);
-              expect(eventQueue.pop).toHaveBeenCalled();
+              expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
 
             it("breaks", async () => {
@@ -200,7 +200,7 @@ describe("Listen::Event::Processor", () => {
               eventQueue.pop.mockResolvedValue(event);
               await subject().loopFor(1);
               expect(config.call).not.toHaveBeenCalled();
-              expect(eventQueue.pop).toHaveBeenCalled();
+              expect(eventQueue.pop).toHaveBeenCalledTimes(1);
             });
           });
         });
@@ -228,14 +228,16 @@ describe("Listen::Event::Processor", () => {
               );
 
               const finalChanges = [["foo"], [], []];
-              config.call.mockImplementation((...changes: unknown[]) => {
+              let changes: unknown[] | null = null;
+              config.call.mockImplementation((...args: unknown[]) => {
                 state.monotonicTime = 4.0;
-                expect(changes).toEqual(finalChanges);
+                changes = args;
               });
 
               const processor = subject();
               processor["__rememberTimeOfFirstUnprocessedEvent"] = -3;
               await processor.loopFor(1);
+              expect(changes).toEqual(finalChanges);
               expect(config.isCallable).toHaveBeenCalledTimes(1);
             });
           });

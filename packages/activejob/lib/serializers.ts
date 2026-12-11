@@ -66,21 +66,26 @@ export function serializers(): Set<SerializerLike> {
   return Serializers._serializers;
 }
 
-export function setSerializers(serializers: Iterable<SerializerLike>): void {
+export function setSerializers(serializers: Iterable<SerializerLike>): Set<SerializerLike> {
   Serializers._serializersIndex.clear();
   Serializers._serializers = new Set();
-  addNewSerializers([...serializers]);
+  return addNewSerializers([...serializers]);
 }
 
-export function addSerializers(...newSerializers: (SerializerLike | SerializerLike[])[]): void {
-  const flattened = newSerializers.flat();
-  addNewSerializers(flattened);
+export function addSerializers(
+  ...newSerializers: (SerializerLike | SerializerLike[])[]
+): Set<SerializerLike> {
+  return addNewSerializers(newSerializers.flat());
 }
 
 /** @internal */
 function addNewSerializers(newSerializers: SerializerLike[]): Set<SerializerLike> {
   newSerializers = newSerializers.map((s) => {
-    if (typeof s === "function" && rbClassInheritedP(s, ObjectSerializer) === true) {
+    if (
+      typeof s === "function" &&
+      s !== ObjectSerializer &&
+      rbClassInheritedP(s, ObjectSerializer) === true
+    ) {
       return (s as unknown as typeof ObjectSerializer).instance();
     } else {
       return s;

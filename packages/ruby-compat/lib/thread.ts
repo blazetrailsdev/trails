@@ -291,6 +291,9 @@ export class Thread<R = unknown> {
   join(): this | Promise<this>;
   join(limit: number | null): this | null | Promise<this | null>;
   join(limit?: number | null): this | null | Promise<this | null> {
+    if (Thread.current() === this) {
+      throw new ThreadError("Target thread must not be current thread");
+    }
     if (this.#error) throw this.#error.raised;
     const value = this.#value as unknown;
     if (value && typeof (value as PromiseLike<unknown>).then === "function") {

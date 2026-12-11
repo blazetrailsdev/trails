@@ -12,6 +12,7 @@ import { Processor } from "./event/processor.js";
 import { Queue } from "./event/queue.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
+import { Thread as ListenThread } from "./thread.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ListenerOptions {
@@ -63,14 +64,14 @@ export class Listener {
   private _queue: Queue;
   private _silencer: Silencer;
   private _silencerController: InstanceType<typeof Silencer.Controller>;
-  private _processor: Processor;
+  private _config: EventConfig;
   private _reasons: ThreadQueue<string> = new ThreadQueue();
   private _waitThread: Thread | null = null;
   private _queueThread: Thread | null = null;
   private _mutex = new Mutex();
   private _stateChanged = new ConditionVariable();
 
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent CONVERGEABLE listen-port-fsm-event-loop-and-adapter-warn */
   static states(): Record<State, State[]> {
     return STATES;
   }
@@ -100,7 +101,7 @@ export class Listener {
       block,
     );
 
-    this._processor = new Processor(pconfig, this._reasons);
+    this._config = pconfig;
   }
 
   async start(): Promise<void> {
@@ -149,7 +150,7 @@ export class Listener {
     this._silencerController.replaceWithOnly(regexps);
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent CONVERGEABLE listen-port-fsm-event-loop-and-adapter-warn */
   async waitForState(...waitForStates: string[]): Promise<boolean> {
     return this._mutex.synchronize(async () => {
       if (!waitForStates.includes(this._state)) {
@@ -177,9 +178,10 @@ export class Listener {
         await this._startBackend();
         break;
       case "processingEvents":
-        this._waitThread ??= new Thread(() =>
-          this._processor.loopFor(this._processor.config.minDelayBetweenEvents),
-        );
+        this._waitThread ??= ListenThread.new("wait_thread", () => {
+          const processor = new Processor(this._config, this._reasons);
+          return processor.loopFor(this._config.minDelayBetweenEvents);
+        });
         break;
       case "stopped":
         await this._stopBackend();
@@ -225,6 +227,5 @@ export class Listener {
       if (this._silencer.isSilenced(relativePath, type)) return;
       this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
     });
-    this._reasons.push("event");
   }
 }
