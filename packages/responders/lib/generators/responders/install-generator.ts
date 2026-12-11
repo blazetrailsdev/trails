@@ -20,6 +20,7 @@ export class InstallGenerator extends Base {
     this.methodAdded("copyLocale");
   }
 
+  /** @missingRailsArgs create_file — PERMANENT */
   async createResponderFile(): Promise<void> {
     await (this as unknown as ThorFileHost).createFile(
       "lib/application-responder.ts",
@@ -44,6 +45,7 @@ export class ApplicationResponder extends Responder {
     );
   }
 
+  /** @missingRailsArgs inject_into_class — PERMANENT */
   async updateApplication(): Promise<void> {
     await (this as unknown as ThorFileHost).injectIntoClass(
       "config/application.ts",
@@ -57,6 +59,10 @@ export class ApplicationResponder extends Responder {
     );
   }
 
+  /**
+   * @missingRailsArgs prepend_file — PERMANENT
+   * @missingRailsArgs inject_into_class — PERMANENT
+   */
   async updateApplicationController(): Promise<void> {
     await (this as unknown as ThorFileHost).prependFile(
       "app/controllers/application-controller.ts",

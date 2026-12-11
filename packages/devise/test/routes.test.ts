@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { RouteSet } from "@blazetrails/actionpack";
 import { TestCase } from "@blazetrails/actionpack/testing";
-import { Assertion } from "@blazetrails/activesupport/testing/assertions";
+import { Assertion, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Trails } from "@blazetrails/trailties";
 import "./test-helper.js";
 import "../lib/index.js";
 
 const ExpectedRoutingError = Assertion;
+
+type PathWithMethod = Exclude<Parameters<TestCase["assertRecognizes"]>[1], string>;
 
 type UrlHelpers = Record<string, (...args: unknown[]) => string>;
 
@@ -227,10 +229,11 @@ describe("CustomizedRoutingTest", () => {
   });
 
   it("subdomain admin", () => {
-    tc.assertRecognizes(
-      { host: "sub.example.com", controller: "devise/sessions", action: "new" },
-      { host: "sub.example.com", path: "/sub_admin/sign-in", method: "get" },
-    );
+    tc.assertRecognizes({ host: "sub.example.com", controller: "devise/sessions", action: "new" }, {
+      host: "sub.example.com",
+      path: "/sub_admin/sign-in",
+      method: "get",
+    } as PathWithMethod);
   });
 
   it("does only map reader password", () => {
@@ -406,9 +409,8 @@ describe("CustomizedRoutingTest", () => {
     expect(urlHelpers(tc).setPath("json")).toEqual("/set.json");
   });
 
-  it("checks if mapping has proper configuration for omniauth callback", () => {
-    let e: unknown;
-    try {
+  it("checks if mapping has proper configuration for omniauth callback", async () => {
+    const e = await assertRaises([ArgumentError], {}, () => {
       const routes = new RouteSet();
       routes.draw(function () {
         this.deviseFor("not_omniauthable", {
@@ -416,13 +418,8 @@ describe("CustomizedRoutingTest", () => {
           controllers: { omniauthCallbacks: "users/omniauth_callbacks" },
         });
       });
-    } catch (error) {
-      e = error;
-    }
-    expect(e).toBeInstanceOf(ArgumentError);
-    expect((e as Error).message).toMatch(
-      "Mapping omniauth_callbacks on a resource that is not omniauthable",
-    );
+    });
+    expect(e.message).toMatch("Mapping omniauth_callbacks on a resource that is not omniauthable");
   });
 });
 

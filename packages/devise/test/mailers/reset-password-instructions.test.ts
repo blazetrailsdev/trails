@@ -118,12 +118,14 @@ describe("ResetPasswordInstructionsTest", () => {
     const match = new RegExp(
       `<a href="http://${host}:${port}/users/password/edit\\?reset_password_token=([^"]+)">`,
     ).exec(String((await mail()).body().encoded()));
-    expect(match, "expected reset password url regex to match").not.toBeNull();
-    expect((await user()).reset_password_token).toEqual(
+    expect(
+      (await user()).reset_password_token,
+      "expected reset password url regex to match",
+    ).toEqual(
       (Devise.tokenGenerator as TokenGenerator).digest(
         (await user()).constructor,
         "reset_password_token",
-        match![1],
+        match?.[1],
       ),
     );
   });

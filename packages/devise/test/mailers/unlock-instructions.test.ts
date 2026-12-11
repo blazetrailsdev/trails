@@ -118,12 +118,11 @@ describe("UnlockInstructionsTest", () => {
     const match = new RegExp(
       `<a href="http://${host}:${port}/users/unlock\\?unlock_token=([^"]+)">`,
     ).exec(String((await mail()).body().encoded()));
-    expect(match, "expected unlock url regex to match").not.toBeNull();
-    expect((await user()).unlock_token).toEqual(
+    expect((await user()).unlock_token, "expected unlock url regex to match").toEqual(
       (Devise.tokenGenerator as TokenGenerator).digest(
         (await user()).constructor,
         "unlock_token",
-        match![1],
+        match?.[1],
       ),
     );
   });

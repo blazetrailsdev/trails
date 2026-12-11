@@ -42,7 +42,6 @@ export const FlashResponder = {
     return rbCallSuper(this, FlashResponder.toHtml);
   },
 
-  /** @missingRailsCall to_format — CONVERGEABLE ruby-compat-defined-super-predicate */
   async toJs(this: FlashResponderHost): Promise<unknown> {
     if (this.isSetFlashMessage()) await this.setFlashMessageBang();
     return rbCallSuper(this, FlashResponder.toJs);

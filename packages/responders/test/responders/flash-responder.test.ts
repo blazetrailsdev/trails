@@ -171,7 +171,7 @@ describe("FlashResponderTest", () => {
 
   it("does not set flash message on get requests", async () => {
     await tc.get("new");
-    expect((await tc.flash()).isEmpty()).toBe(true);
+    expect((await tc.flash()).isEmpty()).toBeTruthy();
   });
 
   it("sets flash message for the current controller", async () => {
@@ -193,7 +193,7 @@ describe("FlashResponderTest", () => {
 
   it("does not set flash if flash false is given", async () => {
     await tc.post("create", { params: { flash: false } });
-    expect((await tc.flash()).isEmpty()).toBe(true);
+    expect((await tc.flash()).isEmpty()).toBeTruthy();
   });
 
   it("does not overwrite the flash if already set", async () => {

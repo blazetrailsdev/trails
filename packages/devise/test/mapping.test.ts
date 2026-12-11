@@ -10,7 +10,9 @@ describe("MappingTest", () => {
   it("store options", () => {
     const mapping = Devise.mappings["user"];
     expect(mapping.to).toEqual(User);
-    expect(mapping.modules).toEqual(User.deviseModules);
+    expect(mapping.modules).toEqual(
+      (User as typeof User & { deviseModules: string[] }).deviseModules,
+    );
     expect(mapping.scopedPath).toEqual("users");
     expect(mapping.singular).toEqual("user");
     expect(mapping.path).toEqual("users");

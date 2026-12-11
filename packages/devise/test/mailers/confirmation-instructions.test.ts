@@ -119,8 +119,9 @@ describe("ConfirmationInstructionsTest", () => {
     const match = new RegExp(
       `<a href="http://${host}:${port}/users/confirmation\\?confirmation_token=([^"]+)">`,
     ).exec(String((await mail()).body().encoded()));
-    expect(match, "expected confirmation url regex to match").not.toBeNull();
-    expect(match![1]).toEqual((await user()).confirmation_token);
+    expect(match?.[1], "expected confirmation url regex to match").toEqual(
+      (await user()).confirmation_token,
+    );
   });
 
   it("renders a scoped if scoped_views is set to true", async () => {
