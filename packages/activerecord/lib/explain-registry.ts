@@ -14,6 +14,7 @@ export interface ExplainPayload {
 
 class Subscriber {
   static readonly MUTEX = new Mutex();
+  /** @internal */
   static _subscribed = false;
 
   static ensureSubscribed(): void {
