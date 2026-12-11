@@ -49,12 +49,15 @@ export function useModels(): void {
     loaded = true;
   });
   afterAll(async () => {
-    await Pet.withConnection(async (c) => {
-      await c.dropTable("pets", { ifExists: true });
-      await c.dropTable("events", { ifExists: true });
-      await canonicalTables(c, ["events", "pets"]);
-    });
     loaded = false;
+    await Pet.withConnection(async (c) => {
+      try {
+        await c.dropTable("pets", { ifExists: true });
+        await c.dropTable("events", { ifExists: true });
+      } finally {
+        await canonicalTables(c, ["events", "pets"]);
+      }
+    });
   });
   useTestCase();
 }
