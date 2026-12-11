@@ -20,8 +20,7 @@ export class TimeWithZoneSerializer extends ObjectSerializer {
     );
   }
 
-  /** @internal */
-  protected klass(): typeof TimeWithZone {
+  klass(): typeof TimeWithZone {
     return TimeWithZone;
   }
 }

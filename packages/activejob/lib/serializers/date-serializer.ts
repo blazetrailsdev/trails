@@ -15,8 +15,7 @@ export class DateSerializer extends ObjectSerializer {
     return dNewByFrags(Date._iso8601(hashAref(hash, "value") as string));
   }
 
-  /** @internal */
-  protected klass(): typeof Date {
+  klass(): typeof Date {
     return Date;
   }
 }

@@ -16,8 +16,7 @@ export class ModuleSerializer extends ObjectSerializer {
     return constantize(hashAref(hash, "value") as string);
   }
 
-  /** @internal */
-  protected klass(): typeof rbCModule {
+  klass(): typeof rbCModule {
     return rbCModule;
   }
 }

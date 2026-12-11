@@ -17,8 +17,7 @@ export class DurationSerializer extends ObjectSerializer {
     return new (this.klass())(value, Object.fromEntries(parts as [string, number][]));
   }
 
-  /** @internal */
-  protected klass(): typeof Duration {
+  klass(): typeof Duration {
     return Duration;
   }
 }
