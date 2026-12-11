@@ -384,6 +384,7 @@ try {
     await status.filter({ hasText: /^Running$/ }).waitFor({ timeout: 60_000 });
     await see("h1", "Edited posts");
     await page.locator("#tree .file", { hasText: "post.ts" }).first().click();
+    await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
     console.log("a type error is a warning in the editor, and the app keeps running");
     console.log(
       "a type error in a view is a warning on the view's own line, and the app keeps running",
