@@ -1,0 +1,64 @@
+
+import { Devise } from "@blazetrails/devise";
+
+/** <%= this._scopePrefix %>RegistrationsController */
+export class RegistrationsController extends Devise.RegistrationsController {
+  // static { this.beforeAction(":configureSignUpParams", { only: ["create"] }); }
+  // static { this.beforeAction(":configureAccountUpdateParams", { only: ["update"] }); }
+
+  // GET /resource/sign_up
+  // async new() {
+  //   await super.new();
+  // }
+
+  // POST /resource
+  // async create() {
+  //   await super.create();
+  // }
+
+  // GET /resource/edit
+  // async edit() {
+  //   await super.edit();
+  // }
+
+  // PUT /resource
+  // async update() {
+  //   await super.update();
+  // }
+
+  // DELETE /resource
+  // async destroy() {
+  //   await super.destroy();
+  // }
+
+  // GET /resource/cancel
+  // Forces the session data which is usually expired after sign
+  // in to be expired now. This is useful if the user wants to
+  // cancel oauth signing in/up in the middle of the process,
+  // removing all OAuth session data.
+  // async cancel() {
+  //   await super.cancel();
+  // }
+
+  // protected
+
+  // If you have extra params to permit, append them to the sanitizer.
+  // async configureSignUpParams() {
+  //   this.deviseParameterSanitizer().permit("signUp", { keys: ["attribute"] });
+  // }
+
+  // If you have extra params to permit, append them to the sanitizer.
+  // async configureAccountUpdateParams() {
+  //   this.deviseParameterSanitizer().permit("accountUpdate", { keys: ["attribute"] });
+  // }
+
+  // The path used after sign up.
+  // async afterSignUpPathFor(resource) {
+  //   return await super.afterSignUpPathFor(resource);
+  // }
+
+  // The path used after sign up for inactive accounts.
+  // async afterInactiveSignUpPathFor(resource) {
+  //   return await super.afterInactiveSignUpPathFor(resource);
+  // }
+}

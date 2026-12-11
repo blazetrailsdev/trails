@@ -15,7 +15,12 @@ import {
 } from "@blazetrails/activesupport";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbProcCall, rbModSingletonP, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbModName,
+  rbProcCall,
+  rbModSingletonP,
+  rbObjRespondTo,
+} from "@blazetrails/ruby-compat/object";
 import {
   MiddlewareStack as AbstractMiddlewareStack,
   Middleware as AbstractMiddleware,
@@ -170,7 +175,7 @@ export class Metal extends AbstractControllerBase {
     }
     return (this._controllerName = isAnonymous(this)
       ? null
-      : underscore(demodulize(this.name).replace(/Controller$/, "")));
+      : underscore(demodulize(rbModName(this)!).replace(/Controller$/, "")));
   }
 
   static async makeResponseBang(request: Request): Promise<Response> {

@@ -1,3 +1,4 @@
+import { TopLevel } from "./classpath.js";
 import { getCrypto } from "./crypto-adapter.js";
 import { intDigits } from "./numeric.js";
 import type { Bytes } from "./fs-adapter.js";
@@ -147,3 +148,5 @@ export const SecureRandom = {
     return `${hex(ary[0], 8)}-${hex(ary[1], 4)}-${hex(ary[2], 4)}-${hex(ary[3], 4)}-${hex(ary[4], 4)}${hex(ary[5], 8)}`;
   },
 };
+
+TopLevel.SecureRandom = SecureRandom;
