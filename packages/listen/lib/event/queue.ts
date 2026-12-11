@@ -1,5 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
 /** @noRailsEquivalent PERMANENT */
@@ -31,9 +33,10 @@ export class Queue {
   append(args: QueueEvent): void {
     const [type, change, , path, options] = args;
     let [, , dir] = args;
-    if (!["dir", "file"].includes(type)) throw new Error(`Invalid type: ${type}`);
-    if (typeof change !== "string") throw new Error(`Invalid change: ${String(change)}`);
-    if (typeof path !== "string") throw new Error(`Invalid path: ${String(path)}`);
+    if (!["dir", "file"].includes(type))
+      throw new RuntimeError(`Invalid type: ${rbInspect(`:${type}`)}`);
+    if (typeof change !== "string") throw new RuntimeError(`Invalid change: ${rbInspect(change)}`);
+    if (typeof path !== "string") throw new RuntimeError(`Invalid path: ${rbInspect(path)}`);
 
     dir = this._config.isRelative() ? this._safeRelativeFromCwd(dir) : dir;
     this._eventQueue.push([type, change, dir, path, options]);

@@ -1,3 +1,4 @@
+import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
@@ -71,16 +72,8 @@ export class QueueOptimizer {
 
   /** @internal */
   private _logicalActionFor(path: string, actions: string[]): Promise<string | null> {
-    const movedTo = actions.indexOf("moved_to");
-    if (movedTo !== -1) {
-      actions.splice(movedTo, 1);
-      actions.push("added");
-    }
-    const movedFrom = actions.indexOf("moved_from");
-    if (movedFrom !== -1) {
-      actions.splice(movedFrom, 1);
-      actions.push("removed");
-    }
+    if (aryDelete(actions, "moved_to") != null) actions.push("added");
+    if (aryDelete(actions, "moved_from") != null) actions.push("removed");
 
     const modified = actions.find((x) => x === "modified") ?? null;
     return this._calculateAddRemoveDifference(actions, path, modified);
