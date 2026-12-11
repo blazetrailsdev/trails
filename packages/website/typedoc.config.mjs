@@ -28,10 +28,10 @@ export default {
   githubPages: false,
   excludeInternal: true,
   outputFileStrategy: "members",
-  // A class keeps its own page; functions, interfaces, type aliases and
+  // A class or interface keeps its own page; functions, type aliases and
   // variables are sections of their module's page. VitePress's bundle and
   // render phases scale with the page count.
-  membersWithOwnFile: ["Class"],
+  membersWithOwnFile: ["Class", "Interface"],
   expandObjects: true,
   parametersFormat: "table",
   enumMembersFormat: "table",
