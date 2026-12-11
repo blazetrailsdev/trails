@@ -1291,6 +1291,23 @@ describe("CI runs every tooling test suite", () => {
       changes: { website_only: "true", examples_affected: "true" },
     }).lanes["build-and-typecheck"];
     expect(siteOnly).toMatchObject({ run: true, steps: { typecheck: false, examples: true } });
+    for (const event of ["pull_request", "push"]) {
+      const examplesOnly = plan({
+        event,
+        draft: false,
+        changes: planInput(gates({ files: ["examples/chat/src/x.ts"], event })),
+      }).lanes["build-and-typecheck"];
+      expect(examplesOnly, event).toMatchObject({
+        run: true,
+        steps: { typecheck: false, examples: true },
+      });
+    }
+    const nightly = plan({
+      event: "schedule",
+      schedule: NIGHTLY,
+      changes: planInput(gates({ files: [], event: "schedule", schedule: NIGHTLY })),
+    }).lanes["build-and-typecheck"];
+    expect(nightly.run).toBe(false);
   });
 
   // These suites import activerecord — scripts/test-deps from src (the
@@ -1683,6 +1700,14 @@ describe("CI runs every tooling test suite", () => {
       expect(turbo["standalone-ar-install"].run).toBe(false);
       expect(turbo["virtualized-dx-type-tests"].run).toBe(true);
       expect(turbo["system-tests"].run).toBe(true);
+
+      const mem = plan({
+        event: "pull_request",
+        draft: false,
+        labels: ["run-sqlite-mem"],
+        changes: await runGate("packages/thor/lib/actions.ts"),
+      }).lanes;
+      expect(mem["sqlite-mem-tests"].run).toBe(true);
 
       const core = await lanesFor("packages/activerecord/lib/base.ts");
       expect(core["standalone-ar-install"].run).toBe(true);

@@ -331,10 +331,10 @@ const LINT_ALL_SHARDS = ["activerecord", "rails-and-scripts", "rest-a", "rest-b"
 export const LANES = {
   "build-and-typecheck": {
     gate: "examples_affected",
-    run: (c) => !c.docs && (!c.is("website_only") || c.is("examples_affected")),
+    run: (c) => (!c.docs && !c.is("website_only")) || examples(c),
     steps: {
-      typecheck: (c) => !c.is("website_only"),
-      examples: (c) => c.is("examples_affected"),
+      typecheck: (c) => !c.docs && !c.is("website_only"),
+      examples: (c) => examples(c),
     },
   },
   lint: {
@@ -521,6 +521,10 @@ export const LANES = {
     run: (c) => !c.docs && c.ar,
   },
 };
+
+function examples(c) {
+  return c.schedule !== NIGHTLY && c.is("examples_affected");
+}
 
 function arCore(c) {
   return c.ar && c.arScope === "";
