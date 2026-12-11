@@ -70,6 +70,7 @@ export class Listener {
   private _mutex = new Mutex();
   private _stateChanged = new ConditionVariable();
 
+  /** @noRailsEquivalent PERMANENT */
   static states(): Record<State, State[]> {
     return STATES;
   }
@@ -148,6 +149,7 @@ export class Listener {
     this._silencerController.replaceWithOnly(regexps);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   async waitForState(...waitForStates: string[]): Promise<boolean> {
     return this._mutex.synchronize(async () => {
       if (!waitForStates.includes(this._state)) {

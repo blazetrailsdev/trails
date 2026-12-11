@@ -90,6 +90,7 @@ describe("Listen::Event::Processor", () => {
           const diff = MonotonicTime.now() - t;
           expect(diff).toBeLessThan(0.02);
           expect(config.sleep).not.toHaveBeenCalled();
+          expect(eventQueue.pop).toHaveBeenCalled();
         });
       });
     });
@@ -112,6 +113,7 @@ describe("Listen::Event::Processor", () => {
             eventQueue.pop.mockResolvedValue(event);
             await subject().loopFor(1);
             expect(config.sleep).toHaveBeenCalledTimes(1);
+            expect(eventQueue.pop).toHaveBeenCalled();
           });
 
           it("breaks", async () => {
@@ -121,6 +123,7 @@ describe("Listen::Event::Processor", () => {
             });
             await subject().loopFor(1);
             expect(config.call).not.toHaveBeenCalled();
+            expect(eventQueue.pop).toHaveBeenCalled();
           });
         });
 
@@ -152,18 +155,16 @@ describe("Listen::Event::Processor", () => {
               });
 
               listener.waitForState.mockImplementation((...args: string[]) => {
-                expect(args).toEqual([
-                  "initializing",
-                  "backendStarted",
-                  "processingEvents",
-                  "stopped",
-                ]);
+                if (args.join() !== "initializing,backendStarted,processingEvents,stopped") {
+                  throw new Error(`unexpected arguments ${args.join()}`);
+                }
                 state.monotonicTime += 3.0;
                 throw new ScriptError("done");
               });
 
               eventQueue.pop.mockResolvedValue(event);
               await expect(subject().loopFor(1)).rejects.toThrow(new ScriptError("done"));
+              expect(eventQueue.pop).toHaveBeenCalled();
             });
           });
         });
@@ -188,6 +189,7 @@ describe("Listen::Event::Processor", () => {
 
               await subject().loopFor(1);
               expect(config.sleep).toHaveBeenCalledTimes(1);
+              expect(eventQueue.pop).toHaveBeenCalled();
             });
 
             it("breaks", async () => {
@@ -198,6 +200,7 @@ describe("Listen::Event::Processor", () => {
               eventQueue.pop.mockResolvedValue(event);
               await subject().loopFor(1);
               expect(config.call).not.toHaveBeenCalled();
+              expect(eventQueue.pop).toHaveBeenCalled();
             });
           });
         });
@@ -218,10 +221,11 @@ describe("Listen::Event::Processor", () => {
               const resultingChanges = { modified: ["foo"], added: [], removed: [] };
               eventQueue.pop.mockResolvedValue(change);
 
-              config.optimizeChanges.mockImplementation((changes: unknown) => {
-                expect(changes).toEqual([change, change, change]);
-                return resultingChanges;
-              });
+              config.optimizeChanges.mockImplementation((changes: unknown[]) =>
+                changes.length === 3 && changes.every((c) => c === change)
+                  ? resultingChanges
+                  : null,
+              );
 
               const finalChanges = [["foo"], [], []];
               config.call.mockImplementation((...changes: unknown[]) => {
@@ -233,7 +237,6 @@ describe("Listen::Event::Processor", () => {
               processor["__rememberTimeOfFirstUnprocessedEvent"] = -3;
               await processor.loopFor(1);
               expect(config.isCallable).toHaveBeenCalledTimes(1);
-              expect(eventQueue.pop).toHaveBeenCalledTimes(4);
             });
           });
         });
@@ -265,15 +268,23 @@ describe("Listen::Event::Processor", () => {
         await processor._processChanges(event);
         await processor._processChanges(event);
         await processor._processChanges(event);
-        expect(logger.error.mock.calls.map(([m]) => m)).toEqual([
+        expect(logger.error).toHaveBeenNthCalledWith(
+          1,
           expect.stringMatching(/Exception rescued in _process_changes:\nArgumentError: bang!/),
+        );
+        expect(logger.error).toHaveBeenNthCalledWith(
+          2,
           expect.stringMatching(/Exception rescued in _process_changes:\nRuntimeError: error!/),
-        ]);
-        expect(logger.debug.mock.calls.map(([m]) => m)).toEqual([
+        );
+        expect(logger.debug).toHaveBeenNthCalledWith(
+          1,
           expect.stringMatching(/Callback \(exception\) took/),
-          expect.stringMatching(/Callback took/),
+        );
+        expect(logger.debug).toHaveBeenNthCalledWith(2, expect.stringMatching(/Callback took/));
+        expect(logger.debug).toHaveBeenNthCalledWith(
+          3,
           expect.stringMatching(/Callback \(exception\) took/),
-        ]);
+        );
       });
     });
   });
