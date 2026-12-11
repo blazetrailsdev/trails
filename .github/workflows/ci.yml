@@ -2340,15 +2340,17 @@ jobs:
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
           key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
-      - name: Start background gates
-        env:
-          RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
           if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
             git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
           fi
+      - name: Start background gates
+        env:
+          RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
           node scripts/ci/bg-gates.mjs start <<'SPEC'
           ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts
           ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb; fi
@@ -2567,7 +2569,7 @@ jobs:
         # record, a paired class no table can import, or a generated path that
         # disagrees with a const_set-bound one is red. `excluded` only shrinks
         # against the record at the merge-base with origin/main, fetched by
-        # "Start background gates".
+        # "Fetch origin/main and the merge base".
         run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate
         # RFC 0092. Fails on any retired compare-script spelling reintroduced

@@ -40,9 +40,11 @@ describe("ciStack", () => {
     );
     expect(steps.some((step) => /git fetch/.test(step.run))).toBe(false);
     expect(steps.find((step) => step.name === "API comparison")!.env).toEqual({});
-    expect(steps.find((step) => step.name === "Class-path table gate")!.run).toContain(
-      "class-paths.ts --check",
-    );
+    expect(
+      parseSpec(steps.find(isStartStep)!.run.split("\n").slice(1, -1).join("\n")).find(
+        (task) => task.id === "class-paths",
+      )!.command,
+    ).toContain("class-paths.ts --check");
   });
 });
 
