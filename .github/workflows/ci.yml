@@ -1361,12 +1361,8 @@ jobs:
 
   trailties-tests:
     name: Trailties Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || needs.changes.outputs.release == 'true') &&
-      needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.actioncable_only == 'true')
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -1392,33 +1388,28 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
       - run: pnpm build
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && !matrix.files
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && !matrix.files
         env:
           TRAILTIES_EXCLUDE: packages/trailties/test/application/configuration.test.ts,packages/trailties/test/application/routing.test.ts,packages/trailties/test/application/initializers/frameworks.test.ts,packages/trailties/test/application/middleware/exceptions.test.ts,packages/trailties/test/application/rake/multi-dbs.test.ts,packages/trailties/test/application/test-runner.test.ts
           VITEST_SHARD_DURATIONS: trailties
         run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && matrix.files
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.files
         run: pnpm vitest run ${{ matrix.files }}
-      - if: needs.changes.outputs.actioncable_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/actioncable/lib/*.ts')
-      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: pnpm vitest run packages/thor
-      - if: needs.changes.outputs.thor_only == 'true' && matrix.shard == 1
+      - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
           $(git ls-files 'packages/thor/lib/*.ts')
 
   generated-app-tests:
     name: Generated App Tests
-    needs: changes
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'run-full-ci') || contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') &&
-      ((contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true') ||
-      (needs.changes.outputs.docs_only != 'true' &&
-      (needs.changes.outputs.trailties_affected == 'true' ||
-      needs.changes.outputs.activerecord_affected == 'true')))
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1433,9 +1424,9 @@ jobs:
       # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
       # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
       # `run-vite-bundle` label.
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
+      - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda build
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (contains(github.event.pull_request.labels.*.name, 'run-vite-bundle') || needs.changes.outputs.release == 'true')
+      - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
 
   bun-tests:
@@ -2267,12 +2258,8 @@ jobs:
 
   trailties-postgres-tests:
     name: Trailties PostgreSQL Tests
-    needs: changes
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
-      (needs.changes.outputs.docs_only != 'true' &&
-      contains(github.event.pull_request.labels.*.name, 'run-trailties-postgres'))
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['trailties-postgres-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
