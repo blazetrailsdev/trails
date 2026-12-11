@@ -10,6 +10,7 @@ import type { PostgreSQLAdapter } from "../connection-adapters/postgresql-adapte
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { HashConfig } from "../database-configurations/hash-config.js";
 import { Base } from "../base.js";
+import { AbstractTasks } from "./abstract-tasks.js";
 import { Tasks } from "../namespaces.js";
 import { dumpSchemas } from "../active-record.js";
 
@@ -24,43 +25,25 @@ const SQL_COMMENT_BEGIN = "--";
 
 type ConfigHash = Record<string, unknown>;
 
-export class PostgreSQLDatabaseTasks {
-  private readonly dbConfig: HashConfig;
-  private readonly configurationHash: ConfigHash;
-
-  static usingDatabaseConfigurations(): boolean {
-    return true;
-  }
-
-  constructor(dbConfig: HashConfig) {
-    this.dbConfig = dbConfig;
-    this.configurationHash = { ...dbConfig.configurationHash };
-  }
+export class PostgreSQLDatabaseTasks extends AbstractTasks {
+  declare protected readonly dbConfig: HashConfig;
 
   async create(connectionAlreadyEstablished = false): Promise<ConnectionPool> {
     if (!connectionAlreadyEstablished) {
       await this.establishConnection(this.publicSchemaConfig());
     }
-    const conn = await this.connection();
+    const conn = (await this.connection()) as PostgreSQLAdapter;
     await conn.createDatabase(this.dbConfig.database as string, {
       ...this.configurationHash,
       encoding: this.encoding(),
     });
-    return await this.establishConnection();
+    return (await this.establishConnection()) as ConnectionPool;
   }
 
   async drop(): Promise<void> {
     await this.establishConnection(this.publicSchemaConfig());
-    const conn = await this.connection();
+    const conn = (await this.connection()) as PostgreSQLAdapter;
     await conn.dropDatabase(this.dbConfig.database as string);
-  }
-
-  async charset(): Promise<string> {
-    return (await this.connection()).encoding();
-  }
-
-  async collation(): Promise<string> {
-    return (await this.connection()).collation();
   }
 
   async purge(): Promise<void> {
@@ -93,7 +76,7 @@ export class PostgreSQLDatabaseTasks {
     const { SchemaDumper } = await import("../schema-dumper.js");
     let ignoreTables = SchemaDumper.ignoreTables;
     if (ignoreTables.length > 0) {
-      const dataSources = await (await this.connection()).dataSources();
+      const dataSources = await ((await this.connection()) as PostgreSQLAdapter).dataSources();
       ignoreTables = dataSources.filter((table) =>
         ignoreTables.some((pattern) => rbEqq(pattern, table)),
       );
@@ -101,9 +84,11 @@ export class PostgreSQLDatabaseTasks {
     }
 
     args.push(this.dbConfig.database as string);
-    await this.runCmd("pg_dump", args, "dumping");
+    await this.runCmd("pg_dump", ...args);
     this.removeSqlHeaderComments(filename);
-    const connectionSearchPath = await (await this.connection()).schemaSearchPath();
+    const connectionSearchPath = await (
+      (await this.connection()) as PostgreSQLAdapter
+    ).schemaSearchPath();
     File.open(filename, "a", (f) => f.write(`SET search_path TO ${connectionSearchPath};\n\n`));
   }
 
@@ -112,15 +97,11 @@ export class PostgreSQLDatabaseTasks {
     if (extraFlags != null) args.push(...kernelArray(extraFlags));
     args.push(...["--file", filename]);
     args.push(this.dbConfig.database as string);
-    await this.runCmd("psql", args, "loading");
+    await this.runCmd("psql", ...args);
   }
 
   private encoding(): string {
     return String(this.configurationHash.encoding ?? defaultEncoding());
-  }
-
-  private async connection(): Promise<PostgreSQLAdapter> {
-    return (await Base.connectionPool().leaseConnection()) as PostgreSQLAdapter;
   }
 
   private psqlEnv(): Record<string, string> {
@@ -143,17 +124,11 @@ export class PostgreSQLDatabaseTasks {
     return env;
   }
 
-  private async runCmd(cmd: string, args: string[], action: string): Promise<void> {
+  /** @internal */
+  protected override async runCmd(cmd: string, ...args: string[]): Promise<void> {
     if (!(await rbFSystem(this.psqlEnv(), cmd, ...args))) {
-      throw new RuntimeError(this.runCmdError(cmd, args, action));
+      throw new RuntimeError(this.runCmdError(cmd, args));
     }
-  }
-
-  private runCmdError(cmd: string, args: string[], action: string): string {
-    return (
-      `failed to execute:\n${cmd} ${args.join(" ")}\n\n` +
-      `Please check the output above for any errors and make sure that \`${cmd}\` is installed in your PATH and has proper permissions.\n\n`
-    );
   }
 
   private removeSqlHeaderComments(filename: string): void {
@@ -178,11 +153,6 @@ export class PostgreSQLDatabaseTasks {
     }
     FileUtils.cp(tempfile.path()!, filename);
     tempfile.unlink();
-  }
-
-  /** @internal */
-  private async establishConnection(config?: Record<string, unknown>): Promise<ConnectionPool> {
-    return await Base.establishConnection(config ?? this.dbConfig);
   }
 
   /** @internal */

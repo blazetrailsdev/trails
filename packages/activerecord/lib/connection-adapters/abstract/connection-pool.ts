@@ -15,7 +15,7 @@ import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
-import { include, prepend } from "@blazetrails/ruby-compat/include";
+import { prepend } from "@blazetrails/ruby-compat/include";
 import { ActiveSupport, IsolatedExecutionState, Monitor } from "@blazetrails/activesupport";
 import { NoMethodError } from "@blazetrails/activemodel";
 import {
@@ -42,11 +42,6 @@ import { SchemaMigration } from "../../schema-migration.js";
 import { InternalMetadata } from "../../internal-metadata.js";
 import { MigrationContext, Migrator } from "../../migration.js";
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-export interface AbstractPool {
-  get schemaCache(): unknown;
-}
-
 export class NullConfig {
   [key: string]: null | undefined;
 
@@ -57,10 +52,7 @@ export class NullConfig {
 
 const NULL_CONFIG = new NullConfig();
 
-/** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-export const AbstractPool = {};
-
-export class NullPool implements AbstractPool {
+export class NullPool {
   static readonly NullConfig = NullConfig;
   static readonly NULL_CONFIG = NULL_CONFIG;
 
@@ -128,8 +120,6 @@ export class NullPool implements AbstractPool {
     return true;
   }
 }
-
-include(NullPool, AbstractPool);
 
 Object.setPrototypeOf(
   NullPool.prototype,
