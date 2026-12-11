@@ -2,7 +2,6 @@ import { Exception } from "@blazetrails/ruby-compat/exception";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
-import { Thread as RubyThread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "../../lib/logger.js";
@@ -37,12 +36,15 @@ describe("Listen::Thread", () => {
     const subject = (block: () => unknown = () => {}) => Thread.new(name, block);
 
     it("calls Thread.new", async () => {
+      const rescueAndLog = vi.spyOn(Thread, "rescueAndLog");
       const thread = subject();
-      const named = vi.fn();
-      named(thread.name);
-      expect(named).toHaveBeenCalledWith(`listen-${name}`);
-      expect(named).toHaveBeenCalledTimes(1);
-      await (thread as RubyThread).join();
+      await thread.join();
+      expect(rescueAndLog).toHaveBeenCalledWith(thread.name, expect.anything(), expect.anything());
+      expect(rescueAndLog).toHaveBeenCalledWith(
+        `listen-${name}`,
+        expect.anything(),
+        expect.anything(),
+      );
     });
 
     describe("when exception raised", () => {
