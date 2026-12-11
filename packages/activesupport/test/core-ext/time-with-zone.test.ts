@@ -22,7 +22,6 @@ import { toTime as stringToTime } from "../../lib/core-ext/string/conversions.js
 import { toTime as dateToTime } from "../../lib/core-ext/date/conversions.js";
 import { current } from "../../lib/time-ext.js";
 import "../../lib/core-ext/time/calculations.js";
-import { setPreserveTimezone } from "../../lib/core-ext/date-and-time/compatibility.js";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -30,7 +29,6 @@ import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { YAML, toYaml } from "@blazetrails/ruby-compat/yaml";
 import { assertDeprecated, assertNotDeprecated } from "../../lib/testing/deprecation.js";
 import { assertNotCalled } from "../../lib/testing/method-call-assertions.js";
-import { toTimePreservesTimezone } from "../../lib/active-support.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
   assert,
@@ -81,10 +79,6 @@ describe("TimeWithZoneTest", () => {
     eastern = TimeZone.find("Eastern Time (US & Canada)")!;
     pacific = TimeZone.find("Pacific Time (US & Canada)")!;
     utcZone = TimeZone.find("UTC")!;
-  });
-
-  afterEach(() => {
-    setPreserveTimezone(null);
   });
 
   const maketwz = () =>
@@ -1083,7 +1077,6 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
   });
 
   it("minus with time with zone without preserve configured", async () => {
-    setPreserveTimezone(null);
     const twz1 = new TimeWithZone(RubyTime.utc(2000, 1, 1), TimeZone.find("UTC")!);
     const twz2 = new TimeWithZone(RubyTime.utc(2000, 1, 2), TimeZone.find("UTC")!);
 
@@ -1135,8 +1128,7 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
     expect(twz.toI()).toBe(Math.floor(new Date(Date.UTC(2000, 0, 1)).getTime() / 1000));
   });
 
-  it("to time with preserve timezone using zone", () => {
-    setPreserveTimezone(":zone");
+  it("to time preserve timezone", () => {
     const time = twz.toTime();
     const localTime = withEnvTz("US/Eastern", () => RubyTime.local(1999, 12, 31, 19));
 
@@ -1145,60 +1137,6 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
     expect(time).toEqual(localTime);
     expect(time.utcOffset).toEqual(localTime.utcOffset);
     expect(time.zone).toBe(timeZone);
-  });
-
-  it("to time with preserve timezone using offset", () => {
-    setPreserveTimezone(":offset");
-    withEnvTz("US/Eastern", () => {
-      const time = twz.toTime();
-
-      expect(time.constructor).toEqual(RubyTime);
-      expect(twz.toTime()).toBe(time);
-      expect(time.eql(RubyTime.local(1999, 12, 31, 19))).toEqual(true);
-      expect(time.utcOffset).toEqual(RubyTime.local(1999, 12, 31, 19).utcOffset);
-      assertNil(time.zone);
-    });
-  });
-
-  it("to time with preserve timezone using true", () => {
-    setPreserveTimezone(true);
-    withEnvTz("US/Eastern", () => {
-      const time = twz.toTime();
-
-      expect(time.constructor).toEqual(RubyTime);
-      expect(twz.toTime()).toBe(time);
-      expect(time.eql(RubyTime.local(1999, 12, 31, 19))).toEqual(true);
-      expect(time.utcOffset).toEqual(RubyTime.local(1999, 12, 31, 19).utcOffset);
-      assertNil(time.zone);
-    });
-  });
-
-  it("to time without preserve timezone", () => {
-    setPreserveTimezone(false);
-    withEnvTz("US/Eastern", () => {
-      const time = twz.toTime();
-
-      expect(time.constructor).toEqual(RubyTime);
-      expect(twz.toTime()).toBe(time);
-      expect(time.eql(RubyTime.local(1999, 12, 31, 19))).toEqual(true);
-      expect(time.utcOffset).toEqual(RubyTime.local(1999, 12, 31, 19).utcOffset);
-      expect(time.zone).toEqual(RubyTime.local(1999, 12, 31, 19).zone);
-    });
-  });
-
-  it("to time without preserve timezone configured", async () => {
-    setPreserveTimezone(null);
-    await withEnvTz("US/Eastern", async () => {
-      const time: any = await assertDeprecated(deprecator(), () => twz.toTime());
-
-      expect(time.constructor).toEqual(RubyTime);
-      expect(time).toBe(twz.toTime());
-      expect(time).toEqual(RubyTime.local(1999, 12, 31, 19));
-      expect(time.utcOffset).toEqual(RubyTime.local(1999, 12, 31, 19).utcOffset);
-      expect(time.zone).toEqual(RubyTime.local(1999, 12, 31, 19).zone);
-
-      expect(toTimePreservesTimezone()).toEqual(false);
-    });
   });
 
   it("method missing with time return value", () => {

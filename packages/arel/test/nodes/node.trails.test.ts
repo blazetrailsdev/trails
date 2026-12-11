@@ -59,13 +59,6 @@ describe("TestNode", () => {
     expect(visitor.compile(node)).toBe('"users"."a" + 1');
   });
 
-  it("construct with alias via constructor", () => {
-    const fn = new Nodes.NamedFunction("SUM", [users.get("age")], "total");
-    expect(fn.alias).toBeInstanceOf(Nodes.SqlLiteral);
-    const visitor = new Visitors.ToSql(fakeRecordConnection);
-    expect(visitor.compile(fn)).toBe('SUM("users"."age") AS total');
-  });
-
   it("should order the sum via sql", () => {
     const sum = users.get("age").sum();
     expect(users.project(sum).order(users.get("name").asc()).toSql()).toContain("ORDER BY");

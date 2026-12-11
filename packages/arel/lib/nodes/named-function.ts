@@ -7,8 +7,8 @@ import { Function } from "./function.js";
 export class NamedFunction extends Function {
   name: string;
 
-  constructor(name: string, expr: NodeOrValue[], aliaz: string | null = null) {
-    super(expr, aliaz);
+  constructor(name: string, expr: NodeOrValue[]) {
+    super(expr);
     this.name = name;
   }
 
