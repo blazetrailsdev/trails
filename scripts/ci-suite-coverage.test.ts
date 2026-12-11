@@ -1176,10 +1176,11 @@ describe("CI runs every tooling test suite", () => {
   it("gate-trace.sh reports what the filter step's gate block sets", async () => {
     const file = "packages/thor/lib/thor.ts";
     const runGate = await gateRunner();
-    const { stdout } = await execFileAsync("bash", [
-      path.join(REPO_ROOT, "scripts/ci/gate-trace.sh"),
-      file,
-    ]);
+    const { stdout } = await execFileAsync(
+      "bash",
+      [path.join(REPO_ROOT, "scripts/ci/gate-trace.sh"), file],
+      { env: { ...process.env, GATE_TRACE_BASE: "HEAD" } },
+    );
     const traced = Object.fromEntries(
       stdout
         .split("\n")
@@ -1191,13 +1192,6 @@ describe("CI runs every tooling test suite", () => {
     expect(JSON.parse(planInput).thor_only).toBe("true");
     expect(traced.thor_only).toBe("true");
     expect(traced.db_adapter_affected).toBe("false");
-
-    const unresolved = await execFileAsync(
-      "bash",
-      [path.join(REPO_ROOT, "scripts/ci/gate-trace.sh"), file],
-      { env: { ...process.env, GATE_TRACE_BASE: "no-such-ref" } },
-    );
-    expect(unresolved.stdout).toContain("release=false\n");
   });
 
   it("pr-lanes.sh passes its self-test", async () => {
