@@ -1,15 +1,16 @@
 import { describe, expect, beforeEach, afterEach } from "vitest";
 
+import { ExplainSubscriber } from "../../lib/explain-subscriber.js";
 import { ExplainRegistry } from "../../lib/explain-registry.js";
 import { assertEmpty } from "@blazetrails/activesupport/testing/assertions";
 import { itIfSupports } from "../support/supports.js";
 
-const SUBSCRIBER = new ExplainRegistry.Subscriber();
+const SUBSCRIBER = new ExplainSubscriber();
 
 describe("ExplainSubscriberTest", () => {
   beforeEach(() => {
     ExplainRegistry.reset();
-    ExplainRegistry.start();
+    ExplainRegistry.collect = true;
   });
 
   afterEach(() => {
@@ -22,7 +23,7 @@ describe("ExplainSubscriberTest", () => {
   });
 
   itIfSupports("explain", "collects nothing for ignored payloads", () => {
-    for (const ip of ExplainRegistry.Subscriber.IGNORED_PAYLOADS) {
+    for (const ip of ExplainSubscriber.IGNORED_PAYLOADS) {
       SUBSCRIBER.finish(null, null, { name: ip });
     }
     assertEmpty(ExplainRegistry.queries);
