@@ -13,7 +13,7 @@ import {
   SafeBuffer,
   underscore,
 } from "@blazetrails/activesupport";
-import { rbCheckArrayType, toA } from "@blazetrails/ruby-compat/array";
+import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbProcCall, rbModSingletonP, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import {
@@ -322,6 +322,6 @@ export class Metal extends AbstractControllerBase {
   /** @inventedArm isArray — PERMANENT */
   toA(): RackResponse {
     const response = this.response as Response | RackResponse;
-    return (Array.isArray(response) ? toA(response) : response.toA()) as RackResponse;
+    return (Array.isArray(response) ? response : response.toA()) as RackResponse;
   }
 }
