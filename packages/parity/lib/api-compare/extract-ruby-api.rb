@@ -1346,10 +1346,6 @@ class ApiExtractor
     visit.call(body)
   end
 
-  # `def self.add_module(m); class_eval "def #{m}?…"; end` (devise
-  # mapping.rb:113-119): one member per call. A `def self.add_module(name, …)`
-  # whose body calls `Other::Const.add_module name` (devise.rb:438) forwards
-  # each of its own calls to that template, defined on `Other::Const`.
   def record_class_eval_member_macro(fqn, name, params, body)
     required = params.is_a?(Array) && params[0] == :params ? params[1] : nil
     first = required.is_a?(Array) && required[0] ? ident_name(required[0]) : nil
@@ -1376,9 +1372,6 @@ class ApiExtractor
     visit.call(body)
   end
 
-  # A forwarded member macro called on its receiver, directly
-  # (`Devise.add_module :x`) or through `with_options` blocks over it
-  # (devise modules.rb:5-30, `Devise.with_options … do |d| d.add_module :x`).
   def process_forwarded_class_eval_macro(recv_fqn, cmd_name, args)
     target_fqn, macro = @class_eval_forwards&.dig(recv_fqn, cmd_name)
     unless target_fqn
@@ -1403,9 +1396,6 @@ class ApiExtractor
     @current_file, @current_line = saved if saved
   end
 
-  # A gem's `libEntryFile` (devise.rb, holding `def self.add_module`) is
-  # walked after the files that call it (devise/modules.rb), so a call seen
-  # before its forward was recorded is expanded once the package is walked.
   def finish_forwarded_class_eval_macros
     pending, @pending_forwarded_macros = @pending_forwarded_macros, nil
     (pending || []).each do |recv_fqn, cmd_name, args, file, line|
