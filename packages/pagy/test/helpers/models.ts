@@ -1,6 +1,6 @@
 import { Base, Schema } from "@blazetrails/activerecord";
 import { setZone, TimeZone } from "@blazetrails/activesupport";
-import { afterEach, beforeAll } from "vitest";
+import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { fixtures } from "../../../activerecord/test/support/use-fixtures.js";
 import { Pagy } from "../../lib/index.js";
@@ -20,7 +20,7 @@ export class Pet extends Base {
 let loaded = false;
 
 export function useModels(): void {
-  fixtures({}, { useTransactionalTests: false });
+  const { canonicalTables } = fixtures({}, { useTransactionalTests: false });
   beforeAll(async () => {
     setZone("Etc/UTC");
     if (loaded) return;
@@ -47,6 +47,14 @@ export function useModels(): void {
     await Event.insertAll(eventData);
     await Pet.insertAll(petData);
     loaded = true;
+  });
+  afterAll(async () => {
+    await Pet.withConnection(async (c) => {
+      await c.dropTable("pets", { ifExists: true });
+      await c.dropTable("events", { ifExists: true });
+      await canonicalTables(c, ["events", "pets"]);
+    });
+    loaded = false;
   });
   useTestCase();
 }
