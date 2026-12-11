@@ -73,49 +73,57 @@ that assertion permanently. Record it with a row in
 webrat is not ported or vendored, as Capybara is not
 ([packages/actionpack/CLAUDE.md § "System testing runs on Vitest"](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting)).
 A gem test that drives pages through webrat (devise's `test/integration/**`)
-drives them with Playwright instead, and each call is written as the Playwright
-locator or assertion that holds the same fact. No `visit` / `fillIn` /
+runs no browser, as webrat's `:rails` mode runs none. It stays an
+`IntegrationTest`, finds elements with `@testing-library/dom` queries (the
+query API Playwright's locators mirror) over the session's last response, and
+sends every request through the integration session. No `visit` / `fillIn` /
 `assertContain` helper is added under any name.
 
-**The browser's requests go through the integration session.** webrat's
-`:rails` mode drives `ActionDispatch::Integration::Session`, so those tests also
-read `response.body`, `assert_response`, `assert_template`,
-`request.env["warden"]` and `current_url` after each step. The test therefore
-stays an `IntegrationTest`, and its Playwright context routes every request
-(`context.route("**/*", …)`) through that session's `process` with the
-request's method, path, body and headers. It fulfils the route with the
-session's response, so the integration session's last request is the
-browser's. No Vite server is started. `page` is the test's Playwright page,
-and `base` is the session's `http://www.example.com`.
+So the facts webrat gives a test hold unchanged: one cookie jar (the
+session's), redirects followed by the session, no HTML5 validation, and
+`response.body`, `assert_response`, `assert_template` and
+`request.env["warden"]` reading the last request.
 
-| webrat                               | Playwright                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `visit path`                         | `await page.goto(new URL(path, base).href)`                                               |
-| `fill_in "x", with: v`               | `await field("x").fill(v)`, `field` as below                                              |
-| `check "x"` / `uncheck "x"`          | `await field("x").check()` / `.uncheck()`                                                 |
-| `click_button "x"`                   | `await page.getByRole("button", { name: /^\W*x(\b\|$)/i }).first().click()`               |
-| `click_button` (no value)            | `await page.getByRole("button").first().click()`                                          |
-| `click_link "x"`                     | `await page.getByRole("link", { name: /^\W*x(\b\|$)/i }).first().click()`                 |
-| `assert_contain "x"`                 | `expect((await page.locator("body").textContent())!.replace(/\s+/g, " ")).toContain("x")` |
-| `assert_contain /re/`                | `expect(await page.locator("body").textContent()).toMatch(/re/)`                          |
-| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                       |
-| `assert_have_selector s`             | `expect(await page.locator(s).count()).toBeGreaterThan(0)`                                |
-| `within s do … end`                  | locators taken from `page.locator(s)` instead of `page`                                   |
-| `assert_raise Webrat::NotFoundError` | `expect(await <the locator the step would use>.count()).toBe(0)`                          |
-| `current_url`                        | `page.url()`                                                                              |
+**The page is the last response.** After every request, including a direct
+`get` / `post` / `delete`, the test parses `response.body` with jsdom and
+queries that document (`doc` below). A `get` followed by a fill therefore
+fills the page the `get` returned, as webrat does.
 
-`field("x")` is webrat's field lookup (`field_locator.rb`): the element whose
-id is `x`, else whose name is `x`, else the shortest label matching
-`/^\W*x(\b|\Z)/i`. Write it as `page.locator("#x")` / `[name="x"]` where
-the template gives an id or name, and otherwise as
-`page.getByLabel(/^x$/i)`. A bare string to `getByLabel` is a substring match,
-so `"password"` also hits "Password confirmation".
+| webrat                               | trails                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `visit path`                         | `await get(path)`, then follow redirects                                                           |
+| `fill_in "x", with: v`               | set the value of `field("x")`                                                                      |
+| `check "x"` / `uncheck "x"`          | set `field("x").checked`                                                                           |
+| `click_button "x"`                   | submit `getByRole(doc, "button", { name: re("x") })`'s form, then follow redirects                 |
+| `click_button` (no value)            | submit the first button's form                                                                     |
+| `click_link "x"`                     | `await get(getByRole(doc, "link", { name: re("x") }).getAttribute("href"))`, then follow redirects |
+| `assert_contain "x"`                 | `expect(doc.body.textContent.replace(/\s+/g, " ")).toContain("x")`                                 |
+| `assert_contain /re/`                | `expect(doc.body.textContent).toMatch(/re/)`                                                       |
+| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                |
+| `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                      |
+| `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                   |
+| `assert_raise Webrat::NotFoundError` | `expect(() => <the query the step would run>).toThrow()`                                           |
+| `header k, v`                        | merged into the `headers` (or `env`) of every later request in the test                            |
+| `current_url`                        | the session's `request.url`                                                                        |
 
-`assert_contain`'s String arm collapses whitespace before matching
-(`@element.gsub(/\s+/, " ").include?(@content)`, `core/matchers/have_content.rb`);
-its Regexp arm does not. Every page is already loaded when the route fulfils,
-so these are plain reads and need no polling. A Playwright `click` on a
-missing element waits for it, which is why `NotFoundError` is a count.
+- **`field("x")`** is webrat's field lookup (`field_locator.rb`): the element
+  whose id is `x`, else whose name is `x`, else the shortest label matching
+  `/^\W*x(\b|\Z)/i` (`getByLabelText(doc, re("x"))`). `re("x")` is that
+  pattern with `x` regex-escaped, so `"Forgot your password?"` is literal.
+- **Following redirects** is `while (response.isRedirect) await followRedirect()`,
+  as webrat's rails adapter does.
+- **Submitting a form** sends the form's fields and the clicked button's
+  name and value to the session with the form's `action` and method (its
+  `_method` field where present). It is written once, in the gem's test
+  support, as part of the ported `IntegrationTest` setup, and is not named
+  after a webrat method.
+- **A `type="email"` field keeps its raw value.** webrat submits what was
+  filled, and a DOM's value sanitization trims it, so the value filled into
+  an email field is sent as given (`recoverable_test.rb:107` asserts the
+  untrimmed value).
+- **`assert_contain`'s String arm collapses whitespace**
+  (`@element.gsub(/\s+/, " ").include?(@content)`, `core/matchers/have_content.rb`);
+  its Regexp arm does not.
 
 Ruled by the operator on 2026-12-11.
 

@@ -181,9 +181,8 @@ Rules that follow:
   `inject("screenshotDirectory")`.
 - **webrat follows the same rule.** A gem test written against webrat
   (devise's integration tests) is not given a webrat port, a vendored webrat,
-  or a webrat-named helper. It stays an `IntegrationTest` whose Playwright
-  requests route through the integration session, and each call is the
-  Playwright locator or assertion in
+  or a webrat-named helper. It runs no browser: it stays an `IntegrationTest`
+  and queries the last response with `@testing-library/dom`, per
   [CONTRIBUTING.md § "Porting a webrat call"](../../CONTRIBUTING.md#porting-a-webrat-call).
   Ruled by the operator on 2026-12-11.
 - **The library's name is a token rename**, `capybara` → `vitest` in
