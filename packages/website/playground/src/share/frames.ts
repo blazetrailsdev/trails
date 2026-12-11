@@ -64,17 +64,12 @@ export function receive(
 
 /** Waits for ICE gathering to finish, so one offer and one answer carry every candidate. */
 export async function gathered(pc: RTCPeerConnection): Promise<string> {
-  if (pc.iceGatheringState !== "complete") {
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 5000);
-      pc.addEventListener("icegatheringstatechange", () => {
-        if (pc.iceGatheringState === "complete") {
-          clearTimeout(timer);
-          resolve();
-        }
-      });
-    });
-  }
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 5000);
+    const done = () => pc.iceGatheringState === "complete" && resolve();
+    pc.addEventListener("icegatheringstatechange", done);
+    done();
+  });
   return JSON.stringify(pc.localDescription);
 }
 
@@ -82,8 +77,8 @@ export const signaling: string | undefined = import.meta.env.VITE_SHARE_SIGNALIN
 
 /** The origin guests open a share on, apart from the playground's, so a host's app cannot reach a guest's own apps. */
 export const shareOrigin: string | undefined = (() => {
-  const origin =
-    import.meta.env.VITE_SHARE_ORIGIN && new URL(import.meta.env.VITE_SHARE_ORIGIN).origin;
+  const env: string | undefined = import.meta.env.VITE_SHARE_ORIGIN;
+  const origin = env && URL.canParse(env) && new URL(env).origin;
   return origin && origin !== location.origin ? origin : undefined;
 })();
 

@@ -59,25 +59,21 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     for (const id of [...guests.keys()]) drop(id);
   };
 
-  const local = (url: URL, key: string): string | null => {
-    if (url.origin !== shareOrigin) return null;
-    for (const root of ["preview", "rt"]) {
-      const from = `${base}${root}/${key}`;
-      if (url.pathname === from || url.pathname.startsWith(`${from}/`)) {
-        return `${location.origin}${base}${root}/${tab}${url.pathname.slice(from.length)}${url.search}`;
-      }
-    }
-    return null;
+  const local = (url: URL, key: string) => {
+    const at = new RegExp(`^${base}(preview|rt)/${key}(?=/|$)`).exec(url.pathname);
+    if (url.origin !== shareOrigin || !at) return null;
+    return `${location.origin}${base}${at[1]}/${tab}${url.pathname.slice(at[0].length)}${url.search}`;
   };
 
   const allowed = (href: string) => {
     let path: string;
     try {
-      const decoded = decodeURIComponent(new URL(href).pathname).replace(/\/{2,}/g, "/");
-      path = new URL(decoded.replace(/[?#]/g, encodeURIComponent), "http://share").pathname;
+      path = decodeURIComponent(new URL(href).pathname);
     } catch {
       return false;
     }
+    if (path.includes("\\") || /\/\.{1,2}(\/|$)/.test(path)) return false;
+    path = path.replace(/\/{2,}/g, "/");
     const preview = `${base}preview/${tab}`;
     if (path === preview || path.startsWith(`${preview}/`)) {
       return !/^\/trails(\/|$)/i.test(path.slice(preview.length));
@@ -146,11 +142,9 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
         name.toLowerCase() === "location" ? [name, outward(value, key)] : [name, value],
       );
     let body =
-      answer.body == null
-        ? null
-        : typeof answer.body === "string"
-          ? encode(answer.body)
-          : new Uint8Array(answer.body);
+      typeof answer.body === "string"
+        ? encode(answer.body)
+        : answer.body && new Uint8Array(answer.body);
     if (body && textual) body = encode(outward(new TextDecoder().decode(body), key));
     return reply(answer.status, headers, body);
   };
@@ -198,10 +192,6 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     const response = await fetch(`${signaling}/shares/${current}/offers`, {
       headers: hostHeaders(),
     });
-    if (response.status === 403 || response.status === 404) {
-      end();
-      list.textContent = "The share lapsed. Share again for a new link.";
-    }
     if (response.status !== 200) return;
     const offer = (await response.json()) as { guest: string; sdp: string };
     await accept(current, offer.guest, offer.sdp);

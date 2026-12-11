@@ -341,6 +341,7 @@ try {
         "preview/KEY/%74rails/info/properties",
         "rt/KEY/1/vfs/config/routes.ts",
         "rt/KEY/1/vfs/app/javascript/..%2F..%2Fconfig%2Froutes.ts",
+        "rt/KEY/1/vfs/app/javascript/a%5Cb%5Cc%5Cd%2F..%2F..%2F..%2F..%2Fconfig%2Froutes.ts",
       ]) {
         const code = await guest.evaluate(
           async (href) => (await fetch(href)).status,

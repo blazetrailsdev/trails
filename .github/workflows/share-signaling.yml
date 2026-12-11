@@ -10,13 +10,8 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: share-signaling
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    name: Deploy the share signaling Worker
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -32,6 +32,7 @@ type IceServer = { urls: string | string[] };
 const STUN = { urls: "stun:stun.cloudflare.com:3478" };
 const TURN_TTL_SECONDS = 2 * 60 * 60;
 const MINTS_PER_MINUTE = 30;
+const CLAIM_TTL = 30 * 24 * 60 * 60_000;
 const MAX_SDP = 64 * 1024;
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const HOST_HEADER = "x-share-host";
@@ -46,7 +47,6 @@ function reply(
     "access-control-allow-origin": request.headers.get("origin") ?? "*",
     "access-control-allow-methods": "GET, PUT, OPTIONS",
     "access-control-allow-headers": `content-type, ${HOST_HEADER}`,
-    vary: "origin",
   };
   if (body != null) headers["content-type"] = type;
   return new Response(body, { status, headers });
@@ -103,6 +103,10 @@ export class Share {
     const [, , , kind, guest] = new URL(request.url).pathname.split("/");
     const token = request.headers.get(HOST_HEADER);
     let host = await this.storage.get<Host>("host");
+    if (host && Date.now() - host.at >= CLAIM_TTL) {
+      await this.storage.delete("host");
+      host = undefined;
+    }
     const isHost = !!host && host.token === token;
     if (kind === undefined && request.method === "PUT") {
       if (!token || !ID.test(token) || (host && !isHost)) return reply(request, 403);
@@ -157,11 +161,15 @@ export class Share {
     for (const prefix of ["offers:", "answers:"]) {
       left += (await this.expire(await this.storage.list<Slot>({ prefix }))).length;
     }
+    const host = await this.storage.get<Host>("host");
     if (left) await this.storage.setAlarm(Date.now() + this.ttl);
+    else if (host && Date.now() - host.at >= CLAIM_TTL) await this.storage.delete("host");
+    else if (host) await this.storage.setAlarm(host.at + CLAIM_TTL);
   }
 
   private async touch(host: Host): Promise<void> {
     await this.storage.put("host", { ...host, at: Date.now() });
+    await this.schedule();
   }
 
   private async schedule(): Promise<void> {
