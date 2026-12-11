@@ -9,6 +9,7 @@ import { usesLibxml } from "../version/info.js";
 
 export interface SearchableHost {
   readonly document: unknown;
+  /** @internal */
   readonly _node: unknown;
   css(...args: unknown[]): NodeSet;
   xpath(...args: unknown[]): NodeSet;

@@ -45,10 +45,15 @@ export interface Loader
     Included<typeof Config>,
     Included<typeof EagerLoad> {
   tag: string;
+  /** @internal */
   __onFileAutoloaded: Loader["onFileAutoloaded"];
+  /** @internal */
   __onDirAutoloaded: Loader["onDirAutoloaded"];
+  /** @internal */
   __onNamespaceLoaded: Loader["onNamespaceLoaded"];
+  /** @internal */
   __isIgnores: Loader["isIgnores"];
+  /** @internal */
   __roots: Loader["roots"];
 }
 

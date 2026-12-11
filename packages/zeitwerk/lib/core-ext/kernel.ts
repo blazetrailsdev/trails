@@ -25,6 +25,7 @@ let _resolveHookInstalled = false;
 /** @noRailsEquivalent PERMANENT */
 export const _generations = new Map<string, number>();
 
+/** @internal */
 export function _installResolveHook(): void {
   if (_resolveHookInstalled) return;
 

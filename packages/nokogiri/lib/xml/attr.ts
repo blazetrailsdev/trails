@@ -11,6 +11,7 @@ interface AttrStruct {
 }
 
 export class Attr extends Node {
+  /** @internal */
   declare readonly _node: AttrStruct;
 
   constructor(

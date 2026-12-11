@@ -10,7 +10,12 @@ export class Context {
   io: IO | null = null;
   encoding: string | null = null;
 
-  constructor(readonly _source: string) {}
+  /** @internal */
+  readonly _source: string;
+
+  constructor(_source: string) {
+    this._source = _source;
+  }
 
   static io(io: IO | null): Context {
     if (io == null) throw new TypeError("Must pass in an IO object");
