@@ -9,6 +9,7 @@ const SETUPS = [
   "../../../stimulus/test/support/build-templates.ts",
   "../../../jbuilder/test/support/build-templates.ts",
   "../../../devise/test/support/build-templates.ts",
+  "../../../responders/test/support/build-templates.ts",
 ];
 
 export default async function setup(): Promise<void> {

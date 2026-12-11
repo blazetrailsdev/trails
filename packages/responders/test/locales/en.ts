@@ -5,10 +5,10 @@ export const en: Record<string, unknown> = {
         success: "Resource created with success",
         failure: "Resource could not be created",
       },
-      with_block: {
+      "with-block": {
         success: "Resource with block created with success",
       },
-      with_html: {
+      "with-html": {
         failure_html: "<strong>OH NOES!</strong> You did it wrong!",
         xss_html: "<strong>Yay!</strong> %{xss}",
       },
@@ -22,7 +22,7 @@ export const en: Record<string, unknown> = {
         success: "Successfully deleted the address at %{reference}",
         notice: "Successfully deleted the chosen address at %{reference}",
       },
-      with_html: {
+      "with-html": {
         success_html: "<strong>Yay!</strong> You did it!",
       },
     },
