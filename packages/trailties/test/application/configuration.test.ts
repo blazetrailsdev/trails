@@ -1618,6 +1618,7 @@ Trails.application!.configure(function () {
 
   it("debug_exception_log_level is :fatal by default for upgraded apps", async () => {
     const t = new ConfigurationTest("test");
+    ActiveStorageEngine.config.activeStorage.serviceConfigurations ??= {};
     await t.makeBasicApp();
 
     class OmgController extends ActionController.Base {
@@ -1639,6 +1640,7 @@ Trails.application!.configure(function () {
 
   it("debug_exception_log_level is :error for new apps", async () => {
     const t = new ConfigurationTest("test");
+    ActiveStorageEngine.config.activeStorage.serviceConfigurations ??= {};
     await t.makeBasicApp((app) => {
       app.config.loadDefaults("7.1");
     });
