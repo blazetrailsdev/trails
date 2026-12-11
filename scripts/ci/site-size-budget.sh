@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Fails when the built site is over budget. GitHub Pages refuses a site over
-# 1 GB, and deploy-pages only reports that as a timeout in syncing_files.
-# Usage: scripts/ci/site-size-budget.sh <dir> [budget-mb]
 set -euo pipefail
 
 dir=${1:?usage: site-size-budget.sh <dir> [budget-mb]}
