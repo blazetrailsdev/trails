@@ -123,7 +123,7 @@ The short version:
 Each app is a single SQLite database, the **app image**. It follows SQLite's guidance on
 [application file formats](https://sqlite.org/appfileformat.html). The app's files are stored in a
 standard [SQLite Archive](https://sqlite.org/sqlar.html) table, so ordinary SQLite tools can read an
-exported image:
+image, such as the Blog starter the playground build serves as `images/blog.sqlite`:
 
 ```sh
 sqlite3 blog.sqlite -A --list       # lists app/models/post.ts, config/routes.ts, …
@@ -198,8 +198,6 @@ worker. The stock `SQLite3Adapter` runs unchanged on top of the shim.
   only. A code-only copy sets `seed_pending`. At its first boot the copy then empties every app table and runs `db:seed`.
   `forked_hash` is a SHA-256 over the parent's `sqlar` rows and records which code the copy
   started from.
-- **Export** downloads the image's bytes. The worker takes them between two statements, so the file
-  is a consistent snapshot even while the app is running. `PRAGMA integrity_check` passes on it.
 
 ## The virtual filesystem
 
