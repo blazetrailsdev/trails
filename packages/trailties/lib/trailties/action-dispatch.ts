@@ -24,7 +24,7 @@ export interface ActionDispatchConfig {
   sslDefaultRedirectStatus?: number | null;
   ipSpoofingCheck: boolean;
   trustedProxies?: CustomProxies | null;
-  showExceptions: "all" | "rescuable" | "none";
+  showExceptions: "all" | "rescuable" | "none" | boolean;
   tldLength: number;
   ignoreAcceptHeader: boolean;
   rescueTemplates: Record<string, string>;

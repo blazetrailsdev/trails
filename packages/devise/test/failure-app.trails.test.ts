@@ -34,4 +34,41 @@ describe("FailureApp#http_auth_body", () => {
     app.i18nMessage = () => "Denied.";
     expect(app.httpAuthBody()).toBe("---\n:error: Denied.\n");
   });
+
+  it("answers the Hash conversion a format names beyond json, yaml and xml", () => {
+    const app = new FailureApp() as unknown as {
+      requestFormat(): unknown;
+      i18nMessage(): string;
+      httpAuthBody(): unknown;
+    };
+    app.requestFormat = () => ":a";
+    app.i18nMessage = () => "Denied.";
+    expect(app.httpAuthBody()).toEqual([[":error", "Denied."]]);
+  });
+
+  it("answers the bare message for a format no Hash conversion names", () => {
+    const app = new FailureApp() as unknown as {
+      requestFormat(): unknown;
+      i18nMessage(): string;
+      httpAuthBody(): unknown;
+    };
+    app.requestFormat = () => ":html";
+    app.i18nMessage = () => "Denied.";
+    expect(app.httpAuthBody()).toBe("Denied.");
+  });
+
+  it("answers the Hash's to_s, to_query and to_param for those formats", () => {
+    const app = new FailureApp() as unknown as {
+      requestFormat(): unknown;
+      i18nMessage(): string;
+      httpAuthBody(): unknown;
+    };
+    app.i18nMessage = () => "Denied.";
+    app.requestFormat = () => ":s";
+    expect(app.httpAuthBody()).toBe('{:error=>"Denied."}');
+    app.requestFormat = () => ":query";
+    expect(app.httpAuthBody()).toBe("error=Denied.");
+    app.requestFormat = () => ":param";
+    expect(app.httpAuthBody()).toBe("error=Denied.");
+  });
 });

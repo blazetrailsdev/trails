@@ -1,0 +1,16 @@
+<h2>Resend confirmation instructions</h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: confirmationPath(resourceName()), html: { method: "post" } }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email", value: (resource().isPendingReconfirmation() ? resource().unconfirmed_email : resource().email) }) %></p>
+  </div>
+
+  <div class="actions">
+    <%= f.submit("Resend confirmation instructions") %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

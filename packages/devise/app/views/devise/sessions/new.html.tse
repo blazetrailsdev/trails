@@ -1,0 +1,26 @@
+<h2>Log in</h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: sessionPath(resourceName()) }, async (f) => { %>
+  <div class="field">
+    <p><%= f.label("email") %></p>
+    <p><%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %></p>
+  </div>
+
+  <div class="field">
+    <p><%= f.label("password") %></p>
+    <p><%= f.passwordField("password", { autocomplete: "current-password" }) %></p>
+  </div>
+
+  <% if (deviseMapping().isRememberable()) { %>
+    <div class="field">
+      <p><%= f.checkBox("rememberMe") %></p>
+      <p><%= f.label("rememberMe") %></p>
+    </div>
+  <% } %>
+
+  <div class="actions">
+    <%= f.submit("Log in") %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

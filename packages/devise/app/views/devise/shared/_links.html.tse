@@ -1,0 +1,25 @@
+<%- if (controllerName() !== "sessions") { %>
+  <p><%= linkTo("Log in", newSessionPath(resourceName())) %></p>
+<% } %>
+
+<%- if (deviseMapping().isRegisterable() && controllerName() !== "registrations") { %>
+  <p><%= linkTo("Sign up", newRegistrationPath(resourceName())) %></p>
+<% } %>
+
+<%- if (deviseMapping().isRecoverable() && controllerName() !== "passwords" && controllerName() !== "registrations") { %>
+  <p><%= linkTo("Forgot your password?", newPasswordPath(resourceName())) %></p>
+<% } %>
+
+<%- if (deviseMapping().isConfirmable() && controllerName() !== "confirmations") { %>
+  <p><%= linkTo("Didn't receive confirmation instructions?", newConfirmationPath(resourceName())) %></p>
+<% } %>
+
+<%- if (deviseMapping().isLockable() && resourceClass().isUnlockStrategyEnabled("email") && controllerName() !== "unlocks") { %>
+  <p><%= linkTo("Didn't receive unlock instructions?", newUnlockPath(resourceName())) %></p>
+<% } %>
+
+<%- if (deviseMapping().isOmniauthable()) { %>
+  <%- for (const provider of resourceClass().omniauthProviders) { %>
+    <p><%= buttonTo(`Sign in with ${OmniAuth.Utils.camelize(provider)}`, omniauthAuthorizePath(resourceName(), provider), { data: { turbo: false } }) %></p>
+  <% } %>
+<% } %>

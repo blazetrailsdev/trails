@@ -20,25 +20,15 @@ type AnyClass = abstract new (...args: never[]) => unknown;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Mapping {
-  /** @noRailsEquivalent PERMANENT */
   isDatabaseAuthenticatable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isRememberable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isOmniauthable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isRecoverable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isRegisterable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isValidatable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isConfirmable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isLockable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isTimeoutable(): boolean;
-  /** @noRailsEquivalent PERMANENT */
   isTrackable(): boolean;
 }
 

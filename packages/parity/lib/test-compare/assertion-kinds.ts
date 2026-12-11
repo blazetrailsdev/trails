@@ -338,6 +338,8 @@ const AREL_HELPER_ALIAS: Record<string, string> = {
   // actual[key]` over each expected header
   // (vendor/rails/v8.1.4.1/actionpack/test/abstract_unit.rb:490-495).
   assert_headers: "assert_equal",
+  assert_have_selector: "assert_select",
+  assert_contain: "assert_includes",
 };
 
 /**

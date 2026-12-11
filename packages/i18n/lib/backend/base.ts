@@ -29,6 +29,7 @@ import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
 import { File } from "@blazetrails/ruby-compat/file";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { strftime } from "@blazetrails/date";
 import { interpolate as interpolateString } from "../interpolate/ruby.js";
@@ -63,6 +64,12 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
   const paths = filenames.length === 0 ? config().loadPath : filenames;
   for (const filename of paths.flat()) {
     if (localeModules.has(filename)) continue;
+    if ([".js", ".ts"].includes(File.extname(filename))) {
+      localeModules.set(filename, {
+        ...((await import(getPath().pathToFileURL?.(filename).href ?? filename)) as object),
+      });
+      continue;
+    }
     fileContents.set(filename, await readTranslationFile(filename));
     fileMtimes.set(
       filename,
@@ -73,7 +80,13 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
 
 /** @noRailsEquivalent PERMANENT */
 export async function reloadTranslationFiles(): Promise<void> {
-  if (!fileReader) return;
+  if (!fileReader) {
+    return preloadTranslationFiles(
+      config()
+        .loadPath.flat()
+        .filter((filename) => [".js", ".ts"].includes(File.extname(filename))),
+    );
+  }
   fileContents.clear();
   fileMtimes.clear();
   await preloadTranslationFiles();
@@ -86,15 +99,6 @@ function readTranslationFile(filename: string): Promise<string> {
     );
   }
   return fileReader(filename);
-}
-
-function readLocaleModule(filename: string): unknown {
-  if (!localeModules.has(filename)) {
-    throw new Error(
-      `I18n cannot evaluate ${filename}: importing a module is async, so register it with I18n.registerLocaleModule() before putting it on I18n.load_path.`,
-    );
-  }
-  return localeModules.get(filename);
 }
 
 /**
@@ -552,8 +556,17 @@ export abstract class Base {
   }
 
   protected loadJs(filename: string): [unknown, boolean] {
-    const translations = readLocaleModule(filename);
-    return [translations, false];
+    if (!localeModules.has(filename)) {
+      throw new Error(
+        `I18n cannot evaluate ${filename}: importing a module is async, so register it with I18n.registerLocaleModule() before putting it on I18n.load_path.`,
+      );
+    }
+    return [localeModules.get(filename), false];
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  protected loadTs(filename: string): [unknown, boolean] {
+    return this.loadJs(filename);
   }
 
   /** @missingRailsCall load_file — PERMANENT */
