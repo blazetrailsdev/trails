@@ -826,10 +826,7 @@ describe("ledgerTsFiles", () => {
     const at = { package: pkg, tsFile: "elsewhere.ts", tsName: "goneMethod" };
     expect(ledgerScope([row], [pair], new Map(), new Set(), paired).removedTsName(at)).toBe(true);
     expect(ledgerScope([row], [pair]).removedTsName(at)).toBe(false);
-    expect(ledgeredTsNames([row], new Map(), new Set(), paired)).toContainEqual({
-      package: pkg,
-      ...at,
-    });
+    expect(ledgeredTsNames([row], new Map(), new Set(), paired)).toContainEqual(at);
     expect(ledgeredTsNames([row], new Map(), new Set()).map((k) => k.tsFile)).not.toContain(
       "elsewhere.ts",
     );
