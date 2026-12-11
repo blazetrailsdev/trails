@@ -174,8 +174,6 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
   "when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'": ["should have inferred_port of 80", "should be considered to be in normal form", "should correctly omit components", "should correctly omit components destructively", "should have an origin of 'http://www.ietf.org'"],
   "when parsed from 'ldap://[2001:db8::7]/c=GB?objectClass?one'": [
     "should have inferred_port of 389",
-    "should not have a request URI",
-    "should not allow request URI assignment",
     "should be considered to be in normal form",
     "should correctly omit components",
     "should correctly omit components destructively",

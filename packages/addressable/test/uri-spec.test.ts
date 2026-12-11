@@ -366,12 +366,12 @@ describe("when initialized from individual components", () => {
     expect(uri.fragment).toBe("fragment");
   });
 
-  it("returns #to_s", () => {
-    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
-  });
-
   it("returns #hash", () => {
     expect(uri.hash()).not.toBe(null);
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
 });
 
@@ -433,12 +433,12 @@ describe("when initialized from frozen individual components", () => {
     expect(uri.fragment).toBe("fragment");
   });
 
-  it("returns #to_s", () => {
-    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
-  });
-
   it("returns #hash", () => {
     expect(uri.hash()).not.toBe(null);
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
 });
 
@@ -491,12 +491,12 @@ describe("when parsed from a frozen string", () => {
     expect(uri.fragment).toBe("fragment");
   });
 
-  it("returns #to_s", () => {
-    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
-  });
-
   it("returns #hash", () => {
     expect(uri.hash()).not.toBe(null);
+  });
+
+  it("returns #to_s", () => {
+    expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
 });
 
@@ -657,6 +657,16 @@ describe("when parsed from 'ldap://[2001:db8::7]/c=GB?objectClass?one'", () => {
 
   it("should have a query of 'objectClass?one'", () => {
     expect(uri.query).toBe("objectClass?one");
+  });
+
+  it("should not have a request URI", () => {
+    expect(uri.requestUri).toBe(null);
+  });
+
+  it("should not allow request URI assignment", () => {
+    expect(() => {
+      uri.requestUri = "/";
+    }).toThrow(URI.InvalidURIError);
   });
 });
 
