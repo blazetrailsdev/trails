@@ -3,7 +3,7 @@ import type { DatabaseConfigOptions } from "../database-configurations/database-
 import { DatabaseConfigurations } from "../database-configurations.js";
 import type { RawConfigurations } from "../database-configurations.js";
 import { HashConfig } from "../database-configurations/hash-config.js";
-import { Migration, ProtectedEnvironmentError } from "../migration.js";
+import { Migration } from "../migration.js";
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { BoundSchemaReflection } from "../connection-adapters/schema-cache.js";
 import {
@@ -368,7 +368,10 @@ export class DatabaseTasks {
     if (getEnv("DISABLE_DATABASE_ENVIRONMENT_CHECK") !== undefined) return;
 
     for (const dbConfig of this.configsFor({ envName: environment })) {
-      await checkCurrentProtectedEnvironmentBang(dbConfig);
+      await this.databaseAdapterFor(dbConfig).checkCurrentProtectedEnvironmentBang!(
+        dbConfig,
+        this.migrationClass(),
+      );
     }
   }
 
@@ -542,15 +545,19 @@ export class DatabaseTasks {
         });
         break;
       }
-      case "sql":
+      case "sql": {
         await this.structureDump(dbConfig, filename);
-        if (await this.migrationConnectionPool().schemaMigration.tableExists()) {
+        const pool = this.migrationConnectionPool();
+        if (await pool.schemaMigration.tableExists()) {
           await File.open(filename, "a", async (f) => {
-            f.puts(await (await this.migrationConnection()).dumpSchemaInformation!());
+            await pool.withConnection(async (connection) => {
+              f.puts(await connection.dumpSchemaVersions!());
+            });
             f.print("\n");
           });
         }
         break;
+      }
     }
   }
 
@@ -902,6 +909,10 @@ export interface DatabaseTaskInstance {
   collation?(): Promise<string | null>;
   structureDump?(filename: string, flags?: string | string[] | null): Promise<void>;
   structureLoad?(filename: string, flags?: string | string[] | null): Promise<void>;
+  checkCurrentProtectedEnvironmentBang?(
+    dbConfig: HashConfig,
+    migrationClass: typeof Base,
+  ): Promise<void>;
 }
 
 export interface DatabaseTaskHandler {
@@ -930,33 +941,6 @@ export async function eachCurrentEnvironment(
   }
   for (const env of environments) await block(env);
   return environments;
-}
-
-/**
- * @internal
- * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
- */
-export async function checkCurrentProtectedEnvironmentBang(dbConfig: HashConfig): Promise<void> {
-  const { NoDatabaseError } = await import("../errors.js");
-  const { EnvironmentMismatchError } = await import("../migration.js");
-  await DatabaseTasks.withTemporaryPool(dbConfig, async (pool) => {
-    try {
-      const migrationContext = pool.migrationContext;
-      const current = migrationContext.currentEnvironment;
-      const stored = await migrationContext.lastStoredEnvironment();
-
-      if (await migrationContext.protectedEnvironment()) {
-        throw new ProtectedEnvironmentError(stored!);
-      }
-
-      if (stored && stored !== current) {
-        throw new EnvironmentMismatchError({ current, stored });
-      }
-    } catch (error) {
-      if (error instanceof NoDatabaseError) return;
-      throw error;
-    }
-  });
 }
 
 /** @internal */

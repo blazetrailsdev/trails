@@ -3,10 +3,9 @@ import { EnvironmentInquirer, TopLevel } from "@blazetrails/activesupport";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
-import {
-  DatabaseTasks,
-  checkCurrentProtectedEnvironmentBang,
-} from "../../../lib/tasks/database-tasks.js";
+import { DatabaseTasks } from "../../../lib/tasks/database-tasks.js";
+import { AbstractTasks } from "../../../lib/tasks/abstract-tasks.js";
+import { SQLiteDatabaseTasks } from "../../../lib/tasks/sqlite-database-tasks.js";
 import { DEFAULT_ENV } from "../../../lib/connection-handling.js";
 import { DatabaseConfigurations } from "../../../lib/database-configurations.js";
 import { Base } from "../../../lib/base.js";
@@ -42,7 +41,7 @@ describe("DatabaseTasksCheckProtectedEnvironmentsCurrentEnvironmentTest", () => 
     });
     DatabaseTasks.registerTask(
       "sqlite",
-      class {
+      class extends AbstractTasks {
         async create(): Promise<void> {}
       },
     );
@@ -140,7 +139,7 @@ describe("DatabaseTasksCheckCurrentProtectedEnvironmentTest", () => {
     });
     DatabaseTasks.registerTask(
       "sqlite",
-      class {
+      class extends AbstractTasks {
         async create(): Promise<void> {}
       },
     );
@@ -176,31 +175,45 @@ describe("DatabaseTasksCheckCurrentProtectedEnvironmentTest", () => {
     "raises NoEnvironmentInSchemaError when no environment stored",
     async () => {
       const config = await seededConfig({});
-      await expect(checkCurrentProtectedEnvironmentBang(config)).rejects.toThrow(
-        NoEnvironmentInSchemaError,
-      );
+      await expect(
+        new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+          config,
+          Base,
+        ),
+      ).rejects.toThrow(NoEnvironmentInSchemaError);
     },
   );
 
   it.skipIf(skipUnlessFileSqlite)("raises EnvironmentMismatchError on mismatch", async () => {
     const config = await seededConfig({ storedEnv: "otherenv" });
-    await expect(checkCurrentProtectedEnvironmentBang(config)).rejects.toThrow(
-      EnvironmentMismatchError,
-    );
+    await expect(
+      new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+        config,
+        Base,
+      ),
+    ).rejects.toThrow(EnvironmentMismatchError);
   });
 
   it.skipIf(skipUnlessFileSqlite)("passes when environments match", async () => {
     const config = await seededConfig({ storedEnv: DEFAULT_ENV() });
-    await expect(checkCurrentProtectedEnvironmentBang(config)).resolves.toBeUndefined();
+    await expect(
+      new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+        config,
+        Base,
+      ),
+    ).resolves.toBeUndefined();
   });
 
   it.skipIf(skipUnlessFileSqlite)("raises for a protected stored environment", async () => {
     const config = await seededConfig({ storedEnv: "production" });
     const protectedEnvironments = Base.protectedEnvironments;
     try {
-      await expect(checkCurrentProtectedEnvironmentBang(config)).rejects.toThrow(
-        ProtectedEnvironmentError,
-      );
+      await expect(
+        new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+          config,
+          Base,
+        ),
+      ).rejects.toThrow(ProtectedEnvironmentError);
     } finally {
       Base.protectedEnvironments = protectedEnvironments;
     }
@@ -210,7 +223,12 @@ describe("DatabaseTasksCheckCurrentProtectedEnvironmentTest", () => {
     "passes at version 0 even when the environment is stamped protected",
     async () => {
       const config = await seededConfig({ versions: [], storedEnv: "production" });
-      await expect(checkCurrentProtectedEnvironmentBang(config)).resolves.toBeUndefined();
+      await expect(
+        new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+          config,
+          Base,
+        ),
+      ).resolves.toBeUndefined();
     },
   );
 
@@ -221,7 +239,12 @@ describe("DatabaseTasksCheckCurrentProtectedEnvironmentTest", () => {
     Base.protectedEnvironments = ["production"];
     try {
       expect(current).not.toBe("production");
-      await expect(checkCurrentProtectedEnvironmentBang(config)).resolves.toBeUndefined();
+      await expect(
+        new SQLiteDatabaseTasks(config, "/rails/root").checkCurrentProtectedEnvironmentBang(
+          config,
+          Base,
+        ),
+      ).resolves.toBeUndefined();
     } finally {
       Base.protectedEnvironments = protectedEnvironments;
     }

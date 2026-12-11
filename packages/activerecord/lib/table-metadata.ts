@@ -1,6 +1,7 @@
 import { Table } from "@blazetrails/arel";
 import { singularize } from "@blazetrails/activesupport";
 import type { Base } from "./base.js";
+import type { AssociationReflection, ThroughReflection } from "./reflection.js";
 import { ActiveRecord } from "./namespaces.js";
 import { PredicateBuilder } from "./relation/predicate-builder.js";
 import { Connection as TypeCasterConnection } from "./type-caster/connection.js";
@@ -8,12 +9,10 @@ import { Connection as TypeCasterConnection } from "./type-caster/connection.js"
 export class TableMetadata {
   private _klass: typeof Base | null;
   private _arelTable: Table | any;
-  private _reflection: any;
 
-  constructor(klass: typeof Base | null, arelTable: Table | any, reflection?: any) {
+  constructor(klass: typeof Base | null, arelTable: Table | any) {
     this._klass = klass;
     this._arelTable = arelTable;
-    this._reflection = reflection ?? null;
   }
 
   get primaryKey(): string | string[] | null {
@@ -29,7 +28,7 @@ export class TableMetadata {
     return columnsHash == null ? null : Object.hasOwn(columnsHash, columnName);
   }
 
-  isAssociatedWith(tableName: string): any {
+  associatedWith(tableName: string): AssociationReflection | ThroughReflection | null {
     return this.klass == null ? null : this.klass._reflectOnAssociation(tableName);
   }
 
@@ -57,24 +56,12 @@ export class TableMetadata {
     if (associationKlass) {
       let arelTable = (associationKlass as any).arelTable;
       if (arelTable.name !== tableName) arelTable = arelTable.alias(tableName);
-      return new TableMetadata(associationKlass, arelTable, reflection);
+      return new TableMetadata(associationKlass, arelTable);
     } else {
       const typeCaster = new TypeCasterConnection(this.klass as any, tableName);
       const arelTable = new Table(tableName, { typeCaster });
-      return new TableMetadata(null, arelTable, reflection);
+      return new TableMetadata(null, arelTable);
     }
-  }
-
-  isPolymorphicAssociation(): boolean {
-    return !!this._reflection?.isPolymorphic?.();
-  }
-
-  get polymorphicNameAssociation(): string | null {
-    return this._reflection?.polymorphicName?.() ?? null;
-  }
-
-  isThroughAssociation(): boolean {
-    return !!this._reflection?.isThroughReflection?.();
   }
 
   reflectOnAggregation(aggregationName: string): any {
@@ -100,34 +87,6 @@ export class TableMetadata {
   /** @internal */
   get klass(): typeof Base | null {
     return this._klass;
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
-   */
-  get reflection(): any {
-    return this._reflection;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  joinPrimaryKey(klass?: typeof Base): string | string[] | null {
-    return this._reflection?.joinPrimaryKey(klass) ?? null;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  get joinPrimaryType(): string | null {
-    return this._reflection?.joinPrimaryType ?? null;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  get joinForeignKey(): string | string[] | null {
-    return this._reflection?.joinForeignKey ?? null;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  get joinForeignType(): string | null {
-    return this._reflection?.joinForeignType ?? null;
   }
 }
 ActiveRecord.TableMetadata = TableMetadata;

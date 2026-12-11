@@ -57,7 +57,7 @@ describe("RoutesReloader", () => {
     }
     r.eagerLoad = true;
     const after = vi.fn();
-    r.runAfterLoadPaths = after;
+    r.runOnceAfterLoadPaths = after;
     await r.prefetchBang();
     r.reloadBang();
     expect(after).toHaveBeenCalledOnce();

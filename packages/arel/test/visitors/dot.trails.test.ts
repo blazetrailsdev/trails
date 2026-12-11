@@ -335,16 +335,6 @@ describe("TestDot", () => {
       );
     });
 
-    it("Exists walks expressions + alias (no spurious distinct edge)", () => {
-      const inner = new SelectManager(users).project(users.get("id")).ast;
-      const node = new Nodes.Exists(inner);
-      const out = dot.accept(node, new Collectors.PlainString()).value;
-      expect(out).toContain("Exists");
-      expect(out).toMatch(/-> \d+ \[label="expressions"\];/);
-      expect(out).toMatch(/-> \d+ \[label="alias"\];/);
-      expect(out).not.toMatch(/-> \d+ \[label="distinct"\];/);
-    });
-
     it("OptimizerHints renders its hints field (not Unary's null expr)", () => {
       const node = new Nodes.OptimizerHints(["IDX(t1)", "MAX_EXEC_TIME(1000)"]);
       const out = dot.accept(node, new Collectors.PlainString()).value;

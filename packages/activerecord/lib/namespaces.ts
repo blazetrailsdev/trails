@@ -121,6 +121,7 @@ import type { FixtureClassNotFound } from "./fixtures.js";
 import type { Default } from "./scoping/default.js";
 import type * as Named from "./scoping/named.js";
 import type { DatabaseTasks } from "./tasks/database-tasks.js";
+import type { AbstractTasks } from "./tasks/abstract-tasks.js";
 import type { MySQLDatabaseTasks } from "./tasks/mysql-database-tasks.js";
 import type { PostgreSQLDatabaseTasks } from "./tasks/postgresql-database-tasks.js";
 import type { SQLiteDatabaseTasks } from "./tasks/sqlite-database-tasks.js";
@@ -239,6 +240,7 @@ const loadPath: Record<string, () => Promise<unknown>> = {
   "active_record/encryption/scheme": () => import("./encryption/scheme.js"),
   "active_record/migration": () => import("./migration.js"),
   "active_record/tasks/database_tasks": () => import("./tasks/database-tasks.js"),
+  "active_record/tasks/abstract_tasks": () => import("./tasks/abstract-tasks.js"),
   "active_record/tasks/mysql_database_tasks": () => import("./tasks/mysql-database-tasks.js"),
   "active_record/tasks/postgresql_database_tasks": () =>
     import("./tasks/postgresql-database-tasks.js"),
@@ -463,12 +465,14 @@ constSet(ActiveRecord, "TypeCaster", TypeCaster);
 
 export const Tasks = { name: "ActiveRecord::Tasks", loadPath } as AutoloadModule & {
   DatabaseTasks: typeof DatabaseTasks;
+  AbstractTasks: typeof AbstractTasks;
   MySQLDatabaseTasks: typeof MySQLDatabaseTasks;
   PostgreSQLDatabaseTasks: typeof PostgreSQLDatabaseTasks;
   SQLiteDatabaseTasks: typeof SQLiteDatabaseTasks;
 };
 extend(Tasks, Autoload);
 Tasks.autoload("DatabaseTasks");
+Tasks.autoload("AbstractTasks", "active_record/tasks/abstract_tasks");
 Tasks.autoload("MySQLDatabaseTasks", "active_record/tasks/mysql_database_tasks");
 Tasks.autoload("PostgreSQLDatabaseTasks", "active_record/tasks/postgresql_database_tasks");
 Tasks.autoload("SQLiteDatabaseTasks", "active_record/tasks/sqlite_database_tasks");

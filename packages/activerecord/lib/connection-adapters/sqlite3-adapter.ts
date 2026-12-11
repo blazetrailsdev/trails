@@ -101,9 +101,7 @@ import {
   quoteTableName,
   quoteColumnName,
   quoteTableNameForAssignment as sqliteQuoteTableNameForAssignment,
-  quotedTrue as sqliteQuotedTrue,
   unquotedTrue as sqliteUnquotedTrue,
-  quotedFalse as sqliteQuotedFalse,
   unquotedFalse as sqliteUnquotedFalse,
   quotedBinary as sqliteQuotedBinary,
   quotedTime as sqliteQuotedTime,
@@ -732,10 +730,14 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   }
 
   /** @internal */
-  extractValueFromDefault(default_: string | null): string | Uint8Array | null {
+  extractValueFromDefault(default_: string | null): string | boolean | Uint8Array | null {
     let m: RegExpExecArray | null;
     if (default_ == null || /^null$/im.test(default_)) {
       return null;
+    } else if (/^false$/im.test(default_)) {
+      return false;
+    } else if (/^true$/im.test(default_)) {
+      return true;
     } else if ((m = /^'([^|]*)'$/m.exec(default_))) {
       return m[1].replace(/''/g, "'");
     } else if ((m = /^"([^|]*)"$/m.exec(default_))) {
@@ -1272,9 +1274,7 @@ SQLite3Adapter.prototype.quoteString = sqliteQuoteString;
 SQLite3Adapter.prototype.quoteDefaultExpression = sqliteQuoteDefaultExpression;
 SQLite3Adapter.prototype.quoteTableNameForAssignment = sqliteQuoteTableNameForAssignment;
 SQLite3Adapter.prototype.quotedBinary = sqliteQuotedBinary;
-SQLite3Adapter.prototype.quotedTrue = sqliteQuotedTrue;
 SQLite3Adapter.prototype.unquotedTrue = sqliteUnquotedTrue;
-SQLite3Adapter.prototype.quotedFalse = sqliteQuotedFalse;
 SQLite3Adapter.prototype.unquotedFalse = sqliteUnquotedFalse;
 SQLite3Adapter.prototype.quotedTime = sqliteQuotedTime;
 SQLite3Adapter.prototype.typeCast = sqliteTypeCast;
@@ -1323,11 +1323,7 @@ export interface SQLite3Adapter {
   quoteDefaultExpression: typeof sqliteQuoteDefaultExpression;
   quoteTableNameForAssignment: typeof sqliteQuoteTableNameForAssignment;
   quotedBinary: typeof sqliteQuotedBinary;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  quotedTrue: typeof sqliteQuotedTrue;
   unquotedTrue: typeof sqliteUnquotedTrue;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  quotedFalse: typeof sqliteQuotedFalse;
   unquotedFalse: typeof sqliteUnquotedFalse;
   quotedTime: typeof sqliteQuotedTime;
   typeCast: typeof sqliteTypeCast;

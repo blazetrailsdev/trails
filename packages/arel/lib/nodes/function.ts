@@ -3,25 +3,21 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { include, rbEqual, rbHash } from "@blazetrails/activesupport";
 import type { NodeOrValue } from "./binary.js";
 import { NodeExpression } from "./node-expression.js";
-import { SqlLiteral } from "./sql-literal.js";
 import { WindowPredications, type WindowPredicationsModule } from "../window-predications.js";
 import { FilterPredications, type FilterPredicationsModule } from "../filter-predications.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Function extends NodeExpression {
   expressions: NodeOrValue[] | NodeOrValue;
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  alias: SqlLiteral | null;
   distinct: boolean | null;
-  constructor(expr: NodeOrValue[] | NodeOrValue, aliaz: string | SqlLiteral | null = null) {
+  constructor(expr: NodeOrValue[] | NodeOrValue) {
     super();
     this.expressions = expr;
-    this.alias = aliaz == null ? null : new SqlLiteral(aliaz);
     this.distinct = false;
   }
 
   hash(): number {
-    return rbHash([this.expressions, this.alias, this.distinct]);
+    return rbHash([this.expressions, this.distinct]);
   }
 
   eql(other: unknown): boolean {
@@ -29,14 +25,8 @@ export class Function extends NodeExpression {
       other instanceof Function &&
       this.constructor === other.constructor &&
       rbEqual(this.expressions, other.expressions) &&
-      rbEqual(this.alias, other.alias) &&
       rbEqual(this.distinct, other.distinct)
     );
-  }
-
-  as(aliaz: string): this {
-    this.alias = new SqlLiteral(aliaz);
-    return this;
   }
 }
 

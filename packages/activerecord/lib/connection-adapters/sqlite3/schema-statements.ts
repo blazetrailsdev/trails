@@ -27,7 +27,7 @@ import * as SchemaStatements from "./schema-statements.js";
 
 interface SQLite3SchemaAdapter extends DatabaseAdapter {
   /** @internal */
-  extractValueFromDefault(default_: string | null): string | Uint8Array | null;
+  extractValueFromDefault(default_: string | null): string | boolean | Uint8Array | null;
   /** @internal */
   extractDefaultFunction(defaultValue: unknown, default_: string | null): string | null;
   addForeignKey(
