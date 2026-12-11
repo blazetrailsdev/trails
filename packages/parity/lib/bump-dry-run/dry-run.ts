@@ -65,7 +65,7 @@ import {
   seedCounts,
   type BumpReport,
 } from "./report.js";
-import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, parseArgs } from "./steps.js";
+import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, offLedgerReds, parseArgs } from "./steps.js";
 import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 export const description =
@@ -142,12 +142,14 @@ interface StepResult {
 async function sh(cmd: string, args: string[], env: Env, cwd = ROOT) {
   try {
     const { stdout, stderr } = await run(cmd, args, { cwd, env, maxBuffer: 512 * 1024 * 1024 });
-    return { code: 0, out: stdout + stderr };
+    return { code: 0, out: stdout + stderr, stdout, stderr };
   } catch (e) {
     const err = e as { code?: number; stdout?: string; stderr?: string };
     return {
       code: typeof err.code === "number" ? err.code : 1,
       out: (err.stdout ?? "") + (err.stderr ?? ""),
+      stdout: err.stdout ?? "",
+      stderr: err.stderr ?? "",
     };
   }
 }
@@ -184,8 +186,11 @@ async function runSteps(
   const logDir = path.join(outDir, "steps", label);
   await fs.mkdir(logDir, { recursive: true });
   for (const step of steps) {
-    const { code, out } = await sh("pnpm", step.args, env);
-    await fs.writeFile(path.join(logDir, `${step.name.replace(/\W+/g, "-")}.log`), out);
+    const { code, out, stdout, stderr } = await sh("pnpm", step.args, env);
+    const log = path.join(logDir, step.name.replace(/\W+/g, "-"));
+    await fs.writeFile(`${log}.log`, out);
+    await fs.writeFile(`${log}.stdout.log`, stdout);
+    await fs.writeFile(`${log}.stderr.log`, stderr);
     const result: StepResult = {
       name: step.name,
       status: code === 0 ? "green" : "red",
@@ -615,6 +620,23 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       ledgeredSummary: l?.summary ?? null,
     };
   });
+  const offLedger = await Promise.all(
+    ledgeredSteps
+      .filter((r) => r.status === "red")
+      .map(async (r) => {
+        const log = path.join(outDir, "steps", "ledgered", r.name.replace(/\W+/g, "-"));
+        const read = (f: string) => fs.readFile(f, "utf8");
+        return {
+          step: r.name,
+          ...offLedgerReds(
+            r.name,
+            await read(`${log}.stdout.log`),
+            await read(`${log}.stderr.log`),
+          ),
+        };
+      }),
+  );
+  const unaccountedReds = offLedger.reduce((n, s) => n + s.unaccounted.length, 0);
   const testsOf = new Map(testTable.map((r) => [String(r[0]), r.slice(1).map(Number)]));
   const revParse = async (cwd: string) =>
     (await sh("git", ["rev-parse", "HEAD"], env, cwd)).out.trim() || null;
@@ -728,6 +750,18 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         .filter((r) => r.attribution === "unpinnedChanged")
         .map((r) => `- ${f} ${r.row.package} ${r.row.tsFile} ${r.row.rubyName ?? ""}`),
     ),
+    "",
+    offLedger.length === 0
+      ? "Ledgered pass: green."
+      : unaccountedReds === 0
+        ? "**Ledgered pass: every red is a listed flip fix.**"
+        : `**Ledgered pass: ${unaccountedReds} line(s) of red output nothing accounts for.**`,
+    ...offLedger.flatMap((s) => [
+      "",
+      `### ${s.step}`,
+      ...s.listed.map((r) => `- ${r.line.replaceAll("|", "\\|")} — fix: ${r.fix}`),
+      ...s.unaccounted.map((l) => `- UNACCOUNTED: ${l.replaceAll("|", "\\|")}`),
+    ]),
   ].join("\n");
   const ledger = { source: source.name, from: fromRef, to: ref, pairs: seed, tests: testRows };
   await fs.writeFile(path.join(outDir, "ledger-seed.json"), JSON.stringify(ledger, null, 2) + "\n");

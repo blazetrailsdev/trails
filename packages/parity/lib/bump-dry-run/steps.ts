@@ -261,3 +261,146 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Rails-private manifest",
   "Rails-private JSDoc lint",
 ]);
+
+/**
+ * The failure sections a ledgered step can still print once the seed is the
+ * ledger, each with the edit the flip PR makes to clear it. No ledger row holds
+ * these: a stale receipt tag, mark, baseline or ledger row, or constant table, a
+ * Rails-private visibility flip on an unchanged body (no pin drifts, so nothing
+ * is seeded) and an assertion receipt on a test the new tree removes (the tests
+ * ledger has `changed` and `moved` rows only). `match` reads a section's header
+ * as its gate prints it, or an eslint row's rule name; `trailer` is prose a gate
+ * prints after its rows; a `oneLine` section is its header alone. A `null` fix names a section whose rows are reds no
+ * flip edit clears (receipt-audit prints them on stdout).
+ */
+export const FLIP_FIXES: {
+  match: RegExp;
+  fix: ((section: readonly string[]) => string) | null;
+  trailer?: RegExp;
+  oneLine?: boolean;
+}[] = [
+  {
+    match: /STALE mark dimension|STALE high-water mark/,
+    fix: (section) =>
+      `\`${section.find((l) => /^pnpm \S+:tighten/.test(l)) ?? "pnpm <gate>:tighten"}\``,
+    trailer: /^If your branch already ran --tighten/,
+  },
+  {
+    match: /STALE (@\w+)|^(@\w+) receipts suppressing no flag: [1-9]/,
+    fix: ([h]) => `delete the stale \`${/(@\w+)/.exec(h)![1]}\` tag`,
+  },
+  { match: /STALE baseline entr/, fix: () => "delete the baseline row" },
+  {
+    match: /STALE (signature|constant) ledger row|^(STALE|UNMATCHED) bump-ledger test row:/,
+    fix: () => "delete the ledger row",
+    oneLine: true,
+  },
+  { match: /^Stale constant tables/, fix: () => "`pnpm parity:class-paths` (regenerate)" },
+  {
+    match: /^STALE assertion receipt:/,
+    fix: () => "delete the receipt row in `packages/<pkg>/parity/assertion-receipts.ts`",
+    oneLine: true,
+  },
+  {
+    match: /blazetrails\/rails-private-jsdoc$/,
+    fix: () => "visibility flip on an unchanged body: `pnpm lint --fix` adds the `@internal` tag",
+  },
+  {
+    match: /blazetrails\/unbacked-internal-needs-receipt$/,
+    fix: () => "add a `@noRailsEquivalent` receipt, or delete the `@internal` tag",
+  },
+  {
+    match: /^Receipts covering nothing .*: [1-9]|^Receipts on declarations the extractor .*: [1-9]/,
+    fix: null,
+  },
+];
+
+/** A line that totals rows its gate printed in a section of its own. */
+const SUMMARY = /^receipt-audit: \d+ receipt\(s\) above/;
+const NOISE = /DeprecationWarning|trace-deprecation|ELIFECYCLE|^\s+at /;
+const ESLINT_ROW = /^\d+:\d+\s+(error|warning)\s/;
+
+/**
+ * Splits a gate's output into sections: a header (an unindented line after a
+ * blank, a line {@link FLIP_FIXES} names, or one following a section's rows),
+ * its prose, and its indented rows. An eslint error is a section of its own,
+ * under its file.
+ */
+function sections(text: string): string[][] {
+  const out: string[][] = [];
+  let section: string[] | null = null;
+  let rows = 0;
+  let blank = true;
+  let file = "";
+  for (const raw of text.split("\n")) {
+    if (NOISE.test(raw)) continue;
+    const t = raw.trim();
+    if (!t) {
+      blank = true;
+      continue;
+    }
+    const wasBlank = blank;
+    blank = false;
+    if (ESLINT_ROW.test(t)) {
+      if (/^\S+\s+error\s/.test(t)) out.push([`${file} ${t}`]);
+      section = null;
+      continue;
+    }
+    if (/^\s/.test(raw)) {
+      if (section && !/^(pnpm|tsx) /.test(t)) {
+        section.push(`  ${t}`);
+        rows++;
+      } else section?.push(t);
+      continue;
+    }
+    if (/^\/\S+\.(ts|mjs|js)$/.test(t)) {
+      file = t;
+      section = null;
+      continue;
+    }
+    const entry = section && FLIP_FIXES.find((f) => f.match.test(section![0]));
+    if (section && rows > 0 && entry?.trailer?.test(t)) continue;
+    if (
+      !section ||
+      wasBlank ||
+      rows > 0 ||
+      entry?.oneLine ||
+      FLIP_FIXES.some((f) => f.match.test(t))
+    ) {
+      out.push((section = [t]));
+      rows = 0;
+    } else section.push(t);
+  }
+  return out;
+}
+
+/**
+ * The red rows of a ledgered step, split into rows a {@link FLIP_FIXES} entry
+ * accounts for, with its fix, and rows nothing does. Every section of the
+ * step's stderr counts; of its stdout, only eslint rows and the sections
+ * {@link FLIP_FIXES} names, since a gate's report goes there. A red step with
+ * no section is one unaccounted entry.
+ */
+export function offLedgerReds(
+  step: string,
+  stdout: string,
+  stderr: string,
+): { listed: { line: string; fix: string }[]; unaccounted: string[] } {
+  const listed: { line: string; fix: string }[] = [];
+  const unaccounted: string[] = [];
+  const all = [
+    ...sections(stderr),
+    ...sections(stdout).filter(
+      (s) => s[0].startsWith("/") || FLIP_FIXES.some((f) => f.match.test(s[0])),
+    ),
+  ].filter((s) => !SUMMARY.test(s[0]));
+  for (const s of all) {
+    const entry = FLIP_FIXES.find((f) => f.match.test(s[0]));
+    const rows = s.filter((l) => l.startsWith("  ")).map((r) => `${s[0]} ${r.trim()}`);
+    if (entry?.fix) {
+      for (const line of rows.length > 0 ? rows : [s[0]]) listed.push({ line, fix: entry.fix(s) });
+    } else unaccounted.push(...(entry ? rows : [s[0], ...s.slice(1).map((l) => l.trim())]));
+  }
+  if (all.length === 0) unaccounted.push(`${step}: red with no failure section in its log`);
+  return { listed, unaccounted };
+}
