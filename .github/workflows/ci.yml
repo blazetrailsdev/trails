@@ -14,8 +14,9 @@ on:
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-mysql-prepared  — the MYSQL_PREPARED_STATEMENTS AR suite (otherwise
-    #                         only the weekly sweep / workflow_dispatch — it
-    #                         does not run on pushes to main).
+    #                         only the nightly when ActiveRecord changed, the
+    #                         weekly sweep and workflow_dispatch — it does not
+    #                         run on pushes to main).
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
@@ -24,8 +25,9 @@ on:
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
     #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
-    #                         draft PR that doesn't touch adapter paths; they
-    #                         run unconditionally once it is ready for review.
+    #                         draft PR that doesn't touch adapter paths. SQLite
+    #                         and PostgreSQL run once it is ready for review;
+    #                         MariaDB otherwise runs on the nightly.
     #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
     #                         (they otherwise start on ready_for_review).
     #   website             — force the Website build on a PR that doesn't
@@ -40,6 +42,10 @@ on:
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
+  # Chat, the examples type check, the website, generated apps, the satellite
+  # suites and MariaDB do not run on a push to main: the nightly (07:00) runs
+  # each one whose inputs changed since the last completed scheduled run
+  # (scripts/ci/plan.mjs).
   schedule:
     # Weekly post-merge sweep so slow regressions can't hide between
     # parity-relevant PRs. Monday 06:00 UTC is off-peak on an Ubuntu runner.
@@ -70,6 +76,9 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
@@ -86,6 +95,8 @@ jobs:
       website_affected: ${{ steps.filter.outputs.website_affected }}
       comparison_affected: ${{ steps.filter.outputs.comparison_affected }}
       examples_affected: ${{ steps.filter.outputs.examples_affected }}
+      chat_affected: ${{ steps.filter.outputs.chat_affected }}
+      generators_affected: ${{ steps.filter.outputs.generators_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -122,6 +133,7 @@ jobs:
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
           # Labels live on the PR even when the firing event is `labeled`,
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
@@ -129,7 +141,7 @@ jobs:
         run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.filter.outputs.diff_base || (github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before) }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
@@ -671,73 +683,48 @@ jobs:
 
   chat-tests:
     name: Chat Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm test
 
   chat-system-tests:
     name: Chat System Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-version
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - id: playwright-version
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-cache
+      - id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-      - if: steps.gate.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm build:views && pnpm test:system
@@ -1395,7 +1382,7 @@ jobs:
   # without it every `skipIf(inMemoryDb())` guard is dead code (RFC 0029).
   #
   # A second full pass over the AR suite, so not on every PR or push: it runs on
-  # its own nightly cron (no other job does), on the Monday sweep, on
+  # the nightly cron when ActiveRecord changed, on the Monday sweep, on
   # `workflow_dispatch`, on a PR labelled `run-sqlite-mem`, and on a PR whose
   # diff adds or removes an `inMemoryDb` line (scripts/ci/pr-lanes.sh). It is in the `ci`
   # aggregator's `needs:`, so whenever it does run a failure blocks the merge.
@@ -3143,7 +3130,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh issue create -R "$GITHUB_REPOSITORY"
-          --title "Nightly sqlite-mem-tests failed"
+          --title "Nightly CI failed"
           --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Job timing report
         if: ${{ always() }}

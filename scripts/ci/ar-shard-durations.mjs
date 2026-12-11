@@ -5,9 +5,11 @@
 //   node scripts/ci/ar-shard-durations.mjs <run-id>...
 //   node scripts/ci/ar-shard-durations.mjs --latest <n>
 //
-// Each <run-id> is a green `CI` run on main; `--latest <n>` takes the n most
-// recent ones that ran every lane, newest first (a docs-only or non-AR push
-// skips the AR lanes). A table holds only the files the newest run reports,
+// Each <run-id> is a green `CI` run on main that ran every lane; `--latest <n>`
+// takes, per lane, the n most recent main runs (a green push, or any completed
+// nightly or sweep) whose legs of that lane all passed, newest first. MariaDB runs on the
+// nightly and the sweep only, not on a push, so its runs differ from the
+// others'. A table holds only the files the newest run reports,
 // so a deleted or renamed file drops out. A file's time is the
 // median of its timed samples, so one slow hosted runner (about ±25% between
 // jobs, trails#10272) does not skew it. Every leg of the SQLite, PostgreSQL,
@@ -46,42 +48,48 @@ async function gh(args, attempt = 1) {
 
 const args = process.argv.slice(2);
 const runs = [];
-const hasEveryLane = (jobs) =>
-  Object.values(LANES).every((pattern) => {
-    const legs = jobs.filter((job) => pattern.test(job.name));
+const greenLanes = (jobs) =>
+  Object.keys(LANES).filter((adapter) => {
+    const legs = jobs.filter((job) => LANES[adapter].test(job.name));
     return legs.length > 0 && legs.every((leg) => leg.conclusion === "success");
   });
 if (args[0] === "--latest") {
   const n = Number(args[1]);
   if (!(n > 0)) throw new Error("--latest takes a positive count");
-  const candidates = JSON.parse(
-    await gh([
-      "run",
-      "list",
-      "-w",
-      "ci.yml",
-      "-b",
-      "main",
-      "-s",
-      "success",
-      "-e",
-      "push",
-      "-L",
-      "100",
-      "--json",
-      "databaseId",
-    ]),
-  );
+  const list = async (event, status, limit) =>
+    JSON.parse(
+      await gh(
+        ["run", "list", "-w", "ci.yml", "-b", "main", "-e", event, "-s", status].concat([
+          "-L",
+          String(limit),
+          "--json",
+          "databaseId,createdAt",
+        ]),
+      ),
+    );
+  // A scheduled run is the only MariaDB source, and one red lane fails the
+  // whole run, so its green legs are read from completed runs, not green ones.
+  const candidates = [
+    ...(await list("push", "success", 200)),
+    ...(await list("schedule", "completed", 60)),
+  ].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const count = Object.fromEntries(Object.keys(LANES).map((adapter) => [adapter, 0]));
   for (const { databaseId } of candidates) {
     const { jobs } = JSON.parse(await gh(["run", "view", String(databaseId), "--json", "jobs"]));
-    if (hasEveryLane(jobs)) runs.push([String(databaseId), jobs]);
-    if (runs.length === n) break;
+    const wanted = greenLanes(jobs).filter((adapter) => count[adapter] < n);
+    for (const adapter of wanted) count[adapter]++;
+    if (wanted.length > 0) runs.push([String(databaseId), jobs, wanted]);
+    if (Object.values(count).every((c) => c === n)) break;
   }
-  if (runs.length < n)
-    throw new Error(`only ${runs.length} of the last 100 green main runs ran every lane`);
+  const short = Object.entries(count).filter(([, c]) => c < n);
+  if (short.length > 0)
+    throw new Error(
+      `of the last 200 green pushes and 60 scheduled runs on main, too few ran: ${short.map(([a, c]) => `${a} (${c})`).join(", ")}`,
+    );
 } else {
   for (const runId of args) {
-    runs.push([runId, JSON.parse(await gh(["run", "view", runId, "--json", "jobs"])).jobs]);
+    const { jobs } = JSON.parse(await gh(["run", "view", runId, "--json", "jobs"]));
+    runs.push([runId, jobs, Object.keys(LANES)]);
   }
 }
 if (runs.length === 0) {
@@ -97,8 +105,8 @@ const median = (xs) => {
 
 const samples = {};
 const newest = {};
-for (const [runId, jobs] of runs) {
-  for (const [adapter, table] of Object.entries(await readRun(runId, jobs))) {
+for (const [runId, jobs, adapters] of runs) {
+  for (const [adapter, table] of Object.entries(await readRun(runId, jobs, adapters))) {
     samples[adapter] ??= {};
     newest[adapter] ??= new Set(Object.keys(table));
     for (const [file, ms] of Object.entries(table)) (samples[adapter][file] ??= []).push(ms);
@@ -115,12 +123,14 @@ for (const adapter of Object.keys(LANES)) {
       }),
   );
   out[adapter] = Object.fromEntries(Object.entries(table).sort(([a], [b]) => (a < b ? -1 : 1)));
-  console.log(`${adapter}: ${Object.keys(table).length} files from ${runs.length} runs`);
+  const from = runs.filter(([, , adapters]) => adapters.includes(adapter)).length;
+  console.log(`${adapter}: ${Object.keys(table).length} files from ${from} runs`);
 }
 
-async function readRun(runId, jobs) {
+async function readRun(runId, jobs, adapters) {
   const tables = {};
-  for (const [adapter, pattern] of Object.entries(LANES)) {
+  for (const adapter of adapters) {
+    const pattern = LANES[adapter];
     const legs = jobs.filter((job) => pattern.test(job.name));
     if (legs.length === 0) throw new Error(`run ${runId} has no ${adapter} legs`);
     const table = {};
