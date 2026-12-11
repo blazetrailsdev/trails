@@ -340,6 +340,7 @@ try {
         "preview/KEY//trails/info/routes",
         "preview/KEY/%74rails/info/properties",
         "rt/KEY/1/vfs/config/routes.ts",
+        "rt/KEY/1/vfs/app/javascript/..%2F..%2Fconfig%2Froutes.ts",
       ]) {
         const code = await guest.evaluate(
           async (href) => (await fetch(href)).status,
@@ -347,6 +348,12 @@ try {
         );
         if (code !== 403) throw new Error(`a guest reached ${path}: ${code}`);
       }
+      const missing = await guest.evaluate(
+        async (href) => (await fetch(href)).text(),
+        new URL(`preview/${key}/no-such-page`, link).href,
+      );
+      if (/Routes|posts_path|postsPath/.test(missing))
+        throw new Error("a guest's routing error lists the routes");
       await shared.locator("nav a", { hasText: "New post" }).click();
       await shared.locator("input[name='post[title]']").fill("Shared from a guest");
       await shared.locator("input[type=submit]").click();

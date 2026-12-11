@@ -19,12 +19,7 @@ const base = import.meta.env.BASE_URL;
 const ANSWER_TIMEOUT = 30_000;
 const HTML = [["content-type", "text/html; charset=utf-8"]] as [string, string][];
 
-/**
- * The host half of **Share app** (RFC 0270): it answers each guest's offer,
- * and hands each request that arrives over a guest's data channel to the
- * runtime, as the service worker hands the preview's own. A guest opens the
- * app on the share origin under its own key, which the host maps to its tab.
- */
+/** The host half of **Share app** (RFC 0270): answers guests and serves their requests from the runtime. */
 export function shareApp(tab: string, runtime: () => Window | null | undefined): void {
   const button = document.getElementById("share-app") as HTMLButtonElement;
   const dialog = document.getElementById("share-dialog") as HTMLDialogElement;
@@ -78,7 +73,8 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   const allowed = (href: string) => {
     let path: string;
     try {
-      path = decodeURI(new URL(href).pathname).replace(/\/{2,}/g, "/");
+      const decoded = decodeURIComponent(new URL(href).pathname).replace(/\/{2,}/g, "/");
+      path = new URL(decoded.replace(/[?#]/g, encodeURIComponent), "http://share").pathname;
     } catch {
       return false;
     }
@@ -202,6 +198,10 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     const response = await fetch(`${signaling}/shares/${current}/offers`, {
       headers: hostHeaders(),
     });
+    if (response.status === 403 || response.status === 404) {
+      end();
+      list.textContent = "The share lapsed. Share again for a new link.";
+    }
     if (response.status !== 200) return;
     const offer = (await response.json()) as { guest: string; sdp: string };
     await accept(current, offer.guest, offer.sdp);

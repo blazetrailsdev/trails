@@ -470,6 +470,14 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       const cookie = jar.header();
       if (cookie) env.HTTP_COOKIE = cookie;
       else delete env.HTTP_COOKIE;
+      if (request.guest) {
+        env.REMOTE_ADDR = "192.0.2.1";
+        Object.defineProperty(env, "action_dispatch.show_detailed_exceptions", {
+          get: () => false,
+          set: () => {},
+          enumerable: true,
+        });
+      }
       const response = await rackResult((await app!.call(env)) as RackResponse);
       const setCookies = response.headers.filter(([name]) => name.toLowerCase() === "set-cookie");
       if (setCookies.length) {

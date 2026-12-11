@@ -1,8 +1,4 @@
-/**
- * Requests and responses over a share's data channel: a JSON head, then the
- * body in binary chunks, each led by its exchange id, small enough for every
- * browser's message limit.
- */
+/** A request or response over a share's channel: a JSON head, then 16 KB binary chunks. */
 export type Head =
   | { t: "req"; id: number; method: string; url: string; headers: [string, string][]; size: number }
   | { t: "res"; id: number; status: number; headers: [string, string][]; size: number }
@@ -85,7 +81,11 @@ export async function gathered(pc: RTCPeerConnection): Promise<string> {
 export const signaling: string | undefined = import.meta.env.VITE_SHARE_SIGNALING_URL;
 
 /** The origin guests open a share on, apart from the playground's, so a host's app cannot reach a guest's own apps. */
-export const shareOrigin: string | undefined = import.meta.env.VITE_SHARE_ORIGIN;
+export const shareOrigin: string | undefined = (() => {
+  const origin =
+    import.meta.env.VITE_SHARE_ORIGIN && new URL(import.meta.env.VITE_SHARE_ORIGIN).origin;
+  return origin && origin !== location.origin ? origin : undefined;
+})();
 
 export async function iceServers(share: string): Promise<RTCIceServer[]> {
   const response = await fetch(`${signaling}/shares/${share}/ice`);

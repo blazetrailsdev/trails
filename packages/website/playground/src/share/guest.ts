@@ -1,10 +1,20 @@
-import { type Exchange, gathered, iceServers, receive, send, signaling } from "./frames.ts";
+import {
+  type Exchange,
+  type Head,
+  gathered,
+  iceServers,
+  receive,
+  send,
+  signaling,
+} from "./frames.ts";
 
 const query = new URLSearchParams(location.search);
 const share = query.get("share") ?? "";
-const fresh = !query.get("tab")?.startsWith("s-");
+const stored = `trails-share:${share}`;
+const fresh = !query.get("tab") || query.get("tab") !== sessionStorage.getItem(stored);
 if (fresh) {
   query.set("tab", `s-${crypto.randomUUID()}`);
+  sessionStorage.setItem(stored, query.get("tab")!);
   location.replace(`?${query}`);
 }
 const tab = query.get("tab")!;
@@ -43,9 +53,9 @@ navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
   }
   if (event.data?.type !== "sw:request") return;
   if (ended || channel?.readyState !== "open") return stopped(port);
-  const { method, url, headers, body } = event.data as Omit<Exchange, "body"> & {
+  const { method, url, headers, body } = event.data as Extract<Head, { t: "req" }> & {
     body: ArrayBuffer | null;
-  } & { method: string; url: string };
+  };
   const id = next++;
   pending.set(id, port);
   send(channel, { t: "req", id, method, url, headers }, body ? new Uint8Array(body) : null).catch(

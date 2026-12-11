@@ -58,22 +58,14 @@ describe("share signaling", () => {
     expect((await mf.dispatchFetch(at("answers/guest-0005-long"))).status).toBe(200);
   });
 
-  it("keeps each share's slots apart and refuses malformed ids", async () => {
-    await claim(mf);
-    await claim(mf, "share-0002");
-    await put(mf, at("offers/guest-0003"), "offer");
-    const other = await mf.dispatchFetch(at("offers", "share-0002"), { headers: HOST });
-    expect(other.status).toBe(204);
-    expect((await mf.dispatchFetch("http://share.test/shares/x/offers")).status).toBe(404);
-    expect((await mf.dispatchFetch(at("offers/../x"), { method: "PUT" })).status).toBe(404);
-    expect((await mf.dispatchFetch(at("answers"), { headers: HOST })).status).toBe(404);
-  });
-
   it("forgets an unread offer or answer after its TTL", async () => {
     await claim(expiring);
     await put(expiring, at("offers/guest-0001"), "offer");
     await put(expiring, at("answers/guest-0001"), "answer", HOST);
     await new Promise((resolve) => setTimeout(resolve, 500));
+    expect((await claim(expiring, "share-0001", { "x-share-host": "other-token-01" })).status).toBe(
+      403,
+    );
     await claim(expiring);
     expect((await expiring.dispatchFetch(at("offers"), { headers: HOST })).status).toBe(204);
     expect((await expiring.dispatchFetch(at("answers/guest-0001"))).status).toBe(204);

@@ -1,21 +1,15 @@
 /**
- * The playground's share signaling (RFC 0270): it relays one SDP offer and one
- * answer per guest of a share, and forgets each once it is read or once
- * `SHARE_TTL_MS` passes. It never sees an app request or response: those go
- * peer to peer over the data channel.
- *
- * The host claims a share with a token the link does not carry, and only that
- * token reads offers and writes answers. `/shares/:share/ice` answers the ICE
- * servers for a claimed share, with TURN credentials minted from the Cloudflare
- * Calls TURN key, which stays a Worker secret.
+ * Share signaling (RFC 0270): relays one SDP offer and answer per guest and
+ * forgets each once read or after `SHARE_TTL_MS`. Only the claiming host's
+ * token reads offers and writes answers; a claimed id is never claimed again.
  */
-
 interface Storage {
   get<T>(key: string): Promise<T | undefined>;
   put(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<boolean>;
   list<T>(options: { prefix: string }): Promise<Map<string, T>>;
   setAlarm(at: number): Promise<void>;
+  getAlarm(): Promise<number | null>;
 }
 
 interface Namespace {
@@ -32,12 +26,12 @@ interface Env {
 }
 
 type Slot = { sdp: string; at: number };
-type Host = { token: string; at: number; minted: number };
+type Host = { token: string; at: number; window: number; minted: number };
 type IceServer = { urls: string | string[] };
 
 const STUN = { urls: "stun:stun.cloudflare.com:3478" };
 const TURN_TTL_SECONDS = 2 * 60 * 60;
-const MAX_MINTS = 50;
+const MINTS_PER_MINUTE = 30;
 const MAX_SDP = 64 * 1024;
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const HOST_HEADER = "x-share-host";
@@ -93,12 +87,7 @@ export default {
   },
 };
 
-/**
- * One share: its host's token, and its pending offers and answers, keyed by guest.
- * `PUT /shares/:share` claims it (host), `GET /shares/:share/ice` (either side),
- * `PUT /shares/:share/offers/:guest` (guest), `GET /shares/:share/offers` (host, takes the oldest),
- * `PUT /shares/:share/answers/:guest` (host), `GET /shares/:share/answers/:guest` (guest).
- */
+/** One share: `PUT /`, `GET ice`, `PUT|GET offers[/:guest]`, `PUT|GET answers/:guest`. */
 export class Share {
   private storage: Storage;
   private env: Env;
@@ -114,19 +103,16 @@ export class Share {
     const [, , , kind, guest] = new URL(request.url).pathname.split("/");
     const token = request.headers.get(HOST_HEADER);
     let host = await this.storage.get<Host>("host");
-    if (host && Date.now() - host.at >= this.ttl) {
-      await this.storage.delete("host");
-      host = undefined;
-    }
     const isHost = !!host && host.token === token;
     if (kind === undefined && request.method === "PUT") {
       if (!token || !ID.test(token) || (host && !isHost)) return reply(request, 403);
-      await this.touch({ token, at: Date.now(), minted: host?.minted ?? 0 });
+      await this.touch(host ?? { token, at: Date.now(), window: Date.now(), minted: 0 });
       return reply(request, 204);
     }
-    if (!host) return reply(request, 404);
+    if (!host || (!isHost && Date.now() - host.at >= this.ttl)) return reply(request, 404);
     if (kind === "ice" && request.method === "GET") {
-      if (host.minted >= MAX_MINTS) return reply(request, 429);
+      if (Date.now() - host.window >= 60_000) host = { ...host, window: Date.now(), minted: 0 };
+      if (host.minted >= MINTS_PER_MINUTE) return reply(request, 429);
       host = { ...host, minted: host.minted + 1 };
       await this.storage.put("host", host);
       const body = JSON.stringify({ iceServers: await iceServers(this.env) });
@@ -136,12 +122,12 @@ export class Share {
     if (guest !== undefined && !ID.test(guest)) return reply(request, 404);
     const hostSide = (kind === "offers") === (request.method === "GET");
     if (hostSide && !isHost) return reply(request, 403);
-    if (isHost) await this.touch({ ...host, at: Date.now() });
+    if (isHost) await this.touch(host);
     if (request.method === "PUT" && guest) {
       const sdp = await request.text();
       if (sdp.length > MAX_SDP) return reply(request, 413);
       await this.storage.put(`${kind}:${guest}`, { sdp, at: Date.now() } satisfies Slot);
-      await this.storage.setAlarm(Date.now() + this.ttl);
+      await this.schedule();
       return reply(request, 204);
     }
     if (request.method !== "GET") return reply(request, 405);
@@ -167,17 +153,21 @@ export class Share {
   }
 
   async alarm(): Promise<void> {
+    let left = 0;
     for (const prefix of ["offers:", "answers:"]) {
-      await this.expire(await this.storage.list<Slot>({ prefix }));
+      left += (await this.expire(await this.storage.list<Slot>({ prefix }))).length;
     }
-    const host = await this.storage.get<Host>("host");
-    if (host && Date.now() - host.at >= this.ttl) await this.storage.delete("host");
-    else if (host) await this.storage.setAlarm(host.at + this.ttl);
+    if (left) await this.storage.setAlarm(Date.now() + this.ttl);
   }
 
   private async touch(host: Host): Promise<void> {
-    await this.storage.put("host", host);
-    await this.storage.setAlarm(Date.now() + this.ttl);
+    await this.storage.put("host", { ...host, at: Date.now() });
+  }
+
+  private async schedule(): Promise<void> {
+    if ((await this.storage.getAlarm()) === null) {
+      await this.storage.setAlarm(Date.now() + this.ttl);
+    }
   }
 
   private async expire(slots: Map<string, Slot>): Promise<[string, Slot][]> {
