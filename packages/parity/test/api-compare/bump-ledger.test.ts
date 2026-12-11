@@ -1,6 +1,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
+import { RUBY_FILE_TS_OVERRIDES, rubyFileToTs } from "../../lib/conventions.js";
 import {
   type BodyHashRecord,
   type BodyPin,
@@ -25,6 +26,7 @@ import {
   definedMethods,
   heldPairs,
   ledgeredTsNames,
+  ledgerTsFiles,
   mixinHosts,
   saveLedgerFile,
   ledgerScope,
@@ -777,5 +779,42 @@ describe("manifestFile", () => {
     );
     expect(manifestFile("loofah")).toMatch(/packages\/html-sanitizer\/parity\/body-pins\.json$/);
     expect(manifestFile("rake")).toMatch(/packages\/rake\/parity\/body-pins\.json$/);
+  });
+});
+
+describe("ledgerTsFiles", () => {
+  const [pkg, rubyFile] = Object.keys(RUBY_FILE_TS_OVERRIDES)
+    .map((k) => k.split(":") as [string, string])
+    .find(([p, f]) => rubyFileToTs(f, p) !== rubyFileToTs(f, p, false))!;
+  const row: LedgerRow = {
+    package: pkg,
+    rubyFile,
+    rubyName: "gone_method",
+    kind: "removed",
+    from: "v8.0.5.2",
+    to: "v8.1.4.1",
+  };
+  const tsFile = rubyFileToTs(rubyFile, pkg);
+  const off = (scope: ReturnType<typeof ledgerScope>) =>
+    scope.removedTsName({ package: pkg, tsFile, tsName: "goneMethod" });
+
+  it("holds a row whose pair lives outside the convention path, for the ratchet and both lints", () => {
+    expect(tsFile).not.toBe(rubyFileToTs(rubyFile, pkg, false));
+    expect(ledgerTsFiles(row, new Map(), new Set(), new Set())).toEqual([tsFile]);
+    expect(off(ledgerScope([row], []))).toBe(true);
+    expect(ledgeredTsNames([row], new Map(), new Set())).toContainEqual({
+      package: pkg,
+      tsFile,
+      tsName: "goneMethod",
+    });
+  });
+
+  it("applies the host-file veto to the extra-surface ratchet too", () => {
+    const hosts = new Map([[`${pkg} ${rubyFile}`, new Set(["host.rb"])]]);
+    const at = { package: pkg, tsFile: rubyFileToTs("host.rb", pkg), tsName: "goneMethod" };
+    expect(ledgerScope([row], [], hosts).removedTsName(at)).toBe(true);
+    const live = new Set([`${pkg} host.rb gone_method`]);
+    expect(ledgerScope([row], [], hosts, live).removedTsName(at)).toBe(false);
+    expect(ledgeredTsNames([row], hosts, live).map((k) => k.tsFile)).not.toContain(at.tsFile);
   });
 });

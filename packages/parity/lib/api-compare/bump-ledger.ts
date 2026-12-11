@@ -280,8 +280,7 @@ export interface TsPairKey {
  * row that carries its Ruby file; `ts` and `tsName` map a TS-side row through
  * the body-hashes records. A removed pair has no record, so a TS-side row with
  * no record of its own is ledgered when it sits in a TS file the removed
- * row's Ruby file maps to (`rubyFileToTs`, any file a surviving pair of
- * that Ruby file is recorded in, or a `hosts` file) and names the removed
+ * row is held at ({@link ledgerTsFiles}) and names the removed
  * method, by its Ruby name or a `rubyMethodToTs` spelling. A `constant` row (a
  * file constant, class or module) and a `member` row (a bodiless member: an
  * attr reader, a `delegate`, an alias) have no pin and read as removed.
@@ -343,12 +342,28 @@ export function heldPairs(rows: readonly LedgerRow[]): Set<string> {
 }
 
 /**
- * Every TS (file, name) a ledgered pair may be declared at, for the
- * rails-private lints. It reads no comparison artifact, so it answers the same
- * before and after `compare.ts` runs: the file is the path convention's, plus
- * each file that mixes the row's module in. A host file that still defines an
- * un-ledgered method of that name keeps its own verdict.
+ * The TS files a ledger row is held at, for every reader: the file its Ruby
+ * file maps to (`rubyFileToTs`, `RUBY_FILE_TS_OVERRIDES` included) and each
+ * file that mixes the row's module in (`hosts`, from `rails-api.json`). A host
+ * file that still defines an un-ledgered method of that name keeps its own
+ * verdict. It reads no comparison artifact, so it answers the same before and
+ * after `compare.ts` runs.
  */
+export function ledgerTsFiles(
+  r: LedgerRow,
+  hosts: ReadonlyMap<string, ReadonlySet<string>>,
+  defined: ReadonlySet<string>,
+  ledgered: ReadonlySet<string>,
+): string[] {
+  const live = (rubyFile: string) => {
+    const k = `${r.package} ${rubyFile} ${r.rubyName}`;
+    return defined.has(k) && !ledgered.has(k);
+  };
+  const files = [...(hosts.get(`${r.package} ${r.rubyFile}`) ?? [])].filter((f) => !live(f));
+  return [...new Set([r.rubyFile, ...files].map((f) => rubyFileToTs(f, r.package)))];
+}
+
+/** Every TS (file, name) a ledgered pair may be declared at, for the rails-private lints. */
 export function ledgeredTsNames(
   rows: readonly LedgerRow[],
   hosts: ReadonlyMap<string, ReadonlySet<string>>,
@@ -358,13 +373,7 @@ export function ledgeredTsNames(
   const held = rows.filter((r) => ledgered.has(keyOf(r)));
   const out = new Map<string, { package: string; tsFile: string; tsName: string }>();
   for (const r of held) {
-    const live = (rubyFile: string) => {
-      const k = `${r.package} ${rubyFile} ${r.rubyName}`;
-      return defined.has(k) && !ledgered.has(k);
-    };
-    const files = [...(hosts.get(`${r.package} ${r.rubyFile}`) ?? [])].filter((f) => !live(f));
-    for (const rubyFile of [r.rubyFile, ...files]) {
-      const tsFile = rubyFileToTs(rubyFile, r.package);
+    for (const tsFile of ledgerTsFiles(r, hosts, defined, ledgered)) {
       for (const tsName of [
         r.rubyName,
         ...(rubyMethodToTs(r.rubyName, undefined, r.package) ?? []),
@@ -412,25 +421,18 @@ export function ledgerScope(
     tsName: string;
   }[],
   hosts: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  defined: ReadonlySet<string> = new Set(),
 ): LedgerScope {
   const unpinned = (r: LedgerRow) => r.kind === "constant" || r.kind === "member";
   const ledgered = new Set(rows.filter((r) => r.kind !== "signature" && !unpinned(r)).map(keyOf));
   const signatures = new Set(rows.filter((r) => r.kind === "signature").map(keyOf));
-  const filesOf = new Map<string, Set<string>>();
-  for (const h of hashes) {
-    const f = `${h.package} ${h.rubyFile}`;
-    filesOf.set(f, (filesOf.get(f) ?? new Set()).add(h.tsFile));
-  }
+  const held = heldPairs(rows);
   const removed = new Set<string>();
   const removedTsNames = new Set<string>();
   const removedTsFiles = new Set<string>();
   for (const r of rows.filter((x) => x.kind === "removed" || unpinned(x))) {
-    const tsFiles = new Set(filesOf.get(`${r.package} ${r.rubyFile}`));
-    tsFiles.add(rubyFileToTs(r.rubyFile, r.package));
     removedTsFiles.add(`${r.package} ${rubyFileToTs(r.rubyFile, r.package)}`);
-    for (const host of hosts.get(`${r.package} ${r.rubyFile}`) ?? [])
-      tsFiles.add(rubyFileToTs(host, r.package));
-    for (const tsFile of tsFiles) {
+    for (const tsFile of ledgerTsFiles(r, hosts, defined, held)) {
       removed.add(`${r.package} ${tsFile} ${r.rubyName}`);
       for (const n of rubyMethodToTs(r.rubyName, undefined, r.package) ?? [])
         removedTsNames.add(`${r.package} ${tsFile} ${n}`);
@@ -469,7 +471,12 @@ export async function loadLedgerScope(
   const rows = [...(await loadLedgers(dir)).values()].flat();
   if (rows.length === 0) return ledgerScope([], []);
   const { loadArtifact } = await import("./body-pins.js");
-  return ledgerScope(rows, (await loadArtifact()).hashes, ruby && mixinHosts(ruby));
+  return ledgerScope(
+    rows,
+    (await loadArtifact()).hashes,
+    ruby && mixinHosts(ruby),
+    ruby && definedMethods(ruby),
+  );
 }
 
 /**
