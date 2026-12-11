@@ -11,6 +11,22 @@ describe("Listen::Event::Queue", () => {
     vi.restoreAllMocks();
   });
 
+  describe("#empty?", () => {
+    describe("when empty", () => {
+      it("is expected to be empty", () => {
+        vi.spyOn(ThreadQueue.prototype, "isEmpty").mockReturnValue(true);
+        expect(subject(false).isEmpty()).toBe(true);
+      });
+    });
+
+    describe("when not empty", () => {
+      it("is expected not to be empty", () => {
+        vi.spyOn(ThreadQueue.prototype, "isEmpty").mockReturnValue(false);
+        expect(subject(false).isEmpty()).toBe(false);
+      });
+    });
+  });
+
   describe("#pop", () => {
     describe("when empty", () => {
       it("forward the call to the queue", async () => {

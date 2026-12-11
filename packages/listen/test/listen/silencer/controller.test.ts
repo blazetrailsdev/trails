@@ -7,7 +7,7 @@ const inspect = (o: SilencerOptions) =>
   JSON.stringify(o, (_k, v) => (v instanceof RegExp ? String(v) : v));
 
 const instanceDouble = () => {
-  let allowed: string[] = [];
+  const allowed: string[] = [];
   const silencer = {
     configure(options: SilencerOptions) {
       if (!allowed.includes(inspect(options))) {
@@ -16,7 +16,7 @@ const instanceDouble = () => {
     },
   } as unknown as Silencer;
   const allow = (options: SilencerOptions) => {
-    allowed = [inspect(options)];
+    allowed.push(inspect(options));
   };
   return { silencer, allow };
 };
@@ -33,7 +33,7 @@ describe("Listen::Silencer::Controller", () => {
       describe("when providing a nil", () => {
         it("sets the given :ignore rules as empty array", () => {
           const { controller, allow } = subject();
-          allow({});
+          allow({ ignore: [] });
           controller.appendIgnores(null);
         });
       });

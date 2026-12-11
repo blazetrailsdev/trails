@@ -63,6 +63,7 @@ export class Listener {
   private _silencerController: InstanceType<typeof Silencer.Controller>;
   private _processor: Processor;
   private _timer: ReturnType<typeof setTimeout> | null = null;
+  private _queueThread: Thread | null = null;
 
   /** @missingRailsArgs new — PERMANENT */
   constructor(...dirs: (string | ListenerOptions | ListenerBlock)[]) {
@@ -173,7 +174,11 @@ export class Listener {
           });
           return;
         }
-        new Thread(() => this._queueChanges(root, events));
+        const previous = this._queueThread;
+        this._queueThread = new Thread(async () => {
+          await previous?.join();
+          await this._queueChanges(root, events);
+        });
       });
       this._subscriptions.push(subscription);
     }

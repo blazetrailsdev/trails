@@ -20,7 +20,7 @@ export interface RubyPairing {
   moduleIvars?: ReadonlySet<string>;
   /** Every Ruby `foo?` in the package, so a `fooQ` on a mis-paired host is still caught. */
   predicates?: ReadonlySet<string>;
-  /** Every `_`-leading Ruby method in the package (`class_attribute :_queue_adapter`), for a bodyless member typing a host in another file. */
+  /** Every `_`-leading `class_attribute` in the package (`:_queue_adapter`), for a bodyless member typing its host in another file. */
   underscores?: ReadonlySet<string>;
   /**
    * `_`-leading Symbols the paired Ruby bodies read off an options hash
@@ -334,7 +334,7 @@ export function labelNamingShapes(ts: ApiManifest, ruby: ApiManifest): void {
     for (const info of own.values()) {
       for (const m of [...info.instanceMethods, ...info.classMethods]) {
         if (m.name.endsWith("?")) predicates.add(m.name);
-        if (m.name.startsWith("_")) underscores.add(m.name);
+        if (m.name.startsWith("_") && m.notes === "class_attribute") underscores.add(m.name);
       }
     }
     const rubyClasses = everyClass;

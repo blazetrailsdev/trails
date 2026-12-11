@@ -171,7 +171,7 @@ describe("nameShape", () => {
     expect(nameShape({ name: "_other" }, ruby)).toBe("invented");
   });
 
-  it("pairs a bodyless member with a package Rails underscore, and no other declaration", () => {
+  it("pairs a bodyless member with a package underscore class_attribute, and no other declaration", () => {
     const ruby = {
       methods: new Map(),
       ivars: new Set<string>(),
