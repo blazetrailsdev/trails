@@ -323,14 +323,14 @@
     "./dist/xml-mini/nokogirisax.js"
   ],
   "devDependencies": {
+    "@blazetrails/dalli": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/redis": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*",
-    "memjs": "^1.3.2"
+    "@blazetrails/vitest-matchers": "workspace:*"
   },
   "dependencies": {
     "@blazetrails/connection-pool": "workspace:*",
@@ -342,15 +342,18 @@
     "tinyglobby": "^0.2.16"
   },
   "peerDependencies": {
+    "@blazetrails/dalli": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
-    "@blazetrails/redis": "workspace:*",
-    "memjs": "^1.3.2"
+    "@blazetrails/redis": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@blazetrails/dalli": {
+      "optional": true
+    },
     "@blazetrails/libxml-ruby": {
       "optional": true
     },
@@ -367,9 +370,6 @@
       "optional": true
     },
     "@blazetrails/redis": {
-      "optional": true
-    },
-    "memjs": {
       "optional": true
     }
   },

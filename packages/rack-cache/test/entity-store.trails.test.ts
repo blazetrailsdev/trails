@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Digest, StringIO, URI } from "@blazetrails/ruby-compat";
-import type { Client } from "memjs";
+import type { Client } from "@blazetrails/dalli";
 import { EntityStore, type Dalli, type Disk } from "../lib/entity-store.js";
 import { MetaStore, type Dalli as MetaDalli } from "../lib/meta-store.js";
 import {
@@ -53,8 +53,8 @@ describe.runIf(HAVE_DALLI)("Rack::Cache::Dalli namespace", () => {
       URI.parse(`memcached://${MEMCACHED}/obj_ns1`),
     )) as Dalli;
     const [key] = (await store.write(["Hello"]))!;
-    expect((await (dalli as Client).get(`obj_ns1:${key}`)).value).not.toBeNull();
-    expect((await (dalli as Client).get(key)).value).toBeNull();
+    expect(await (dalli as Client).get(`obj_ns1:${key}`)).not.toBeNull();
+    expect(await (dalli as Client).get(key)).toBeNull();
   });
 
   it("prefixes meta store keys with the URI namespace", async () => {
@@ -63,7 +63,7 @@ describe.runIf(HAVE_DALLI)("Rack::Cache::Dalli namespace", () => {
     )) as MetaDalli;
     await store.write("/key", []);
     const digest = Digest.SHA1.hexdigest("/key");
-    expect((await (dalli as Client).get(`meta_ns1:${digest}`)).value).not.toBeNull();
-    expect((await (dalli as Client).get(digest)).value).toBeNull();
+    expect(await (dalli as Client).get(`meta_ns1:${digest}`)).not.toBeNull();
+    expect(await (dalli as Client).get(digest)).toBeNull();
   });
 });

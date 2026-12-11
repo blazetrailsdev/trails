@@ -134,6 +134,21 @@ is ready (23 classes, 5 modules, 158 public methods), but `extract-ts-api.ts`
 refuses a package with no `dist`. RFC 0168's
 `enroll-rack-cache-in-compare-tooling` creates the TS workspace and flips it on.
 
+## `vendor/dalli/` — the Dalli anchor
+
+Dalli is the memcached client `ActiveSupport::Cache::MemCacheStore` builds
+(`vendor/rails/v8.1.4.1/activesupport/lib/active_support/cache/mem_cache_store.rb:62-64`),
+and rack-attack's `DalliProxy` and rack-cache's memcached stores wrap it.
+`vendor/rails/v8.1.4.1/Gemfile.lock` resolves dalli (4.3.3); the anchor is
+pinned at **`v5.5.0`**, the newest release, because every `Dalli::Client` call
+`mem_cache_store.rb` makes (`new`, `get`, `set`, `add`, `delete`, `incr`,
+`decr`, `get_multi`, `flush_all`, `stats`, `with`) survives 5.0, which removed
+only the binary protocol and SASL (`CHANGELOG.md`). Rails' own
+`mem_cache_store_test.rb:22` subclasses `Dalli::Protocol::Binary` for a test
+double; that double is a test-only shape, not a library call.
+`@blazetrails/dalli` ports the client surface and speaks to memcached through
+npm `memjs` until the protocol layer is ported.
+
 ## `vendor/zeitwerk/` — the Zeitwerk anchor
 
 Railties asks for `zeitwerk ~> 2.6`

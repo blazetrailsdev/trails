@@ -362,6 +362,25 @@ export class Generic {
   }
 
   /**
+   * `user=` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:471`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  set user(user: string | null) {
+    this.checkUser(user);
+    this._setUser(user);
+  }
+
+  /**
+   * `set_user` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:524`).
+   * @internal
+   */
+  protected _setUser(v: string | null): string | null {
+    this.setUserinfo(v, null);
+    return v;
+  }
+
+  /**
    * `password` (`vendor/ruby/v3.3.11/lib/uri/generic.rb:573`).
    *
    * @noRailsEquivalent PERMANENT
