@@ -39,7 +39,7 @@
  * totals no matter how forced it is. That is build-freshness.ts's job, which
  * aborts the run before any extraction.
  */
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -195,6 +195,7 @@ export async function main(
       sources: config.sources,
       vendorDir: join(configRoot, "vendor"),
     });
+    await mkdir(out, { recursive: true });
     await Promise.all([
       runRubyExtract(cwd, join(out, "rails-api.json")),
       extractTsApi(

@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packages/website/**"
+      - "packages/*/lib/**"
+      - "packages/*/package.json"
+      - "!packages/parity/**"
       - "examples/homepage/**"
       - "README.md"
       - "scripts/quickstart/**"
@@ -12,6 +15,7 @@ on:
       - ".github/website-preview/**"
       - ".github/workflows/pages.yml"
       - ".github/workflows/docs-archive.yml"
+      - "scripts/ci/site-size-budget.sh"
 
 permissions: {}
 
@@ -97,6 +101,9 @@ jobs:
       - name: Serve .html paths without Cloudflare's extensionless redirect
         if: env.HAS_TOKEN == 'true'
         run: cp .github/website-preview/_worker.js packages/website/build/_worker.js
+      - name: Check the site size budget
+        if: env.HAS_TOKEN == 'true'
+        run: scripts/ci/site-size-budget.sh packages/website/build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.HAS_TOKEN == 'true'
         with:

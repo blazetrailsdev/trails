@@ -473,6 +473,7 @@ export async function main(
   packages: readonly string[] = TS_EXTRACT_PACKAGES,
   config?: ConfigRoot,
   outputDir: string = OUTPUT_DIR,
+  depPackages: readonly string[] = [],
 ) {
   const manifest: ApiManifest = {
     source: "typescript",
@@ -689,6 +690,7 @@ export async function main(
     );
   }
 
+  splitDepPackages(manifest, depPackages);
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const outputPath = path.join(OUTPUT_DIR, "ts-api.json");
   const serialized = JSON.stringify(manifest, null, 2);
@@ -697,6 +699,23 @@ export async function main(
   fs.writeFileSync(sourceDigestPath(outputPath), `${digest}\n`);
   fs.writeFileSync(outputPath, serialized);
   console.log(`Written to ${outputPath}`);
+}
+
+/**
+ * A scoped extraction compiles its dependencies too, but only the scope is
+ * compared: the dependencies move under `depPackages`, where `compare.ts`
+ * reads their signatures and entities.
+ */
+export function splitDepPackages(manifest: ApiManifest, depPackages: readonly string[]): void {
+  if (depPackages.length === 0) return;
+  const deps: ApiManifest["packages"] = {};
+  for (const dep of depPackages) {
+    const data = manifest.packages[dep];
+    if (data === undefined) continue;
+    deps[dep] = data;
+    delete manifest.packages[dep];
+  }
+  manifest.depPackages = deps;
 }
 
 interface PendingReExport {
@@ -10295,16 +10314,8 @@ if (
     await main(TS_EXTRACT_PACKAGES);
   } else {
     const { blazetrailsDepKeys } = await import("./compare.js");
-    await main([
-      scope,
-      ...blazetrailsDepKeys(scope).filter((dep) => TS_EXTRACT_PACKAGES.includes(dep)),
-    ]);
-    const outPath = path.join(OUTPUT_DIR, "ts-api.json");
-    const written = JSON.parse(await fsp.readFile(outPath, "utf-8")) as ApiManifest;
-    const { [scope]: own, ...depPackages } = written.packages;
-    written.packages = { [scope]: own };
-    written.depPackages = depPackages;
-    await fsp.writeFile(outPath, JSON.stringify(written, null, 2));
+    const deps = blazetrailsDepKeys(scope).filter((dep) => TS_EXTRACT_PACKAGES.includes(dep));
+    await main([scope, ...deps], undefined, OUTPUT_DIR, deps);
   }
 }
 
