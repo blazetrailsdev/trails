@@ -100,7 +100,7 @@ them at it with pnpm overrides, then install:
     echo "  \"$(node -p "require('$p/package.json').name")\": \"link:$p\""
   done
   echo "  vitest: \"$(node -p "require('$TRAILS/node_modules/vitest/package.json').version")\""
-  printf 'allowBuilds:\n  better-sqlite3: true\n  esbuild: true\n'
+  printf 'allowBuilds:\n  "@parcel/watcher": false\n  better-sqlite3: true\n  esbuild: true\n'
 } > pnpm-workspace.yaml
 node -e '
 const fs = require("fs"), app = JSON.parse(fs.readFileSync("package.json"));
