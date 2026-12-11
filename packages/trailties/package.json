@@ -165,6 +165,7 @@
     "@blazetrails/actionmailbox": "workspace:*",
     "@blazetrails/actiontext": "workspace:*",
     "@blazetrails/activestorage": "workspace:*",
+    "@blazetrails/bcrypt": "workspace:*",
     "@blazetrails/et-orbi": "workspace:*",
     "@blazetrails/rack-cache": "workspace:*",
     "@blazetrails/rack-cors": "workspace:*",

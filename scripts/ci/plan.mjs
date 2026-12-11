@@ -51,7 +51,7 @@ export const INFRA_RE =
   /^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts\/|\.github\/workflows\/ci\.yml$|\.github\/actions\/)/;
 /** Subtrees of scripts/ that INFRA_RE sweeps up but that are not cross-cutting. */
 export const INFRA_CARVEOUT_RE =
-  /^scripts\/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
+  /^scripts\/((tasks|ci(?!\/plan\.mjs$)|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
 /** The draft opt-in for the PG/MariaDB suites. */
 export const DB_ADAPTER_RE =
   /^(packages\/activerecord\/(test\/cases\/adapters\/(postgresql|abstract-mysql-adapter)|(lib|test\/cases)\/connection-adapters\/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract\/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages\/mysql2\/|packages\/pg\/|packages\/arel\/lib\/visitors\/(postgres|mysql)|packages\/activerecord-cli\/test\/__e2e__\/(postgres|mysql))/;
@@ -80,9 +80,7 @@ const UNIT_RE =
 /**
  * The package gates derived from the workspace graph: each names the suites
  * its lanes run, and fires for a change to any of them or to any package in
- * their runtime `dependencies` closure. Peer and dev edges are not followed;
- * they close the graph into one cycle (trails-tsc peers activerecord-cli, which
- * reaches the whole tree).
+ * the closure `laneClosure` computes.
  */
 export const PACKAGE_GATES = {
   actionpack_affected: ["actionpack"],
@@ -99,21 +97,35 @@ export const PACKAGE_GATES = {
     "rackup",
     "rack-cache",
     "warden",
+    "dalli",
   ],
-  actioncable_affected: ["actioncable", "redis", "rack-attack", "activesupport"],
+  actioncable_affected: ["actioncable", "redis", "rack-attack", "activesupport", "dalli"],
 };
 
-/** A suite plus its runtime `dependencies` closure. */
-export function runtimeClosure(suites, manifests) {
+const OWN_EDGES = ["dependencies", "devDependencies", "peerDependencies"];
+
+function workspaceDeps(manifest, kinds) {
+  return kinds.flatMap((kind) =>
+    Object.keys(manifest?.[kind] ?? {})
+      .filter((dep) => dep.startsWith("@blazetrails/"))
+      .map((dep) => dep.slice("@blazetrails/".length)),
+  );
+}
+
+/**
+ * What a lane's suites load: every edge a suite declares (its tests' dev and
+ * peer imports included), then the runtime `dependencies` closure of those, as
+ * `upstream()` in sql-lanes.mjs walks it. Dev and peer edges past the first hop
+ * would close the graph into one cycle.
+ */
+export function laneClosure(suites, manifests) {
   const seen = new Set();
-  const queue = [...suites];
+  const queue = [...suites, ...suites.flatMap((s) => workspaceDeps(manifests.get(s), OWN_EDGES))];
   while (queue.length > 0) {
     const name = queue.pop();
     if (seen.has(name)) continue;
     seen.add(name);
-    for (const dep of Object.keys(manifests.get(name)?.dependencies ?? {})) {
-      if (dep.startsWith("@blazetrails/")) queue.push(dep.slice("@blazetrails/".length));
-    }
+    queue.push(...workspaceDeps(manifests.get(name), ["dependencies"]));
   }
   return seen;
 }
@@ -271,7 +283,7 @@ function scopedGates(files, additive, manifests, packageGates) {
     infraAll.filter((f) => f !== ".github/workflows/ci.yml"),
   );
   for (const [name, suites] of Object.entries(packageGates)) {
-    setGate(name, packagesRe(runtimeClosure(suites, manifests)));
+    setGate(name, packagesRe(laneClosure(suites, manifests)));
   }
   setGate("trails_tsc_affected", TRAILS_TSC_RE);
   setGate("tse_compiler_affected", TSE_COMPILER_RE);
@@ -588,13 +600,14 @@ function diffNames(base, head, filter, cwd) {
 }
 
 /** The `changes` job's filter step: gate outputs for BASE...HEAD. */
-function gatesFromGit({ base, head, event, schedule, labels, cwd }) {
+function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }) {
   const zero = !base || /^0+$/.test(base);
-  const files = zero ? null : diffNames(base, head, [], cwd);
+  const files = paths ?? (zero ? null : diffNames(base, head, [], cwd));
   if (files === null && !zero) {
     console.error("git diff failed (base may be unreachable after force-push): running everything");
   }
-  const acmr = files === null ? null : diffNames(base, head, ["--diff-filter=ACMR"], cwd);
+  const acmr =
+    paths ?? (files === null ? null : diffNames(base, head, ["--diff-filter=ACMR"], cwd));
   let versionChanged = false;
   if (event === "pull_request") {
     const version = (rev) => {
@@ -607,10 +620,20 @@ function gatesFromGit({ base, head, event, schedule, labels, cwd }) {
     versionChanged = version(base) !== version(head);
   }
   const additive = (file) => {
+    if (zero) return false;
     const body = git(["diff", "--unified=0", `${base}...${head}`, "--", file], cwd);
     return isAdditiveRegistration(file, body, files);
   };
   return gates({ files, acmr, event, schedule, labels, versionChanged, additive });
+}
+
+/**
+ * The gates `plan()` reads, without the changed-file lists: an env value over
+ * Linux's 128 KiB per-string limit fails the `plan` step.
+ */
+export function planInput(outputs) {
+  const { prettier_files: _prettier, lint_files: lintFiles, ...rest } = outputs;
+  return lintFiles === "__ALL__" ? { ...rest, lint_files: lintFiles } : rest;
 }
 
 /** GITHUB_OUTPUT lines, with a heredoc for a multi-line value. */
@@ -628,18 +651,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     typeof l === "string" ? l : l.name,
   );
   if (process.argv[2] === "gates") {
-    const files = process.argv.slice(3);
-    const outputs =
-      files.length > 0
-        ? gates({ files, event: env.EVENT_NAME ?? "pull_request", labels })
-        : gatesFromGit({
-            base: env.BASE ?? "",
-            head: env.HEAD ?? "",
-            event: env.EVENT_NAME ?? "",
-            schedule: env.EVENT_SCHEDULE ?? "",
-            labels,
-          });
-    console.log(outputLines(outputs));
+    const paths = process.argv.slice(3);
+    const outputs = gatesFromGit({
+      base: env.BASE ?? "",
+      head: env.HEAD ?? "",
+      event: env.EVENT_NAME ?? "",
+      schedule: env.EVENT_SCHEDULE ?? "",
+      labels,
+      paths: paths.length > 0 ? paths : null,
+    });
+    console.log(outputLines({ ...outputs, plan_input: JSON.stringify(planInput(outputs)) }));
   } else {
     const draft = env.PR_DRAFT === "true" ? true : env.PR_DRAFT === "false" ? false : null;
     const result = plan({

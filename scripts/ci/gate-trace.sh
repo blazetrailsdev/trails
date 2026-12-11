@@ -12,4 +12,10 @@ if [ "$#" -gt 0 ]; then
 else
   mapfile -t files
 fi
-EVENT_NAME=pull_request exec node "$root/scripts/ci/plan.mjs" gates "${files[@]}"
+if [ "${#files[@]}" -eq 0 ]; then
+  echo "gate-trace: no paths given" >&2
+  exit 2
+fi
+cd "$root"
+BASE="${GATE_TRACE_BASE:-origin/main}" HEAD="${GATE_TRACE_HEAD:-HEAD}" EVENT_NAME=pull_request \
+  exec node scripts/ci/plan.mjs gates "${files[@]}"

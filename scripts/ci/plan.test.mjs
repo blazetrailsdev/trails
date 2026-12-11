@@ -10,7 +10,8 @@ import {
   gates,
   isAdditiveRegistration,
   plan,
-  runtimeClosure,
+  laneClosure,
+  planInput,
 } from "./plan.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
 
@@ -527,8 +528,25 @@ describe("gates: the changes job's outputs", () => {
     expect(at(["vendor/rails/v8.1.4.1/a.rb"]).trailties_affected).toBe("false");
   });
 
+  it("hands plan() the gates without the changed-file lists", () => {
+    const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
+    const out = at(files);
+    const input = JSON.stringify(planInput(out));
+    expect(input.length).toBeLessThan(8192);
+    expect(plan({ event: "pull_request", draft: false, changes: JSON.parse(input) }).lanes).toEqual(
+      plan({ event: "pull_request", draft: false, changes: out }).lanes,
+    );
+    expect(planInput(at(["eslint/no-raw-sql.mjs"])).lint_files).toBe("__ALL__");
+  });
+
+  it("sweeps a change to the gate logic itself into every package gate", () => {
+    const out = at(["scripts/ci/plan.mjs"]);
+    for (const gate of Object.keys(PACKAGE_GATES)) expect(out[gate], gate).toBe("true");
+    expect(at(["scripts/ci/plan.test.mjs"]).trailties_affected).toBe("false");
+  });
+
   it("does not sweep an additive registration into the package gates", () => {
-    const out = at(["pnpm-lock.yaml", "packages/rack-cors/package.json"], {
+    const out = at(["pnpm-lock.yaml", "packages/rack-proxy/package.json"], {
       additive: (f) => f === "pnpm-lock.yaml",
     });
     expect(out.rack_affected).toBe("true");
@@ -576,11 +594,11 @@ describe("graph-derived package gates", () => {
   const manifests = readManifests();
 
   const DROPPED = {
-    actionpack_affected: ["bcrypt", "msgpack", "rack-cache", "vitest-matchers"],
-    actionview_affected: ["vitest-matchers"],
-    trailties_affected: ["actioncable", "bcrypt", "rack-cache", "vitest-matchers"],
-    rack_affected: ["activesupport", "redis", "vitest-matchers"],
-    actioncable_affected: ["bcrypt", "msgpack", "vitest-matchers"],
+    actionpack_affected: ["bcrypt"],
+    actionview_affected: [],
+    trailties_affected: [],
+    rack_affected: [],
+    actioncable_affected: ["bcrypt"],
   };
   const REGEX_LISTS = {
     actionpack_affected:
@@ -589,15 +607,15 @@ describe("graph-derived package gates", () => {
     trailties_affected:
       "trailties actioncable actionmailer actionpack actionview activerecord arel activejob activemodel bcrypt activesupport globalid rack rack-cache date did-you-mean thor trails-tsc tsc-core vitest-matchers",
     rack_affected:
-      "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rackup redis warden activesupport date vitest-matchers",
+      "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rackup redis warden activesupport dalli date vitest-matchers",
     actioncable_affected:
-      "actioncable actionpack actionview activemodel activerecord arel activesupport bcrypt date did-you-mean html-sanitizer i18n msgpack nokogiri rack rack-attack rack-session rack-test redis ruby-compat tse-compiler vitest-matchers",
+      "actioncable actionpack actionview activemodel activerecord arel activesupport bcrypt dalli date did-you-mean html-sanitizer i18n msgpack nokogiri rack rack-attack rack-session rack-test redis ruby-compat tse-compiler vitest-matchers",
   };
 
   it.each(Object.keys(PACKAGE_GATES))(
     "%s covers its old hand list but the pinned drops",
     (gate) => {
-      const derived = runtimeClosure(PACKAGE_GATES[gate], manifests);
+      const derived = laneClosure(PACKAGE_GATES[gate], manifests);
       const missing = REGEX_LISTS[gate].split(" ").filter((p) => !derived.has(p));
       expect(missing.sort()).toEqual(DROPPED[gate]);
     },
