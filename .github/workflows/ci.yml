@@ -24,8 +24,9 @@ on:
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
     #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
-    #                         draft PR that doesn't touch adapter paths; they
-    #                         run unconditionally once it is ready for review.
+    #                         draft PR that doesn't touch adapter paths. SQLite
+    #                         and PostgreSQL run once it is ready for review;
+    #                         MariaDB otherwise runs on the nightly.
     #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
     #                         (they otherwise start on ready_for_review).
     #   website             — force the Website build on a PR that doesn't
@@ -40,6 +41,9 @@ on:
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
+  # Chat, the examples type check, the website, generated apps, the satellite
+  # suites and MariaDB do not run on a push to main: the nightly (07:00) runs
+  # each one whose inputs the last day of main changed (scripts/ci/plan.mjs).
   schedule:
     # Weekly post-merge sweep so slow regressions can't hide between
     # parity-relevant PRs. Monday 06:00 UTC is off-peak on an Ubuntu runner.
@@ -86,6 +90,8 @@ jobs:
       website_affected: ${{ steps.filter.outputs.website_affected }}
       comparison_affected: ${{ steps.filter.outputs.comparison_affected }}
       examples_affected: ${{ steps.filter.outputs.examples_affected }}
+      chat_affected: ${{ steps.filter.outputs.chat_affected }}
+      generators_affected: ${{ steps.filter.outputs.generators_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -671,73 +677,48 @@ jobs:
 
   chat-tests:
     name: Chat Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm test
 
   chat-system-tests:
     name: Chat System Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-version
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - id: playwright-version
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-cache
+      - id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-      - if: steps.gate.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm build:views && pnpm test:system
@@ -1378,7 +1359,7 @@ jobs:
       # CLI E2E is not sharded — run it once, on shard 1 only.
       - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/activerecord-cli
-      - if: ${{ matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
+      - if: ${{ github.event_name != 'push' && matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
         run: pnpm --filter @blazetrails/example-twitter-clone test
       - if: needs.plan.outputs.ar_scope == ''
         run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'

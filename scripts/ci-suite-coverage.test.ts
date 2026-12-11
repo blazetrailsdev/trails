@@ -284,6 +284,10 @@ function gateRegex(name: string): RegExp {
  *  step (every examples/* app, the guides and the website playground) and
  *  wakes that job on a website-only PR, which otherwise skips it. The
  *  step reuses the job's install and build instead of a job of its own.
+ *  On a PR it fires on the step's own inputs only: examples/, the guides,
+ *  the playground and the checker. A package-source change does not
+ *  fire it; the nightly widens it to packages/ (EXAMPLES_DEPS_RE).
+ *  chat_affected (CHAT_RE / CHAT_DEPS_RE) does the same for the chat jobs.
  *
  *  TSE_COMPILER_RE
  *  tse_compiler_affected gates the tse-compiler step of leaf-tests.
@@ -330,13 +334,13 @@ function gateRegex(name: string): RegExp {
  *
  *  WEBSITE_RE
  *  website_affected gates the Website build (SvelteKit + typedoc +
- *  VitePress) and the home page hero check. Scoped to packages/website/,
- *  examples/homepage/, and the two compilers whose output the hero
- *  check reads (packages/trails-tsc/, packages/tse-compiler/) — other
- *  package-source changes alone don't trigger it. To run the site build on a PR
- *  that touches package sources, apply the `website` label (or the
- *  `release` label, which always runs it). The job is also
- *  exercised post-merge by push-to-main.
+ *  VitePress) and the home page hero check. On a PR it is scoped to
+ *  packages/website/ and examples/homepage/ — package-source changes
+ *  alone don't trigger it. To run the site build on a PR that touches
+ *  package sources, apply the `website` label (or the `release` label,
+ *  which always runs it). It does not run on a push to main; the nightly
+ *  runs it when the last day of main touched it or the two compilers whose
+ *  output the hero check reads (WEBSITE_DEPS_RE).
  *
  *  COMPARISON_RE
  *  comparison_affected gates the Rails API/Test Comparison job. That
@@ -1279,11 +1283,12 @@ describe("CI runs every tooling test suite", () => {
     const examples = gateRegex("EXAMPLES_RE");
     for (const path of [
       "packages/website/docs/guides/active-record-basics.md",
+      "packages/website/playground/main.ts",
       "scripts/guides-typecheck/check.ts",
-      "packages/activestorage/package.json",
     ]) {
       expect(examples.test(path)).toBe(true);
     }
+    expect(examples.test("packages/activestorage/package.json")).toBe(false);
     expect(examples.test("docs/README.md")).toBe(false);
     const siteOnly = plan({
       event: "pull_request",
@@ -1291,15 +1296,18 @@ describe("CI runs every tooling test suite", () => {
       changes: { website_only: "true", examples_affected: "true" },
     }).lanes["build-and-typecheck"];
     expect(siteOnly).toMatchObject({ run: true, steps: { typecheck: false, examples: true } });
-    for (const event of ["pull_request", "push"]) {
+    for (const [event, examples] of [
+      ["pull_request", true],
+      ["push", false],
+    ] as const) {
       const examplesOnly = plan({
         event,
         draft: false,
         changes: planInput(gates({ files: ["examples/chat/src/x.ts"], event })),
       }).lanes["build-and-typecheck"];
       expect(examplesOnly, event).toMatchObject({
-        run: true,
-        steps: { typecheck: false, examples: true },
+        run: examples,
+        steps: { typecheck: false, examples },
       });
     }
     const nightly = plan({
@@ -1416,7 +1424,8 @@ describe("CI runs every tooling test suite", () => {
     ];
     for (const [label, input, runs] of cases) {
       const { lanes } = plan(input);
-      expect([lanes["postgres-tests"].run, lanes["maria-tests"].run], label).toEqual([runs, runs]);
+      const maria = runs && !["ready", "push"].includes(label);
+      expect([lanes["postgres-tests"].run, lanes["maria-tests"].run], label).toEqual([runs, maria]);
     }
     for (const [label, input, runs] of [
       ["draft", { event: "pull_request", draft: true, changes }, false],
@@ -1463,7 +1472,6 @@ describe("CI runs every tooling test suite", () => {
       .sort();
     expect(deferred).toEqual([
       "actionpack-tests",
-      "generated-app-tests",
       "leaf-tests",
       "system-tests",
       "trailties-tests",
@@ -1694,7 +1702,7 @@ describe("CI runs every tooling test suite", () => {
       expect(thor["virtualized-dx-type-tests"].run).toBe(true);
       expect(thor["standalone-ar-install"].run).toBe(true);
       expect(thor["system-tests"].run).toBe(true);
-      expect(thor["generated-app-tests"].run).toBe(true);
+      expect(thor["generated-app-tests"].run).toBe(false);
 
       const turbo = await lanesFor("packages/turbo/lib/index.ts");
       expect(turbo["standalone-ar-install"].run).toBe(false);
@@ -1735,12 +1743,12 @@ describe("CI runs every tooling test suite", () => {
 
       expect((await runGate("packages/websites/x.ts")).website_only).toBe("false");
 
-      for (const hero of [
-        "examples/homepage/app/models/post.ts",
+      expect((await runGate("examples/homepage/app/models/post.ts")).website_affected).toBe("true");
+      for (const compiler of [
         "packages/trails-tsc/lib/build-views.ts",
         "packages/tse-compiler/src/index.ts",
       ]) {
-        expect((await runGate(hero)).website_affected).toBe("true");
+        expect((await runGate(compiler)).website_affected).toBe("false");
       }
       expect((await runGate("packages/activerecord/src/base.ts")).website_affected).toBe("false");
     },
@@ -1978,8 +1986,11 @@ describe("CI runs every tooling test suite", () => {
     expect(NIGHTLY).toBe(nightly);
     const mem = (input: Parameters<typeof plan>[0]) => plan(input).lanes["sqlite-mem-tests"].run;
     const changes = { docs_only: "false", activerecord_affected: "true" };
+    expect(
+      mem({ event: "schedule", schedule: nightly, changes: { ...changes, docs_only: "true" } }),
+    ).toBe(true);
     expect(mem({ event: "schedule", schedule: nightly, changes: { docs_only: "true" } })).toBe(
-      true,
+      false,
     );
     expect(mem({ event: "pull_request", labels: ["run-sqlite-mem"], changes })).toBe(true);
     expect(mem({ event: "pull_request", draft: false, changes })).toBe(false);
@@ -2103,7 +2114,8 @@ describe("CI runs every tooling test suite", () => {
       expect(plannedLane(wf.jobs[job].if), job).toBe(job);
       expect(LANES[job].sat, job).toBe(lane);
       const runs = (sat: string) =>
-        plan({ event: "push", changes: { ...changes, sat_lanes: sat } }).lanes[job].run;
+        plan({ event: "workflow_dispatch", changes: { ...changes, sat_lanes: sat } }).lanes[job]
+          .run;
       expect(runs(lane), job).toBe(true);
       expect(runs("compat"), job).toBe(false);
     }
