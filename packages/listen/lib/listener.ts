@@ -136,8 +136,7 @@ export class Listener {
     this._silencerController.replaceWithOnly(regexps);
   }
 
-  /** @internal */
-  async _startBackend(): Promise<void> {
+  private async _startBackend(): Promise<void> {
     for (const dir of this._dirs) {
       const root = await File.realpathAsync(dir);
       const subscription = await subscribe(root, (err, events) => {
@@ -157,8 +156,7 @@ export class Listener {
     }
   }
 
-  /** @internal */
-  async _stopBackend(): Promise<void> {
+  private async _stopBackend(): Promise<void> {
     const subscriptions = this._subscriptions;
     this._subscriptions = [];
     await Promise.all(subscriptions.map((s) => s.unsubscribe()));
@@ -175,35 +173,42 @@ export class Listener {
       this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
     });
   }
+
+  static {
+    include(this, FSM);
+    const ListenerFSM = this as typeof Listener & Extended<typeof ClassMethods>;
+
+    ListenerFSM.startState(":initializing");
+
+    ListenerFSM.state(":initializing", { to: [":backendStarted", ":stopped"] });
+
+    ListenerFSM.state(
+      ":backendStarted",
+      { to: [":processingEvents", ":stopped"] },
+      async function (this: Listener) {
+        await this._startBackend();
+      },
+    );
+
+    ListenerFSM.state(
+      ":processingEvents",
+      { to: [":paused", ":stopped"] },
+      async function (this: Listener) {
+        await this._processor.start();
+      },
+    );
+
+    ListenerFSM.state(
+      ":paused",
+      { to: [":processingEvents", ":stopped"] },
+      function (this: Listener) {
+        this._processor.pause();
+      },
+    );
+
+    ListenerFSM.state(":stopped", { to: [":backendStarted"] }, async function (this: Listener) {
+      await this._stopBackend();
+      await this._processor.stop();
+    });
+  }
 }
-include(Listener, FSM);
-const ListenerFSM = Listener as typeof Listener & Extended<typeof ClassMethods>;
-
-ListenerFSM.startState(":initializing");
-
-ListenerFSM.state(":initializing", { to: [":backendStarted", ":stopped"] });
-
-ListenerFSM.state(
-  ":backendStarted",
-  { to: [":processingEvents", ":stopped"] },
-  async function (this: Listener) {
-    await this._startBackend();
-  },
-);
-
-ListenerFSM.state(
-  ":processingEvents",
-  { to: [":paused", ":stopped"] },
-  async function (this: Listener) {
-    await this._processor.start();
-  },
-);
-
-ListenerFSM.state(":paused", { to: [":processingEvents", ":stopped"] }, function (this: Listener) {
-  this._processor.pause();
-});
-
-ListenerFSM.state(":stopped", { to: [":backendStarted"] }, async function (this: Listener) {
-  await this._stopBackend();
-  await this._processor.stop();
-});

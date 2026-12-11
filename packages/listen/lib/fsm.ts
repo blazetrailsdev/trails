@@ -28,9 +28,13 @@ export interface FSMHost {
   _mutex: Mutex;
   /** @internal */
   _stateChanged: ConditionVariable;
+  /** @internal */
   _transitionBang(newStateName: string, block?: (() => unknown) | null): Promise<void>;
+  /** @internal */
   _validateAndSanitizeNewState(newStateName: string): State | null;
+  /** @internal */
   _transitionWithCallbacksBang(newState: State): Promise<void>;
+  /** @internal */
   _currentState(): State | undefined;
 }
 
