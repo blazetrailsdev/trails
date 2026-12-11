@@ -21,7 +21,10 @@ import { affectedPackages } from "./unit-packages.mjs";
  * run.
  */
 
-/** The nightly cron; it exists for sqlite-mem-tests alone. */
+/**
+ * The nightly cron: sqlite-mem-tests and the lanes cut from pushes to main, each
+ * only when the last day of main changed its inputs.
+ */
 export const NIGHTLY = "0 7 * * *";
 
 /**
@@ -59,9 +62,16 @@ export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
-/** The examples apps, the guides and the playground type-check against package source. */
-export const EXAMPLES_RE = /^(examples|scripts\/guides-typecheck)\//;
+/** A PR's own example, guide and playground paths; the nightly adds their package dependencies. */
+export const EXAMPLES_RE =
+  /^(examples\/|scripts\/guides-typecheck\/|packages\/website\/(docs\/guides|playground)\/)/;
+export const EXAMPLES_DEPS_RE = /^(packages|examples|scripts\/guides-typecheck)\//;
 export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;
+export const WEBSITE_DEPS_RE =
+  /^(packages\/(website|trails-tsc|tse-compiler)\/|examples\/homepage\/)/;
+export const CHAT_RE = /^examples\/chat\//;
+export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
+export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
 export const COMPARISON_RE =
   /^(packages\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|docs\/ruby-ts-conventions\.md$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
@@ -150,6 +160,8 @@ const GATE_NAMES = [
   "website_affected",
   "comparison_affected",
   "examples_affected",
+  "chat_affected",
+  "generators_affected",
 ];
 
 function setAll(out, value) {
@@ -246,7 +258,9 @@ export function gates({
       files.length > 0 &&
       files.every((f) => DOCS_RE.test(f)) &&
       !files.includes("docs/ruby-ts-conventions.md");
-    if (["push", "schedule", "workflow_dispatch"].includes(event)) {
+    if (event === "schedule" && schedule === NIGHTLY) {
+      Object.assign(out, scopedGates(files, additive, manifests, packageGates, true));
+    } else if (["push", "schedule", "workflow_dispatch"].includes(event)) {
       setAll(out, true);
     } else if (files.length === 0) {
       setAll(out, false);
@@ -270,8 +284,12 @@ export function gates({
   );
 }
 
-/** The pull_request arm of {@link gates}, over a non-empty diff. */
-function scopedGates(files, additive, manifests, packageGates) {
+/**
+ * The pull_request arm of {@link gates}, over a non-empty diff, and the nightly's
+ * over the last day of main; `deps` widens the example, website and chat gates
+ * to the packages they depend on.
+ */
+function scopedGates(files, additive, manifests, packageGates, deps = false) {
   const out = {};
   const infraAll = files.filter(
     (f) => !INFRA_CARVEOUT_RE.test(f) && !(ADDITIVE_CANDIDATE_RE.test(f) && additive(f)),
@@ -291,8 +309,10 @@ function scopedGates(files, additive, manifests, packageGates) {
   setGate("trails_tsc_affected", TRAILS_TSC_RE);
   setGate("tse_compiler_affected", TSE_COMPILER_RE);
   setGate("unit_tests_affected", UNIT_TESTS_RE);
-  setGate("website_affected", WEBSITE_RE);
-  setGate("examples_affected", EXAMPLES_RE);
+  setGate("website_affected", deps ? WEBSITE_DEPS_RE : WEBSITE_RE);
+  setGate("examples_affected", deps ? EXAMPLES_DEPS_RE : EXAMPLES_RE);
+  setGate("chat_affected", deps ? CHAT_DEPS_RE : CHAT_RE);
+  setGate("generators_affected", GENERATORS_RE);
   setGate(
     "comparison_affected",
     COMPARISON_RE,
@@ -347,7 +367,18 @@ export const LANES = {
   },
   "virtualized-dx-type-tests": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && (c.ar || c.is("trails_tsc_affected") || trailtiesWide(c)),
+    run: (c) =>
+      offPush(c) &&
+      (nightly(c) || !c.docs) &&
+      (c.ar || c.is("trails_tsc_affected") || trailtiesWide(c)),
+  },
+  "chat-tests": {
+    gate: "chat_affected",
+    run: (c) => chat(c),
+  },
+  "chat-system-tests": {
+    gate: "chat_affected",
+    run: (c) => chat(c),
   },
   "repo-checks": {
     gate: "unit_tests_affected",
@@ -399,15 +430,16 @@ export const LANES = {
   "generated-app-tests": {
     gate: "trailties_affected",
     run: (c) =>
-      (suitesOptIn(c) || c.label("run-vite-bundle")) &&
-      (c.label("run-vite-bundle") ||
-        c.release ||
-        (!c.docs && (c.is("trailties_affected") || c.ar))),
+      c.label("run-vite-bundle") ||
+      c.release ||
+      weekly(c) ||
+      (nightly(c) && (c.is("trailties_affected") || c.ar)) ||
+      (c.pr && suitesOptIn(c) && !c.docs && c.is("generators_affected")),
     steps: { "vite-bundle": (c) => c.sweep || c.label("run-vite-bundle") || c.release },
   },
   quickstart: {
     gate: "release",
-    run: (c) => c.sweep || c.release,
+    run: (c) => weekly(c) || c.release || (nightly(c) && (c.is("trailties_affected") || c.ar)),
   },
   "trails-tsc-tests": {
     gate: "trails_tsc_affected",
@@ -415,7 +447,10 @@ export const LANES = {
   },
   "standalone-ar-install": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && (arSuite(c, "activerecord-cli") || c.is("trails_tsc_affected")),
+    run: (c) =>
+      offPush(c) &&
+      (nightly(c) || !c.docs) &&
+      (arSuite(c, "activerecord-cli") || c.is("trails_tsc_affected")),
   },
   "activestorage-cloud-tests": {
     gate: "activerecord_affected",
@@ -430,20 +465,26 @@ export const LANES = {
   "actioncable-redis-tests": {
     gate: "actioncable_affected",
     sat: "actioncable",
-    run: (c) => !c.docs && c.sat("actioncable") && c.is("actioncable_affected"),
+    run: (c) => actioncable(c),
   },
   "actioncable-postgres-tests": {
     gate: "actioncable_affected",
     sat: "actioncable",
-    run: (c) => !c.docs && c.sat("actioncable") && c.is("actioncable_affected"),
+    run: (c) => actioncable(c),
   },
   "trailties-postgres-tests": {
     gate: "release",
-    run: (c) => c.sweep || (!c.docs && c.label("run-trailties-postgres")),
+    run: (c) =>
+      weekly(c) ||
+      (nightly(c) && c.is("trailties_affected")) ||
+      (!c.docs && c.label("run-trailties-postgres")),
   },
   website: {
     gate: "website_affected",
-    run: (c) => !c.docs && (c.is("website_affected") || c.is("website_label")),
+    run: (c) =>
+      weekly(c) ||
+      (nightly(c) && c.is("website_affected")) ||
+      (c.pr && !c.docs && (c.is("website_affected") || c.is("website_label"))),
   },
   "rails-comparison": {
     gate: "comparison_affected",
@@ -476,7 +517,7 @@ export const LANES = {
   "sqlite-mem-tests": {
     gate: "activerecord_affected",
     run: (c) =>
-      c.schedule === NIGHTLY ||
+      (nightly(c) && c.ar) ||
       (!c.docs &&
         c.ar &&
         (c.sweep ||
@@ -492,13 +533,24 @@ export const LANES = {
   },
   "maria-tests": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && c.ar && c.out.sqlite_only !== "true" && dbAdaptersOptIn(c),
+    run: (c) =>
+      (nightly(c) && c.ar) ||
+      (offPush(c) &&
+        !c.docs &&
+        c.ar &&
+        c.out.sqlite_only !== "true" &&
+        (!c.pr ||
+          c.out.db_adapter_affected === "true" ||
+          c.label("run-db-adapters") ||
+          c.label("run-full-ci") ||
+          c.release)),
     shards: (c) => (c.arScope ? [1] : FULL),
   },
   "maria-prepared-tests": {
     gate: "activerecord_affected",
     run: (c) =>
-      !c.docs && c.ar && (c.sweep || (c.pr && (c.label("run-mysql-prepared") || c.release))),
+      (nightly(c) && c.ar) ||
+      (!c.docs && c.ar && (weekly(c) || (c.pr && (c.label("run-mysql-prepared") || c.release)))),
   },
   "mysql-tests": {
     gate: "activerecord_affected",
@@ -507,7 +559,11 @@ export const LANES = {
   },
   "bun-tests": {
     gate: "release",
-    run: (c) => c.sweep || c.label("run-bun") || c.release,
+    run: (c) =>
+      weekly(c) ||
+      (nightly(c) && (c.ar || c.is("unit_tests_affected"))) ||
+      c.label("run-bun") ||
+      c.release,
     shards: () => FULL,
   },
   "ar-sqlite-coverage": {
@@ -522,8 +578,32 @@ export const LANES = {
   },
 };
 
+function nightly(c) {
+  return c.schedule === NIGHTLY;
+}
+
+/** The weekly sweep and workflow_dispatch: everything runs. */
+function weekly(c) {
+  return c.sweep && !nightly(c);
+}
+
+/** A lane cut from pushes to main: the nightly runs it once its inputs changed. */
+function offPush(c) {
+  return c.event !== "push";
+}
+
 function examples(c) {
-  return c.schedule !== NIGHTLY && c.is("examples_affected");
+  return offPush(c) && c.is("examples_affected");
+}
+
+function chat(c) {
+  return weekly(c) || ((nightly(c) || c.pr) && c.is("chat_affected"));
+}
+
+function actioncable(c) {
+  return (
+    offPush(c) && (nightly(c) || !c.docs) && c.sat("actioncable") && c.is("actioncable_affected")
+  );
 }
 
 function arCore(c) {
@@ -541,7 +621,8 @@ function trailtiesWide(c) {
 
 function activestorage(c) {
   return (
-    !c.docs &&
+    offPush(c) &&
+    (nightly(c) || !c.docs) &&
     c.sat("activestorage") &&
     c.ar &&
     (c.arScope === "" || c.arScope.includes("packages/activestorage"))
@@ -592,6 +673,7 @@ export function plan({
     release: changes.release === "true",
     arScope: changes.ar_scope ?? "",
     pr: event === "pull_request",
+    event,
     sweep: event === "schedule" || event === "workflow_dispatch",
     schedule,
     draft,
@@ -629,8 +711,18 @@ function diffNames(base, head, filter, cwd) {
   }
 }
 
+/** main as the previous nightly saw it, or "" (run everything) past a shallow clone. */
+function lastNightlyBase(head, cwd) {
+  try {
+    return git(["rev-list", "-1", "--before=24 hours ago", head], cwd).trim();
+  } catch {
+    return "";
+  }
+}
+
 /** The `changes` job's filter step: gate outputs for BASE...HEAD. */
 function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }) {
+  if (event === "schedule" && schedule === NIGHTLY) base = lastNightlyBase(head, cwd);
   const zero = !base || /^0+$/.test(base);
   const files = paths ?? (zero ? null : diffNames(base, head, [], cwd));
   if (files === null && !zero) {
