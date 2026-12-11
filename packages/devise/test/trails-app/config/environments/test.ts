@@ -15,7 +15,7 @@ Trails.application!.configure(function () {
   if (Test.isRails71AndUp()) {
     this.config.actionDispatch.showExceptions = "none";
   } else {
-    this.config.actionDispatch.showExceptions = false as never;
+    this.config.actionDispatch.showExceptions = false;
   }
 
   this.config.actionController.allowForgeryProtection = false;

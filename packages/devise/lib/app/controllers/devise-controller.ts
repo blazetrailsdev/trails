@@ -15,6 +15,7 @@ import {
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { ScopedViews } from "../../controllers/scoped-views.js";
+import { DeviseHelper } from "../helpers/devise-helper.js";
 import type { Mapping } from "../../mapping.js";
 import { Devise } from "../../namespaces.js";
 
@@ -23,10 +24,13 @@ type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unk
 
 const ParentController = constantize(Devise.parentController) as typeof ActionController.Base;
 
-/** @missingRailsCall helper — CONVERGEABLE devise-views-and-helper */
 export class DeviseController extends ParentController {
   static {
     include(this, ScopedViews);
+
+    if (rbObjRespondTo(this, "helper")) {
+      this.helper(DeviseHelper);
+    }
 
     if (rbObjRespondTo(this, "helperMethod")) {
       const helpers = [

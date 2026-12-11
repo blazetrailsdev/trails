@@ -6,8 +6,6 @@ import {
 } from "@blazetrails/actionpack";
 import {
   I18n,
-  ToJsonWithActiveSupportEncoder,
-  type ToJsonWithActiveSupportEncoderHost,
   camelize,
   constantize,
   downcaseFirst,
@@ -20,7 +18,7 @@ import {
 } from "@blazetrails/activesupport";
 import { statusCode } from "@blazetrails/rack";
 import { Trails } from "@blazetrails/trailties";
-import { toYaml } from "@blazetrails/ruby-compat/psych/core-ext";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
   rtest,
@@ -47,15 +45,6 @@ type Warden = { message: unknown };
 type Request = ActionDispatchRequest & {
   setHeader?(name: string, value: unknown): unknown;
   getHeader?(name: string): unknown;
-};
-
-const HASH_CONVERSIONS: Record<string, (hash: Options) => unknown> = {
-  to_yaml: (hash) => toYaml({ ":error": hash.error }),
-  to_json: (hash) =>
-    ToJsonWithActiveSupportEncoder.toJSON.call(
-      hash as unknown as ToJsonWithActiveSupportEncoderHost,
-      {},
-    ),
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -306,11 +295,11 @@ export class FailureApp extends ActionController.Metal {
   /** @internal */
   protected httpAuthBody(): string {
     if (this.requestFormat() == null) return this.i18nMessage();
-    const method = `to_${String(this.requestFormat()).replace(/^:/, "")}`;
-    if (method === "to_xml") {
+    const method = camelize(`to_${String(this.requestFormat()).replace(/^:/, "")}`, false);
+    if (method === "toXml") {
       return toXml({ error: this.i18nMessage() }, { root: "errors" });
-    } else if (Object.hasOwn(HASH_CONVERSIONS, method)) {
-      return HASH_CONVERSIONS[method]({ error: this.i18nMessage() }) as string;
+    } else if (rbObjRespondTo(new Hash(), method)) {
+      return rbFSend(new Hash().set(":error", this.i18nMessage()), method) as string;
     } else {
       return this.i18nMessage();
     }

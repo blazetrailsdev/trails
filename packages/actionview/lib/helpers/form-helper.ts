@@ -16,6 +16,7 @@ import {
   onLoad,
   presence,
   reverseMergeBang,
+  toParam,
   underscore,
   Concern,
   extend,
@@ -679,7 +680,7 @@ export class FormBuilder {
         ];
       }
       if (object != null && object !== false && rbObjRespondTo(object, "toParam")) {
-        this._autoIndex = (object as { toParam(): unknown }).toParam();
+        this._autoIndex = toParam(object);
       } else {
         throw new ArgumentError(
           `object[] naming but object param and @object var don't exist or don't respond to to_param: ${rbInspect(object)}`,

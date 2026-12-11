@@ -43,6 +43,7 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
         JSON.parse(${JSON.stringify(rels)}).each do |rel|
           ex.process_file(File.join(${JSON.stringify(dir)}, rel), ${JSON.stringify(dir)})
         end
+        ex.send(:finish_forwarded_class_eval_macros)
         out = {}
         ex.classes.each do |fqn, info|
           (info[:instanceMethods] + info[:classMethods]).each do |m|
@@ -757,6 +758,47 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(notes["Config#default_scope="]).toBe("class_eval_macro");
     expect(notes["Config#prepend_after_fetch"]).toBe("class_eval");
     expect(notes["Config#prepend_on_request"]).toBe("class_eval");
+  });
+
+  it("expands a forwarded single-member class_eval macro called through with_options", () => {
+    const notes = rubyField(
+      {
+        "mapping.rb": `
+          module Devise
+            class Mapping
+              def self.add_module(m)
+                class_eval <<-METHOD, __FILE__, __LINE__ + 1
+                  def #{m}?
+                    self.modules.include?(:#{m})
+                  end
+                METHOD
+              end
+            end
+          end
+        `,
+        "modules.rb": `
+          Devise.with_options model: true do |d|
+            d.with_options strategy: true do |s|
+              s.add_module :database_authenticatable, controller: :sessions
+            end
+            d.add_module :confirmable
+          end
+          Devise.add_module :lockable
+        `,
+        "zz_devise.rb": `
+          module Devise
+            def self.add_module(module_name, options = {})
+              ALL.insert (options[:insert_at] || -1), module_name
+              Devise::Mapping.add_module module_name
+            end
+          end
+        `,
+      },
+      "notes",
+    );
+    expect(notes["Devise::Mapping#database_authenticatable?"]).toBe("class_eval_macro");
+    expect(notes["Devise::Mapping#confirmable?"]).toBe("class_eval_macro");
+    expect(notes["Devise::Mapping#lockable?"]).toBe("class_eval_macro");
   });
 
   it("emits an ordered control + call skeleton, with duplicates, alongside calls", () => {
