@@ -11,7 +11,10 @@ interface AttrStruct {
 }
 
 export class Attr extends Node {
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   declare readonly _node: AttrStruct;
 
   constructor(

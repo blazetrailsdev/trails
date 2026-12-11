@@ -45,15 +45,30 @@ export interface Loader
     Included<typeof Config>,
     Included<typeof EagerLoad> {
   tag: string;
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __onFileAutoloaded: Loader["onFileAutoloaded"];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __onDirAutoloaded: Loader["onDirAutoloaded"];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __onNamespaceLoaded: Loader["onNamespaceLoaded"];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __isIgnores: Loader["isIgnores"];
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   __roots: Loader["roots"];
 }
 
@@ -71,8 +86,16 @@ export class Loader {
   imports: Record<string, () => Promise<unknown>> | null;
   /** @noRailsEquivalent PERMANENT */
   importer: ((url: string) => Promise<unknown>) | null;
-  /** @internal */ _manifestConstants: Record<string, ManifestRow> | null;
-  /** @internal */ _manifestChildren: Record<string, Set<string> | null> | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _manifestConstants: Record<string, ManifestRow> | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _manifestChildren: Record<string, Set<string> | null> | null;
   private _manifestRows: Record<string, [string, ManifestRow][]>;
   /** @internal */ _tag: string;
   /** @internal */ _initializedAt: Date;
@@ -107,8 +130,16 @@ export class Loader {
   /** @internal */ _eagerLoaded: boolean;
   /** @internal */ mutex: Mutex;
   /** @internal */ dirsAutoloadMonitor: Monitor;
-  /** @internal */ _generation: number;
-  /** @internal */ _realRoots: Record<string, string>;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _generation: number;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _realRoots: Record<string, string>;
 
   /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.7.3/lib/zeitwerk/loader/config.rb:85-100 */
   constructor() {

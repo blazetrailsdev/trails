@@ -10,7 +10,10 @@ export class Context {
   io: IO | null = null;
   encoding: string | null = null;
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   readonly _source: string;
 
   constructor(_source: string) {
