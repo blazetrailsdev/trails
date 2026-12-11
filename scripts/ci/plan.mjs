@@ -59,6 +59,8 @@ export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
+/** The examples apps, the guides and the playground type-check against package source. */
+export const EXAMPLES_RE = /^(packages|examples|scripts\/guides-typecheck)\//;
 export const WEBSITE_RE = /^(packages\/(website|trails-tsc|tse-compiler)\/|examples\/homepage\/)/;
 export const COMPARISON_RE =
   /^(packages\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|docs\/ruby-ts-conventions\.md$)/;
@@ -147,6 +149,7 @@ const GATE_NAMES = [
   "unit_tests_affected",
   "website_affected",
   "comparison_affected",
+  "examples_affected",
 ];
 
 function setAll(out, value) {
@@ -289,6 +292,7 @@ function scopedGates(files, additive, manifests, packageGates) {
   setGate("tse_compiler_affected", TSE_COMPILER_RE);
   setGate("unit_tests_affected", UNIT_TESTS_RE);
   setGate("website_affected", WEBSITE_RE);
+  setGate("examples_affected", EXAMPLES_RE);
   setGate(
     "comparison_affected",
     COMPARISON_RE,
@@ -326,7 +330,12 @@ const LINT_ALL_SHARDS = ["activerecord", "rails-and-scripts", "rest-a", "rest-b"
  */
 export const LANES = {
   "build-and-typecheck": {
-    run: (c) => !c.docs && !c.is("website_only"),
+    gate: "examples_affected",
+    run: (c) => (!c.docs && !c.is("website_only")) || examples(c),
+    steps: {
+      typecheck: (c) => !c.docs && !c.is("website_only"),
+      examples: (c) => examples(c),
+    },
   },
   lint: {
     run: (c) => !c.docs,
@@ -406,7 +415,7 @@ export const LANES = {
   },
   "standalone-ar-install": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && (c.ar || c.is("trails_tsc_affected")),
+    run: (c) => !c.docs && (arSuite(c, "activerecord-cli") || c.is("trails_tsc_affected")),
   },
   "activestorage-cloud-tests": {
     gate: "activerecord_affected",
@@ -512,6 +521,18 @@ export const LANES = {
     run: (c) => !c.docs && c.ar,
   },
 };
+
+function examples(c) {
+  return c.schedule !== NIGHTLY && c.is("examples_affected");
+}
+
+function arCore(c) {
+  return c.ar && c.arScope === "";
+}
+
+function arSuite(c, suite) {
+  return arCore(c) || (c.ar && c.arScope.split(" ").includes(`packages/${suite}`));
+}
 
 /** trailties_affected, narrowed off a thor-only or actioncable-only diff. */
 function trailtiesWide(c) {
