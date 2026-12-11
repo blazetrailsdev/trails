@@ -2209,11 +2209,8 @@ jobs:
 
   actioncable-redis-tests:
     name: Action Cable Redis Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
-      needs.changes.outputs.actioncable_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actioncable-redis-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -2266,11 +2263,8 @@ jobs:
   # there, see vitest.config.ts). CI=true makes a refused connection fail.
   actioncable-postgres-tests:
     name: Action Cable PostgreSQL Tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.docs_only != 'true' &&
-      contains(needs.changes.outputs.sat_lanes, 'actioncable') &&
-      needs.changes.outputs.actioncable_affected == 'true'
+    needs: plan
+    if: fromJSON(needs.plan.outputs.lanes)['actioncable-postgres-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
