@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { I18n } from "@blazetrails/activesupport";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { rbModRemoveMethod } from "@blazetrails/ruby-compat/object";
@@ -97,6 +97,8 @@ function build(
 }
 
 describe("Devise::Controllers::Helpers", () => {
+  beforeAll(() => Devise.mappings);
+
   it("registers warden, signed_in? and devise_controller? as helper methods when included", () => {
     expect(build().helperMethods).toEqual(["warden", "isSignedIn", "isDeviseController"]);
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { Password } from "@blazetrails/bcrypt";
 import { Config as WardenConfig } from "@blazetrails/warden";
 import { Delegator, Devise } from "../lib/index.js";
@@ -16,6 +16,8 @@ function yieldAndRestore(block: () => void): void {
 }
 
 describe("DeviseTest", () => {
+  beforeAll(() => Devise.mappings);
+
   it("bcrypt on the class", () => {
     const password = "super secret";
     let klass = { pepper: "blahblah", stretches: 2 };

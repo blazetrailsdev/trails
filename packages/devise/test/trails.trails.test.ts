@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { Trails } from "@blazetrails/trailties";
 import { Manager, Proxy as WardenProxy } from "@blazetrails/warden";
 import "./test-helper.js";
 import { Devise, Engine, Helpers, TokenGenerator, UrlHelpers } from "../lib/index.js";
 
 describe("Devise::Engine", () => {
+  beforeAll(() => Devise.mappings);
+
   it("is a railtie of the booted application and seats config.devise", () => {
     expect(Devise.Engine).toBe(Engine);
     expect(Trails.application!.config.devise).toBe(Devise);

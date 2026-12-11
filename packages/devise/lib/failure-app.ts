@@ -41,7 +41,7 @@ type ScopeClass = {
   humanAttributeName(key: string): string;
   httpAuthenticatable: unknown;
 };
-type Warden = { message: unknown };
+type Warden = { message(): unknown };
 type Request = ActionDispatchRequest & {
   setHeader?(name: string, value: unknown): unknown;
   getHeader?(name: string): unknown;
@@ -335,7 +335,7 @@ export class FailureApp extends ActionController.Metal {
 
   /** @internal */
   protected wardenMessage(): unknown {
-    return (this._message ??= this.warden().message ?? this.wardenOptions().message);
+    return (this._message ??= this.warden().message() ?? this.wardenOptions().message);
   }
 
   /** @internal */
