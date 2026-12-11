@@ -1,14 +1,18 @@
 import { Kernel } from "@blazetrails/ruby-compat/include";
+import { File } from "@blazetrails/ruby-compat/file";
 import {
   LOADED_FEATURES,
   compiledFileEvaluation,
+  compiledFilesIn,
   loadImport,
   setFileEvaluation,
 } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { env, getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { Error as ZeitwerkError } from "../error.js";
 import type { Cref } from "../cref.js";
 import type { Loader } from "../loader.js";
 import { Registry } from "../registry.js";
@@ -74,6 +78,33 @@ function _loadingConstant(cpath: string): Promise<void> | undefined {
 }
 
 /** @noRailsEquivalent PERMANENT */
+let _tableFallbackLogged = false;
+
+/** @noRailsEquivalent PERMANENT */
+function _tableFallback(loader: Loader, fname: string): void {
+  const marked =
+    env.TRAILS_AUTOLOAD_TABLE ??
+    (globalThis as Record<symbol, string | undefined>)[
+      Symbol.for("@blazetrails/vite-server-trails:autoload-root")
+    ];
+  if (marked === undefined || loader.imports != null) return;
+  const appRoot = File.expandPath(marked);
+  const environment = `${appRoot}${getPath().sep}config${getPath().sep}environment`;
+  if (!File.isExist(`${environment}.ts`) && !File.isExist(`${environment}.js`)) return;
+  const sep = getPath().sep;
+  if (!fname.startsWith(appRoot.endsWith(sep) ? appRoot : `${appRoot}${sep}`)) return;
+  if (fname.includes(`${sep}node_modules${sep}`)) return;
+  if (compiledFilesIn(appRoot).length === 0) {
+    throw new ZeitwerkError(
+      `${fname} is autoloaded under @blazetrails/vite-server-trails, but no virtual:trails/autoload table was registered: import config/environment through Vite`,
+    );
+  }
+  if (_tableFallbackLogged) return;
+  _tableFallbackLogged = true;
+  warn(`${fname} is missing from the virtual:trails/autoload table; importing it by URL`);
+}
+
+/** @noRailsEquivalent PERMANENT */
 function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const loader = Registry.autoloads.isRegistered(fname);
   const cref = loader?.autoloads[fname];
@@ -84,6 +115,7 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
       ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
       : undefined;
   if (thunk !== undefined) return thunk;
+  if (loader._generation === 1) _tableFallback(loader, fname);
 
   const url = getPath().pathToFileURL!(fname);
   if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));

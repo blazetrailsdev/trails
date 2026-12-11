@@ -14,6 +14,7 @@ import {
   remapDiagnostics,
 } from "../../lib/tsc-wrapper/ar-program.js";
 import { loadTimeZoneAwareAttributes, typecheck } from "../../lib/tsc-wrapper/cli.js";
+import { writeApp } from "../support/constant-table-app.js";
 
 const createProgramWithArPlugin = createArTrailsProgram;
 const createBuilderWithArPlugin = createArSolutionBuilder;
@@ -972,4 +973,27 @@ describe("loadTimeZoneAwareAttributes", () => {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+describe("trails-tsc --print-virtualized and the constant table", () => {
+  itIfCliBin(
+    "types Admin::Post#comments through .trails/autoload/main/constants.generated.d.ts",
+    async () => {
+      const { execFileSync } = await import("node:child_process");
+      const root = writeApp(true);
+      try {
+        const out = execFileSync(
+          "node",
+          [CLI_BIN_PATH, "--print-virtualized", path.join(root, "app/models/admin/post.ts")],
+          { cwd: root, encoding: "utf8" },
+        );
+        expect(out).toMatch(
+          /declare comments: .*AssociationProxy<import\("\.\/comment\.js"\)\.Comment>/,
+        );
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
 });
