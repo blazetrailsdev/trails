@@ -109,11 +109,9 @@ jobs:
       # configured for. `__ALL__` additionally covers every non-PR event (a
       # type-aware rule can break a file no PR touched) and the case where a
       # changed file feeds a rule's inputs rather than being linted itself —
-      # see LINT_ALL_RE below.
+      # see LINT_ALL_RE in scripts/ci/plan.mjs.
       lint_files: ${{ steps.filter.outputs.lint_files }}
-      unit_shards: ${{ steps.shards.outputs.unit_shards }}
       papers_affected: ${{ steps.papers.outputs.papers_affected }}
-      lint_shards: ${{ steps.shards.outputs.lint_shards }}
       promise_shards: ${{ steps.pr_lanes.outputs.promise_shards }}
       sat_lanes: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.release == 'true') && 'activestorage actioncable compat' || steps.pr_lanes.outputs.sat_lanes }}
       comparison_scope: ${{ steps.filter.outputs.release != 'true' && steps.pr_lanes.outputs.comparison_scope || '' }}
@@ -124,271 +122,16 @@ jobs:
           persist-credentials: false
       - id: filter
         env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
           # Labels live on the PR even when the firing event is `labeled`,
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-            head="${{ github.event.pull_request.head.sha }}"
-          else
-            base="${{ github.event.before }}"
-            head="${{ github.sha }}"
-          fi
-          # Gate rationale: scripts/ci-suite-coverage.test.ts ("Gate reference").
-          # Additive-registration narrowing: see the gate reference.
-          ADDITIVE_CANDIDATE_RE='^(pnpm-lock\.yaml|tsconfig[^/]*\.json|vitest[^/]*\.config\.ts|\.github/workflows/ci\.yml)$'
-          INFRA_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts/|\.github/workflows/ci\.yml$|\.github/actions/)'
-          INFRA_CARVEOUT_RE='^scripts/((tasks|ci|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)'
-          DB_ADAPTER_RE='^(packages/activerecord/(test/cases/adapters/(postgresql|abstract-mysql-adapter)|(lib|test/cases)/connection-adapters/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages/mysql2/|packages/pg/|packages/arel/lib/visitors/(postgres|mysql)|packages/activerecord-cli/test/__e2e__/(postgres|mysql))'
-          AP_PKGS_RE='^packages/(actionpack|actionview|activemodel|bcrypt|activesupport|rack|rack-cache|rack-test|date|did-you-mean|i18n|msgpack|nokogiri|ruby-compat|tzinfo|vitest-matchers)/'
-          AV_PKGS_RE='^packages/(actionview|autolink|activesupport|date|vitest-matchers)/'
-          TRAILTIES_PKGS_RE='^packages/(trailties|actioncable|actionmailer|actionpack|actionview|activerecord|arel|activejob|activemodel|bcrypt|activesupport|globalid|rack|rack-cache|date|did-you-mean|thor|trails-tsc|tsc-core|vitest-matchers)/'
-          TRAILS_TSC_PKGS_RE='^packages/(trails-tsc|tsc-core)/'
-          TSE_COMPILER_PKGS_RE='^packages/tse-compiler/'
-          RACK_PKGS_RE='^packages/(rack|rack-attack|rack-cors|rack-protection|rack-proxy|rack-session|rack-cache|rack-test|rackup|redis|warden|activesupport|dalli|date|vitest-matchers)/'
-          ACTIONCABLE_PKGS_RE='^packages/(actioncable|actionpack|actionview|activemodel|activerecord|arel|activesupport|bcrypt|dalli|date|did-you-mean|html-sanitizer|i18n|msgpack|nokogiri|rack|rack-attack|rack-session|rack-test|redis|ruby-compat|tse-compiler|vitest-matchers)/'
-          # `packages/`, `scripts/` and `eslint/` are listed whole rather than
-          # enumerated, because several tests in this lane report on the WHOLE
-          # tree rather than on their own package: stale-story-references
-          # scans exactly those three SOURCE_ROOTS
-          # (scripts/stale-story-references.ts:31), as do
-          # non-transactional-row-writes and mixin-declaration-drift. Listing
-          # only the packages whose own tests live here let a citation under
-          # packages/activerecord/ invalidate a guard result in a lane that
-          # never ran — #6980 closed a story cited in
-          # connection-adapters/column.ts, and the red surfaced a push later
-          # on main against an unrelated diff (#6989).
-          UNIT_TESTS_PKGS_RE='^(packages/|examples/[^/]+/packages/|scripts/|eslint/|eslint\.config\.mjs$|vendor/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+/bump-ledger/))'
-          WEBSITE_PKGS_RE='^(packages/(website|trails-tsc|tse-compiler)/|examples/homepage/)'
-          # Files that make a scoped ESLint run unsound, so the whole tree is
-          # linted instead. Three classes, all "the changed file is an INPUT to
-          # a rule rather than a file the rule reports on":
-          #   - eslint.config.mjs / eslint/ — every rule implementation, every
-          #     per-rule exclude JSON, and every path-scoped override.
-          #   - the eslint version pin: package.json declares it,
-          #     pnpm-lock.yaml resolves it. Mirrors the Prettier fallback's
-          #     reasoning about its own pin.
-          #   - stubbed-ddl-methods.ts, whose STUBBED_DDL_METHODS array
-          #     no-load-schema-with-stubbed-ddl parses out of the source
-          #     (eslint/no-load-schema-with-stubbed-ddl.mjs:38).
-          #   - vendor/, which expected-fixtures reads the Rails-declared
-          #     fixture sets from (packages/parity/eslint/expected-fixtures.mjs).
-          # tsconfig changes also land here: typed rules resolve their program
-          # from it, so a project-shape change can move results in files the
-          # diff never touched.
-          LINT_ALL_RE='^(eslint\.config\.mjs$|(packages/parity/)?eslint/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor/|packages/activerecord/test/support/stubbed-ddl-methods\.ts$|scripts/boot-graph/scc-map\.json$)'
-          LINTABLE_RE='\.(m|c)?(t|j)sx?$'
-          COMPARISON_RE='^(packages/|scripts/(fixtures|schema)-compare/|scripts/generate-|vendor/|docs/ruby-ts-conventions\.md$)'
-          is_additive_registration() {
-            local f="$1" body
-            body=$(git diff --unified=0 "$base"..."$head" -- "$f" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
-            if grep -qE '^-' <<<"$body"; then return 1; fi
-            case "$f" in
-              pnpm-lock.yaml) return 0 ;;
-              tsconfig*.json)
-                if grep -qvE '^\+[[:space:]]*([]{}[,]*|\{[[:space:]]*"path"[[:space:]]*:[[:space:]]*"packages/[a-z0-9-]+(/tsconfig[a-z.]*\.json)?"[[:space:]]*\},?)$' <<<"$body"; then return 1; fi
-                ;;
-              vitest*.config.ts)
-                if grep -qvE '^\+[[:space:]]*([]{}[(),]*|"@blazetrails/[a-z0-9/-]+"[[:space:]]*:.*|find:[[:space:]]*/\^@blazetrails\\/[^/]+/,|replacement:[[:space:]]*path\.resolve\(.*|__dirname,|"packages/[a-z0-9-]+/((lib|src)/[^"*]*|test/\*\*/\*\.test\.ts)",?)$' <<<"$body"; then return 1; fi
-                ;;
-              .github/workflows/ci.yml)
-                if grep -qvE '^\+[[:space:]]*(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))$' <<<"$body"; then return 1; fi
-                ;;
-              *) return 1 ;;
-            esac
-            local p
-            while IFS= read -r p; do
-              if [ -n "$p" ] && ! grep -qE "^$p(/|\$)" <<<"$files"; then return 1; fi
-            done < <(grep -oE '(^\+[[:space:]]*|")(packages/[a-z0-9-]+|scripts/[A-Za-z0-9/._-]+\.test\.(ts|mjs))' <<<"$body" | sed -E 's/^[+"[:space:]]*//' | sort -u)
-            return 0
-          }
-          force_all_affected() {
-            echo "activerecord_affected=true" >> "$GITHUB_OUTPUT"
-            echo "db_adapter_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "actionpack_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "actionview_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "rack_affected=true"         >> "$GITHUB_OUTPUT"
-            echo "actioncable_affected=true"  >> "$GITHUB_OUTPUT"
-            echo "trailties_affected=true"    >> "$GITHUB_OUTPUT"
-            echo "trails_tsc_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "tse_compiler_affected=true" >> "$GITHUB_OUTPUT"
-            echo "unit_tests_affected=true"   >> "$GITHUB_OUTPUT"
-            echo "website_affected=true"      >> "$GITHUB_OUTPUT"
-            echo "comparison_affected=true"   >> "$GITHUB_OUTPUT"
-          }
-
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            force_all_affected
-          elif ! files=$(git diff --name-only "$base"..."$head" 2>/dev/null); then
-            echo "git diff failed (base may be unreachable after force-push) — running full matrix"
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            force_all_affected
-          else
-            echo "Changed files:"
-            echo "$files"
-            if grep -qE '^(\.prettierrc\.json|\.prettierignore|package\.json)$' <<<"$files"; then
-              echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif pfiles=$(git diff --name-only --diff-filter=ACMR "$base"..."$head" 2>/dev/null); then
-              {
-                echo "prettier_files<<__PRETTIER_EOF__"
-                echo "$pfiles"
-                echo "__PRETTIER_EOF__"
-              } >> "$GITHUB_OUTPUT"
-            else
-              echo "prettier_files=__ALL__" >> "$GITHUB_OUTPUT"
-            fi
-            # A type-aware rule (no-unnecessary-type-assertion &c.) reads
-            # declarations in OTHER files, so narrowing a return type in one PR
-            # can make an assertion in a file NO PR touched redundant. That file
-            # is never re-linted, CI stays green, and `main` carries a lint error
-            # every agent then hits locally. Lint the whole tree on every non-PR
-            # event — the push to main that landed it, the weekly sweep,
-            # workflow_dispatch — so the break surfaces with its file and rule in
-            # the run itself. The per-PR changed-files scope is deliberately
-            # untouched; a full-tree lint on every PR is what the scope exists to
-            # avoid.
-            if [ "${{ github.event_name }}" != "pull_request" ]; then
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif grep -qE "$LINT_ALL_RE" <<<"$files"; then
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            elif lfiles=$(git diff --name-only --diff-filter=ACMR "$base"..."$head" 2>/dev/null); then
-              {
-                echo "lint_files<<__LINT_EOF__"
-                echo "$lfiles" | grep -E "$LINTABLE_RE" || true
-                echo "__LINT_EOF__"
-              } >> "$GITHUB_OUTPUT"
-            else
-              echo "lint_files=__ALL__" >> "$GITHUB_OUTPUT"
-            fi
-            if [ -z "$files" ]; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            elif grep -qvE '^docs/|^examples/|^README\.md$|^(packages/[^/]+/)?CLAUDE\.md$' <<<"$files"; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            elif grep -qxF 'docs/ruby-ts-conventions.md' <<<"$files"; then
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            fi
-            case "${{ github.event_name }}" in
-              push|schedule|workflow_dispatch)
-                force_all_affected
-                ;;
-              *)
-                if [ -z "$files" ]; then
-                  echo "activerecord_affected=false" >> "$GITHUB_OUTPUT"
-                  echo "db_adapter_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "actionpack_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "actionview_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "rack_affected=false"         >> "$GITHUB_OUTPUT"
-                  echo "actioncable_affected=false"  >> "$GITHUB_OUTPUT"
-                  echo "trailties_affected=false"    >> "$GITHUB_OUTPUT"
-                  echo "trails_tsc_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "tse_compiler_affected=false" >> "$GITHUB_OUTPUT"
-                  echo "unit_tests_affected=false"   >> "$GITHUB_OUTPUT"
-                  echo "website_affected=false"      >> "$GITHUB_OUTPUT"
-                  echo "comparison_affected=false"   >> "$GITHUB_OUTPUT"
-                else
-                  infra_files=$(echo "$files" | grep -vE "$INFRA_CARVEOUT_RE" || true)
-                  kept=""
-                  while IFS= read -r f; do
-                    [ -n "$f" ] || continue
-                    if grep -qE "$ADDITIVE_CANDIDATE_RE" <<<"$f" && is_additive_registration "$f"; then
-                      echo "additive registration: $f"
-                      continue
-                    fi
-                    kept="${kept}${f}"$'\n'
-                  done <<<"$infra_files"
-                  infra_files="$kept"
-                  # Herestrings, not `echo … | grep -q`: `grep -q` exits on its
-                  # first match, so on a large diff `echo` is still writing when
-                  # the reader vanishes and takes EPIPE. Under `pipefail` that
-                  # makes the pipeline report failure BECAUSE the regex matched,
-                  # and the gate silently inverts to false — a 756-file PR
-                  # skipped Unit Tests and every AR lane that way (#7132).
-                  set_gate() {
-                    local name="$1" re="$2" excl="${3:-}" gate_files="$files"
-                    if [ -n "$excl" ]; then gate_files=$(echo "$files" | grep -vE "$excl" || true); fi
-                    if grep -qE "$INFRA_RE" <<<"$infra_files" || grep -qE "$re" <<<"$gate_files"; then
-                      echo "${name}=true"  >> "$GITHUB_OUTPUT"
-                    else
-                      echo "${name}=false" >> "$GITHUB_OUTPUT"
-                    fi
-                  }
-                  infra_all="$infra_files"
-                  infra_files=$(grep -vxF .github/workflows/ci.yml <<<"$infra_all" || true)
-                  set_gate db_adapter_affected   "$DB_ADAPTER_RE"
-                  infra_files="$infra_all"
-                  set_gate actionpack_affected   "$AP_PKGS_RE"
-                  set_gate actionview_affected   "$AV_PKGS_RE"
-                  set_gate rack_affected         "$RACK_PKGS_RE"
-                  set_gate actioncable_affected  "$ACTIONCABLE_PKGS_RE"
-                  set_gate trailties_affected    "$TRAILTIES_PKGS_RE"
-                  set_gate trails_tsc_affected   "$TRAILS_TSC_PKGS_RE"
-                  set_gate tse_compiler_affected "$TSE_COMPILER_PKGS_RE"
-                  set_gate unit_tests_affected   "$UNIT_TESTS_PKGS_RE"
-                  set_gate website_affected      "$WEBSITE_PKGS_RE"
-                  set_gate comparison_affected   "$COMPARISON_RE" '^packages/website/'
-                  bash scripts/ci/scoped-only.sh - "$(grep -E "$INFRA_RE" <<<"$infra_files" || true)" <<<"$files" >> "$GITHUB_OUTPUT"
-                fi
-                ;;
-            esac
-          fi
-          case "${{ github.event_name }}" in
-            pull_request)
-              release=false
-              if echo "$PR_LABELS" | jq -e 'any(.[]; .name == "release")' >/dev/null ||
-                [ "$(git show "$base:packages/trails/package.json" 2>/dev/null | jq -r .version)" != "$(git show "$head:packages/trails/package.json" | jq -r .version)" ]; then
-                release=true
-              fi
-              echo "release=$release" >> "$GITHUB_OUTPUT"
-              if [ "$release" = true ] || echo "$PR_LABELS" | jq -e 'any(.[]; .name == "website")' >/dev/null; then
-                echo "website_label=true"  >> "$GITHUB_OUTPUT"
-              else
-                echo "website_label=false" >> "$GITHUB_OUTPUT"
-              fi
-              ;;
-            *)
-              echo "release=false" >> "$GITHUB_OUTPUT"
-              echo "website_label=false" >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-          release_event=${{ github.event_name }}
-          if grep -qx 'release=true' "$GITHUB_OUTPUT"; then release_event=workflow_dispatch; fi
-          case "$release_event" in
-            schedule|workflow_dispatch)
-              echo "parity_sqlite=true"   >> "$GITHUB_OUTPUT"
-              echo "parity_postgres=true" >> "$GITHUB_OUTPUT"
-              echo "parity_mysql=true"    >> "$GITHUB_OUTPUT"
-              ;;
-            pull_request)
-              for adapter in sqlite postgres mysql; do
-                label="run-parity-${adapter}"
-                if echo "$PR_LABELS" | jq -e --arg l "$label" 'any(.[]; .name == $l)' >/dev/null; then
-                  echo "parity_${adapter}=true"  >> "$GITHUB_OUTPUT"
-                else
-                  echo "parity_${adapter}=false" >> "$GITHUB_OUTPUT"
-                fi
-              done
-              ;;
-            *)
-              echo "parity_sqlite=false"   >> "$GITHUB_OUTPUT"
-              echo "parity_postgres=false" >> "$GITHUB_OUTPUT"
-              echo "parity_mysql=false"    >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-          if [ "${{ github.event.schedule }}" = "0 7 * * *" ]; then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "parity_sqlite=false" >> "$GITHUB_OUTPUT"
-            echo "parity_postgres=false" >> "$GITHUB_OUTPUT"
-            echo "parity_mysql=false" >> "$GITHUB_OUTPUT"
-          fi
+        shell: bash -euo pipefail {0}
+        # Gate rationale: scripts/ci-suite-coverage.test.ts ("Gate reference").
+        run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -412,23 +155,6 @@ jobs:
           scripts/ci/pr-lanes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
           scripts/ci/pr-scope.sh --self-test
           scripts/ci/pr-scope.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
-      - id: shards
-        env:
-          UNIT_PACKAGES: ${{ steps.filter.outputs.unit_packages }}
-          LINT_FILES: ${{ steps.filter.outputs.lint_files }}
-        run: |
-          lint_shards='["rest"]'
-          if [ "$LINT_FILES" = "__ALL__" ]; then
-            lint_shards='["activerecord", "rails-and-scripts", "rest-a", "rest-b", "rest"]'
-          fi
-          unit_shards='[1, 2]'
-          if [ -n "$UNIT_PACKAGES" ] && [ "$(wc -w <<<"$UNIT_PACKAGES")" -le 5 ]; then
-            unit_shards='[1]'
-          fi
-          {
-            echo "unit_shards=$unit_shards"
-            echo "lint_shards=$lint_shards"
-          } >> "$GITHUB_OUTPUT"
 
   plan:
     name: Plan lanes
@@ -444,11 +170,11 @@ jobs:
           sparse-checkout: scripts/ci
       - id: plan
         env:
-          CHANGES: >-
-            {"docs_only": "${{ needs.changes.outputs.docs_only }}", "activerecord_affected": "${{ needs.changes.outputs.activerecord_affected }}", "ar_scope": "${{ needs.changes.outputs.ar_scope }}", "sqlite_only": "${{ needs.changes.outputs.sqlite_only }}", "db_adapter_affected": "${{ needs.changes.outputs.db_adapter_affected }}", "sqlite_mem_affected": "${{ needs.changes.outputs.sqlite_mem_affected }}", "release": "${{ needs.changes.outputs.release }}"}
+          CHANGES: ${{ toJSON(needs.changes.outputs) }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         shell: bash -euo pipefail {0}
         run: node scripts/ci/plan.mjs | tee -a "$GITHUB_OUTPUT"
