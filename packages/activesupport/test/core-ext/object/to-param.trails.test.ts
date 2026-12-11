@@ -8,3 +8,9 @@ describe("toParam on a colon-spelled Symbol", () => {
     expect(toQuery({ ":k": ":v" })).toBe("k=v");
   });
 });
+
+describe("toParam of an object literal", () => {
+  it("asks an object literal for its own toParam", () => {
+    expect(toParam({ toParam: () => "42" })).toBe("42");
+  });
+});

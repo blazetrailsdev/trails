@@ -114,7 +114,7 @@ declare module "./namespaces.js" {
     setup: typeof setup;
     ref: typeof ref;
     availableRouterName: typeof availableRouterName;
-    omniauthProviders: typeof omniauthProviders;
+    readonly omniauthProviders: string[];
     addMapping: typeof addMapping;
     addModule: typeof addModule;
     warden: typeof warden;
@@ -539,7 +539,7 @@ Devise.Getter = Getter;
 Devise.setup = setup;
 Devise.ref = ref;
 Devise.availableRouterName = availableRouterName;
-Devise.omniauthProviders = omniauthProviders;
+defineAccessorHalf(Devise, "omniauthProviders", { get: omniauthProviders });
 Devise.addMapping = addMapping;
 Devise.addModule = addModule;
 Devise.warden = warden;

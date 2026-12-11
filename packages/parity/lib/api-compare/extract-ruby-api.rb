@@ -726,6 +726,7 @@ class ApiExtractor
       # the literal-name form here, and the loop-unrolled interpolated form via
       # process_each_metaprogramming. Both leave the generic descent intact.
       process_each_metaprogramming(node)
+      process_with_options_forwards(node)
       # When the call part is a recorded `define_method`, descend into the block
       # only: re-walking the call would reach process_method_add_arg's
       # define_method arm and record the same method a second time.
@@ -1221,6 +1222,10 @@ class ApiExtractor
     return if @scanning_umbrella
 
     return if node[0] == :command_call && record_boot_mixin(node[1], cmd_name, args)
+    if node[0] == :command_call && node[1].is_a?(Array) && [:var_ref, :const_path_ref].include?(node[1][0]) &&
+       (recv_fqn = const_name(node[1])) && process_forwarded_class_eval_macro(recv_fqn, cmd_name, args)
+      return
+    end
 
     if cmd_name == "autoload" && node[0] == :command && (target = @modules[current_fqn]) && !target[:first_method_file]
       target[:file] = @current_file
@@ -1325,7 +1330,7 @@ class ApiExtractor
   def record_class_eval_macro(fqn, name, params, body)
     rest = params.is_a?(Array) && params[0] == :params ? params[3] : nil
     rest_name = rest.is_a?(Array) && rest[0] == :rest_param ? ident_name(rest[1]) : nil
-    return unless rest_name
+    return record_class_eval_member_macro(fqn, name, params, body) unless rest_name
     visit = lambda do |n|
       return unless n.is_a?(Array)
       if n[0] == :method_add_block && n[1].is_a?(Array) && n[1][0] == :call &&
@@ -1339,6 +1344,89 @@ class ApiExtractor
       n.each { |c| visit.call(c) }
     end
     visit.call(body)
+  end
+
+  def record_class_eval_member_macro(fqn, name, params, body)
+    required = params.is_a?(Array) && params[0] == :params ? params[1] : nil
+    first = required.is_a?(Array) && required[0] ? ident_name(required[0]) : nil
+    return unless first
+    template = codegen_template(body, first)
+    if template
+      ((@class_eval_macros ||= {})[fqn] ||= {})[name] = template
+      ((@class_eval_macro_sites ||= {})[fqn] ||= {})[name] = [@current_file, @current_line]
+      return
+    end
+    visit = lambda do |n|
+      return unless n.is_a?(Array)
+      if n[0] == :command_call && n[1].is_a?(Array) && [:var_ref, :const_path_ref].include?(n[1][0])
+        list = positional_arg_list(n[4])
+        arg = list.is_a?(Array) ? list[0] : nil
+        if arg.is_a?(Array) && arg[0] == :var_ref && ident_name(arg[1]) == first &&
+           (const = const_name(n[1]))
+          ((@class_eval_forwards ||= {})[fqn] ||= {})[name] = [const, ident_name(n[3])]
+          return
+        end
+      end
+      n.each { |c| visit.call(c) }
+    end
+    visit.call(body)
+  end
+
+  def process_forwarded_class_eval_macro(recv_fqn, cmd_name, args)
+    target_fqn, macro = @class_eval_forwards&.dig(recv_fqn, cmd_name)
+    unless target_fqn
+      (@pending_forwarded_macros ||= []) << [recv_fqn, cmd_name, args, @current_file, @current_line]
+      return false
+    end
+    template = @class_eval_macros&.dig(target_fqn, macro)
+    target = @classes[target_fqn] || @modules[target_fqn]
+    return false unless template && target
+    saved = [@current_file, @current_line]
+    @current_file, @current_line = @class_eval_macro_sites.dig(target_fqn, macro)
+    leading_symbol_args(args).each do |member|
+      codegen_template_defs(template, member).each do |def_name, generated|
+        record_metaprogrammed_method(target_fqn, target, def_name,
+                                     extract_params(generated[:params], method(:string_opener_at)),
+                                     "class_eval_macro", body: generated[:body],
+                                     params_node: generated[:params])
+      end
+    end
+    true
+  ensure
+    @current_file, @current_line = saved if saved
+  end
+
+  def finish_forwarded_class_eval_macros
+    pending, @pending_forwarded_macros = @pending_forwarded_macros, nil
+    (pending || []).each do |recv_fqn, cmd_name, args, file, line|
+      next unless @class_eval_forwards&.dig(recv_fqn, cmd_name)
+      @current_file, @current_line = file, line
+      process_forwarded_class_eval_macro(recv_fqn, cmd_name, args)
+    end
+  end
+
+  def process_with_options_forwards(node)
+    call = node[1]
+    return unless call.is_a?(Array) && call[0] == :command_call && ident_name(call[3]) == "with_options"
+    recv_fqn = call[1].is_a?(Array) && [:var_ref, :const_path_ref].include?(call[1][0]) ? const_name(call[1]) : nil
+    return unless recv_fqn
+    visit = lambda do |n, local|
+      return unless n.is_a?(Array)
+      if n[0] == :method_add_block && n[2].is_a?(Array) && (param = block_param_name(n[2]))
+        inner = n[1]
+        if inner.is_a?(Array) && inner[0] == :command_call && ident_name(inner[3]) == "with_options"
+          visit.call(n[2], param)
+          return
+        end
+      end
+      if n[0] == :command_call && n[1].is_a?(Array) && n[1][0] == :var_ref &&
+         ident_name(n[1][1]) == local
+        process_forwarded_class_eval_macro(recv_fqn, ident_name(n[3]), n[4])
+      end
+      n.each { |c| visit.call(c, local) }
+    end
+    param = block_param_name(node[2])
+    visit.call(node[2], param) if param
   end
 
   def process_class_eval_macro(cmd_name, args)
@@ -6037,6 +6125,7 @@ def run
     elsif File.file?(umbrella_file)
       extractor.scan_umbrella_file(umbrella_file, pkg_dir)
     end
+    extractor.send(:finish_forwarded_class_eval_macros)
 
     C_EXT_DIRS.fetch(pkg_name, nil)&.then do |ext|
       gem_root = pkg_dir.sub(%r{/lib(?:/.*)?/?\z}, "")

@@ -129,6 +129,7 @@
     "./dist/psych-yaml.js",
     "./dist/psych.js",
     "./dist/psych/class-loader.js",
+    "./dist/psych/core-ext.js",
     "./dist/psych/emitter.js",
     "./dist/psych/exception.js",
     "./dist/psych/handler.js",

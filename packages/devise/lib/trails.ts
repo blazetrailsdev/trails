@@ -1,7 +1,7 @@
 import "./trails/routes.js";
 import "./trails/warden-compat.js";
 
-import { I18n, TopLevel } from "@blazetrails/activesupport";
+import { TopLevel } from "@blazetrails/activesupport";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined } from "@blazetrails/ruby-compat/include";
@@ -10,7 +10,6 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Manager, type Config } from "@blazetrails/warden";
-import { en } from "./config/locales/en.js";
 import { Devise } from "./namespaces.js";
 
 declare module "@blazetrails/trailties/trailtie/configuration" {
@@ -31,12 +30,11 @@ export class Engine extends TrailsEngine {
 
     this.config.set("devise", Devise);
 
-    const enPath = File.expandPath(
-      "config/locales/en.js",
-      File.dirname(decodeURIComponent(new URL(import.meta.url).pathname)),
-    );
-    I18n.registerLocaleModule(enPath, { en });
-    I18n.loadPath().push(enPath);
+    /** @inventedArm add — PERMANENT */
+    this.config.paths().add("config/locales", {
+      with: File.join(import.meta.dirname, "config", "locales"),
+      glob: `**/*${File.extname(import.meta.filename)}`,
+    });
 
     this.config.appMiddleware().use(Manager, (config: Config) => {
       Devise.wardenConfig = config;
