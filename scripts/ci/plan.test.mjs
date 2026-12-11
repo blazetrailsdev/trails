@@ -9,6 +9,7 @@ import {
   PACKAGE_GATES,
   gates,
   isAdditiveRegistration,
+  pickNightlyBase,
   plan,
   laneClosure,
   planInput,
@@ -725,6 +726,9 @@ describe("example and website gates on a pull request", () => {
     expect(pkg.website_affected).toBe("true");
     expect(pkg.chat_affected).toBe("true");
     expect(pkg.docs_only).toBe("true");
+    const ar = nightly(["packages/devise/lib/a.ts"]);
+    expect(ar.ar_scope).toBe("");
+    expect(nightly(["packages/activerecord/lib/a.ts"]).website_affected).toBe("true");
     const docs = nightly(["docs/a.md"]);
     expect(docs.examples_affected).toBe("false");
     expect(docs.activerecord_affected).toBe("false");
@@ -734,5 +738,20 @@ describe("example and website gates on a pull request", () => {
     const out = at(["packages/activerecord/src/base.ts"], "push");
     expect(out.examples_affected).toBe("true");
     expect(out.website_affected).toBe("true");
+  });
+});
+
+describe("pickNightlyBase", () => {
+  it("diffs from the newest scheduled run that ran to the end", () => {
+    expect(
+      pickNightlyBase([
+        { headSha: "c", conclusion: null },
+        { headSha: "b", conclusion: "cancelled" },
+        { headSha: "a", conclusion: "failure" },
+        { headSha: "z", conclusion: "success" },
+      ]),
+    ).toBe("a");
+    expect(pickNightlyBase([{ headSha: "b", conclusion: "cancelled" }])).toBe("");
+    expect(pickNightlyBase([])).toBe("");
   });
 });

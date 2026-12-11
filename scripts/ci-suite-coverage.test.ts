@@ -339,8 +339,9 @@ function gateRegex(name: string): RegExp {
  *  alone don't trigger it. To run the site build on a PR that touches
  *  package sources, apply the `website` label (or the `release` label,
  *  which always runs it). It does not run on a push to main; the nightly
- *  runs it when the last day of main touched it or the two compilers whose
- *  output the hero check reads (WEBSITE_DEPS_RE).
+ *  runs it when main since the last scheduled run touched it or any package
+ *  (WEBSITE_DEPS_RE): the hero, OpenAPI and site-script checks read most
+ *  of the workspace.
  *
  *  COMPARISON_RE
  *  comparison_affected gates the Rails API/Test Comparison job. That
@@ -1219,7 +1220,7 @@ describe("CI runs every tooling test suite", () => {
         .filter(Boolean)
         .map((l) => l.split("=") as [string, string]),
     );
-    const { plan_input: planInput, ...gateOutputs } = traced;
+    const { plan_input: planInput, diff_base: _base, ...gateOutputs } = traced;
     expect(gateOutputs).toEqual(await runGate(file));
     expect(JSON.parse(planInput).thor_only).toBe("true");
     expect(traced.thor_only).toBe("true");

@@ -14,8 +14,9 @@ on:
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-mysql-prepared  — the MYSQL_PREPARED_STATEMENTS AR suite (otherwise
-    #                         only the weekly sweep / workflow_dispatch — it
-    #                         does not run on pushes to main).
+    #                         only the nightly when ActiveRecord changed, the
+    #                         weekly sweep and workflow_dispatch — it does not
+    #                         run on pushes to main).
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
@@ -43,7 +44,8 @@ on:
     types: [opened, synchronize, reopened, labeled, ready_for_review]
   # Chat, the examples type check, the website, generated apps, the satellite
   # suites and MariaDB do not run on a push to main: the nightly (07:00) runs
-  # each one whose inputs the last day of main changed (scripts/ci/plan.mjs).
+  # each one whose inputs changed since the last completed scheduled run
+  # (scripts/ci/plan.mjs).
   schedule:
     # Weekly post-merge sweep so slow regressions can't hide between
     # parity-relevant PRs. Monday 06:00 UTC is off-peak on an Ubuntu runner.
@@ -74,6 +76,9 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
@@ -128,6 +133,7 @@ jobs:
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
           # Labels live on the PR even when the firing event is `labeled`,
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
@@ -135,7 +141,7 @@ jobs:
         run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.filter.outputs.diff_base || (github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before) }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
@@ -1359,7 +1365,7 @@ jobs:
       # CLI E2E is not sharded — run it once, on shard 1 only.
       - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run packages/activerecord-cli
-      - if: ${{ github.event_name != 'push' && matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
+      - if: ${{ matrix.shard == 1 && (needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activerecord-cli')) }}
         run: pnpm --filter @blazetrails/example-twitter-clone test
       - if: needs.plan.outputs.ar_scope == ''
         run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
@@ -1376,7 +1382,7 @@ jobs:
   # without it every `skipIf(inMemoryDb())` guard is dead code (RFC 0029).
   #
   # A second full pass over the AR suite, so not on every PR or push: it runs on
-  # its own nightly cron (no other job does), on the Monday sweep, on
+  # the nightly cron when ActiveRecord changed, on the Monday sweep, on
   # `workflow_dispatch`, on a PR labelled `run-sqlite-mem`, and on a PR whose
   # diff adds or removes an `inMemoryDb` line (scripts/ci/pr-lanes.sh). It is in the `ci`
   # aggregator's `needs:`, so whenever it does run a failure blocks the merge.
@@ -3124,7 +3130,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh issue create -R "$GITHUB_REPOSITORY"
-          --title "Nightly sqlite-mem-tests failed"
+          --title "Nightly CI failed"
           --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Job timing report
         if: ${{ always() }}

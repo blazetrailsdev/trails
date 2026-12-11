@@ -23,7 +23,7 @@ import { affectedPackages } from "./unit-packages.mjs";
 
 /**
  * The nightly cron: sqlite-mem-tests and the lanes cut from pushes to main, each
- * only when the last day of main changed its inputs.
+ * only when main changed its inputs since the last completed scheduled run.
  */
 export const NIGHTLY = "0 7 * * *";
 
@@ -67,8 +67,7 @@ export const EXAMPLES_RE =
   /^(examples\/|scripts\/guides-typecheck\/|packages\/website\/(docs\/guides|playground)\/)/;
 export const EXAMPLES_DEPS_RE = /^(packages|examples|scripts\/guides-typecheck)\//;
 export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;
-export const WEBSITE_DEPS_RE =
-  /^(packages\/(website|trails-tsc|tse-compiler)\/|examples\/homepage\/)/;
+export const WEBSITE_DEPS_RE = /^(packages|examples\/homepage)\//;
 export const CHAT_RE = /^examples\/chat\//;
 export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
@@ -259,7 +258,10 @@ export function gates({
       files.every((f) => DOCS_RE.test(f)) &&
       !files.includes("docs/ruby-ts-conventions.md");
     if (event === "schedule" && schedule === NIGHTLY) {
-      Object.assign(out, scopedGates(files, additive, manifests, packageGates, true));
+      Object.assign(out, scopedGates(files, additive, manifests, packageGates, true), {
+        ar_scope: "",
+        sqlite_only: false,
+      });
     } else if (["push", "schedule", "workflow_dispatch"].includes(event)) {
       setAll(out, true);
     } else if (files.length === 0) {
@@ -286,7 +288,7 @@ export function gates({
 
 /**
  * The pull_request arm of {@link gates}, over a non-empty diff, and the nightly's
- * over the last day of main; `deps` widens the example, website and chat gates
+ * over main since the last completed scheduled run; `deps` widens the example, website and chat gates
  * to the packages they depend on.
  */
 function scopedGates(files, additive, manifests, packageGates, deps = false) {
@@ -711,10 +713,33 @@ function diffNames(base, head, filter, cwd) {
   }
 }
 
-/** main as the previous nightly saw it, or "" (run everything) past a shallow clone. */
+/**
+ * The head of the newest scheduled run that ran to the end (a nightly or the
+ * weekly sweep, which runs everything), newest first, or "" when none did: a
+ * cancelled run tested nothing, so its commits stay in the next window.
+ *
+ * @param {{ headSha: string, conclusion: string | null }[]} runs
+ */
+export function pickNightlyBase(runs) {
+  return runs.find((r) => r.conclusion === "success" || r.conclusion === "failure")?.headSha ?? "";
+}
+
+/** main as the last completed scheduled run tested it, or "" (run everything). */
 function lastNightlyBase(head, cwd) {
   try {
-    return git(["rev-list", "-1", "--before=24 hours ago", head], cwd).trim();
+    const runs = JSON.parse(
+      execFileSync(
+        "gh",
+        ["run", "list", "-w", "ci.yml", "-e", "schedule", "-b", "main", "-L", "30"].concat([
+          "--json",
+          "headSha,conclusion",
+        ]),
+        { cwd, encoding: "utf8" },
+      ),
+    );
+    const base = pickNightlyBase(runs);
+    if (base) git(["merge-base", "--is-ancestor", base, head], cwd);
+    return base;
   } catch {
     return "";
   }
@@ -746,7 +771,10 @@ function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }
     const body = git(["diff", "--unified=0", `${base}...${head}`, "--", file], cwd);
     return isAdditiveRegistration(file, body, files);
   };
-  return gates({ files, acmr, event, schedule, labels, versionChanged, additive });
+  return {
+    ...gates({ files, acmr, event, schedule, labels, versionChanged, additive }),
+    diff_base: zero ? "" : base,
+  };
 }
 
 /**
@@ -754,7 +782,7 @@ function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }
  * Linux's 128 KiB per-string limit fails the `plan` step.
  */
 export function planInput(outputs) {
-  const { prettier_files: _prettier, lint_files: lintFiles, ...rest } = outputs;
+  const { prettier_files: _prettier, lint_files: lintFiles, diff_base: _base, ...rest } = outputs;
   return lintFiles === "__ALL__" ? { ...rest, lint_files: lintFiles } : rest;
 }
 
