@@ -3,7 +3,10 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { describe, expect, it } from "vitest";
 import {
+  FLIP_FIXES,
+  LEDGERED_STEPS,
   NOT_EXERCISED,
+  offLedgerReds,
   STEPS,
   parseArgs,
   railsComparisonScripts,
@@ -60,5 +63,39 @@ describe("bump dry-run steps", () => {
     expect(
       unaccounted(["packages/parity/lib/api-compare/lint-body-pins.ts", "scripts/new-gate.ts"]),
     ).toEqual(["scripts/new-gate.ts"]);
+  });
+});
+
+describe("offLedgerReds", () => {
+  it("names only ledgered steps", () => {
+    for (const f of FLIP_FIXES) expect(LEDGERED_STEPS.has(f.step)).toBe(true);
+  });
+
+  it("lists a visibility flip on an unchanged body with its fix", () => {
+    const { listed, unaccounted } = offLedgerReds(
+      "Rails-private JSDoc lint",
+      "packages/activerecord/lib/core.ts\n  12:3  error  missing @internal  blazetrails/rails-private-jsdoc\n",
+    );
+    expect(unaccounted).toEqual(["packages/activerecord/lib/core.ts"]);
+    expect(listed).toHaveLength(1);
+    expect(listed[0].fix).toMatch(/lint --fix/);
+  });
+
+  it("lists an assertion receipt on a removed test", () => {
+    const r = offLedgerReds(
+      "Assertion-mismatch ratchet",
+      "activerecord base_test.rb: receipt names a removed test",
+    );
+    expect(r.unaccounted).toEqual([]);
+    expect(r.listed[0].fix).toMatch(/assertion-receipts\.ts/);
+  });
+
+  it("tells a red nothing accounts for apart from a listed fix", () => {
+    expect(offLedgerReds("Exports ratchet", "lib/x.ts: 3 new unexported").unaccounted).toEqual([
+      "lib/x.ts: 3 new unexported",
+    ]);
+    expect(offLedgerReds("Body-pins gate", "FAILED").unaccounted).toEqual([
+      "Body-pins gate: red with no row in its log",
+    ]);
   });
 });

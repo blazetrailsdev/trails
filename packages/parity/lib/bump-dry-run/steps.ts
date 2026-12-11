@@ -261,3 +261,87 @@ export const LEDGERED_STEPS: ReadonlySet<string> = new Set([
   "Rails-private manifest",
   "Rails-private JSDoc lint",
 ]);
+
+/**
+ * The row shapes a ledgered step can still red on once the seed is the ledger,
+ * each with the edit the flip PR makes to clear it. No ledger row holds these:
+ * a stale receipt tag, a stale mark or table, a Rails-private visibility flip
+ * on an unchanged body (no pin drifts, so nothing is seeded) and an assertion
+ * receipt on a test the new tree removes (the tests ledger has `changed` and
+ * `moved` rows only).
+ */
+export const FLIP_FIXES: { step: string; match: RegExp; fix: string }[] = [
+  {
+    step: "Missing-throw arm ratchet",
+    match: /@inventedArm/,
+    fix: "delete the stale `@inventedArm` tag",
+  },
+  {
+    step: "Call-mismatches ratchet",
+    match: /@missingRailsCall/,
+    fix: "delete the stale `@missingRailsCall` tag",
+  },
+  {
+    step: "Call-argument ratchet",
+    match: /@missingRailsArgs/,
+    fix: "delete the stale `@missingRailsArgs` tag",
+  },
+  {
+    step: "Extra-surface ratchet",
+    match: /mark|below|tighten/i,
+    fix: "`pnpm parity:api:extra:tighten`",
+  },
+  {
+    step: "Class-path table gate",
+    match: /stale|out of date|class.?path/i,
+    fix: "`pnpm parity:class-paths` (regenerate)",
+  },
+  {
+    step: "Rails-private manifest",
+    match: /stale|out of date|ledgered/i,
+    fix: "`pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts` (regenerate)",
+  },
+  {
+    step: "Rails-private JSDoc lint",
+    match: /rails-private-jsdoc|@internal/,
+    fix: "visibility flip on an unchanged body: `pnpm lint --fix` adds or drops the `@internal` tag",
+  },
+  {
+    step: "Assertion-mismatch ratchet",
+    match: /receipt|removed|no longer/i,
+    fix: "delete the assertion receipt row for the removed test in `packages/<pkg>/parity/assertion-receipts.ts`",
+  },
+  {
+    step: "Test comparison",
+    match: /receipt|removed|no longer/i,
+    fix: "delete the assertion receipt row for the removed test in `packages/<pkg>/parity/assertion-receipts.ts`",
+  },
+];
+
+/** A log line that names a gate row: a TS or Ruby file, or a JSDoc tag. */
+const ROW_LINE = /\.(ts|rb|json)\b|@[a-zA-Z]+/;
+
+/**
+ * Every row line of a red ledgered step's log, split into those a
+ * {@link FLIP_FIXES} entry accounts for (with its fix) and those nothing does.
+ * A red step with no row line at all is one unaccounted entry: its summary.
+ */
+export function offLedgerReds(
+  step: string,
+  log: string,
+): { listed: { line: string; fix: string }[]; unaccounted: string[] } {
+  const fixes = FLIP_FIXES.filter((f) => f.step === step);
+  const listed: { line: string; fix: string }[] = [];
+  const unaccounted: string[] = [];
+  const rows = log
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && ROW_LINE.test(l) && !/^at |node_modules|DeprecationWarning/.test(l));
+  for (const line of rows) {
+    const fix = fixes.find((f) => f.match.test(line));
+    if (fix) listed.push({ line, fix: fix.fix });
+    else unaccounted.push(line);
+  }
+  if (rows.length === 0) unaccounted.push(`${step}: red with no row in its log`);
+  return { listed, unaccounted };
+}

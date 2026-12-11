@@ -65,7 +65,7 @@ import {
   seedCounts,
   type BumpReport,
 } from "./report.js";
-import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, parseArgs } from "./steps.js";
+import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, offLedgerReds, parseArgs } from "./steps.js";
 import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 export const description =
@@ -615,6 +615,23 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       ledgeredSummary: l?.summary ?? null,
     };
   });
+  const offLedger = await Promise.all(
+    ledgeredSteps
+      .filter((r) => r.status === "red")
+      .map(async (r) => ({
+        step: r.name,
+        ...offLedgerReds(
+          r.name,
+          await fs
+            .readFile(
+              path.join(outDir, "steps", "ledgered", `${r.name.replace(/\W+/g, "-")}.log`),
+              "utf8",
+            )
+            .catch(() => ""),
+        ),
+      })),
+  );
+  const unaccountedReds = offLedger.reduce((n, s) => n + s.unaccounted.length, 0);
   const testsOf = new Map(testTable.map((r) => [String(r[0]), r.slice(1).map(Number)]));
   const revParse = async (cwd: string) =>
     (await sh("git", ["rev-parse", "HEAD"], env, cwd)).out.trim() || null;
@@ -728,6 +745,18 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         .filter((r) => r.attribution === "unpinnedChanged")
         .map((r) => `- ${f} ${r.row.package} ${r.row.tsFile} ${r.row.rubyName ?? ""}`),
     ),
+    "",
+    offLedger.length === 0
+      ? "Ledgered pass: green."
+      : unaccountedReds === 0
+        ? "**Ledgered pass: every red is a listed flip fix.**"
+        : `**Ledgered pass: ${unaccountedReds} red row(s) nothing accounts for.**`,
+    ...offLedger.flatMap((s) => [
+      "",
+      `### ${s.step}`,
+      ...s.listed.map((r) => `- ${r.line.replaceAll("|", "\\|")} — fix: ${r.fix}`),
+      ...s.unaccounted.map((l) => `- UNACCOUNTED: ${l.replaceAll("|", "\\|")}`),
+    ]),
   ].join("\n");
   const ledger = { source: source.name, from: fromRef, to: ref, pairs: seed, tests: testRows };
   await fs.writeFile(path.join(outDir, "ledger-seed.json"), JSON.stringify(ledger, null, 2) + "\n");
