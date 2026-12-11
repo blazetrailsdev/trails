@@ -160,6 +160,6 @@ export class DeviseGenerator extends Base {
 
   primaryKeyString(): string | undefined {
     const keyString = (this.options as { primaryKeyType?: string }).primaryKeyType;
-    if (keyString) return `, { id: "${keyString}" }`;
+    if (keyString != null) return `, { id: "${keyString}" }`;
   }
 }
