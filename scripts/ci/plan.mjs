@@ -522,12 +522,10 @@ export const LANES = {
   },
 };
 
-/** activerecord_affected for the core suite itself, not only a downstream SQL-lane suite. */
 function arCore(c) {
   return c.ar && c.arScope === "";
 }
 
-/** activerecord_affected for one SQL-lane suite's own dependency closure. */
 function arSuite(c, suite) {
   return arCore(c) || (c.ar && c.arScope.split(" ").includes(`packages/${suite}`));
 }

@@ -207,8 +207,6 @@ jobs:
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/boot-graph/measure.mts
-      # Examples, guides and website playground type checks, on the build
-      # above rather than a second install and build in a job of their own.
       - name: Examples type check
         if: ${{ !cancelled() && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
         env:
@@ -2568,9 +2566,7 @@ jobs:
         # cross-checks both against the rails-api.json pairing. A stale table or
         # record, a paired class no table can import, or a generated path that
         # disagrees with a const_set-bound one is red. `excluded` only shrinks
-        # against the record at the merge-base with origin/main, fetched before
-        # the background gates start. It reads rails-api.json and the build,
-        # not the compare's output, so it runs beside the steps above.
+        # against the record at the merge-base with origin/main, so fetch it.
         run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate
         # RFC 0092. Fails on any retired compare-script spelling reintroduced
