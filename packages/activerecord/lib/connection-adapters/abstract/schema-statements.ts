@@ -1078,10 +1078,10 @@ export class SchemaStatements {
     await this.execute(await this.schemaCreation.accept(at));
   }
 
-  async dumpSchemaInformation(): Promise<string | null> {
+  async dumpSchemaVersions(): Promise<string | null> {
     const versions = await this._pool.schemaMigration.versions();
-    if (versions.length === 0) return null;
-    return this.insertVersionsSql(versions);
+    if (versions.length > 0) return this.insertVersionsSql(versions);
+    return null;
   }
 
   internalStringOptionsForPrimaryKey(): Record<string, unknown> | Promise<Record<string, unknown>> {

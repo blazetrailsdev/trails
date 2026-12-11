@@ -153,11 +153,6 @@ export class Configuration extends EngineConfiguration {
           actionController.forgeryProtectionOriginCheck = true;
         }
 
-        if (this.isRespondTo("activeSupport")) {
-          const activeSupport = this.get("activeSupport") as Record<string, unknown>;
-          activeSupport.toTimePreservesTimezone = ":offset";
-        }
-
         if (this.isRespondTo("activeRecord")) {
           const activeRecord = this.get("activeRecord") as Record<string, unknown>;
           activeRecord.belongsToRequiredByDefault = true;
@@ -433,11 +428,6 @@ export class Configuration extends EngineConfiguration {
       }
       case "8.0": {
         this.loadDefaults("7.2");
-
-        if (this.isRespondTo("activeSupport")) {
-          const activeSupport = this.get("activeSupport") as Record<string, unknown>;
-          activeSupport.toTimePreservesTimezone = ":zone";
-        }
 
         if (this.isRespondTo("actionDispatch")) {
           const actionDispatch = this.get("actionDispatch") as Record<string, unknown>;

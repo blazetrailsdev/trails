@@ -579,7 +579,7 @@ describe("RelationTest", () => {
     expect(nbInnerJoin).toBe(3);
 
     const aliasPattern = new RegExp(
-      `INNER\\s+JOIN\\s+${self().quoteTableName("authors")}\\s+\\Wauthors_categorizations\\W`,
+      `INNER\\s+JOIN\\s+${self().quoteTableName("authors")}\\s+(AS\\s+)?\\Wauthors_categorizations\\W`,
       "i",
     );
     assert(

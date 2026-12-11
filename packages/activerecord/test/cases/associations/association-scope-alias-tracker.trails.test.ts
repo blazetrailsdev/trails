@@ -85,7 +85,7 @@ describe("AssociationScope — AliasTracker aliases repeated tables", () => {
     const sql = (
       AssociationScope.scope({ owner, reflection: refl, klass: refl.klass }) as any
     ).toSql();
-    expect(sql).toMatch(/INNER JOIN\s+["`]comments["`]\s+["`]children_grandchildren["`]/i);
+    expect(sql).toMatch(/INNER JOIN\s+["`]comments["`]\s+(AS\s+)?["`]children_grandchildren["`]/i);
     expect(sql).toMatch(/["`]children_grandchildren["`]\.["`]parent_id["`]/);
   });
 });
