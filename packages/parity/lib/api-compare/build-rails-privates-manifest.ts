@@ -106,8 +106,9 @@ import {
   ledgerPath,
   ledgeredTsNames,
   mixinHosts,
+  type MixinManifest,
 } from "./bump-ledger.js";
-import { keyOf } from "./body-pins.js";
+import { keyOf, loadManifestSync } from "./body-pins.js";
 import { SOURCES } from "../../../../vendor/sources.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -159,6 +160,30 @@ function ledgerRows(root: string): LedgerRow[] {
     const file = ledgerPath(s.name, path.join(root, "vendor"));
     return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as LedgerRow[]) : [];
   });
+}
+
+/**
+ * The manifest's `ledgered` map: config-relative TS file → every name a
+ * committed bump-ledger row under `loaded.root` holds there, its committed
+ * body pins' cross-file `tsFiles` included.
+ */
+export function ledgeredManifest(
+  loaded: Pick<ManifestRoot, "root" | "packageDirs">,
+  railsApi: MixinManifest,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const k of ledgeredTsNames(
+    ledgerRows(loaded.root),
+    mixinHosts(railsApi),
+    definedMethods(railsApi),
+    loadManifestSync(loaded.root),
+  )) {
+    const pkgDir = loaded.packageDirs[k.package];
+    if (!pkgDir) continue;
+    const tsRel = path.posix.join(pkgDir, k.tsFile.split(path.sep).join("/"));
+    out[tsRel] = [...new Set([...(out[tsRel] ?? []), k.tsName])].sort();
+  }
+  return out;
 }
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
@@ -319,13 +344,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     ledgered: {},
   };
 
-  const ledger = ledgerRows(loaded.root);
-  for (const k of ledgeredTsNames(ledger, mixinHosts(railsApi), definedMethods(railsApi))) {
-    const pkgDir = loaded.packageDirs[k.package];
-    if (!pkgDir) continue;
-    const tsRel = path.posix.join(pkgDir, k.tsFile.split(path.sep).join("/"));
-    manifest.ledgered[tsRel] = [...new Set([...(manifest.ledgered[tsRel] ?? []), k.tsName])].sort();
-  }
+  manifest.ledgered = ledgeredManifest(loaded, railsApi);
 
   for (const [pkg, rubyPkg] of Object.entries<RubyPackage>(railsApi.packages)) {
     const pkgDir = loaded.packageDirs[pkg];
