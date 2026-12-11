@@ -4,103 +4,83 @@ import type { QueueEvent } from "../../lib/event/queue.js";
 import { QueueOptimizer } from "../../lib/queue-optimizer.js";
 
 const dir = ".";
+const cookie = { cookie: 4321 };
 
-const config = (exist: Record<string, boolean> = {}) =>
-  ({
-    isExist: async (path: string) => exist[path] ?? true,
-    isSilenced: (path: string, type: string) => type === "file" && path === "ignored",
-  }) as unknown as InstanceType<typeof QueueOptimizer.Config>;
-
-const smooshChanges = (changes: QueueEvent[], exist: Record<string, boolean> = {}) =>
-  new QueueOptimizer(config(exist)).smooshChanges(changes);
+const example = (
+  changes: [string, string, Record<string, unknown> | null][],
+  [modified, added, removed]: [string[], string[], string[]],
+  exist: Record<string, boolean> = {},
+) => {
+  const name = (a: string[]) => `[${a.map((x) => `'${x}'`).join(", ")}]`;
+  it(`is expected to eq(modified: ${name(modified)}, added: ${name(added)}, removed: ${name(removed)})`, async () => {
+    const config = {
+      isExist: async (path: string) => exist[path] ?? true,
+      isSilenced: (path: string, type: string) => type === "file" && path === "ignored",
+    } as unknown as InstanceType<typeof QueueOptimizer.Config>;
+    const events = changes.map(
+      ([change, path, options]): QueueEvent => ["file", change, dir, path, options],
+    );
+    expect(await new QueueOptimizer(config).smooshChanges(events)).toEqual({
+      modified,
+      added,
+      removed,
+    });
+  });
+};
 
 describe("Listen::QueueOptimizer", () => {
   describe("smoosh_changes", () => {
     describe("with rename from temp file", () => {
-      it("is expected to eq(modified: ['foo'], added: [], removed: [])", async () => {
-        const changes: QueueEvent[] = [
-          ["file", "modified", dir, "foo", null],
-          ["file", "removed", dir, "foo", null],
-          ["file", "added", dir, "foo", null],
-          ["file", "modified", dir, "foo", null],
-        ];
-        expect(await smooshChanges(changes)).toEqual({ modified: ["foo"], added: [], removed: [] });
-      });
+      const foo = (change: string): [string, string, null] => [change, "foo", null];
+      example([foo("modified"), foo("removed"), foo("added"), foo("modified")], [["foo"], [], []]);
     });
 
     describe("with a detected temp file", () => {
-      it("is expected to eq(modified: [], added: [], removed: [])", async () => {
-        const changes: QueueEvent[] = [
-          ["file", "added", dir, "foo", null],
-          ["file", "modified", dir, "foo", null],
-          ["file", "removed", dir, "foo", null],
-          ["file", "modified", dir, "foo", null],
-        ];
-        expect(await smooshChanges(changes, { foo: false })).toEqual({
-          modified: [],
-          added: [],
-          removed: [],
-        });
+      const foo = (change: string): [string, string, null] => [change, "foo", null];
+      example([foo("added"), foo("modified"), foo("removed"), foo("modified")], [[], [], []], {
+        foo: false,
       });
     });
 
     describe("when double move", () => {
-      it("is expected to eq(modified: ['foo'], added: [], removed: [])", async () => {
-        const changes: QueueEvent[] = [
-          ["file", "removed", dir, "foo", null],
-          ["file", "added", dir, "foo", null],
-        ];
-        expect(await smooshChanges(changes)).toEqual({ modified: ["foo"], added: [], removed: [] });
-      });
+      example(
+        [
+          ["removed", "foo", null],
+          ["added", "foo", null],
+        ],
+        [["foo"], [], []],
+      );
     });
 
     describe("with cookie", () => {
       describe("when single moved", () => {
-        it("is expected to eq(modified: [], added: ['foo'], removed: [])", async () => {
-          const changes: QueueEvent[] = [["file", "moved_to", dir, "foo", { cookie: 4321 }]];
-          expect(await smooshChanges(changes)).toEqual({
-            modified: [],
-            added: ["foo"],
-            removed: [],
-          });
-        });
+        example([["moved_to", "foo", cookie]], [[], ["foo"], []]);
       });
 
       describe("when related moved_to", () => {
-        it("is expected to eq(modified: [], added: ['bar'], removed: [])", async () => {
-          const changes: QueueEvent[] = [
-            ["file", "moved_from", dir, "foo", { cookie: 4321 }],
-            ["file", "moved_to", dir, "bar", { cookie: 4321 }],
-          ];
-          expect(await smooshChanges(changes)).toEqual({
-            modified: [],
-            added: ["bar"],
-            removed: [],
-          });
-        });
+        example(
+          [
+            ["moved_from", "foo", cookie],
+            ["moved_to", "bar", cookie],
+          ],
+          [[], ["bar"], []],
+        );
       });
 
       describe("when related moved_to with ignored moved_from", () => {
-        it("is expected to eq(modified: ['foo'], added: [], removed: [])", async () => {
-          const changes: QueueEvent[] = [
-            ["file", "moved_from", dir, "ignored", { cookie: 4321 }],
-            ["file", "moved_to", dir, "foo", { cookie: 4321 }],
-          ];
-          expect(await smooshChanges(changes)).toEqual({
-            modified: ["foo"],
-            added: [],
-            removed: [],
-          });
-        });
+        example(
+          [
+            ["moved_from", "ignored", cookie],
+            ["moved_to", "foo", cookie],
+          ],
+          [["foo"], [], []],
+        );
       });
     });
 
     describe("with no cookie", () => {
       describe("with ignored file", () => {
-        it("is expected to eq(modified: [], added: [], removed: [])", async () => {
-          const changes: QueueEvent[] = [["file", "modified", dir, "ignored", null]];
-          expect(await smooshChanges(changes)).toEqual({ modified: [], added: [], removed: [] });
-        });
+        example([["modified", "ignored", null]], [[], [], []]);
       });
     });
   });
