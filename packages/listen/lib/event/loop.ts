@@ -47,13 +47,13 @@ export class Loop {
 
     await this._transitionBang(":starting");
 
-    this._waitThread = ListenThread.new("waitThread", () => this._processChanges());
+    this._waitThread = ListenThread.new("wait_thread", () => this._processChanges());
 
     logger().debug("Waiting for processing to start...");
 
     if (!(await this.waitForState(":started", { timeout: Loop.MAX_STARTUP_SECONDS }))) {
       throw new ListenError.NotStarted(
-        `thread didn't start in ${rbInspect(new Number(Loop.MAX_STARTUP_SECONDS))} seconds (in state: ${rbInspect(this.state)})`,
+        `thread didn't start in ${rbInspect(Object(Loop.MAX_STARTUP_SECONDS))} seconds (in state: ${rbInspect(this.state)})`,
       );
     }
 

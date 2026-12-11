@@ -36,7 +36,6 @@ export const Listen = {
   Listener,
   QueueOptimizer,
   Silencer,
-  VERSION,
   logger,
   setLogger,
   adapterWarnBehavior,
