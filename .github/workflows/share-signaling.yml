@@ -39,9 +39,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
+          ALLOWED_ORIGINS: ${{ vars.SHARE_ALLOWED_ORIGINS }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.171.1 deploy
+          if [ -n "$ALLOWED_ORIGINS" ]; then
+            npx --yes wrangler@4.171.1 deploy --var "ALLOWED_ORIGINS:$ALLOWED_ORIGINS"
+          else
+            npx --yes wrangler@4.171.1 deploy
+          fi
           for name in TURN_KEY_ID TURN_KEY_API_TOKEN; do
             if [ -n "${!name}" ]; then
               printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name"

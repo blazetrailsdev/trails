@@ -9,7 +9,10 @@ const signaling =
   !dist && (process.env.BROWSER ?? "chromium") === "chromium"
     ? await (await import("../signaling/local.ts")).localSignaling()
     : null;
-if (signaling) process.env.VITE_SHARE_SIGNALING_URL = (await signaling.ready).origin;
+if (signaling) {
+  process.env.VITE_SHARE_SIGNALING_URL = (await signaling.ready).origin;
+  process.env.VITE_SHARE_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? 4179}`;
+}
 const port = Number(process.env.PORT ?? 4179);
 if (dist) {
   const base = process.env.BASE ?? "/";
@@ -20,7 +23,7 @@ if (dist) {
   });
   url = `http://localhost:${port}${base}`;
 } else if (!url) {
-  server = await createServer({ server: { port, strictPort: true } });
+  server = await createServer({ server: { port, strictPort: true, host: true } });
   await server.listen();
   url = `http://localhost:${port}/`;
 }
@@ -320,6 +323,7 @@ try {
 
     if (signaling) {
       await page.locator("#share-app").click();
+      await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
       const link = await page.locator("#share-link").inputValue();
       await page.locator("#share-dialog button[value=close]").click();
       const guests = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -330,13 +334,18 @@ try {
       if (await guest.locator("#tree, #code, #console, #database").count())
         throw new Error("the guest page shows the editor");
       await page.locator("#share-app", { hasText: "Sharing (1)" }).waitFor();
-      const tab = new URL(link).searchParams.get("tab");
-      for (const path of ["trails/info/routes", "trails/info/properties"]) {
+      const key = new URL(guest.url()).searchParams.get("tab");
+      for (const path of [
+        "preview/KEY/trails/info/routes",
+        "preview/KEY//trails/info/routes",
+        "preview/KEY/%74rails/info/properties",
+        "rt/KEY/1/vfs/config/routes.ts",
+      ]) {
         const code = await guest.evaluate(
           async (href) => (await fetch(href)).status,
-          new URL(`preview/${tab}/${path}`, link).href,
+          new URL(path.replace("KEY", key), link).href,
         );
-        if (code !== 403) throw new Error(`a guest reached /${path}: ${code}`);
+        if (code !== 403) throw new Error(`a guest reached ${path}: ${code}`);
       }
       await shared.locator("nav a", { hasText: "New post" }).click();
       await shared.locator("input[name='post[title]']").fill("Shared from a guest");
@@ -362,6 +371,25 @@ try {
       await page.locator("#repl-input").fill(destroy);
       await page.locator("#repl-input").press("Enter");
       await answered(destroy, /^7$/);
+
+      await page.locator("#share-app").click();
+      await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
+      const again = await page.locator("#share-link").inputValue();
+      await page.locator("#share-dialog button[value=close]").click();
+      const second = await browser.newContext();
+      const watcher = await second.newPage();
+      await watcher.goto(again);
+      await watcher
+        .frameLocator("#share-view")
+        .locator("h1", { hasText: "Edited posts" })
+        .waitFor({ timeout: 60_000 });
+      await page.reload();
+      await watcher
+        .locator("#share-ended", { hasText: "The host stopped sharing" })
+        .waitFor({ timeout: 15_000 });
+      await second.close();
+      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+      console.log("reloading the host tab ends the share for its guests");
     }
 
     await page.locator("#tree .file", { hasText: "post.ts" }).click();

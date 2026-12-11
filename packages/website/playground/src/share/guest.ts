@@ -2,8 +2,13 @@ import { type Exchange, gathered, iceServers, receive, send, signaling } from ".
 
 const query = new URLSearchParams(location.search);
 const share = query.get("share") ?? "";
-const tab = query.get("tab") ?? "";
-const guest = crypto.randomUUID();
+const fresh = !query.get("tab")?.startsWith("s-");
+if (fresh) {
+  query.set("tab", `s-${crypto.randomUUID()}`);
+  location.replace(`?${query}`);
+}
+const tab = query.get("tab")!;
+const guest = tab.slice(2);
 const base = import.meta.env.BASE_URL;
 const status = document.getElementById("share-status")!;
 const view = document.getElementById("share-view") as HTMLIFrameElement;
@@ -73,14 +78,18 @@ async function serviceWorker(): Promise<void> {
 }
 
 async function connect(): Promise<void> {
-  if (!signaling || !share || !tab) throw new Error("this share link is incomplete");
+  if (!signaling || !share) throw new Error("this share link is incomplete");
   await serviceWorker();
   const pc = new RTCPeerConnection({ iceServers: await iceServers(share) });
   channel = pc.createDataChannel("app");
   receive(channel, answered, end);
   channel.addEventListener("close", end);
+  let lost: ReturnType<typeof setTimeout> | null = null;
   pc.addEventListener("connectionstatechange", () => {
+    if (lost) clearTimeout(lost);
+    lost = null;
     if (pc.connectionState === "failed" || pc.connectionState === "closed") end();
+    else if (pc.connectionState === "disconnected") lost = setTimeout(end, 4000);
   });
   await pc.setLocalDescription(await pc.createOffer());
   await fetch(`${signaling}/shares/${share}/offers/${guest}`, {
@@ -107,6 +116,7 @@ async function connect(): Promise<void> {
   view.hidden = false;
 }
 
-connect().catch((e: unknown) => {
-  status.textContent = `could not connect: ${e instanceof Error ? e.message : String(e)}`;
-});
+if (!fresh)
+  connect().catch((e: unknown) => {
+    status.textContent = `could not connect: ${e instanceof Error ? e.message : String(e)}`;
+  });
