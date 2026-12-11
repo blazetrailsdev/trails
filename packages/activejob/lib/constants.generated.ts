@@ -31,6 +31,8 @@ import * as m28 from "./serializers/symbol-serializer.js";
 import * as m29 from "./serializers/time-object-serializer.js";
 import * as m30 from "./serializers/time-serializer.js";
 import * as m31 from "./serializers/time-with-zone-serializer.js";
+import * as m32 from "./timezones.js";
+import * as m33 from "./translation.js";
 
 defineConstants([
   [() => m0, "Arguments", "ActiveJob::Arguments"],
@@ -77,5 +79,7 @@ defineConstants([
   [() => m29, "TimeObjectSerializer", "ActiveJob::Serializers::TimeObjectSerializer"],
   [() => m30, "TimeSerializer", "ActiveJob::Serializers::TimeSerializer"],
   [() => m31, "TimeWithZoneSerializer", "ActiveJob::Serializers::TimeWithZoneSerializer"],
+  [() => m32, "Timezones", "ActiveJob::Timezones"],
+  [() => m33, "Translation", "ActiveJob::Translation"],
   [() => m8, "VERSION", "ActiveJob::VERSION"],
 ]);
