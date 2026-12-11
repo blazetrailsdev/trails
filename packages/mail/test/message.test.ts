@@ -1716,10 +1716,11 @@ describe("Mail::Message", () => {
     });
     describe("==", () => {
       beforeEach(() => {
-        vi.useFakeTimers({ toFake: ["Date"] });
+        const time = DateTime.now();
+        vi.spyOn(DateTime, "now").mockReturnValue(time);
       });
       afterEach(() => {
-        vi.useRealTimers();
+        vi.restoreAllMocks();
       });
 
       it("should be implemented", () => {

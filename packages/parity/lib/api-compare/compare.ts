@@ -4559,6 +4559,11 @@ export function blazetrailsDepKeys(
 export const isFixture = (e: ClassInfo) =>
   (e.file ?? "").includes("__fixtures__") || (e.file ?? "").startsWith("tsc-wrapper/");
 
+/** A dependency's package: unscoped in `packages`, scoped under `depPackages`. */
+export function depPackageOf(ts: ApiManifest, depKey: string): PackageInfo | undefined {
+  return ts.packages[depKey] ?? ts.depPackages?.[depKey];
+}
+
 export function buildEntitiesByName(
   pkg: string,
   ts: ApiManifest,
@@ -4569,7 +4574,7 @@ export function buildEntitiesByName(
   const map = new Map<string, ClassInfo[]>();
 
   const addPkg = (pkgKey: string) => {
-    const p = ts.packages[pkgKey] ?? (pkgKey === pkg ? undefined : ts.depPackages?.[pkgKey]);
+    const p = pkgKey === pkg ? ts.packages[pkgKey] : depPackageOf(ts, pkgKey);
     if (!p) return;
     for (const entity of [...Object.values(p.classes), ...Object.values(p.modules)]) {
       if (isFixture(entity)) continue;
@@ -5238,7 +5243,7 @@ function compareUnder(
     // match an inherited dep method), and without the signature here its arity
     // would be silently skipped. Matching is unchanged; only the pool grows.
     for (const depKey of depKeysOf(pkg)) {
-      const depPkg = ts.packages[depKey] ?? ts.depPackages?.[depKey];
+      const depPkg = depPackageOf(ts, depKey);
       if (!depPkg) continue;
       for (const ent of [...Object.values(depPkg.classes), ...Object.values(depPkg.modules)]) {
         for (const m of [...ent.instanceMethods, ...ent.classMethods]) {

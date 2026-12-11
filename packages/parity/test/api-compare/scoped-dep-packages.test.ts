@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildEntitiesByName } from "../../lib/api-compare/compare.js";
+import { buildEntitiesByName, depPackageOf } from "../../lib/api-compare/compare.js";
 import { splitDepPackages } from "../../lib/api-compare/extract-ts-api.js";
 import type { ApiManifest, ClassInfo, PackageInfo } from "../../lib/types.js";
 
@@ -26,6 +26,8 @@ describe("scoped manifest depPackages", () => {
 
     expect(Object.keys(manifest.packages)).toEqual(["activerecord"]);
     expect(manifest.depPackages?.activemodel?.classes.Model).toBe(model);
+    expect(depPackageOf(manifest, "activemodel")?.classes.Model).toBe(model);
+    expect(depPackageOf(manifest, "activerecord")?.classes.Base).toBe(base);
 
     const foreign = new Set<ClassInfo>();
     const entities = buildEntitiesByName("activerecord", manifest, foreign, undefined, [

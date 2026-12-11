@@ -11,6 +11,7 @@ on:
       - "README.md"
       - "scripts/quickstart/**"
       - ".github/workflows/pages.yml"
+      - "scripts/ci/site-size-budget.sh"
   workflow_dispatch:
   schedule:
     - cron: "0 8 * * *"

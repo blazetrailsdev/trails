@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "packages/website/**"
+      - "packages/*/lib/**"
+      - "packages/*/package.json"
+      - "!packages/parity/**"
       - "examples/homepage/**"
       - "README.md"
       - "scripts/quickstart/**"
@@ -12,6 +15,7 @@ on:
       - ".github/website-preview/**"
       - ".github/workflows/pages.yml"
       - ".github/workflows/docs-archive.yml"
+      - "scripts/ci/site-size-budget.sh"
 
 permissions: {}
 
