@@ -20,6 +20,7 @@ packages/i18n/test/test-data/locales/
 packages/vite-assets/test/test_app/
 packages/vite-assets/templates/
 packages/vite-trails/templates/
+packages/devise/lib/generators/templates/**/README
 packages/devise/lib/generators/templates/README
 # Byte-for-byte copies of files in vendor/rails/v8.1.4.1/activerecord/test/support/yaml_compatibility_fixtures.
 packages/activerecord/test/support/yaml_compatibility_fixtures/

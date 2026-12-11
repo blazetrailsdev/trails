@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Devise::Generators::OrmHelpers` (`active_record/devise_generator.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
+import "../../constants.active-record-devise-generator.generated.js";
 import { Base as ActiveRecordBase, Migration } from "@blazetrails/activerecord";
 import { include, type Included } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators/active-record";
@@ -17,6 +18,7 @@ export interface DeviseGenerator extends Included<typeof OrmHelpers> {}
 
 export class DeviseGenerator extends Base {
   static {
+    Object.defineProperty(this, "name", { value: "ActiveRecord::Generators::DeviseGenerator" });
     this.argument("attributes", { type: "array", default: [], banner: "field:type field:type" });
     this.classOption("primaryKeyType", { type: "string", desc: "The type for primary key" });
     this.sourceRoot(File.expandPath("templates", __dir__));

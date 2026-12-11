@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Application, Trails } from "@blazetrails/trailties";
@@ -10,12 +11,12 @@ import { DeviseGenerator } from "../../lib/generators/active-record/devise-gener
 class ActiveRecordGeneratorApp extends Application {}
 class ActiveRecordGeneratorTest extends TestCase {}
 ActiveRecordGeneratorTest.tests(DeviseGenerator);
-ActiveRecordGeneratorTest.destination(File.expandPath("../../tmp", import.meta.dirname));
+ActiveRecordGeneratorTest.destination(Dir.mktmpdir());
 registerSpecType(/^ActiveRecordGeneratorTest$/, ActiveRecordGeneratorTest);
 
 class ActiveRecordEngineGeneratorTest extends TestCase {}
 ActiveRecordEngineGeneratorTest.tests(DeviseGenerator);
-ActiveRecordEngineGeneratorTest.destination(File.expandPath("../../tmp", import.meta.dirname));
+ActiveRecordEngineGeneratorTest.destination(Dir.mktmpdir());
 registerSpecType(/^ActiveRecordEngineGeneratorTest$/, ActiveRecordEngineGeneratorTest);
 
 let t: TestCase;

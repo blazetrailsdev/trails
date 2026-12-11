@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { File } from "@blazetrails/ruby-compat/file";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { RELEASE } from "@blazetrails/rack";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { capture } from "@blazetrails/activesupport/testing/stream";
@@ -8,7 +8,7 @@ import { InstallGenerator } from "../../lib/generators/devise/install-generator.
 
 class InstallGeneratorTest extends TestCase {}
 InstallGeneratorTest.tests(InstallGenerator);
-InstallGeneratorTest.destination(File.expandPath("../../tmp", import.meta.dirname));
+InstallGeneratorTest.destination(Dir.mktmpdir());
 registerSpecType(/^InstallGeneratorTest$/, InstallGeneratorTest);
 let t: TestCase;
 

@@ -1,0 +1,18 @@
+<h2>Forgot your password?</h2>
+
+<%= await simpleFormFor(resource(), { as: resourceName(), url: passwordPath(resourceName()), html: { method: "post" } }, async (f) => { %>
+  <%= f.errorNotification() %>
+
+  <div class="form-inputs">
+    <%= f.input("email", {
+                required: true,
+                autofocus: true,
+                inputHtml: { autocomplete: "email" } }) %>
+  </div>
+
+  <div class="form-actions">
+    <%= f.button("submit", "Send me password reset instructions") %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

@@ -1,3 +1,4 @@
+import "../../constants.devise-install-generator.generated.js";
 import { stripHeredoc } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators";
 import { Error as ThorError } from "@blazetrails/thor/error";
@@ -10,6 +11,7 @@ export class MissingORMError extends ThorError {}
 
 export class InstallGenerator extends Base {
   static {
+    Object.defineProperty(this, "name", { value: "Devise::Generators::InstallGenerator" });
     this.sourceRoot(File.expandPath("../templates", __dir__));
     this.classOption("orm", { required: true });
     this.methodAdded("copyInitializer");
@@ -48,3 +50,5 @@ export class InstallGenerator extends Base {
 await InstallGenerator.desc(
   "Creates a Devise initializer and copy locale files to your application.",
 );
+
+Object.defineProperty(MissingORMError, "name", { value: "Devise::Generators::MissingORMError" });

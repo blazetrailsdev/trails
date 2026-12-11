@@ -1,0 +1,32 @@
+
+import { Devise } from "@blazetrails/devise";
+
+/** <%= this._scopePrefix %>ConfirmationsController */
+export class ConfirmationsController extends Devise.ConfirmationsController {
+  // GET /resource/confirmation/new
+  // async new() {
+  //   await super.new();
+  // }
+
+  // POST /resource/confirmation
+  // async create() {
+  //   await super.create();
+  // }
+
+  // GET /resource/confirmation?confirmation_token=abcdef
+  // async show() {
+  //   await super.show();
+  // }
+
+  // protected
+
+  // The path used after resending confirmation instructions.
+  // async afterResendingConfirmationInstructionsPathFor(resourceName) {
+  //   return await super.afterResendingConfirmationInstructionsPathFor(resourceName);
+  // }
+
+  // The path used after confirmation.
+  // async afterConfirmationPathFor(resourceName, resource) {
+  //   return await super.afterConfirmationPathFor(resourceName, resource);
+  // }
+}

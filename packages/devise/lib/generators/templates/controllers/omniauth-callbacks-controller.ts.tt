@@ -1,0 +1,32 @@
+
+import { Devise } from "@blazetrails/devise";
+
+/** <%= this._scopePrefix %>OmniauthCallbacksController */
+export class OmniauthCallbacksController extends Devise.OmniauthCallbacksController {
+  // You should configure your model like this:
+  // this.devise("omniauthable", { omniauthProviders: ["twitter"] });
+
+  // You should also create an action method in this controller like this:
+  // async twitter() {
+  // }
+
+  // More info at:
+  // https://github.com/heartcombo/devise#omniauth
+
+  // GET|POST /resource/auth/twitter
+  // async passthru() {
+  //   await super.passthru();
+  // }
+
+  // GET|POST /users/auth/twitter/callback
+  // async failure() {
+  //   await super.failure();
+  // }
+
+  // protected
+
+  // The path used when OmniAuth fails
+  // async afterOmniauthFailurePathFor(scope) {
+  //   return await super.afterOmniauthFailurePathFor(scope);
+  // }
+}

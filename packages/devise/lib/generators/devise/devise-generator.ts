@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rails::Generators::ResourceHelpers` (`devise_generator.rb:8`); the class/interface merge is how a mixin surfaces on the type side. */
+import "../../constants.devise-devise-generator.generated.js";
 import {
   include,
   pluralize,
@@ -26,6 +27,7 @@ export class DeviseGenerator extends NamedBase {
   declare _controllerClassPath: string[];
 
   static {
+    Object.defineProperty(this, "name", { value: "Devise::Generators::DeviseGenerator" });
     this.namespace("devise");
     this.sourceRoot(File.expandPath("../templates", __dir__));
     this.hookFor("orm", { required: true });

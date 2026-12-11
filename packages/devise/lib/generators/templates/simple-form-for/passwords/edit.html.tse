@@ -1,0 +1,27 @@
+<h2>Change your password</h2>
+
+<%= await simpleFormFor(resource(), { as: resourceName(), url: passwordPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= f.errorNotification() %>
+
+  <%= f.input("reset_password_token", { as: "hidden" }) %>
+  <%= f.fullError("reset_password_token") %>
+
+  <div class="form-inputs">
+    <%= f.input("password", {
+                label: "New password",
+                required: true,
+                autofocus: true,
+                hint: (this.minimumPasswordLength ? `${this.minimumPasswordLength} characters minimum` : null),
+                inputHtml: { autocomplete: "new-password" } }) %>
+    <%= f.input("passwordConfirmation", {
+                label: "Confirm your new password",
+                required: true,
+                inputHtml: { autocomplete: "new-password" } }) %>
+  </div>
+
+  <div class="form-actions">
+    <%= f.button("submit", "Change my password") %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

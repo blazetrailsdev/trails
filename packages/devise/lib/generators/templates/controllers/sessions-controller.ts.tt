@@ -1,0 +1,29 @@
+
+import { Devise } from "@blazetrails/devise";
+
+/** <%= this._scopePrefix %>SessionsController */
+export class SessionsController extends Devise.SessionsController {
+  // static { this.beforeAction(":configureSignInParams", { only: ["create"] }); }
+
+  // GET /resource/sign_in
+  // async new() {
+  //   await super.new();
+  // }
+
+  // POST /resource/sign_in
+  // async create() {
+  //   await super.create();
+  // }
+
+  // DELETE /resource/sign_out
+  // async destroy() {
+  //   await super.destroy();
+  // }
+
+  // protected
+
+  // If you have extra params to permit, append them to the sanitizer.
+  // async configureSignInParams() {
+  //   this.deviseParameterSanitizer().permit("signIn", { keys: ["attribute"] });
+  // }
+}

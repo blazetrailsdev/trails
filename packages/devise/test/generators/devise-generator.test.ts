@@ -1,19 +1,29 @@
-import { beforeEach, describe, it } from "vitest";
+import { beforeAll, beforeEach, describe, it } from "vitest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Application, Trails } from "@blazetrails/trailties";
 import "@blazetrails/trailties/trailties/active-record";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { DeviseGenerator } from "../../lib/generators/devise/devise-generator.js";
-import "../../lib/generators/active-record/devise-generator.js";
 
 class DeviseGeneratorApp extends Application {}
 class DeviseGeneratorTest extends TestCase {}
 DeviseGeneratorTest.tests(DeviseGenerator);
-DeviseGeneratorTest.destination(File.expandPath("../../tmp", import.meta.dirname));
+DeviseGeneratorTest.destination(Dir.mktmpdir());
 registerSpecType(/^DeviseGeneratorTest$/, DeviseGeneratorTest);
 let t: TestCase;
+
+beforeAll(async () => {
+  await loadIseqEval(
+    File.expandPath("../../lib/generators/devise/devise-generator.ts", import.meta.dirname),
+  );
+  await loadIseqEval(
+    File.expandPath("../../lib/generators/active-record/devise-generator.ts", import.meta.dirname),
+  );
+});
 
 beforeEach(async (context) => {
   t = context.testCase as TestCase;

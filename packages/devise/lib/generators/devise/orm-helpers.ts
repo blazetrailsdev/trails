@@ -1,3 +1,4 @@
+import "../../constants.devise-orm-helpers.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 
