@@ -2,13 +2,16 @@ import { Kernel } from "@blazetrails/ruby-compat/include";
 import {
   LOADED_FEATURES,
   compiledFileEvaluation,
+  compiledFilesIn,
   loadImport,
   setFileEvaluation,
 } from "@blazetrails/ruby-compat/load";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { getAsyncContext, type AsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { env, getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { Error as ZeitwerkError } from "../error.js";
 import type { Cref } from "../cref.js";
 import type { Loader } from "../loader.js";
 import { Registry } from "../registry.js";
@@ -70,6 +73,26 @@ function _loadingConstant(cpath: string): Promise<void> | undefined {
 }
 
 /** @noRailsEquivalent PERMANENT */
+let _tableFallbackLogged = false;
+
+/** @noRailsEquivalent PERMANENT */
+function _tableFallback(loader: Loader, fname: string): void {
+  if (env.TRAILS_AUTOLOAD_TABLE === undefined || loader.imports != null) return;
+  const root = Object.keys(loader.roots).find((rootDir) =>
+    fname.startsWith(`${rootDir}${getPath().sep}`),
+  );
+  if (root === undefined) return;
+  if (compiledFilesIn(root).length === 0) {
+    throw new ZeitwerkError(
+      `${fname} is autoloaded under @blazetrails/vite-server-trails, but no virtual:trails/autoload table was registered: import config/environment through Vite`,
+    );
+  }
+  if (_tableFallbackLogged) return;
+  _tableFallbackLogged = true;
+  warn(`${fname} is missing from the virtual:trails/autoload table; importing it by URL`);
+}
+
+/** @noRailsEquivalent PERMANENT */
 function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const loader = Registry.autoloads.isRegistered(fname);
   const cref = loader?.autoloads[fname];
@@ -80,6 +103,7 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
       ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
       : undefined;
   if (thunk !== undefined) return thunk;
+  if (loader._generation === 1) _tableFallback(loader, fname);
 
   const url = getPath().pathToFileURL!(fname);
   if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
