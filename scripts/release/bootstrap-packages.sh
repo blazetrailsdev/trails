@@ -59,7 +59,7 @@ while [ ${#remaining[@]} -gt 0 ]; do
     echo "Publishing $name@$version (npm asks for 2FA: a code, or a browser link for a passkey)."
     npm publish "$tarball" --access public --tag alpha
     echo "Adding the Trusted Publisher for $name (npm asks for 2FA)."
-    npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish
+    npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish --yes
     progressed=1
   done
   [ "$progressed" = 1 ] || { echo "Dependency cycle among: ${next[*]}" >&2; exit 1; }

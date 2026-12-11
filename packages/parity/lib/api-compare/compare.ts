@@ -4569,7 +4569,7 @@ export function buildEntitiesByName(
   const map = new Map<string, ClassInfo[]>();
 
   const addPkg = (pkgKey: string) => {
-    const p = ts.packages[pkgKey];
+    const p = ts.packages[pkgKey] ?? (pkgKey === pkg ? undefined : ts.depPackages?.[pkgKey]);
     if (!p) return;
     for (const entity of [...Object.values(p.classes), ...Object.values(p.modules)]) {
       if (isFixture(entity)) continue;
