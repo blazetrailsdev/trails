@@ -1,0 +1,15 @@
+<% if (resource.errors.isAny()) { %>
+  <div id="error_explanation" data-turbo-temporary>
+    <h2>
+      <%= I18n.t("errors.messages.not_saved", {
+                 count: resource.errors.count,
+                 resource: resource.constructor.modelName.human().toLowerCase() })
+       %>
+    </h2>
+    <ul>
+      <% for (const message of resource.errors.fullMessages) { %>
+        <li><%= message %></li>
+      <% } %>
+    </ul>
+  </div>
+<% } %>

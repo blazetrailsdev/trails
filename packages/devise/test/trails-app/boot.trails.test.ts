@@ -44,4 +44,13 @@ describe("trails app boot", () => {
     }
     expect((constantize("DeviseController") as { name: string }).name).toBe("DeviseController");
   });
+
+  it("loads the engine's locale through its config/locales path", () => {
+    expect(I18n.loadPath().flat()).toContain(
+      `${Devise.Engine!.instance().root()}/lib/config/locales/en.ts`,
+    );
+    expect(I18n.t("devise.failure.unauthenticated")).toBe(
+      "You need to sign in or sign up before continuing.",
+    );
+  });
 });

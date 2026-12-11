@@ -1,0 +1,7 @@
+<p>Hello <%= this.email %>!</p>
+
+<% if (truthy(this.resource.try("hasUnconfirmedEmail"))) { %>
+  <p>We're contacting you to notify you that your email is being changed to <%= this.resource.unconfirmedEmail %>.</p>
+<% } else { %>
+  <p>We're contacting you to notify you that your email has been changed to <%= this.resource.email %>.</p>
+<% } %>

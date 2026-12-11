@@ -63,6 +63,10 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
   const paths = filenames.length === 0 ? config().loadPath : filenames;
   for (const filename of paths.flat()) {
     if (localeModules.has(filename)) continue;
+    if (isLocaleModule(filename)) {
+      localeModules.set(filename, { ...((await import(filename)) as object) });
+      continue;
+    }
     fileContents.set(filename, await readTranslationFile(filename));
     fileMtimes.set(
       filename,
@@ -73,10 +77,14 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
 
 /** @noRailsEquivalent PERMANENT */
 export async function reloadTranslationFiles(): Promise<void> {
-  if (!fileReader) return;
+  if (!fileReader) return preloadTranslationFiles(config().loadPath.flat().filter(isLocaleModule));
   fileContents.clear();
   fileMtimes.clear();
   await preloadTranslationFiles();
+}
+
+function isLocaleModule(filename: string): boolean {
+  return [".js", ".ts"].includes(File.extname(filename)) && !filename.endsWith(".d.ts");
 }
 
 function readTranslationFile(filename: string): Promise<string> {
@@ -554,6 +562,11 @@ export abstract class Base {
   protected loadJs(filename: string): [unknown, boolean] {
     const translations = readLocaleModule(filename);
     return [translations, false];
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  protected loadTs(filename: string): [unknown, boolean] {
+    return this.loadJs(filename);
   }
 
   /** @missingRailsCall load_file — PERMANENT */

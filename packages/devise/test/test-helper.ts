@@ -8,6 +8,7 @@ import { Trails } from "@blazetrails/trailties";
 const configurations = Base.configurations();
 Trails.env = "test";
 
+await import("@blazetrails/actionpack/testing");
 await import("./trails-app/config/environment.js");
 Trails.logger = new Logger(null);
 setTrailsRoot(TopLevel.Trails!.root()!.toString());

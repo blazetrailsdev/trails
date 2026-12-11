@@ -27,11 +27,13 @@
   },
   "files": [
     "dist",
+    "app",
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
@@ -49,6 +51,7 @@
   },
   "devDependencies": {
     "@blazetrails/actionmailer": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
