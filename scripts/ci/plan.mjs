@@ -347,7 +347,7 @@ export const LANES = {
   },
   "virtualized-dx-type-tests": {
     gate: "activerecord_affected",
-    run: (c) => !c.docs && (arCore(c) || c.is("trails_tsc_affected") || trailtiesWide(c)),
+    run: (c) => !c.docs && (c.ar || c.is("trails_tsc_affected") || trailtiesWide(c)),
   },
   "repo-checks": {
     gate: "unit_tests_affected",

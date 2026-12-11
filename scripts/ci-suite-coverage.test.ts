@@ -225,7 +225,8 @@ function gateRegex(name: string): RegExp {
  *  All three gate on plain `activerecord_affected` and so run on every
  *  AR PR. The audit asked whether their real source closure is narrower
  *  than the gate. It is not, for any of them — the gates stay as they
- *  are. What each suite actually reads:
+ *  are (re-checked for virtualized-dx-type-tests under NON-SQL JOBS
+ *  READING activerecord_affected below). What each suite actually reads:
  *
  *  - virtualized-dx-type-tests runs `pnpm test:types:virtualized`
  *    (package.json:20), which is `tsc -b packages/activerecord-cli`
@@ -262,13 +263,15 @@ function gateRegex(name: string): RegExp {
  *  NON-SQL JOBS READING activerecord_affected
  *  Since activerecord_affected answers "some SQL-lane suite is upstream-
  *  affected" (sql-lanes.mjs), each non-SQL job reading it picks one answer:
- *  - virtualized-dx-type-tests: core only (ar_scope == ''). Its tsconfig
- *    maps activerecord, activemodel, arel, activesupport, i18n, date and
- *    globalid, all upstream of the core suite; a thor- or actionpack-only
- *    change reaches none of them.
- *  - standalone-ar-install: activerecord-cli's own closure (core, or
- *    packages/activerecord-cli in ar_scope). It packs activerecord-cli's
- *    runtime closure, which includes trailties and thor.
+ *  - virtualized-dx-type-tests: the full graph. Its activerecord tsconfig
+ *    maps actiontext, actionmailbox, activestorage, solid-queue,
+ *    solid-cable and their closures, and `test:types:virtualized` also
+ *    runs trails-tsc over packages/trailties/virtualized-dx-tests, which
+ *    reads trailties and thor.
+ *  - standalone-ar-install: activerecord-cli's own closure (ar_scope ''
+ *    or naming packages/activerecord-cli). run.sh packs the workspace
+ *    `dependencies` of activerecord-cli, transitively; a change to a
+ *    downstream suite (lexxy, turbo) reaches none of them.
  *  - system-tests: the full graph. It runs actiontext, lexxy, turbo and
  *    activestorage system tests, all SQL-lane suites, on trailties apps.
  *  - generated-app-tests: the full graph. A generated app loads every
@@ -1663,22 +1666,26 @@ describe("CI runs every tooling test suite", () => {
     { timeout: 60_000 },
     async () => {
       const runGate = await gateRunner();
-      const thorOnly = await runGate("packages/thor/lib/actions.ts");
-      const { lanes } = plan({
-        event: "pull_request",
-        draft: false,
-        changes: { ...thorOnly, sat_lanes: "activestorage actioncable compat" },
-      });
-      expect(lanes["virtualized-dx-type-tests"].run).toBe(false);
-      expect(lanes["standalone-ar-install"].run).toBe(true);
-      expect(lanes["system-tests"].run).toBe(true);
-      expect(lanes["generated-app-tests"].run).toBe(true);
-      expect(lanes["sqlite-mem-tests"].run).toBe(false);
+      const lanesFor = async (file: string) =>
+        plan({
+          event: "pull_request",
+          draft: false,
+          changes: { ...(await runGate(file)), sat_lanes: "activestorage actioncable compat" },
+        }).lanes;
 
-      const core = await runGate("packages/activerecord/lib/base.ts");
-      const coreLanes = plan({ event: "pull_request", draft: false, changes: core }).lanes;
-      expect(coreLanes["virtualized-dx-type-tests"].run).toBe(true);
-      expect(coreLanes["standalone-ar-install"].run).toBe(true);
+      const thor = await lanesFor("packages/thor/lib/actions.ts");
+      expect(thor["virtualized-dx-type-tests"].run).toBe(true);
+      expect(thor["standalone-ar-install"].run).toBe(true);
+      expect(thor["system-tests"].run).toBe(true);
+      expect(thor["generated-app-tests"].run).toBe(true);
+
+      const turbo = await lanesFor("packages/turbo/lib/index.ts");
+      expect(turbo["standalone-ar-install"].run).toBe(false);
+      expect(turbo["virtualized-dx-type-tests"].run).toBe(true);
+      expect(turbo["system-tests"].run).toBe(true);
+
+      const core = await lanesFor("packages/activerecord/lib/base.ts");
+      expect(core["standalone-ar-install"].run).toBe(true);
     },
   );
 

@@ -194,7 +194,8 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
-      - run: pnpm build
+      - id: build
+        run: pnpm build
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm typecheck
       # RFC 0100: package-size / bundle-size budget (~30s on the build above)
@@ -208,7 +209,7 @@ jobs:
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/boot-graph/measure.mts
       - name: Examples type check
-        if: ${{ !cancelled() && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
         env:
           SKIP: ""
         run: |
@@ -2345,6 +2346,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
+            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
+          fi
           node scripts/ci/bg-gates.mjs start <<'SPEC'
           ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts
           ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb; fi
@@ -2369,7 +2373,7 @@ jobs:
           schema: pnpm exec tsx scripts/schema-compare/compare.ts
           missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
           conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
-          class-paths after ruby-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
+          class-paths after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
           SPEC
       - name: Extract Ruby API
         id: extract-ruby-api
@@ -2393,11 +2397,7 @@ jobs:
         # `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-body-pins.ts
       - name: Bump-ledger gate
-        run: |
-          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
-            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
-          fi
-          pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
       - name: API comparison (calls)
         # Writes the call-set artifact (output/call-mismatches.json) over
         # SIGNIFICANT_CALLS (all ported names except `super` and the
@@ -2566,7 +2566,8 @@ jobs:
         # cross-checks both against the rails-api.json pairing. A stale table or
         # record, a paired class no table can import, or a generated path that
         # disagrees with a const_set-bound one is red. `excluded` only shrinks
-        # against the record at the merge-base with origin/main, so fetch it.
+        # against the record at the merge-base with origin/main, fetched by
+        # "Start background gates".
         run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate
         # RFC 0092. Fails on any retired compare-script spelling reintroduced

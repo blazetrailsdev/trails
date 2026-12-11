@@ -286,7 +286,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    after a convergence. CI runs `pnpm parity:promises:ci` over the packages
    the PR changes.
 
-## Example apps typecheck (`Examples Type Check`)
+## Example apps typecheck (Build & Type Check's `Examples type check` step)
 
 The "Examples type check" step of the `Build & Type Check` CI job runs
 `pnpm typecheck` in every `examples/*` app whose `package.json` has a
