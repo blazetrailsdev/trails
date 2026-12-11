@@ -5,41 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>A shared trails app</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        font-family: system-ui, sans-serif;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-      }
-      #share-bar {
-        padding: 0.4rem 0.8rem;
-        font-size: 0.85rem;
-        border-bottom: 1px solid #ddd;
-      }
-      #share-view {
-        flex: 1;
-        border: 0;
-        width: 100%;
-      }
-      #share-ended {
-        margin: 3rem auto;
-        max-width: 32rem;
-        text-align: center;
-      }
-    </style>
     <script type="module" src="/src/share/guest.ts"></script>
   </head>
-  <body>
-    <div id="share-bar">
+  <body
+    style="margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: system-ui"
+  >
+    <div id="share-bar" style="padding: 0.4rem 0.8rem; border-bottom: 1px solid #ddd">
       A trails app shared from another browser: <span id="share-status">connecting…</span>
     </div>
-    <iframe id="share-view" title="The shared app" hidden></iframe>
-    <div id="share-ended" hidden>
+    <iframe id="share-view" style="flex: 1; border: 0" title="The shared app" hidden></iframe>
+    <div id="share-ended" style="margin: 3rem auto; text-align: center" hidden>
       <h1>The host stopped sharing</h1>
       <p>The app ran in the host's browser tab, and that tab ended the share or closed.</p>
     </div>

@@ -19,10 +19,8 @@ let next = 1;
 const pending = new Map<number, MessagePort>();
 
 function stopped(port: MessagePort): void {
-  const body = new TextEncoder().encode(
-    '<p style="font-family:system-ui">The host stopped sharing.</p>',
-  );
-  port.postMessage({ status: 503, headers: [["content-type", "text/html; charset=utf-8"]], body });
+  const body = new TextEncoder().encode("<p>The host stopped sharing.</p>");
+  port.postMessage({ status: 503, headers: [["content-type", "text/html"]], body });
 }
 
 function end(): void {
@@ -45,12 +43,9 @@ navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
   }
   if (event.data?.type !== "sw:request") return;
   if (ended || channel?.readyState !== "open") return stopped(port);
-  const { method, url, headers, body } = event.data as {
-    method: string;
-    url: string;
-    headers: [string, string][];
+  const { method, url, headers, body } = event.data as Omit<Exchange, "body"> & {
     body: ArrayBuffer | null;
-  };
+  } & { method: string; url: string };
   const id = next++;
   pending.set(id, port);
   send(channel, { t: "req", id, method, url, headers }, body ? new Uint8Array(body) : null).catch(

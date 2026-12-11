@@ -99,7 +99,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     text
       .replaceAll(`${base}preview/${key}`, `${base}preview/${tab}`)
       .replaceAll(`${base}rt/${key}/`, `${base}rt/${tab}/`)
-      .replaceAll(shareOrigin, location.origin);
+      .replaceAll(shareOrigin!, location.origin);
 
   const ask = (frame: Window, message: Record<string, unknown>) => {
     const port = new MessageChannel();

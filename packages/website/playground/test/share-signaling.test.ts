@@ -14,14 +14,16 @@ describe("share signaling", () => {
     await Promise.all([mf?.dispose(), expiring?.dispose()]);
   });
   const at = (path: string, share = "share-0001") => `http://share.test/shares/${share}/${path}`;
+  const put = (on: Miniflare, url: string, body: string, headers = {}) =>
+    on.dispatchFetch(url, { method: "PUT", body, headers });
   const claim = (on: Miniflare, share = "share-0001", headers = HOST) =>
     on.dispatchFetch(`http://share.test/shares/${share}`, { method: "PUT", headers });
 
   it("relays one offer and one answer per guest, and forgets each once read", async () => {
     expect((await claim(mf)).status).toBe(204);
     expect((await mf.dispatchFetch(at("offers"), { headers: HOST })).status).toBe(204);
-    await mf.dispatchFetch(at("offers/guest-0001"), { method: "PUT", body: "offer 1" });
-    await mf.dispatchFetch(at("offers/guest-0002"), { method: "PUT", body: "offer 2" });
+    await put(mf, at("offers/guest-0001"), "offer 1");
+    await put(mf, at("offers/guest-0002"), "offer 2");
     expect(await (await mf.dispatchFetch(at("offers"), { headers: HOST })).json()).toEqual({
       guest: "guest-0001",
       sdp: "offer 1",
@@ -33,11 +35,7 @@ describe("share signaling", () => {
     expect((await mf.dispatchFetch(at("offers"), { headers: HOST })).status).toBe(204);
 
     expect((await mf.dispatchFetch(at("answers/guest-0001"))).status).toBe(204);
-    await mf.dispatchFetch(at("answers/guest-0001"), {
-      method: "PUT",
-      body: "answer 1",
-      headers: HOST,
-    });
+    await put(mf, at("answers/guest-0001"), "answer 1", HOST);
     expect((await mf.dispatchFetch(at("answers/guest-0002"))).status).toBe(204);
     const answer = await mf.dispatchFetch(at("answers/guest-0001"));
     expect(await answer.json()).toEqual({ guest: "guest-0001", sdp: "answer 1" });
@@ -47,23 +45,15 @@ describe("share signaling", () => {
   it("lets only the host's token read offers and write answers", async () => {
     await claim(mf);
     expect((await claim(mf, "share-0001", { "x-share-host": "guest-token-01" })).status).toBe(403);
-    await mf.dispatchFetch(at("offers/guest-0004"), { method: "PUT", body: "offer" });
+    await put(mf, at("offers/guest-0004"), "offer");
     expect((await mf.dispatchFetch(at("offers"))).status).toBe(403);
-    const forged = await mf.dispatchFetch(at("answers/guest-0004"), {
-      method: "PUT",
-      body: "fake",
-    });
-    expect(forged.status).toBe(403);
+    expect((await put(mf, at("answers/guest-0004"), "fake")).status).toBe(403);
     expect((await mf.dispatchFetch(at("offers"), { headers: HOST })).status).toBe(200);
   });
 
   it("reads a named guest's answer by its whole id", async () => {
     await claim(mf);
-    await mf.dispatchFetch(at("answers/guest-0005-long"), {
-      method: "PUT",
-      body: "answer",
-      headers: HOST,
-    });
+    await put(mf, at("answers/guest-0005-long"), "answer", HOST);
     expect((await mf.dispatchFetch(at("answers/guest-0005"))).status).toBe(204);
     expect((await mf.dispatchFetch(at("answers/guest-0005-long"))).status).toBe(200);
   });
@@ -71,7 +61,7 @@ describe("share signaling", () => {
   it("keeps each share's slots apart and refuses malformed ids", async () => {
     await claim(mf);
     await claim(mf, "share-0002");
-    await mf.dispatchFetch(at("offers/guest-0003"), { method: "PUT", body: "offer" });
+    await put(mf, at("offers/guest-0003"), "offer");
     const other = await mf.dispatchFetch(at("offers", "share-0002"), { headers: HOST });
     expect(other.status).toBe(204);
     expect((await mf.dispatchFetch("http://share.test/shares/x/offers")).status).toBe(404);
@@ -81,12 +71,8 @@ describe("share signaling", () => {
 
   it("forgets an unread offer or answer after its TTL", async () => {
     await claim(expiring);
-    await expiring.dispatchFetch(at("offers/guest-0001"), { method: "PUT", body: "offer" });
-    await expiring.dispatchFetch(at("answers/guest-0001"), {
-      method: "PUT",
-      body: "answer",
-      headers: HOST,
-    });
+    await put(expiring, at("offers/guest-0001"), "offer");
+    await put(expiring, at("answers/guest-0001"), "answer", HOST);
     await new Promise((resolve) => setTimeout(resolve, 500));
     await claim(expiring);
     expect((await expiring.dispatchFetch(at("offers"), { headers: HOST })).status).toBe(204);
