@@ -218,6 +218,12 @@ export default defineConfig({
         },
         { text: "Contributing", link: "/guides/#contributing" },
       ],
+      "/playground/": [
+        {
+          text: "Playground",
+          items: [{ text: "How the playground works", link: "/playground/" }],
+        },
+      ],
       ...(docsVersion ? {} : { "/api/": apiSidebar() }),
     },
 
