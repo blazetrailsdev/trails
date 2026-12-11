@@ -89,32 +89,36 @@ session's), redirects followed by the session, no HTML5 validation, and
 queries that document (`doc` below). A `get` followed by a fill therefore
 fills the page the `get` returned, as webrat does.
 
-| webrat                               | trails                                                                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `visit path`                         | `await get(path)`, then follow redirects                                                                                        |
-| `fill_in "x", with: v`               | set the `value` of `field("x")`; on a `type="email"` field, `setAttribute("value", v)`                                          |
-| `check "x"` / `uncheck "x"`          | set `field("x").checked`                                                                                                        |
-| `click_button "x"`                   | submit the form of the first of `getAllByRole(doc, "button", { name: re("x") })`, then follow redirects                         |
-| `click_button` (no value)            | submit the first button's form                                                                                                  |
-| `click_link "x"`                     | `get` the `href` of the link with the shortest text among `getAllByRole(doc, "link", { name: re("x") })`, then follow redirects |
-| `assert_contain "x"`                 | `expect(doc.body.textContent.replace(/\s+/g, " ")).toContain("x")`                                                              |
-| `assert_contain /re/`                | `expect(doc.body.textContent).toMatch(/re/)`                                                                                    |
-| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                                             |
-| `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                                                   |
-| `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                                                |
-| `assert_raise Webrat::NotFoundError` | the step's `queryAll*` query, `expect(…).toHaveLength(0)`                                                                       |
-| `header k, v`                        | merged into the `headers` (or `env`) of the requests the rows above make, never a direct `get` / `post` / `delete`              |
-| `current_url`                        | the session's `request.url`                                                                                                     |
+| webrat                               | trails                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `visit path`                         | `await get(path)`, then follow redirects                                                                                                                                 |
+| `fill_in "x", with: v`               | set the `value` of `field("x")`; on a `type="email"` field, `setAttribute("value", v)`                                                                                   |
+| `check "x"` / `uncheck "x"`          | set `field("x").checked`                                                                                                                                                 |
+| `click_button "x"`                   | submit the form of the first of `getAllByRole(doc, "button")` whose value matches `/^\W*x/i`, whose id is `x`, or whose inner HTML matches `/x/i`, then follow redirects |
+| `click_button` (no value)            | submit the first button's form                                                                                                                                           |
+| `click_link "x"`                     | `get` the `href` of the shortest-text link among `getAllByRole(doc, "link")` whose text or title matches `/x/i` or whose id is `x`, then follow redirects                |
+| `assert_contain "x"`                 | `expect(doc.body.textContent.replace(/\s+/g, " ")).toContain("x")`                                                                                                       |
+| `assert_contain /re/`                | `expect(doc.body.textContent).toMatch(/re/)`                                                                                                                             |
+| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                                                                                      |
+| `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                                                                                            |
+| `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                                                                                         |
+| `assert_raise Webrat::NotFoundError` | the step's `queryAll*` query, `expect(…).toHaveLength(0)`                                                                                                                |
+| `header k, v`                        | merged into the `headers` (or `env`) of the requests the rows above make, never a direct `get` / `post` / `delete`                                                       |
+| `current_url`                        | the recorded URL (below)                                                                                                                                                 |
 
 - **`field("x")`** is webrat's field lookup (`field_locator.rb`): the element
   whose id is `x`, else whose name is `x`, else the shortest label matching
-  `/^\W*x(\b|\Z)/i`: the first of `getAllByLabelText(doc, re("x"))` sorted by label text length. `re("x")` is that
-  pattern with `x` regex-escaped, so `"Forgot your password?"` is literal.
-- **Following redirects** is `while (response.isRedirect) await followRedirect()`,
-  as webrat's rails adapter does, passing the same headers as the request
-  that redirected.
-- **Every request a row makes sends `Referer`** set to the current URL
-  (`webrat/core/session.rb:113-115`). devise's failure app redirects to it
+  `/^\W*x(\b|$)/i` (webrat's Ruby `\Z` is JS `$`): the first of `getAllByLabelText(doc, re("x"))` sorted by label text length. `re("x")` is that
+  pattern with `x` regex-escaped; so is `x` in the button and link patterns.
+- **Following redirects** is webrat's `Session#request_page` loop, not
+  `followRedirectBang()`: while the response is a 301, 302, 303 or 307 to the
+  same host, `get` its `Location` with the custom `header`s, always as GET.
+- **The test support records a URL**: the URL of the last request a row
+  made, redirects included. A direct `get` / `post` / `delete` does not change
+  it (`authenticatable_test.rb:524-532`). `current_url`, `Referer` and a blank
+  form `action` read it.
+- **Every request a row makes sends `Referer`** set to the recorded URL,
+  and none before the first (`webrat/core/session.rb:113-115`). devise's failure app redirects to it
   (`devise/lib/devise/failure_app.rb:142`; `timeoutable_test.rb:78-87`).
 - **A query that can match several elements is a `getAll*` query.** A
   `getBy*` query throws on a second match where webrat picks one, so it would
