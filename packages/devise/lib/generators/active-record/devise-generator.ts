@@ -154,7 +154,9 @@ export class DeviseGenerator extends Base {
     return `${Trails.RAILS_VERSION.MAJOR}.${Trails.RAILS_VERSION.MINOR}`;
   }
 
-  override primaryKeyType = (): string | undefined => this.primaryKeyString();
+  override primaryKeyType(): string | undefined {
+    return this.primaryKeyString();
+  }
 
   primaryKeyString(): string | undefined {
     const keyString = (this.options as { primaryKeyType?: string }).primaryKeyType;
