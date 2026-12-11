@@ -65,6 +65,7 @@ const SKIPPED = new Set(["activerecord-test-support", ...Object.keys(APP_PACKAGE
  * barrel table and no extra module.
  */
 const SEATED_PACKAGES = new Set([
+  "activejob",
   "activesupport",
   "tzinfo",
   "vite-assets",
@@ -178,6 +179,8 @@ const LAZY_DIRS: Record<string, string[]> = {
   ],
   activesupport: ["executor/test-helper.ts"],
   actiontext: ["encrypted-rich-text.ts", "generators/", "rich-text.ts"],
+  devise: ["generators/"],
+  responders: ["generators/"],
   "solid-cable": ["generators/"],
   "solid-cache": ["generators/"],
   "solid-queue": ["generators/"],

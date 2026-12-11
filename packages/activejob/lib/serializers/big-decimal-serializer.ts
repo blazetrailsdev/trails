@@ -12,9 +12,13 @@ export class BigDecimalSerializer extends ObjectSerializer {
     return new BigDecimal(hashAref(hash, "value") as string);
   }
 
-  /** @internal */
-  protected klass(): typeof BigDecimal {
+  klass(): typeof BigDecimal {
     return BigDecimal;
   }
 }
 Serializers.BigDecimalSerializer = BigDecimalSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => BigDecimalSerializer, null, "ActiveJob::Serializers::BigDecimalSerializer"],
+]);

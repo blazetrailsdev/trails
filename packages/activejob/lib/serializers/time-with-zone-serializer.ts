@@ -20,9 +20,13 @@ export class TimeWithZoneSerializer extends ObjectSerializer {
     );
   }
 
-  /** @internal */
-  protected klass(): typeof TimeWithZone {
+  klass(): typeof TimeWithZone {
     return TimeWithZone;
   }
 }
 Serializers.TimeWithZoneSerializer = TimeWithZoneSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => TimeWithZoneSerializer, null, "ActiveJob::Serializers::TimeWithZoneSerializer"],
+]);

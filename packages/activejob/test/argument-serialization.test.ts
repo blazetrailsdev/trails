@@ -70,7 +70,7 @@ class MyStringSerializer extends ObjectSerializer {
   }
 
   /** @internal */
-  protected klass(): typeof MyString {
+  klass(): typeof MyString {
     return MyString;
   }
 }
@@ -201,7 +201,7 @@ describe("ArgumentSerializationTest", () => {
       expect(deserialized).toBeExactInstanceOf(MyString);
       expect(deserialized).toEqualRuby(myString);
     } finally {
-      Serializers._additionalSerializers = originalSerializers;
+      Serializers.setSerializers(originalSerializers);
     }
   });
 

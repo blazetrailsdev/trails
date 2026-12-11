@@ -9,6 +9,7 @@ import {
   PACKAGE_GATES,
   gates,
   isAdditiveRegistration,
+  pickNightlyBase,
   plan,
   laneClosure,
   planInput,
@@ -53,9 +54,8 @@ const READY_PR = { event: "pull_request", draft: false };
 const DRAFT_PR = { event: "pull_request", draft: true };
 
 describe("plan: SQL lanes", () => {
-  it("runs sqlite, postgres and maria in full on a ready PR touching the core", () => {
+  it("runs sqlite and postgres in full on a ready PR touching the core", () => {
     expect(running({ ...READY_PR, changes: changes() })).toEqual([
-      "maria-tests[1,2,3]",
       "postgres-tests[1,2,3]",
       "sqlite-tests[1,2,3]",
     ]);
@@ -77,7 +77,6 @@ describe("plan: SQL lanes", () => {
 
   it("narrows the sharded lanes to one leg when the scope is a downstream package", () => {
     expect(running({ ...READY_PR, changes: changes({ ar_scope: "packages/devise" }) })).toEqual([
-      "maria-tests[1]",
       "postgres-tests[1]",
       "sqlite-tests[1]",
     ]);
@@ -120,7 +119,6 @@ describe("plan: SQL lanes", () => {
 
   it("runs a push to main in full, without the second passes", () => {
     expect(running({ event: "push", changes: changes() })).toEqual([
-      "maria-tests[1,2,3]",
       "postgres-tests[1,2,3]",
       "sqlite-tests[1,2,3]",
     ]);
@@ -129,11 +127,22 @@ describe("plan: SQL lanes", () => {
   it("runs sqlite-mem-tests and bun-tests on the nightly, whose changes output is docs-only", () => {
     expect(
       running({ event: "schedule", schedule: NIGHTLY, changes: changes({ docs_only: "true" }) }),
-    ).toEqual(["bun-tests[1,2,3]", "sqlite-mem-tests[1,2]"]);
+    ).toEqual([
+      "bun-tests[1,2,3]",
+      "maria-prepared-tests",
+      "maria-tests[1,2,3]",
+      "sqlite-mem-tests[1,2]",
+    ]);
+    expect(
+      running({
+        event: "schedule",
+        schedule: NIGHTLY,
+        changes: changes({ docs_only: "true", activerecord_affected: "false" }),
+      }),
+    ).toEqual([]);
   });
 
   it("runs no gated lane when its gate output is false", () => {
-    const exceptions = { "sqlite-mem-tests": { schedule: NIGHTLY } };
     const gated = Object.entries(LANES).filter(
       ([job]) => SQL_JOBS.includes(job) && job !== "bun-tests",
     );
@@ -146,9 +155,7 @@ describe("plan: SQL lanes", () => {
           changes: changes({ [lane.gate]: "false" }),
         };
         expect(plan(input).lanes[job].run, `${job} on ${event}`).toBe(false);
-        if (exceptions[job]) {
-          expect(plan({ ...input, ...exceptions[job] }).lanes[job].run).toBe(true);
-        }
+        expect(plan({ ...input, schedule: NIGHTLY }).lanes[job].run, `${job} nightly`).toBe(false);
       }
     }
   });
@@ -185,12 +192,9 @@ describe("plan composed with sqlLanes on the workspace graph", () => {
     });
 
   it.each([
-    [
-      ["packages/activerecord/lib/relation.ts"],
-      ["maria-tests[1,2,3]", "postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"],
-    ],
+    [["packages/activerecord/lib/relation.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/ruby-compat/lib/a.ts"], ["sqlite-tests[1,2,3]"]],
-    [["packages/devise/lib/a.ts"], ["maria-tests[1]", "postgres-tests[1]", "sqlite-tests[1]"]],
+    [["packages/devise/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
     [["packages/website/lib/a.ts"], []],
   ])("%j", (files, expected) => {
     expect(lanesFor(files)).toEqual(expected);
@@ -240,6 +244,9 @@ const ALL_ON = {
   unit_tests_affected: "true",
   website_affected: "true",
   comparison_affected: "true",
+  examples_affected: "true",
+  chat_affected: "true",
+  generators_affected: "true",
   thor_only: "false",
   actioncable_only: "false",
   website_only: "false",
@@ -288,6 +295,8 @@ const SUITE_DEFERRED = {
   ...Object.fromEntries(OPT_IN_LABELS.map((l) => [l, l === "run-full-ci"])),
 };
 const UNDEFERRED = Object.fromEntries(Object.keys(SUITE_DEFERRED).map((k) => [k, true]));
+/** A lane cut from pushes to main: the nightly runs it instead. */
+const OFF_PUSH = { ...UNDEFERRED, push: false };
 
 describe("plan: ci-plan-actionpack-actionview-lanes", () => {
   it("defers actionpack-tests and system-tests on a draft, and runs them on their gate", () => {
@@ -333,7 +342,7 @@ describe("plan: ci-plan-trailties-lanes", () => {
   });
 
   it("runs generated-app-tests on its gates, and run-vite-bundle opts a draft in", () => {
-    const expected = { ...SUITE_DEFERRED, "run-vite-bundle": true };
+    const expected = { ...SUITE_DEFERRED, push: false, "run-vite-bundle": true };
     expect(matrixFor("generated-app-tests", ALL_ON)).toEqual(expected);
     expect(runs("generated-app-tests", ALL_OFF)).toBe(false);
     expect(
@@ -368,7 +377,7 @@ describe("plan: ci-plan-trailties-lanes", () => {
 describe("plan: ci-plan-actioncable-lanes", () => {
   it("runs both actioncable lanes on their gate and satellite lane, on every event", () => {
     for (const job of ["actioncable-redis-tests", "actioncable-postgres-tests"]) {
-      expect(matrixFor(job, ALL_ON), job).toEqual(UNDEFERRED);
+      expect(matrixFor(job, ALL_ON), job).toEqual(OFF_PUSH);
       expect(runs(job, { ...ALL_ON, actioncable_affected: "false" }), job).toBe(false);
       expect(runs(job, { ...ALL_ON, sat_lanes: "activestorage compat" }), job).toBe(false);
       expect(runs(job, { ...ALL_ON, docs_only: "true" }), job).toBe(false);
@@ -434,19 +443,27 @@ describe("plan: ci-plan-lint-shards", () => {
 describe("plan: ci-plan-remaining-lanes", () => {
   const CASES = {
     "build-and-typecheck": UNDEFERRED,
-    "virtualized-dx-type-tests": UNDEFERRED,
+    "virtualized-dx-type-tests": OFF_PUSH,
     "repo-checks": UNDEFERRED,
     "unit-tests": SUITE_DEFERRED,
     "leaf-tests": SUITE_DEFERRED,
     "trails-tsc-tests": UNDEFERRED,
-    "standalone-ar-install": UNDEFERRED,
-    "activestorage-cloud-tests": UNDEFERRED,
-    website: UNDEFERRED,
+    "standalone-ar-install": OFF_PUSH,
+    "activestorage-cloud-tests": OFF_PUSH,
+    website: OFF_PUSH,
+    "chat-tests": OFF_PUSH,
+    "chat-system-tests": OFF_PUSH,
     "rails-comparison": UNDEFERRED,
   };
   it.each(Object.entries(CASES))("pins %s on every event and label", (job, expected) => {
     expect(matrixFor(job, ALL_ON)).toEqual(expected);
-    expect(runs(job, { ...ALL_ON, docs_only: "true" })).toBe(false);
+    const docs = {
+      ...ALL_ON,
+      docs_only: "true",
+      examples_affected: "false",
+      chat_affected: "false",
+    };
+    expect(runs(job, docs)).toBe(false);
   });
 
   it("runs no gated lane when every gate is off", () => {
@@ -485,7 +502,9 @@ describe("plan: ci-plan-remaining-lanes", () => {
     expect(as({ ar_scope: "packages/devise" })["activestorage-cloud-tests"].run).toBe(false);
     expect(as({ ar_scope: "packages/activestorage" })["activestorage-cloud-tests"].run).toBe(true);
     expect(as({}, { ...READY_PR, fork: true })["activestorage-s3-public-tests"].run).toBe(false);
-    expect(as({}, { event: "push", fork: true })["activestorage-s3-public-tests"].run).toBe(true);
+    expect(as({}, { ...EVENTS.schedule, fork: true })["activestorage-s3-public-tests"].run).toBe(
+      true,
+    );
   });
 
   it("runs the parity chain and papers on their own outputs", () => {
@@ -542,7 +561,8 @@ describe("gates: the changes job's outputs", () => {
   it("skips the public-bucket S3 lane where its role variable is unset", () => {
     const changes = { ...ALL_ON, sat_lanes: "activestorage" };
     const lane = (s3PublicRole) =>
-      plan({ event: "push", changes, s3PublicRole }).lanes["activestorage-s3-public-tests"].run;
+      plan({ ...EVENTS.schedule, changes, s3PublicRole }).lanes["activestorage-s3-public-tests"]
+        .run;
     expect(lane(true)).toBe(true);
     expect(lane(false)).toBe(false);
   });
@@ -677,5 +697,65 @@ describe("graph-derived package gates", () => {
       manifests: fake,
     });
     expect(out.actionpack_affected).toBe("true");
+  });
+});
+
+describe("example and website gates on a pull request", () => {
+  const at = (files, event = "pull_request") => gates({ files, event, manifests: readManifests() });
+
+  it("a package-only change fires neither", () => {
+    const out = at(["packages/activerecord/src/base.ts", "packages/trails-tsc/src/index.ts"]);
+    expect(out.examples_affected).toBe("false");
+    expect(out.website_affected).toBe("false");
+  });
+
+  it("their own paths fire them", () => {
+    expect(at(["examples/chat/app/x.ts"]).examples_affected).toBe("true");
+    expect(at(["packages/website/docs/x.ts"]).website_affected).toBe("true");
+    expect(at(["packages/website/docs/guides/a.md"]).examples_affected).toBe("true");
+    expect(at(["packages/website/playground/main.ts"]).examples_affected).toBe("true");
+    expect(at(["examples/chat/app/x.ts"]).chat_affected).toBe("true");
+    expect(at(["examples/twitter-clone/app/x.ts"]).chat_affected).toBe("false");
+  });
+
+  it("the nightly widens them to the packages they depend on", () => {
+    const nightly = (files) =>
+      gates({ files, event: "schedule", schedule: NIGHTLY, manifests: readManifests() });
+    const pkg = nightly(["packages/trails-tsc/src/index.ts"]);
+    expect(pkg.examples_affected).toBe("true");
+    expect(pkg.website_affected).toBe("true");
+    expect(pkg.chat_affected).toBe("true");
+    expect(pkg.docs_only).toBe("true");
+    const ar = nightly(["packages/devise/lib/a.ts"]);
+    expect(ar.ar_scope).toBe("");
+    expect(nightly(["packages/activerecord/lib/a.ts"]).website_affected).toBe("true");
+    const docs = nightly(["docs/a.md"]);
+    expect(docs.examples_affected).toBe("false");
+    expect(docs.activerecord_affected).toBe("false");
+  });
+
+  it("a push fires both", () => {
+    const out = at(["packages/activerecord/src/base.ts"], "push");
+    expect(out.examples_affected).toBe("true");
+    expect(out.website_affected).toBe("true");
+  });
+});
+
+describe("pickNightlyBase", () => {
+  it("diffs from the newest scheduled run that ran to the end", () => {
+    const runs = [
+      { databaseId: 4, headSha: "d", conclusion: null },
+      { databaseId: 3, headSha: "c", conclusion: "cancelled" },
+      { databaseId: 2, headSha: "b", conclusion: "failure" },
+      { databaseId: 1, headSha: "a", conclusion: "failure" },
+      { databaseId: 0, headSha: "z", conclusion: "success" },
+    ];
+    expect(pickNightlyBase(runs, () => true)).toBe("b");
+    expect(pickNightlyBase(runs, (r) => r.databaseId !== 2)).toBe("a");
+    expect(pickNightlyBase(runs, () => false)).toBe("z");
+    expect(
+      pickNightlyBase([{ databaseId: 3, headSha: "c", conclusion: "cancelled" }], () => true),
+    ).toBe("");
+    expect(pickNightlyBase([], () => true)).toBe("");
   });
 });

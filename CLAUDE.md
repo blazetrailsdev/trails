@@ -341,8 +341,9 @@ as convergence classes.
   build/typecheck, lint and the cheap checks) and reports `CI (draft)`, not
   `CI`: a green draft has not run the sharded test suites, which start when it
   is marked ready for review, as do Playground and the website preview. The
-  SQLite, PG and MariaDB lanes wait for ready too, unless the diff touches
-  adapter paths or the PR carries `run-db-adapters`.
+  SQLite and PG lanes wait for ready too, unless the diff touches adapter
+  paths or the PR carries `run-db-adapters`; MariaDB runs on a PR only then,
+  and otherwise on the nightly.
   Add the `run-full-ci` label to run the suites and adapter lanes on a draft.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
@@ -1030,7 +1031,7 @@ Ruled by the operator on 2026-11-16 (trails#10171).
 comments from the `.d.ts` it emits and keeps block comments, so a line-comment
 directive silences the source while the published declaration still fails
 every app that type-checks without `skipLibCheck`. `examples/browser-sqlite`
-does, and CI's examples-typecheck holds it.
+does, and CI's Examples type check step holds it.
 
 ### Override signature on the instance side
 
@@ -2055,6 +2056,12 @@ the test files that drive it: `test_racc_command.rb` (every test goes through
 `test/helper.rb`), `test_grammar.rb`, `test_grammar_file_parser.rb`,
 `test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`. Ruled by the
 operator on 2026-11-23.
+
+## orm_adapter's non-ActiveRecord adapters are not ported (`DataMapper`, `MongoMapper`, `Mongoid`)
+
+Ratified in [packages/orm-adapter/CLAUDE.md](packages/orm-adapter/CLAUDE.md#orm_adapters-non-activerecord-adapters-are-not-ported-datamapper-mongomapper-mongoid).
+The one-line rule: the DataMapper, MongoMapper and Mongoid adapters and their
+specs are never ported, and their unported-files rows are permanent.
 
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 

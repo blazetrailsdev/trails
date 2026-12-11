@@ -17,3 +17,6 @@ async function performNow(this: ExecutionStateJob): Promise<unknown> {
 export const ExecutionState = defineModule({ performNow });
 
 ActiveJob.ExecutionState = ExecutionState;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ExecutionState, null, "ActiveJob::ExecutionState"]]);

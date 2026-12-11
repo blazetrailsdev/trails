@@ -21,7 +21,7 @@
     "playground:templates": "pnpm --filter @blazetrails/trailties run build:templates",
     "playground:dev": "pnpm run playground:templates && cd playground && vite",
     "playground:smoke": "pnpm run playground:templates && cd playground && node scripts/smoke.mjs",
-    "playground:typecheck": "trails-tsc --schema playground/templates/bookshelf/db/schema.ts --noEmit -p playground/tsconfig.json"
+    "playground:typecheck": "trails-tsc --schema playground/templates/bookshelf/db/schema.ts --noEmit -p playground/tsconfig.json && tsc --noEmit -p playground/signaling/tsconfig.json"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.1",
@@ -33,6 +33,7 @@
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "26.6.11",
     "@types/path-browserify": "^1.0.3",
+    "miniflare": "5.20261203.0-beta",
     "monaco-editor": "0.58.0",
     "playwright": "1.60.0",
     "shiki": "2.5.0",

@@ -1,15 +1,18 @@
+/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 import { subscribe, type AsyncSubscription, type Event } from "@parcel/watcher";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { type Extended, include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
 import { Config as EventConfig } from "./event/config.js";
-import { Processor } from "./event/processor.js";
+import { Loop } from "./event/loop.js";
 import { Queue } from "./event/queue.js";
 import { QueueOptimizer } from "./queue-optimizer.js";
 import { Silencer } from "./silencer.js";
+import { ClassMethods, FSM } from "./fsm.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ListenerOptions {
@@ -25,16 +28,6 @@ export interface ListenerOptions {
 
 /** @noRailsEquivalent PERMANENT */
 export type ListenerBlock = (modified: string[], added: string[], removed: string[]) => unknown;
-
-type State = "initializing" | "backendStarted" | "processingEvents" | "paused" | "stopped";
-
-const STATES: Record<State, State[]> = {
-  initializing: ["backendStarted", "stopped"],
-  backendStarted: ["processingEvents", "stopped"],
-  processingEvents: ["paused", "stopped"],
-  paused: ["processingEvents", "stopped"],
-  stopped: ["backendStarted"],
-};
 
 const DEFAULTS: ListenerOptions = {
   debug: false,
@@ -52,17 +45,19 @@ const ACTIONS: Record<Event["type"], string> = {
   delete: "removed",
 };
 
+export interface Listener extends Included<typeof FSM> {
+  readonly state: string;
+}
+
 export class Listener {
   private _dirs: string[];
   private _options: ListenerOptions;
-  /** @internal */
-  _state: State = "initializing";
   private _subscriptions: AsyncSubscription[] = [];
   private _queue: Queue;
   private _silencer: Silencer;
   private _silencerController: InstanceType<typeof Silencer.Controller>;
-  private _processor: Processor;
-  private _timer: ReturnType<typeof setTimeout> | null = null;
+  /** @internal */
+  _processor: Loop;
   private _queueThread: Thread | null = null;
 
   /** @missingRailsArgs new — PERMANENT */
@@ -90,41 +85,43 @@ export class Listener {
       block,
     );
 
-    this._processor = new Processor(pconfig);
+    this._processor = new Loop(pconfig);
+
+    this.initializeFsm();
   }
 
   async start(): Promise<void> {
-    switch (this._state) {
-      case "initializing":
-        await this._transition("backendStarted");
-        await this._transition("processingEvents");
+    switch (this.state) {
+      case ":initializing":
+        await this._transition(":backendStarted");
+        await this._transition(":processingEvents");
         break;
-      case "paused":
-        await this._transition("processingEvents");
+      case ":paused":
+        await this._transition(":processingEvents");
         break;
       default:
-        throw new ArgumentError(`cannot start from state ${rbInspect(`:${this._state}`)}`);
+        throw new ArgumentError(`cannot start from state ${rbInspect(this.state)}`);
     }
   }
 
   async stop(): Promise<void> {
-    await this._transition("stopped");
+    await this._transition(":stopped");
   }
 
   async pause(): Promise<void> {
-    await this._transition("paused");
+    await this._transition(":paused");
   }
 
   isProcessing(): boolean {
-    return this._state === "processingEvents";
+    return this.state === ":processingEvents";
   }
 
   isPaused(): boolean {
-    return this._state === "paused";
+    return this.state === ":paused";
   }
 
   isStopped(): boolean {
-    return this._state === "stopped";
+    return this.state === ":stopped";
   }
 
   ignore(regexps: RegExp | RegExp[]): void {
@@ -137,31 +134,6 @@ export class Listener {
 
   only(regexps: RegExp | RegExp[]): void {
     this._silencerController.replaceWithOnly(regexps);
-  }
-
-  /** @internal */
-  async _transition(newState: State): Promise<void> {
-    if (this._state === newState) return;
-    if (!STATES[this._state].includes(newState)) {
-      const valid = STATES[this._state].join(", ");
-      throw new ArgumentError(
-        `Listener can't change state from '${this._state}' to '${newState}', only to: ${valid}`,
-      );
-    }
-    this._state = newState;
-    switch (newState) {
-      case "backendStarted":
-        await this._startBackend();
-        break;
-      case "processingEvents":
-        if (!this._queue.isEmpty()) this._scheduleProcessChanges();
-        break;
-      case "stopped":
-        await this._stopBackend();
-        if (this._timer != null) clearTimeout(this._timer);
-        this._timer = null;
-        break;
-    }
   }
 
   private async _startBackend(): Promise<void> {
@@ -193,33 +165,50 @@ export class Listener {
 
   private async _queueChanges(root: string, events: Event[]): Promise<void> {
     const types = await Promise.all(events.map((event) => File.isDirectoryAsync(event.path)));
-    if (this._state === "stopped") return;
+    if (this.state === ":stopped") return;
     events.forEach((event, i) => {
       const relativePath = event.path.slice(root.length + 1);
       const type = types[i] ? "dir" : "file";
       if (this._silencer.isSilenced(relativePath, type)) return;
       this._queue.append([type, ACTIONS[event.type], root, relativePath, null]);
     });
-    if (this._state === "processingEvents") this._scheduleProcessChanges();
   }
 
-  private _scheduleProcessChanges(): void {
-    if (this._timer != null || this._queue.isEmpty()) return;
-    const latency = this._processor.config.minDelayBetweenEvents;
-    this._timer = setTimeout(() => {
-      if (this._state !== "processingEvents") {
-        this._timer = null;
-        return;
-      }
-      new Thread(async () => {
-        try {
-          const event = await this._queue.pop();
-          if (event != null) await this._processor._processChanges(event);
-        } finally {
-          this._timer = null;
-          if (this._state === "processingEvents") this._scheduleProcessChanges();
-        }
-      });
-    }, latency * 1000);
+  static {
+    include(this, FSM);
+    const ListenerFSM = this as typeof Listener & Extended<typeof ClassMethods>;
+
+    ListenerFSM.startState(":initializing");
+
+    ListenerFSM.state(":initializing", { to: [":backendStarted", ":stopped"] });
+
+    ListenerFSM.state(
+      ":backendStarted",
+      { to: [":processingEvents", ":stopped"] },
+      async function (this: Listener) {
+        await this._startBackend();
+      },
+    );
+
+    ListenerFSM.state(
+      ":processingEvents",
+      { to: [":paused", ":stopped"] },
+      async function (this: Listener) {
+        await this._processor.start();
+      },
+    );
+
+    ListenerFSM.state(
+      ":paused",
+      { to: [":processingEvents", ":stopped"] },
+      function (this: Listener) {
+        this._processor.pause();
+      },
+    );
+
+    ListenerFSM.state(":stopped", { to: [":backendStarted"] }, async function (this: Listener) {
+      await this._stopBackend();
+      await this._processor.stop();
+    });
   }
 }

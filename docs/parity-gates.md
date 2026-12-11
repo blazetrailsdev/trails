@@ -286,14 +286,15 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    after a convergence. CI runs `pnpm parity:promises:ci` over the packages
    the PR changes.
 
-## Example apps typecheck (`Examples Type Check`)
+## Example apps typecheck (Build & Type Check's `Examples type check` step)
 
-The `Examples Type Check` CI job runs `pnpm typecheck` in every `examples/*`
-app whose `package.json` has a `typecheck` script, on any change under
-`packages/` or `examples/`. An app is only an API consumer, so a type-only
+The "Examples type check" step of the `Build & Type Check` CI job runs
+`pnpm typecheck` in every `examples/*` app whose `package.json` has a
+`typecheck` script, on any change under `packages/`, `examples/` or
+`scripts/guides-typecheck/` (`examples_affected`). An app is only an API consumer, so a type-only
 break in a package's published surface (an export, a declaration, a writer
 type) reds here before an app finds it. The apps it leaves out, each with its
-reason, are listed in the job's `SKIP` variable.
+reason, are listed in the step's `SKIP` variable.
 
 ## Bump ledger (`parity:api:pins:ledger`)
 

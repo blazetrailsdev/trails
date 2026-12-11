@@ -8,9 +8,11 @@ export class TimeSerializer extends TimeObjectSerializer {
     return Time.iso8601(hashAref(hash, "value") as string);
   }
 
-  /** @internal */
-  protected klass(): typeof Time {
+  klass(): typeof Time {
     return Time;
   }
 }
 Serializers.TimeSerializer = TimeSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => TimeSerializer, null, "ActiveJob::Serializers::TimeSerializer"]]);

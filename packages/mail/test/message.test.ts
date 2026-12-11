@@ -1715,6 +1715,14 @@ describe("Mail::Message", () => {
       expect(sort([mail2, mail1])).toEqual([mail2, mail1]);
     });
     describe("==", () => {
+      beforeEach(() => {
+        const time = DateTime.now();
+        vi.spyOn(DateTime, "now").mockReturnValue(time);
+      });
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
       it("should be implemented", () => {
         expect(() => Mail.new().equals(Mail.new())).not.toThrow();
       });

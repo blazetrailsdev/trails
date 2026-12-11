@@ -68,6 +68,82 @@ A Rails test that asserts on a Minitest failure message or `diff` output loses
 that assertion permanently. Record it with a row in
 `packages/<pkg>/parity/assertion-receipts.ts`.
 
+## Porting a webrat call
+
+webrat is not ported or vendored, as Capybara is not
+([packages/actionpack/CLAUDE.md § "System testing runs on Vitest"](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting)).
+A gem test that drives pages through webrat (devise's `test/integration/**`)
+runs no browser, as webrat's `:rails` mode runs none. It stays an
+`IntegrationTest`, finds elements with `@testing-library/dom` queries (the
+query API Playwright's locators mirror) over the session's last response, and
+sends every request through the integration session. No `visit` / `fillIn` /
+`assertContain` helper is added under any name.
+
+So the facts webrat gives a test hold unchanged: one cookie jar (the
+session's), redirects followed by the session, no HTML5 validation, and
+`response.body`, `assert_response`, `assert_template` and
+`request.env["warden"]` reading the last request.
+
+**The page is the last response.** After every request, including a direct
+`get` / `post` / `delete`, the test parses `response.body` with jsdom and
+queries that document (`doc` below). A `get` followed by a fill therefore
+fills the page the `get` returned, as webrat does.
+
+| webrat                               | trails                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `visit path`                         | `await get(path)`, then follow redirects                                                                                                                                 |
+| `fill_in "x", with: v`               | set the `value` of `field("x")`; on a `type="email"` field, `setAttribute("value", v)`                                                                                   |
+| `check "x"` / `uncheck "x"`          | set `field("x").checked`                                                                                                                                                 |
+| `click_button "x"`                   | submit the form of the first of `getAllByRole(doc, "button")` whose value matches `/^\W*x/i`, whose id is `x`, or whose inner HTML matches `/x/i`, then follow redirects |
+| `click_button` (no value)            | submit the first button's form                                                                                                                                           |
+| `click_link "x"`                     | `get` the `href` of the shortest-text link among `getAllByRole(doc, "link")` whose text or title matches `/x/i` or whose id is `x`, then follow redirects                |
+| `assert_contain "x"`                 | `expect(doc.documentElement.textContent.replace(/\s+/g, " ")).toContain("x")`                                                                                            |
+| `assert_contain /re/`                | `expect(doc.documentElement.textContent).toMatch(/re/)`                                                                                                                  |
+| `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                                                                                      |
+| `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                                                                                            |
+| `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                                                                                         |
+| `assert_raise Webrat::NotFoundError` | the step's `queryAll*` query, `expect(…).toHaveLength(0)`                                                                                                                |
+| `header k, v`                        | merged into the `headers` (or `env`) of the requests the rows above make, never a direct `get` / `post` / `delete`                                                       |
+| `current_url`                        | the recorded URL (below)                                                                                                                                                 |
+
+- **`field("x")`** is webrat's field lookup (`field_locator.rb`): the element
+  whose id is `x`, else whose name is `x`, else the shortest label matching
+  `/^\W*x(\b|$)/i` (webrat's Ruby `\Z` is JS `$`): the first of `getAllByLabelText(doc, re("x"))` sorted by label text length. `re("x")` is that
+  pattern with `x` regex-escaped; so is `x` in the button and link patterns.
+- **Following redirects** is webrat's `Session#request_page` loop, not
+  `followRedirectBang()`: while the response is a 301, 302, 303 or 307 to a
+  host whose last two labels match the current host (`internal_redirect?`;
+  the current host is the recorded URL's, else a `Host` custom header, else
+  `www.example.com`, never the session's `host!`), `get` its `Location` with the custom `header`s, always as GET.
+- **Every request a row makes asserts a status in 200..499**, as
+  `request_page` raises `Webrat::PageLoadError` otherwise (`success_code?`).
+- **The test support records a URL**: the URL of the last request a row
+  made, redirects included. A direct `get` / `post` / `delete` does not change
+  it (`authenticatable_test.rb:524-532`). `current_url`, `Referer` and a blank
+  form `action` read it.
+- **Every request a row makes sends `Referer`** set to the recorded URL,
+  and none before the first (`webrat/core/session.rb:113-115`). devise's failure app redirects to it
+  (`devise/lib/devise/failure_app.rb:142`; `timeoutable_test.rb:78-87`).
+- **A query that can match several elements is a `getAll*` query.** A
+  `getBy*` query throws on a second match where webrat picks one, so it would
+  fail a step webrat passes and pass a `NotFoundError` step for the wrong
+  reason.
+- **Submitting a form** sends the form's fields and the clicked button's
+  name and value to the session with the form's `action` and method (its
+  `_method` field where present). It is written once, in the gem's test
+  support, as part of the ported `IntegrationTest` setup, and is not named
+  after a webrat method.
+- **A `type="email"` field keeps its raw value.** A DOM trims an email
+  field's `value` (value sanitization), and webrat submits what was filled.
+  So the value is written with `setAttribute("value", v)`, and submission
+  reads an email field's `value` attribute, not its `.value` or `FormData`
+  (`recoverable_test.rb:90-107`).
+- **`assert_contain`'s String arm collapses whitespace**
+  (`@element.gsub(/\s+/, " ").include?(@content)`, `core/matchers/have_content.rb`);
+  its Regexp arm does not.
+
+Ruled by the operator on 2026-12-11.
+
 ## Rails-private helpers and `@internal` JSDoc
 
 **Rails-private helpers must carry `@internal` JSDoc.** The website's

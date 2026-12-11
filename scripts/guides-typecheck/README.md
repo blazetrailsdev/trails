@@ -9,7 +9,7 @@ Type-checks every ` ```ts ` / ` ```typescript ` code block under
   when the guide is out of date).
 - Syntax errors.
 
-Runs in CI as a step of the Examples Type Check job, on every PR that
+Runs in CI in the Examples type check step of the Build & Type Check job, on every PR that
 touches `packages/`, `examples/` or `scripts/guides-typecheck/`, and on
 main. Run locally with:
 

@@ -443,6 +443,10 @@ const alias = {
     __dirname,
     "packages/trailties/lib/generators/test-case.ts",
   ),
+  "@blazetrails/trailties/generators/active-record": path.resolve(
+    __dirname,
+    "packages/trailties/lib/generators/active-record.ts",
+  ),
   "@blazetrails/trailties/generators": path.resolve(
     __dirname,
     "packages/trailties/lib/generators/index.ts",
@@ -845,6 +849,8 @@ export default defineConfig({
             "packages/solid-cache/test/lib/generators/**",
             "packages/actionmailbox/test/generators/**",
             "packages/actiontext/test/generators/**",
+            "packages/devise/test/generators/**",
+            "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
           // into a template file once for the whole run; workers clone it
@@ -1040,6 +1046,8 @@ export default defineConfig({
             "packages/solid-cache/test/lib/generators/**/*.test.ts",
             "packages/actionmailbox/test/generators/**/*.test.ts",
             "packages/actiontext/test/generators/**/*.test.ts",
+            "packages/devise/test/generators/**/*.test.ts",
+            "packages/responders/test/generators/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",

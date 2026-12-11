@@ -14,11 +14,29 @@ const SKIPPED = [
   "config/environment.*",
 ];
 
+const ROOT = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+
 /** @noRailsEquivalent PERMANENT */
 export function autoloadPlugin(): Plugin {
+  let root: string | undefined;
   return {
     name: "trails:autoload",
     enforce: "post",
+
+    config(config) {
+      const appRoot = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as Record<string, unknown>;
+    },
+
+    configResolved(config) {
+      root = config.root;
+      (globalThis as Record<symbol, string>)[ROOT] = root;
+    },
+
+    closeBundle() {
+      const seat = globalThis as Record<symbol, string | undefined>;
+      if (seat[ROOT] === root) delete seat[ROOT];
+    },
 
     resolveId(source, importer) {
       if (source !== AUTOLOAD || importer === undefined) return null;

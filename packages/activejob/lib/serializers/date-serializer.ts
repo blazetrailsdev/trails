@@ -15,9 +15,11 @@ export class DateSerializer extends ObjectSerializer {
     return dNewByFrags(Date._iso8601(hashAref(hash, "value") as string));
   }
 
-  /** @internal */
-  protected klass(): typeof Date {
+  klass(): typeof Date {
     return Date;
   }
 }
 Serializers.DateSerializer = DateSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateSerializer, null, "ActiveJob::Serializers::DateSerializer"]]);

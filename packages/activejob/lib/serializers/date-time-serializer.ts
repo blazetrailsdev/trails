@@ -8,9 +8,11 @@ export class DateTimeSerializer extends TimeObjectSerializer {
     return dtNewByFrags(Date._iso8601(hashAref(hash, "value") as string));
   }
 
-  /** @internal */
-  protected klass(): typeof DateTime {
+  klass(): typeof DateTime {
     return DateTime;
   }
 }
 Serializers.DateTimeSerializer = DateTimeSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateTimeSerializer, null, "ActiveJob::Serializers::DateTimeSerializer"]]);

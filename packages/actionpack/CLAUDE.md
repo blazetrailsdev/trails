@@ -179,6 +179,12 @@ Rules that follow:
   save path and restores it (`screenshot_helper_test.rb:39-48`). So
   `ScreenshotHelper.screenshotDirectory` holds it, seeded from
   `inject("screenshotDirectory")`.
+- **webrat follows the same rule.** A gem test written against webrat
+  (devise's integration tests) is not given a webrat port, a vendored webrat,
+  or a webrat-named helper. It runs no browser: it stays an `IntegrationTest`
+  and queries the last response with `@testing-library/dom`, per
+  [CONTRIBUTING.md § "Porting a webrat call"](../../CONTRIBUTING.md#porting-a-webrat-call).
+  Ruled by the operator on 2026-12-11.
 - **The library's name is a token rename**, `capybara` → `vitest` in
   `TOKEN_RENAMES`, so a Rails test name that spells it credits at the Vitest
   spelling, as `erb` → `tse` does.

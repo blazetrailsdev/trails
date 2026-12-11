@@ -1,0 +1,27 @@
+import { Migration, IrreversibleMigration } from "@blazetrails/activerecord";
+
+export class AddDeviseTo<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async up()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.changeTable("<%= this.tableName() %>", (t) => {
+<%= this.migrationData() -%>
+
+<% for (const attribute of this.attributes) { -%>
+      t.<%= attribute.type %>("<%= attribute.name %>");
+<% } -%>
+
+      // Uncomment below if timestamps were not included in your original model.
+      // t.timestamps({ null: false });
+    });
+
+    await this.addIndex("<%= this.tableName() %>", "email",                { unique: true });
+    await this.addIndex("<%= this.tableName() %>", "reset_password_token", { unique: true });
+    // await this.addIndex("<%= this.tableName() %>", "confirmation_token",   { unique: true });
+    // await this.addIndex("<%= this.tableName() %>", "unlock_token",         { unique: true });
+  }
+
+  async down()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    // By default, we don't want to make any assumption about how to roll back a migration when your
+    // model already existed. Please edit below which fields you would like to remove in this migration.
+    throw new IrreversibleMigration();
+  }
+}

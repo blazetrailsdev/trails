@@ -14,8 +14,9 @@ on:
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-mysql-prepared  — the MYSQL_PREPARED_STATEMENTS AR suite (otherwise
-    #                         only the weekly sweep / workflow_dispatch — it
-    #                         does not run on pushes to main).
+    #                         only the nightly when ActiveRecord changed, the
+    #                         weekly sweep and workflow_dispatch — it does not
+    #                         run on pushes to main).
     #                         Opting in also gates the merge on it: the job is
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
@@ -24,8 +25,9 @@ on:
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
     #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
-    #                         draft PR that doesn't touch adapter paths; they
-    #                         run unconditionally once it is ready for review.
+    #                         draft PR that doesn't touch adapter paths. SQLite
+    #                         and PostgreSQL run once it is ready for review;
+    #                         MariaDB otherwise runs on the nightly.
     #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
     #                         (they otherwise start on ready_for_review).
     #   website             — force the Website build on a PR that doesn't
@@ -40,6 +42,10 @@ on:
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
     types: [opened, synchronize, reopened, labeled, ready_for_review]
+  # Chat, the examples type check, the website, generated apps, the satellite
+  # suites and MariaDB do not run on a push to main: the nightly (07:00) runs
+  # each one whose inputs changed since the last completed scheduled run
+  # (scripts/ci/plan.mjs).
   schedule:
     # Weekly post-merge sweep so slow regressions can't hide between
     # parity-relevant PRs. Monday 06:00 UTC is off-peak on an Ubuntu runner.
@@ -70,6 +76,9 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
@@ -85,6 +94,9 @@ jobs:
       unit_tests_affected: ${{ steps.filter.outputs.unit_tests_affected }}
       website_affected: ${{ steps.filter.outputs.website_affected }}
       comparison_affected: ${{ steps.filter.outputs.comparison_affected }}
+      examples_affected: ${{ steps.filter.outputs.examples_affected }}
+      chat_affected: ${{ steps.filter.outputs.chat_affected }}
+      generators_affected: ${{ steps.filter.outputs.generators_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -121,6 +133,7 @@ jobs:
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
           # Labels live on the PR even when the firing event is `labeled`,
           # `synchronize`, etc., so we can scan them uniformly.
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
@@ -128,7 +141,7 @@ jobs:
         run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.filter.outputs.diff_base || (github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before) }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
@@ -193,15 +206,41 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: ./.github/actions/cache-build
-      - run: pnpm build
-      - run: pnpm typecheck
+      - id: build
+        run: pnpm build
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm typecheck
       # RFC 0100: package-size / bundle-size budget (~30s on the build above)
       # and the minified-bundle runtime smoke for the sideEffects arrays.
-      - run: pnpm tsx scripts/package-size/measure.ts
-      - run: pnpm tsx scripts/package-size/bundle-smoke.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/package-size/measure.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/package-size/bundle-smoke.ts
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
-      - run: pnpm tsx scripts/boot-graph/measure.mts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/boot-graph/measure.mts
+      - name: Examples type check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        env:
+          SKIP: ""
+        run: |
+          status=0
+          for dir in examples/*/; do
+            app=$(basename "$dir")
+            case " $SKIP " in *" $app "*) echo "skip $app"; continue ;; esac
+            node -e "process.exit(require('./${dir}package.json').scripts?.typecheck ? 0 : 1)" || continue
+            echo "::group::$app"
+            (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
+            echo "::endgroup::"
+          done
+          echo "::group::guides"
+          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
+          echo "::endgroup::"
+          echo "::group::website playground"
+          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
+          echo "::endgroup::"
+          exit $status
   lint:
     name: Lint (${{ matrix.shard }})
     needs: [changes, plan]
@@ -642,120 +681,50 @@ jobs:
             fi
           fi
 
-  examples-typecheck:
-    name: Examples Type Check
-    needs: changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      SKIP: ""
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples|scripts/guides-typecheck)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        run: |
-          status=0
-          for dir in examples/*/; do
-            app=$(basename "$dir")
-            case " $SKIP " in *" $app "*) echo "skip $app"; continue ;; esac
-            node -e "process.exit(require('./${dir}package.json').scripts?.typecheck ? 0 : 1)" || continue
-            echo "::group::$app"
-            (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
-            echo "::endgroup::"
-          done
-          echo "::group::guides"
-          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
-          echo "::endgroup::"
-          echo "::group::website playground"
-          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
-          echo "::endgroup::"
-          exit $status
-
   chat-tests:
     name: Chat Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm test
 
   chat-system-tests:
     name: Chat System Tests
-    needs: changes
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['chat-system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - id: gate
-        run: |
-          if [ "${{ github.event_name }}" != pull_request ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(packages|examples/chat)/'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/setup-pnpm
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-version
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - id: playwright-version
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-      - if: steps.gate.outputs.run == 'true'
-        id: playwright-cache
+      - id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-      - if: steps.gate.outputs.run == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
-      - if: steps.gate.outputs.run == 'true'
-        uses: ./.github/actions/cache-build
-      - if: steps.gate.outputs.run == 'true'
-        run: pnpm build
-      - if: steps.gate.outputs.run == 'true'
-        working-directory: examples/chat
+      - uses: ./.github/actions/cache-build
+      - run: pnpm build
+      - working-directory: examples/chat
         env:
           CI: "1"
         run: pnpm build:views && pnpm test:system
@@ -1413,7 +1382,7 @@ jobs:
   # without it every `skipIf(inMemoryDb())` guard is dead code (RFC 0029).
   #
   # A second full pass over the AR suite, so not on every PR or push: it runs on
-  # its own nightly cron (no other job does), on the Monday sweep, on
+  # the nightly cron when ActiveRecord changed, on the Monday sweep, on
   # `workflow_dispatch`, on a PR labelled `run-sqlite-mem`, and on a PR whose
   # diff adds or removes an `inMemoryDb` line (scripts/ci/pr-lanes.sh). It is in the `ci`
   # aggregator's `needs:`, so whenever it does run a failure blocks the merge.
@@ -2358,6 +2327,12 @@ jobs:
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
           key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+      - name: Fetch origin/main and the merge base
+        run: |
+          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
+          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
+            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
+          fi
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
@@ -2387,6 +2362,7 @@ jobs:
           schema: pnpm exec tsx scripts/schema-compare/compare.ts
           missing-call-reasons: pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts
           conventions-doc: pnpm exec tsx packages/parity/lib/conventions-doc.ts --check
+          class-paths after ruby-api,ts-api: pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
           SPEC
       - name: Extract Ruby API
         id: extract-ruby-api
@@ -2410,11 +2386,7 @@ jobs:
         # `pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-body-pins.ts
       - name: Bump-ledger gate
-        run: |
-          if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
-            git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
-          fi
-          pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
+        run: pnpm exec tsx packages/parity/lib/api-compare/lint-bump-ledger.ts
       - name: API comparison (calls)
         # Writes the call-set artifact (output/call-mismatches.json) over
         # SIGNIFICANT_CALLS (all ported names except `super` and the
@@ -2533,17 +2505,6 @@ jobs:
         # `pnpm parity:api:inlined:fix`. The missing-tag arm gates the packages
         # in MISSING_TAG_PACKAGES (lint-inlined-from.ts), an only-grow set.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-inlined-from.ts
-      - name: Class-path table gate
-        # RFC 0213. Each package's src/constants.generated.ts is written from
-        # the walk and constant-residue.json by `pnpm parity:class-paths`; this
-        # cross-checks both against the rails-api.json pairing. A stale table or
-        # record, a paired class no table can import, or a generated path that
-        # disagrees with a const_set-bound one is red. `excluded` only shrinks
-        # against the record at the merge-base with origin/main, so fetch it.
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
-          pnpm exec tsx packages/parity/lib/api-compare/class-paths.ts --check
       - name: Naming-shape gate
         run: |
           set -euo pipefail
@@ -2588,6 +2549,15 @@ jobs:
           git --no-pager diff --stat -- "$baseline" "$mark"
           git --no-pager diff -- "$baseline" "$mark"
           exit 1
+      - name: Class-path table gate
+        # RFC 0213. Each package's src/constants.generated.ts is written from
+        # the walk and constant-residue.json by `pnpm parity:class-paths`; this
+        # cross-checks both against the rails-api.json pairing. A stale table or
+        # record, a paired class no table can import, or a generated path that
+        # disagrees with a const_set-bound one is red. `excluded` only shrinks
+        # against the record at the merge-base with origin/main, fetched by
+        # "Fetch origin/main and the merge base".
+        run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate
         # RFC 0092. Fails on any retired compare-script spelling reintroduced
         # anywhere outside vendor/rails and build output — the aliases in the
@@ -3069,7 +3039,6 @@ jobs:
       - standalone-ar-install
       - promise-counts
       - preflight
-      - examples-typecheck
       - chat-tests
       - chat-system-tests
       - leaf-tests
@@ -3161,7 +3130,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh issue create -R "$GITHUB_REPOSITORY"
-          --title "Nightly sqlite-mem-tests failed"
+          --title "Nightly CI failed"
           --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Job timing report
         if: ${{ always() }}

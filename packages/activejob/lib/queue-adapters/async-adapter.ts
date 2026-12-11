@@ -112,3 +112,10 @@ export class Scheduler {
 QueueAdapters.AsyncAdapter = AsyncAdapter;
 AsyncAdapter.JobWrapper = JobWrapper;
 AsyncAdapter.Scheduler = Scheduler;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => AsyncAdapter, null, "ActiveJob::QueueAdapters::AsyncAdapter"],
+  [() => JobWrapper, null, "ActiveJob::QueueAdapters::AsyncAdapter::JobWrapper"],
+  [() => Scheduler, null, "ActiveJob::QueueAdapters::AsyncAdapter::Scheduler"],
+]);

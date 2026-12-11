@@ -17,9 +17,11 @@ export class DurationSerializer extends ObjectSerializer {
     return new (this.klass())(value, Object.fromEntries(parts as [string, number][]));
   }
 
-  /** @internal */
-  protected klass(): typeof Duration {
+  klass(): typeof Duration {
     return Duration;
   }
 }
 Serializers.DurationSerializer = DurationSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DurationSerializer, null, "ActiveJob::Serializers::DurationSerializer"]]);

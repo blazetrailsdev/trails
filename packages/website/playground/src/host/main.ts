@@ -8,6 +8,7 @@ import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
+import { shareApp } from "./share.ts";
 
 const EXAMPLE_KEY = "trails-browser:example";
 const linked = new URLSearchParams(location.hash.slice(1));
@@ -1469,6 +1470,7 @@ async function start(): Promise<void> {
     urlInput.value = Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].path : "/";
   restart();
   onWiden();
+  shareApp(tabId, () => runtime?.contentWindow);
 }
 
 start().catch((e: unknown) => {

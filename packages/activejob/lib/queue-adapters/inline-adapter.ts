@@ -15,3 +15,6 @@ export class InlineAdapter extends AbstractAdapter {
   }
 }
 QueueAdapters.InlineAdapter = InlineAdapter;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => InlineAdapter, null, "ActiveJob::QueueAdapters::InlineAdapter"]]);

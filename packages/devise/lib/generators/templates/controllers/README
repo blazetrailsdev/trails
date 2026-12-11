@@ -1,0 +1,14 @@
+===============================================================================
+
+Some setup you must do manually if you haven't yet:
+
+  Ensure you have overridden routes for generated controllers in your routes.ts.
+  For example:
+
+    Trails.application.routes().draw(function () {
+      this.deviseFor("users", {
+        controllers: { sessions: "users/sessions" },
+      });
+    });
+
+===============================================================================

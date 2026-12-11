@@ -48,14 +48,18 @@ export interface DeviseNamespace extends AutoloadModule {
     UrlHelpers?: typeof import("./controllers/url-helpers.js").UrlHelpers;
   };
   Hooks: AutoloadModule & { Proxy?: typeof import("./hooks/proxy.js").Proxy };
-  Mailers: AutoloadModule;
+  Mailers: AutoloadModule & { Helpers?: typeof import("./mailers/helpers.js").Helpers };
+  Mailer?: typeof import("./app/mailers/devise/mailer.js").Mailer;
   Strategies: AutoloadModule & {
     Base?: typeof import("./strategies/base.js").Base;
     Authenticatable?: typeof import("./strategies/authenticatable.js").Authenticatable;
     DatabaseAuthenticatable?: typeof import("./strategies/database-authenticatable.js").DatabaseAuthenticatable;
     Rememberable?: typeof import("./strategies/rememberable.js").Rememberable;
   };
-  Test: AutoloadModule;
+  Test: AutoloadModule & {
+    ControllerHelpers?: typeof import("./test/controller-helpers.js").ControllerHelpers;
+    IntegrationHelpers?: typeof import("./test/integration-helpers.js").IntegrationHelpers;
+  };
 }
 
 export const Devise = { name: "Devise", loadPath: {} } as DeviseNamespace;

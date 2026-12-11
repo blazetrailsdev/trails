@@ -136,4 +136,12 @@ describe("Thread (trails)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(await thread.join()).toBe(thread);
   });
+
+  it("join raises ThreadError when the target is the current thread", async () => {
+    const thread: Thread = new Thread(async () => {
+      await Promise.resolve();
+      return thread.join();
+    });
+    await expect(thread.join()).rejects.toThrow("Target thread must not be current thread");
+  });
 });

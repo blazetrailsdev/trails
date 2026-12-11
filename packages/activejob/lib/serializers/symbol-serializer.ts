@@ -13,9 +13,11 @@ export class SymbolSerializer extends ObjectSerializer {
     return toSym(hashAref(argument, "value"));
   }
 
-  /** @internal */
-  protected klass(): typeof rbCSymbol {
+  klass(): typeof rbCSymbol {
     return rbCSymbol;
   }
 }
 Serializers.SymbolSerializer = SymbolSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => SymbolSerializer, null, "ActiveJob::Serializers::SymbolSerializer"]]);

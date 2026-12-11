@@ -7,12 +7,7 @@ import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-he
 import { Time } from "@blazetrails/date";
 import { Devise } from "../../lib/index.js";
 import { DEVISE_ORM, useDeviseSchema } from "../orm/active-record.js";
-import {
-  assertBlank,
-  assertEmailNotSent,
-  assertEmailSent,
-  deliveries,
-} from "../support/assertions.js";
+import { assertBlank, assertEmailNotSent, assertEmailSent } from "../support/assertions.js";
 import { createAdmin, createUser, newUser, swap, validAttributes } from "../support/helpers.js";
 import { Admin } from "../trails-app/app/active-record/admin.js";
 import { User } from "../trails-app/app/active-record/user.js";
@@ -491,8 +486,7 @@ describe("ReconfirmableTest", () => {
     expect(admin.confirmation_token).not.toEqual(token);
   });
 
-  // BLOCKED: devise-mailer
-  it.skip("should send confirmation instructions by email after changing email", async () => {
+  it("should send confirmation instructions by email after changing email", async () => {
     const admin = await createAdmin();
     expect(await admin.confirm()).toBeTruthy();
     await assertEmailSent("new_test@example.com", async () => {
@@ -501,8 +495,7 @@ describe("ReconfirmableTest", () => {
     expect(ActionMailer.Base.deliveries.at(-1)!.body().encoded()).toMatch("new_test@example.com");
   });
 
-  // BLOCKED: devise-mailer
-  it.skip("should send confirmation instructions by email after changing email from nil", async () => {
+  it("should send confirmation instructions by email after changing email from nil", async () => {
     const admin = await createAdmin({ email: null });
     await assertEmailSent("new_test@example.com", async () => {
       expect(await admin.update({ email: "new_test@example.com" })).toBeTruthy();
@@ -636,14 +629,16 @@ describe("ReconfirmableTest", () => {
       const originalEmail = admin.email;
 
       await assertDifference(
-        () => deliveries.length,
+        () => ActionMailer.Base.deliveries.length,
         2,
         async () => {
           expect(await admin.update({ email: "new-email@example.com" })).toBeTruthy();
         },
       );
-      expect(String(deliveries.at(-2)!.to)).toEqual(originalEmail);
-      expect(String(deliveries.at(-1)!.to)).toEqual("new-email@example.com");
+      expect(String(ActionMailer.Base.deliveries.at(-2)!.get("to"))).toEqual(originalEmail);
+      expect(String(ActionMailer.Base.deliveries.at(-1)!.get("to"))).toEqual(
+        "new-email@example.com",
+      );
 
       await assertEmailNotSent(async () => {
         expect(await admin.confirm()).toBeTruthy();

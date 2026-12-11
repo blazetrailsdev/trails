@@ -1,0 +1,5 @@
+Welcome <%= this.email %>!
+
+You can confirm your account through the link below:
+
+[Confirm my account](<%= confirmationUrl(this.resource, { confirmation_token: this.token }) %>)
