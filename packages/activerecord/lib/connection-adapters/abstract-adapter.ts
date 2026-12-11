@@ -30,7 +30,7 @@ import {
   Monitor,
   Notifications,
   NullLock,
-  ThreadLoadInterlockAwareMonitor,
+  ThreadMonitor,
 } from "@blazetrails/activesupport";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
@@ -758,8 +758,8 @@ export interface AbstractAdapter
 
   explain(arel: unknown, binds?: unknown[], options?: ExplainOption[]): Promise<string>;
 
-  /** @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips */
-  dumpSchemaInformation?(): Promise<string | null>;
+  /** @internal */
+  dumpSchemaVersions?(): Promise<string | null>;
 
   /** @internal */
   createTableDefinition?(name: string, options?: Record<string, unknown>): TableDefinition;
@@ -820,7 +820,7 @@ export class AbstractAdapter implements Quoting {
   protected _advisoryLocksEnabled: unknown = true;
   pool: ConnectionPool | NullPool = new NullPool();
   logger: unknown = null;
-  lock: ThreadLoadInterlockAwareMonitor | Monitor | NullLock = new Monitor();
+  lock: ThreadMonitor | Monitor | NullLock = new Monitor();
 
   get owner(): Thread | Fiber | null {
     return this._owner;
@@ -973,7 +973,7 @@ export class AbstractAdapter implements Quoting {
   setLockThread(lockThread: unknown): void {
     this.lock =
       lockThread instanceof Thread
-        ? new ThreadLoadInterlockAwareMonitor()
+        ? new ThreadMonitor()
         : lockThread instanceof Fiber
           ? new Monitor()
           : NullLock;

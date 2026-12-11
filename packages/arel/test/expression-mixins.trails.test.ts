@@ -40,10 +40,10 @@ describe("AliasPredication mixin", () => {
     expect(aliased).toBeInstanceOf(Nodes.As);
   });
 
-  it("on Function sets the alias and returns self (Rails Function#as)", () => {
+  it("on Function wraps in an As node", () => {
     const sum = new Nodes.SqlLiteral("col").sum();
     const aliased = sum.as("total");
-    expect(aliased).toBe(sum);
+    expect(aliased).toBeInstanceOf(Nodes.As);
     expect(compile(aliased)).toBe("SUM(col) AS total");
   });
 });

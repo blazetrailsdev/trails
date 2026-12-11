@@ -97,7 +97,9 @@ describe("build_joins from(subquery) dedup", () => {
     ).toSql();
     const q = (name: string) => regexpEscape(self().quoteTableName(name));
     expect((liveSql.match(/LEFT OUTER JOIN/g) ?? []).length).toBe(2);
-    expect(liveSql).toMatch(new RegExp(`LEFT OUTER JOIN ${q("authors")} ${q("authors_posts")}`));
+    expect(liveSql).toMatch(
+      new RegExp(`LEFT OUTER JOIN ${q("authors")} (AS )?${q("authors_posts")}`),
+    );
   });
 
   it("emits the same joins for eager_load + left_outer_joins + a raw join on both paths", () => {

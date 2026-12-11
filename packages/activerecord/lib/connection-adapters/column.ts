@@ -18,7 +18,7 @@ export class Column {
   name: string;
   sqlTypeMetadata: SqlTypeMetadata | null;
   null: boolean;
-  default: string | Uint8Array | null;
+  default: string | boolean | Uint8Array | null;
   defaultFunction: string | null;
   collation: string | null;
   comment: string | null;
@@ -46,7 +46,7 @@ export class Column {
   /** @inlinedFrom ActiveRecord::ConnectionAdapters::Deduplicable::ClassMethods#new rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/deduplicable.rb:13-15 */
   constructor(
     name: string,
-    defaultValue: string | Uint8Array | null,
+    defaultValue: string | boolean | Uint8Array | null,
     sqlTypeMetadata: SqlTypeMetadata | null = null,
     null_: boolean = true,
     defaultFunction: string | null = null,
@@ -134,7 +134,7 @@ export class Column {
     this.name = hashAref(coder, "name") as string;
     this.sqlTypeMetadata = hashAref(coder, "sql_type_metadata") as SqlTypeMetadata | null;
     this.null = hashAref(coder, "null") as boolean;
-    this.default = hashAref(coder, "default") as string | Uint8Array | null;
+    this.default = hashAref(coder, "default") as string | boolean | Uint8Array | null;
     this.defaultFunction = hashAref(coder, "default_function") as string | null;
     this.collation = hashAref(coder, "collation") as string | null;
     this.comment = hashAref(coder, "comment") as string | null;

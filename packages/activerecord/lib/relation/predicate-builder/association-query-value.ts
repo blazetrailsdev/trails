@@ -1,28 +1,22 @@
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Base } from "../../base.js";
+import type { AssociationReflection } from "../../reflection.js";
 import { ActiveRecord } from "../../namespaces.js";
 import type { Relation } from "../../relation.js";
 import { DeferredPluck } from "./deferred-distinct-pk-in.js";
 
-export interface AssocTableMeta {
-  joinForeignKey: string | string[];
-  joinPrimaryKey(klass?: unknown): string | string[] | null;
-  joinPrimaryType?: string | null;
-  polymorphicNameAssociation?: string | null;
-}
-
 export class AssociationQueryValue {
-  private readonly _associatedTable: AssocTableMeta;
+  private readonly _reflection: AssociationReflection;
   private readonly _value: unknown;
 
-  constructor(associatedTable: AssocTableMeta, value: unknown) {
-    this._associatedTable = associatedTable;
+  constructor(reflection: AssociationReflection, value: unknown) {
+    this._reflection = reflection;
     this._value = value;
   }
 
   /** @internal */
-  private get associatedTable() {
-    return this._associatedTable;
+  private get reflection() {
+    return this._reflection;
   }
 
   /** @internal */
@@ -31,7 +25,7 @@ export class AssociationQueryValue {
   }
 
   queries(): (Record<string, unknown> | Map<unknown, unknown>)[] {
-    const joinForeignKey = this.associatedTable.joinForeignKey;
+    const joinForeignKey = this.reflection.joinForeignKey;
     if (Array.isArray(joinForeignKey)) {
       const idList = this.ids();
       if (idList instanceof ActiveRecord.Relation) {
@@ -67,17 +61,17 @@ export class AssociationQueryValue {
 
   /** @internal */
   private primaryKey(): string | string[] {
-    return this.associatedTable.joinPrimaryKey()!;
+    return this.reflection.joinPrimaryKey()!;
   }
 
   /** @internal */
   private primaryType(): string | null {
-    return this.associatedTable.joinPrimaryType ?? null;
+    return this.reflection.joinPrimaryType ?? null;
   }
 
   /** @internal */
   private polymorphicName(): string | null {
-    return this.associatedTable.polymorphicNameAssociation ?? null;
+    return this.reflection.polymorphicName() ?? null;
   }
 
   /** @internal */

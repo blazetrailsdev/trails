@@ -193,9 +193,9 @@ describe("GeneratorsTest", () => {
   it("fallbacks for generators on find by namespace", async () => {
     Generators.fallbacks()["remarkable"] = "test_unit";
     try {
-      const klass = await Generators.findByNamespace("plugin", "remarkable");
+      const klass = await Generators.findByNamespace("integration", "remarkable");
       expect(klass).toBeTruthy();
-      expect(klass!.namespace()).toEqual("test-unit:plugin");
+      expect(klass!.namespace()).toEqual("test-unit:integration");
     } finally {
       delete Generators.fallbacks()["remarkable"];
     }
@@ -204,9 +204,9 @@ describe("GeneratorsTest", () => {
   it("fallbacks for generators on find by namespace with context", async () => {
     Generators.fallbacks()["remarkable"] = "test_unit";
     try {
-      const klass = await Generators.findByNamespace("remarkable", "trails", "plugin");
+      const klass = await Generators.findByNamespace("remarkable", "trails", "integration");
       expect(klass).toBeTruthy();
-      expect(klass!.namespace()).toEqual("test-unit:plugin");
+      expect(klass!.namespace()).toEqual("test-unit:integration");
     } finally {
       delete Generators.fallbacks()["remarkable"];
     }
