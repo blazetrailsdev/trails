@@ -1730,7 +1730,7 @@ describe("CI runs every tooling test suite", () => {
       trails_tsc_affected: "false",
       trailties_affected: "true",
     };
-    const lanes = (over: Record<string, string>) =>
+    const lanes = (over: Record<string, string | undefined>) =>
       plan({ event: "pull_request", draft: false, changes: { ...base, ...over } }).lanes;
     for (const narrowed of [{ thor_only: "true" }, { actioncable_only: "true" }]) {
       const l = lanes(narrowed);
