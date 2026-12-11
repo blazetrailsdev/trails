@@ -22,7 +22,6 @@ import { TimeSerializer } from "./serializers/time-serializer.js";
 import { ModuleSerializer } from "./serializers/module-serializer.js";
 import { RangeSerializer } from "./serializers/range-serializer.js";
 import { BigDecimalSerializer } from "./serializers/big-decimal-serializer.js";
-import "./constants.generated.js";
 
 Serializers.autoload("ObjectSerializer");
 Serializers.autoload("TimeObjectSerializer");

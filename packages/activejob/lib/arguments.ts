@@ -34,8 +34,8 @@ import {
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { GlobalID, type GlobalIDModel, Locator, MissingModelIdError } from "@blazetrails/globalid";
-import { ActiveJob } from "./namespaces.js";
-import { Serializers } from "./serializers.js";
+import { ActiveJob, Serializers } from "./namespaces.js";
+import "./serializers.js";
 
 export class DeserializationError extends StandardError {
   constructor(errinfo: unknown) {
