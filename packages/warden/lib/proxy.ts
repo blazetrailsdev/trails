@@ -1,7 +1,7 @@
 import { Hash, hashAref, hashAset, hashDelete, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjDup, type Included } from "@blazetrails/ruby-compat/include";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Config } from "./config.js";
 import { Errors } from "./errors.js";
@@ -341,6 +341,8 @@ Proxy.Errors = Errors;
 
 Warden.Proxy = Proxy;
 Warden.UserNotSet = UserNotSet;
+
+rbDeclareIvar(Proxy, "@users", "_users");
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([

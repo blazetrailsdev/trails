@@ -56,7 +56,10 @@ export interface DeviseNamespace extends AutoloadModule {
     DatabaseAuthenticatable?: typeof import("./strategies/database-authenticatable.js").DatabaseAuthenticatable;
     Rememberable?: typeof import("./strategies/rememberable.js").Rememberable;
   };
-  Test: AutoloadModule;
+  Test: AutoloadModule & {
+    ControllerHelpers?: typeof import("./test/controller-helpers.js").ControllerHelpers;
+    IntegrationHelpers?: typeof import("./test/integration-helpers.js").IntegrationHelpers;
+  };
 }
 
 export const Devise = { name: "Devise", loadPath: {} } as DeviseNamespace;

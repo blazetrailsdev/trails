@@ -16,6 +16,9 @@ await import("./trails-app/app/controllers/application-with-fake-engine.js");
 await import("./trails-app/app/controllers/admins/sessions-controller.js");
 await import("./trails-app/app/controllers/publisher/registrations-controller.js");
 await import("./trails-app/app/controllers/publisher/sessions-controller.js");
+await import("./trails-app/app/controllers/home-controller.js");
+await import("./trails-app/app/controllers/streaming-controller.js");
+await import("./trails-app/app/controllers/users-controller.js");
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
 await DatabaseTasks.purge(
