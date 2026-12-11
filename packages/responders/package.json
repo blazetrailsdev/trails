@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/responders",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "A set of responders for Trails, mirroring the responders gem",
   "license": "MIT",
   "repository": {
