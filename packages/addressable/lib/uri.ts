@@ -715,7 +715,7 @@ export class URI {
   set port(newPort: string | number | null) {
     if (newPort != null && rbObjRespondTo(newPort, "toStr")) {
       newPort = URI.unencodeComponent(
-        typeof newPort === "string" ? newPort : (newPort as { toStr(): string }).toStr(),
+        typeof newPort === "string" ? newPort : (newPort as unknown as { toStr(): string }).toStr(),
       ) as string;
     }
 
