@@ -1,3 +1,5 @@
+import { constSet } from "./include.js";
+import { TopLevel } from "./object.js";
 import { Fiber } from "./fiber.js";
 import { Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
@@ -355,3 +357,5 @@ export class MonitorConditionVariable {
 export function newCond(this: object): MonitorConditionVariable {
   return new MonitorConditionVariable(this);
 }
+
+constSet(TopLevel, "Monitor", Monitor);

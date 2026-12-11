@@ -58,16 +58,8 @@ export function quotedBinary(value: BinaryData): string {
   return `x'${value.hex()}'`;
 }
 
-export function quotedTrue(): string {
-  return "1";
-}
-
 export function unquotedTrue(): number {
   return 1;
-}
-
-export function quotedFalse(): string {
-  return "0";
 }
 
 export function unquotedFalse(): number {

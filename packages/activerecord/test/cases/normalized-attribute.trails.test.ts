@@ -3,7 +3,7 @@ import { Company } from "../models/company.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { Base } from "../../lib/base.js";
 import { StringType, ValueType } from "@blazetrails/activemodel";
-import { NormalizedValueType } from "../../lib/normalization.js";
+import { NormalizedValueType } from "@blazetrails/activemodel";
 
 class NormalizedCompany extends Company {}
 class OtherCompany extends Company {}
@@ -104,7 +104,7 @@ describe("NormalizedValueType inspect", () => {
     const inspected = type.inspect();
     expect(inspected).not.toBe("delegated");
     expect(inspected).toMatch(
-      /^#<ActiveRecord::Normalization::NormalizedValueType:0x[0-9a-f]{16} /,
+      /^#<ActiveModel::Attributes::Normalization::NormalizedValueType:0x[0-9a-f]{16} /,
     );
     expect(inspected).toContain("@cast_type=delegated");
     expect(inspected).toContain("@normalize_nil=false");

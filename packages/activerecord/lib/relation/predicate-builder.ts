@@ -1,3 +1,4 @@
+import type { AssociationReflection, ThroughReflection } from "../reflection.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -68,6 +69,7 @@ export class PredicateBuilder {
     if (entriesOf(attributes).length === 0) return [sql("1=0")];
 
     return entriesOf(attributes).flatMap(([key, value]) => {
+      let associatedReflection: AssociationReflection | ThroughReflection | null;
       if (value instanceof DeferredPluck) {
         const arelTable = this.table.arelTable;
         return value.in(
@@ -97,20 +99,22 @@ export class PredicateBuilder {
         return this.table
           .associatedTable(key, block as (name: string) => never)
           .predicateBuilder.expandFromHash(stringifyKeys(value));
-      } else if (this.table.isAssociatedWith(key)) {
-        const associatedTable = this.table.associatedTable(key);
+      } else if ((associatedReflection = this.table.associatedWith(key)) != null) {
         let klass: typeof PolymorphicArrayValue | typeof AssociationQueryValue | undefined;
-        if (associatedTable.isPolymorphicAssociation()) {
+
+        if (associatedReflection.isPolymorphic()) {
           if (!Array.isArray(value)) value = [value];
           klass = PolymorphicArrayValue;
-        } else if (associatedTable.isThroughAssociation()) {
+        } else if (associatedReflection.isThroughReflection()) {
+          const associatedTable = this.table.associatedTable(key);
+
           return associatedTable.predicateBuilder.expandFromHash(
             new Map([[associatedTable.primaryKey, value]]),
           );
         }
 
         klass ||= AssociationQueryValue;
-        const queries = new klass(associatedTable as never, value as never)
+        const queries = new klass(associatedReflection as never, value as never)
           .queries()
           .map((query) =>
             isSameHash(query, attributes) ? [this.get(key, value)] : this.expandFromHash(query),

@@ -1,10 +1,9 @@
 import { TEMPORAL_METHOD_TABLE } from "@blazetrails/ruby-compat/object";
 import { DateTime, type Time } from "@blazetrails/date";
-import { preserveTimezone } from "../date-and-time/compatibility.js";
 import { getlocal, utcOffset } from "./calculations.js";
 
 export function toTime(datetime: DateTime): Time {
-  return preserveTimezone() ? getlocal(datetime, utcOffset(datetime)) : getlocal(datetime);
+  return getlocal(datetime, utcOffset(datetime));
 }
 
 for (const seat of ["Temporal.PlainDateTime", "Temporal.ZonedDateTime"]) {

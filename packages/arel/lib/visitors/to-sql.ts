@@ -115,10 +115,6 @@ export class ToSql extends Visitor {
     collector.append("EXISTS (");
     this.visit(o.expressions, collector);
     collector.append(")");
-    if (o.alias) {
-      collector.append(" AS ");
-      this.visit(o.alias, collector);
-    }
     return collector;
   }
 
@@ -457,10 +453,6 @@ export class ToSql extends Visitor {
     if (o.distinct) collector.append("DISTINCT ");
     this.injectJoin(o.expressions as Nodes.NodeOrValue[], collector, ", ");
     collector.append(")");
-    if (o.alias) {
-      collector.append(" AS ");
-      this.visit(o.alias, collector);
-    }
     return collector;
   }
 
@@ -491,7 +483,7 @@ export class ToSql extends Visitor {
     return this.aggregate("AVG", o, collector);
   }
 
-  private visitArelNodesTableAlias(o: Nodes.TableAlias, collector: SQLString): SQLString {
+  protected visitArelNodesTableAlias(o: Nodes.TableAlias, collector: SQLString): SQLString {
     this.visit(o.relation, collector);
     collector.append(` ${this.quoteTableName(o.name)}`);
     return collector;
@@ -1194,10 +1186,6 @@ export class ToSql extends Visitor {
     if (o.distinct) collector.append("DISTINCT ");
     this.injectJoin(o.expressions as Nodes.NodeOrValue[], collector, ", ");
     collector.append(")");
-    if (o.alias) {
-      collector.append(" AS ");
-      this.visit(o.alias, collector);
-    }
     return collector;
   }
 
