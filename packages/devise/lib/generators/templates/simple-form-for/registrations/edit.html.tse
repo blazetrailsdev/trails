@@ -1,0 +1,35 @@
+<h2>Edit <%= ActiveSupport.Inflector.humanize(String(resourceName())) %></h2>
+
+<%= await simpleFormFor(resource(), { as: resourceName(), url: registrationPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= f.errorNotification() %>
+
+  <div class="form-inputs">
+    <%= f.input("email", { required: true, autofocus: true }) %>
+
+    <% if (deviseMapping().isConfirmable() && resource().isPendingReconfirmation()) { %>
+      <p>Currently waiting confirmation for: <%= resource().unconfirmed_email %></p>
+    <% } %>
+
+    <%= f.input("password", {
+                hint: "leave it blank if you don't want to change it",
+                required: false,
+                inputHtml: { autocomplete: "new-password" } }) %>
+    <%= f.input("passwordConfirmation", {
+                required: false,
+                inputHtml: { autocomplete: "new-password" } }) %>
+    <%= f.input("currentPassword", {
+                hint: "we need your current password to confirm your changes",
+                required: true,
+                inputHtml: { autocomplete: "current-password" } }) %>
+  </div>
+
+  <div class="form-actions">
+    <%= f.button("submit", "Update") %>
+  </div>
+<% }) %>
+
+<h3>Cancel my account</h3>
+
+<div>Unhappy? <%= buttonTo("Cancel my account", registrationPath(resourceName()), { data: { confirm: "Are you sure?", turboConfirm: "Are you sure?" }, method: "delete" }) %></div>
+
+<%= linkTo("Back", ":back") %>

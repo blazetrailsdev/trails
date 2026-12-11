@@ -31,7 +31,8 @@
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/responders/locales/en.ts', 'dist/responders/locales/en.ts')\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
@@ -42,7 +43,10 @@
   },
   "devDependencies": {
     "@blazetrails/activemodel": "workspace:*",
-    "@blazetrails/date": "workspace:*"
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
     "node": ">=26"

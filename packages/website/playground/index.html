@@ -59,7 +59,11 @@
           <button id="hint-close" aria-label="Dismiss this hint">Got it</button>
         </p>
         <span class="spacer"></span>
+        <button id="share-app" title="Let someone else use this app from their browser" hidden>
+          Share app
+        </button>
         <nav aria-label="Site">
+          <a href="../docs/playground/">How does this work?</a>
           <a href="../docs/guides/">Guides</a>
           <a href="https://github.com/blazetrailsdev/trails/tree/main/packages/website/playground"
             >Source</a
@@ -242,6 +246,20 @@
         <menu>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="ok" id="path-dialog-ok" class="primary"></button>
+        </menu>
+      </form>
+    </dialog>
+    <dialog id="share-dialog" class="modal" aria-labelledby="share-dialog-title">
+      <form method="dialog">
+        <h2 id="share-dialog-title">Share app</h2>
+        <p>Anyone with this link uses the running app, not its editor, console or data.</p>
+        <input id="share-link" aria-label="Link" readonly spellcheck="false" />
+        <p id="share-guests" role="status">No one is connected.</p>
+        <p class="note">Keep this tab open: closing or reloading it ends the share.</p>
+        <p class="note">Guests see changes on their next request; background tabs may lag.</p>
+        <menu>
+          <button value="end" id="share-end" class="danger" formnovalidate>End share</button>
+          <button value="close" class="primary" autofocus>Close</button>
         </menu>
       </form>
     </dialog>

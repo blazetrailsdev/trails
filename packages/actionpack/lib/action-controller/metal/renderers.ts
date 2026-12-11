@@ -6,6 +6,7 @@ import {
   extend,
   isPresent,
   removePossibleMethod,
+  toXml as hashToXml,
   type ToJsonWithActiveSupportEncoderHost,
 } from "@blazetrails/activesupport";
 import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
@@ -170,5 +171,7 @@ Renderers.add("xml", function (xml, options) {
   const toXml = (xml as { toXml?: unknown }).toXml;
   return typeof toXml === "function"
     ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
-    : ARRAY_METHOD_TABLE.toXml(xml as unknown[], options as never);
+    : Array.isArray(xml)
+      ? ARRAY_METHOD_TABLE.toXml(xml, options as never)
+      : hashToXml(xml as Record<string, unknown>, options);
 });

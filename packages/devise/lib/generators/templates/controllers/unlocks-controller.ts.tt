@@ -1,0 +1,32 @@
+
+import { Devise } from "@blazetrails/devise";
+
+/** <%= this._scopePrefix %>UnlocksController */
+export class UnlocksController extends Devise.UnlocksController {
+  // GET /resource/unlock/new
+  // async new() {
+  //   await super.new();
+  // }
+
+  // POST /resource/unlock
+  // async create() {
+  //   await super.create();
+  // }
+
+  // GET /resource/unlock?unlock_token=abcdef
+  // async show() {
+  //   await super.show();
+  // }
+
+  // protected
+
+  // The path used after sending unlock password instructions
+  // async afterSendingUnlockInstructionsPathFor(resource) {
+  //   return await super.afterSendingUnlockInstructionsPathFor(resource);
+  // }
+
+  // The path used after unlocking the resource
+  // async afterUnlockPathFor(resource) {
+  //   return await super.afterUnlockPathFor(resource);
+  // }
+}

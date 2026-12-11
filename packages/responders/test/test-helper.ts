@@ -1,4 +1,4 @@
-import { Conversion, Naming } from "@blazetrails/activemodel";
+import { Conversion, Naming, type Errors } from "@blazetrails/activemodel";
 import { Validations } from "@blazetrails/activemodel/validations";
 import { ActionController, ActionDispatch, FlashHash, RouteSet } from "@blazetrails/actionpack";
 import { I18n } from "@blazetrails/activesupport";
@@ -49,6 +49,7 @@ export class Model {
     include(this, Validations);
   }
 
+  declare errors: Errors;
   persisted: unknown;
   updatedAt: unknown;
 

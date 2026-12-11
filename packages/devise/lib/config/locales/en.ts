@@ -19,19 +19,19 @@ export const en: Record<string, unknown> = {
       unconfirmed: "You have to confirm your email address before continuing.",
     },
     mailer: {
-      confirmation_instructions: {
+      "confirmation-instructions": {
         subject: "Confirmation instructions",
       },
-      reset_password_instructions: {
+      "reset-password-instructions": {
         subject: "Reset password instructions",
       },
-      unlock_instructions: {
+      "unlock-instructions": {
         subject: "Unlock instructions",
       },
-      email_changed: {
+      "email-changed": {
         subject: "Email Changed",
       },
-      password_change: {
+      "password-change": {
         subject: "Password Changed",
       },
     },

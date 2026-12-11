@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A shared trails app</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <script type="module" src="/src/share/guest.ts"></script>
+  </head>
+  <body
+    style="margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: system-ui"
+  >
+    <div id="share-bar" style="padding: 0.4rem 0.8rem; border-bottom: 1px solid #ddd">
+      A trails app shared from another browser: <span id="share-status">connecting…</span>
+    </div>
+    <iframe id="share-view" style="flex: 1; border: 0" title="The shared app" hidden></iframe>
+    <div id="share-ended" style="margin: 3rem auto; text-align: center" hidden>
+      <h1>The host stopped sharing</h1>
+      <p>The app ran in the host's browser tab, and that tab ended the share or closed.</p>
+    </div>
+  </body>
+</html>

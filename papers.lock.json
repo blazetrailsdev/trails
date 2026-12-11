@@ -338,6 +338,7 @@
         "@blazetrails/rack",
         "@blazetrails/responders",
         "@blazetrails/ruby-compat",
+        "@blazetrails/thor",
         "@blazetrails/trailties",
         "@blazetrails/warden"
       ],

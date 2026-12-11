@@ -1643,6 +1643,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
@@ -2405,6 +2408,15 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/rqrcode:
     dependencies:
@@ -3163,6 +3175,9 @@ importers:
       '@types/path-browserify':
         specifier: ^1.0.3
         version: 1.0.3
+      miniflare:
+        specifier: 5.20261203.0-beta
+        version: 5.20261203.0-beta(@types/node@26.6.11)
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0

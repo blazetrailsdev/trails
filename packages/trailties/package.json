@@ -62,6 +62,10 @@
       "types": "./dist/generators/test-case.d.ts",
       "default": "./dist/generators/test-case.js"
     },
+    "./generators/active-record": {
+      "types": "./dist/generators/active-record.d.ts",
+      "default": "./dist/generators/active-record.js"
+    },
     "./autoloaders": {
       "types": "./dist/autoloaders.d.ts",
       "default": "./dist/autoloaders.js"

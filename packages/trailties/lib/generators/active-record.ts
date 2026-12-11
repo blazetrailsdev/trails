@@ -11,7 +11,9 @@ const __dir__ = import.meta.dirname;
 export interface Base
   extends
     Omit<Included<typeof Generators.Migration>, "createMigration">,
-    Included<typeof Migration> {
+    Omit<Included<typeof Migration>, "primaryKeyType"> {
+  /** @internal */
+  primaryKeyType(): string | undefined;
   createMigration(
     destination: string,
     data: unknown,
