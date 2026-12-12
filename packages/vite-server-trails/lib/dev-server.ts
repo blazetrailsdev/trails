@@ -100,6 +100,8 @@ export class DevServer {
     const loaded = DevServer.loaded;
     if (loaded !== null) {
       loaded.api!.app = app;
+      loaded.port = options.Port ?? loaded.port;
+      loaded.host = options.Host ?? loaded.host;
       const httpServer = await loaded.listen();
       return new Promise((resolve) => httpServer.on("close", resolve));
     }

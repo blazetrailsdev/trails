@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
 const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
@@ -17,9 +17,16 @@ const SKIPPED = [
 const ROOT = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
 
 /** @noRailsEquivalent PERMANENT */
+export interface AutoloadPlugin extends Plugin {
+  config(config: UserConfig): UserConfig;
+  resolveId(source: string, importer: string | undefined): string | null;
+  load(id: string): string | null;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function autoloadPlugin(
   resolveRoot: (viteRoot: string) => string | Promise<string> = (viteRoot) => viteRoot,
-): Plugin {
+): AutoloadPlugin {
   let root: string | undefined;
   return {
     name: "trails:autoload",
@@ -27,7 +34,7 @@ export function autoloadPlugin(
 
     config(config) {
       const appRoot = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as Record<string, unknown>;
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as UserConfig;
     },
 
     async configResolved(config) {

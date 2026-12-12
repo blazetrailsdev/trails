@@ -12,7 +12,7 @@ let loads = 0;
 const compiledFiles = new Map<string, () => Promise<unknown>>();
 const loadedFiles = new Map<string, Record<string, unknown>>();
 let importer: ((url: string) => Promise<unknown>) | null = null;
-let tableImporter: ((url: string) => Promise<unknown> | undefined) | null = null;
+const tableImporters: ((url: string) => Promise<unknown> | undefined)[] = [];
 
 /**
  * Sets the import {@link loadIseqEval} (`load_iseq_eval`, `vendor/ruby/v3.3.11/load.c:744`) uses for a file no compiled build
@@ -30,16 +30,24 @@ export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null):
 /**
  * The read `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`) makes of a
  * file by URL, which Zeitwerk shares for a file its table does not hold: the
- * import a {@link registerCompiledFiles} table came with, whose `undefined`
- * names a file outside its graph and goes to this package's own `import()`;
- * else `fn`, which is {@link setLoadImporter}'s unless the caller has its own.
+ * import a {@link registerCompiledFiles} table came with, the latest first,
+ * and this package's own `import()` where each answers `undefined` for a file
+ * outside its graph. With no such table it is `fn`, `Loader#importer`, else
+ * {@link setLoadImporter}'s, else this package's own.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function loadImport(url: string, fn = importer): Promise<unknown> {
-  if (tableImporter !== null) return tableImporter(url) ?? import(url);
-  return fn !== null ? fn(url) : import(url);
+export function loadImport(
+  url: string,
+  fn: ((url: string) => Promise<unknown>) | null = null,
+): Promise<unknown> {
+  for (const load of tableImporters) {
+    const loading = load(url);
+    if (loading !== undefined) return loading;
+  }
+  const own = tableImporters.length === 0 ? (fn ?? importer) : null;
+  return own !== null ? own(url) : import(url);
 }
 
 let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | null = null;
@@ -82,7 +90,7 @@ export function registerCompiledFiles(
   files: Record<string, () => Promise<unknown>>,
   load: ((url: string) => Promise<unknown> | undefined) | null = null,
 ): void {
-  if (load !== null) tableImporter = load;
+  if (load !== null) tableImporters.unshift(load);
   for (const [rel, load] of Object.entries(files)) {
     compiledFiles.set(File.expandPath(rel, root), load);
   }

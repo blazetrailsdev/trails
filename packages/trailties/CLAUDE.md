@@ -202,8 +202,10 @@ keeps its position and loads `config/application` through the `ssr`
 environment's module runner (`DevServer.load`). `Rackup::Server` parses
 `config.ts` where it always does; that and the `config/environment` it imports
 go through the same runner, so `config.ru`'s order, `-C` and the server blocks
-are unchanged. Every other run takes Rails' arm and imports no Vite. The arm
-carries `@inventedArm if — PERMANENT`.
+are unchanged. Every other run takes Rails' arm. A development run with no
+other handler named reads the application's Vite config to answer the question,
+where `@blazetrails/vite-server-trails` is installed; `-u node` and
+`-e production` import no Vite. The arm carries `@inventedArm if — PERMANENT`.
 
 - The framework is external to the runner. Vite's default does that for an
   installed package; the plugin sets `resolve.external` where

@@ -440,7 +440,6 @@ export class ServerCommand extends Base {
     const root = File.expandPath("../..", APP_PATH);
     const config = resolveTsThenJs(File.join(root, "vite.config.ts"));
     if (!(await File.isExistAsync(config))) return null;
-    if (!(await File.readAsync(config)).includes(VITE_SERVER_TRAILS)) return null;
 
     for (let dir = root; ; dir = File.dirname(dir)) {
       const entry = File.join(dir, "node_modules", VITE_SERVER_TRAILS, "dist/index.js");

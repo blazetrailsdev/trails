@@ -44,15 +44,8 @@ async function applicationRoot(viteRoot: string): Promise<string> {
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function isWorkspaceLinked(root: string): Promise<boolean> {
-  const path = getPath();
-  for (let dir = root; ; dir = path.dirname(dir)) {
-    const linked = path.join(dir, "node_modules", TRAILTIES);
-    if (await getFs().exists(linked)) {
-      return !(await getFs().realpath!(linked)).includes("/node_modules/");
-    }
-    if (path.dirname(dir) === dir) return true;
-  }
+function isWorkspaceLinked(): boolean {
+  return !import.meta.resolve(`${TRAILTIES}/trails`).includes("/node_modules/");
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -75,7 +68,12 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           `${TRAILTIES} was loaded twice: the copy Vite's module runner evaluates is not the one \`trails server\` runs. Keep ${TRAILTIES} external to the ssr environment`,
         );
       }
-      setLoadImporter((url) => runner.import(url));
+      const graph = `${getPath().pathToFileURL!(root).href}/`;
+      setLoadImporter((url) =>
+        url.startsWith(graph) && !url.slice(graph.length).includes("node_modules/")
+          ? runner.import(url)
+          : import(url),
+      );
       await runner.import(path);
       Trails.application!.config.beforeInitialize((app) => {
         app.config.enableReloading = false;
@@ -89,8 +87,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     enforce: "post",
     api,
 
-    async config(config, env) {
-      const base = (autoload.config as (...args: unknown[]) => object)(config, env);
+    async config(config) {
+      const base = autoload.config(config);
       if (!api.server) return base;
       root = await applicationRoot(config.root ?? ".");
       const pattern = root.replace(/[\\*?[\]{}()!+@|]/g, "\\$&");
@@ -99,7 +97,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         ...base,
         environments: {
           ssr: {
-            ...((await isWorkspaceLinked(root)) ? { resolve: { external: true } } : {}),
+            ...(isWorkspaceLinked() ? { resolve: { external: true } } : {}),
             dev: {
               createEnvironment: (name, config) =>
                 createRunnableDevEnvironment(name, config, {
@@ -119,24 +117,21 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       };
     },
 
-    resolveId(source, importer, resolveOptions) {
+    resolveId(source, importer) {
       if (source === FRAMEWORK) return `${root}${FRAMEWORK_FILE}`;
-      return (autoload.resolveId as (...args: unknown[]) => string | null)(
-        source,
-        importer,
-        resolveOptions,
-      );
+      return autoload.resolveId(source, importer);
     },
 
     load(id) {
       if (id.endsWith(FRAMEWORK_FILE)) return `export { Trails } from "${TRAILTIES}/trails";\n`;
-      return (autoload.load as (id: string) => string | null)(id);
+      return autoload.load(id);
     },
 
     async hotUpdate({ file, server }) {
       if (!api.server || this.environment.name !== "ssr") return;
+      if (restartNoticed) return [];
       const { Trails } = await import("@blazetrails/trailties/trails");
-      if (!restartNoticed && Trails.application != null) {
+      if (Trails.application != null) {
         const { main, once } = Trails.autoloaders;
         const dirs = [main, once].flatMap((loader) => loader.dirs() as readonly string[]);
         if (dirs.some((dir) => file.startsWith(`${dir}/`))) {

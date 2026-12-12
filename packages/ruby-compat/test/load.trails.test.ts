@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   LOAD_PATH,
   isCompiledFile,
@@ -213,5 +213,28 @@ describe("resolveTsThenJs", () => {
     expect(resolveTsThenJs("/compiled-ts-js-probe/config.ts")).toBe(
       "/compiled-ts-js-probe/config.ts",
     );
+  });
+});
+
+describe("loadImport", () => {
+  it("asks every registered table's import before the host's own", async () => {
+    vi.resetModules();
+    const load = await import("../lib/load.js");
+    const importer = async () => ({ from: "importer" });
+    load.setLoadImporter(importer);
+    expect(await load.loadImport("file:///a/x.js")).toEqual({ from: "importer" });
+
+    const graph = (root: string) => (url: string) =>
+      url.startsWith(`file://${root}/`) ? Promise.resolve({ from: root }) : undefined;
+    load.registerCompiledFiles("/a", {}, graph("/a"));
+    load.registerCompiledFiles("/b", {}, graph("/b"));
+    expect(await load.loadImport("file:///a/x.js", importer)).toEqual({ from: "/a" });
+    expect(await load.loadImport("file:///b/x.js", importer)).toEqual({ from: "/b" });
+    expect(
+      await load.loadImport("data:text/javascript,export const own = 1", importer),
+    ).toMatchObject({
+      own: 1,
+    });
+    vi.resetModules();
   });
 });
