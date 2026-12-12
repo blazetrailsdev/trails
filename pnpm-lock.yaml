@@ -3018,6 +3018,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../vite-trails
