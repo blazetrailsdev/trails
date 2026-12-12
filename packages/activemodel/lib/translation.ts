@@ -30,6 +30,7 @@ export class Translation {
     }>;
   }
 
+  /** @inventedArm underscore — PERMANENT */
   humanAttributeName(attribute: string, options: HumanAttributeNameOptions = {}): string {
     attribute = toS(attribute);
     let namespace = "";
@@ -76,9 +77,7 @@ export class Translation {
       default: defaults,
     });
     if (translation === MISSING_TRANSLATION) {
-      translation = isPresent(attribute)
-        ? humanize(underscore(attribute))
-        : humanize(underscore(namespace));
+      translation = isPresent(attribute) ? humanize(underscore(attribute)) : humanize(namespace);
     }
     return translation as string;
   }
