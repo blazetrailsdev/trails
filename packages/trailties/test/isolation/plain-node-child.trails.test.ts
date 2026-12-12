@@ -7,6 +7,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
+import { Time } from "@blazetrails/date";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { Trails } from "../../lib/trails.js";
@@ -20,6 +22,12 @@ registerSpecType(/^PlainNodeChildTest$/, PlainNodeChildTest);
 describe.skipIf(RUNNER === undefined)("PlainNodeChildTest", { timeout: 120_000 }, () => {
   it("runs the test file without Vitest's worker", () => {
     expect(process.argv[1]).toMatch(/isolation\/child\/runner\.mjs$/);
+  });
+
+  it("travels in time", async () => {
+    await travelTo(Time.utc(2023, 10, 20, 10, 20, 30), {}, () => {
+      expect(Time.now().toI()).toBe(Time.utc(2023, 10, 20, 10, 20, 30).toI());
+    });
   });
 
   it("loads one copy of the framework", async () => {

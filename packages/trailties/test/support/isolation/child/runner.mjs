@@ -23,7 +23,8 @@ process.env.NODE_OPTIONS = [
 ]
   .filter(Boolean)
   .join(" ");
-globalThis.__vitest_worker__ = { config, filepath: file, environment: { name: "node" } };
+const worker = { config, filepath: file, environment: { name: "node" } };
+globalThis.__vitest_worker__ = worker;
 
 const { expect } = await import("vitest");
 const { startTests } = await import("@vitest/runner");
@@ -31,6 +32,18 @@ const { startTests } = await import("@vitest/runner");
 const [suite] = await startTests([file], {
   config,
   importFile: (path) => import(pathToFileURL(path).href),
+  onBeforeRunSuite(suite) {
+    worker.current = suite;
+  },
+  onAfterRunSuite(suite) {
+    worker.current = suite.suite || suite.file;
+  },
+  onBeforeRunTask(test) {
+    worker.current = test;
+  },
+  onAfterRunTask(test) {
+    worker.current = test.suite || test.file;
+  },
   onBeforeTryTask(test) {
     expect.setState({ assertionCalls: 0, currentTestName: test.name, testPath: file });
   },
