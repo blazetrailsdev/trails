@@ -328,6 +328,16 @@ describe("virtualizeTse", () => {
       expect(out).not.toContain('Scope<"x">');
     });
 
+    it("binds a bare `locals` to the local of that name, not the parameter", () => {
+      const named = { view: scope.view, locals: "{ locals: { groupName: string } }" };
+      expect(diagnose(virtualizeTse("<%= locals.groupName.trim() %>", named))).toEqual([]);
+      expect(diagnose(virtualizeTse("<%= locals.missing %>", named)).join("\n")).toMatch(
+        /'missing' does not exist on type '\{ groupName: string; \}'/,
+      );
+      const strict = "<%# locals: (locals:) %><%! types: { locals: { groupName: string } } !%>";
+      expect(diagnose(virtualizeTse(strict + "<%= locals.groupName.trim() %>", named))).toEqual([]);
+    });
+
     it("types a helper call through the view, so its parameter types reach the checker", () => {
       const out = virtualizeTse("<p><%= readingTime(post.title) %></p>", scope);
       expect(diagnose(out).join("\n")).toMatch(

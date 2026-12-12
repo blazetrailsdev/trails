@@ -113,4 +113,3 @@ packages/pagy/locales/
 packages/pagy/javascripts/
 packages/pagy/stylesheets/
 packages/pagy/client/
-examples/chat/test/performance/chatter.js

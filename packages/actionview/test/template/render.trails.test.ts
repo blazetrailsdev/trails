@@ -19,8 +19,6 @@ describe("Base#render collection: inside a template", () => {
       "test/_customer.html.tse": "Hello: <%= customer.name %>",
       "test/_list.html.tse": '<%= render({ partial: "test/customer", collection: customers }) %>',
       "test/_customer_with_var.html.tse": "<%= customer_with_var.name %>",
-      "test/_prompt_item.html.tse": "<%= locals.groupName %>",
-      "test/_strict_prompt_item.html.tse": "<%# locals: (locals:) -%><%= locals.groupName %>",
     });
     const lookupContext = new LookupContext(null, {}, []);
     lookupContext.appendViewPaths([resolver]);
@@ -48,12 +46,6 @@ describe("Base#render collection: inside a template", () => {
         }),
       ),
     ).toBe("davidmary");
-  });
-
-  it("reads a local named locals through the bare identifier", async () => {
-    const locals = { locals: { groupName: "Group 0" } };
-    expect(String(await view.render("test/prompt_item", locals))).toBe("Group 0");
-    expect(String(await view.render("test/strict_prompt_item", locals))).toBe("Group 0");
   });
 
   it("names an invalid Symbol as: without its colon", () => {

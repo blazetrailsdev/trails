@@ -13,7 +13,7 @@
   "scripts": {
     "build": "pnpm build:views && pnpm build:assets",
     "build:views": "trails-tsc-views build --views app/views",
-    "build:assets": "rm -rf public/assets && mkdir -p public/assets && cp -r app/assets/images/. app/assets/stylesheets/. app/assets/sounds/. public/assets/ && vite build",
+    "build:assets": "rm -rf public/assets && mkdir -p public/assets && cp -r app/assets/images/. app/assets/stylesheets/. app/assets/sounds/. node_modules/@37signals/lexxy/dist/stylesheets/. public/assets/ && vite build",
     "trails": "trails",
     "db:prepare": "trails db:prepare",
     "start": "trails server",

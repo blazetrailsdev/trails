@@ -2,6 +2,7 @@
 import { Addressable } from "../namespaces.js";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { UnicodeNormalization } from "../unicode-normalization.js";
 
@@ -26,7 +27,7 @@ class InvalidLabel extends StandardError {}
 
 const UNICODE_DATA_LOWERCASE = 5;
 
-const UNICODE_DATA: Record<number, { [UNICODE_DATA_LOWERCASE]: number }> = {};
+const UNICODE_DATA: Record<number, { [UNICODE_DATA_LOWERCASE]: number | null }> = {};
 for (const run of "65,90,1,32 192,214,1,32 216,222,1,32 256,302,2,1 304,304,1,-199 306,310,2,1 313,327,2,1 330,374,2,1 376,376,1,-121 377,381,2,1 385,385,1,210 386,388,2,1 390,390,1,206 391,391,1,1 393,394,1,205 395,395,1,1 398,398,1,79 399,399,1,202 400,400,1,203 401,401,1,1 403,403,1,205 404,404,1,207 406,406,1,211 407,407,1,209 408,408,1,1 412,412,1,211 413,413,1,213 415,415,1,214 416,420,2,1 422,422,1,218 423,423,1,1 425,425,1,218 428,428,1,1 430,430,1,218 431,431,1,1 433,434,1,217 435,437,2,1 439,439,1,219 440,440,1,1 444,444,1,1 452,452,1,2 453,453,1,1 455,455,1,2 456,456,1,1 458,458,1,2 459,475,2,1 478,494,2,1 497,497,1,2 498,500,2,1 502,502,1,-97 503,503,1,-56 504,542,2,1 546,562,2,1 902,902,1,38 904,906,1,37 908,908,1,64 910,911,1,63 913,929,1,32 931,939,1,32 986,1006,2,1 1024,1039,1,80 1040,1071,1,32 1120,1152,2,1 1164,1214,2,1 1217,1219,2,1 1223,1223,1,1 1227,1227,1,1 1232,1268,2,1 1272,1272,1,1 1329,1366,1,48 7680,7828,2,1 7840,7928,2,1 7944,7951,1,-8 7960,7965,1,-8 7976,7983,1,-8 7992,7999,1,-8 8008,8013,1,-8 8025,8031,2,-8 8040,8047,1,-8 8072,8079,1,-8 8088,8095,1,-8 8104,8111,1,-8 8120,8121,1,-8 8122,8123,1,-74 8124,8124,1,-9 8136,8139,1,-86 8140,8140,1,-9 8152,8153,1,-8 8154,8155,1,-100 8168,8169,1,-8 8170,8171,1,-112 8172,8172,1,-7 8184,8185,1,-128 8186,8187,1,-126 8188,8188,1,-9 8486,8486,1,-7517 8490,8490,1,-8383 8491,8491,1,-8262 8544,8559,1,16 9398,9423,1,26 65313,65338,1,32".split(
   " ",
 )) {
@@ -67,7 +68,8 @@ export const IDNA = {
   PunycodeOverflow,
   CONVERSION_ERRORS,
 
-  toAscii(input: string | Uint8Array | object): string {
+  toAscii(input: string | Uint8Array | object | null | undefined): string {
+    if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
     if (input instanceof Uint8Array) {
       try {
         input = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input);
@@ -75,7 +77,6 @@ export const IDNA = {
         throw new ArgumentError("invalid byte sequence in UTF-8");
       }
     }
-    if (typeof input !== "string") input = String(input);
     const empty = input
       .split(LABEL_SEPARATORS)
       .some((label) => label !== "" && label.replace(MAPPED_TO_NOTHING, "") === "");
@@ -116,8 +117,9 @@ function isBidiRuleBroken(label: string): boolean {
 }
 
 /** @internal */
-function unicodeDowncase(input: string): string {
-  const unpacked = unpack(input, "U*") as number[];
+function unicodeDowncase(input: unknown): string {
+  if (typeof input !== "string") input = rbObjAsString(input);
+  const unpacked = unpack(input as string, "U*") as number[];
   return pack(
     unpacked.map((codepoint) => lookupUnicodeLowercase(codepoint)),
     "U*",
@@ -127,12 +129,13 @@ function unicodeDowncase(input: string): string {
 /** @internal */
 function lookupUnicodeLowercase(codepoint: number): number {
   const codepointData = UNICODE_DATA[codepoint];
-  return codepointData ? codepointData[UNICODE_DATA_LOWERCASE] : codepoint;
+  return codepointData ? (codepointData[UNICODE_DATA_LOWERCASE] ?? codepoint) : codepoint;
 }
 
 /** @internal */
-function punycodeEncode(unicode: string): string {
-  const input = unpack(unicode, "U*") as number[];
+function punycodeEncode(unicode: unknown): string {
+  if (typeof unicode !== "string") unicode = rbObjAsString(unicode);
+  const input = unpack(unicode as string, "U*") as number[];
   const output: number[] = [];
   const maxOut = ACE_MAX_LENGTH;
 

@@ -778,10 +778,9 @@ export default {
   units: [{ name: "addressable", tsRoot: "packages/addressable/lib", testRoot: "packages/addressable/test/" }],
   unportedFiles: [
     { pattern: "/idna.rb", package: "addressable", reason: NOT_CALLED },
-    { pattern: "idna/", package: "addressable", reason: NOT_CALLED },
+    { pattern: "idna/native.rb", package: "addressable", reason: NOT_CALLED },
     { pattern: "/template.rb", package: "addressable", reason: NOT_CALLED },
     { pattern: "/version.rb", package: "addressable", reason: NOT_CALLED },
-    { testFile: "/idna_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/net_http_compat_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/normalize_path_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/origin_spec.rb", package: "addressable", reason: NOT_CALLED },

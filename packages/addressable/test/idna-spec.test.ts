@@ -86,33 +86,79 @@ describe("when using the pure-Ruby implementation", () => {
     expect(IDNA.toAscii("example..host")).toBe("example..host");
   });
 
-  for (const input of ["​", "a.­‍.example", "example.﻿", "​。example", "​．example", "​｡example"]) {
+  for (const codePoint of [
+    0x00ad,
+    0x034f,
+    0x1806,
+    0x180b,
+    0x180c,
+    0x180d,
+    0x200b,
+    0x200c,
+    0x200d,
+    0x2060,
+    ...Array.from({ length: 16 }, (_, i) => 0xfe00 + i),
+    0xfeff,
+  ]) {
+    const character = String.fromCodePoint(codePoint);
+    const name = `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`;
+
+    it(`should drop ${name}, which nameprep maps to nothing`, () => {
+      expect(IDNA.toAscii(`a${character}b.example`)).toBe("ab.example");
+      expect(IDNA.toAscii(`m\u00FCn${character}chen.example`)).toBe("xn--mnchen-3ya.example");
+    });
+
+    it(`should reject a label of only ${name}`, () => {
+      expect(() => IDNA.toAscii(`${character}.example`)).toThrow(invalidLabelError);
+    });
+  }
+
+  for (const input of [
+    "\u200B",
+    "a.\u00AD\u200D.example",
+    "example.\uFEFF",
+    "\u200B\u3002example",
+    "\u200B\uFF0Eexample",
+    "\u200B\uFF61example",
+  ]) {
     it(`should reject ${rbInspect(input)}, which has a label of only characters nameprep maps to nothing`, () => {
       expect(() => IDNA.toAscii(input)).toThrow(invalidLabelError);
     });
   }
 
   for (const input of [
-    "exampleא.test",
-    "EXAMPLEא.test",
-    "אa.test",
-    "aא.test",
-    "א1.test",
-    "1شركة.23.test",
-    "اب.aא",
+    "example\u05D0.test",
+    "EXAMPLE\u05D0.test",
+    "\u05D0a.test",
+    "a\u05D0.test",
+    "\u05D01.test",
+    "1\u0634\u0631\u0643\u0629.23.test",
+    "\u0627\u0628.a\u05D0",
   ]) {
     it(`should reject ${rbInspect(input)}, which has a label that breaks the bidi rule`, () => {
       expect(() => IDNA.toAscii(input)).toThrow(invalidLabelError);
     });
   }
 
+  for (const [input, ascii] of Object.entries({
+    "\u05D0\u05D1.test": "xn--4dbc.test",
+    "\u0627\u0628.test": "xn--mgbc.test",
+    "\u05E9\u05DC\u05D5\u05DD.example": "xn--9dbne9b.example",
+    "\u05D01\u05D1.test": "xn--1-zhce.test",
+    "\u05D0\u200D.test": "xn--4db.test",
+  })) {
+    it(`should convert ${rbInspect(input)}, which keeps the bidi rule`, () => {
+      expect(IDNA.toAscii(input)).toBe(ascii);
+    });
+  }
+
   it("should list each error it raises for a name it can't convert", () => {
     const inputs = [
-      "​.example",
-      "a�.example",
-      "a.example",
-      "xn--é.example",
-      "一".repeat(300) + ".example",
+      "\u200B.example",
+      "a\uFFFD.example",
+      "a\uE000.example",
+      "xn--\u00E9.example",
+      "\u4E00".repeat(300) + ".example",
     ];
     const errors = inputs
       .map((input) => {
@@ -146,9 +192,27 @@ describe("when using the pure-Ruby implementation", () => {
     });
   }
 
+  for (const host of ["internal.example\0x", "example\0", "\0example", "\0", "a.\0.b"]) {
+    it(`should keep the label with a NUL in ${rbInspect(host)}`, () => {
+      expect(IDNA.toAscii(host)).toBe(host);
+    });
+  }
+
   it("should keep a non-ASCII label with a NUL", () => {
     expect(IDNA.toAscii("café\0x.example")).toBe("café\0x.example");
   });
+
+  for (const [unicode, ascii] of Object.entries({
+    "paypal\u3002com": "paypal.com",
+    "paypal\uFF0Ecom": "paypal.com",
+    "paypal\uFF61com": "paypal.com",
+    "b\u00FCcher\u3002example": "xn--bcher-kva.example",
+    "b\u00FCcher\uFF61example\u3002": "xn--bcher-kva.example.",
+  })) {
+    it(`should treat each label separator in ${rbInspect(unicode)} as a dot`, () => {
+      expect(IDNA.toAscii(unicode)).toBe(ascii);
+    });
+  }
 
   it("should read the bytes of a binary string as UTF-8", () => {
     expect(IDNA.toAscii(new TextEncoder().encode("bücher.example"))).toBe("xn--bcher-kva.example");

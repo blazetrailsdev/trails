@@ -21,7 +21,7 @@
     <%= tag().link({ rel: "icon", href: freshAccountLogoPath(), type: "image/png" }) %>
     <%= tag().link({ rel: "apple-touch-icon", href: freshAccountLogoPath() }) %>
 
-    <%= stylesheetLinkTag("_reset", "actiontext", "animation", "autocomplete", "avatars", "base", "boosts", "buttons", "code", "colorize", "colors", "composer", "embeds", "filters", "flash", "inputs", "layout", "lightbox", "messages", "nav", "panels", "separators", "sidebar", "signup", "spinner", "utilities", { "data-turbo-track": "reload" }) %>
+    <%= stylesheetLinkTag("_reset", "actiontext", "animation", "autocomplete", "avatars", "base", "boosts", "buttons", "code", "colorize", "colors", "composer", "embeds", "filters", "flash", "inputs", "layout", "lexxy-content", "lexxy-editor", "lexxy-variables", "lexxy", "lightbox", "messages", "nav", "panels", "separators", "sidebar", "signup", "spinner", "utilities", { "data-turbo-track": "reload" }) %>
     <%= await customStylesTag() %>
 
     <%= await viteClientTag() %>
