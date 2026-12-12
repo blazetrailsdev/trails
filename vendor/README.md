@@ -200,6 +200,30 @@ The JavaScript these gems ship (`turbo-rails/app/javascript/turbo/`, the npm
 dependency, not a port. `compareApi` and `compareTests` are off until the RFC
 creates each `packages/<name>`.
 
+## `vendor/omniauth/`, `vendor/hashie/` — the OmniAuth anchors
+
+The omniauth-gem-port RFC ports `omniauth` (**2.4.2**) and the part of `hashie`
+(**5.2.0**) that `Hashie::Mash` needs. Rails depends on neither, so
+`vendor/rails/v8.1.4.1/Gemfile.lock` resolves neither and the RFC is the pins'
+authority. Devise's `omniauthable` is the consumer. omniauth 2.4.2 is the newest
+release on rubygems.org as of 2026-12-11.
+
+`omniauth` uses hashie only as `Hashie::Mash`: `class KeyStore < ::Hashie::Mash`
+(`vendor/omniauth/v2.4.2/lib/omniauth/key_store.rb:5`) and `AuthHash`'s
+`subkey_class` (`vendor/omniauth/v2.4.2/lib/omniauth/auth_hash.rb:9-11`). Its
+gemspec asks for `hashie >= 3.5.2`
+(`vendor/omniauth/v2.4.2/omniauth.gemspec:8`). hashie is held at the
+last 5.x. `vendor/devise/v5.0.4/Gemfile:8` asks for omniauth-oauth2, which
+reaches hashie through oauth2 and snaky_hash, and snaky_hash's newest release
+(2.0.9) requires `hashie < 6`. With hashie 6.0.0, Bundler has to move oauth2 and
+snaky_hash back to older releases.
+
+Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
+and omniauth 2.4.2's (579 examples), with no failures.
+
+`compareApi` and `compareTests` are off until the RFC creates
+`packages/hashie` and `packages/omniauth`.
+
 ## Scoping a Rails bump (dry run)
 
 Scope any bump, Rails or a gem, with the dry run (RFC 0191 § 7):

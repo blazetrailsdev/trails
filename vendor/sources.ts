@@ -1743,6 +1743,50 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "hashie",
+    origin: {
+      type: "git",
+      url: "https://github.com/hashie/hashie.git",
+      ref: "v5.2.0",
+    },
+    packages: [
+      {
+        name: "hashie",
+        libPath: "lib/hashie",
+        libEntryFile: "lib/hashie.rb",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's hashie package story creates packages/hashie and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "no packages/hashie exists yet; the omniauth-gem-port RFC's hashie package story enrolls it.",
+      },
+    ],
+  },
+  {
+    name: "omniauth",
+    origin: {
+      type: "git",
+      url: "https://github.com/omniauth/omniauth.git",
+      ref: "v2.4.2",
+    },
+    packages: [
+      {
+        name: "omniauth",
+        libPath: "lib/omniauth",
+        libEntryFile: "lib/omniauth.rb",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's omniauth package story creates packages/omniauth and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "no packages/omniauth exists yet; the omniauth-gem-port RFC's omniauth package story enrolls it.",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",
