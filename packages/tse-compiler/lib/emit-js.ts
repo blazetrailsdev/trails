@@ -425,7 +425,7 @@ export function* emitSteps(
         forEachDepths.push(braceDepth);
         return {
           ...node,
-          value: `{ let ${queue}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
+          value: `{ let ${queue} = (async () => {})(); await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
         };
       }
       if (isLoneCallWithBlock(value)) {

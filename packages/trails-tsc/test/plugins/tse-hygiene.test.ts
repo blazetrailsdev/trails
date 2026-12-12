@@ -31,6 +31,9 @@ const FIXTURES: Record<string, string> = {
   "nested blockExpr":
     "<% const outer = (fn: () => void) => fn(); const inner = (fn: () => void) => fn(); %>" +
     "<%= outer(() => { %><%= inner(() => { %><p>nested</p><% }) %><% }) %>",
+  "forEach whose body awaits a render":
+    "<%# locals: (names:) %><%! types: { names: string[] } !%>" +
+    "<% names.forEach((name, i) => { %><% if (i > 0) { %>, <% } %><%= context.render({ partial: 'n', locals: { name } }) %><% }) %>",
   "collection render (block body)":
     "<%= context.render({ partial: 'items/item' }) %><% const x = 1; %>",
 };
