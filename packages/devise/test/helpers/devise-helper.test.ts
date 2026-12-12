@@ -40,7 +40,7 @@ describe("DeviseHelperTest", () => {
     await t.get(t.newUserRegistrationPath());
 
     t.findField("password").value = "new_user123";
-    t.findField("user_passwordConfirmation").value = "new_user123";
+    t.findField("password confirmation").value = "new_user123";
     await t.submitForm(t.findButton("Sign up"));
 
     expect(t.doc.querySelector("#error_explanation")).not.toBeNull();
@@ -54,7 +54,7 @@ describe("DeviseHelperTest", () => {
 
     t.findField("email").setAttribute("value", "invalid_email");
     t.findField("password").value = "new_user123";
-    t.findField("user_passwordConfirmation").value = "new_user321";
+    t.findField("password confirmation").value = "new_user321";
     await t.submitForm(t.findButton("Sign up"));
 
     expect(t.doc.querySelector("#error_explanation")).not.toBeNull();

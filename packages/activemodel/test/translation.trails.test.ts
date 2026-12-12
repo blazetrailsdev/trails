@@ -187,3 +187,22 @@ describe("lookupAncestors walks ancestors, not the static prototype chain", () =
     expect(ancestors.call(ValidatingPost)).toEqual([ValidatingPost, Post]);
   });
 });
+
+describe("a camelCase attribute humanizes as its snake_case spelling", () => {
+  class Person extends Model {
+    declare passwordConfirmation: string;
+  }
+
+  it("answers Rails' human name and full message", () => {
+    expect(Person.humanAttributeName("passwordConfirmation")).toBe("Password confirmation");
+    const person = new Person();
+    person.errors.add("passwordConfirmation", "is bad");
+    expect(person.errors.fullMessages).toEqual(["Password confirmation is bad"]);
+  });
+
+  it("looks its translation up by the camelCase key", () => {
+    I18n.backend().storeTranslations("en", { attributes: { passwordConfirmation: "Repeat it" } });
+    expect(Person.humanAttributeName("passwordConfirmation")).toBe("Repeat it");
+    resetI18n();
+  });
+});

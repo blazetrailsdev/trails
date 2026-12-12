@@ -53,7 +53,7 @@ export class ConfirmationsController extends DeviseController {
     } else {
       await this.respondWithNavigational(
         resource.errors,
-        { status: "unprocessable_entity" },
+        { status: ":unprocessable_entity" },
         rbBlock(() => this.render("new")),
       );
     }
