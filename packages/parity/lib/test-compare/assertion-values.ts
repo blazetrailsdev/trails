@@ -140,7 +140,7 @@ function foldSymbolToken(token: string): string {
 /**
  * Fold a Ruby instance variable onto its trails spelling: `@object` is
  * `this.object`. `assert_difference` renders the expression it was given into
- * its failure message (`activesupport/lib/active_support/testing/assertions.rb:122`),
+ * its failure message (`activesupport/lib/active_support/testing/assertions.rb:126`),
  * so `-> { @object.num }` reads `` `@object.num` `` where the ported
  * `() => this.object.num` reads `` `this.object.num` ``
  * (`activesupport/test/test_case_test.rb:51-58`). An `@` after a word
@@ -193,7 +193,7 @@ function foldDumpStatementToken(token: string): string {
  * that is one identifier end to end, because a name also reaches an expected
  * literal embedded in a sentence — `"Processing by
  * Another::LogSubscribersController#with_fragment_cache as HTML"`
- * (actionpack/test/controller/log_subscriber_test.rb:345) is the controller's
+ * (actionpack/test/controller/log_subscriber_test.rb:369) is the controller's
  * `action_name` inside prose. A CONSTANT_NAME is uppercase and a
  * whitespace-separated word carries no underscore, so neither folds. The fold
  * runs on BOTH sides before the multiset diff, so a pair that matched before
@@ -212,7 +212,7 @@ const KEBAB_NAMESPACE_RE = /(?<![\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?=:[a-z])/g;
 
 /**
  * A Ruby Symbol argument inside a rendered call, `create_table(:users)`
- * (railties/test/application/test_test.rb:131), is a JS string in trails
+ * (railties/test/application/test_test.rb:146), is a JS string in trails
  * (CLAUDE.md, "A Ruby Symbol is a JS string"): the migration log line is
  * `createTable("users")`. Folds the Symbol onto that spelling on both sides.
  */
@@ -234,7 +234,7 @@ function foldNameToken(token: string): string {
 /**
  * `TOKEN_RENAMES.rb` renames a Ruby source file to a JS one, and a trails
  * source file is as often TypeScript: Rails' default `schema.rb`
- * (`activerecord/test/cases/database_configurations/hash_config_test.rb:108`)
+ * (`activerecord/test/cases/database_configurations/hash_config_test.rb:217`)
  * is trails' `schema.ts`. So `.ts` folds onto the same spelling.
  */
 const TS_SOURCE_EXTENSION_RE = /\.ts\b/g;
@@ -250,7 +250,7 @@ const RENAMED_EXTENSION_RE = new RegExp(
  * Fold a file extension `TOKEN_RENAMES` renames onto its trails spelling:
  * `/path/to/template.html.erb` is `/path/to/template.html.tse` in trails
  * (CLAUDE.md: trails spells `tse`, never `erb`), as
- * `activesupport/test/deprecation_test.rb:797`'s expected message is in
+ * `activesupport/test/deprecation_test.rb:794`'s expected message is in
  * `deprecation.test.ts`. That is the repo's token rename, not a fidelity
  * divergence. Applied to BOTH sides, like foldNameToken, so it can only merge
  * tokens, never split them. Multi-line text is re-padded as a table only when

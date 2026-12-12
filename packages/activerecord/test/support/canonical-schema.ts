@@ -409,6 +409,7 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.string("name", { limit: 1024, default: "<untitled>" });
     t.string("original_name");
     t.binary("logo");
+    t.json("metadata");
     t.datetime("created_at");
     t.datetime("updated_at");
   });
@@ -535,6 +536,8 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("shop_id");
     t.string("status");
     t.integer("books_count", { default: 0 });
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
   });
 
   await define("cpk_order_tags", { primaryKey: ["order_id", "tag_id"] }, (t) => {
@@ -698,15 +701,15 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("developer", { null: false });
     t.integer("extendedWarranty", { null: false });
     t.integer("timezone");
-    t.datetime("created_at");
-    t.datetime("updated_at");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
   });
 
   await define("computers_developers", { id: false }, (t) => {
     t.references("computer");
     t.references("developer");
-    t.datetime("created_at");
-    t.datetime("updated_at");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
   });
 
   await define("contracts", {}, (t) => {
@@ -835,6 +838,11 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
 
   await define("engines", {}, (t) => {
     t.references("car", { index: false });
+  });
+
+  await define("enrollments", {}, (t) => {
+    t.integer("program_id");
+    t.integer("member_id");
   });
 
   await define("entrants", {}, (t) => {
@@ -1218,8 +1226,8 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.string("name");
     t.integer("owner_id");
     t.integer("integer", { null: true });
-    t.datetime("created_at");
-    t.datetime("updated_at");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
   });
 
   await define("pets_treasures", {}, (t) => {
@@ -1240,6 +1248,7 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("indestructible_tags_count", { default: 0 });
     t.integer("tags_with_destroy_count", { default: 0 });
     t.integer("tags_with_nullify_count", { default: 0 });
+    t.datetime("deleted_at");
   });
 
   await define("postesques", {}, (t) => {
@@ -1275,6 +1284,16 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.decimal("price");
     t.decimal("discounted_price");
     t.checkConstraint("price > discounted_price", { name: "products_price_check" });
+  });
+
+  await define("program_offerings", {}, (t) => {
+    t.integer("club_id");
+    t.integer("program_id");
+    t.datetime("start_date");
+  });
+
+  await define("programs", {}, (t) => {
+    t.string("name");
   });
 
   await define("product_types", {}, (t) => {
@@ -1640,8 +1659,8 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("department_id");
     t.string("employable_list_type");
     t.integer("employable_list_id");
-    t.datetime("created_at");
-    t.datetime("updated_at");
+    t.datetime("created_at", { null: false });
+    t.datetime("updated_at", { null: false });
   });
 
   await define("recipes", {}, (t) => {

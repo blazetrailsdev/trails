@@ -1,3 +1,4 @@
+import { deprecatedAssociationsApiGuard } from "./associations.js";
 import type { Base } from "./base.js";
 import type { CollectionAssociation } from "./associations/collection-association.js";
 import { ActiveRecordError, RecordNotFound } from "./errors.js";
@@ -207,6 +208,8 @@ export function generateAssociationWriter(
       this.generatedAssociationMethods(),
       methodName,
       function (this: Base, attributes: unknown): Promise<void> | void {
+        const association = this.association(associationName);
+        deprecatedAssociationsApiGuard.call(this, association, `${attrName}=`);
         return rbFSend(
           this,
           `assignNestedAttributesFor${camelize(type)}Association`,

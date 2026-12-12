@@ -508,6 +508,7 @@ export class AggregateReflection extends MacroReflection {
 export class AssociationReflection extends MacroReflection {
   parentReflection: AssociationReflection | ThroughReflection | null = null;
   private _foreignKeyCache: string | string[] | null = null;
+  private _deprecated: boolean;
   private _activeRecordPrimaryKeyCache: string | string[] | null = null;
 
   constructor(
@@ -527,6 +528,8 @@ export class AssociationReflection extends MacroReflection {
     if (Array.isArray(options.foreignKey)) {
       options.queryConstraints = hashDelete(options, "foreignKey");
     }
+
+    this._deprecated = !!options.deprecated;
 
     this.ensureOptionNotGivenAsClassBang("className");
   }
@@ -636,6 +639,10 @@ export class AssociationReflection extends MacroReflection {
 
   isPolymorphic(): boolean {
     return !!this.options.polymorphic;
+  }
+
+  isDeprecated(): boolean {
+    return this._deprecated;
   }
 
   isValidate(): boolean {
@@ -1060,6 +1067,7 @@ export class ThroughReflection extends AbstractReflection {
   }
   private _sourceReflectionName: string | null | undefined;
   private _klassCache: typeof Base | null = null;
+  private _deprecatedNestedReflections: (AssociationReflection | ThroughReflection)[] | null = null;
 
   constructor(delegate: AssociationReflection) {
     super();
@@ -1412,6 +1420,14 @@ export class ThroughReflection extends AbstractReflection {
     return this.collectJoinReflections([...seed, this]);
   }
 
+  isDeprecated(): boolean {
+    return this.delegateReflection.isDeprecated();
+  }
+
+  deprecatedNestedReflections(): (AssociationReflection | ThroughReflection)[] {
+    return (this._deprecatedNestedReflections ??= this.collectDeprecatedNestedReflections());
+  }
+
   /** @internal */
   override actualSourceReflection(): AbstractReflection {
     return this.sourceReflection!.actualSourceReflection();
@@ -1430,6 +1446,18 @@ export class ThroughReflection extends AbstractReflection {
     } else {
       return this.throughReflection!.addAsThrough(a);
     }
+  }
+
+  /** @internal */
+  private collectDeprecatedNestedReflections(): (AssociationReflection | ThroughReflection)[] {
+    const result: (AssociationReflection | ThroughReflection)[] = [];
+    for (const reflection of [this.throughReflection!, this.sourceReflection!]) {
+      if (reflection.isDeprecated()) result.push(reflection);
+      if (reflection.isThroughReflection()) {
+        result.push(...(reflection as ThroughReflection).deprecatedNestedReflections());
+      }
+    }
+    return result;
   }
 }
 

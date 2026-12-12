@@ -16,217 +16,218 @@ import * as m13 from "./associations/builder/has-one.js";
 import * as m14 from "./associations/builder/singular-association.js";
 import * as m15 from "./associations/collection-association.js";
 import * as m16 from "./associations/collection-proxy.js";
-import * as m17 from "./associations/disable-joins-association-scope.js";
-import * as m18 from "./associations/errors.js";
-import * as m19 from "./associations/foreign-association.js";
-import * as m20 from "./associations/has-many-association.js";
-import * as m21 from "./associations/has-many-through-association.js";
-import * as m22 from "./associations/has-one-association.js";
-import * as m23 from "./associations/has-one-through-association.js";
-import * as m24 from "./associations/join-dependency.js";
-import * as m25 from "./associations/join-dependency/join-association.js";
-import * as m26 from "./associations/join-dependency/join-base.js";
-import * as m27 from "./associations/join-dependency/join-part.js";
-import * as m28 from "./associations/nested-error.js";
-import * as m29 from "./associations/preloader.js";
-import * as m30 from "./associations/preloader/association.js";
-import * as m31 from "./associations/preloader/batch.js";
-import * as m32 from "./associations/preloader/branch.js";
-import * as m33 from "./associations/preloader/through-association.js";
-import * as m34 from "./associations/singular-association.js";
-import * as m35 from "./associations/through-association.js";
-import * as m36 from "./asynchronous-queries-tracker.js";
-import * as m37 from "./attribute-assignment.js";
-import * as m38 from "./attribute-methods.js";
-import * as m39 from "./attribute-methods/before-type-cast.js";
-import * as m40 from "./attribute-methods/composite-primary-key.js";
-import * as m41 from "./attribute-methods/dirty.js";
-import * as m42 from "./attribute-methods/primary-key.js";
-import * as m43 from "./attribute-methods/query.js";
-import * as m44 from "./attribute-methods/read.js";
-import * as m45 from "./attribute-methods/serialization.js";
-import * as m46 from "./attribute-methods/time-zone-conversion.js";
-import * as m47 from "./attribute-methods/write.js";
-import * as m48 from "./attributes.js";
-import * as m49 from "./autosave-association.js";
-import * as m50 from "./base.js";
-import * as m51 from "./callbacks.js";
-import * as m52 from "./coders/column-serializer.js";
-import * as m53 from "./coders/json.js";
-import * as m54 from "./coders/yaml-column.js";
-import * as m55 from "./connection-adapters.js";
-import * as m56 from "./connection-adapters/abstract-adapter.js";
-import * as m57 from "./connection-adapters/abstract/connection-handler.js";
-import * as m58 from "./connection-adapters/abstract/connection-pool.js";
-import * as m59 from "./connection-adapters/abstract/connection-pool/queue.js";
-import * as m60 from "./connection-adapters/abstract/connection-pool/reaper.js";
-import * as m61 from "./connection-adapters/abstract/database-statements.js";
-import * as m62 from "./connection-adapters/abstract/query-cache.js";
-import * as m63 from "./connection-adapters/abstract/quoting.js";
-import * as m64 from "./connection-adapters/abstract/savepoints.js";
-import * as m65 from "./connection-adapters/abstract/schema-creation.js";
-import * as m66 from "./connection-adapters/abstract/schema-definitions.js";
-import * as m67 from "./connection-adapters/abstract/schema-dumper.js";
-import * as m68 from "./connection-adapters/abstract/schema-statements.js";
-import * as m69 from "./connection-adapters/abstract/transaction.js";
-import * as m70 from "./connection-adapters/column.js";
-import * as m71 from "./connection-adapters/deduplicable.js";
-import * as m72 from "./connection-adapters/pool-config.js";
-import * as m73 from "./connection-adapters/pool-manager.js";
-import * as m74 from "./connection-adapters/postgresql/oid/range.js";
-import * as m75 from "./connection-adapters/schema-cache.js";
-import * as m76 from "./connection-adapters/sql-type-metadata.js";
-import * as m77 from "./connection-adapters/statement-pool.js";
-import * as m78 from "./connection-handling.js";
-import * as m79 from "./core.js";
-import * as m80 from "./counter-cache.js";
-import * as m81 from "./database-configurations.js";
-import * as m82 from "./database-configurations/connection-url-resolver.js";
-import * as m83 from "./database-configurations/database-config.js";
-import * as m84 from "./database-configurations/hash-config.js";
-import * as m85 from "./database-configurations/url-config.js";
-import * as m86 from "./disable-joins-association-relation.js";
-import * as m87 from "./dynamic-matchers.js";
-import * as m88 from "./encryption.js";
-import * as m89 from "./encryption/auto-filtered-parameters.js";
-import * as m90 from "./encryption/cipher.js";
-import * as m91 from "./encryption/cipher/aes256-gcm.js";
-import * as m92 from "./encryption/config.js";
-import * as m93 from "./encryption/configurable.js";
-import * as m94 from "./encryption/context.js";
-import * as m95 from "./encryption/contexts.js";
-import * as m96 from "./encryption/derived-secret-key-provider.js";
-import * as m97 from "./encryption/deterministic-key-provider.js";
-import * as m98 from "./encryption/encryptable-record.js";
-import * as m99 from "./encryption/encrypted-attribute-type.js";
-import * as m100 from "./encryption/encrypting-only-encryptor.js";
-import * as m101 from "./encryption/encryptor.js";
-import * as m102 from "./encryption/errors.js";
-import * as m103 from "./encryption/extended-deterministic-uniqueness-validator.js";
-import * as m104 from "./encryption/key-generator.js";
-import * as m105 from "./encryption/key-provider.js";
-import * as m106 from "./encryption/key.js";
-import * as m107 from "./encryption/message-serializer.js";
-import * as m108 from "./encryption/message.js";
-import * as m109 from "./encryption/null-encryptor.js";
-import * as m110 from "./encryption/properties.js";
-import * as m111 from "./encryption/scheme.js";
-import * as m112 from "./enum.js";
-import * as m113 from "./errors.js";
-import * as m114 from "./explain-registry.js";
-import * as m115 from "./explain.js";
-import * as m116 from "./future-result.js";
-import * as m117 from "./gem-version.js";
-import * as m118 from "./inheritance.js";
-import * as m119 from "./insert-all.js";
-import * as m120 from "./integration.js";
-import * as m121 from "./internal-metadata.js";
-import * as m122 from "./legacy-yaml-adapter.js";
-import * as m123 from "./locking/optimistic.js";
-import * as m124 from "./locking/pessimistic.js";
-import * as m125 from "./log-subscriber.js";
-import * as m126 from "./marshalling.js";
-import * as m127 from "./middleware/database-selector.js";
-import * as m128 from "./middleware/database-selector/resolver.js";
-import * as m129 from "./middleware/database-selector/resolver/session.js";
-import * as m130 from "./middleware/shard-selector.js";
-import * as m131 from "./migration.js";
-import * as m132 from "./migration/command-recorder.js";
-import * as m133 from "./migration/compatibility.js";
-import * as m134 from "./migration/default-strategy.js";
-import * as m135 from "./migration/execution-strategy.js";
-import * as m136 from "./migration/pending-migration-connection.js";
-import * as m137 from "./model-schema.js";
-import * as m138 from "./namespaces.js";
-import * as m139 from "./nested-attributes.js";
-import * as m140 from "./no-touching.js";
-import * as m141 from "./persistence.js";
-import * as m142 from "./query-cache.js";
-import * as m143 from "./query-logs-formatter.js";
-import * as m144 from "./query-logs.js";
-import * as m145 from "./querying.js";
-import * as m146 from "./readonly-attributes.js";
-import * as m147 from "./reflection.js";
-import * as m148 from "./relation.js";
-import * as m149 from "./relation/batches.js";
-import * as m150 from "./relation/batches/batch-enumerator.js";
-import * as m151 from "./relation/calculations.js";
-import * as m152 from "./relation/delegation.js";
-import * as m153 from "./relation/finder-methods.js";
-import * as m154 from "./relation/from-clause.js";
-import * as m155 from "./relation/merger.js";
-import * as m156 from "./relation/predicate-builder.js";
-import * as m157 from "./relation/predicate-builder/array-handler.js";
-import * as m158 from "./relation/predicate-builder/association-query-value.js";
-import * as m159 from "./relation/predicate-builder/basic-object-handler.js";
-import * as m160 from "./relation/predicate-builder/polymorphic-array-value.js";
-import * as m161 from "./relation/predicate-builder/range-handler.js";
-import * as m162 from "./relation/predicate-builder/relation-handler.js";
-import * as m163 from "./relation/query-attribute.js";
-import * as m164 from "./relation/query-methods.js";
-import * as m165 from "./relation/spawn-methods.js";
-import * as m166 from "./relation/where-clause.js";
-import * as m167 from "./result.js";
-import * as m168 from "./runtime-registry.js";
-import * as m169 from "./sanitization.js";
-import * as m170 from "./schema-dumper.js";
-import * as m171 from "./schema-migration.js";
-import * as m172 from "./schema.js";
-import * as m173 from "./scoping.js";
-import * as m174 from "./scoping/default.js";
-import * as m175 from "./scoping/named.js";
-import * as m176 from "./secure-password.js";
-import * as m177 from "./secure-token.js";
-import * as m178 from "./serialization.js";
-import * as m179 from "./signed-id.js";
-import * as m180 from "./statement-cache.js";
-import * as m181 from "./store.js";
-import * as m182 from "./suppressor.js";
-import * as m183 from "./table-metadata.js";
-import * as m184 from "./timestamp.js";
-import * as m185 from "./token-for.js";
-import * as m186 from "./touch-later.js";
-import * as m187 from "./trailties/controller-runtime.js";
-import * as m188 from "./transaction.js";
-import * as m189 from "./transactions.js";
-import * as m190 from "./translation.js";
-import * as m191 from "./type-caster/connection.js";
-import * as m192 from "./type-caster/map.js";
-import * as m193 from "./type.js";
-import * as m194 from "./type/adapter-specific-registry.js";
-import * as m195 from "./type/date-time.js";
-import * as m196 from "./type/date.js";
-import * as m197 from "./type/decimal-without-scale.js";
-import * as m198 from "./type/hash-lookup-type-map.js";
-import * as m199 from "./type/internal/timezone.js";
-import * as m200 from "./type/json.js";
-import * as m201 from "./type/serialized.js";
-import * as m202 from "./type/text.js";
-import * as m203 from "./type/time.js";
-import * as m204 from "./type/type-map.js";
-import * as m205 from "./type/unsigned-integer.js";
-import * as m206 from "./validations.js";
-import * as m207 from "./validations/absence.js";
-import * as m208 from "./validations/associated.js";
-import * as m209 from "./validations/length.js";
-import * as m210 from "./validations/numericality.js";
-import * as m211 from "./validations/presence.js";
-import * as m212 from "./validations/uniqueness.js";
+import * as m17 from "./associations/deprecation.js";
+import * as m18 from "./associations/disable-joins-association-scope.js";
+import * as m19 from "./associations/errors.js";
+import * as m20 from "./associations/foreign-association.js";
+import * as m21 from "./associations/has-many-association.js";
+import * as m22 from "./associations/has-many-through-association.js";
+import * as m23 from "./associations/has-one-association.js";
+import * as m24 from "./associations/has-one-through-association.js";
+import * as m25 from "./associations/join-dependency.js";
+import * as m26 from "./associations/join-dependency/join-association.js";
+import * as m27 from "./associations/join-dependency/join-base.js";
+import * as m28 from "./associations/join-dependency/join-part.js";
+import * as m29 from "./associations/nested-error.js";
+import * as m30 from "./associations/preloader.js";
+import * as m31 from "./associations/preloader/association.js";
+import * as m32 from "./associations/preloader/batch.js";
+import * as m33 from "./associations/preloader/branch.js";
+import * as m34 from "./associations/preloader/through-association.js";
+import * as m35 from "./associations/singular-association.js";
+import * as m36 from "./associations/through-association.js";
+import * as m37 from "./asynchronous-queries-tracker.js";
+import * as m38 from "./attribute-assignment.js";
+import * as m39 from "./attribute-methods.js";
+import * as m40 from "./attribute-methods/before-type-cast.js";
+import * as m41 from "./attribute-methods/composite-primary-key.js";
+import * as m42 from "./attribute-methods/dirty.js";
+import * as m43 from "./attribute-methods/primary-key.js";
+import * as m44 from "./attribute-methods/query.js";
+import * as m45 from "./attribute-methods/read.js";
+import * as m46 from "./attribute-methods/serialization.js";
+import * as m47 from "./attribute-methods/time-zone-conversion.js";
+import * as m48 from "./attribute-methods/write.js";
+import * as m49 from "./attributes.js";
+import * as m50 from "./autosave-association.js";
+import * as m51 from "./base.js";
+import * as m52 from "./callbacks.js";
+import * as m53 from "./coders/column-serializer.js";
+import * as m54 from "./coders/json.js";
+import * as m55 from "./coders/yaml-column.js";
+import * as m56 from "./connection-adapters.js";
+import * as m57 from "./connection-adapters/abstract-adapter.js";
+import * as m58 from "./connection-adapters/abstract/connection-handler.js";
+import * as m59 from "./connection-adapters/abstract/connection-pool.js";
+import * as m60 from "./connection-adapters/abstract/connection-pool/queue.js";
+import * as m61 from "./connection-adapters/abstract/connection-pool/reaper.js";
+import * as m62 from "./connection-adapters/abstract/database-statements.js";
+import * as m63 from "./connection-adapters/abstract/query-cache.js";
+import * as m64 from "./connection-adapters/abstract/quoting.js";
+import * as m65 from "./connection-adapters/abstract/savepoints.js";
+import * as m66 from "./connection-adapters/abstract/schema-creation.js";
+import * as m67 from "./connection-adapters/abstract/schema-definitions.js";
+import * as m68 from "./connection-adapters/abstract/schema-dumper.js";
+import * as m69 from "./connection-adapters/abstract/schema-statements.js";
+import * as m70 from "./connection-adapters/abstract/transaction.js";
+import * as m71 from "./connection-adapters/column.js";
+import * as m72 from "./connection-adapters/deduplicable.js";
+import * as m73 from "./connection-adapters/pool-config.js";
+import * as m74 from "./connection-adapters/pool-manager.js";
+import * as m75 from "./connection-adapters/postgresql/oid/range.js";
+import * as m76 from "./connection-adapters/schema-cache.js";
+import * as m77 from "./connection-adapters/sql-type-metadata.js";
+import * as m78 from "./connection-adapters/statement-pool.js";
+import * as m79 from "./connection-handling.js";
+import * as m80 from "./core.js";
+import * as m81 from "./counter-cache.js";
+import * as m82 from "./database-configurations.js";
+import * as m83 from "./database-configurations/connection-url-resolver.js";
+import * as m84 from "./database-configurations/database-config.js";
+import * as m85 from "./database-configurations/hash-config.js";
+import * as m86 from "./database-configurations/url-config.js";
+import * as m87 from "./disable-joins-association-relation.js";
+import * as m88 from "./dynamic-matchers.js";
+import * as m89 from "./encryption.js";
+import * as m90 from "./encryption/auto-filtered-parameters.js";
+import * as m91 from "./encryption/cipher.js";
+import * as m92 from "./encryption/cipher/aes256-gcm.js";
+import * as m93 from "./encryption/config.js";
+import * as m94 from "./encryption/configurable.js";
+import * as m95 from "./encryption/context.js";
+import * as m96 from "./encryption/contexts.js";
+import * as m97 from "./encryption/derived-secret-key-provider.js";
+import * as m98 from "./encryption/deterministic-key-provider.js";
+import * as m99 from "./encryption/encryptable-record.js";
+import * as m100 from "./encryption/encrypted-attribute-type.js";
+import * as m101 from "./encryption/encrypting-only-encryptor.js";
+import * as m102 from "./encryption/encryptor.js";
+import * as m103 from "./encryption/errors.js";
+import * as m104 from "./encryption/extended-deterministic-uniqueness-validator.js";
+import * as m105 from "./encryption/key-generator.js";
+import * as m106 from "./encryption/key-provider.js";
+import * as m107 from "./encryption/key.js";
+import * as m108 from "./encryption/message-serializer.js";
+import * as m109 from "./encryption/message.js";
+import * as m110 from "./encryption/null-encryptor.js";
+import * as m111 from "./encryption/properties.js";
+import * as m112 from "./encryption/scheme.js";
+import * as m113 from "./enum.js";
+import * as m114 from "./errors.js";
+import * as m115 from "./explain-registry.js";
+import * as m116 from "./explain.js";
+import * as m117 from "./future-result.js";
+import * as m118 from "./gem-version.js";
+import * as m119 from "./inheritance.js";
+import * as m120 from "./insert-all.js";
+import * as m121 from "./integration.js";
+import * as m122 from "./internal-metadata.js";
+import * as m123 from "./legacy-yaml-adapter.js";
+import * as m124 from "./locking/optimistic.js";
+import * as m125 from "./locking/pessimistic.js";
+import * as m126 from "./log-subscriber.js";
+import * as m127 from "./marshalling.js";
+import * as m128 from "./middleware/database-selector.js";
+import * as m129 from "./middleware/database-selector/resolver.js";
+import * as m130 from "./middleware/database-selector/resolver/session.js";
+import * as m131 from "./middleware/shard-selector.js";
+import * as m132 from "./migration.js";
+import * as m133 from "./migration/command-recorder.js";
+import * as m134 from "./migration/compatibility.js";
+import * as m135 from "./migration/default-strategy.js";
+import * as m136 from "./migration/execution-strategy.js";
+import * as m137 from "./migration/pending-migration-connection.js";
+import * as m138 from "./model-schema.js";
+import * as m139 from "./namespaces.js";
+import * as m140 from "./nested-attributes.js";
+import * as m141 from "./no-touching.js";
+import * as m142 from "./persistence.js";
+import * as m143 from "./query-cache.js";
+import * as m144 from "./query-logs-formatter.js";
+import * as m145 from "./query-logs.js";
+import * as m146 from "./querying.js";
+import * as m147 from "./readonly-attributes.js";
+import * as m148 from "./reflection.js";
+import * as m149 from "./relation.js";
+import * as m150 from "./relation/batches.js";
+import * as m151 from "./relation/batches/batch-enumerator.js";
+import * as m152 from "./relation/calculations.js";
+import * as m153 from "./relation/delegation.js";
+import * as m154 from "./relation/finder-methods.js";
+import * as m155 from "./relation/from-clause.js";
+import * as m156 from "./relation/merger.js";
+import * as m157 from "./relation/predicate-builder.js";
+import * as m158 from "./relation/predicate-builder/array-handler.js";
+import * as m159 from "./relation/predicate-builder/association-query-value.js";
+import * as m160 from "./relation/predicate-builder/basic-object-handler.js";
+import * as m161 from "./relation/predicate-builder/polymorphic-array-value.js";
+import * as m162 from "./relation/predicate-builder/range-handler.js";
+import * as m163 from "./relation/predicate-builder/relation-handler.js";
+import * as m164 from "./relation/query-attribute.js";
+import * as m165 from "./relation/query-methods.js";
+import * as m166 from "./relation/spawn-methods.js";
+import * as m167 from "./relation/where-clause.js";
+import * as m168 from "./result.js";
+import * as m169 from "./runtime-registry.js";
+import * as m170 from "./sanitization.js";
+import * as m171 from "./schema-dumper.js";
+import * as m172 from "./schema-migration.js";
+import * as m173 from "./schema.js";
+import * as m174 from "./scoping.js";
+import * as m175 from "./scoping/default.js";
+import * as m176 from "./scoping/named.js";
+import * as m177 from "./secure-password.js";
+import * as m178 from "./secure-token.js";
+import * as m179 from "./serialization.js";
+import * as m180 from "./signed-id.js";
+import * as m181 from "./statement-cache.js";
+import * as m182 from "./store.js";
+import * as m183 from "./suppressor.js";
+import * as m184 from "./table-metadata.js";
+import * as m185 from "./timestamp.js";
+import * as m186 from "./token-for.js";
+import * as m187 from "./touch-later.js";
+import * as m188 from "./trailties/controller-runtime.js";
+import * as m189 from "./transaction.js";
+import * as m190 from "./transactions.js";
+import * as m191 from "./translation.js";
+import * as m192 from "./type-caster/connection.js";
+import * as m193 from "./type-caster/map.js";
+import * as m194 from "./type.js";
+import * as m195 from "./type/adapter-specific-registry.js";
+import * as m196 from "./type/date-time.js";
+import * as m197 from "./type/date.js";
+import * as m198 from "./type/decimal-without-scale.js";
+import * as m199 from "./type/hash-lookup-type-map.js";
+import * as m200 from "./type/internal/timezone.js";
+import * as m201 from "./type/json.js";
+import * as m202 from "./type/serialized.js";
+import * as m203 from "./type/text.js";
+import * as m204 from "./type/time.js";
+import * as m205 from "./type/type-map.js";
+import * as m206 from "./type/unsigned-integer.js";
+import * as m207 from "./validations.js";
+import * as m208 from "./validations/absence.js";
+import * as m209 from "./validations/associated.js";
+import * as m210 from "./validations/length.js";
+import * as m211 from "./validations/numericality.js";
+import * as m212 from "./validations/presence.js";
+import * as m213 from "./validations/uniqueness.js";
 
 defineConstants([
-  [() => m113, "ActiveRecordError", "ActiveRecord::ActiveRecordError"],
-  [() => m113, "AdapterError", "ActiveRecord::AdapterError"],
-  [() => m113, "AdapterNotFound", "ActiveRecord::AdapterNotFound"],
-  [() => m113, "AdapterNotSpecified", "ActiveRecord::AdapterNotSpecified"],
-  [() => m113, "AdapterTimeout", "ActiveRecord::AdapterTimeout"],
+  [() => m114, "ActiveRecordError", "ActiveRecord::ActiveRecordError"],
+  [() => m114, "AdapterError", "ActiveRecord::AdapterError"],
+  [() => m114, "AdapterNotFound", "ActiveRecord::AdapterNotFound"],
+  [() => m114, "AdapterNotSpecified", "ActiveRecord::AdapterNotSpecified"],
+  [() => m114, "AdapterTimeout", "ActiveRecord::AdapterTimeout"],
   [() => m0, "Aggregations", "ActiveRecord::Aggregations"],
   [() => m0, "ClassMethods", "ActiveRecord::Aggregations::ClassMethods"],
   [
-    () => m18,
+    () => m19,
     "AmbiguousSourceReflectionForThroughAssociation",
     "ActiveRecord::AmbiguousSourceReflectionForThroughAssociation",
   ],
-  [() => m18, "AssociationNotFoundError", "ActiveRecord::AssociationNotFoundError"],
+  [() => m19, "AssociationNotFoundError", "ActiveRecord::AssociationNotFoundError"],
   [() => m1, "AssociationRelation", "ActiveRecord::AssociationRelation"],
   [() => m2, "Associations", "ActiveRecord::Associations"],
   [() => m3, "AliasTracker", "ActiveRecord::Associations::AliasTracker"],
@@ -252,621 +253,623 @@ defineConstants([
   [() => m14, "SingularAssociation", "ActiveRecord::Associations::Builder::SingularAssociation"],
   [() => m15, "CollectionAssociation", "ActiveRecord::Associations::CollectionAssociation"],
   [() => m16, "CollectionProxy", "ActiveRecord::Associations::CollectionProxy"],
+  [() => m17, "Deprecation", "ActiveRecord::Associations::Deprecation"],
   [
-    () => m17,
+    () => m18,
     "DisableJoinsAssociationScope",
     "ActiveRecord::Associations::DisableJoinsAssociationScope",
   ],
-  [() => m19, "ForeignAssociation", "ActiveRecord::Associations::ForeignAssociation"],
-  [() => m20, "HasManyAssociation", "ActiveRecord::Associations::HasManyAssociation"],
-  [() => m21, "HasManyThroughAssociation", "ActiveRecord::Associations::HasManyThroughAssociation"],
-  [() => m22, "HasOneAssociation", "ActiveRecord::Associations::HasOneAssociation"],
-  [() => m23, "HasOneThroughAssociation", "ActiveRecord::Associations::HasOneThroughAssociation"],
-  [() => m24, "JoinDependency", "ActiveRecord::Associations::JoinDependency"],
-  [() => m24, "Aliases", "ActiveRecord::Associations::JoinDependency::Aliases"],
-  [() => m24, "Aliases.Column", "ActiveRecord::Associations::JoinDependency::Aliases::Column"],
-  [() => m24, "Aliases.Table", "ActiveRecord::Associations::JoinDependency::Aliases::Table"],
-  [() => m25, "JoinAssociation", "ActiveRecord::Associations::JoinDependency::JoinAssociation"],
-  [() => m26, "JoinBase", "ActiveRecord::Associations::JoinDependency::JoinBase"],
-  [() => m27, "JoinPart", "ActiveRecord::Associations::JoinDependency::JoinPart"],
-  [() => m28, "NestedError", "ActiveRecord::Associations::NestedError"],
-  [() => m29, "Preloader", "ActiveRecord::Associations::Preloader"],
-  [() => m30, "Association", "ActiveRecord::Associations::Preloader::Association"],
-  [() => m30, "LoaderQuery", "ActiveRecord::Associations::Preloader::Association::LoaderQuery"],
-  [() => m30, "LoaderRecords", "ActiveRecord::Associations::Preloader::Association::LoaderRecords"],
-  [() => m31, "Batch", "ActiveRecord::Associations::Preloader::Batch"],
-  [() => m32, "Branch", "ActiveRecord::Associations::Preloader::Branch"],
-  [() => m33, "ThroughAssociation", "ActiveRecord::Associations::Preloader::ThroughAssociation"],
-  [() => m34, "SingularAssociation", "ActiveRecord::Associations::SingularAssociation"],
-  [() => m35, "ThroughAssociation", "ActiveRecord::Associations::ThroughAssociation"],
-  [() => m113, "AssociationTypeMismatch", "ActiveRecord::AssociationTypeMismatch"],
-  [() => m36, "AsynchronousQueriesTracker", "ActiveRecord::AsynchronousQueriesTracker"],
-  [() => m36, "Session", "ActiveRecord::AsynchronousQueriesTracker::Session"],
+  [() => m20, "ForeignAssociation", "ActiveRecord::Associations::ForeignAssociation"],
+  [() => m21, "HasManyAssociation", "ActiveRecord::Associations::HasManyAssociation"],
+  [() => m22, "HasManyThroughAssociation", "ActiveRecord::Associations::HasManyThroughAssociation"],
+  [() => m23, "HasOneAssociation", "ActiveRecord::Associations::HasOneAssociation"],
+  [() => m24, "HasOneThroughAssociation", "ActiveRecord::Associations::HasOneThroughAssociation"],
+  [() => m25, "JoinDependency", "ActiveRecord::Associations::JoinDependency"],
+  [() => m25, "Aliases", "ActiveRecord::Associations::JoinDependency::Aliases"],
+  [() => m25, "Aliases.Column", "ActiveRecord::Associations::JoinDependency::Aliases::Column"],
+  [() => m25, "Aliases.Table", "ActiveRecord::Associations::JoinDependency::Aliases::Table"],
+  [() => m26, "JoinAssociation", "ActiveRecord::Associations::JoinDependency::JoinAssociation"],
+  [() => m27, "JoinBase", "ActiveRecord::Associations::JoinDependency::JoinBase"],
+  [() => m28, "JoinPart", "ActiveRecord::Associations::JoinDependency::JoinPart"],
+  [() => m29, "NestedError", "ActiveRecord::Associations::NestedError"],
+  [() => m30, "Preloader", "ActiveRecord::Associations::Preloader"],
+  [() => m31, "Association", "ActiveRecord::Associations::Preloader::Association"],
+  [() => m31, "LoaderQuery", "ActiveRecord::Associations::Preloader::Association::LoaderQuery"],
+  [() => m31, "LoaderRecords", "ActiveRecord::Associations::Preloader::Association::LoaderRecords"],
+  [() => m32, "Batch", "ActiveRecord::Associations::Preloader::Batch"],
+  [() => m33, "Branch", "ActiveRecord::Associations::Preloader::Branch"],
+  [() => m34, "ThroughAssociation", "ActiveRecord::Associations::Preloader::ThroughAssociation"],
+  [() => m35, "SingularAssociation", "ActiveRecord::Associations::SingularAssociation"],
+  [() => m36, "ThroughAssociation", "ActiveRecord::Associations::ThroughAssociation"],
+  [() => m114, "AssociationTypeMismatch", "ActiveRecord::AssociationTypeMismatch"],
+  [() => m37, "AsynchronousQueriesTracker", "ActiveRecord::AsynchronousQueriesTracker"],
+  [() => m37, "Session", "ActiveRecord::AsynchronousQueriesTracker::Session"],
   [
-    () => m113,
+    () => m114,
     "AsynchronousQueryInsideTransactionError",
     "ActiveRecord::AsynchronousQueryInsideTransactionError",
   ],
-  [() => m37, "AttributeAssignment", "ActiveRecord::AttributeAssignment"],
-  [() => m113, "AttributeAssignmentError", "ActiveRecord::AttributeAssignmentError"],
-  [() => m38, "AttributeMethods", "ActiveRecord::AttributeMethods"],
-  [() => m39, "BeforeTypeCast", "ActiveRecord::AttributeMethods::BeforeTypeCast"],
-  [() => m38, "ClassMethods", "ActiveRecord::AttributeMethods::ClassMethods"],
-  [() => m40, "CompositePrimaryKey", "ActiveRecord::AttributeMethods::CompositePrimaryKey"],
-  [() => m41, "Dirty", "ActiveRecord::AttributeMethods::Dirty"],
+  [() => m38, "AttributeAssignment", "ActiveRecord::AttributeAssignment"],
+  [() => m114, "AttributeAssignmentError", "ActiveRecord::AttributeAssignmentError"],
+  [() => m39, "AttributeMethods", "ActiveRecord::AttributeMethods"],
+  [() => m40, "BeforeTypeCast", "ActiveRecord::AttributeMethods::BeforeTypeCast"],
+  [() => m39, "ClassMethods", "ActiveRecord::AttributeMethods::ClassMethods"],
+  [() => m41, "CompositePrimaryKey", "ActiveRecord::AttributeMethods::CompositePrimaryKey"],
+  [() => m42, "Dirty", "ActiveRecord::AttributeMethods::Dirty"],
   [
-    () => m38,
+    () => m39,
     "GeneratedAttributeMethods",
     "ActiveRecord::AttributeMethods::GeneratedAttributeMethods",
   ],
-  [() => m42, "PrimaryKey", "ActiveRecord::AttributeMethods::PrimaryKey"],
-  [() => m43, "Query", "ActiveRecord::AttributeMethods::Query"],
-  [() => m44, "Read", "ActiveRecord::AttributeMethods::Read"],
-  [() => m45, "Serialization", "ActiveRecord::AttributeMethods::Serialization"],
-  [() => m45, "ClassMethods", "ActiveRecord::AttributeMethods::Serialization::ClassMethods"],
+  [() => m43, "PrimaryKey", "ActiveRecord::AttributeMethods::PrimaryKey"],
+  [() => m44, "Query", "ActiveRecord::AttributeMethods::Query"],
+  [() => m45, "Read", "ActiveRecord::AttributeMethods::Read"],
+  [() => m46, "Serialization", "ActiveRecord::AttributeMethods::Serialization"],
+  [() => m46, "ClassMethods", "ActiveRecord::AttributeMethods::Serialization::ClassMethods"],
   [
-    () => m45,
+    () => m46,
     "ColumnNotSerializableError",
     "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
   ],
-  [() => m46, "TimeZoneConversion", "ActiveRecord::AttributeMethods::TimeZoneConversion"],
+  [() => m47, "TimeZoneConversion", "ActiveRecord::AttributeMethods::TimeZoneConversion"],
   [
-    () => m46,
+    () => m47,
     "TimeZoneConverter",
     "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter",
   ],
-  [() => m47, "Write", "ActiveRecord::AttributeMethods::Write"],
-  [() => m48, "Attributes", "ActiveRecord::Attributes"],
-  [() => m49, "AutosaveAssociation", "ActiveRecord::AutosaveAssociation"],
+  [() => m48, "Write", "ActiveRecord::AttributeMethods::Write"],
+  [() => m49, "Attributes", "ActiveRecord::Attributes"],
+  [() => m50, "AutosaveAssociation", "ActiveRecord::AutosaveAssociation"],
   [
-    () => m49,
+    () => m50,
     "AssociationBuilderExtension",
     "ActiveRecord::AutosaveAssociation::AssociationBuilderExtension",
   ],
-  [() => m50, "Base", "ActiveRecord::Base"],
-  [() => m149, "Batches", "ActiveRecord::Batches"],
-  [() => m150, "BatchEnumerator", "ActiveRecord::Batches::BatchEnumerator"],
-  [() => m151, "Calculations", "ActiveRecord::Calculations"],
-  [() => m151, "ColumnAliasTracker", "ActiveRecord::Calculations::ColumnAliasTracker"],
-  [() => m51, "Callbacks", "ActiveRecord::Callbacks"],
-  [() => m51, "ClassMethods", "ActiveRecord::Callbacks::ClassMethods"],
-  [() => m52, "ColumnSerializer", "ActiveRecord::Coders::ColumnSerializer"],
-  [() => m53, "JSON", "ActiveRecord::Coders::JSON"],
-  [() => m54, "YAMLColumn", "ActiveRecord::Coders::YAMLColumn"],
-  [() => m18, "CompositePrimaryKeyMismatchError", "ActiveRecord::CompositePrimaryKeyMismatchError"],
-  [() => m131, "ConcurrentMigrationError", "ActiveRecord::ConcurrentMigrationError"],
-  [() => m113, "ConfigurationError", "ActiveRecord::ConfigurationError"],
-  [() => m55, "ConnectionAdapters", "ActiveRecord::ConnectionAdapters"],
-  [() => m56, "AbstractAdapter", "ActiveRecord::ConnectionAdapters::AbstractAdapter"],
-  [() => m56, "Version", "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version"],
-  [() => m66, "AddColumnDefinition", "ActiveRecord::ConnectionAdapters::AddColumnDefinition"],
-  [() => m66, "AlterTable", "ActiveRecord::ConnectionAdapters::AlterTable"],
-  [() => m75, "BoundSchemaReflection", "ActiveRecord::ConnectionAdapters::BoundSchemaReflection"],
-  [() => m75, "FakePool", "ActiveRecord::ConnectionAdapters::BoundSchemaReflection::FakePool"],
+  [() => m51, "Base", "ActiveRecord::Base"],
+  [() => m150, "Batches", "ActiveRecord::Batches"],
+  [() => m151, "BatchEnumerator", "ActiveRecord::Batches::BatchEnumerator"],
+  [() => m152, "Calculations", "ActiveRecord::Calculations"],
+  [() => m152, "ColumnAliasTracker", "ActiveRecord::Calculations::ColumnAliasTracker"],
+  [() => m52, "Callbacks", "ActiveRecord::Callbacks"],
+  [() => m52, "ClassMethods", "ActiveRecord::Callbacks::ClassMethods"],
+  [() => m53, "ColumnSerializer", "ActiveRecord::Coders::ColumnSerializer"],
+  [() => m54, "JSON", "ActiveRecord::Coders::JSON"],
+  [() => m55, "YAMLColumn", "ActiveRecord::Coders::YAMLColumn"],
+  [() => m19, "CompositePrimaryKeyMismatchError", "ActiveRecord::CompositePrimaryKeyMismatchError"],
+  [() => m132, "ConcurrentMigrationError", "ActiveRecord::ConcurrentMigrationError"],
+  [() => m114, "ConfigurationError", "ActiveRecord::ConfigurationError"],
+  [() => m56, "ConnectionAdapters", "ActiveRecord::ConnectionAdapters"],
+  [() => m57, "AbstractAdapter", "ActiveRecord::ConnectionAdapters::AbstractAdapter"],
+  [() => m57, "Version", "ActiveRecord::ConnectionAdapters::AbstractAdapter::Version"],
+  [() => m67, "AddColumnDefinition", "ActiveRecord::ConnectionAdapters::AddColumnDefinition"],
+  [() => m67, "AlterTable", "ActiveRecord::ConnectionAdapters::AlterTable"],
+  [() => m76, "BoundSchemaReflection", "ActiveRecord::ConnectionAdapters::BoundSchemaReflection"],
+  [() => m76, "FakePool", "ActiveRecord::ConnectionAdapters::BoundSchemaReflection::FakePool"],
   [
-    () => m66,
+    () => m67,
     "ChangeColumnDefaultDefinition",
     "ActiveRecord::ConnectionAdapters::ChangeColumnDefaultDefinition",
   ],
-  [() => m66, "ChangeColumnDefinition", "ActiveRecord::ConnectionAdapters::ChangeColumnDefinition"],
+  [() => m67, "ChangeColumnDefinition", "ActiveRecord::ConnectionAdapters::ChangeColumnDefinition"],
   [
-    () => m66,
+    () => m67,
     "CheckConstraintDefinition",
     "ActiveRecord::ConnectionAdapters::CheckConstraintDefinition",
   ],
-  [() => m70, "Column", "ActiveRecord::ConnectionAdapters::Column"],
-  [() => m66, "ColumnDefinition", "ActiveRecord::ConnectionAdapters::ColumnDefinition"],
-  [() => m66, "ColumnMethods", "ActiveRecord::ConnectionAdapters::ColumnMethods"],
-  [() => m57, "ConnectionHandler", "ActiveRecord::ConnectionAdapters::ConnectionHandler"],
+  [() => m71, "Column", "ActiveRecord::ConnectionAdapters::Column"],
+  [() => m67, "ColumnDefinition", "ActiveRecord::ConnectionAdapters::ColumnDefinition"],
+  [() => m67, "ColumnMethods", "ActiveRecord::ConnectionAdapters::ColumnMethods"],
+  [() => m58, "ConnectionHandler", "ActiveRecord::ConnectionAdapters::ConnectionHandler"],
   [
-    () => m57,
+    () => m58,
     "ConnectionDescriptor",
     "ActiveRecord::ConnectionAdapters::ConnectionHandler::ConnectionDescriptor",
   ],
-  [() => m58, "ConnectionPool", "ActiveRecord::ConnectionAdapters::ConnectionPool"],
-  [() => m59, "BiasableQueue", "ActiveRecord::ConnectionAdapters::ConnectionPool::BiasableQueue"],
+  [() => m59, "ConnectionPool", "ActiveRecord::ConnectionAdapters::ConnectionPool"],
+  [() => m60, "BiasableQueue", "ActiveRecord::ConnectionAdapters::ConnectionPool::BiasableQueue"],
   [
-    () => m59,
+    () => m60,
     "BiasedConditionVariable",
     "ActiveRecord::ConnectionAdapters::ConnectionPool::BiasableQueue::BiasedConditionVariable",
   ],
   [
-    () => m59,
+    () => m60,
     "ConnectionLeasingQueue",
     "ActiveRecord::ConnectionAdapters::ConnectionPool::ConnectionLeasingQueue",
   ],
-  [() => m58, "ExecutorHooks", "ActiveRecord::ConnectionAdapters::ConnectionPool::ExecutorHooks"],
-  [() => m58, "Lease", "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease"],
-  [() => m58, "LeaseRegistry", "ActiveRecord::ConnectionAdapters::ConnectionPool::LeaseRegistry"],
-  [() => m59, "Queue", "ActiveRecord::ConnectionAdapters::ConnectionPool::Queue"],
-  [() => m60, "Reaper", "ActiveRecord::ConnectionAdapters::ConnectionPool::Reaper"],
+  [() => m59, "ExecutorHooks", "ActiveRecord::ConnectionAdapters::ConnectionPool::ExecutorHooks"],
+  [() => m59, "Lease", "ActiveRecord::ConnectionAdapters::ConnectionPool::Lease"],
+  [() => m59, "LeaseRegistry", "ActiveRecord::ConnectionAdapters::ConnectionPool::LeaseRegistry"],
+  [() => m60, "Queue", "ActiveRecord::ConnectionAdapters::ConnectionPool::Queue"],
+  [() => m61, "Reaper", "ActiveRecord::ConnectionAdapters::ConnectionPool::Reaper"],
   [
-    () => m58,
+    () => m59,
     "WeakThreadKeyMap",
     "ActiveRecord::ConnectionAdapters::ConnectionPool::WeakThreadKeyMap",
   ],
-  [() => m66, "CreateIndexDefinition", "ActiveRecord::ConnectionAdapters::CreateIndexDefinition"],
-  [() => m61, "DatabaseStatements", "ActiveRecord::ConnectionAdapters::DatabaseStatements"],
-  [() => m71, "Deduplicable", "ActiveRecord::ConnectionAdapters::Deduplicable"],
-  [() => m71, "ClassMethods", "ActiveRecord::ConnectionAdapters::Deduplicable::ClassMethods"],
-  [() => m66, "ForeignKeyDefinition", "ActiveRecord::ConnectionAdapters::ForeignKeyDefinition"],
-  [() => m66, "IndexDefinition", "ActiveRecord::ConnectionAdapters::IndexDefinition"],
-  [() => m70, "NullColumn", "ActiveRecord::ConnectionAdapters::NullColumn"],
-  [() => m58, "NullPool", "ActiveRecord::ConnectionAdapters::NullPool"],
-  [() => m58, "NullConfig", "ActiveRecord::ConnectionAdapters::NullPool::NullConfig"],
-  [() => m69, "NullTransaction", "ActiveRecord::ConnectionAdapters::NullTransaction"],
-  [() => m72, "PoolConfig", "ActiveRecord::ConnectionAdapters::PoolConfig"],
-  [() => m73, "PoolManager", "ActiveRecord::ConnectionAdapters::PoolManager"],
-  [() => m74, "RangeType", "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Range"],
-  [() => m66, "PrimaryKeyDefinition", "ActiveRecord::ConnectionAdapters::PrimaryKeyDefinition"],
-  [() => m62, "QueryCache", "ActiveRecord::ConnectionAdapters::QueryCache"],
+  [() => m67, "CreateIndexDefinition", "ActiveRecord::ConnectionAdapters::CreateIndexDefinition"],
+  [() => m62, "DatabaseStatements", "ActiveRecord::ConnectionAdapters::DatabaseStatements"],
+  [() => m72, "Deduplicable", "ActiveRecord::ConnectionAdapters::Deduplicable"],
+  [() => m72, "ClassMethods", "ActiveRecord::ConnectionAdapters::Deduplicable::ClassMethods"],
+  [() => m67, "ForeignKeyDefinition", "ActiveRecord::ConnectionAdapters::ForeignKeyDefinition"],
+  [() => m67, "IndexDefinition", "ActiveRecord::ConnectionAdapters::IndexDefinition"],
+  [() => m71, "NullColumn", "ActiveRecord::ConnectionAdapters::NullColumn"],
+  [() => m59, "NullPool", "ActiveRecord::ConnectionAdapters::NullPool"],
+  [() => m59, "NullConfig", "ActiveRecord::ConnectionAdapters::NullPool::NullConfig"],
+  [() => m70, "NullTransaction", "ActiveRecord::ConnectionAdapters::NullTransaction"],
+  [() => m73, "PoolConfig", "ActiveRecord::ConnectionAdapters::PoolConfig"],
+  [() => m74, "PoolManager", "ActiveRecord::ConnectionAdapters::PoolManager"],
+  [() => m75, "RangeType", "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Range"],
+  [() => m67, "PrimaryKeyDefinition", "ActiveRecord::ConnectionAdapters::PrimaryKeyDefinition"],
+  [() => m63, "QueryCache", "ActiveRecord::ConnectionAdapters::QueryCache"],
   [
-    () => m62,
+    () => m63,
     "ConnectionPoolConfiguration",
     "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration",
   ],
   [
-    () => m62,
+    () => m63,
     "QueryCacheRegistry",
     "ActiveRecord::ConnectionAdapters::QueryCache::QueryCacheRegistry",
   ],
-  [() => m62, "Store", "ActiveRecord::ConnectionAdapters::QueryCache::Store"],
-  [() => m63, "Quoting", "ActiveRecord::ConnectionAdapters::Quoting"],
-  [() => m63, "ClassMethods", "ActiveRecord::ConnectionAdapters::Quoting::ClassMethods"],
-  [() => m69, "RealTransaction", "ActiveRecord::ConnectionAdapters::RealTransaction"],
-  [() => m66, "ReferenceDefinition", "ActiveRecord::ConnectionAdapters::ReferenceDefinition"],
+  [() => m63, "Store", "ActiveRecord::ConnectionAdapters::QueryCache::Store"],
+  [() => m64, "Quoting", "ActiveRecord::ConnectionAdapters::Quoting"],
+  [() => m64, "ClassMethods", "ActiveRecord::ConnectionAdapters::Quoting::ClassMethods"],
+  [() => m70, "RealTransaction", "ActiveRecord::ConnectionAdapters::RealTransaction"],
+  [() => m67, "ReferenceDefinition", "ActiveRecord::ConnectionAdapters::ReferenceDefinition"],
   [
-    () => m69,
+    () => m70,
     "RestartParentTransaction",
     "ActiveRecord::ConnectionAdapters::RestartParentTransaction",
   ],
-  [() => m64, "Savepoints", "ActiveRecord::ConnectionAdapters::Savepoints"],
-  [() => m69, "SavepointTransaction", "ActiveRecord::ConnectionAdapters::SavepointTransaction"],
-  [() => m75, "SchemaCache", "ActiveRecord::ConnectionAdapters::SchemaCache"],
-  [() => m65, "SchemaCreation", "ActiveRecord::ConnectionAdapters::SchemaCreation"],
-  [() => m67, "SchemaDumper", "ActiveRecord::ConnectionAdapters::SchemaDumper"],
-  [() => m75, "SchemaReflection", "ActiveRecord::ConnectionAdapters::SchemaReflection"],
-  [() => m68, "SchemaStatements", "ActiveRecord::ConnectionAdapters::SchemaStatements"],
-  [() => m76, "SqlTypeMetadata", "ActiveRecord::ConnectionAdapters::SqlTypeMetadata"],
-  [() => m77, "StatementPool", "ActiveRecord::ConnectionAdapters::StatementPool"],
-  [() => m66, "Table", "ActiveRecord::ConnectionAdapters::Table"],
-  [() => m66, "TableDefinition", "ActiveRecord::ConnectionAdapters::TableDefinition"],
-  [() => m69, "Transaction", "ActiveRecord::ConnectionAdapters::Transaction"],
-  [() => m69, "Callback", "ActiveRecord::ConnectionAdapters::Transaction::Callback"],
+  [() => m65, "Savepoints", "ActiveRecord::ConnectionAdapters::Savepoints"],
+  [() => m70, "SavepointTransaction", "ActiveRecord::ConnectionAdapters::SavepointTransaction"],
+  [() => m76, "SchemaCache", "ActiveRecord::ConnectionAdapters::SchemaCache"],
+  [() => m66, "SchemaCreation", "ActiveRecord::ConnectionAdapters::SchemaCreation"],
+  [() => m68, "SchemaDumper", "ActiveRecord::ConnectionAdapters::SchemaDumper"],
+  [() => m76, "SchemaReflection", "ActiveRecord::ConnectionAdapters::SchemaReflection"],
+  [() => m69, "SchemaStatements", "ActiveRecord::ConnectionAdapters::SchemaStatements"],
+  [() => m77, "SqlTypeMetadata", "ActiveRecord::ConnectionAdapters::SqlTypeMetadata"],
+  [() => m78, "StatementPool", "ActiveRecord::ConnectionAdapters::StatementPool"],
+  [() => m67, "Table", "ActiveRecord::ConnectionAdapters::Table"],
+  [() => m67, "TableDefinition", "ActiveRecord::ConnectionAdapters::TableDefinition"],
+  [() => m70, "Transaction", "ActiveRecord::ConnectionAdapters::Transaction"],
+  [() => m70, "Callback", "ActiveRecord::ConnectionAdapters::Transaction::Callback"],
   [
-    () => m69,
+    () => m70,
     "TransactionInstrumenter",
     "ActiveRecord::ConnectionAdapters::TransactionInstrumenter",
   ],
   [
-    () => m69,
+    () => m70,
     "InstrumentationAlreadyStartedError",
     "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationAlreadyStartedError",
   ],
   [
-    () => m69,
+    () => m70,
     "InstrumentationNotStartedError",
     "ActiveRecord::ConnectionAdapters::TransactionInstrumenter::InstrumentationNotStartedError",
   ],
-  [() => m69, "TransactionManager", "ActiveRecord::ConnectionAdapters::TransactionManager"],
-  [() => m69, "TransactionState", "ActiveRecord::ConnectionAdapters::TransactionState"],
-  [() => m113, "ConnectionFailed", "ActiveRecord::ConnectionFailed"],
-  [() => m78, "ConnectionHandling", "ActiveRecord::ConnectionHandling"],
-  [() => m113, "ConnectionNotDefined", "ActiveRecord::ConnectionNotDefined"],
-  [() => m113, "ConnectionNotEstablished", "ActiveRecord::ConnectionNotEstablished"],
-  [() => m113, "ConnectionTimeoutError", "ActiveRecord::ConnectionTimeoutError"],
-  [() => m79, "Core", "ActiveRecord::Core"],
-  [() => m79, "ClassMethods", "ActiveRecord::Core::ClassMethods"],
-  [() => m79, "InspectionMask", "ActiveRecord::Core::InspectionMask"],
-  [() => m80, "CounterCache", "ActiveRecord::CounterCache"],
-  [() => m80, "ClassMethods", "ActiveRecord::CounterCache::ClassMethods"],
-  [() => m113, "DangerousAttributeError", "ActiveRecord::DangerousAttributeError"],
-  [() => m113, "DatabaseAlreadyExists", "ActiveRecord::DatabaseAlreadyExists"],
-  [() => m81, "DatabaseConfigurations", "ActiveRecord::DatabaseConfigurations"],
+  [() => m70, "TransactionManager", "ActiveRecord::ConnectionAdapters::TransactionManager"],
+  [() => m70, "TransactionState", "ActiveRecord::ConnectionAdapters::TransactionState"],
+  [() => m114, "ConnectionFailed", "ActiveRecord::ConnectionFailed"],
+  [() => m79, "ConnectionHandling", "ActiveRecord::ConnectionHandling"],
+  [() => m114, "ConnectionNotDefined", "ActiveRecord::ConnectionNotDefined"],
+  [() => m114, "ConnectionNotEstablished", "ActiveRecord::ConnectionNotEstablished"],
+  [() => m114, "ConnectionTimeoutError", "ActiveRecord::ConnectionTimeoutError"],
+  [() => m80, "Core", "ActiveRecord::Core"],
+  [() => m80, "ClassMethods", "ActiveRecord::Core::ClassMethods"],
+  [() => m80, "InspectionMask", "ActiveRecord::Core::InspectionMask"],
+  [() => m81, "CounterCache", "ActiveRecord::CounterCache"],
+  [() => m81, "ClassMethods", "ActiveRecord::CounterCache::ClassMethods"],
+  [() => m114, "DangerousAttributeError", "ActiveRecord::DangerousAttributeError"],
+  [() => m114, "DatabaseAlreadyExists", "ActiveRecord::DatabaseAlreadyExists"],
+  [() => m82, "DatabaseConfigurations", "ActiveRecord::DatabaseConfigurations"],
   [
-    () => m82,
+    () => m83,
     "ConnectionUrlResolver",
     "ActiveRecord::DatabaseConfigurations::ConnectionUrlResolver",
   ],
-  [() => m83, "DatabaseConfig", "ActiveRecord::DatabaseConfigurations::DatabaseConfig"],
-  [() => m84, "HashConfig", "ActiveRecord::DatabaseConfigurations::HashConfig"],
+  [() => m84, "DatabaseConfig", "ActiveRecord::DatabaseConfigurations::DatabaseConfig"],
+  [() => m85, "HashConfig", "ActiveRecord::DatabaseConfigurations::HashConfig"],
   [
-    () => m81,
+    () => m82,
     "InvalidConfigurationError",
     "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError",
   ],
-  [() => m85, "UrlConfig", "ActiveRecord::DatabaseConfigurations::UrlConfig"],
-  [() => m113, "DatabaseConnectionError", "ActiveRecord::DatabaseConnectionError"],
-  [() => m113, "DatabaseVersionError", "ActiveRecord::DatabaseVersionError"],
-  [() => m113, "Deadlocked", "ActiveRecord::Deadlocked"],
-  [() => m152, "Delegation", "ActiveRecord::Delegation"],
-  [() => m152, "ClassSpecificRelation", "ActiveRecord::Delegation::ClassSpecificRelation"],
-  [() => m152, "DelegateCache", "ActiveRecord::Delegation::DelegateCache"],
-  [() => m152, "GeneratedRelationMethods", "ActiveRecord::Delegation::GeneratedRelationMethods"],
-  [() => m18, "DeleteRestrictionError", "ActiveRecord::DeleteRestrictionError"],
-  [() => m86, "DisableJoinsAssociationRelation", "ActiveRecord::DisableJoinsAssociationRelation"],
-  [() => m131, "DuplicateMigrationNameError", "ActiveRecord::DuplicateMigrationNameError"],
-  [() => m131, "DuplicateMigrationVersionError", "ActiveRecord::DuplicateMigrationVersionError"],
-  [() => m87, "DynamicMatchers", "ActiveRecord::DynamicMatchers"],
-  [() => m87, "FindBy", "ActiveRecord::DynamicMatchers::FindBy"],
-  [() => m87, "FindByBang", "ActiveRecord::DynamicMatchers::FindByBang"],
-  [() => m87, "Method", "ActiveRecord::DynamicMatchers::Method"],
-  [() => m18, "EagerLoadPolymorphicError", "ActiveRecord::EagerLoadPolymorphicError"],
-  [() => m88, "Encryption", "ActiveRecord::Encryption"],
-  [() => m89, "AutoFilteredParameters", "ActiveRecord::Encryption::AutoFilteredParameters"],
-  [() => m90, "Cipher", "ActiveRecord::Encryption::Cipher"],
-  [() => m91, "Aes256Gcm", "ActiveRecord::Encryption::Cipher::Aes256Gcm"],
-  [() => m92, "Config", "ActiveRecord::Encryption::Config"],
-  [() => m93, "Configurable", "ActiveRecord::Encryption::Configurable"],
-  [() => m94, "Context", "ActiveRecord::Encryption::Context"],
-  [() => m95, "Contexts", "ActiveRecord::Encryption::Contexts"],
-  [() => m96, "DerivedSecretKeyProvider", "ActiveRecord::Encryption::DerivedSecretKeyProvider"],
-  [() => m97, "DeterministicKeyProvider", "ActiveRecord::Encryption::DeterministicKeyProvider"],
-  [() => m98, "EncryptableRecord", "ActiveRecord::Encryption::EncryptableRecord"],
-  [() => m99, "EncryptedAttributeType", "ActiveRecord::Encryption::EncryptedAttributeType"],
-  [() => m100, "EncryptingOnlyEncryptor", "ActiveRecord::Encryption::EncryptingOnlyEncryptor"],
-  [() => m101, "Encryptor", "ActiveRecord::Encryption::Encryptor"],
-  [() => m102, null, "ActiveRecord::Encryption::Errors"],
-  [() => m102, "Base", "ActiveRecord::Encryption::Errors::Base"],
-  [() => m102, "Configuration", "ActiveRecord::Encryption::Errors::Configuration"],
-  [() => m102, "Decryption", "ActiveRecord::Encryption::Errors::Decryption"],
-  [() => m102, "Encoding", "ActiveRecord::Encryption::Errors::Encoding"],
+  [() => m86, "UrlConfig", "ActiveRecord::DatabaseConfigurations::UrlConfig"],
+  [() => m114, "DatabaseConnectionError", "ActiveRecord::DatabaseConnectionError"],
+  [() => m114, "DatabaseVersionError", "ActiveRecord::DatabaseVersionError"],
+  [() => m114, "Deadlocked", "ActiveRecord::Deadlocked"],
+  [() => m153, "Delegation", "ActiveRecord::Delegation"],
+  [() => m153, "ClassSpecificRelation", "ActiveRecord::Delegation::ClassSpecificRelation"],
+  [() => m153, "DelegateCache", "ActiveRecord::Delegation::DelegateCache"],
+  [() => m153, "GeneratedRelationMethods", "ActiveRecord::Delegation::GeneratedRelationMethods"],
+  [() => m19, "DeleteRestrictionError", "ActiveRecord::DeleteRestrictionError"],
+  [() => m19, "DeprecatedAssociationError", "ActiveRecord::DeprecatedAssociationError"],
+  [() => m87, "DisableJoinsAssociationRelation", "ActiveRecord::DisableJoinsAssociationRelation"],
+  [() => m132, "DuplicateMigrationNameError", "ActiveRecord::DuplicateMigrationNameError"],
+  [() => m132, "DuplicateMigrationVersionError", "ActiveRecord::DuplicateMigrationVersionError"],
+  [() => m88, "DynamicMatchers", "ActiveRecord::DynamicMatchers"],
+  [() => m88, "FindBy", "ActiveRecord::DynamicMatchers::FindBy"],
+  [() => m88, "FindByBang", "ActiveRecord::DynamicMatchers::FindByBang"],
+  [() => m88, "Method", "ActiveRecord::DynamicMatchers::Method"],
+  [() => m19, "EagerLoadPolymorphicError", "ActiveRecord::EagerLoadPolymorphicError"],
+  [() => m89, "Encryption", "ActiveRecord::Encryption"],
+  [() => m90, "AutoFilteredParameters", "ActiveRecord::Encryption::AutoFilteredParameters"],
+  [() => m91, "Cipher", "ActiveRecord::Encryption::Cipher"],
+  [() => m92, "Aes256Gcm", "ActiveRecord::Encryption::Cipher::Aes256Gcm"],
+  [() => m93, "Config", "ActiveRecord::Encryption::Config"],
+  [() => m94, "Configurable", "ActiveRecord::Encryption::Configurable"],
+  [() => m95, "Context", "ActiveRecord::Encryption::Context"],
+  [() => m96, "Contexts", "ActiveRecord::Encryption::Contexts"],
+  [() => m97, "DerivedSecretKeyProvider", "ActiveRecord::Encryption::DerivedSecretKeyProvider"],
+  [() => m98, "DeterministicKeyProvider", "ActiveRecord::Encryption::DeterministicKeyProvider"],
+  [() => m99, "EncryptableRecord", "ActiveRecord::Encryption::EncryptableRecord"],
+  [() => m100, "EncryptedAttributeType", "ActiveRecord::Encryption::EncryptedAttributeType"],
+  [() => m101, "EncryptingOnlyEncryptor", "ActiveRecord::Encryption::EncryptingOnlyEncryptor"],
+  [() => m102, "Encryptor", "ActiveRecord::Encryption::Encryptor"],
+  [() => m103, null, "ActiveRecord::Encryption::Errors"],
+  [() => m103, "Base", "ActiveRecord::Encryption::Errors::Base"],
+  [() => m103, "Configuration", "ActiveRecord::Encryption::Errors::Configuration"],
+  [() => m103, "Decryption", "ActiveRecord::Encryption::Errors::Decryption"],
+  [() => m103, "Encoding", "ActiveRecord::Encryption::Errors::Encoding"],
   [
-    () => m102,
+    () => m103,
     "EncryptedContentIntegrity",
     "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity",
   ],
-  [() => m102, "Encryption", "ActiveRecord::Encryption::Errors::Encryption"],
-  [() => m102, "ForbiddenClass", "ActiveRecord::Encryption::Errors::ForbiddenClass"],
+  [() => m103, "Encryption", "ActiveRecord::Encryption::Errors::Encryption"],
+  [() => m103, "ForbiddenClass", "ActiveRecord::Encryption::Errors::ForbiddenClass"],
   [
-    () => m103,
+    () => m104,
     "ExtendedDeterministicUniquenessValidator",
     "ActiveRecord::Encryption::ExtendedDeterministicUniquenessValidator",
   ],
   [
-    () => m103,
+    () => m104,
     "EncryptedUniquenessValidator",
     "ActiveRecord::Encryption::ExtendedDeterministicUniquenessValidator::EncryptedUniquenessValidator",
   ],
-  [() => m106, "Key", "ActiveRecord::Encryption::Key"],
-  [() => m104, "KeyGenerator", "ActiveRecord::Encryption::KeyGenerator"],
-  [() => m105, "KeyProvider", "ActiveRecord::Encryption::KeyProvider"],
-  [() => m108, "Message", "ActiveRecord::Encryption::Message"],
-  [() => m107, "MessageSerializer", "ActiveRecord::Encryption::MessageSerializer"],
-  [() => m109, "NullEncryptor", "ActiveRecord::Encryption::NullEncryptor"],
-  [() => m110, "Properties", "ActiveRecord::Encryption::Properties"],
-  [() => m111, "Scheme", "ActiveRecord::Encryption::Scheme"],
-  [() => m112, "Enum", "ActiveRecord::Enum"],
-  [() => m112, "EnumMethods", "ActiveRecord::Enum::EnumMethods"],
-  [() => m112, "EnumType", "ActiveRecord::Enum::EnumType"],
-  [() => m131, "EnvironmentMismatchError", "ActiveRecord::EnvironmentMismatchError"],
-  [() => m131, "EnvironmentStorageError", "ActiveRecord::EnvironmentStorageError"],
-  [() => m113, "ExclusiveConnectionTimeoutError", "ActiveRecord::ExclusiveConnectionTimeoutError"],
-  [() => m115, "Explain", "ActiveRecord::Explain"],
-  [() => m114, "ExplainRegistry", "ActiveRecord::ExplainRegistry"],
-  [() => m153, "FinderMethods", "ActiveRecord::FinderMethods"],
-  [() => m116, "FutureResult", "ActiveRecord::FutureResult"],
-  [() => m116, "Canceled", "ActiveRecord::FutureResult::Canceled"],
-  [() => m116, "Complete", "ActiveRecord::FutureResult::Complete"],
-  [() => m116, "EventBuffer", "ActiveRecord::FutureResult::EventBuffer"],
-  [() => m116, "SelectAll", "ActiveRecord::FutureResult::SelectAll"],
+  [() => m107, "Key", "ActiveRecord::Encryption::Key"],
+  [() => m105, "KeyGenerator", "ActiveRecord::Encryption::KeyGenerator"],
+  [() => m106, "KeyProvider", "ActiveRecord::Encryption::KeyProvider"],
+  [() => m109, "Message", "ActiveRecord::Encryption::Message"],
+  [() => m108, "MessageSerializer", "ActiveRecord::Encryption::MessageSerializer"],
+  [() => m110, "NullEncryptor", "ActiveRecord::Encryption::NullEncryptor"],
+  [() => m111, "Properties", "ActiveRecord::Encryption::Properties"],
+  [() => m112, "Scheme", "ActiveRecord::Encryption::Scheme"],
+  [() => m113, "Enum", "ActiveRecord::Enum"],
+  [() => m113, "EnumMethods", "ActiveRecord::Enum::EnumMethods"],
+  [() => m113, "EnumType", "ActiveRecord::Enum::EnumType"],
+  [() => m132, "EnvironmentMismatchError", "ActiveRecord::EnvironmentMismatchError"],
+  [() => m132, "EnvironmentStorageError", "ActiveRecord::EnvironmentStorageError"],
+  [() => m114, "ExclusiveConnectionTimeoutError", "ActiveRecord::ExclusiveConnectionTimeoutError"],
+  [() => m116, "Explain", "ActiveRecord::Explain"],
+  [() => m115, "ExplainRegistry", "ActiveRecord::ExplainRegistry"],
+  [() => m154, "FinderMethods", "ActiveRecord::FinderMethods"],
+  [() => m117, "FutureResult", "ActiveRecord::FutureResult"],
+  [() => m117, "Canceled", "ActiveRecord::FutureResult::Canceled"],
+  [() => m117, "Complete", "ActiveRecord::FutureResult::Complete"],
+  [() => m117, "EventBuffer", "ActiveRecord::FutureResult::EventBuffer"],
+  [() => m117, "SelectAll", "ActiveRecord::FutureResult::SelectAll"],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughAssociationNotFoundError",
     "ActiveRecord::HasManyThroughAssociationNotFoundError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughAssociationPointlessSourceTypeError",
     "ActiveRecord::HasManyThroughAssociationPointlessSourceTypeError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughAssociationPolymorphicSourceError",
     "ActiveRecord::HasManyThroughAssociationPolymorphicSourceError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughAssociationPolymorphicThroughError",
     "ActiveRecord::HasManyThroughAssociationPolymorphicThroughError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughCantAssociateThroughHasOneOrManyReflection",
     "ActiveRecord::HasManyThroughCantAssociateThroughHasOneOrManyReflection",
   ],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughNestedAssociationsAreReadonly",
     "ActiveRecord::HasManyThroughNestedAssociationsAreReadonly",
   ],
-  [() => m18, "HasManyThroughOrderError", "ActiveRecord::HasManyThroughOrderError"],
+  [() => m19, "HasManyThroughOrderError", "ActiveRecord::HasManyThroughOrderError"],
   [
-    () => m18,
+    () => m19,
     "HasManyThroughSourceAssociationNotFoundError",
     "ActiveRecord::HasManyThroughSourceAssociationNotFoundError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasOneAssociationPolymorphicThroughError",
     "ActiveRecord::HasOneAssociationPolymorphicThroughError",
   ],
   [
-    () => m18,
+    () => m19,
     "HasOneThroughCantAssociateThroughCollection",
     "ActiveRecord::HasOneThroughCantAssociateThroughCollection",
   ],
   [
-    () => m18,
+    () => m19,
     "HasOneThroughCantAssociateThroughHasOneOrManyReflection",
     "ActiveRecord::HasOneThroughCantAssociateThroughHasOneOrManyReflection",
   ],
   [
-    () => m18,
+    () => m19,
     "HasOneThroughNestedAssociationsAreReadonly",
     "ActiveRecord::HasOneThroughNestedAssociationsAreReadonly",
   ],
-  [() => m131, "IllegalMigrationNameError", "ActiveRecord::IllegalMigrationNameError"],
-  [() => m118, "Inheritance", "ActiveRecord::Inheritance"],
-  [() => m118, "ClassMethods", "ActiveRecord::Inheritance::ClassMethods"],
-  [() => m119, "InsertAll", "ActiveRecord::InsertAll"],
-  [() => m119, "Builder", "ActiveRecord::InsertAll::Builder"],
-  [() => m120, "Integration", "ActiveRecord::Integration"],
-  [() => m120, "ClassMethods", "ActiveRecord::Integration::ClassMethods"],
-  [() => m121, "InternalMetadata", "ActiveRecord::InternalMetadata"],
-  [() => m121, "NullInternalMetadata", "ActiveRecord::InternalMetadata::NullInternalMetadata"],
-  [() => m113, "InvalidForeignKey", "ActiveRecord::InvalidForeignKey"],
-  [() => m131, "InvalidMigrationTimestampError", "ActiveRecord::InvalidMigrationTimestampError"],
+  [() => m132, "IllegalMigrationNameError", "ActiveRecord::IllegalMigrationNameError"],
+  [() => m119, "Inheritance", "ActiveRecord::Inheritance"],
+  [() => m119, "ClassMethods", "ActiveRecord::Inheritance::ClassMethods"],
+  [() => m120, "InsertAll", "ActiveRecord::InsertAll"],
+  [() => m120, "Builder", "ActiveRecord::InsertAll::Builder"],
+  [() => m121, "Integration", "ActiveRecord::Integration"],
+  [() => m121, "ClassMethods", "ActiveRecord::Integration::ClassMethods"],
+  [() => m122, "InternalMetadata", "ActiveRecord::InternalMetadata"],
+  [() => m122, "NullInternalMetadata", "ActiveRecord::InternalMetadata::NullInternalMetadata"],
+  [() => m114, "InvalidForeignKey", "ActiveRecord::InvalidForeignKey"],
+  [() => m132, "InvalidMigrationTimestampError", "ActiveRecord::InvalidMigrationTimestampError"],
   [
-    () => m18,
+    () => m19,
     "InverseOfAssociationNotFoundError",
     "ActiveRecord::InverseOfAssociationNotFoundError",
   ],
   [
-    () => m18,
+    () => m19,
     "InverseOfAssociationRecursiveError",
     "ActiveRecord::InverseOfAssociationRecursiveError",
   ],
-  [() => m131, "IrreversibleMigration", "ActiveRecord::IrreversibleMigration"],
-  [() => m113, "IrreversibleOrderError", "ActiveRecord::IrreversibleOrderError"],
-  [() => m122, "LegacyYamlAdapter", "ActiveRecord::LegacyYamlAdapter"],
-  [() => m138, "Locking", "ActiveRecord::Locking"],
-  [() => m123, "LockingType", "ActiveRecord::Locking::LockingType"],
-  [() => m123, "Optimistic", "ActiveRecord::Locking::Optimistic"],
-  [() => m123, "ClassMethods", "ActiveRecord::Locking::Optimistic::ClassMethods"],
-  [() => m124, "Pessimistic", "ActiveRecord::Locking::Pessimistic"],
-  [() => m113, "LockWaitTimeout", "ActiveRecord::LockWaitTimeout"],
-  [() => m125, "LogSubscriber", "ActiveRecord::LogSubscriber"],
-  [() => m126, null, "ActiveRecord::Marshalling"],
-  [() => m126, "Methods", "ActiveRecord::Marshalling::Methods"],
-  [() => m138, "Middleware", "ActiveRecord::Middleware"],
-  [() => m127, "DatabaseSelector", "ActiveRecord::Middleware::DatabaseSelector"],
-  [() => m128, "Resolver", "ActiveRecord::Middleware::DatabaseSelector::Resolver"],
-  [() => m129, "Session", "ActiveRecord::Middleware::DatabaseSelector::Resolver::Session"],
-  [() => m130, "ShardSelector", "ActiveRecord::Middleware::ShardSelector"],
-  [() => m131, "Migration", "ActiveRecord::Migration"],
-  [() => m131, "CheckPending", "ActiveRecord::Migration::CheckPending"],
-  [() => m132, "CommandRecorder", "ActiveRecord::Migration::CommandRecorder"],
-  [() => m133, null, "ActiveRecord::Migration::Compatibility"],
-  [() => m133, "V4_2", "ActiveRecord::Migration::Compatibility::V4_2"],
-  [() => m133, "V5_0", "ActiveRecord::Migration::Compatibility::V5_0"],
-  [() => m133, "V5_1", "ActiveRecord::Migration::Compatibility::V5_1"],
-  [() => m133, "V5_2", "ActiveRecord::Migration::Compatibility::V5_2"],
+  [() => m132, "IrreversibleMigration", "ActiveRecord::IrreversibleMigration"],
+  [() => m114, "IrreversibleOrderError", "ActiveRecord::IrreversibleOrderError"],
+  [() => m123, "LegacyYamlAdapter", "ActiveRecord::LegacyYamlAdapter"],
+  [() => m139, "Locking", "ActiveRecord::Locking"],
+  [() => m124, "LockingType", "ActiveRecord::Locking::LockingType"],
+  [() => m124, "Optimistic", "ActiveRecord::Locking::Optimistic"],
+  [() => m124, "ClassMethods", "ActiveRecord::Locking::Optimistic::ClassMethods"],
+  [() => m125, "Pessimistic", "ActiveRecord::Locking::Pessimistic"],
+  [() => m114, "LockWaitTimeout", "ActiveRecord::LockWaitTimeout"],
+  [() => m126, "LogSubscriber", "ActiveRecord::LogSubscriber"],
+  [() => m127, null, "ActiveRecord::Marshalling"],
+  [() => m127, "Methods", "ActiveRecord::Marshalling::Methods"],
+  [() => m139, "Middleware", "ActiveRecord::Middleware"],
+  [() => m128, "DatabaseSelector", "ActiveRecord::Middleware::DatabaseSelector"],
+  [() => m129, "Resolver", "ActiveRecord::Middleware::DatabaseSelector::Resolver"],
+  [() => m130, "Session", "ActiveRecord::Middleware::DatabaseSelector::Resolver::Session"],
+  [() => m131, "ShardSelector", "ActiveRecord::Middleware::ShardSelector"],
+  [() => m132, "Migration", "ActiveRecord::Migration"],
+  [() => m132, "CheckPending", "ActiveRecord::Migration::CheckPending"],
+  [() => m133, "CommandRecorder", "ActiveRecord::Migration::CommandRecorder"],
+  [() => m134, null, "ActiveRecord::Migration::Compatibility"],
+  [() => m134, "V4_2", "ActiveRecord::Migration::Compatibility::V4_2"],
+  [() => m134, "V5_0", "ActiveRecord::Migration::Compatibility::V5_0"],
+  [() => m134, "V5_1", "ActiveRecord::Migration::Compatibility::V5_1"],
+  [() => m134, "V5_2", "ActiveRecord::Migration::Compatibility::V5_2"],
   [
-    () => m133,
+    () => m134,
     "V5_2.CommandRecorder",
     "ActiveRecord::Migration::Compatibility::V5_2::CommandRecorder",
   ],
-  [() => m133, "V6_0", "ActiveRecord::Migration::Compatibility::V6_0"],
+  [() => m134, "V6_0", "ActiveRecord::Migration::Compatibility::V6_0"],
   [
-    () => m133,
+    () => m134,
     "V6_0.ReferenceDefinition",
     "ActiveRecord::Migration::Compatibility::V6_0::ReferenceDefinition",
   ],
-  [() => m133, "V6_1", "ActiveRecord::Migration::Compatibility::V6_1"],
+  [() => m134, "V6_1", "ActiveRecord::Migration::Compatibility::V6_1"],
   [
-    () => m133,
+    () => m134,
     "V6_1.PostgreSQLCompat",
     "ActiveRecord::Migration::Compatibility::V6_1::PostgreSQLCompat",
   ],
-  [() => m133, "V7_0", "ActiveRecord::Migration::Compatibility::V7_0"],
+  [() => m134, "V7_0", "ActiveRecord::Migration::Compatibility::V7_0"],
   [
-    () => m133,
+    () => m134,
     "V7_0.LegacyIndexName",
     "ActiveRecord::Migration::Compatibility::V7_0::LegacyIndexName",
   ],
-  [() => m133, "V7_1", "ActiveRecord::Migration::Compatibility::V7_1"],
-  [() => m133, "V7_2", "ActiveRecord::Migration::Compatibility::V7_2"],
-  [() => m133, "V8_0", "ActiveRecord::Migration::Compatibility::V8_0"],
-  [() => m131, "Current", "ActiveRecord::Migration::Current"],
-  [() => m134, "DefaultStrategy", "ActiveRecord::Migration::DefaultStrategy"],
-  [() => m135, "ExecutionStrategy", "ActiveRecord::Migration::ExecutionStrategy"],
-  [() => m131, "ReversibleBlockHelper", "ActiveRecord::Migration::ReversibleBlockHelper"],
-  [() => m131, "MigrationContext", "ActiveRecord::MigrationContext"],
-  [() => m131, "MigrationError", "ActiveRecord::MigrationError"],
-  [() => m131, "MigrationProxy", "ActiveRecord::MigrationProxy"],
-  [() => m131, "Migrator", "ActiveRecord::Migrator"],
-  [() => m113, "MismatchedForeignKey", "ActiveRecord::MismatchedForeignKey"],
-  [() => m137, "ModelSchema", "ActiveRecord::ModelSchema"],
-  [() => m137, "ClassMethods", "ActiveRecord::ModelSchema::ClassMethods"],
-  [() => m113, "MultiparameterAssignmentErrors", "ActiveRecord::MultiparameterAssignmentErrors"],
-  [() => m139, "NestedAttributes", "ActiveRecord::NestedAttributes"],
-  [() => m139, "TooManyRecords", "ActiveRecord::NestedAttributes::TooManyRecords"],
-  [() => m113, "NoDatabaseError", "ActiveRecord::NoDatabaseError"],
-  [() => m131, "NoEnvironmentInSchemaError", "ActiveRecord::NoEnvironmentInSchemaError"],
-  [() => m113, "NotNullViolation", "ActiveRecord::NotNullViolation"],
-  [() => m140, "NoTouching", "ActiveRecord::NoTouching"],
-  [() => m136, "PendingMigrationConnection", "ActiveRecord::PendingMigrationConnection"],
-  [() => m131, "PendingMigrationError", "ActiveRecord::PendingMigrationError"],
-  [() => m141, "Persistence", "ActiveRecord::Persistence"],
-  [() => m141, "ClassMethods", "ActiveRecord::Persistence::ClassMethods"],
-  [() => m156, "PredicateBuilder", "ActiveRecord::PredicateBuilder"],
-  [() => m157, "ArrayHandler", "ActiveRecord::PredicateBuilder::ArrayHandler"],
-  [() => m157, "NullPredicate", "ActiveRecord::PredicateBuilder::ArrayHandler::NullPredicate"],
-  [() => m158, "AssociationQueryValue", "ActiveRecord::PredicateBuilder::AssociationQueryValue"],
-  [() => m159, "BasicObjectHandler", "ActiveRecord::PredicateBuilder::BasicObjectHandler"],
-  [() => m160, "PolymorphicArrayValue", "ActiveRecord::PredicateBuilder::PolymorphicArrayValue"],
-  [() => m161, "RangeHandler", "ActiveRecord::PredicateBuilder::RangeHandler"],
-  [() => m161, "RangeWithBinds", "ActiveRecord::PredicateBuilder::RangeHandler::RangeWithBinds"],
-  [() => m162, "RelationHandler", "ActiveRecord::PredicateBuilder::RelationHandler"],
-  [() => m113, "PreparedStatementCacheExpired", "ActiveRecord::PreparedStatementCacheExpired"],
-  [() => m113, "PreparedStatementInvalid", "ActiveRecord::PreparedStatementInvalid"],
-  [() => m131, "ProtectedEnvironmentError", "ActiveRecord::ProtectedEnvironmentError"],
-  [() => m113, "QueryAborted", "ActiveRecord::QueryAborted"],
-  [() => m142, "QueryCache", "ActiveRecord::QueryCache"],
-  [() => m142, "ClassMethods", "ActiveRecord::QueryCache::ClassMethods"],
-  [() => m113, "QueryCanceled", "ActiveRecord::QueryCanceled"],
-  [() => m145, null, "ActiveRecord::Querying"],
-  [() => m144, "QueryLogs", "ActiveRecord::QueryLogs"],
-  [() => m144, "GetKeyHandler", "ActiveRecord::QueryLogs::GetKeyHandler"],
-  [() => m144, "IdentityHandler", "ActiveRecord::QueryLogs::IdentityHandler"],
-  [() => m143, "LegacyFormatter", "ActiveRecord::QueryLogs::LegacyFormatter"],
-  [() => m143, "SQLCommenter", "ActiveRecord::QueryLogs::SQLCommenter"],
-  [() => m144, "ZeroArityHandler", "ActiveRecord::QueryLogs::ZeroArityHandler"],
-  [() => m164, "QueryMethods", "ActiveRecord::QueryMethods"],
-  [() => m164, "CTEJoin", "ActiveRecord::QueryMethods::CTEJoin"],
-  [() => m164, "WhereChain", "ActiveRecord::QueryMethods::WhereChain"],
-  [() => m113, "RangeError", "ActiveRecord::RangeError"],
-  [() => m146, "ReadonlyAttributeError", "ActiveRecord::ReadonlyAttributeError"],
-  [() => m146, "ReadonlyAttributes", "ActiveRecord::ReadonlyAttributes"],
-  [() => m146, "ClassMethods", "ActiveRecord::ReadonlyAttributes::ClassMethods"],
-  [() => m146, "HasReadonlyAttributes", "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes"],
-  [() => m113, "ReadOnlyError", "ActiveRecord::ReadOnlyError"],
-  [() => m113, "ReadOnlyRecord", "ActiveRecord::ReadOnlyRecord"],
-  [() => m206, "RecordInvalid", "ActiveRecord::RecordInvalid"],
-  [() => m113, "RecordNotDestroyed", "ActiveRecord::RecordNotDestroyed"],
-  [() => m113, "RecordNotFound", "ActiveRecord::RecordNotFound"],
-  [() => m113, "RecordNotSaved", "ActiveRecord::RecordNotSaved"],
-  [() => m113, "RecordNotUnique", "ActiveRecord::RecordNotUnique"],
-  [() => m147, "Reflection", "ActiveRecord::Reflection"],
-  [() => m147, "AbstractReflection", "ActiveRecord::Reflection::AbstractReflection"],
-  [() => m147, "AggregateReflection", "ActiveRecord::Reflection::AggregateReflection"],
-  [() => m147, "AssociationReflection", "ActiveRecord::Reflection::AssociationReflection"],
-  [() => m147, "BelongsToReflection", "ActiveRecord::Reflection::BelongsToReflection"],
-  [() => m147, "ClassMethods", "ActiveRecord::Reflection::ClassMethods"],
+  [() => m134, "V7_1", "ActiveRecord::Migration::Compatibility::V7_1"],
+  [() => m134, "V7_2", "ActiveRecord::Migration::Compatibility::V7_2"],
+  [() => m134, "V8_0", "ActiveRecord::Migration::Compatibility::V8_0"],
+  [() => m132, "Current", "ActiveRecord::Migration::Current"],
+  [() => m135, "DefaultStrategy", "ActiveRecord::Migration::DefaultStrategy"],
+  [() => m136, "ExecutionStrategy", "ActiveRecord::Migration::ExecutionStrategy"],
+  [() => m132, "ReversibleBlockHelper", "ActiveRecord::Migration::ReversibleBlockHelper"],
+  [() => m132, "MigrationContext", "ActiveRecord::MigrationContext"],
+  [() => m132, "MigrationError", "ActiveRecord::MigrationError"],
+  [() => m132, "MigrationProxy", "ActiveRecord::MigrationProxy"],
+  [() => m132, "Migrator", "ActiveRecord::Migrator"],
+  [() => m114, "MismatchedForeignKey", "ActiveRecord::MismatchedForeignKey"],
+  [() => m138, "ModelSchema", "ActiveRecord::ModelSchema"],
+  [() => m138, "ClassMethods", "ActiveRecord::ModelSchema::ClassMethods"],
+  [() => m114, "MultiparameterAssignmentErrors", "ActiveRecord::MultiparameterAssignmentErrors"],
+  [() => m140, "NestedAttributes", "ActiveRecord::NestedAttributes"],
+  [() => m140, "TooManyRecords", "ActiveRecord::NestedAttributes::TooManyRecords"],
+  [() => m114, "NoDatabaseError", "ActiveRecord::NoDatabaseError"],
+  [() => m132, "NoEnvironmentInSchemaError", "ActiveRecord::NoEnvironmentInSchemaError"],
+  [() => m114, "NotNullViolation", "ActiveRecord::NotNullViolation"],
+  [() => m141, "NoTouching", "ActiveRecord::NoTouching"],
+  [() => m137, "PendingMigrationConnection", "ActiveRecord::PendingMigrationConnection"],
+  [() => m132, "PendingMigrationError", "ActiveRecord::PendingMigrationError"],
+  [() => m142, "Persistence", "ActiveRecord::Persistence"],
+  [() => m142, "ClassMethods", "ActiveRecord::Persistence::ClassMethods"],
+  [() => m157, "PredicateBuilder", "ActiveRecord::PredicateBuilder"],
+  [() => m158, "ArrayHandler", "ActiveRecord::PredicateBuilder::ArrayHandler"],
+  [() => m158, "NullPredicate", "ActiveRecord::PredicateBuilder::ArrayHandler::NullPredicate"],
+  [() => m159, "AssociationQueryValue", "ActiveRecord::PredicateBuilder::AssociationQueryValue"],
+  [() => m160, "BasicObjectHandler", "ActiveRecord::PredicateBuilder::BasicObjectHandler"],
+  [() => m161, "PolymorphicArrayValue", "ActiveRecord::PredicateBuilder::PolymorphicArrayValue"],
+  [() => m162, "RangeHandler", "ActiveRecord::PredicateBuilder::RangeHandler"],
+  [() => m162, "RangeWithBinds", "ActiveRecord::PredicateBuilder::RangeHandler::RangeWithBinds"],
+  [() => m163, "RelationHandler", "ActiveRecord::PredicateBuilder::RelationHandler"],
+  [() => m114, "PreparedStatementCacheExpired", "ActiveRecord::PreparedStatementCacheExpired"],
+  [() => m114, "PreparedStatementInvalid", "ActiveRecord::PreparedStatementInvalid"],
+  [() => m132, "ProtectedEnvironmentError", "ActiveRecord::ProtectedEnvironmentError"],
+  [() => m114, "QueryAborted", "ActiveRecord::QueryAborted"],
+  [() => m143, "QueryCache", "ActiveRecord::QueryCache"],
+  [() => m143, "ClassMethods", "ActiveRecord::QueryCache::ClassMethods"],
+  [() => m114, "QueryCanceled", "ActiveRecord::QueryCanceled"],
+  [() => m146, null, "ActiveRecord::Querying"],
+  [() => m145, "QueryLogs", "ActiveRecord::QueryLogs"],
+  [() => m145, "GetKeyHandler", "ActiveRecord::QueryLogs::GetKeyHandler"],
+  [() => m145, "IdentityHandler", "ActiveRecord::QueryLogs::IdentityHandler"],
+  [() => m144, "LegacyFormatter", "ActiveRecord::QueryLogs::LegacyFormatter"],
+  [() => m144, "SQLCommenter", "ActiveRecord::QueryLogs::SQLCommenter"],
+  [() => m145, "ZeroArityHandler", "ActiveRecord::QueryLogs::ZeroArityHandler"],
+  [() => m165, "QueryMethods", "ActiveRecord::QueryMethods"],
+  [() => m165, "CTEJoin", "ActiveRecord::QueryMethods::CTEJoin"],
+  [() => m165, "WhereChain", "ActiveRecord::QueryMethods::WhereChain"],
+  [() => m114, "RangeError", "ActiveRecord::RangeError"],
+  [() => m147, "ReadonlyAttributeError", "ActiveRecord::ReadonlyAttributeError"],
+  [() => m147, "ReadonlyAttributes", "ActiveRecord::ReadonlyAttributes"],
+  [() => m147, "ClassMethods", "ActiveRecord::ReadonlyAttributes::ClassMethods"],
+  [() => m147, "HasReadonlyAttributes", "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes"],
+  [() => m114, "ReadOnlyError", "ActiveRecord::ReadOnlyError"],
+  [() => m114, "ReadOnlyRecord", "ActiveRecord::ReadOnlyRecord"],
+  [() => m207, "RecordInvalid", "ActiveRecord::RecordInvalid"],
+  [() => m114, "RecordNotDestroyed", "ActiveRecord::RecordNotDestroyed"],
+  [() => m114, "RecordNotFound", "ActiveRecord::RecordNotFound"],
+  [() => m114, "RecordNotSaved", "ActiveRecord::RecordNotSaved"],
+  [() => m114, "RecordNotUnique", "ActiveRecord::RecordNotUnique"],
+  [() => m148, "Reflection", "ActiveRecord::Reflection"],
+  [() => m148, "AbstractReflection", "ActiveRecord::Reflection::AbstractReflection"],
+  [() => m148, "AggregateReflection", "ActiveRecord::Reflection::AggregateReflection"],
+  [() => m148, "AssociationReflection", "ActiveRecord::Reflection::AssociationReflection"],
+  [() => m148, "BelongsToReflection", "ActiveRecord::Reflection::BelongsToReflection"],
+  [() => m148, "ClassMethods", "ActiveRecord::Reflection::ClassMethods"],
   [
-    () => m147,
+    () => m148,
     "HasAndBelongsToManyReflection",
     "ActiveRecord::Reflection::HasAndBelongsToManyReflection",
   ],
-  [() => m147, "HasManyReflection", "ActiveRecord::Reflection::HasManyReflection"],
-  [() => m147, "HasOneReflection", "ActiveRecord::Reflection::HasOneReflection"],
-  [() => m147, "MacroReflection", "ActiveRecord::Reflection::MacroReflection"],
-  [() => m147, "PolymorphicReflection", "ActiveRecord::Reflection::PolymorphicReflection"],
-  [() => m147, "RuntimeReflection", "ActiveRecord::Reflection::RuntimeReflection"],
-  [() => m147, "ThroughReflection", "ActiveRecord::Reflection::ThroughReflection"],
-  [() => m148, "Relation", "ActiveRecord::Relation"],
-  [() => m148, "ExplainProxy", "ActiveRecord::Relation::ExplainProxy"],
-  [() => m154, "FromClause", "ActiveRecord::Relation::FromClause"],
-  [() => m155, "HashMerger", "ActiveRecord::Relation::HashMerger"],
-  [() => m155, "Merger", "ActiveRecord::Relation::Merger"],
-  [() => m163, "QueryAttribute", "ActiveRecord::Relation::QueryAttribute"],
-  [() => m148, "Relation.StrictLoadingScope", "ActiveRecord::Relation::StrictLoadingScope"],
-  [() => m166, "WhereClause", "ActiveRecord::Relation::WhereClause"],
-  [() => m167, "Result", "ActiveRecord::Result"],
-  [() => m167, "IndexedRow", "ActiveRecord::Result::IndexedRow"],
-  [() => m113, "Rollback", "ActiveRecord::Rollback"],
-  [() => m168, null, "ActiveRecord::RuntimeRegistry"],
-  [() => m169, null, "ActiveRecord::Sanitization"],
-  [() => m169, "ClassMethods", "ActiveRecord::Sanitization::ClassMethods"],
-  [() => m172, "Schema", "ActiveRecord::Schema"],
-  [() => m172, "Definition", "ActiveRecord::Schema::Definition"],
-  [() => m170, "SchemaDumper", "ActiveRecord::SchemaDumper"],
-  [() => m171, "SchemaMigration", "ActiveRecord::SchemaMigration"],
-  [() => m171, "NullSchemaMigration", "ActiveRecord::SchemaMigration::NullSchemaMigration"],
-  [() => m174, "Default", "ActiveRecord::Scoping::Default"],
-  [() => m174, "DefaultScope", "ActiveRecord::Scoping::DefaultScope"],
-  [() => m175, null, "ActiveRecord::Scoping::Named"],
-  [() => m175, "ClassMethods", "ActiveRecord::Scoping::Named::ClassMethods"],
-  [() => m173, "ScopeRegistry", "ActiveRecord::Scoping::ScopeRegistry"],
-  [() => m176, null, "ActiveRecord::SecurePassword"],
-  [() => m177, null, "ActiveRecord::SecureToken"],
-  [() => m177, "MinimumLengthError", "ActiveRecord::SecureToken::MinimumLengthError"],
-  [() => m178, null, "ActiveRecord::Serialization"],
-  [() => m113, "SerializationFailure", "ActiveRecord::SerializationFailure"],
-  [() => m113, "SerializationTypeMismatch", "ActiveRecord::SerializationTypeMismatch"],
-  [() => m179, "SignedId", "ActiveRecord::SignedId"],
-  [() => m179, "ClassMethods", "ActiveRecord::SignedId::ClassMethods"],
-  [() => m179, "RelationMethods", "ActiveRecord::SignedId::RelationMethods"],
-  [() => m113, "SoleRecordExceeded", "ActiveRecord::SoleRecordExceeded"],
-  [() => m165, "SpawnMethods", "ActiveRecord::SpawnMethods"],
-  [() => m113, "SQLWarning", "ActiveRecord::SQLWarning"],
-  [() => m113, "StaleObjectError", "ActiveRecord::StaleObjectError"],
-  [() => m180, "StatementCache", "ActiveRecord::StatementCache"],
-  [() => m180, "BindMap", "ActiveRecord::StatementCache::BindMap"],
-  [() => m180, "Params", "ActiveRecord::StatementCache::Params"],
-  [() => m180, "PartialQuery", "ActiveRecord::StatementCache::PartialQuery"],
-  [() => m180, "PartialQueryCollector", "ActiveRecord::StatementCache::PartialQueryCollector"],
-  [() => m180, "Query", "ActiveRecord::StatementCache::Query"],
-  [() => m180, "Substitute", "ActiveRecord::StatementCache::Substitute"],
-  [() => m113, "StatementInvalid", "ActiveRecord::StatementInvalid"],
-  [() => m113, "StatementTimeout", "ActiveRecord::StatementTimeout"],
-  [() => m181, null, "ActiveRecord::Store"],
-  [() => m181, "ClassMethods", "ActiveRecord::Store::ClassMethods"],
-  [() => m181, "HashAccessor", "ActiveRecord::Store::HashAccessor"],
-  [() => m181, "IndifferentCoder", "ActiveRecord::Store::IndifferentCoder"],
-  [() => m181, "IndifferentHashAccessor", "ActiveRecord::Store::IndifferentHashAccessor"],
-  [() => m181, "StringKeyedHashAccessor", "ActiveRecord::Store::StringKeyedHashAccessor"],
-  [() => m113, "StrictLoadingViolationError", "ActiveRecord::StrictLoadingViolationError"],
-  [() => m113, "SubclassNotFound", "ActiveRecord::SubclassNotFound"],
-  [() => m182, null, "ActiveRecord::Suppressor"],
-  [() => m183, "TableMetadata", "ActiveRecord::TableMetadata"],
-  [() => m113, "TableNotSpecified", "ActiveRecord::TableNotSpecified"],
-  [() => m138, "Tasks", "ActiveRecord::Tasks"],
+  [() => m148, "HasManyReflection", "ActiveRecord::Reflection::HasManyReflection"],
+  [() => m148, "HasOneReflection", "ActiveRecord::Reflection::HasOneReflection"],
+  [() => m148, "MacroReflection", "ActiveRecord::Reflection::MacroReflection"],
+  [() => m148, "PolymorphicReflection", "ActiveRecord::Reflection::PolymorphicReflection"],
+  [() => m148, "RuntimeReflection", "ActiveRecord::Reflection::RuntimeReflection"],
+  [() => m148, "ThroughReflection", "ActiveRecord::Reflection::ThroughReflection"],
+  [() => m149, "Relation", "ActiveRecord::Relation"],
+  [() => m149, "ExplainProxy", "ActiveRecord::Relation::ExplainProxy"],
+  [() => m155, "FromClause", "ActiveRecord::Relation::FromClause"],
+  [() => m156, "HashMerger", "ActiveRecord::Relation::HashMerger"],
+  [() => m156, "Merger", "ActiveRecord::Relation::Merger"],
+  [() => m164, "QueryAttribute", "ActiveRecord::Relation::QueryAttribute"],
+  [() => m149, "Relation.StrictLoadingScope", "ActiveRecord::Relation::StrictLoadingScope"],
+  [() => m167, "WhereClause", "ActiveRecord::Relation::WhereClause"],
+  [() => m168, "Result", "ActiveRecord::Result"],
+  [() => m168, "IndexedRow", "ActiveRecord::Result::IndexedRow"],
+  [() => m114, "Rollback", "ActiveRecord::Rollback"],
+  [() => m169, null, "ActiveRecord::RuntimeRegistry"],
+  [() => m170, null, "ActiveRecord::Sanitization"],
+  [() => m170, "ClassMethods", "ActiveRecord::Sanitization::ClassMethods"],
+  [() => m173, "Schema", "ActiveRecord::Schema"],
+  [() => m173, "Definition", "ActiveRecord::Schema::Definition"],
+  [() => m171, "SchemaDumper", "ActiveRecord::SchemaDumper"],
+  [() => m172, "SchemaMigration", "ActiveRecord::SchemaMigration"],
+  [() => m172, "NullSchemaMigration", "ActiveRecord::SchemaMigration::NullSchemaMigration"],
+  [() => m175, "Default", "ActiveRecord::Scoping::Default"],
+  [() => m175, "DefaultScope", "ActiveRecord::Scoping::DefaultScope"],
+  [() => m176, null, "ActiveRecord::Scoping::Named"],
+  [() => m176, "ClassMethods", "ActiveRecord::Scoping::Named::ClassMethods"],
+  [() => m174, "ScopeRegistry", "ActiveRecord::Scoping::ScopeRegistry"],
+  [() => m177, null, "ActiveRecord::SecurePassword"],
+  [() => m178, null, "ActiveRecord::SecureToken"],
+  [() => m178, "MinimumLengthError", "ActiveRecord::SecureToken::MinimumLengthError"],
+  [() => m179, null, "ActiveRecord::Serialization"],
+  [() => m114, "SerializationFailure", "ActiveRecord::SerializationFailure"],
+  [() => m114, "SerializationTypeMismatch", "ActiveRecord::SerializationTypeMismatch"],
+  [() => m180, "SignedId", "ActiveRecord::SignedId"],
+  [() => m180, "ClassMethods", "ActiveRecord::SignedId::ClassMethods"],
+  [() => m180, "RelationMethods", "ActiveRecord::SignedId::RelationMethods"],
+  [() => m114, "SoleRecordExceeded", "ActiveRecord::SoleRecordExceeded"],
+  [() => m166, "SpawnMethods", "ActiveRecord::SpawnMethods"],
+  [() => m114, "SQLWarning", "ActiveRecord::SQLWarning"],
+  [() => m114, "StaleObjectError", "ActiveRecord::StaleObjectError"],
+  [() => m181, "StatementCache", "ActiveRecord::StatementCache"],
+  [() => m181, "BindMap", "ActiveRecord::StatementCache::BindMap"],
+  [() => m181, "Params", "ActiveRecord::StatementCache::Params"],
+  [() => m181, "PartialQuery", "ActiveRecord::StatementCache::PartialQuery"],
+  [() => m181, "PartialQueryCollector", "ActiveRecord::StatementCache::PartialQueryCollector"],
+  [() => m181, "Query", "ActiveRecord::StatementCache::Query"],
+  [() => m181, "Substitute", "ActiveRecord::StatementCache::Substitute"],
+  [() => m114, "StatementInvalid", "ActiveRecord::StatementInvalid"],
+  [() => m114, "StatementTimeout", "ActiveRecord::StatementTimeout"],
+  [() => m182, null, "ActiveRecord::Store"],
+  [() => m182, "ClassMethods", "ActiveRecord::Store::ClassMethods"],
+  [() => m182, "HashAccessor", "ActiveRecord::Store::HashAccessor"],
+  [() => m182, "IndifferentCoder", "ActiveRecord::Store::IndifferentCoder"],
+  [() => m182, "IndifferentHashAccessor", "ActiveRecord::Store::IndifferentHashAccessor"],
+  [() => m182, "StringKeyedHashAccessor", "ActiveRecord::Store::StringKeyedHashAccessor"],
+  [() => m114, "StrictLoadingViolationError", "ActiveRecord::StrictLoadingViolationError"],
+  [() => m114, "SubclassNotFound", "ActiveRecord::SubclassNotFound"],
+  [() => m183, null, "ActiveRecord::Suppressor"],
+  [() => m184, "TableMetadata", "ActiveRecord::TableMetadata"],
+  [() => m114, "TableNotSpecified", "ActiveRecord::TableNotSpecified"],
+  [() => m139, "Tasks", "ActiveRecord::Tasks"],
   [
-    () => m18,
+    () => m19,
     "ThroughCantAssociateThroughHasOneOrManyReflection",
     "ActiveRecord::ThroughCantAssociateThroughHasOneOrManyReflection",
   ],
   [
-    () => m18,
+    () => m19,
     "ThroughNestedAssociationsAreReadonly",
     "ActiveRecord::ThroughNestedAssociationsAreReadonly",
   ],
-  [() => m184, "Timestamp", "ActiveRecord::Timestamp"],
-  [() => m185, "TokenFor", "ActiveRecord::TokenFor"],
-  [() => m185, "RelationMethods", "ActiveRecord::TokenFor::RelationMethods"],
-  [() => m185, "TokenDefinition", "ActiveRecord::TokenFor::TokenDefinition"],
-  [() => m186, "TouchLater", "ActiveRecord::TouchLater"],
-  [() => m187, "ControllerRuntime", "ActiveRecord::Trailties::ControllerRuntime"],
-  [() => m187, "ClassMethods", "ActiveRecord::Trailties::ControllerRuntime::ClassMethods"],
-  [() => m188, "Transaction", "ActiveRecord::Transaction"],
-  [() => m113, "TransactionIsolationError", "ActiveRecord::TransactionIsolationError"],
-  [() => m113, "TransactionRollbackError", "ActiveRecord::TransactionRollbackError"],
-  [() => m189, "Transactions", "ActiveRecord::Transactions"],
-  [() => m190, "Translation", "ActiveRecord::Translation"],
-  [() => m193, null, "ActiveRecord::Type"],
-  [() => m194, "AdapterSpecificRegistry", "ActiveRecord::Type::AdapterSpecificRegistry"],
-  [() => m196, "Date", "ActiveRecord::Type::Date"],
-  [() => m195, "DateTime", "ActiveRecord::Type::DateTime"],
-  [() => m197, "DecimalWithoutScale", "ActiveRecord::Type::DecimalWithoutScale"],
-  [() => m194, "DecorationRegistration", "ActiveRecord::Type::DecorationRegistration"],
-  [() => m198, "HashLookupTypeMap", "ActiveRecord::Type::HashLookupTypeMap"],
-  [() => m199, "Timezone", "ActiveRecord::Type::Internal::Timezone"],
-  [() => m200, "Json", "ActiveRecord::Type::Json"],
-  [() => m194, "Registration", "ActiveRecord::Type::Registration"],
-  [() => m201, "Serialized", "ActiveRecord::Type::Serialized"],
-  [() => m202, "Text", "ActiveRecord::Type::Text"],
-  [() => m203, "Time", "ActiveRecord::Type::Time"],
-  [() => m203, "Value", "ActiveRecord::Type::Time::Value"],
-  [() => m204, "TypeMap", "ActiveRecord::Type::TypeMap"],
-  [() => m205, "UnsignedInteger", "ActiveRecord::Type::UnsignedInteger"],
-  [() => m191, "Connection", "ActiveRecord::TypeCaster::Connection"],
-  [() => m192, "Map", "ActiveRecord::TypeCaster::Map"],
-  [() => m194, "TypeConflictError", "ActiveRecord::TypeConflictError"],
-  [() => m113, "UnknownAttributeReference", "ActiveRecord::UnknownAttributeReference"],
-  [() => m131, "UnknownMigrationVersionError", "ActiveRecord::UnknownMigrationVersionError"],
-  [() => m113, "UnknownPrimaryKey", "ActiveRecord::UnknownPrimaryKey"],
-  [() => m113, "UnmodifiableRelation", "ActiveRecord::UnmodifiableRelation"],
-  [() => m206, "Validations", "ActiveRecord::Validations"],
-  [() => m207, "AbsenceValidator", "ActiveRecord::Validations::AbsenceValidator"],
-  [() => m208, "AssociatedValidator", "ActiveRecord::Validations::AssociatedValidator"],
-  [() => m207, "ClassMethods", "ActiveRecord::Validations::ClassMethods"],
-  [() => m209, "LengthValidator", "ActiveRecord::Validations::LengthValidator"],
-  [() => m210, "NumericalityValidator", "ActiveRecord::Validations::NumericalityValidator"],
-  [() => m211, "PresenceValidator", "ActiveRecord::Validations::PresenceValidator"],
-  [() => m212, "UniquenessValidator", "ActiveRecord::Validations::UniquenessValidator"],
-  [() => m113, "ValueTooLong", "ActiveRecord::ValueTooLong"],
-  [() => m117, "VERSION", "ActiveRecord::VERSION"],
-  [() => m113, "WrappedDatabaseException", "ActiveRecord::WrappedDatabaseException"],
+  [() => m185, "Timestamp", "ActiveRecord::Timestamp"],
+  [() => m186, "TokenFor", "ActiveRecord::TokenFor"],
+  [() => m186, "RelationMethods", "ActiveRecord::TokenFor::RelationMethods"],
+  [() => m186, "TokenDefinition", "ActiveRecord::TokenFor::TokenDefinition"],
+  [() => m187, "TouchLater", "ActiveRecord::TouchLater"],
+  [() => m188, "ControllerRuntime", "ActiveRecord::Trailties::ControllerRuntime"],
+  [() => m188, "ClassMethods", "ActiveRecord::Trailties::ControllerRuntime::ClassMethods"],
+  [() => m189, "Transaction", "ActiveRecord::Transaction"],
+  [() => m114, "TransactionIsolationError", "ActiveRecord::TransactionIsolationError"],
+  [() => m114, "TransactionRollbackError", "ActiveRecord::TransactionRollbackError"],
+  [() => m190, "Transactions", "ActiveRecord::Transactions"],
+  [() => m191, "Translation", "ActiveRecord::Translation"],
+  [() => m194, null, "ActiveRecord::Type"],
+  [() => m195, "AdapterSpecificRegistry", "ActiveRecord::Type::AdapterSpecificRegistry"],
+  [() => m197, "Date", "ActiveRecord::Type::Date"],
+  [() => m196, "DateTime", "ActiveRecord::Type::DateTime"],
+  [() => m198, "DecimalWithoutScale", "ActiveRecord::Type::DecimalWithoutScale"],
+  [() => m195, "DecorationRegistration", "ActiveRecord::Type::DecorationRegistration"],
+  [() => m199, "HashLookupTypeMap", "ActiveRecord::Type::HashLookupTypeMap"],
+  [() => m200, "Timezone", "ActiveRecord::Type::Internal::Timezone"],
+  [() => m201, "Json", "ActiveRecord::Type::Json"],
+  [() => m195, "Registration", "ActiveRecord::Type::Registration"],
+  [() => m202, "Serialized", "ActiveRecord::Type::Serialized"],
+  [() => m203, "Text", "ActiveRecord::Type::Text"],
+  [() => m204, "Time", "ActiveRecord::Type::Time"],
+  [() => m204, "Value", "ActiveRecord::Type::Time::Value"],
+  [() => m205, "TypeMap", "ActiveRecord::Type::TypeMap"],
+  [() => m206, "UnsignedInteger", "ActiveRecord::Type::UnsignedInteger"],
+  [() => m192, "Connection", "ActiveRecord::TypeCaster::Connection"],
+  [() => m193, "Map", "ActiveRecord::TypeCaster::Map"],
+  [() => m195, "TypeConflictError", "ActiveRecord::TypeConflictError"],
+  [() => m114, "UnknownAttributeReference", "ActiveRecord::UnknownAttributeReference"],
+  [() => m132, "UnknownMigrationVersionError", "ActiveRecord::UnknownMigrationVersionError"],
+  [() => m114, "UnknownPrimaryKey", "ActiveRecord::UnknownPrimaryKey"],
+  [() => m114, "UnmodifiableRelation", "ActiveRecord::UnmodifiableRelation"],
+  [() => m207, "Validations", "ActiveRecord::Validations"],
+  [() => m208, "AbsenceValidator", "ActiveRecord::Validations::AbsenceValidator"],
+  [() => m209, "AssociatedValidator", "ActiveRecord::Validations::AssociatedValidator"],
+  [() => m208, "ClassMethods", "ActiveRecord::Validations::ClassMethods"],
+  [() => m210, "LengthValidator", "ActiveRecord::Validations::LengthValidator"],
+  [() => m211, "NumericalityValidator", "ActiveRecord::Validations::NumericalityValidator"],
+  [() => m212, "PresenceValidator", "ActiveRecord::Validations::PresenceValidator"],
+  [() => m213, "UniquenessValidator", "ActiveRecord::Validations::UniquenessValidator"],
+  [() => m114, "ValueTooLong", "ActiveRecord::ValueTooLong"],
+  [() => m118, "VERSION", "ActiveRecord::VERSION"],
+  [() => m114, "WrappedDatabaseException", "ActiveRecord::WrappedDatabaseException"],
 ]);

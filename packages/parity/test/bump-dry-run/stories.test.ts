@@ -18,13 +18,18 @@ const row = (pkg: string, rubyFile: string, rubyName: string): PairSeedRow => ({
   to: "v2",
 });
 
-const tests = (pkg: string, file: string, paths: string[]): RubyTestManifest => ({
+const tests = (
+  pkg: string,
+  file: string,
+  paths: string[],
+  describe = (path: string) => path,
+): RubyTestManifest => ({
   packages: {
     [pkg]: {
       files: [
         {
           file,
-          testCases: paths.map((p) => ({ path: p, description: p, file })),
+          testCases: paths.map((p) => ({ path: p, description: describe(p), file })),
         },
       ],
     },
@@ -147,6 +152,24 @@ describe("burn-down stories", () => {
     const core = stories.find((s) => s.package === "core")!;
     expect(core.testFiles.get("a/y_test.rb")!.added).toEqual(["T > a"]);
     expect(core.testFiles.get("a/x_test.rb")!.removed).toEqual([]);
+  });
+
+  it("does not list a test whose describe was renamed as removed", () => {
+    const leaf = (path: string) => path.split(" > ").at(-1)!;
+    const stories = planStories(
+      input({
+        fromTests: tests("core", "a/y_test.rb", ["Y > a", "Y > gone"], leaf),
+        toTests: tests("core", "a/y_test.rb", ["YTest > a"], leaf),
+        testRows: [],
+        missing: new Map([["core a/y_test.rb", new Set<string>()]]),
+      }),
+    );
+    const core = stories.find((s) => s.package === "core")!;
+    expect(core.testFiles.get("a/y_test.rb")).toEqual({
+      added: [],
+      removed: ["Y > gone"],
+      changed: [],
+    });
   });
 
   it("lists a test added to a test file with no lib change", () => {

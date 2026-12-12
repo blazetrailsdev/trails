@@ -15,13 +15,13 @@ building the lease. The reasoning is below so the ruling can be made on it.
 
 - A lease is per execution context:
   `@leases[ActiveSupport::IsolatedExecutionState.context]`
-  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:710-712`).
+  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:912-915`).
 - A context is a thread or fiber, and it runs one statement at a time. So the
   adapter a context leases is never entered by two statements at once, and
   `lock_thread = nil` can install `NullLock`
-  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:157,181-191`).
+  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:166,194-204`).
 - Only a pinned connection, which several threads share, gets a real monitor
-  (`connection_pool.rb:335`).
+  (`connection_pool.rb:378`).
 
 ## What trails has today
 
@@ -114,7 +114,7 @@ flows, and none for siblings under one lease.
 
 Rails' bodies are `@server_version || synchronize { @server_version ||=
 connection.get_database_version }` (`pool_config.rb:39-40`,
-`connection_pool.rb:30-31`). The deadlock measured on 2026-09-25 needs two
+`connection_pool.rb:25-26`). The deadlock measured on 2026-09-25 needs two
 parties on one adapter: one holds the barrier and waits for the adapter lock
 (the probe's `withRawConnection`), the other holds the adapter lock (inside
 `connectBang` / `configureConnection`) and waits for the barrier.

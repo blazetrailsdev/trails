@@ -21,6 +21,7 @@ import { Associations } from "../namespaces.js";
 import { JoinBase } from "./join-dependency/join-base.js";
 import { JoinAssociation } from "./join-dependency/join-association.js";
 import { JoinPart } from "./join-dependency/join-part.js";
+import { Deprecation } from "./deprecation.js";
 import { EagerLoadPolymorphicError } from "./errors.js";
 import { ConfigurationError } from "../errors.js";
 import type { AliasTracker } from "./alias-tracker.js";
@@ -123,6 +124,8 @@ export class JoinDependency {
       if (reflection.isPolymorphic()) {
         throw new EagerLoadPolymorphicError(reflection);
       }
+
+      Deprecation.guard(reflection, () => "referenced in query to join its table");
 
       return [new JoinAssociation(reflection, this.build(right, reflection.klass))];
     });

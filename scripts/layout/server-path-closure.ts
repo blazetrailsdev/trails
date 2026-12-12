@@ -55,7 +55,7 @@ export interface PackageExports {
  * `Rails::TestUnitRailtie` is required by `rails/all.rb`
  * (vendor/rails/v8.1.4.1/railties/lib/rails/all.rb), loading no test framework.
  * `ActiveJob::QueueAdapters::TestAdapter` is autoloaded from lib
- * (vendor/rails/v8.1.4.1/activejob/lib/active_job/queue_adapters.rb:125) and
+ * (vendor/rails/v8.1.4.1/activejob/lib/active_job/queue_adapters.rb:124) and
  * resolved by `lookup(:test)` (:135) in any environment.
  */
 const SERVER_EXPORTS = new Set([
