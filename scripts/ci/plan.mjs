@@ -553,6 +553,7 @@ export const LANES = {
     run: (c) =>
       (nightly(c) && c.ar) ||
       (!c.docs && c.ar && (weekly(c) || (c.pr && (c.label("run-mysql-prepared") || c.release)))),
+    shards: () => FULL,
   },
   "mysql-tests": {
     gate: "activerecord_affected",
