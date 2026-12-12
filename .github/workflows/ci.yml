@@ -1038,6 +1038,7 @@ jobs:
     env:
       TRAILTIES_SHARD_TOTAL: 6
       ISOLATION_DIST: "1"
+      ISOLATION_PLAIN_NODE: "1"
       NODE_COMPILE_CACHE: ${{ github.workspace }}/../node-compile-cache
     strategy:
       fail-fast: false
