@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { IDNA } from "../lib/idna/pure.js";
 

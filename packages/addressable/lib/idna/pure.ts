@@ -76,9 +76,9 @@ export const IDNA = {
     if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
     if (input instanceof Uint8Array) input = forceEncoding(input, Encoding.UTF_8);
     if (input instanceof Uint8Array) throw new ArgumentError("invalid byte sequence in UTF-8");
-    const empty = input
-      .split(LABEL_SEPARATORS)
-      .some((label) => label !== "" && label.replace(MAPPED_TO_NOTHING, "") === "");
+    const empty = stringSplit(input, LABEL_SEPARATORS, -1).some(
+      (label) => label !== "" && label.replace(MAPPED_TO_NOTHING, "") === "",
+    );
     if (empty) {
       throw new InvalidLabel(
         "A label is empty after removing the characters nameprep maps " + "to nothing.",
