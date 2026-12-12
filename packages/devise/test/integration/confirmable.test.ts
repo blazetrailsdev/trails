@@ -9,7 +9,7 @@ import "../test-helper.js";
 import { ConfirmationsController } from "../../lib/app/controllers/devise/confirmations-controller.js";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { storeTranslations, swap } from "../support/helpers.js";
+import { teardown, storeTranslations, swap } from "../support/helpers.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
@@ -31,7 +31,7 @@ beforeEach(async ({ task }) => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  await t.beforeTeardown();
+  await teardown(t);
 });
 
 describe("ConfirmationTest", () => {

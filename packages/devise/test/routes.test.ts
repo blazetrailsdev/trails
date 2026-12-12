@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RouteSet } from "@blazetrails/actionpack";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { Assertion, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import "./test-helper.js";
 import "../lib/index.js";
+import { teardown } from "./support/helpers.js";
 
 const ExpectedRoutingError = Assertion;
 
@@ -22,6 +23,10 @@ describe("DefaultRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   const assertNamedRoute = (result: string, name: string, ...args: unknown[]) => {
@@ -200,6 +205,10 @@ describe("CustomizedRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("map admin with :path option", () => {
@@ -426,6 +435,10 @@ describe("ScopedRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("map publisher account", () => {

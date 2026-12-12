@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ControllerTestRequest as TestRequest, TestCase } from "@blazetrails/actionpack/testing";
 import { days } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -11,7 +11,7 @@ import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertio
 import { FailureApp } from "../../lib/failure-app.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { createUser, swap } from "../support/helpers.js";
+import { teardown, createUser, swap } from "../support/helpers.js";
 import { StreamingController } from "../trails-app/app/controllers/streaming-controller.js";
 import { UsersController } from "../trails-app/app/controllers/users-controller.js";
 
@@ -41,6 +41,10 @@ describe("TestControllerHelpersTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestControllerHelpersTest(task.name) as TestControllerHelpersTest & Helpers;
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("redirects if attempting to access a page unauthenticated", async () => {
@@ -250,6 +254,10 @@ describe("TestControllerHelpersForStreamingControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestControllerHelpersForStreamingControllerTest(task.name);
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("doesn't hang when sending an authentication error response body", async () => {

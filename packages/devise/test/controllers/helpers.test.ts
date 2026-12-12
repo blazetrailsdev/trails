@@ -4,7 +4,7 @@ import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { swap } from "../support/helpers.js";
+import { teardown, swap } from "../support/helpers.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
 import { Admin } from "../trails-app/app/active-record/admin.js";
 import { User } from "../trails-app/app/active-record/user.js";
@@ -45,9 +45,10 @@ describe("ControllerAuthenticatableTest", () => {
   const groupScopes = ["user", "admin"];
   const en = () => I18n.locale();
 
+  let tc: ControllerAuthenticatableTest & Record<"rootPath" | "adminRootPath", () => string>;
+
   beforeEach(async ({ task }) => {
-    const tc = new ControllerAuthenticatableTest(task.name) as ControllerAuthenticatableTest &
-      Record<"rootPath" | "adminRootPath", () => string>;
+    tc = new ControllerAuthenticatableTest(task.name) as typeof tc;
     await tc.beforeSetup();
     rootPath = () => tc.rootPath();
     adminRootPath = () => tc.adminRootPath();
@@ -56,8 +57,9 @@ describe("ControllerAuthenticatableTest", () => {
     controller.request.env["warden"] = mockWarden;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await teardown(tc);
   });
 
   it("provide access to warden instance", () => {

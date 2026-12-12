@@ -8,6 +8,7 @@ import "../test-helper.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
+import { teardown } from "../support/helpers.js";
 
 class CustomStrategyController extends ActionController.Base {
   declare warden: WardenProxy;
@@ -43,8 +44,9 @@ describe("CustomStrategyTest", () => {
     Strategies.add("custom_strategy", CustomStrategy);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     delete Strategies._strategies().custom_strategy;
+    await teardown(tc);
   });
 
   it("custom strategy can return its own status code", async () => {

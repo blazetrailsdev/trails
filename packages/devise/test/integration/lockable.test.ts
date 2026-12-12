@@ -5,7 +5,7 @@ import { ActionController } from "@blazetrails/actionpack";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { storeTranslations, swap } from "../support/helpers.js";
+import { teardown, storeTranslations, swap } from "../support/helpers.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
@@ -25,7 +25,7 @@ beforeEach(async ({ task }) => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  await t.beforeTeardown();
+  await teardown(t);
 });
 
 describe("LockTest", () => {
@@ -53,7 +53,7 @@ describe("LockTest", () => {
   it("user should be able to request a new unlock token", async () => {
     await sendUnlockRequest();
 
-    t.assertTemplate("devise/sessions/new");
+    t.assertTemplate("sessions/new");
     expect(text()).toContain(
       "You will receive an email with instructions for how to unlock your account in a few minutes",
     );
@@ -89,7 +89,7 @@ describe("LockTest", () => {
     t.findField("email").setAttribute("value", user.email!);
     await t.submitForm(t.findButton("Resend unlock instructions"));
 
-    t.assertTemplate("devise/unlocks/new");
+    t.assertTemplate("unlocks/new");
     expect(text()).toContain("not locked");
     expect(ActionMailer.Base.deliveries.length).toEqual(0);
   });

@@ -5,6 +5,7 @@ import { useDeviseSchema } from "../orm/active-record.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
+import { teardown } from "../support/helpers.js";
 
 class DeviseHelperTest extends IntegrationTest {}
 
@@ -35,6 +36,7 @@ describe("DeviseHelperTest", () => {
 
   afterEach(async () => {
     await I18n.reloadBang();
+    await teardown(t);
   });
 
   it("test errors.messages.not_saved with single error from i18n", async () => {

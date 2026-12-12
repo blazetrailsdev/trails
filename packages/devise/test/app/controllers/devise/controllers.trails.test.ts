@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
@@ -9,7 +9,7 @@ import { PasswordsController } from "../../../../lib/app/controllers/devise/pass
 import { RegistrationsController } from "../../../../lib/app/controllers/devise/registrations-controller.js";
 import { UnlocksController } from "../../../../lib/app/controllers/devise/unlocks-controller.js";
 import { useDeviseSchema } from "../../../orm/active-record.js";
-import { swap } from "../../../support/helpers.js";
+import { teardown, swap } from "../../../support/helpers.js";
 import { IntegrationTest } from "../../../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../../../support/integration.js";
 import "../../../support/integration.js";
@@ -19,13 +19,15 @@ type Internals = Record<string, (...args: unknown[]) => unknown> & {
   request: { env: Record<string, unknown> };
 };
 
+let tc: TestCase | IntegrationTest;
+
 async function build(klass: unknown, name: string): Promise<Internals> {
   class ControllerTest extends TestCase {
     static {
       this.tests(klass as never);
     }
   }
-  const tc = new ControllerTest(name);
+  tc = new ControllerTest(name);
   await tc.beforeSetup();
   const controller = tc.controller as unknown as Internals;
   controller.request.env["devise.mapping"] = Devise.mappings["user"];
@@ -45,6 +47,10 @@ describe("Devise controllers", () => {
 
   beforeEach(() => {
     resource = { errors: { isEmpty: () => true } };
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   for (const [klass, finder] of [
@@ -129,6 +135,7 @@ describe("Devise controllers", () => {
 
   it("answers JSON unlock and sign out requests with their status", async ({ task }) => {
     const t = new IntegrationTest(task.name) as IntegrationTest & RouteHelpers;
+    tc = t;
     await t.beforeSetup();
     await t.get(t.userUnlockPath({ format: "json", unlock_token: "invalid_token" }));
     expect(t.response.status).toBe(422);

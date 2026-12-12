@@ -9,6 +9,7 @@ import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Admin } from "../trails-app/app/active-record/admin.js";
+import { assertRendered } from "./http-method-compatibility.js";
 import { User } from "../trails-app/app/active-record/user.js";
 
 type Options = Record<string, unknown>;
@@ -177,7 +178,7 @@ prepend(ActionDispatch.Integration.Session, {
   },
 });
 rbModDefineMethod(IntegrationTest, "assertTemplate", function (this: Host, options: string) {
-  expect((this.integrationSession as unknown as Rendered)._templates).toContain(options);
+  assertRendered((this.integrationSession as unknown as Rendered)._templates, options);
 });
 
 rbModDefineMethod(IntegrationTest, "doc", {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Notifications, isBlank } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
@@ -7,7 +7,7 @@ import { Devise } from "../../lib/index.js";
 import { SessionsController } from "../../lib/app/controllers/devise/sessions-controller.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { createUser, swap } from "../support/helpers.js";
+import { teardown, createUser, swap } from "../support/helpers.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
 
 describe("SessionsControllerTest", () => {
@@ -25,6 +25,10 @@ describe("SessionsControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new SessionsControllerTest(task.name);
     await tc.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("#create doesn't raise unpermitted params when sign in fails", async () => {
