@@ -186,6 +186,7 @@ interface ConfigurationTest extends Generation {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ConfigurationTest extends TestCase {}
 include(ConfigurationTest, Isolation);
+registerSpecType(/^ConfigurationTest$/, ConfigurationTest);
 
 let appPath: string;
 
@@ -2610,7 +2611,7 @@ const POST_MODEL = `
 const postsController = (body: string, parent = "ApplicationController", imports = ""): string => `
   import { ApplicationController } from "./application-controller.ts";
   import { ActionController } from "@blazetrails/actionpack";
-  import { Post } from "../models/post.ts";
+  ${/\bPost\b/.test(body) ? 'import { Post } from "../models/post.ts";' : ""}
   ${imports}
   export class PostsController extends ${parent} {
     ${body}
@@ -2652,9 +2653,6 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
   async function copyApp(): Promise<void> {
     const path = await newApp();
     await FileUtils.cpRAsync(await t.appPath(), path);
-    onTestFinished(async () => {
-      await FileUtils.rmRfAsync(path);
-    });
   }
 
   async function makeBasicApp(block?: (app: typeof Application) => unknown): Promise<void> {
@@ -2682,9 +2680,6 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     const OmgController = class extends ActionController.Base {};
     Object.assign(OmgController.prototype, { index });
     constSet(TopLevel, "OmgController", OmgController);
-    onTestFinished(() => {
-      rbModRemoveConst(TopLevel, "OmgController");
-    });
   }
 
   Object.assign(IsolatedConfigurationTest.prototype, {
@@ -2698,6 +2693,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   async function teardown(): Promise<void> {
     await t.teardownApp();
+    await FileUtils.rmRfAsync(await newApp());
     for (const key of Object.keys(ActiveSupportTrailtie.config.activeSupport)) {
       delete (ActiveSupportTrailtie.config.activeSupport as Record<string, unknown>)[key];
     }
@@ -3304,7 +3300,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Response.defaultCharset).toBe("utf-16");
   });
 
-  it("registers interceptors with ActionMailer", async () => {
+  it("registers interceptors with ActionMailer", async ({ onTestFinished }) => {
     await t.addToConfig(`this.config.actionMailer.interceptors = TopLevel.MyMailInterceptor;`);
     onTestFinished(() => void Mail._deliveryInterceptors.splice(0));
 
@@ -3313,7 +3309,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Mail._deliveryInterceptors).toEqual([MyMailInterceptor]);
   });
 
-  it("registers multiple interceptors with ActionMailer", async () => {
+  it("registers multiple interceptors with ActionMailer", async ({ onTestFinished }) => {
     await t.addToConfig(
       `this.config.actionMailer.interceptors = [TopLevel.MyMailInterceptor, "MyOtherMailInterceptor"];`,
     );
@@ -3351,7 +3347,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     ]);
   });
 
-  it("registers observers with ActionMailer", async () => {
+  it("registers observers with ActionMailer", async ({ onTestFinished }) => {
     await t.addToConfig(`this.config.actionMailer.observers = TopLevel.MyMailObserver;`);
     onTestFinished(() => void Mail._deliveryNotificationObservers.splice(0));
 
@@ -3360,7 +3356,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Mail._deliveryNotificationObservers).toEqual([MyMailObserver]);
   });
 
-  it("registers multiple observers with ActionMailer", async () => {
+  it("registers multiple observers with ActionMailer", async ({ onTestFinished }) => {
     await t.addToConfig(
       `this.config.actionMailer.observers = [TopLevel.MyMailObserver, "MyOtherMailObserver"];`,
     );
@@ -4027,7 +4023,7 @@ Trails.application!.configure(function () {
     expect(CacheStore.raiseOnInvalidCacheExpirationTime).toBe(true);
   });
 
-  it("adds a time zone aware type if using PostgreSQL", async () => {
+  it("adds a time zone aware type if using PostgreSQL", async ({ onTestFinished }) => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
     const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
@@ -4045,7 +4041,7 @@ Trails.application!.configure(function () {
     expect(ActiveRecord.Base.timeZoneAwareTypes).toEqual(["datetime", "time", "timestamptz"]);
   });
 
-  it("doesn't add a time zone aware type if using MySQL", async () => {
+  it("doesn't add a time zone aware type if using MySQL", async ({ onTestFinished }) => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "mysql2" } } });
     const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
@@ -4063,7 +4059,9 @@ Trails.application!.configure(function () {
     expect(ActiveRecord.Base.timeZoneAwareTypes).toEqual(["datetime", "time"]);
   });
 
-  it("can opt out of extra time zone aware types if using PostgreSQL", async () => {
+  it("can opt out of extra time zone aware types if using PostgreSQL", async ({
+    onTestFinished,
+  }) => {
     const originalConfigurations = ActiveRecord.Base.configurations();
     ActiveRecord.Base.configurations({ production: { db1: { adapter: "postgresql" } } });
     const originalTimeZoneAwareTypes = [...ActiveRecord.Base.timeZoneAwareTypes];
@@ -4240,7 +4238,7 @@ Trails.application!.config.afterInitialize(() => {
     expect(ContentHelper.sanitizer).toBeInstanceOf(HTML4.Sanitizer.safeListSanitizer);
   });
 
-  it("Action Text uses the specified vendor's safe list sanitizer", async () => {
+  it("Action Text uses the specified vendor's safe list sanitizer", async ({ onTestFinished }) => {
     class MySafeListSanitizer extends HTML4.SafeListSanitizer {}
     constSet(TopLevel, "MySafeListSanitizer", MySafeListSanitizer);
     constSet(TopLevel, "MySanitizerVendor", { safeListSanitizer: MySafeListSanitizer });
@@ -4369,23 +4367,26 @@ export class Foo extends ApplicationRecord {
     ]);
   });
 
-  it.sequential("PostgresqlAdapter.decode_dates is true by default for new apps", async () => {
-    onTestFinished(() => {
-      ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
-    });
-    await t.appFile(
-      "config/initializers/active-record.ts",
-      `import { ActiveRecord } from "@blazetrails/activerecord";\nawait ActiveRecord.Base.establishConnection({ adapter: "postgresql" });\n`,
-    );
+  it.sequential(
+    "PostgresqlAdapter.decode_dates is true by default for new apps",
+    async ({ onTestFinished }) => {
+      onTestFinished(() => {
+        ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
+      });
+      await t.appFile(
+        "config/initializers/active-record.ts",
+        `import { ActiveRecord } from "@blazetrails/activerecord";\nawait ActiveRecord.Base.establishConnection({ adapter: "postgresql" });\n`,
+      );
 
-    await app("development");
+      await app("development");
 
-    expect(ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates).toBe(true);
-  });
+      expect(ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates).toBe(true);
+    },
+  );
 
   it.sequential(
     "PostgresqlAdapter.decode_dates is false by default for upgraded apps",
-    async () => {
+    async ({ onTestFinished }) => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
       });
@@ -4405,7 +4406,7 @@ export class Foo extends ApplicationRecord {
 
   it.sequential(
     "PostgresqlAdapter.decode_dates can be configured via config.active_record.postgresql_adapter_decode_dates",
-    async () => {
+    async ({ onTestFinished }) => {
       onTestFinished(() => {
         ActiveRecord.ActiveRecord.ConnectionAdapters.PostgreSQLAdapter.decodeDates = false;
       });

@@ -359,8 +359,11 @@ export class Trailtie extends BaseTrailtie {
     });
     const coldPools = new Set<ConnectionPool>();
     const warmSchemaCache = async (pools: Iterable<ConnectionPool>): Promise<void> => {
-      for (const pool of [...pools]) {
-        coldPools.delete(pool);
+      const established = activeRecord!.connectionHandler.connectionPoolList("all");
+      for (const cold of [...pools]) {
+        coldPools.delete(cold);
+        const pool = established.find(({ poolConfig }) => poolConfig === cold.poolConfig);
+        if (pool === undefined) continue;
         try {
           if (
             !(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))

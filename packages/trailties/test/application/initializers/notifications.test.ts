@@ -5,6 +5,7 @@ import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { ActiveRecord } from "@blazetrails/activerecord";
 import { setVerboseQueryLogs } from "@blazetrails/activerecord/active-record";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation, Rack } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -39,7 +40,7 @@ describe("NotificationsTest", { timeout: 120_000 }, () => {
         this.config.colorizeLogging = false;
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     const { MockLogger } = await import("@blazetrails/activesupport/log-subscriber/test-helper");
 
     const logger = new MockLogger();

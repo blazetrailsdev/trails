@@ -1,4 +1,4 @@
-import { LoadError } from "@blazetrails/ruby-compat";
+import { LoadError, Process, rbObjRespondTo } from "@blazetrails/ruby-compat";
 import { setTemplateCompiler } from "../../lib/template.js";
 
 export const shippedTemplateCompiler = setTemplateCompiler(
@@ -13,3 +13,5 @@ export const shippedTemplateCompiler = setTemplateCompiler(
     return (await import("./compile-template.js")).compileTemplate(template, source);
   },
 );
+
+if (rbObjRespondTo(Process, "fork")) await import("./compile-template.js");

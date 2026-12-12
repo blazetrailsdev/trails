@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include, rbObjClone } from "@blazetrails/ruby-compat/include";
 import { Application } from "../../lib/application.js";
 import { Configuration } from "../../lib/application/configuration.js";
@@ -26,7 +27,7 @@ describe("MultipleApplicationsTest", { timeout: 120_000 }, () => {
   beforeEach(async () => {
     t = new MultipleApplicationsTest("test");
     await t.buildApp({ initializers: true });
-    await import(await t.appPath("config", "environment.ts"));
+    await rbFRequireFile(await t.appPath("config", "environment.ts"));
     (Trails.application!.config as Config).someSetting = "something_or_other";
     AppTemplate = Trails.application!.constructor as typeof Application;
   });

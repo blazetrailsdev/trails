@@ -32,6 +32,10 @@
       "types": "./dist/key-generator.d.ts",
       "default": "./dist/key-generator.js"
     },
+    "./fork-tracker": {
+      "types": "./dist/fork-tracker.d.ts",
+      "default": "./dist/fork-tracker.js"
+    },
     "./digest": {
       "types": "./dist/digest.d.ts",
       "default": "./dist/digest.js"

@@ -10,6 +10,7 @@ import { CookieJar } from "@blazetrails/actionpack";
 import { Methods } from "@blazetrails/rack-test";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
@@ -61,13 +62,13 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
 
   it("always_write_cookie is true by default in development", async () => {
     Trails.env = "development";
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(CookieJar.alwaysWriteCookie).toBe(true);
   });
 
   it("always_write_cookie is false by default in production", async () => {
     Trails.env = "production";
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(CookieJar.alwaysWriteCookie).toBe(false);
   });
 
@@ -77,7 +78,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
 `);
 
     Trails.env = "development";
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(CookieJar.alwaysWriteCookie).toBe(false);
   });
   it("signed cookies with SHA512 digest and marshal serializer and rotated out SHA256 and SHA1 digests", async () => {
@@ -147,7 +148,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         cookies.rotate("signed", sha256Secret, { digest: "SHA256" });
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     const verifierSha512 = new MessageVerifier(t.app()!.keyGenerator().generateKey("sha512 salt"), {
       digest: "SHA512",
@@ -240,7 +241,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         cookies.rotate("signed", sha256Secret, { digest: "SHA256" });
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     const verifierSha512 = new MessageVerifier(t.app()!.keyGenerator().generateKey("sha512 salt"), {
       digest: "SHA512",
@@ -333,7 +334,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         cookies.rotate("encrypted", secondSecret);
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     const encryptor = new MessageEncryptor(
       t.app()!.keyGenerator().generateKey("salt", 32),
@@ -430,7 +431,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         cookies.rotate("encrypted", secondSecret);
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     const encryptor = new MessageEncryptor(
       t.app()!.keyGenerator().generateKey("salt", 32),

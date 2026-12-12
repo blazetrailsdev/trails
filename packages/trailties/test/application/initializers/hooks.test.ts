@@ -4,6 +4,7 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -31,7 +32,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
 
   it("load initializers", async () => {
     await t.appFile("config/initializers/foo.ts", "globalThis.$foo = true;");
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$foo).toBeTruthy();
   });
 
@@ -46,7 +47,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
         this.config.afterInitialize(() => globalThis.$initializationCallbacks.push(3));
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$initializationCallbacks).toEqual([1, 2, 3]);
   });
 
@@ -61,7 +62,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
         this.config.afterInitialize(() => globalThis.$initializationCallbacks.push(4));
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$initializationCallbacks).toEqual([1, 2, 3, 4]);
   });
 
@@ -76,7 +77,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
         (await getFs().readFile(`${await t.appPath()}/config/application.ts`, "utf-8")),
     );
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$activerecordConfiguration).toBeTruthy();
   });
 
@@ -88,7 +89,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
         this.config.toPrepare(() => globalThis.$order.push("to_prepare"));
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$order).toEqual(["to_prepare", "after_initialize"]);
   });
 
@@ -102,7 +103,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
 
     await import(`${await t.appPath()}/config/application.ts`);
     Trails.env = "production";
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$order).toEqual(["to_prepare", "after_initialize"]);
   });
 });

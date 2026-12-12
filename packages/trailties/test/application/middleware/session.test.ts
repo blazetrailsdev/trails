@@ -1,3 +1,4 @@
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
@@ -94,7 +95,8 @@ describe("MiddlewareSessionTest", { timeout: 120_000 }, () => {
     Application.appClass = null;
   });
 
-  const requireEnvironment = async () => import(`${await t.appPath()}/config/environment.ts`);
+  const requireEnvironment = async () =>
+    rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
   it("config.force_ssl sets cookie to secure only by default", async () => {
     await t.addToConfig("this.config.forceSsl = true;");
