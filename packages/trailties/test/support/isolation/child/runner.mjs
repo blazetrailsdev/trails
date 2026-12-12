@@ -26,7 +26,7 @@ const config = {
   sequence: { shuffle: false, concurrent: false, hooks: "stack", setupFiles: "list", seed: 0 },
 };
 
-process.env.NODE_OPTIONS = `--import ${new URL("hooks.mjs", import.meta.url).href}`;
+process.env.NODE_OPTIONS = `--max-semi-space-size=64 --import ${new URL("hooks.mjs", import.meta.url).href}`;
 globalThis.__vitest_worker__ = { config, filepath: file, environment: { name: "node" } };
 
 const { expect } = await import("vitest");

@@ -186,6 +186,7 @@ interface ConfigurationTest extends Generation {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ConfigurationTest extends TestCase {}
 include(ConfigurationTest, Isolation);
+registerSpecType(/^ConfigurationTest$/, ConfigurationTest);
 
 let appPath: string;
 
@@ -2610,7 +2611,7 @@ const POST_MODEL = `
 const postsController = (body: string, parent = "ApplicationController", imports = ""): string => `
   import { ApplicationController } from "./application-controller.ts";
   import { ActionController } from "@blazetrails/actionpack";
-  import { Post } from "../models/post.ts";
+  ${/\bPost\b/.test(body) ? 'import { Post } from "../models/post.ts";' : ""}
   ${imports}
   export class PostsController extends ${parent} {
     ${body}

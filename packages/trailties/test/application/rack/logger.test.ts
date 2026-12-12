@@ -5,6 +5,7 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import type { MockLogger } from "@blazetrails/activesupport/log-subscriber/test-helper";
 import { Methods } from "@blazetrails/rack-test";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
@@ -41,7 +42,7 @@ describe("LoggerTest", { timeout: 120_000 }, () => {
           Trails.application!.config.logger = new MockLogger();
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
   });
 
   afterEach(async () => {
