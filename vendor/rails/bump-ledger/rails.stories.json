@@ -1,6 +1,9 @@
 {
   "cluster": "burn-down",
   "splitThreshold": 15,
+  "fileDeps": {
+    "arel alias_predication.rb": ["generate-the-rails-8-1-burn-down-stories"]
+  },
   "trailsPackage": {
     "abstractcontroller": "actionpack",
     "actioncontroller": "actionpack",

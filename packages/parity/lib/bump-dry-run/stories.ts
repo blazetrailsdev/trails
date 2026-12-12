@@ -218,7 +218,7 @@ export function renderStory(input: StoryInput, s: Story, cluster: string): strin
       `(${input.from} → ${input.to}): ${rows} ledger row(s) in ${s.libFiles.size} Ruby file(s), and ` +
       `${testCount} test(s) added, removed or changed upstream in ${s.testFiles.size} test file(s). ` +
       "The ledger is the authority; this list is its snapshot. Added tests the test comparer already matches are omitted. " +
-      "The PR LOC ceiling is waived for this story (RFC 0191, `generate-the-rails-8-0-5-1-burn-down-stories`).",
+      'The PR LOC ceiling is waived for this story; see this RFC\'s README, "The LOC ceiling".',
     "",
   ];
   for (const [file, fileRows] of s.libFiles) {
