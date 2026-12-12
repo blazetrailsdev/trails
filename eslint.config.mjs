@@ -153,8 +153,8 @@ const typescriptEslintRecommended = tseslint.configs.recommended.map((config) =>
 const VITE_APP_ASSETS_MESSAGE =
   "@blazetrails/vite-assets and @blazetrails/vite-trails serve only an app's browser assets and never mix with trails' toolchain Vite (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
 
-const VITE_SERVER_TRAILS_MESSAGE =
-  "@blazetrails/vite-server-trails hosts a trails application in Vite; an application's vite config imports it, and no framework package does (RFC 0286).";
+const VITE_PLUGIN_TRAILS_MESSAGE =
+  "@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application's vite config imports it, and no framework package does (RFC 0286).";
 
 export default defineConfig(
   {
@@ -1447,7 +1447,7 @@ export default defineConfig(
     ignores: [
       "packages/vite-assets/**",
       "packages/vite-trails/**",
-      "packages/vite-server-trails/**",
+      "packages/vite-plugin-trails/**",
     ],
     rules: {
       "no-restricted-imports": [
@@ -1469,11 +1469,11 @@ export default defineConfig(
             },
             {
               group: [
-                "@blazetrails/vite-server-trails",
-                "**/vite-server-trails/lib/**",
-                "**/vite-server-trails/dist/**",
+                "@blazetrails/vite-plugin-trails",
+                "**/vite-plugin-trails/lib/**",
+                "**/vite-plugin-trails/dist/**",
               ],
-              message: VITE_SERVER_TRAILS_MESSAGE,
+              message: VITE_PLUGIN_TRAILS_MESSAGE,
             },
           ],
         },
@@ -1517,11 +1517,11 @@ export default defineConfig(
           patterns: [
             {
               group: [
-                "@blazetrails/vite-server-trails",
-                "**/vite-server-trails/lib/**",
-                "**/vite-server-trails/dist/**",
+                "@blazetrails/vite-plugin-trails",
+                "**/vite-plugin-trails/lib/**",
+                "**/vite-plugin-trails/dist/**",
               ],
-              message: VITE_SERVER_TRAILS_MESSAGE,
+              message: VITE_PLUGIN_TRAILS_MESSAGE,
             },
           ],
         },

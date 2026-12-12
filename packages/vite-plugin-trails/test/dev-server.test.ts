@@ -67,7 +67,7 @@ async function generateApp(): Promise<string> {
   fs.mkdirSync(path.join(app, "node_modules", "@blazetrails"), { recursive: true });
   fs.symlinkSync(
     path.join(path.dirname(fileURLToPath(import.meta.url)), ".."),
-    path.join(app, "node_modules", "@blazetrails", "vite-server-trails"),
+    path.join(app, "node_modules", "@blazetrails", "vite-plugin-trails"),
   );
   return app;
 }

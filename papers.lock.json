@@ -1002,7 +1002,7 @@
         "vite_ruby@v3.11.1"
       ]
     },
-    "@blazetrails/vite-server-trails": {
+    "@blazetrails/vite-plugin-trails": {
       "license": "MIT",
       "dependencies": [
         "@blazetrails/activesupport",
