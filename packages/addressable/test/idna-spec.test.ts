@@ -224,7 +224,7 @@ describe("when using the pure-Ruby implementation", () => {
     it(`should raise for bytes that aren't UTF-8 in a ${name} string`, () => {
       const input = forceEncoding(
         Uint8Array.from("caf\xE9.example", (c) => c.charCodeAt(0)),
-        encoding,
+        name,
       );
       expect(() => IDNA.toAscii(input)).toThrow(ArgumentError);
     });
