@@ -229,6 +229,7 @@ describe("SelectTest", () => {
       "indestructible_tags_count",
       "tags_with_destroy_count",
       "tags_with_nullify_count",
+      "deleted_at",
     ]);
   });
 

@@ -77,7 +77,6 @@ describe("DJAS routing widening — sourceType + polymorphic source", () => {
       foreignKey: "rw_author_id",
     });
     Associations.belongsTo.call(RwComment, "origin", {
-      className: "RwMember",
       foreignKey: "origin_id",
       polymorphic: true,
     });

@@ -17,6 +17,10 @@ import type { Base } from "../../base.js";
 export interface AssociationInstanceHost {
   association(name: string): AssociationProxyLike;
   deprecatedAssociationsApiGuard(association: AssociationProxyLike, methodName: string): void;
+  reportDeprecatedAssociation(
+    reflection: AssociationReflection,
+    options: { context: string },
+  ): void;
   [assigningSynchronously]?: boolean;
 }
 
@@ -216,7 +220,7 @@ export class Association {
 
   static addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     if (reflection.isDeprecated()) {
-      model.beforeDestroy((o: any) =>
+      model.beforeDestroy((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, {
           context: ":dependent has a side effect here",
         }),

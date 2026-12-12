@@ -1,6 +1,8 @@
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { Association, type AssociationInstanceHost } from "./association.js";
 import { Builder } from "../../namespaces.js";
+import type { Base } from "../../base.js";
+import type { AssociationReflection } from "../../reflection.js";
 
 export class SingularAssociation extends Association {
   static override validOptions(options: Record<string, unknown>): string[] {
@@ -60,15 +62,15 @@ export class SingularAssociation extends Association {
     );
   }
 
-  static override defineCallbacks(model: any, reflection: any): void {
+  static override defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     super.defineCallbacks(model, reflection);
 
     if (reflection.isDeprecated() && reflection.options.touch) {
-      model.beforeSave((o: any) =>
+      model.beforeSave((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, { context: ":touch has a side effect here" }),
       );
 
-      model.beforeDestroy((o: any) =>
+      model.beforeDestroy((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, { context: ":touch has a side effect here" }),
       );
     }

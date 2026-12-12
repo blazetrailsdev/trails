@@ -126,6 +126,7 @@
     "./dist/associations/builder/singular-association.js",
     "./dist/associations/collection-association.js",
     "./dist/associations/collection-proxy.js",
+    "./dist/associations/deprecation.js",
     "./dist/associations/disable-joins-association-scope.js",
     "./dist/associations/errors.js",
     "./dist/associations/has-many-association.js",

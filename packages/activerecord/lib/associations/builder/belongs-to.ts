@@ -141,7 +141,7 @@ export class BelongsTo extends SingularAssociation {
 
   static override addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     if (reflection.isDeprecated()) {
-      model.beforeDestroy((o: any) =>
+      model.beforeDestroy((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, {
           context: ":dependent has a side effect here",
         }),

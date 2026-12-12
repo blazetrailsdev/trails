@@ -73,7 +73,7 @@ describe("Minitest::TrailsPluginTest", () => {
       expect(Minitest.backtraceFilter).toBe(backtraceFilter);
     });
   });
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
   it.skip("replaces Minitest::SummaryReporter reporter", () => {
     withPlugin({}, undefined, undefined, () => {
       const reporters = (Minitest as unknown as { reporter: { reporters: object[] } }).reporter
@@ -87,7 +87,7 @@ describe("Minitest::TrailsPluginTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
   it.skip("replaces Minitest::ProgressReporter reporter", () => {
     withPlugin({}, undefined, undefined, () => {
       const reporters = (Minitest as unknown as { reporter: { reporters: object[] } }).reporter
@@ -101,7 +101,7 @@ describe("Minitest::TrailsPluginTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
   it.skip("keeps non-default reporters", () => {
     const customReporter = {};
 
@@ -112,7 +112,7 @@ describe("Minitest::TrailsPluginTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)" — `trails test` reports through Vitest, so there is no `Minitest.reporter` for `plugin_rails_init` to rewrite.
   it.skip("does not add reporters when not replacing reporters", () => {
     withPlugin({}, undefined, [], () => {
       expect(

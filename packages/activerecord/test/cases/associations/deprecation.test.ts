@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BacktraceCleaner, Logger, Notifications } from "@blazetrails/activesupport";
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { excBacktrace, type Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { setDeprecatedAssociationsOptions } from "../../../lib/active-record.js";
 import { Deprecation } from "../../../lib/associations/deprecation.js";
@@ -15,6 +15,13 @@ import { DATSAuthor } from "../../models/dats/author.js";
 import { DATSBulb } from "../../models/dats/bulb.js";
 import { DATSCar } from "../../models/dats/car.js";
 import { DATSCategory } from "../../models/dats/category.js";
+
+interface DeprecationPayload {
+  reflection: unknown;
+  message: string;
+  location: Location;
+  backtrace: Location[];
+}
 
 const FILE = new URL(import.meta.url).pathname;
 const THIS_FILE = "test/cases/associations/deprecation.test.ts";
@@ -212,10 +219,10 @@ describe("AssociationDeprecationTest", () => {
     }
 
     it("report publishes an Active Support notification in :notify mode", async () => {
-      const payloads: any[] = [];
+      const payloads: DeprecationPayload[] = [];
       let line!: number;
       await Notifications.subscribed(
-        (event: { payload: unknown }) => payloads.push(event.payload),
+        (event: { payload: DeprecationPayload }) => payloads.push(event.payload),
         "deprecated_association.active_record",
         () => {
           line = currentLine() + 1;
@@ -233,8 +240,8 @@ describe("AssociationDeprecationTest", () => {
       expect(payload.location.path).toBe(FILE);
       expect(payload.location.lineno).toBe(line);
 
-      expect(payload.backtrace.at(-2).path).toBe(FILE);
-      expect(payload.backtrace.at(-2).lineno).toBe(line);
+      expect(payload.backtrace.at(-2)!.path).toBe(FILE);
+      expect(payload.backtrace.at(-2)!.lineno).toBe(line);
     });
 
     it("has_many receives the user-facing reflection in the payload", async () => {
