@@ -71,7 +71,7 @@
   "devDependencies": {
     "@blazetrails/activerecord-cli": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
-    "@blazetrails/vite-server-trails": "workspace:*",
+    "@blazetrails/vite-plugin-trails": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "^26.6.11",
     "playwright": "^1.60.0",

@@ -14,7 +14,7 @@ const SKIPPED = [
   "config/environment.*",
 ];
 
-const ROOT = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+const ROOT = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
 
 /** @noRailsEquivalent PERMANENT */
 export interface AutoloadPlugin extends Plugin {

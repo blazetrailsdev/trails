@@ -59,7 +59,7 @@ its own needs the table or `importer`: under vitest a test imports
 `app/models/story.ts` through vite's graph, while `@blazetrails/zeitwerk` is an
 externalized dependency whose own `import()` is Node's, so the class the loader
 seats would be a second module instance the test never touched.
-`@blazetrails/vite-server-trails`' `trailsPlugin`, which `trails new` adds to
+`@blazetrails/vite-plugin-trails`' `trailsPlugin`, which `trails new` adds to
 `vite.config.ts`, fills the table: its `virtual:trails/autoload` module
 registers an `import.meta.glob` of the application root, and its `transform`
 imports that module from `config/application` and `config/environment`, so no

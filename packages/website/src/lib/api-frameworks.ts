@@ -77,7 +77,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   { text: "Hotwire", packages: [{ dir: "turbo" }, { dir: "stimulus" }] },
   {
     text: "Vite",
-    packages: [{ dir: "vite-trails", includes: ["vite-assets"] }, { dir: "vite-server-trails" }],
+    packages: [{ dir: "vite-trails", includes: ["vite-assets"] }, { dir: "vite-plugin-trails" }],
   },
   { text: "Mail", packages: [{ dir: "mail", includes: ["mini-mime", "net-smtp"] }] },
   { text: "Nokogiri", packages: [{ dir: "nokogiri" }, { dir: "libxml-ruby" }] },
