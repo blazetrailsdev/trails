@@ -12,7 +12,7 @@ The alternatives tried for each decision are in
 Ruby's `Relation` is an Enumerable, and every call that needs the records
 themselves reaches them through `records`
 (`activerecord/lib/active_record/relation.rb:342-345`), which calls `load`
-(`:1179-1186`) and runs the query **synchronously**; an unloaded `size` is
+(`:1197-1204`) and runs the query **synchronously**; an unloaded `size` is
 `count(:all)` and an unloaded `empty?` is `!exists?` (`:352-369`), also
 synchronous. So a `Relation` is both the query and its result, and a predicate
 that needs a second query can run it in place.
@@ -42,7 +42,7 @@ counterpart for:
   `_buildEagerOperandManager`, `_applyEagerJoinDependency`,
   `_materializeDeferredDistinctPkPredicates`, and the
   `ConnectionPool#withConnectionSync` call `toSql` runs them through. Rails'
-  `Relation#to_sql` (`relation.rb:1210-1221`) returns a String. Two constraints
+  `Relation#to_sql` (`relation.rb:1228-1239`) returns a String. Two constraints
   keep `toSql(): string` synchronous: `_buildEagerOperandManager` reads the
   synchronous `this._model.primaryKey` (§ "Schema reflection peeks at a warm
   cache"), so an async builder would break `new Post()`; and `toSql` is read
@@ -52,7 +52,7 @@ counterpart for:
   builders and `toSql`'s sync surface only; the synchronous _lease_ stays under
   the scope boundary of § "Schema reflection peeks at a warm cache".
 - **`Relation#[Symbol.asyncIterator]`** (`relation.ts`). Ruby iterates a
-  relation with `each` (`relation/delegation.rb:101-104`), which reads
+  relation with `each` (`relation/delegation.rb:100-103`), which reads
   `records`; `for await (const record of rel)` is that loop in JS. It awaits
   `toArray()` and yields each record, the same evaluation as
   `for (const record of await rel)`. Kept by the operator's ruling
@@ -68,7 +68,7 @@ to make `toSql` async.
 ## The pool monitor guards only sections that span an `await` (`ConnectionPool`'s `MonitorMixin`)
 
 Rails' `ConnectionPool` is a monitor (`include MonitorMixin`,
-`activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:217`),
+`activerecord/lib/active_record/connection_adapters/abstract/connection_pool.rb:238`),
 and trails' takes that monitor through ruby-compat's `synchronize`, keyed on
 the receiver (`synchronize.call(this, block)` is Ruby's bare `synchronize do`).
 A monitor excludes other callers only while its holder is suspended, and a JS
@@ -76,21 +76,21 @@ body with no `await` cannot be suspended, so a `synchronize do` whose trails
 body is synchronous is already atomic and wrapping it would change only its
 return type.
 
-- **Ported onto the monitor**: `checkout`'s pinned branch (`:550-567`, awaits
-  `verify!`, nests inside the pinned connection's `lock`, keeps the `:553`
-  re-check); `disconnect` (`:454`), `discard!` (`:485`) and
+- **Ported onto the monitor**: `checkout`'s pinned branch (`:638-655`, awaits
+  `verify!`, nests inside the pinned connection's `lock`, keeps the `:641`
+  re-check); `disconnect` (`:515`), `discard!` (`:485`) and
   `clear_reloadable_connections` (`:507`), whose bodies await each connection's
   close; `with_exclusively_acquired_all_connections`, because
   `checkout_for_exclusive_access` (`:802-820`) awaits `checkout` inside the
   monitor as Rails' `attempt_to_checkout_all_existing_connections` (`:753-800`)
   calls it.
 - **Not wrapped**: `connections` (`:443`) and the queue's `synchronize`
-  (`connection_pool/queue.rb:80-81`, a bare `block()` in `queue.ts`): no
+  (`connection_pool/queue.rb:95-96`, a bare `block()` in `queue.ts`): no
   `await`, and `connections` is a synchronous reader in Rails. Likewise
-  `Engine#app`'s `@app_build_lock` (`railties/lib/rails/engine.rb:448,516-524`):
+  `Engine#app`'s `@app_build_lock` (`railties/lib/rails/engine.rb:447,515-523`):
   trails' `app()` builds with no `await`, so the `Mutex#synchronize`
   double-check is not ported. So are `ActionCable::Server::Base#worker_pool`'s
-  and `#pubsub`'s `@mutex.synchronize` (`actioncable/lib/action_cable/server/base.rb:92,97`):
+  and `#pubsub`'s `@mutex.synchronize` (`actioncable/lib/action_cable/server/base.rb:93,98`):
   the adapter file is loaded by an awaited step first, and neither
   constructor call has an `await`.
 - **A bare `block()`**: `GeneratedAttributeMethods::LOCK`
@@ -110,7 +110,7 @@ bodies ever gains an `await`, it gains the monitor in the same change.
 ## Schema reflection peeks at a warm cache (`load_schema!`'s `schema_cache.columns_hash`)
 
 Rails' `ModelSchema#load_schema!`
-(`activerecord/lib/active_record/model_schema.rb:587-597`) reads
+(`activerecord/lib/active_record/model_schema.rb:604-618`) reads
 `schema_cache.columns_hash(table_name)` synchronously, and a cold cache just
 runs the reflection query in line. In trails a cold cache needs an `await`ed
 query and a warm cache needs nothing, so the divergence is confined to the cold
@@ -124,13 +124,13 @@ path and the settled shape splits it the same way:
   whole pool up front.
 - **A booted app warms before user code runs.** Rails loads schema lazily on
   first touch and its `active_record.define_attribute_methods` initializer
-  (`activerecord/lib/active_record/railtie.rb:145-185`) is only an eager
-  optimisation that skips development and test (`:154-168`). A synchronous
+  (`activerecord/lib/active_record/railtie.rb:148-188`) is only an eager
+  optimisation that skips development and test (`:157-171`). A synchronous
   trails `new` cannot make the first-touch load, so trailties'
   `active_record.initialize_database` awaits `loadAllBang` (`SchemaCache#add_all`,
   `schema_cache.rb:396-404`) on the pool it just established, in every env but
-  test (skipped for the reason `railtie.rb:159-160` gives). Like
-  `railtie.rb:175-180`, an `ActiveRecordError` only warns. A pool whose
+  test (skipped for the reason `railtie.rb:162-163` gives). Like
+  `railtie.rb:179-184`, an `ActiveRecordError` only warns. A pool whose
   database does not exist yet (`database_exists?`) is skipped and stays cold,
   so booting for `db:create` does not connect and, for SQLite, create the file
   the task is about to create. The executor warms it once the database exists.
@@ -170,10 +170,10 @@ not a bug to re-derive per call site.
 ## The adapter lock defaults to a monitor, not `NullLock`
 
 Rails' `AbstractAdapter#initialize` ends with `self.lock_thread = nil`
-(`activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:157`),
-and `lock_thread=` (`:181-191`) maps `nil` to
+(`activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:166`),
+and `lock_thread=` (`:194-204`) maps `nil` to
 `ActiveSupport::Concurrency::NullLock`; only a pinned connection gets a real
-monitor (`connection_pool.rb:335`). That is safe in Ruby because a lease is per
+monitor (`connection_pool.rb:378`). That is safe in Ruby because a lease is per
 execution context and a thread runs one statement at a time. In JS one async
 context holds many in-flight promises, so `Promise.all([Post.count(),
 Post.first()])` hands one adapter to two concurrent statements, and nothing in
@@ -183,7 +183,7 @@ So trails' `lock` field initializer is `new Monitor()`
 (`abstract-adapter.ts`), where Rails' constructor leaves `NullLock`, and
 `setLockThread` stays a faithful port of `lock_thread=` — a caller that passes
 `null` still gets `NullLock`; the constructor simply does not make that call.
-`unpin_connection!` (`connection_pool.rb:363`) makes the same
+`unpin_connection!` (`connection_pool.rb:404`) makes the same
 `lock_thread = nil` call before checking the connection back in, so
 `unpinConnectionBang` restores the constructor's default instead: a pooled
 connection left on `NullLock` runs a later lease's sibling statements
@@ -195,15 +195,15 @@ inside `withinNewTransaction` starts sibling calls that share the holder's
 async context. So ruby-compat's `synchronize` (`monitor.ts`) runs each entry
 under an owner of its own and serializes re-entries under one holder: a nested
 call re-enters at once, siblings take turns. A pinned connection's
-`ThreadLoadInterlockAwareMonitor` (`concurrency/load_interlock_aware_monitor.rb:36-68`)
+`ActiveSupport::Concurrency::ThreadMonitor` (`concurrency/thread_monitor.rb:5-52`)
 keeps Rails' `@owner` / `@count` / `@mutex` bodies and runs the block through
-that same `synchronize` inside Rails' `Thread.handle_interrupt` (`:18-28`). An
+that same `synchronize` inside Rails' `Thread.handle_interrupt` (`:16-26`). An
 uncontended entry runs its block before `synchronize` returns, as a Ruby monitor
 does: callers that do not await `lock.synchronize` depend on it. For the same
 reason `SQLite3Adapter#disconnectBang` closes the handle under `lock`, where
-Rails' `disconnect!` (`sqlite3_adapter.rb:221-226`) closes it after `super`
+Rails' `disconnect!` (`sqlite3_adapter.rb:253-258`) closes it after `super`
 releases `@lock`. `SQLite3Adapter#active` answers under `lock` too, where Rails'
-`active?` (`sqlite3_adapter.rb:210-215`) takes none, so a `verify!` cannot
+`active?` (`sqlite3_adapter.rb:242-247`) takes none, so a `verify!` cannot
 answer while a `reconnect!` is inside `reset_transaction`'s block; the operator ruled that placement on 2026-10-11, in the tasks-repo story
 `pin-connection-runs-verify-and-begin-under-an-invented-adapter-lock` (RFC 0156).
 
@@ -220,12 +220,12 @@ to restore `NullLock`.
 ## `inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)
 
 Eight modules under `ActiveRecord::Base` define `inherited`, and each runs at
-class-definition time, `super` first: `Core` (`activerecord/lib/active_record/core.rb:412-430`),
+class-definition time, `super` first: `Core` (`activerecord/lib/active_record/core.rb:410-425`),
 `AttributeMethods` (`attribute_methods.rb:265-272`), `PrimaryKey`
 (`attribute_methods/primary_key.rb:143-150`), `Persistence`
-(`persistence.rb:301-307`), `Inheritance` (`inheritance.rb:287-294`),
-`ModelSchema` (`model_schema.rb:574-580`), `Reflection` (`reflection.rb:142-147`)
-and `Locking::Optimistic` (`locking/optimistic.rb:194-199`). Between them they
+(`persistence.rb:301-307`), `Inheritance` (`inheritance.rb:292-299`),
+`ModelSchema` (`model_schema.rb:589-597`), `Reflection` (`reflection.rb:142-147`)
+and `Locking::Optimistic` (`locking/optimistic.rb:201-206`). Between them they
 reset a subclass's memos to `nil` or a default and seed two things: the
 find-by statement cache and the generated modules. JS has no definition-time
 hook, and a static read on the child walks the prototype chain to the parent's
@@ -250,7 +250,7 @@ clobbers what the class body already wrote.
 - **An ivar a link leaves alone when it is set** (`@filter_attributes ||= nil`,
   `@generated_association_methods ||= nil`) is the same own-property read, and
   the reader's own Rails body does the rest: `filter_attributes` asks the
-  superclass (`core.rb:349-355`).
+  superclass (`core.rb:348-354`).
 - **What a link seeds is seeded at the subclass's first read.**
   `cachedFindByStatement` calls `initializeFindByCache` when the class has no
   own `_findByStatementCache`, and `generatedAttributeMethods`
@@ -274,7 +274,7 @@ clobbers what the class body already wrote.
   declares no enum reads its parent's hash, so it also sees an enum the parent
   declares after it was defined, where Rails' snapshot would not.
 
-- **`Migration.inherited`** (`migration.rb:617-626`) is outside `Base`'s chain
+- **`Migration.inherited`** (`migration.rb:618-627`) is outside `Base`'s chain
   and resets nothing: it raises `StandardError` when a class whose superclass
   is `Migration` is defined. The operator ruled on trails#8789 (2026-10-11)
   that a direct `extends Migration` raises as Rails does. With no
@@ -283,7 +283,7 @@ clobbers what the class body already wrote.
   is never constructed does not raise, and the port of
   `test_legacy_migrations_raises_exception_when_inherited`
   (`migration/compatibility_test.rb:209-214`) constructs the class where Rails'
-  test only defines it. `Migration::Current` (`migration.rb:579`) is defined
+  test only defines it. `Migration::Current` (`migration.rb:580`) is defined
   before the hook and so never raises in Rails; the constructor names `Current`
   and leaves it alone, an arm Rails gets from definition order, and every
   `Compatibility::V*` descends from it. A migration extends `Migration.Current`
@@ -291,7 +291,7 @@ clobbers what the class body already wrote.
 
 One thing Rails does at definition time reaches other classes: `Core`'s loop
 that re-initializes every ancestor's find-by cache up to the base class
-(`core.rb:409-421`). A guard on the child cannot drop a parent's memo, so it
+(`core.rb:410-422`). A guard on the child cannot drop a parent's memo, so it
 runs where trails first learns of the child: `DescendantsTracker.registerSubclass`,
 on a new edge, calls the parent's ruby-compat `inherited` hook, and `Base`'s
 is `_inherited` (`core.ts`). A parent's cached statements bake its type
@@ -313,10 +313,10 @@ carries `@inventedArm … — PERMANENT` against this section.
 
 A Ruby `class Foo < ActiveRecord::Base` does two things at the `class` keyword.
 It binds the constant `Foo`, which is what `compute_type`
-(`activerecord/lib/active_record/inheritance.rb:242-268`) and `constantize`
+(`activerecord/lib/active_record/inheritance.rb:247-273`) and `constantize`
 later resolve a `class_name:` or a stored STI / polymorphic type against. And
 it makes `Foo` a subclass of its parent as Ruby sees it: `inherited`
-(`inheritance.rb:287-294`) fires, and `Foo` is in the parent's
+(`inheritance.rb:292-299`) fires, and `Foo` is in the parent's
 `Class#subclasses`, which `DescendantsTracker` reads.
 
 A JS `class Foo extends Base {}` does neither, so each half has its own port
@@ -338,11 +338,11 @@ Rails' create paths yield the caller's block synchronously while building the
 record and save only afterwards: `Persistence::ClassMethods#create` / `create!`
 (`activerecord/lib/active_record/persistence.rb:33-58`) call
 `new(attributes, &block)` before `save`, `CollectionAssociation#_create_record`
-(`associations/collection_association.rb:353-373`) calls `build_record` before
+(`associations/collection_association.rb:358-378`) calls `build_record` before
 opening `transaction`, and `SingularAssociation#_create_record`
 (`associations/singular_association.rb:67-73`) calls it before `record.save`.
 So a block that queries sees the pre-INSERT state
-(`has_many_associations_test.rb:2727-2745`), and a block that assigns sees its
+(`has_many_associations_test.rb:2750-2768`), and a block that assigns sees its
 writes saved.
 
 In trails a block that does I/O returns a promise, and the build it runs inside
@@ -353,7 +353,7 @@ build and before the save — `create` / `createBang` in `persistence.ts`,
 `CollectionAssociation#_createRecord` and `SingularAssociation#_createRecord`,
 each typing its block `(record) => void | Promise<void>`. `Relation#create`
 reaches the first through `currentScopeRestoringBlock`, which returns the
-block's value as `relation.rb:1344-1350` does. The synchronous builders (`new`,
+block's value as `relation.rb:1373-1379` does. The synchronous builders (`new`,
 `build`) do not await: they have nothing to order a promise against, and a JS
 constructor cannot await.
 
@@ -419,9 +419,9 @@ As a consequence:
   `@missingRailsCall new` or `@missingRailsCall wrap` for one.
 - An arm that does something else is kept: `StatementCache#execute` keeps its
   `async:` kwarg and dispatches to `async_find_by_sql`
-  (`statement_cache.rb:149-153`).
+  (`statement_cache.rb:153-157`).
 - A conditional whose arms differ only in the wrap collapses to its value:
-  `async ? Promise.wrap([]) : []` is `return []`.
+  `async ? Promise::Complete.new([]) : []` is `return []`.
 - `Promise#pending?`, `#value` and `#inspect` have no counterpart. A Rails test
   asserting on one ports the assertions that await the value and drops the
   rest, citing this section.
@@ -435,35 +435,32 @@ Some synchronous Rails bodies ask the adapter a question only the server can
 answer, and ask it in line:
 
 - `PostgreSQL::Quoting#lookup_cast_type`
-  (`activerecord/lib/active_record/connection_adapters/postgresql/quoting.rb:195-197`)
+  (`activerecord/lib/active_record/connection_adapters/postgresql/quoting.rb:191-193`)
   is `super(query_value("SELECT #{quote(sql_type)}::regtype::oid", "SCHEMA").to_i)`,
   reached from the String-returning `quote_default_expression`
-  (`abstract/quoting.rb:157-164`).
-- `PostgreSQLAdapter#max_identifier_length` (`postgresql_adapter.rb:620-622`)
+  (`abstract/quoting.rb:145-154`).
+- `PostgreSQLAdapter#max_identifier_length` (`postgresql_adapter.rb:630-632`)
   memoizes `query_value("SHOW max_identifier_length", "SCHEMA")`. It is
   PostgreSQL's `table_alias_length`, which `JoinDependency#initialize` reads
   inside the synchronous eager builders § "`Relation` is evaluated by an async
   query" ratifies.
 - `quote_string` (`postgresql/quoting.rb:127-131`,
-  `abstract_mysql_adapter.rb:695-699`) escapes through
+  `abstract_mysql_adapter.rb:750-754`) escapes through
   `with_raw_connection { |connection| connection.escape(s) }`. It is reached
   from `Quoting#quote`, Sanitization and the Arel visitor behind `to_sql`.
 - `InsertAll#primary_keys` (`insert_all.rb:61-63`) reads
   `@model.schema_cache.primary_keys(model.table_name)`, and
   `InsertAll#initialize` reads it and `supports_insert_returning?` (`:39`).
 - `sql_for_insert`
-  (`activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:702-717`)
+  (`activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:729-744`)
   reads `supports_insert_returning?`, which is a `database_version` comparison
   on SQLite and MySQL, and for a nil `pk` runs `primary_key(table_ref)`, a
   query.
 
-- `PostgreSQL::Quoting#lookup_cast_type_from_column`
-  (`postgresql/quoting.rb:189-192`) runs `verify! if type_map.nil?`, which
-  connects and loads the type map before the lookup.
 - `AbstractMysqlAdapter#mismatched_foreign_key`
-  (`abstract_mysql_adapter.rb:1001-1015`), reached from `translate_exception`
-  (`:832-835`), merges `mismatched_foreign_key_details` into the error, and
-  that reads the referenced primary-key column through `column_for` (`:995`).
+  (`abstract_mysql_adapter.rb:1087-1101`), reached from `translate_exception`
+  (`:890-893`), merges `mismatched_foreign_key_details` into the error, and
+  that reads the referenced primary-key column through `column_for` (`:1081`).
 
 In trails each answer is a query or a connection round-trip, and those are
 awaited. The settled shape is the one § "Schema reflection peeks at a warm
@@ -477,9 +474,9 @@ and the synchronous body peeks at the warmed value.**
   created after the warm-up resolves to `ValueType` where Rails returns the
   registered type.
   A `quote_default_expression` on a `ColumnDefinition` (no `array?`,
-  `postgresql/quoting.rb:156-167`) therefore runs one SCHEMA query fewer than
+  `postgresql/quoting.rb:157-168`) therefore runs one SCHEMA query fewer than
   Rails, so a PostgreSQL `assert_queries_count(..., include_schema: true)` over
-  it (`BulkAlterTableMigrationsTest`, `migration_test.rb:1404,1435`) asserts
+  it (`BulkAlterTableMigrationsTest`, `migration_test.rb:1424,1455`) asserts
   Rails' count less one, keeping Rails' table; the other adapters keep Rails'
   exact count.
 - `quoteString` escapes in process. PostgreSQL doubles the quote; MySQL reads
@@ -493,7 +490,7 @@ and the synchronous body peeks at the warmed value.**
   synchronous and peeks the schema cache for a nil `pk`. `execInsert`, its one
   caller, awaits `databaseVersion` and then Rails' own `primaryKey(tableRef)`
   query and passes the answer in, so the statements logged are the ones
-  `exec_insert` (`database_statements.rb:157-160`) logs. Warming through
+  `exec_insert` (`database_statements.rb:160-163`) logs. Warming through
   `schemaCache.primaryKeys` was rejected: it adds a `data_source_exists?` query
   and memoizes, which `SQLite3AdapterTest#test_insert_logged` sees. The operator ruled that `sqlForInsert` returns synchronously under this section
   (2026-10-08, story
@@ -514,8 +511,8 @@ and the synchronous body peeks at the warmed value.**
   query, so nothing has verified the connection when `loadSchemaBang` reaches
   `typeForColumn`. A failed verify is raised from that step, including where
   the step drops a failed reflection. `ConnectionPool::ExecutorHooks.run`,
-  a no-op in Rails (`connection_pool.rb:194-196`), is the third:
-  `active_record.clear_active_connections` (`railtie.rb:299-311`) flushes the
+  a no-op in Rails (`connection_pool.rb:214-216`), is the third:
+  `active_record.clear_active_connections` (`railtie.rb:311-323`) flushes the
   boot connection, and a model read then peeks the warm schema cache through
   a fresh lease with no async step before it. So each executor run verifies
   a connection on every pool that holds a loaded schema cache and no
@@ -563,7 +560,7 @@ The activerecord inventory for root CLAUDE.md § "Call-time constant
 resolution". `activerecord/lib/namespaces.ts` holds the `ActiveRecord`,
 `ActiveRecord::Associations`, `ActiveRecord::ConnectionAdapters`,
 `ActiveRecord::Encryption` and `ActiveRecord::Tasks` namespace objects, extended with
-`ActiveSupport::Autoload` like arel's, mirroring `active_record.rb:43-112`,
+`ActiveSupport::Autoload` like arel's, mirroring `active_record.rb:44-113`,
 `associations.rb:15,29-41` and `encryption.rb:10-35`. Each constant is seated
 by the module that defines it.
 
@@ -582,31 +579,31 @@ The seated constants:
   `.Reflection` (`create`, read by `Builder::Association.create_reflection`,
   `associations/builder/association.rb:40-51`), `.Migration`, `.Relation`, `.AssociationRelation` and
   `.DisableJoinsAssociationRelation` (read by `Delegation.delegated_classes`,
-  `relation/delegation.rb:7-15`), and `.Fixture` (Rails has no
+  `relation/delegation.rb:6-14`), and `.Fixture` (Rails has no
   `autoload :Fixture`; it is defined in `fixtures.rb`, loaded through
   `autoload :FixtureSet`, and its `FixtureError` is raised at
-  `abstract/database_statements.rb:615`). `ActiveRecord.Point`
+  `abstract/database_statements.rb:642`). `ActiveRecord.Point`
   (`postgresql/oid/point.rb:4`) is required, not autoloaded, and is seated
   with no `autoload` call.
 - `Associations`: the six concrete association ctors
-  `AssociationReflection#association_class` returns (`reflection.rb:889-923`),
+  `AssociationReflection#association_class` returns (`reflection.rb:901-935`),
   `CollectionProxy` and `DisableJoinsAssociationScope`
   (`associations/association.rb:107-115`).
 - `Encryption`: the whole `encryption.rb:10-35` `eager_autoload` list;
   `Configurable` and `Contexts` are `extend`ed onto `Encryption` itself as
   `encryption.rb:47-48` includes them, so readers spell `Encryption.config.x`;
   `Cipher` is itself `extend`ed with `Autoload` for `Cipher.Aes256Gcm`.
-- `ConnectionAdapters`: `ConnectionPool` (read by `abstract/query_cache.rb:100`)
+- `ConnectionAdapters`: `ConnectionPool` (read by `abstract/query_cache.rb:116`)
   and the module's singleton `register` / `resolve`
   (`connection_adapters.rb:22-50`, read by `database_config.rb:17`).
 - `Migration` is `extend`ed with `Autoload` for `Compatibility`
-  (`migration.rb:573`), `CommandRecorder`, `JoinTable`, `ExecutionStrategy` and
-  `DefaultStrategy` (`:572-576`); command-recorder.ts reads
+  (`migration.rb:574`), `CommandRecorder`, `JoinTable`, `ExecutionStrategy` and
+  `DefaultStrategy` (`:573-577`); command-recorder.ts reads
   `ActiveRecord.IrreversibleMigration` at call time, so it takes no edge back
   into migration.ts.
-- `Tasks` (`active_record.rb:173-180`): `DatabaseTasks` and the three
+- `Tasks` (`active_record.rb:174-182`): `DatabaseTasks` and the three
   adapter task classes. `migration.ts` reads `ActiveRecord.Tasks.DatabaseTasks`
-  at call time (`migration.rb:151-183,696,750,1037-1041,1361-1365`), because
+  at call time (`migration.rb:151-183,697,751,1043-1047,1371-1375`), because
   `database-tasks.ts` imports `migration.ts` and `connection-handling.ts`, and
   a plain import back re-enters the `schema-statements.ts ->
 migration/command-recorder.ts -> migration.ts` cycle.
@@ -627,15 +624,15 @@ and `query-cache.ts -> connection-pool.ts -> abstract-adapter.ts`, whose
 `include(AbstractAdapter, QueryCacheMixin)` reads `QueryCacheMixin` in TDZ.
 
 **The two guarded reads.** `abstract-adapter.ts` reads
-`ActiveRecord.Base?.logger ?? null` in the constructor (`abstract_adapter.rb:132,140`)
+`ActiveRecord.Base?.logger ?? null` in the constructor (`abstract_adapter.rb:139,151`)
 and `abstract/query-cache.ts`'s `dirties_query_cache` arm reads
-`ActiveRecord.Base?.connectionHandler` (`abstract/query_cache.rb:24-25`). An
+`ActiveRecord.Base?.connectionHandler` (`abstract/query_cache.rb:22-23`). An
 adapter is a standalone public entry point, constructed and queried with no
 model layer loaded (the `sqlite-drivers` lane), so an unseated `Base` there is a
 legitimate configuration, not a load-order bug. A read is added to this
 exception only when that lane is shown to reach it. A seat on the
 `ActiveRecord` module itself (`active-record.ts`, where every
-`active_record.rb:182-491` singleton config seat lives and `parity:api` records
+`active_record.rb:184-529` singleton config seat lives and `parity:api` records
 it; `Base` holds none of them) needs no guard: the module is a plain import and
 holds the Rails default.
 
@@ -648,9 +645,9 @@ Rails loads an adapter inside `ConnectionAdapters.resolve`: a synchronous
 (`activerecord/lib/active_record/connection_adapters.rb:42-56`). `resolve` is
 reached synchronously through `DatabaseConfig#adapter_class`
 (`database_configurations/database_config.rb:17-19`) by `quoted_table_name`
-(`model_schema.rb:286`), `quoted_primary_key`
+(`model_schema.rb:289`), `quoted_primary_key`
 (`attribute_methods/primary_key.rb:92`) and `disallow_raw_sql!`
-(`sanitization.rb:183`), so it cannot be a promise.
+(`sanitization.rb:185`), so it cannot be a promise.
 
 ESM has no synchronous load of a module named by a path: `import()` is the
 only one, and it is async. The built-in adapter modules cannot be imported
@@ -668,7 +665,7 @@ runs before `resolve`.** As a consequence:
 - `resolve` is otherwise `connection_adapters.rb:26-66`: same guards, same
   order, same messages.
 - `ConnectionHandler#resolvePoolConfig` calls `load` before `validate!`
-  (`connection_adapters/abstract/connection_handler.rb:275-280`). It is the one
+  (`connection_adapters/abstract/connection_handler.rb:273-278`). It is the one
   step every `establish_connection` already awaits, so `DatabaseConfig#validate!`
   stays Rails' body. Code that builds a `PoolConfig` without a handler
   (`support/template-global-setup.ts`) calls `load` itself.
@@ -694,7 +691,7 @@ This is a genuine language shortcoming, ratified here by the operator
 section. There is no story to remove the step.
 
 `ActiveRecord::Tasks::DatabaseTasks` is loaded the same way. Rails autoloads
-it (`activerecord/lib/active_record.rb:173-179`), so `migration.rb` names it
+it (`activerecord/lib/active_record.rb:174-181`), so `migration.rb` names it
 and the file loads on first use, including from `MigrationContext`'s and
 `Migrator`'s constructors and `Migration#connection`, which cannot await.
 `resolvePoolConfig` awaits
@@ -706,7 +703,7 @@ PERMANENT` covers it. Ruled by the operator on 2026-11-26.
 ## A migration file is loaded by `Kernel#load` (`MigrationProxy#load_migration`)
 
 Rails' `MigrationProxy#load_migration`
-(`activerecord/lib/active_record/migration.rb:1196-1201`) is
+(`activerecord/lib/active_record/migration.rb:1206-1211`) is
 `Object.send(:remove_const, name) rescue nil`, `load(File.expand_path(filename))`,
 `name.constantize.new(name, version)`. `load` evaluates the file every time it is
 called, and the file binds its class as a top-level constant.
@@ -732,8 +729,8 @@ time. A `require` is not ported this way on the strength of this section; see
 
 Rails builds a dumped statement as a list of parts and joins it:
 `"    #{parts.join(', ')}"`
-(`activerecord/lib/active_record/connection_adapters/postgresql/schema_dumper.rb:44-62,65-82`,
-`activerecord/lib/active_record/schema_dumper.rb:290,341`). The first part is
+(`activerecord/lib/active_record/connection_adapters/postgresql/schema_dumper.rb:71-84,87-98`,
+`activerecord/lib/active_record/schema_dumper.rb:290,339`). The first part is
 the call and the rest are keyword arguments, which Ruby writes with no
 delimiter around them.
 
@@ -774,9 +771,9 @@ permanent by the operator on 2026-11-01 (trails#9582), and
 Ruby reaches `NoMethodError` for an undefined name through
 `BasicObject#method_missing`, and ActiveRecord regenerates undefined attribute
 methods from the same hook. So `topic.mumbo` and `topic.mumbo = 5` raise at run
-time (`activerecord/test/cases/attribute_methods_test.rb:641-645`), and a read
+time (`activerecord/test/cases/attribute_methods_test.rb:656-660`), and a read
 off an existing record after `undefine_attribute_methods` redefines the reader
-(`attribute_methods_test.rb:1098`).
+(`attribute_methods_test.rb:1113`).
 
 trails enforces both halves at **compile** time instead: `ActiveModel::Model`
 has no `[key: string]: unknown` index signature, so `topic.mumbo` does not
@@ -800,7 +797,7 @@ only user code. **Records are not Proxies.** As a consequence:
   construction.
 
 **The Migration half.** Rails' `Migration#method_missing`
-(`activerecord/lib/active_record/migration.rb:1044-1059`) wraps every DSL
+(`activerecord/lib/active_record/migration.rb:1050-1065`) wraps every DSL
 statement (`create_table`, `add_column`, …) in `say_with_time` and sends it to
 `execution_strategy`. trails has no such dispatch, so `migration.ts` declares
 typed forwarders, each a `this.methodMissing(name, ...args)` call. They
@@ -841,7 +838,7 @@ As a consequence:
   code says `new Post(params)` too (`trailties/lib/generators/active-model.ts`).
 - `inheritance.rb`'s `new` has no member in `inheritance.ts`. Do not add one,
   and do not file a story to move the body out of the constructor.
-- `Persistence#becomes` (`persistence.rb:487-500`) is `klass.allocate` +
+- `Persistence#becomes` (`persistence.rb:487-502`) is `klass.allocate` +
   `initialize`, which skips `Inheritance::ClassMethods#new`. It reaches the
   constructor with `_suppressAbstractCheck` and `_suppressStiNewDispatch` set.
 - `Relation#new` and `CollectionProxy#new` are instance methods with no `new`
@@ -850,7 +847,7 @@ As a consequence:
   association writer owes I/O raises before any work starts
   (`CollectionAssociation#syncWrite` / `#syncIdsWrite`,
   `CollectionPersistedAssignmentError`, `CollectionIdsAssignmentError`), where
-  Rails runs `replace` in line (`associations/collection_association.rb:242-256`).
+  Rails runs `replace` in line (`associations/collection_association.rb:246-260`).
   The constructor cannot await, and nothing is parked on the record for `save`
   to drain. An awaited entry point (`create`, `update`, `setAttributes`,
   association `build` / `create`) runs Rails' replace. The refusal carries

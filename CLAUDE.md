@@ -758,7 +758,7 @@ The worked example is `Base`. `ActiveModel::API#initialize`
 (`activemodel/lib/active_model/api.rb:80-84`) is
 `assign_attributes(attributes) if attributes`, then `super()`.
 `ActiveRecord::Core#initialize`
-(`activerecord/lib/active_record/core.rb:471-477`) sets `@new_record` and
+(`activerecord/lib/active_record/core.rb:472-480`) sets `@new_record` and
 `@attributes`, calls `init_internals` and `initialize_internals_callback`, and
 only then calls `super`, which lands in `API#initialize` because
 `ActiveRecord::Base` includes `ActiveModel::API` directly
@@ -768,7 +768,7 @@ only then calls `super`, which lands in `API#initialize` because
 ```ts
 /**
  * @inlinedFrom ActiveRecord::Inheritance::ClassMethods#new rails/v8.1.4.1/activerecord/lib/active_record/inheritance.rb:56-78
- * @inlinedFrom ActiveRecord::Core#initialize rails/v8.1.4.1/activerecord/lib/active_record/core.rb:471-482
+ * @inlinedFrom ActiveRecord::Core#initialize rails/v8.1.4.1/activerecord/lib/active_record/core.rb:472-483
  * @inlinedFrom ActiveModel::API#initialize rails/v8.1.4.1/activemodel/lib/active_model/api.rb:80-84
  */
 constructor(attributes = null) { … }
@@ -805,7 +805,7 @@ constructor(attributes = null) { … }
 **A module installed at run time is inlined behind a guard.** Where the
 include or prepend happens in a load hook, conditionally, or on a subclass the
 port cannot see (`EncryptedFixtures` prepended onto `Fixture` only under
-`encrypt_fixtures`, `railtie.rb:357-362`; `Thor::Actions` included by a user's
+`encrypt_fixtures`, `railtie.rb:382-387`; `Thor::Actions` included by a user's
 Thor class), the body is still inlined at Ruby's `super` position in the
 nearest constructor, wrapped in `if (isModuleIncluded(new.target, Mod))`, the
 `include?` question Ruby's ancestor chain answers. The guard carries
@@ -975,10 +975,10 @@ Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#relat
 
 Ruby lets a subclass replace an inherited method's parameter list outright.
 `AbstractAdapter#fetch_type_metadata` takes one argument
-(`activerecord/lib/active_record/connection_adapters/abstract/schema_statements.rb:1717`),
-MySQL's override adds `extra` (`mysql/schema_statements.rb:221`), and
+(`activerecord/lib/active_record/connection_adapters/abstract/schema_statements.rb:1772`),
+MySQL's override adds `extra` (`mysql/schema_statements.rb:223`), and
 PostgreSQL's replaces the list entirely with
-`(column_name, sql_type, oid, fmod)` (`postgresql/schema_statements.rb:995`).
+`(column_name, sql_type, oid, fmod)` (`postgresql/schema_statements.rb:1040`).
 No arity check runs, so all three are legal and all three are read as the same
 method.
 
@@ -1143,7 +1143,7 @@ Ruby finds a class by name at run time: `constantize`, `const_get`,
   (`vendor/rails/v8.1.4.1/activesupport/lib/active_support/inflector/methods.rb:289-291`):
   `constGet(Object, word)` walks `TopLevel` by segment and calls the
   receiver's `constMissing` on a miss. `compute_type`
-  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/inheritance.rb:255-261`)
+  (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/inheritance.rb:260-266`)
   ports line for line. A literal argument is typed through ruby-compat's
   `ConstantTable`, and answers `unknown` otherwise.
 - **A known name is still an ES import.** A name that is a literal at the call
@@ -1294,7 +1294,7 @@ As a consequence:
   (`isRespondTo(name, includePrivate = false)`) and does not read it, and an
   arm whose only difference is that flag is removed:
   `ActiveModel::AttributeMethods#respond_to?`'s second `super(method, true)`
-  (`attribute_methods.rb:528-533`) cannot answer differently from its first.
+  (`attribute_methods.rb:536-541`) cannot answer differently from its first.
 - A Rails `public_send` that survives § "A dispatch by name is spelled
   directly" ports as `rbFSend`, which raises `NoMethodError` for an undefined
   name and goes to `methodMissing`. `public_method_defined?` is
@@ -1306,7 +1306,7 @@ As a consequence:
   private method, `assert_raise(NoMethodError)` on a private call, a `public_send`
   refused by a private writer ("attribute readers/writers/predicates respect
   access control" and "bulk updates respect access control",
-  `activerecord/test/cases/attribute_methods_test.rb:998-1033`). Port the
+  `activerecord/test/cases/attribute_methods_test.rb:1013-1048`). Port the
   assertions that do not depend on it; park the rest as `it.skip` under a
   `PERMANENT-SKIP:` line citing this section.
 - Code whose Rails body branches on visibility (Thor's `public_method?` /
@@ -1316,19 +1316,19 @@ As a consequence:
   (`action_dispatch/routing/mapper.rb:198-204`) keeps a constraint named after a
   private `Request` method, filed as
   `mapper-build-conditions-keeps-request-private-method-constraints`.
-- `ActiveRecord::Core#to_ary` (`activerecord/lib/active_record/core.rb:822-832`)
+- `ActiveRecord::Core#to_ary` (`activerecord/lib/active_record/core.rb:825-835`)
   is not ported. It is private and answers `nil`, there only to keep
   `Array#flatten` off a record's `method_missing`, so a Rails record does not
   `respond_to?(:to_ary)`. A `toAry` member would answer "defined", and
   `serializable_hash` (`activemodel/lib/active_model/serialization.rb:141`) and
   `fields_for_with_nested_attributes`
-  (`actionview/lib/action_view/helpers/form_helper.rb:2713-2718`) would read a
+  (`actionview/lib/action_view/helpers/form_helper.rb:2712-2717`) would read a
   single record as a collection. Its scoped skip for `core.rb` / `base.rb` is
   permanent, ruled by the operator on trails#8750.
 - `defineModule`'s section record (`ruby-compat/lib/include.ts`), read by
   `publicInstanceMethods`, is such a mechanism and stays. It is read once at
   load, where a Rails body enumerates `public_instance_methods`
-  (`relation/delegation.rb:19`, `associations/collection_proxy.rb:1132-1133`),
+  (`relation/delegation.rb:18`, `associations/collection_proxy.rb:1156-1157`),
   and never at dispatch.
 
 This is a genuine language shortcoming, ratified repo-wide here. There is no
@@ -1359,20 +1359,20 @@ with the same content, and `frozen?` is a per-object fact. ActiveModel leans on
 all three:
 
 - **Identity across `dup`.** `Attribute#initialize_dup`
-  (`activemodel/lib/active_model/attribute.rb:155-159`) dups a duplicable
+  (`activemodel/lib/active_model/attribute.rb:163-167`) dups a duplicable
   `@value`, so `attribute.value` and `attribute.dup.value` are two objects
   (`activemodel/test/cases/attribute_test.rb:134-138`), and a mutation made
   through a deep-duped `AttributeSet` does not reach the original
-  (`attribute_set_test.rb:53-68`) while one made through a shallow dup does
-  (`:35-50`).
+  (`attribute_set_test.rb:54-69`) while one made through a shallow dup does
+  (`:36-51`).
 - **An unfrozen copy out of the cast.** `Type::String#cast_value`
-  (`activemodel/lib/active_model/type/string.rb:33-40`) answers a `::String`
+  (`activemodel/lib/active_model/type/string.rb:37-44`) answers a `::String`
   with `::String.new(value)` — a new, unfrozen String even for a frozen input
   (`activemodel/test/cases/type/string_test.rb:23-43`) — where
-  `ImmutableString#cast_value` (`type/immutable_string.rb:62-68`) answers
+  `ImmutableString#cast_value` (`type/immutable_string.rb:64-70`) answers
   `value.to_s.freeze`.
 - **In-place mutation feeding dirty tracking.** `Type::String#changed_in_place?`
-  (`type/string.rb:16-20`) exists because the cast value can be mutated after
+  (`type/string.rb:16-24`) exists because the cast value can be mutated after
   it is read: `Attribute#changed_in_place?` (`attribute.rb:70-72`) compares the
   original database value with the live one, so `attribute.value << "!"`
   (`attribute_test.rb:271-277`) and `@model.name.replace("Hadad")`
@@ -1457,11 +1457,11 @@ ratified here so no port re-derives them.
   `GC.total_time`. Ruled by the operator on 2026-12-01.
 - **A regex match timeout.** Ruby 3.2's `Regexp.timeout` bounds every match,
   and Rails sets it to 1s by default
-  (`vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:4967-4976`).
+  (`vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:5176-5185`).
   V8 has no match timeout, so `Regexp.timeout` is not ported and both tests are
   permanently unportable. Ruled by the operator on 2026-12-04.
 - **Ruby's parser warnings.** `ruby -w` reports source-level warnings such as
-  "assigned but unused variable" (`test_runner_test.rb:1120`). V8 emits no
+  "assigned but unused variable" (`test_runner_test.rb:1183`). V8 emits no
   parser warnings, so the `-w` test is permanently unportable. Ruled by the
   operator on 2026-12-04.
 - **Arity -1.** `Function.length` cannot express a method that takes any number
@@ -1474,7 +1474,7 @@ ratified here so no port re-derives them.
   a primitive answers `this` instead, so a Rails `self.new` ported as the
   constructor (RFC 0188) cannot answer `nil`: `DeprecationProxy`'s
   `return object unless object` (`deprecation/proxy_wrappers.rb:6-11`) and
-  `TimeZone.new`'s unknown-name `self[name]` (`values/time_zone.rb:216-218`)
+  `TimeZone.new`'s unknown-name `self[name]` (`values/time_zone.rb:217-219`)
   drop that arm. An unknown zone name reaches `create`, which raises
   `TZInfo::InvalidTimezoneIdentifier`. Ruled by the operator on 2026-10-14.
 - **`eval` of generated Ruby.** An Erubi engine emits Ruby source, as the gem
@@ -1614,7 +1614,7 @@ is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
 
 For the same reason a framework is loaded by an ES import, not by a load path:
 `use_frameworks`' `$:.reject!`
-(`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb:494`) has no
+(`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb:558`) has no
 port, and a test asserting a framework constant is undefined in a process that
 imports it (`frameworks_test.rb:212-216`) is parked the same way. Ruled by the
 operator on 2026-11-09.
@@ -1631,7 +1631,7 @@ would not recognise. **trails does not port Ruby pattern matching**: Minitest's
 `deconstruct_keys` members already ported (`Date`, `GlobalID`, `URI::GID`,
 ruby-compat's `Hash`) stay as plain methods. A Rails test
 whose assertions are patterns (`PatternMatchingTestCases`,
-`vendor/rails/v8.1.4.1/actionview/test/template/test_case_test.rb:490-516`) is
+`vendor/rails/v8.1.4.1/actionview/test/template/test_case_test.rb:488-515`) is
 parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section. Ruled by
 the operator on 2026-10-21.
 
@@ -1687,9 +1687,9 @@ Two fallbacks exist, and both are last resorts:
   which is why the collector is a Proxy in the first place (§ "Ruby protocol
   methods with a different JS mechanism"). `Channel::Base#dispatch_action`'s
   `public_send action, data`
-  (`vendor/rails/v8.1.4.1/actioncable/lib/action_cable/channel/base.rb:286-292`)
+  (`vendor/rails/v8.1.4.1/actioncable/lib/action_cable/channel/base.rb:295-301`)
   dispatches a client-supplied string gated by `action_methods`, which is the
-  USER subclass's public instance methods less `Base`'s (`:128-134`) — a set
+  USER subclass's public instance methods less `Base`'s (`:129-135`) — a set
   the framework cannot see. A gate on a set application code supplies is not a
   table trails can write, so the send IS the ported method, and it stays.
 
@@ -1731,7 +1731,7 @@ the capability, in a different place. Each is decided here, and each but
 
 - **`is_a?` / `kind_of?` — `instanceof`.** JS customises it with
   `static [Symbol.hasInstance]` on the class tested _against_, so
-  `TimeWithZone#is_a?(Time)` (`time_with_zone.rb:509-511`) ports as a hook on
+  `TimeWithZone#is_a?(Time)` (`time_with_zone.rb:511-513`) ports as a hook on
   `Time`, not a method on `TimeWithZone`. Skipped for name scoring. The one TS
   member, `Duration#isA`, answers `this instanceof klass` where Rails'
   `duration.rb:330-332` answers `value.is_a?(klass)`, and is filed for
@@ -1759,7 +1759,7 @@ The per-class status of every Rails definer is the table in
 Rules that apply across the table:
 
 - A Proxy row whose Ruby class also defines `respond_to_missing?` forwards a
-  name only when that predicate answers it (`broadcast_logger.rb:235-251`): a
+  name only when that predicate answers it (`broadcast_logger.rb:221-236`): a
   `typeof x.m === "function"` probe is JS's `respond_to?`, so handing every
   name a raising function would turn Ruby's skipped arm into a raise. The
   `method_missing` `super` arm stays in the port; an unanswered name reads
@@ -1785,7 +1785,7 @@ Rules that apply across the table:
   A "nothing" row with a dispatch-dependent Rails test is a gap, filed against
   its package; the rows are decided per class, not ratified.
 - A class-level pair `extend`ed onto a class (`dynamic_matchers.rb`, `action_mailer/base.rb`,
-  `railtie.rb:216-230`) is a Proxy spliced into the static prototype chain
+  `railtie.rb:215-229`) is a Proxy spliced into the static prototype chain
   directly above `Base` / `Trailtie`: it forwards only a read that missed every
   class below it, and only a name `respond_to_missing?` claims. The name is
   untyped (a static `findBy${string}` index signature breaks subclass
@@ -1800,8 +1800,8 @@ A Ruby block ports as a trailing block parameter, marked with ruby-compat's
 `rbBlockGivenP`; a public method Rails lets run blockless answers `toEnum`
 there, as `enum_for` does. One case has no callback shape: a block whose body
 takes a non-local `return` or `next`, or an `await`
-(`Journey::Router#serve` over `find_routes`,
-`actionpack/lib/action_dispatch/journey/router.rb:33-65`). There the yielding
+(`Journey::Router#serve` over `recognize`,
+`actionpack/lib/action_dispatch/journey/router.rb:30-98`). There the yielding
 method is a JS generator and the block body is the caller's `for…of` body.
 **Only a TS-`private` or `@internal` method may do this**, so a generator never
 reaches public API; `parity:api:blocks` credits a non-public generator's
@@ -1880,9 +1880,9 @@ a real singleton class, so for it the arm is taken
 ## A revived object copies a constructed instance (`init_with` / `marshal_load`'s `initialize`)
 
 Ruby's `TimeZone#init_with` is `initialize(coder["name"])`
-(`activesupport/lib/active_support/values/time_zone.rb:575-577`), and
+(`activesupport/lib/active_support/values/time_zone.rb:582-584`), and
 `TimeWithZone#init_with` / `#marshal_load` call `initialize` on the receiver
-Psych or Marshal allocated (`time_with_zone.rb:174-176`, `:533-535`). trails
+Psych or Marshal allocated (`time_with_zone.rb:190-192`, `:535-537`). trails
 has no `initialize` methods (§ "A module's `initialize` is inlined into the
 constructor"), and a JS constructor cannot run on an object that already
 exists. **Such a body is written `Object.assign(this, new Klass(...))`**, or
@@ -2016,7 +2016,7 @@ dependencies, not ports.
   `@blazetrails/bcrypt`. vite_ruby is `@blazetrails/vite-assets`. The Rails
   spelling survives only where text quotes the Ruby side.
 - Vite covers CSS as it covers JavaScript: cssbundling-rails is not ported.
-  `runCss` keeps `app_base.rb:724-734`'s dispatch, and in a vite app its
+  `runCss` keeps `app_base.rb:728-738`'s dispatch, and in a vite app its
   `css:install:<css>` arm (one per `CSS_OPTIONS` entry) is defined by
   `@blazetrails/vite-trails` (`lib/tasks/css.rake.ts`), which adds the npm
   packages Vite needs and imports the stylesheet from the entrypoint. Ruled by

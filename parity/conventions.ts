@@ -1771,7 +1771,7 @@ export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
   {
     fqn: "Rails::TestUnitReporter",
     reason:
-      'PERMANENT: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)".',
+      'PERMANENT: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)".',
   },
   {
     fqn: "Rails::TestUnit::TestParser",

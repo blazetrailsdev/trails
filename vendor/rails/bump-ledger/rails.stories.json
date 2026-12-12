@@ -1,16 +1,21 @@
 {
   "cluster": "burn-down",
   "splitThreshold": 15,
+  "fileDeps": {
+    "arel alias_predication.rb": ["generate-the-rails-8-1-burn-down-stories"]
+  },
   "trailsPackage": {
     "abstractcontroller": "actionpack",
     "actioncontroller": "actionpack",
-    "actiondispatch": "actionpack"
+    "actiondispatch": "actionpack",
+    "activerecord-test-support": "activerecord"
   },
   "order": [
     "arel",
     "activemodel",
     "activesupport",
     "activerecord",
+    "activerecord-test-support",
     "abstractcontroller",
     "actioncontroller",
     "actiondispatch",
@@ -25,22 +30,121 @@
   ],
   "subsystems": {
     "activerecord": [
-      { "name": "associations", "prefixes": ["associations", "autosave_association"] },
       {
-        "name": "relation-and-query",
-        "prefixes": ["relation", "finder", "insert_all", "querying", "scoping", "future_result"]
+        "name": "postgresql",
+        "prefixes": [
+          "connection_adapters/postgresql",
+          "adapters/postgresql",
+          "tasks/postgresql",
+          "message_pack.rb"
+        ]
       },
       {
-        "name": "connection-adapters",
+        "name": "mysql",
         "prefixes": [
-          "connection_adapters/",
-          "adapters/",
+          "connection_adapters/abstract_mysql",
+          "connection_adapters/mysql",
+          "connection_adapters/trilogy",
+          "adapters/abstract_mysql",
+          "adapters/mysql",
+          "adapters/trilogy",
+          "tasks/mysql"
+        ]
+      },
+      {
+        "name": "sqlite3",
+        "prefixes": ["connection_adapters/sqlite3", "adapters/sqlite3", "tasks/sqlite"]
+      },
+      {
+        "name": "connection-pool",
+        "prefixes": [
+          "connection_adapters/abstract/connection_",
+          "connection_adapters/pool",
+          "connection_adapters/connection_",
           "connection_handling",
+          "connection_handler",
+          "connection_pool",
+          "connection_management",
           "database_configurations",
+          "pooled_connections",
+          "reaper",
+          "runtime_registry",
+          "unconnected",
+          "disconnected",
+          "invalid_connection",
           "test_databases"
         ]
       },
-      { "name": "migrations-and-schema", "prefixes": ["migration", "schema", "tasks/"] },
+      {
+        "name": "connection-adapters",
+        "prefixes": ["connection_adapters", "adapter", "statement_cache"]
+      },
+      {
+        "name": "associations",
+        "prefixes": [
+          "associations",
+          "autosave_association",
+          "nested_attributes",
+          "reflection",
+          "disable_joins",
+          "counter_cache"
+        ]
+      },
+      {
+        "name": "calculations-and-results",
+        "prefixes": [
+          "relation/calculations",
+          "relation/batches",
+          "calculations",
+          "batches",
+          "result",
+          "explain",
+          "insert_all",
+          "future_result",
+          "bind_parameter"
+        ]
+      },
+      {
+        "name": "relation-and-query",
+        "prefixes": [
+          "relation",
+          "finder",
+          "insert_all",
+          "querying",
+          "scoping",
+          "future_result",
+          "explain",
+          "calculations",
+          "result",
+          "bind_parameter",
+          "batches"
+        ]
+      },
+      {
+        "name": "migrations-and-schema",
+        "prefixes": [
+          "migration",
+          "schema",
+          "tasks/",
+          "railties",
+          "active_record_schema",
+          "invertible_migration",
+          "multi_db_migrator",
+          "migrator"
+        ]
+      },
+      {
+        "name": "persistence-and-transactions",
+        "prefixes": [
+          "persistence",
+          "transaction",
+          "locking",
+          "model_schema",
+          "primary_keys",
+          "store",
+          "enum"
+        ]
+      },
       {
         "name": "core-and-attributes",
         "prefixes": [
@@ -48,38 +152,113 @@
           "base",
           "core",
           "primary_keys",
-          "transactions",
+          "transaction",
           "persistence",
-          "model_schema"
+          "model_schema",
+          "locking",
+          "store",
+          "enum",
+          "type",
+          "signed_id",
+          "token_for",
+          "secure_token",
+          "json"
         ]
       }
     ],
     "actionview": [
       {
-        "name": "sanitizer-helpers",
+        "name": "form-helpers",
         "prefixes": [
-          "helpers/sanitize_helper.rb",
-          "helpers/text_helper.rb",
-          "template/sanitize_helper_test.rb",
-          "template/text_helper_test.rb"
+          "helpers/form",
+          "helpers/tags",
+          "helpers/date",
+          "helpers/active_model",
+          "template/form",
+          "template/date"
         ]
       },
-      { "name": "helpers", "prefixes": ["helpers", "template/"] },
-      { "name": "rendering", "prefixes": ["renderer/", "template.rb"] }
+      {
+        "name": "helpers",
+        "prefixes": ["helpers", "template/"]
+      }
     ],
     "activesupport": [
-      { "name": "core-ext", "prefixes": ["core_ext/"] },
-      { "name": "cache", "prefixes": ["cache"] }
+      {
+        "name": "core-ext",
+        "prefixes": ["core_ext/"]
+      },
+      {
+        "name": "cache",
+        "prefixes": ["cache"]
+      },
+      {
+        "name": "time-and-numbers",
+        "prefixes": [
+          "duration",
+          "time_with_zone",
+          "time_zone",
+          "values",
+          "number_helper",
+          "inflector",
+          "json",
+          "multibyte"
+        ]
+      },
+      {
+        "name": "notifications-and-execution",
+        "prefixes": [
+          "notifications",
+          "structured_event",
+          "event_reporter",
+          "error_reporter",
+          "log_subscriber",
+          "subscriber",
+          "current_attributes",
+          "execution",
+          "isolated_execution",
+          "executor",
+          "callbacks",
+          "concurrency"
+        ]
+      }
     ],
     "actiondispatch": [
-      { "name": "routing", "prefixes": ["routing", "journey"] },
-      { "name": "http", "prefixes": ["http/", "middleware/"] }
+      {
+        "name": "journey",
+        "prefixes": ["journey", "dispatch/routing", "dispatch/mapper", "dispatch/prefix", "routing"]
+      },
+      {
+        "name": "http",
+        "prefixes": [
+          "http/",
+          "dispatch/request",
+          "dispatch/response",
+          "dispatch/cookies",
+          "dispatch/content_security",
+          "dispatch/permissions",
+          "dispatch/mime",
+          "dispatch/param"
+        ]
+      },
+      {
+        "name": "middleware",
+        "prefixes": ["middleware/", "dispatch/"]
+      }
+    ],
+    "trailties": [
+      {
+        "name": "generators",
+        "prefixes": ["generators", "test_unit"]
+      },
+      {
+        "name": "commands",
+        "prefixes": ["commands", "command"]
+      },
+      {
+        "name": "application",
+        "prefixes": ["application", "initializable", "rack", "engine", "railties"]
+      }
     ]
-  },
-  "fileDeps": {
-    "actionview helpers/sanitize_helper.rb": ["bump-rails-html-sanitizer-to-v1-7-2"],
-    "actionview helpers/text_helper.rb": ["bump-rails-html-sanitizer-to-v1-7-2"],
-    "actionview template/sanitize_helper_test.rb": ["bump-rails-html-sanitizer-to-v1-7-2"],
-    "actionview template/text_helper_test.rb": ["bump-rails-html-sanitizer-to-v1-7-2"]
   }
 }

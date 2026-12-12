@@ -1,6 +1,3 @@
-import { Duration, toFs } from "@blazetrails/activesupport";
-import { Time } from "@blazetrails/date";
-
 export const pirateFixtureData = {
   blackbeard: {
     catchphrase: "Yar.",
@@ -9,8 +6,8 @@ export const pirateFixtureData = {
   redbeard: {
     catchphrase: "Avast!",
     parrot: "louis",
-    created_on: toFs(Duration.weeks(2).ago(Time.now()), "db"),
-    updated_on: toFs(Duration.weeks(2).ago(Time.now()), "db"),
+    created_on: "2004-01-01 00:00:00",
+    updated_on: "2004-01-01 00:00:00",
   },
   mark: {
     catchphrase: "X marks the spot!",

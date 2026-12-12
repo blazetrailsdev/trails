@@ -5,6 +5,7 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbCheckArrayType, rbFArray, uniq } from "@blazetrails/ruby-compat/array";
 import { rbObjClassname, rtest, toSym } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { Deprecation } from "../deprecation.js";
 import type { Base } from "../../base.js";
 import type { Relation } from "../../relation.js";
 import type {
@@ -221,8 +222,10 @@ export class Branch {
 
   async loaders(): Promise<Association[]> {
     return (this._loaders ??= [...(await this.groupedRecords())].flatMap(
-      ([reflection, reflectionRecords]) =>
-        this.preloadersForReflection(reflection, reflectionRecords),
+      ([reflection, reflectionRecords]) => {
+        Deprecation.guard(reflection, () => "referenced in query to preload records");
+        return this.preloadersForReflection(reflection, reflectionRecords);
+      },
     ));
   }
 

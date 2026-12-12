@@ -58,7 +58,6 @@ describe("ThroughReflection — checkValidityBang at first use", () => {
       foreignKey: "stv_author_id",
     });
     Associations.belongsTo.call(StvComment, "origin", {
-      className: "StvMember",
       foreignKey: "origin_id",
       polymorphic: true,
     });
@@ -100,7 +99,6 @@ describe("ThroughReflection — checkValidityBang at first use", () => {
       foreignKey: "stv_author_id",
     });
     Associations.belongsTo.call(StvComment, "origin", {
-      className: "StvMember",
       foreignKey: "origin_id",
       polymorphic: true,
     });
@@ -137,7 +135,6 @@ describe("ThroughReflection — checkValidityBang at first use", () => {
       foreignKey: "stv_author_id",
     });
     Associations.belongsTo.call(StvComment, "origin", {
-      className: "StvMember",
       foreignKey: "origin_id",
       polymorphic: true,
     });
@@ -182,7 +179,6 @@ describe("ThroughReflection — checkValidityBang at first use", () => {
       foreignKey: "stv_author_id",
     });
     Associations.belongsTo.call(StvComment, "origin", {
-      className: "StvMember",
       foreignKey: "origin_id",
       polymorphic: true,
     });

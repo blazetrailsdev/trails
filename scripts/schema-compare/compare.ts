@@ -129,7 +129,7 @@ export const REGISTRY_LABEL = "canonical-registry";
 export const TRANSCRIPTION_DIVERGENCE_ALLOW_LIST: ReadonlyMap<string, string> = new Map([
   [
     "courses",
-    "arunit2-only: schema.rb:1444-1460 creates it through the second connection, so only the registry (which can skip it per-database) carries it.",
+    "arunit2-only: schema.rb:1482-1498 creates it through the second connection, so only the registry (which can skip it per-database) carries it.",
   ],
   ["colleges", "arunit2-only, same as courses."],
   ["professors", "arunit2-only, same as courses."],

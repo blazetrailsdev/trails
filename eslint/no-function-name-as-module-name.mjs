@@ -5,7 +5,7 @@
  * `Function.name` is the short identifier (`"Current"`), so a ported
  * `name.to_sym` read as `this.name` makes two classes with the same short
  * name collide: `CurrentAttributes.current_instances_key`
- * (`vendor/rails/v8.1.4.1/activesupport/lib/active_support/current_attributes.rb:174-176`)
+ * (`vendor/rails/v8.1.4.1/activesupport/lib/active_support/current_attributes.rb:173-175`)
  * did, until trails#10792 read it through `rbModName`. The call gate credits
  * the `.name` read as Ruby's `name`, so only a type-aware check sees it.
  *

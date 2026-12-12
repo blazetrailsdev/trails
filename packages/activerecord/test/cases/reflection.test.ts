@@ -31,6 +31,10 @@ import { Hotel as CanonicalHotel } from "../models/hotel.js";
 import { Firm, Client } from "../models/company.js";
 import { Sponsor } from "../models/sponsor.js";
 import { Category } from "../models/category.js";
+import "../models/dats.js";
+import { DATSAuthor } from "../models/dats/author.js";
+import { DATSBulb } from "../models/dats/bulb.js";
+import { DATSCategory } from "../models/dats/category.js";
 import { Edge } from "../models/edge.js";
 import { ShardedComment } from "../models/sharded/comment.js";
 
@@ -1047,4 +1051,50 @@ describe("ReflectionTest", () => {
         "To get the same behavior, use the `foreignKey` option instead.",
     );
   });
+});
+
+describe("DeprecatedReflectionsTest", () => {
+  it("has_many", () => {
+    assertNonDeprecatedReflection(DATSAuthor, "posts");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedPosts");
+  });
+
+  it("has_one", () => {
+    assertNonDeprecatedReflection(DATSAuthor, "post");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedPost");
+  });
+
+  it("has_many :through", () => {
+    assertNonDeprecatedReflection(DATSAuthor, "comments");
+    assertNonDeprecatedReflection(DATSAuthor, "deprecatedThrough");
+    assertNonDeprecatedReflection(DATSAuthor, "deprecatedSource");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedHasManyThrough");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedAll");
+  });
+
+  it("has_one :through", () => {
+    assertNonDeprecatedReflection(DATSAuthor, "comment");
+    assertNonDeprecatedReflection(DATSAuthor, "deprecatedThrough1");
+    assertNonDeprecatedReflection(DATSAuthor, "deprecatedSource1");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedHasOneThrough");
+    assertDeprecatedReflection(DATSAuthor, "deprecatedAll1");
+  });
+
+  it("belongs_to", () => {
+    assertNonDeprecatedReflection(DATSBulb, "car");
+    assertDeprecatedReflection(DATSBulb, "deprecatedCar");
+  });
+
+  it("has_and_belongs_to_many", () => {
+    assertNonDeprecatedReflection(DATSCategory, "posts");
+    assertDeprecatedReflection(DATSCategory, "deprecatedPosts");
+  });
+
+  function assertNonDeprecatedReflection(model: typeof Base, name: string) {
+    expect(model.reflectOnAssociation(name)!.isDeprecated()).toBe(false);
+  }
+
+  function assertDeprecatedReflection(model: typeof Base, name: string) {
+    expect(model.reflectOnAssociation(name)!.isDeprecated()).toBe(true);
+  }
 });

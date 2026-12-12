@@ -7,7 +7,7 @@ root [CLAUDE.md](../../CLAUDE.md).
 
 Rails' `RubyTracker` reads a template's compiled Ruby through `RenderParser`
 (`actionview/lib/action_view/render_parser/prism_render_parser.rb:6-37,84-88`),
-and its three tests (`actionview/test/template/dependency_tracker_test.rb:274-302`)
+and its three tests (`actionview/test/template/dependency_tracker_test.rb:311-339`)
 are run against it only. No trails handler compiles to Ruby, so there is no
 `RubyTracker`. By operator ruling (2026-10-18), `TSETracker` answers those
 three tests, and only those, instead: a `<%#` comment is not searched for `render`, a keyword-hash
@@ -43,8 +43,8 @@ arguments can still be misread.
 ## Templates are precompiled (`Template#compile`'s `module_eval`)
 
 Rails compiles a template at its first render: `compiled_source`
-(`vendor/rails/v8.1.4.1/actionview/lib/action_view/template.rb:449-492`) wraps
-the handler's Ruby in a `def`, and `compile` (`:500-539`) hands it to
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/template.rb:449-493`) wraps
+the handler's Ruby in a `def`, and `compile` (`:501-540`) hands it to
 `mod.module_eval(compiled_source, identifier, offset)`. JS can only evaluate
 source text through `eval`, `new Function` or `vm`, each of which runs code
 that was never type-checked, and a `with` scope chain is sloppy-mode only, so

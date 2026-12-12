@@ -261,3 +261,15 @@ export class CommentWithAfterCreateUpdate extends Comment {
 }
 constSet(TopLevel, "CommentWithAfterCreateUpdate", CommentWithAfterCreateUpdate);
 DescendantsTracker.registerSubclass(Comment, CommentWithAfterCreateUpdate);
+
+export class CommentOnPostWithWhereDefaultScope extends Comment {
+  static {
+    this.defaultScope(function () {
+      return this.where({ deleted_at: null });
+    });
+
+    this.belongsTo("post", { className: "PostWithWhereDefaultScope", foreignKey: "post_id" });
+  }
+}
+constSet(TopLevel, "CommentOnPostWithWhereDefaultScope", CommentOnPostWithWhereDefaultScope);
+DescendantsTracker.registerSubclass(Comment, CommentOnPostWithWhereDefaultScope);

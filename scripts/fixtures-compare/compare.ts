@@ -31,11 +31,11 @@ const SCHEMA_DIR = resolveSourcePath("rails", "activerecord/test/schema");
 type Row = Record<string, unknown>;
 type FixtureMap = Record<string, Row>;
 // prettier-ignore
-type Status = "MATCH" | "MISSING" | "DIFF" | "BUMP-PENDING" | "ERB-UNSUPPORTED" | "YAML-PARSE-ERR" | "TS-IMPORT-ERR" | "TS-EXPORT-MISSING";
+type Status = "MATCH" | "MISSING" | "DIFF" | "ERB-UNSUPPORTED" | "YAML-PARSE-ERR" | "TS-IMPORT-ERR" | "TS-EXPORT-MISSING";
 
 /**
  * Every schema a fixture set's table can live in: `schema.rb`'s main connection,
- * its ARUnit2 tables (`schema.rb:1444-1460`) and `postgresql_specific_schema.rb`.
+ * its ARUnit2 tables (`schema.rb:1482-1498`) and `postgresql_specific_schema.rb`.
  */
 export const FIXTURE_SCHEMA: Schema = {
   ...TEST_SCHEMA,
@@ -46,8 +46,8 @@ export const FIXTURE_SCHEMA: Schema = {
 /**
  * Directories a Rails test passes as the fixtures path in place of
  * FIXTURES_ROOT, so a set's name is its path below that directory
- * (`test_fixtures.rb:59-63`): `all` at `fixtures_test.rb:1239`, `naked/yml` at
- * `:542-566`, `primary_key_error` at `:1638`, and `reserved_words` at
+ * (`test_fixtures.rb:74-78`): `all` at `fixtures_test.rb:1260`, `naked/yml` at
+ * `:542-566`, `primary_key_error` at `:1659`, and `reserved_words` at
  * `reserved_word_test.rb:139`.
  */
 export const FIXTURE_PATHS: readonly string[] = [
@@ -59,11 +59,11 @@ export const FIXTURE_PATHS: readonly string[] = [
 
 /**
  * The class Rails loads a set under where the models manifest cannot derive
- * it: a `set_fixture_class` (`test_fixtures.rb:52-54`), a class handed to
+ * it: a `set_fixture_class` (`test_fixtures.rb:67-69`), a class handed to
  * `FixtureSet.new`, or a model the test file defines itself. From
  * `fixtures_test.rb`: `bad_posts` at `:989`, `categories_ordered` at `:573`,
- * `fk_object_to_point_to` at `:880`, and the three `randomly_named_*` sets at
- * `:1498-1503`.
+ * `fk_object_to_point_to` at `:884`, and the three `randomly_named_*` sets at
+ * `:1519-1524`.
  */
 export const FIXTURE_CLASS_NAMES: Readonly<Record<string, string>> = {
   bad_posts: "Post",
@@ -158,36 +158,7 @@ export interface FixtureTable {
 // the rest of the file comparable instead of dropping it as ERB-UNSUPPORTED.
 export const ERB_SKIP_SENTINEL = "__ERB_SKIP__";
 
-const CI_BASELINE = { match: 146, diff: 0, missing: 0 } as const;
-
-/**
- * Fixture files and models Rails changed at the v8.1.4.1 bump that the port has not yet
- * converged: reported as BUMP-PENDING and left out of the CI counts. Only-shrink; each entry
- * is retired by converge-8-1-test-fixtures-and-models.
- */
-export const BUMP_PENDING_FIXTURES: readonly string[] = [
-  "cpk_books.yml",
-  "cpk_orders.yml",
-  "encrypted_book_with_json.yml",
-  "pirates.yml",
-];
-export const BUMP_PENDING_MODELS: readonly string[] = [
-  "test/models/author.rb",
-  "test/models/club.rb",
-  "test/models/cpk/author.rb",
-  "test/models/dats/author.rb",
-  "test/models/dats/author_favorite.rb",
-  "test/models/dats/bulb.rb",
-  "test/models/dats/car.rb",
-  "test/models/dats/category.rb",
-  "test/models/dats/comment.rb",
-  "test/models/dats/post.rb",
-  "test/models/dats/tire.rb",
-  "test/models/enrollment.rb",
-  "test/models/membership.rb",
-  "test/models/program.rb",
-  "test/models/program_offering.rb",
-];
+const CI_BASELINE = { match: 149, diff: 0, missing: 0 } as const;
 
 function parseArgs(argv: string[]): {
   pkg: string;
@@ -703,7 +674,7 @@ export function fixtureSetName(snake: string, files: ReadonlySet<string>): strin
   return name.includes("/") && files.has(root ? `${root}/${dir}` : dir) ? dir : name;
 }
 
-/** `ModelSchema#reset_table_name` (`model_schema.rb:290-300`) over the models manifest. */
+/** `ModelSchema#reset_table_name` (`model_schema.rb:293-303`) over the models manifest. */
 function tableName(classes: ReadonlyMap<string, RubyClass>, klass: RubyClass): string | null {
   if (klass.tableName) return klass.tableName;
   const superclass = parentOf(classes, klass);
@@ -714,10 +685,10 @@ function tableName(classes: ReadonlyMap<string, RubyClass>, klass: RubyClass): s
 }
 
 /**
- * `ModelSchema#compute_table_name` (`model_schema.rb:606-620`) over the models
- * manifest. `full_table_name_prefix` (`:302-304`) is the enclosing module's
+ * `ModelSchema#compute_table_name` (`model_schema.rb:627-641`) over the models
+ * manifest. `full_table_name_prefix` (`:305-307`) is the enclosing module's
  * `table_name_prefix`; `Base.table_name_prefix` and `full_table_name_suffix`
- * (`:306-308`) are `""` throughout Rails' test models, so the manifest carries
+ * (`:309-311`) are `""` throughout Rails' test models, so the manifest carries
  * neither.
  */
 function computeTableName(classes: ReadonlyMap<string, RubyClass>, klass: RubyClass): string {
@@ -1158,10 +1129,6 @@ async function main(): Promise<void> {
       ),
     );
   }
-  for (const r of results) {
-    if (BUMP_PENDING_FIXTURES.includes(r.yamlPath) && r.status !== "MATCH")
-      r.status = "BUMP-PENDING";
-  }
 
   for (const r of results) {
     console.log(formatLine(r));
@@ -1202,8 +1169,7 @@ async function main(): Promise<void> {
     const diffCount = n("DIFF");
     const missingCount = n("MISSING");
     const failures: string[] = [];
-    const pendingCount = n("BUMP-PENDING");
-    if (matchCount + pendingCount < CI_BASELINE.match)
+    if (matchCount < CI_BASELINE.match)
       failures.push(`match regressed: ${matchCount} < baseline ${CI_BASELINE.match}`);
     if (diffCount > CI_BASELINE.diff)
       failures.push(`diff grew: ${diffCount} > baseline ${CI_BASELINE.diff}`);
@@ -1296,7 +1262,7 @@ interface RubyFileEntry {
   classes: RubyClass[];
 }
 
-type ModelStatus = "MATCH" | "MISSING" | "DIFF" | "BUMP-PENDING";
+type ModelStatus = "MATCH" | "MISSING" | "DIFF";
 
 interface ModelResult {
   rubyFile: string;
@@ -1503,9 +1469,6 @@ function runModelsPass(filter: string | null, incomplete = false): void {
 
     const r = compareModelClass(primaryClass, tsContent!, entry.file, tsPath);
     results.push(r);
-  }
-  for (const r of results) {
-    if (BUMP_PENDING_MODELS.includes(r.rubyFile) && r.status !== "MATCH") r.status = "BUMP-PENDING";
   }
 
   for (const r of results) {

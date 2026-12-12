@@ -273,6 +273,11 @@ export const fixtureRegistry = {
     model: () => import("../models/book-encrypted.js").then((m) => m.EncryptedBookThatIgnoresCase),
     data: FixtureData.encryptedBookThatIgnoresCasesFixtureData,
   },
+  encryptedBookWithJson: {
+    addOn: bootstrapEncryptionAddOn,
+    model: () => import("../models/book-encrypted.js").then((m) => m.EncryptedBookWithJson),
+    data: FixtureData.encryptedBookWithJsonFixtureData,
+  },
   entrants: {
     model: () => import("../models/entrant.js").then((m) => m.Entrant),
     data: FixtureData.entrantFixtureData,
