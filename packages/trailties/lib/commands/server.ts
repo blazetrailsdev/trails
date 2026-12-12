@@ -5,6 +5,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { block, fetch, Hash } from "@blazetrails/ruby-compat/hash";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
@@ -15,6 +16,7 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import { atExit, trap, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import {
+  Handler,
   Server as RackupServer,
   type ServerOptions as RackupServerOptions,
 } from "@blazetrails/rackup";
@@ -22,11 +24,21 @@ import { demodulize, isPresent, underscore } from "@blazetrails/activesupport";
 import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import * as Command from "../command.js";
+import { APP_PATH } from "../app-path.js";
 import { requireApplicationBang } from "../command/actions.js";
 import { Base } from "../command/base.js";
 import { EnvironmentArgument } from "../command/environment-argument.js";
 import { DevCaching } from "../dev-caching.js";
 import { Trails } from "../trails.js";
+
+/** @noRailsEquivalent PERMANENT */
+const VITE_SERVER_TRAILS = "@blazetrails/vite-server-trails";
+
+/** @noRailsEquivalent PERMANENT */
+interface ViteHandler {
+  isServerMode(root: string): Promise<boolean>;
+  load(path: string, options: ServerOptions): Promise<void>;
+}
 
 export interface ServerOptions extends RackupServerOptions {
   userSuppliedOptions?: string[];
@@ -265,13 +277,22 @@ export class ServerCommand extends Base {
     this._originalOptions = (args[1] as string[]).filter((option) => option !== "--restart");
   }
 
-  /** @missingRailsName root — PERMANENT */
+  /**
+   * @missingRailsName root — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async perform(): Promise<void> {
     this.setApplicationDirectoryBang();
     this.prepareRestart();
 
     const server = await Server.new(this.serverOptions());
-    await requireApplicationBang();
+    const viteHandler = await this._viteHandler();
+    if (viteHandler !== null) {
+      server.setOptions({ ...server.options, server: "vite" });
+      await viteHandler.load(APP_PATH!, server.options);
+    } else {
+      await requireApplicationBang();
+    }
     Dir.chdir(Trails.application!.root()!.toString());
 
     if (await server.isServeable()) {
@@ -401,6 +422,35 @@ export class ServerCommand extends Base {
       this.environment() === "development" ? ServerCommand.DEFAULT_PIDFILE : null;
     const pid = this.options.pid ?? getEnv("PIDFILE") ?? defaultPidfile;
     if (pid != null) return File.expandPath(pid);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private async _viteHandler(): Promise<ViteHandler | null> {
+    if (this.environment() !== "development" || APP_PATH == null) return null;
+    const using =
+      this.options.using ??
+      getEnv(Handler.RACKUP_HANDLER) ??
+      getEnv(Handler.RACK_HANDLER) ??
+      "vite";
+    if (using !== "vite") return null;
+
+    const root = File.expandPath("../..", APP_PATH);
+    const config = resolveTsThenJs(File.join(root, "vite.config.ts"));
+    if (!(await File.isExistAsync(config))) return null;
+
+    for (let dir = root; ; dir = File.dirname(dir)) {
+      const entry = File.join(dir, "node_modules", VITE_SERVER_TRAILS, "dist/index.js");
+      if (await File.isExistAsync(entry)) {
+        const { DevServer } = (await import(getPath().pathToFileURL!(entry).href)) as {
+          DevServer: ViteHandler;
+        };
+        return (await DevServer.isServerMode(root)) ? DevServer : null;
+      }
+      if (File.dirname(dir) === dir) return null;
+    }
   }
 
   /** @internal */

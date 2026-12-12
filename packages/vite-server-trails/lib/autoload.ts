@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
 const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
@@ -17,7 +17,16 @@ const SKIPPED = [
 const ROOT = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
 
 /** @noRailsEquivalent PERMANENT */
-export function autoloadPlugin(): Plugin {
+export interface AutoloadPlugin extends Plugin {
+  config(config: UserConfig): UserConfig;
+  resolveId(source: string, importer: string | undefined): string | null;
+  load(id: string): string | null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function autoloadPlugin(
+  resolveRoot: (viteRoot: string) => string | Promise<string> = (viteRoot) => viteRoot,
+): AutoloadPlugin {
   let root: string | undefined;
   return {
     name: "trails:autoload",
@@ -25,11 +34,11 @@ export function autoloadPlugin(): Plugin {
 
     config(config) {
       const appRoot = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as Record<string, unknown>;
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as UserConfig;
     },
 
-    configResolved(config) {
-      root = config.root;
+    async configResolved(config) {
+      root = await resolveRoot(config.root);
       (globalThis as Record<symbol, string>)[ROOT] = root;
     },
 
@@ -54,10 +63,17 @@ export function autoloadPlugin(): Plugin {
         "!../*.config.{ts,js}",
         ...SKIPPED.map((dir) => `!../${dir.includes("*") ? dir : `${dir}/**`}`),
       ];
+      const appRoot = id.slice(0, -AUTOLOAD_FILE.length);
+      const graph = root !== undefined && appRoot.startsWith(`${root}/`) ? root : appRoot;
       return [
-        'import { registerCompiledFiles, setLoadImporter } from "@blazetrails/ruby-compat/load";',
-        "setLoadImporter((url) => import(/* @vite-ignore */ url));",
-        `registerCompiledFiles(${JSON.stringify(id.slice(0, id.lastIndexOf("/")))}, import.meta.glob(${JSON.stringify(patterns)}));`,
+        'import { registerCompiledFiles } from "@blazetrails/ruby-compat/load";',
+        'import { getPath } from "@blazetrails/ruby-compat/fs-adapter";',
+        `const root = getPath().pathToFileURL(${JSON.stringify(graph)}).href + "/";`,
+        "const load = (url) =>",
+        '  url.startsWith(root) && !url.slice(root.length).includes("node_modules/")',
+        "    ? import(/* @vite-ignore */ url)",
+        "    : undefined;",
+        `registerCompiledFiles(${JSON.stringify(`${appRoot}/.trails`)}, import.meta.glob(${JSON.stringify(patterns)}), load);`,
         "",
       ].join("\n");
     },

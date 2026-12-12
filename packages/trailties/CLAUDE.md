@@ -186,6 +186,37 @@ is) and a `static {}` block cannot await, so `trails new` emits it as a top-leve
 It is about the application loader only: framework-internal call-time constant
 resolution is root § "Call-time constant resolution".
 
+## The development host may be Vite's module runner (`ServerCommand#perform`'s `require APP_PATH`)
+
+`ServerCommand#perform` does `require APP_PATH`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/commands/server/server_command.rb:139`)
+and hands the application to the rackup handler. Node's `import()` puts the
+application's modules in Node's graph, where Vite never sees them. The operator
+ruled on 2026-12-10 (RFC 0286, open question 1) that `trails server` may run
+Vite in process in development.
+
+**Server mode is opt-in.** It is on where the application's `vite.config.ts`
+says `trailsPlugin({ server: true })`, the environment is `development`, and
+neither `-u` nor `RACKUP_HANDLER` names another handler. The `require` then
+keeps its position and loads `config/application` through the `ssr`
+environment's module runner (`DevServer.load`). `Rackup::Server` parses
+`config.ts` where it always does; that and the `config/environment` it imports
+go through the same runner, so `config.ru`'s order, `-C` and the server blocks
+are unchanged. Every other run takes Rails' arm. A development run with no
+other handler named reads the application's Vite config to answer the question,
+where `@blazetrails/vite-server-trails` is installed; `-u node` and
+`-e production` import no Vite. The arm carries `@inventedArm if — PERMANENT`.
+
+- The framework is external to the runner. Vite's default does that for an
+  installed package; the plugin sets `resolve.external` where
+  `@blazetrails/trailties` is workspace-linked, and raises if the runner
+  evaluated a second copy.
+- Reloading is off: `config.enableReloading` is false whatever
+  `config/environments/development.ts` says, and a changed file under an
+  autoload root logs once that a restart is needed, until
+  `vite-hot-update-drives-the-reloader` lands.
+- `trails console`, `runner` and rake tasks load the application through Node.
+
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
 Rails' `Engine.find_root` (`vendor/rails/v8.1.4.1/railties/lib/rails/engine.rb:375-377`)

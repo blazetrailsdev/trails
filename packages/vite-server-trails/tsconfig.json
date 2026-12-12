@@ -6,5 +6,10 @@
     "rootDir": "lib"
   },
   "include": ["lib"],
-  "references": [{ "path": "../rack" }, { "path": "../rackup" }, { "path": "../ruby-compat" }]
+  "references": [
+    { "path": "../rack" },
+    { "path": "../rackup" },
+    { "path": "../ruby-compat" },
+    { "path": "../trailties" }
+  ]
 }
