@@ -5,6 +5,7 @@ import { useDeviseSchema } from "../orm/active-record.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
+import { teardown } from "../support/helpers.js";
 
 class DeviseHelperTest extends IntegrationTest {}
 
@@ -12,8 +13,9 @@ describe("DeviseHelperTest", () => {
   useDeviseSchema();
   let t: DeviseHelperTest & RouteHelpers;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     t = new DeviseHelperTest("devise helper") as DeviseHelperTest & RouteHelpers;
+    await t.beforeSetup();
     const modelLabels = { models: { user: "the user" } };
     const translations = {
       errors: {
@@ -34,6 +36,7 @@ describe("DeviseHelperTest", () => {
 
   afterEach(async () => {
     await I18n.reloadBang();
+    await teardown(t);
   });
 
   it("test errors.messages.not_saved with single error from i18n", async () => {

@@ -1,8 +1,8 @@
 import "../../test-helper.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ActionController } from "@blazetrails/actionpack";
 import { useDeviseSchema } from "../../orm/active-record.js";
-import { createAdmin, createUser } from "../../support/helpers.js";
+import { teardown, createAdmin, createUser } from "../../support/helpers.js";
 import { DeviseController } from "../../../lib/app/controllers/devise-controller.js";
 import { IntegrationTest } from "../../support/http-method-compatibility.js";
 
@@ -17,8 +17,18 @@ async function page(t: DeviseViewsTest, path: string): Promise<string> {
 describe("app/views/devise", () => {
   useDeviseSchema();
 
+  let t: DeviseViewsTest;
+
+  beforeEach(async ({ task }) => {
+    t = new DeviseViewsTest(task.name);
+    await t.beforeSetup();
+  });
+
+  afterEach(async () => {
+    await teardown(t);
+  });
+
   it("renders the sign in, password, confirmation and unlock forms", async () => {
-    const t = new DeviseViewsTest("views");
     expect(await page(t, "/users/sign-in")).toContain("Log in");
     t.assertSelect("input[name='user[rememberMe]']");
     expect(await page(t, "/users/password/new")).toContain("Forgot your password?");
@@ -31,7 +41,6 @@ describe("app/views/devise", () => {
   });
 
   it("renders the account edit page for a signed in user", async () => {
-    const t = new DeviseViewsTest("edit");
     const user = await createUser();
     await user.confirm();
     await t.post("/users/sign-in", {

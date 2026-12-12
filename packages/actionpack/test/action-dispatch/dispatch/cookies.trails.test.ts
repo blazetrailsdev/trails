@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
+import { TimeZone } from "@blazetrails/activesupport";
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { Response } from "@blazetrails/rack";
 import { CookieJar } from "../../../lib/action-dispatch/middleware/cookies.js";
@@ -37,6 +38,13 @@ describe("CookieJar (trails)", () => {
     jar.set("user_name", { value: "david", expires: instant });
     const headers = setCookieHeaders(jar);
     expect(headers[0]).toContain("expires=Mon, 15 Apr 2030 12:00:00 GMT");
+  });
+  it("signed cookie expires from an ActiveSupport::TimeWithZone, which does not respond to from_now", () => {
+    const jar = new CookieJar(cookieRequest());
+    const expires = TimeZone.create("UTC").local(2090, 4, 15, 12);
+    jar.signed.set("user_name", { value: "david", expires });
+    expect(setCookieHeaders(jar)[0]).toContain("expires=Sat, 15 Apr 2090 12:00:00 GMT");
+    expect(jar.signed.get("user_name")).toBe("david");
   });
   it("signed cookie round trip", () => {
     const jar1 = new CookieJar(cookieRequest());

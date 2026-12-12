@@ -4,6 +4,7 @@ import { I18n } from "@blazetrails/activesupport";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { SessionsController } from "../../lib/app/controllers/devise/sessions-controller.js";
+import { teardown } from "../support/helpers.js";
 
 class SessionsInheritedController extends SessionsController {
   testI18nScope(): Promise<void> {
@@ -45,6 +46,10 @@ describe("InheritedControllerTest", () => {
     setup(tc);
   });
 
+  afterEach(async () => {
+    await teardown(tc);
+  });
+
   it("I18n scope is inherited from Devise::Sessions", async () => {
     const t = vi.spyOn(I18n, "t").mockReturnValue(null);
     await tc.controller.testI18nScope();
@@ -70,6 +75,10 @@ describe("AnotherInheritedControllerTest", () => {
     tc = new AnotherInheritedControllerTest(task.name);
     await tc.beforeSetup();
     setup(tc);
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("I18n scope is overridden", async () => {

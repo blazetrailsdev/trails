@@ -1,7 +1,7 @@
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { ActionController } from "../namespaces.js";
 
-export function assertTemplate(options: Record<string, unknown> = {}, message?: string): never {
+export function assertTemplate(options: unknown = {}, message?: string): void {
   throw new NoMethodError(
     'assert_template has been extracted to a gem. To continue using it,\n        add `gem "rails-controller-testing"` to your Gemfile.',
   );

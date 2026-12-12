@@ -822,6 +822,7 @@ const HASH_ENTRIES: Record<string, AnyFunction> = {
   each: eachEntry,
   eachPair: eachEntry,
   toHash: (self) => self,
+  toS: (self) => rbInspect(self),
   store: (self, key, value) => hashAset(self as object, key, value),
   set: (self, key, value) => hashAset(self as object, key, value),
   fetch: (self, ...args) => (fetch as AnyFunction)(self, ...args),
