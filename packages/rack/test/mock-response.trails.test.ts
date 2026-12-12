@@ -15,6 +15,16 @@ it("appends a byte chunk to the body one character per byte", async () => {
   expect(response.body).toBe("\u0000\u0080âÿAok");
 });
 
+it("keeps what a streaming body wrote before it raised", async () => {
+  const response = await MockResponse.new(200, {}, (stream: StringIO) => {
+    stream.write("partial");
+    throw new Error("raised");
+  });
+
+  expect(() => response.body).toThrow("raised");
+  expect(response.body).toBe("partial");
+});
+
 it("Rack::ContentLength counts a byte chunk by its bytes", async () => {
   const app = new ContentLength(async () => [200, {}, [bytes, "—"]]);
 

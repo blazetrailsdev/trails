@@ -126,8 +126,11 @@ export class MockResponse extends Response {
         }
       } else {
         const stream = new StringIO(buffer);
-        rbProcCall(this._body, stream);
-        buffer = stream.string();
+        try {
+          rbProcCall(this._body, stream);
+        } finally {
+          buffer = stream.string();
+        }
       }
     } finally {
       this._bufferedBody = buffer;
