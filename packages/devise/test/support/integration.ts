@@ -44,6 +44,7 @@ declare module "@blazetrails/actionpack/testing" {
     referer(): Record<string, string>;
     findField(name: string): Field;
     findButton(value: string): Field;
+    findLink(text: string): HTMLAnchorElement;
     submitForm(button: Field): Promise<void>;
     followRedirects(url: string): Promise<void>;
   }
@@ -101,7 +102,7 @@ rbModDefineMethod(
     await this.visitWithOption(options.visit, (this as Host & RouteHelpers).newUserSessionPath());
     this.findField("email").setAttribute("value", (options.email as string) ?? "user@test.com");
     this.findField("password").value = (options.password as string) ?? "12345678";
-    if (options.rememberMe === true) this.findField("user_rememberMe").checked = true;
+    if (options.rememberMe === true) this.findField("remember me").checked = true;
     await block?.();
     await this.submitForm(this.findButton("Log In"));
     return user;
@@ -209,6 +210,18 @@ rbModDefineMethod(IntegrationTest, "findButton", function (this: Host, value: st
       new RegExp(pattern, "i").test(button.innerHTML),
   )!;
 });
+
+rbModDefineMethod(
+  IntegrationTest,
+  "findLink",
+  function (this: Host, text: string): HTMLAnchorElement {
+    const pattern = new RegExp(regexpEscape(text), "i");
+    const length = (link: HTMLAnchorElement) => link.textContent.length;
+    return getAllByRole<HTMLAnchorElement>(this.doc.body, "link")
+      .filter((l) => pattern.test(l.textContent) || pattern.test(l.title) || l.id === text)
+      .sort((a, b) => length(a) - length(b))[0];
+  },
+);
 
 rbModDefineMethod(IntegrationTest, "submitForm", async function (this: Host, button: Field) {
   const form = button.form!;
