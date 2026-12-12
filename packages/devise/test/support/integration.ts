@@ -128,7 +128,6 @@ rbModDefineMethod(IntegrationTest, "assertRedirectedTo", function (this: Host, u
     [301, 302, 303],
     `Expected status to be 301, 302, or 303, got ${session.status}`,
   ).toContain(session.status);
-
   this.assertUrl(url, session.headers!.get("Location") as string);
 });
 
