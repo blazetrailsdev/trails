@@ -97,11 +97,12 @@ export const Subprocess = {
         const testName = [className, ...description]
           .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
           .join("[\\s_]+");
-        const testOpts = `-t=^${testName}$`;
+        const runner = env["ISOLATION_RUNNER"]?.split(" ") ?? ["vitest", "run"];
+        const testOpts = env["ISOLATION_RUNNER"] ? `^${testName}$` : `-t=^${testName}$`;
 
         const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 
-        await IO.popen([childEnv, "vitest", "run", file, testOpts], (child) => child.readAsync());
+        await IO.popen([childEnv, ...runner, file, testOpts], (child) => child.readAsync());
         const status = Process.lastStatus;
 
         return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];
