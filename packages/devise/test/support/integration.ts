@@ -41,7 +41,8 @@ declare module "@blazetrails/actionpack/testing" {
     /** @internal */
     prependHost(url: string): string;
     readonly doc: Document;
-    referer(): Record<string, string>;
+    customHeaders?: Record<string, unknown>;
+    referer(): Record<string, unknown>;
     findField(name: string): Field;
     findButton(value: string): Field;
     findLink(text: string): HTMLAnchorElement;
@@ -189,8 +190,10 @@ rbModDefineMethod(IntegrationTest, "doc", {
   },
 });
 
-rbModDefineMethod(IntegrationTest, "referer", function (this: Host): Record<string, string> {
-  return this._recordedUrl == null ? {} : { HTTP_REFERER: this._recordedUrl };
+rbModDefineMethod(IntegrationTest, "referer", function (this: Host): Record<string, unknown> {
+  return this._recordedUrl == null
+    ? { ...this.customHeaders }
+    : { HTTP_REFERER: this._recordedUrl, ...this.customHeaders };
 });
 
 rbModDefineMethod(IntegrationTest, "findField", function (this: Host, name: string): Field {

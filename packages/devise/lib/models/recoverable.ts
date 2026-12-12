@@ -1,6 +1,7 @@
 import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isPresent, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
@@ -33,7 +34,7 @@ interface RecoverableClass {
   resetPasswordKeys: string[];
   resetPasswordWithin: Duration;
   signInAfterResetPassword: boolean;
-  authenticationKeys: string[];
+  authenticationKeys: string[] | Record<string, boolean>;
   beforeUpdate(callback: string, options: { if: string }): void;
   toAdapter(): { findFirst(options: Attributes): Promise<RecoverableRecord | null> };
   findOrInitializeWithErrors(
@@ -188,10 +189,10 @@ export class Recoverable {
   isClearResetPasswordToken(this: RecoverableRecord): unknown {
     const encryptedPasswordChanged =
       this.isDeviseRespondToAndWillSaveChangeToAttribute("encrypted_password");
-    const authenticationKeysChanged = (
-      this.constructor as unknown as RecoverableClass
-    ).authenticationKeys.some((attribute) => {
-      const changed = this.isDeviseRespondToAndWillSaveChangeToAttribute(attribute);
+    const authenticationKeysChanged = rbFArray(
+      (this.constructor as unknown as RecoverableClass).authenticationKeys,
+    ).some((attribute) => {
+      const changed = this.isDeviseRespondToAndWillSaveChangeToAttribute(String(attribute));
       return changed != null && changed !== false;
     });
 

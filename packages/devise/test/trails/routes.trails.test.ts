@@ -277,7 +277,7 @@ describe("authenticate, authenticated and unauthenticated", () => {
 
   it("authenticate with a block reads the user through it", async () => {
     for (const active of [true, false]) {
-      const user = { isActive: () => active };
+      const user = { hasActive: active };
       const { env, calls } = warden({ authenticateBang: user, user });
       expect(await matches("private_active", env)).toBe(active);
       expect(calls).toEqual([

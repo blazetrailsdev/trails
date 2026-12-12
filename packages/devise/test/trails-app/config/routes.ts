@@ -70,7 +70,7 @@ Trails.application!.routes().draw(function () {
 
   this.authenticate(
     "admin",
-    (admin) => (admin as { isActive(): boolean }).isActive(),
+    (admin) => (admin as { hasActive: boolean }).hasActive,
     () => {
       this.get("/private/active", { to: "home#private", as: "private_active" });
     },
@@ -82,7 +82,7 @@ Trails.application!.routes().draw(function () {
 
   this.authenticated(
     "admin",
-    (admin) => (admin as { isActive(): boolean }).isActive(),
+    (admin) => (admin as { hasActive: boolean }).hasActive,
     () => {
       this.get("/dashboard/active", { to: "home#adminDashboard" });
     },
