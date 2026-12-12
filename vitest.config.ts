@@ -40,7 +40,9 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 
 const ISOLATION_PLAIN_NODE = process.env.ISOLATION_PLAIN_NODE === "1";
 const CHILD = path.resolve(__dirname, "packages/trailties/test/support/isolation/child");
-const ISOLATION_DIST = process.env.ISOLATION_TEST != null && process.env.ISOLATION_DIST === "1";
+const ISOLATION_DIST =
+  (process.env.ISOLATION_TEST != null || ISOLATION_PLAIN_NODE) &&
+  process.env.ISOLATION_DIST === "1";
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -1038,7 +1040,7 @@ export default defineConfig({
           globals: true,
           env: ISOLATION_PLAIN_NODE
             ? {
-                ISOLATION_RUNNER: `${process.execPath} --import ${CHILD}/hooks.mjs ${CHILD}/runner.mjs`,
+                ISOLATION_RUNNER: `${process.execPath} --max-semi-space-size=64 --import ${CHILD}/hooks.mjs ${CHILD}/runner.mjs`,
               }
             : {},
           server: ISOLATION_DIST

@@ -28,7 +28,7 @@ function find(specifier, context, next) {
     const url = new URL(specifier, parent);
     const built = dist(url.href);
     if (built !== url.href) return next(built, context);
-    const source = url.href.replace(/\.js$/, ".ts");
+    const source = url.href.replace(/\.js(?=$|\?)/, ".ts");
     if (source !== url.href && !existsSync(fileURLToPath(url)) && existsSync(fileURLToPath(source)))
       return next(source, context);
   }
