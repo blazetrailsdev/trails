@@ -237,6 +237,12 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
   then calls `next()`. The plugin passes an ended response over: its body is
   already drained, so the Rack handler would hold one of its five threads on it
   for good.
+- The HMR server is handed over by a `post` plugin, because `vite-plugin-ruby`'s
+  `config()` deletes null properties inside the `server.hmr` it is given. That
+  plugin also drops the `clientPort` it sets, so the browser opens the socket
+  on the page's own origin.
+- `DevServerProxy` is deleted from the application's middleware by the plugin;
+  `vite_trails.proxy` is unedited, and runs as in Rails with server mode off.
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
