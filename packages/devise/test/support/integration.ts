@@ -42,7 +42,7 @@ declare module "@blazetrails/actionpack/testing" {
     prependHost(url: string): string;
     readonly doc: Document;
     customHeaders?: Record<string, unknown>;
-    referer(): Record<string, unknown>;
+    requestHeaders(): Record<string, unknown>;
     findField(name: string): Field;
     findButton(value: string): Field;
     findLink(text: string): HTMLAnchorElement;
@@ -150,10 +150,10 @@ rbModDefineMethod(
   "visitWithOption",
   async function (this: Host, given: string | false | undefined, dflt: string) {
     if (typeof given === "string") {
-      await this.get(given, { headers: this.referer() });
+      await this.get(given, { headers: this.requestHeaders() });
       await this.followRedirects(given);
     } else if (given !== false) {
-      await this.get(dflt, { headers: this.referer() });
+      await this.get(dflt, { headers: this.requestHeaders() });
       await this.followRedirects(dflt);
     }
   },
@@ -190,10 +190,13 @@ rbModDefineMethod(IntegrationTest, "doc", {
   },
 });
 
-rbModDefineMethod(IntegrationTest, "referer", function (this: Host): Record<string, unknown> {
+rbModDefineMethod(IntegrationTest, "requestHeaders", function (this: Host): Record<
+  string,
+  unknown
+> {
   return this._recordedUrl == null
     ? { ...this.customHeaders }
-    : { HTTP_REFERER: this._recordedUrl, ...this.customHeaders };
+    : { ...this.customHeaders, HTTP_REFERER: this._recordedUrl };
 });
 
 rbModDefineMethod(IntegrationTest, "findField", function (this: Host, name: string): Field {
@@ -235,7 +238,7 @@ rbModDefineMethod(IntegrationTest, "submitForm", async function (this: Host, but
   const params = new URLSearchParams([...data] as [string, string][]).toString();
   const url = form.getAttribute("action") || this._recordedUrl!;
   const method = form.getAttribute("method")?.toLowerCase() === "post" ? "post" : "get";
-  await this[method](url, { params, headers: this.referer() });
+  await this[method](url, { params, headers: this.requestHeaders() });
   await this.followRedirects(url);
 });
 
@@ -249,6 +252,6 @@ rbModDefineMethod(IntegrationTest, "followRedirects", async function (this: Host
     if (![301, 302, 303, 307].includes(status)) return;
     if (domain(host) !== domain(URL.parse(location!)?.hostname ?? host)) return;
     url = location!;
-    await this.get(url, { headers: this.referer() });
+    await this.get(url, { headers: this.requestHeaders() });
   }
 });

@@ -26,6 +26,10 @@ interface Scoped {
 }
 
 const isAuthenticated = (scope: string) => (t.warden() as WardenProxy).isAuthenticated(scope);
+const emailFields = () => [
+  ...t.doc.querySelectorAll("#email, [name='email']"),
+  ...queryAllByLabelText(t.doc.body, /^\W*email(\b|$)/i),
+];
 const text = () => t.doc.documentElement.textContent.replace(/\s+/g, " ");
 
 beforeEach(async ({ task }) => {
@@ -45,7 +49,7 @@ describe("AuthenticationSanityTest", () => {
   });
 
   it("home should be accessible without sign in", async () => {
-    await t.get("/", { headers: t.referer() });
+    await t.get("/", { headers: t.requestHeaders() });
     await t.followRedirects("/");
     t.assertResponse(":success");
     t.assertTemplate("home/index");
@@ -332,7 +336,7 @@ describe("AuthenticationRedirectTest", () => {
 
   it("require_no_authentication should set the already_authenticated flash message", async () => {
     await t.signInAsUser();
-    await t.get(t.newUserSessionPath(), { headers: t.referer() });
+    await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
     await t.followRedirects(t.newUserSessionPath());
     expect((await t.flash()).get("alert")).toEqual(I18n.t("devise.failure.already_authenticated"));
   });
@@ -342,7 +346,7 @@ describe("AuthenticationRedirectTest", () => {
     const translations = { devise: { failure: { admin: { already_authenticated } } } };
     await storeTranslations("en", translations, async () => {
       await t.signInAsAdmin();
-      await t.get(t.newAdminSessionPath(), { headers: t.referer() });
+      await t.get(t.newAdminSessionPath(), { headers: t.requestHeaders() });
       await t.followRedirects(t.newAdminSessionPath());
       expect((await t.flash()).get("alert")).toEqual("You are already signed in as admin.");
     });
@@ -395,7 +399,7 @@ describe("AuthenticationWithScopedViewsTest", () => {
     await swap(Devise, { scopedViews: true }, async () => {
       await t.createUser();
       await t.visitWithOption(undefined, t.newUserSessionPath());
-      expect(queryAllByLabelText(t.doc.body, /^\W*email(\b|$)/i)).toBeEmpty();
+      expect(emailFields()).toBeEmpty();
       expect(t.response.body).toMatch(/Special user view/);
     });
   });
@@ -406,7 +410,7 @@ describe("AuthenticationWithScopedViewsTest", () => {
       SessionsController.scopedViews = true;
       await t.createUser();
       await t.visitWithOption(undefined, t.newUserSessionPath());
-      expect(queryAllByLabelText(t.doc.body, /^\W*email(\b|$)/i)).toBeEmpty();
+      expect(emailFields()).toBeEmpty();
       expect(t.response.body).toMatch(/Special user view/);
       expect(PasswordsController.isScopedViews()).toBeFalsy();
     } finally {

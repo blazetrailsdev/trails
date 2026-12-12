@@ -30,10 +30,10 @@ afterEach(async () => {
 
 describe("PasswordTest", () => {
   async function visitNewPasswordPath(): Promise<void> {
-    await t.get(t.newUserSessionPath(), { headers: t.referer() });
+    await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
     await t.followRedirects(t.newUserSessionPath());
     const { href } = t.findLink("Forgot your password?");
-    await t.get(href, { headers: t.referer() });
+    await t.get(href, { headers: t.requestHeaders() });
     await t.followRedirects(href);
   }
 
@@ -57,7 +57,7 @@ describe("PasswordTest", () => {
       const path = t.editUserPasswordPath({
         reset_password_token: options.resetPasswordToken ?? "abcdef",
       });
-      await t.get(path, { headers: t.referer() });
+      await t.get(path, { headers: t.requestHeaders() });
       await t.followRedirects(path);
       t.assertResponse(":success");
     }

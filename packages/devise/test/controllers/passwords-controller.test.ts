@@ -62,7 +62,7 @@ describe("PasswordsControllerTest", () => {
         afterResettingPasswordPathFor(resource: User): string;
       },
       "afterResettingPasswordPathFor",
-    ).mockReturnValue(customPath);
+    ).mockImplementation((resource) => new Map([[user.id, customPath]]).get(resource.id)!);
 
     await putUpdateWithParams();
     tc.assertRedirectedTo(customPath);
