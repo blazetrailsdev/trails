@@ -10,10 +10,10 @@ import { Trails, _resetTrailsEnv } from "@blazetrails/trailties/trails";
 describe("the development server", () => {
   let savedEnv: string | undefined;
   let savedUrl: string | undefined;
-  let httpServer: Awaited<ReturnType<typeof DevServer.run>> | undefined;
+  let server: DevServer | undefined;
 
   afterEach(async () => {
-    await new Promise((resolve) => (httpServer ? httpServer.close(resolve) : resolve(undefined)));
+    await server?.stop();
     await Base.connectionHandler.clearAllConnectionsBang("all");
     setEnv("TRAILS_ENV", savedEnv);
     setEnv("DATABASE_URL", savedUrl);
@@ -36,8 +36,12 @@ describe("the development server", () => {
     Trails.application!.config.setRoot(root);
     await Trails.initialize();
 
-    httpServer = await DevServer.run(Trails.application!, { Port: 0, Host: "127.0.0.1" });
-    const address = httpServer.address() as { port: number };
+    server = new DevServer({ port: 0, host: "127.0.0.1", cwd: root, app: Trails.application! });
+    await server.start();
+    const { httpServer } = (
+      server as unknown as { server: { httpServer: { address(): { port: number } } } }
+    ).server;
+    const address = httpServer.address();
 
     const response = await fetch(`http://127.0.0.1:${address.port}/setting`);
     expect(response.status).toBe(200);

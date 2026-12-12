@@ -119,8 +119,7 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
 
   const url = getPath().pathToFileURL!(fname);
   if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
-  const importer = loader.importer;
-  return importer !== null ? () => importer(url.href) : () => loadImport(url.href);
+  return () => loadImport(url.href, loader.importer ?? undefined);
 }
 
 setFileEvaluation(_evaluation);

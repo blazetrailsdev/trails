@@ -65,6 +65,21 @@ describe("generated app", () => {
 EOF
 pnpm test
 
+# RFC 0286: in server mode `trails server` boots the installed packages through Vite's module runner.
+cp vite.config.ts "$WORK/vite.config.ts"
+sed -i 's/trailsPlugin()/trailsPlugin({ server: true })/' vite.config.ts
+grep -q "server: true" vite.config.ts
+DEV_PORT=3916
+node bin/trails server -p "$DEV_PORT" >"$WORK/server-mode.log" 2>&1 &
+DEV_SERVER=$!
+trap 'cat "$WORK/server-mode.log"; kill $DEV_SERVER 2>/dev/null || true' EXIT
+for _ in $(seq 120); do curl -fs "http://localhost:$DEV_PORT/up" >/dev/null && break; sleep 0.5; done
+curl -fsS "http://localhost:$DEV_PORT/up" >/dev/null
+grep -q "Booting DevServer" "$WORK/server-mode.log"
+kill -INT "$DEV_SERVER"; wait "$DEV_SERVER"
+trap - EXIT
+mv "$WORK/vite.config.ts" vite.config.ts
+
 # RFC 0258: build, drop dev dependencies, boot from dist/ with type stripping off.
 pnpm trails solid-queue:install
 pnpm trails generate scaffold Post title:string

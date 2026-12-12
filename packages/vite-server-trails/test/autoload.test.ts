@@ -7,7 +7,11 @@ import { trailsPlugin } from "../lib/plugin.js";
 const fs = () => getFs();
 const join = (...parts: string[]) => getPath().join(...parts);
 
-type Registered = { root: string; files: Record<string, () => Promise<unknown>> };
+type Registered = {
+  root: string;
+  files: Record<string, () => Promise<unknown>>;
+  load(url: string): Promise<unknown> | undefined;
+};
 
 describe("virtual:trails/autoload", () => {
   let dir: string | undefined;
@@ -31,9 +35,8 @@ describe("virtual:trails/autoload", () => {
       "test/models/post.ts": "export {};\n",
       "node_modules/pkg/index.js": "export {};\n",
       "load-stub.js": [
-        "export function setLoadImporter() {}",
-        "export function registerCompiledFiles(root, files) {",
-        "  globalThis.__trailsAutoload = { root, files };",
+        "export function registerCompiledFiles(root, files, load) {",
+        "  globalThis.__trailsAutoload = { root, files, load };",
         "}",
       ].join("\n"),
     };
@@ -56,8 +59,11 @@ describe("virtual:trails/autoload", () => {
     });
     await server.ssrLoadModule("/config/environment.ts");
 
-    const { root: base, files } = (globalThis as { __trailsAutoload?: Registered })
-      .__trailsAutoload!;
+    const {
+      root: base,
+      files,
+      load,
+    } = (globalThis as { __trailsAutoload?: Registered }).__trailsAutoload!;
     expect(base).toBe(join(root, ".trails"));
     const keys = Object.keys(files).sort();
     expect(keys).toEqual([
@@ -71,6 +77,13 @@ describe("virtual:trails/autoload", () => {
     expect(post.Post).toBe(
       ((await server.ssrLoadModule("/app/models/post.ts")) as typeof post).Post,
     );
+
+    const url = (rel: string) => getPath().pathToFileURL!(join(root, rel)).href;
+    const fresh = (await load(`${url("app/models/post.ts")}?1`)) as typeof post;
+    expect(fresh.Post).toBeDefined();
+    expect(fresh.Post).not.toBe(post.Post);
+    expect(load(url("../engine/app/models/post.ts"))).toBeUndefined();
+    expect(load(url("node_modules/pkg/index.js"))).toBeUndefined();
   });
 
   it("leaves a module other than config/environment untouched", () => {
@@ -79,14 +92,16 @@ describe("virtual:trails/autoload", () => {
     expect(plugin.transform("x", "/app/node_modules/a/config/environment.ts")).toBeNull();
   });
 
-  it("hands vitest workers the application root as TRAILS_AUTOLOAD_TABLE", () => {
+  it("hands vitest workers the application root as TRAILS_AUTOLOAD_TABLE", async () => {
     const plugin = trailsPlugin() as unknown as {
-      config(config: object): { test: { env: object } };
+      config(config: object): Promise<{ test: { env: object } }>;
     };
-    expect(plugin.config({ test: { root: "/app" } }).test.env).toEqual({
+    expect((await plugin.config({ test: { root: "/app" } })).test.env).toEqual({
       TRAILS_AUTOLOAD_TABLE: "/app",
     });
-    expect(plugin.config({ root: "/site" }).test.env).toEqual({ TRAILS_AUTOLOAD_TABLE: "/site" });
+    expect((await plugin.config({ root: "/site" })).test.env).toEqual({
+      TRAILS_AUTOLOAD_TABLE: "/site",
+    });
   });
 
   it("seats the resolved root for an in-process server and clears it on close", async () => {

@@ -12,6 +12,7 @@ let loads = 0;
 const compiledFiles = new Map<string, () => Promise<unknown>>();
 const loadedFiles = new Map<string, Record<string, unknown>>();
 let importer: ((url: string) => Promise<unknown>) | null = null;
+let tableImporter: ((url: string) => Promise<unknown> | undefined) | null = null;
 
 /**
  * Sets the import {@link loadIseqEval} (`load_iseq_eval`, `vendor/ruby/v3.3.11/load.c:744`) uses for a file no compiled build
@@ -27,15 +28,18 @@ export function setLoadImporter(fn: ((url: string) => Promise<unknown>) | null):
 }
 
 /**
- * The import {@link setLoadImporter} set, else this package's own `import()`:
- * the read `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`) makes of a
- * file by URL, which Zeitwerk shares for a file its table does not hold.
+ * The read `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`) makes of a
+ * file by URL, which Zeitwerk shares for a file its table does not hold: the
+ * import a {@link registerCompiledFiles} table came with, whose `undefined`
+ * names a file outside its graph and goes to this package's own `import()`;
+ * else `fn`, which is {@link setLoadImporter}'s unless the caller has its own.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function loadImport(url: string): Promise<unknown> {
-  return importer !== null ? importer(url) : import(url);
+export function loadImport(url: string, fn = importer): Promise<unknown> {
+  if (tableImporter !== null) return tableImporter(url) ?? import(url);
+  return fn !== null ? fn(url) : import(url);
 }
 
 let fileEvaluation: ((fname: string) => (() => Promise<unknown>) | undefined) | null = null;
@@ -66,7 +70,9 @@ export function setFileEvaluation(
  * (`vendor/ruby/v3.3.11/load.c:744`) makes: each key is resolved against `root`, and the first
  * {@link rbFLoad} of that path imports through its thunk (RFC 0224; CLAUDE.md
  * § "Constant lookup is an import or a registry"). Registration lasts for the
- * process, as `$LOADED_FEATURES` does; nothing unregisters a file.
+ * process, as `$LOADED_FEATURES` does; nothing unregisters a file. A table a
+ * live module graph supplies passes that graph's `load`, which
+ * {@link loadImport} then asks for every file the table does not answer.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -74,7 +80,9 @@ export function setFileEvaluation(
 export function registerCompiledFiles(
   root: string,
   files: Record<string, () => Promise<unknown>>,
+  load: ((url: string) => Promise<unknown> | undefined) | null = null,
 ): void {
+  if (load !== null) tableImporter = load;
   for (const [rel, load] of Object.entries(files)) {
     compiledFiles.set(File.expandPath(rel, root), load);
   }

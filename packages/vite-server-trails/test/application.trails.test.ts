@@ -1,0 +1,228 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+const pkg = join(import.meta.dirname, "..");
+const trailties = join(pkg, "../trailties");
+
+const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-server-trails";
+globalThis.__viteConfigs = (globalThis.__viteConfigs ?? 0) + 1;
+export default {
+  plugins: [trailsPlugin(${options})],
+  test: { include: ["autoload.test.ts"], server: { deps: { external: [/\\/packages\\/[^/]+\\/(dist|node_modules)\\//] } } },
+};
+`;
+
+let root = "";
+let child: ChildProcess | undefined;
+
+afterEach(async () => {
+  if (child !== undefined && child.exitCode === null && child.signalCode === null) {
+    const closed = new Promise((resolve) => child!.on("close", resolve));
+    child.kill("SIGKILL");
+    await closed;
+  }
+  child = undefined;
+  await rm(root, { recursive: true, force: true });
+});
+
+async function app(options: string, files: Record<string, string> = {}): Promise<void> {
+  root = join(trailties, "tmp", `server-mode-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  await cp(join(trailties, "test/fixtures/boot-app"), root, { recursive: true });
+  await mkdir(join(root, "node_modules/@blazetrails"), { recursive: true });
+  await symlink(pkg, join(root, "node_modules/@blazetrails/vite-server-trails"));
+  for (const [rel, body] of Object.entries({
+    "vite.config.ts": CONFIG(options),
+    "config/database.ts": `const sqlite = (env) => ({ adapter: "sqlite3", database: \`storage/\${env}.sqlite3\` });
+export default { development: sqlite("development"), test: sqlite("test"), production: sqlite("production") };
+`,
+    "config/environments/development.ts": `import { Trails } from "@blazetrails/trailties";
+Trails.application.configure(function () { this.config.enableReloading = true; });
+`,
+    "config/master.key": "secret",
+    ...files,
+  })) {
+    await mkdir(join(root, rel, ".."), { recursive: true });
+    await writeFile(join(root, rel), body);
+  }
+  await mkdir(join(root, "storage"), { recursive: true });
+}
+
+function run(command: string[], env: Record<string, string> = {}) {
+  const { TRAILS_ENV: _trails, RACK_ENV: _rack, NODE_ENV: _node, ...inherited } = process.env;
+  for (const name of Object.keys(inherited))
+    if (/^(VITEST|TRAILS_AUTOLOAD)/.test(name)) delete inherited[name];
+  child = spawn(process.execPath, command, { cwd: root, env: { ...inherited, ...env } });
+  const result = { output: "", code: new Promise<number | null>(() => {}) };
+  const append = (chunk: unknown) => (result.output += String(chunk));
+  child.stdout!.on("data", append);
+  child.stderr!.on("data", append);
+  result.code = new Promise((resolve) => child!.on("close", resolve));
+  return result;
+}
+
+async function serve(...args: string[]) {
+  const server = run(["bin/trails", "server", "-p", "0", "-b", "127.0.0.1", ...args], {
+    SECRET_KEY_BASE: "secret",
+  });
+  let exited = false;
+  await Promise.race([
+    server.code.then(() => (exited = true)),
+    until(() => /Listening on/.test(server.output) || exited, 60_000),
+  ]);
+  const port = /Listening on http:\/\/127\.0\.0\.1:(\d+)/.exec(server.output)?.[1];
+  expect(port, server.output).toBeDefined();
+  return { server, port: Number(port), origin: `http://127.0.0.1:${port}` };
+}
+
+async function until(predicate: () => boolean, timeout = 10_000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (!predicate() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+}
+
+function upgrade(port: number, protocol?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, "127.0.0.1", () => {
+      socket.write(
+        `GET ${protocol ? "/" : "/setting"} HTTP/1.1\r\n` +
+          "Host: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+          "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+          (protocol ? `Sec-WebSocket-Protocol: ${protocol}\r\n` : "") +
+          "\r\n",
+      );
+    });
+    let received = "";
+    socket.on("data", (chunk) => {
+      received += chunk.toString();
+      if (protocol && received.includes("\r\n\r\n")) socket.destroy();
+    });
+    socket.on("close", () => resolve(received));
+    socket.on("error", reject);
+  });
+}
+
+const graph = (ext: string) => ({
+  "config/initializers/graph.ts": `import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Trails } from "@blazetrails/trailties";
+import { Post } from "../../app/models/post.${ext}";
+globalThis.__initializerPost = Post;
+console.log("in vite", import.meta.env !== undefined);
+Trails.application.config.afterInitialize(() => {
+  console.log("seated", TopLevel.Post === Post, TopLevel.ActionMailbox.InboundEmail.name);
+  console.log("reloading", Trails.application.config.isReloadingEnabled());
+});
+`,
+});
+
+describe("trailsPlugin under vitest", () => {
+  it("boots, reloads and loads the application in Vite's graph", async () => {
+    await app("", {
+      ...graph("js"),
+      "lib/counter.ts": "globalThis.__evaluations = (globalThis.__evaluations ?? 0) + 1;\n",
+      "autoload.test.ts": await readFile(join(pkg, "test/fixtures/autoload.inner.ts"), "utf8"),
+      "config/environments/test.ts": `import { Trails } from "@blazetrails/trailties";
+Trails.application.configure(function () { this.config.enableReloading = true; });
+`,
+    });
+    const vitest = run([join(pkg, "../../node_modules/vitest/vitest.mjs"), "run"], {
+      TRAILS_ENV: "test",
+    });
+    expect(await vitest.code, vitest.output).toBe(0);
+    expect(vitest.output).toContain("4 passed");
+  }, 120_000);
+});
+
+describe("trails server in server mode", () => {
+  it("loads the application through Vite's module runner", async () => {
+    await app("{ server: true }", {
+      ...graph("js"),
+      "config/environment.ts": `import { setLoadImporter } from "@blazetrails/ruby-compat/load";
+import { Trails } from "@blazetrails/trailties";
+await import("./application.ts");
+Trails.autoloaders.each((loader) => { loader.importer = (url) => import(url); });
+setLoadImporter((url) => import(url));
+await Trails.application.initializeBang();
+`,
+    });
+    const { server, port, origin } = await serve();
+
+    const response = await fetch(`${origin}/setting`);
+    expect([response.status, await response.text()]).toEqual([200, "set at boot"]);
+    expect(server.output).toContain("in vite true");
+    expect(server.output).toContain("seated true InboundEmail");
+    expect(server.output).toContain("reloading false");
+    expect(await readdir(join(root, "tmp/pids"))).toEqual(["server.pid"]);
+
+    expect(await upgrade(port)).toContain("set at boot");
+    expect(await upgrade(port, "vite-ping")).toContain("101 Switching Protocols");
+    expect(await (await fetch(`${origin}/config/master.key`)).text()).not.toContain("secret");
+    expect(await (await fetch(`${origin}/config/database.ts`)).text()).not.toContain("storage/");
+
+    for (const name of ["post", "comment"]) {
+      const file = join(root, `app/models/${name}.ts`);
+      await writeFile(file, `${await readFile(file, "utf8")}// edited\n`);
+    }
+    await until(() => server.output.includes("restart `trails server`"));
+    expect(await (await fetch(`${origin}/setting`)).text()).toBe("set at boot");
+    expect(server.output.match(/Reloading is off/g)).toHaveLength(1);
+    expect(server.output.match(/in vite/g)).toHaveLength(1);
+
+    child!.kill("SIGINT");
+    expect(await server.code).toBe(0);
+    expect(await readdir(join(root, "tmp/pids"))).toEqual([]);
+  }, 120_000);
+
+  it("raises when the runner evaluates a second copy of the framework", async () => {
+    await app("{ server: true }", {
+      "vite.config.ts": CONFIG("{ server: true }").replace(
+        "export default {",
+        "export default {\n  environments: { ssr: { resolve: { noExternal: [/@blazetrails/] } } },",
+      ),
+    });
+    const server = run(["bin/trails", "server", "-p", "0"]);
+
+    expect(await server.code).toBe(1);
+    expect(server.output).toContain("RuntimeError: @blazetrails/trailties was loaded twice");
+  }, 120_000);
+
+  it("reports an error the application raises once, at the file's own line", async () => {
+    await app("{ server: true }", {
+      "config/initializers/broken.ts": 'export const a = 1;\n\nthrow new Error("broken boot");\n',
+    });
+    const server = run(["bin/trails", "server", "-p", "0"]);
+
+    expect(await server.code).toBe(1);
+    expect(server.output.match(/^.*Error: broken boot/gm)).toHaveLength(1);
+    expect(server.output).toContain(`${root}/config/initializers/broken.ts:3:`);
+  }, 120_000);
+
+  it("serves through Node where the Vite config leaves server mode off", async () => {
+    await app("", graph("ts"));
+    const { server, origin } = await serve();
+
+    expect(await (await fetch(`${origin}/setting`)).text()).toBe("set at boot");
+    expect(server.output).toContain("Booting Node");
+    expect(server.output).toContain("in vite false");
+    expect(server.output).toContain("reloading true");
+  }, 120_000);
+
+  it.each([
+    ["-u", "node"],
+    ["-e", "production"],
+  ])(
+    "serves through Node with %s %s, without reading the Vite config",
+    async (...args) => {
+      await app("{ server: true }", {
+        ...graph("ts"),
+        "vite.config.ts": `${CONFIG("{ server: true }")}throw new Error("vite config evaluated");\n`,
+      });
+      const { server } = await serve(...args);
+
+      expect(server.output).toContain("in vite false");
+      expect(server.output).not.toContain("vite config evaluated");
+    },
+    120_000,
+  );
+});
