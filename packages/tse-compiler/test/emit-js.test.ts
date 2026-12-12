@@ -84,10 +84,10 @@ describe("compileJs", () => {
       { async: true },
     );
     expect(code).toContain(
-      "{ let _tseQ0; await h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
+      "{ let _tseQ0 = (async () => {})(); await h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
     );
     expect(code).toContain("_ob.append(await ( render(v) ));");
-    expect(code).toContain("})(); }); await _tseQ0; }");
+    expect(code).toContain("})().then(() => {}); }); await _tseQ0; }");
     expect(code).toContain('_ob.safeAppend("after");');
     expect(
       () =>
@@ -106,19 +106,19 @@ describe("compileJs", () => {
   it("queues a forEach whose receiver chain holds arrows, strings or comparisons", () => {
     const code = (src: string) => compileJs(src, { async: true }).code;
     expect(code("<% xs.filter((x) => x.ok).forEach((x) => { %><%= x %><% }) %>")).toContain(
-      "{ let _tseQ0; await xs.filter((x) => x.ok).forEach((x) => {",
+      "{ let _tseQ0 = (async () => {})(); await xs.filter((x) => x.ok).forEach((x) => {",
     );
     expect(code("<% xs\n  .filter((x) => x.ok)\n  .forEach((x) => { %><%= x %><% }) %>")).toContain(
-      "{ let _tseQ0; await xs",
+      "{ let _tseQ0 = (async () => {})(); await xs",
     );
     expect(code("<% posts.\n  published().forEach((p) => { %><%= p %><% }) %>")).toContain(
-      "{ let _tseQ0; await posts.",
+      "{ let _tseQ0 = (async () => {})(); await posts.",
     );
     expect(code("<% posts\n  ?.forEach((p) => { %><%= p %><% }) %>")).toContain(
-      "{ let _tseQ0; await posts",
+      "{ let _tseQ0 = (async () => {})(); await posts",
     );
     expect(code('<% posts.where("a = 1").forEach((p) => { %><%= p %><% }) %>')).toContain(
-      '{ let _tseQ0; await posts.where("a = 1").forEach((p) => {',
+      '{ let _tseQ0 = (async () => {})(); await posts.where("a = 1").forEach((p) => {',
     );
   });
 
@@ -156,7 +156,7 @@ describe("compileJs", () => {
       'await contentFor("x", { a: (1) }, async () => {',
     );
     expect(code("<% posts.published().\n  forEach((p) => { %>y<% }) %>")).toContain(
-      "{ let _tseQ0; await posts.published().",
+      "{ let _tseQ0 = (async () => {})(); await posts.published().",
     );
   });
 

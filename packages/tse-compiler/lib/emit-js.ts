@@ -414,7 +414,7 @@ export function* emitSteps(
       forEachDepths.pop();
       return {
         ...node,
-        value: node.value.replace(/\}\s*\)\s*;?/, `})(); }); await ${queue}; }`),
+        value: node.value.replace(/\}\s*\)\s*;?/, `})().then(() => {}); }); await ${queue}; }`),
       };
     }
     const value = node.value.trimEnd();
@@ -425,7 +425,7 @@ export function* emitSteps(
         forEachDepths.push(braceDepth);
         return {
           ...node,
-          value: `{ let ${queue}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
+          value: `{ let ${queue} = (async () => {})(); await ${value.trimStart()} ${queue} = (async () => { await ${queue};`,
         };
       }
       if (isLoneCallWithBlock(value)) {
