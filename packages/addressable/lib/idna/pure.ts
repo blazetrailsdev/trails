@@ -67,7 +67,7 @@ export const IDNA = {
   PunycodeOverflow,
   CONVERSION_ERRORS,
 
-  toAscii(input: unknown): string {
+  toAscii(input: string | Uint8Array | object): string {
     if (input instanceof Uint8Array) {
       try {
         input = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input);
@@ -75,8 +75,8 @@ export const IDNA = {
         throw new ArgumentError("invalid byte sequence in UTF-8");
       }
     }
-    let string = typeof input === "string" ? input : String(input);
-    const empty = string
+    if (typeof input !== "string") input = String(input);
+    const empty = input
       .split(LABEL_SEPARATORS)
       .some((label) => label !== "" && label.replace(MAPPED_TO_NOTHING, "") === "");
     if (empty) {
@@ -84,11 +84,11 @@ export const IDNA = {
         "A label is empty after removing the characters nameprep maps " + "to nothing.",
       );
     }
-    string = string.replace(MAPPED_TO_NOTHING, "");
-    string = UnicodeNormalization.normalize(string, "nfkc");
-    string = string.replaceAll("\u3002", ".");
-    if (UTF8_REGEX.test(string) && UTF8_REGEX_MULTIBYTE.test(string)) {
-      const parts = unicodeDowncase(string).split(".");
+    input = input.replace(MAPPED_TO_NOTHING, "");
+    input = UnicodeNormalization.normalize(input, "nfkc");
+    input = input.replaceAll("\u3002", ".");
+    if (UTF8_REGEX.test(input) && UTF8_REGEX_MULTIBYTE.test(input)) {
+      const parts = unicodeDowncase(input).split(".");
       return parts
         .map((part) => {
           if (UTF8_REGEX.test(part) && UTF8_REGEX_MULTIBYTE.test(part)) {
@@ -102,7 +102,7 @@ export const IDNA = {
         })
         .join(".");
     } else {
-      return string;
+      return input;
     }
   },
 };
@@ -110,9 +110,8 @@ export const IDNA = {
 /** @internal */
 function isBidiRuleBroken(label: string): boolean {
   if (!RAND_AL_CAT.test(label)) return false;
-  const characters = [...label];
   return (
-    L_CAT.test(label) || !RAND_AL_CAT.test(characters[0]) || !RAND_AL_CAT.test(characters.at(-1)!)
+    L_CAT.test(label) || !RAND_AL_CAT.test([...label][0]) || !RAND_AL_CAT.test([...label].at(-1)!)
   );
 }
 
@@ -165,8 +164,9 @@ function punycodeEncode(unicode: string): string {
   let delta = 0;
   let bias = PUNYCODE_INITIAL_BIAS;
 
-  const ms = Object.keys(positions).map(Number);
-  for (const m of ms.sort((x, y) => x - y)) {
+  for (const m of Object.keys(positions)
+    .map(Number)
+    .sort((x, y) => x - y)) {
     if (m - n > Math.floor((PUNYCODE_MAXINT - delta) / (h + 1))) {
       throw new PunycodeOverflow("Input needs wider integers to process.");
     }
