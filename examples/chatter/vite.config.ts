@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
-import { trailsPlugin } from "@blazetrails/vite-server-trails";
+import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 import { defineConfig } from "vite";
 
 // Builds app/javascript/application.js (which imports the stylesheet) to
