@@ -33,7 +33,7 @@
 {"package":"activejob","rubyFile":"core.rb","rubyName":"deserialize_arguments","digest":"7537e4b5e02c9211","ref":"v8.0.2"},
 {"package":"activejob","rubyFile":"core.rb","rubyName":"deserialize_arguments_if_needed","digest":"e5f405914386802a","ref":"v8.0.2"},
 {"package":"activejob","rubyFile":"core.rb","rubyName":"deserialize_time","digest":"32aeb2b0a34d65f6","ref":"v8.0.5.2"},
-{"package":"activejob","rubyFile":"core.rb","rubyName":"initialize","digest":"719a062d48128aa5","ref":"v8.0.2"},
+{"package":"activejob","rubyFile":"core.rb","rubyName":"initialize","digest":"ceca388fa5bb10fe","ref":"v8.1.4.1"},
 {"package":"activejob","rubyFile":"core.rb","rubyName":"serialize","digest":"120773dc2ab61274","ref":"v8.0.5.2"},
 {"package":"activejob","rubyFile":"core.rb","rubyName":"serialize_arguments","digest":"32ad2a4b999e14b3","ref":"v8.0.2"},
 {"package":"activejob","rubyFile":"core.rb","rubyName":"serialize_arguments_if_needed","digest":"30bf76d7e621369a","ref":"v8.0.2"},

@@ -22,8 +22,8 @@ export class BelongsTo extends SingularAssociation {
       "counterCache",
       "optional",
       "default",
-      "touch",
     ];
+    if (!options.polymorphic) valid.push("className");
     if (options.polymorphic) valid.push("foreignType");
     if (options.dependent === "destroyAsync") valid.push("ensuringOwnerWas");
     return valid;
@@ -140,6 +140,14 @@ export class BelongsTo extends SingularAssociation {
   }
 
   static override addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+    if (reflection.isDeprecated()) {
+      model.beforeDestroy((o: any) =>
+        o.reportDeprecatedAssociation(reflection, {
+          context: ":dependent has a side effect here",
+        }),
+      );
+    }
+
     model.afterDestroy((o: Base) =>
       (o.association(reflection.name) as BelongsToAssociation).handleDependency(),
     );
@@ -167,9 +175,14 @@ export class BelongsTo extends SingularAssociation {
           const foreignKey = reflection.foreignKey();
           const foreignType = reflection.foreignType;
 
+          const fkMissingOrChanged = Array.isArray(foreignKey)
+            ? foreignKey.some(
+                (fk) => record.readAttribute(fk) == null || record.attributeChanged(fk),
+              )
+            : record.readAttribute(foreignKey) == null || record.attributeChanged(foreignKey);
+
           return (
-            record.readAttribute(foreignKey) == null ||
-            record.attributeChanged(foreignKey) ||
+            fkMissingOrChanged ||
             (reflection.isPolymorphic() &&
               (record.readAttribute(foreignType) == null || record.attributeChanged(foreignType)))
           );
@@ -188,10 +201,14 @@ export class BelongsTo extends SingularAssociation {
     const name = reflection.name;
 
     rbModDefineMethod(mixin, `${name}Changed`, function (this: AssociationInstanceHost) {
-      return this.association(name).isTargetChanged();
+      const association = this.association(name);
+      this.deprecatedAssociationsApiGuard(association, `${name}Changed`);
+      return association.isTargetChanged();
     });
     rbModDefineMethod(mixin, `${name}PreviouslyChanged`, function (this: AssociationInstanceHost) {
-      return this.association(name).isTargetPreviouslyChanged();
+      const association = this.association(name);
+      this.deprecatedAssociationsApiGuard(association, `${name}PreviouslyChanged`);
+      return association.isTargetPreviouslyChanged();
     });
   }
 }

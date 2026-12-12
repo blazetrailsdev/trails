@@ -1,12 +1,20 @@
 import { ArgumentError } from "@blazetrails/activemodel";
-import { ActiveSupport, any, Autoload, InheritableOptions } from "@blazetrails/activesupport";
+import {
+  ActiveSupport,
+  any,
+  Autoload,
+  InheritableOptions,
+  isPlainObject,
+  toSentence,
+} from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
-import { ActiveRecord } from "./namespaces.js";
+import type { Mode } from "./associations/deprecation.js";
+import { ActiveRecord, Associations } from "./namespaces.js";
 import type { SQLWarning } from "./errors.js";
 import type { Callback, Transaction } from "./connection-adapters/abstract/transaction.js";
 import type { QueryTransformer } from "./query-transformers.js";
@@ -15,6 +23,11 @@ import { DefaultStrategy } from "./migration/default-strategy.js";
 import type { SchemaFormat } from "./tasks/database-tasks.js";
 
 type AnyClass = abstract new (...args: never[]) => object;
+
+interface DeprecatedAssociationsOptions {
+  mode: Mode;
+  backtrace: boolean;
+}
 
 type DbWarningsAction = "ignore" | "log" | "raise" | "report" | ((warning: SQLWarning) => void);
 
@@ -442,6 +455,33 @@ export function generateSecureTokenOn(): "create" | "initialize" {
 
 export function setGenerateSecureTokenOn(generateSecureTokenOn: "create" | "initialize"): void {
   rbObjIvarSet(ActiveRecord, "@generate_secure_token_on", generateSecureTokenOn);
+}
+
+export function setDeprecatedAssociationsOptions(
+  options: Partial<DeprecatedAssociationsOptions>,
+): void {
+  if (!isPlainObject(options)) {
+    throw new ArgumentError("deprecated_associations_options must be a hash");
+  }
+
+  const validKeys = ["mode", "backtrace"];
+
+  const invalidKeys = Object.keys(options).filter((key) => !validKeys.includes(key));
+  if (invalidKeys.length !== 0) {
+    const inflectedKey = invalidKeys.length === 1 ? "key" : "keys";
+    throw new ArgumentError(
+      `invalid deprecated_associations_options ${inflectedKey} ${toSentence(invalidKeys.map((key) => `:${key}`))} (valid keys are ${toSentence(validKeys.map((key) => `:${key}`))})`,
+    );
+  }
+
+  for (const [key, value] of Object.entries(options)) {
+    if (key === "mode") Associations.Deprecation.mode = value as Mode;
+    else Associations.Deprecation.backtrace = value;
+  }
+}
+
+export function deprecatedAssociationsOptions(): DeprecatedAssociationsOptions {
+  return { mode: Associations.Deprecation.mode, backtrace: Associations.Deprecation.backtrace };
 }
 
 export function marshallingFormatVersion(): 6.1 | 7.1 {

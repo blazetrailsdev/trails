@@ -15,7 +15,7 @@
  * from its static block or from a same-file call naming the class, through
  * `hasSecurePassword.call(K, "<attr>")` or `K.hasSecurePassword("<attr>")` (every member
  * `InstanceMethodsOnActivation` defines,
- * `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:186-219`)
+ * `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:200-233`)
  * or `include(K, X)`. With type information, `X`'s members are read from
  * its type: a plain-object module's own members, a class module's prototype
  * own members, a module instance's own enumerable function or accessor

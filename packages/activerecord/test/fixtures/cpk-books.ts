@@ -12,6 +12,7 @@ export const cpkBookFixtureData = {
   cpk_famous_author_first_book: {
     author: "cpk_famous_author",
     title: "Ruby on Rails",
+    order: "cpk_book_order_1",
     revision: 1,
   },
   cpk_book_with_generated_pk: {

@@ -38,7 +38,7 @@ vendor/*/bump-ledger/*.json
 !vendor/*/bump-ledger/*.stories.json
 
 # The Journey visualizer's shipped assets, read off disk by
-# TransitionTable#visualizer (transition_table.rb:128-131). fsm.js and fsm.css are
+# TransitionTable#visualizer (transition_table.rb:131-134). fsm.js and fsm.css are
 # byte-for-byte copies of vendor/rails'.
 packages/actionpack/lib/action-dispatch/journey/visualizer/
 

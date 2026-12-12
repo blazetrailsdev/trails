@@ -1,4 +1,4 @@
-import { beforeEach, describe, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   ActiveSupportJSON,
   parseJsonTimes,
@@ -15,6 +15,7 @@ import { freezeTime } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 import "./helper.js";
 import { GidJob } from "./jobs/gid-job.js";
+import { UnknownJobClassError } from "../lib/core.js";
 import { HelloJob } from "./jobs/hello-job.js";
 import { Person } from "./models/person.js";
 import { JobBuffer } from "./support/job-buffer.js";
@@ -118,6 +119,13 @@ describe("JobSerializationTest", () => {
     const payload = JSON.stringify(h2.serialize());
     const h3 = HelloJob.deserialize(JSON.parse(payload));
     assertEqual(h2.serialize(), h3.serialize());
+  });
+
+  it("deserialize raises a specific exception on unknown `job_class`", () => {
+    const payload = new HelloJob().serialize();
+
+    payload["job_class"] = "IDontExist";
+    expect(() => HelloJob.deserialize(payload)).toThrow(UnknownJobClassError);
   });
 
   it("deserialize sets locale", () => {

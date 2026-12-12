@@ -197,8 +197,7 @@ export class Version {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface AbstractAdapter
+export interface AbstractAdapter<RawResult = unknown>
   extends
     Included<typeof Callbacks>,
     Required<Pick<DatabaseStatementsHost, "_transactionManager" | "transactionManager">>,
@@ -729,7 +728,7 @@ export interface AbstractAdapter
     sql: string | null,
     name?: string | null,
     kwargs?: { allowRetry?: boolean },
-  ): Promise<unknown>;
+  ): Promise<RawResult>;
   withinNewTransaction<T>(
     options: { isolation?: string | null; joinable?: boolean },
     block: (tx?: unknown) => Promise<T> | T,
@@ -774,7 +773,7 @@ function isPlainConfigHash(value: unknown): value is Record<string, unknown> {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export class AbstractAdapter implements Quoting {
+export class AbstractAdapter<RawResult = unknown> implements Quoting {
   static readonly ADAPTER_NAME: string = "Abstract";
 
   declare static defineCallbacks: Extended<typeof Callbacks.ClassMethods>["defineCallbacks"];
@@ -898,7 +897,7 @@ export class AbstractAdapter implements Quoting {
   }
 
   static dbconsole(_config?: DatabaseConfig, _options?: Record<string, unknown>): unknown {
-    // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:121
+    // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:128
     throw new NotImplementedError();
   }
 
@@ -1561,7 +1560,7 @@ export class AbstractAdapter implements Quoting {
 
   async buildInsertSql(insert: InsertBuilder): Promise<string> {
     if (insert.skipDuplicates() || insert.updateDuplicates()) {
-      // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:843
+      // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:915
       throw new NotImplementedError(
         `${this.constructor.name} should define \`buildInsertSql\` to implement adapter-specific logic for handling duplicates during INSERT`,
       );
@@ -1599,7 +1598,7 @@ export class AbstractAdapter implements Quoting {
   }
 
   static extendedTypeMap(
-    this: typeof AbstractAdapter,
+    this: typeof AbstractAdapter<unknown>,
     options: { defaultTimezone?: string },
   ): TypeMap {
     const m = new TypeMap(this.TYPE_MAP);
@@ -1611,7 +1610,7 @@ export class AbstractAdapter implements Quoting {
   }
 
   /** @internal */
-  static initializeTypeMap(this: typeof AbstractAdapter, m: TypeMap): void {
+  static initializeTypeMap(this: typeof AbstractAdapter<unknown>, m: TypeMap): void {
     this.registerClassWithLimit(m, /boolean/i, BooleanType);
     this.registerClassWithLimit(m, /char/i, StringType);
     this.registerClassWithLimit(m, /binary/i, BinaryType);

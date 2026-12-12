@@ -92,6 +92,7 @@ export const ActiveJob = { name: "ActiveJob", loadPath } as AutoloadModule & {
   QueueName: typeof QueueName;
   Callbacks: typeof Callbacks;
   ConfiguredJob: typeof ConfiguredJob;
+  UnknownJobClassError: typeof import("./core.js").UnknownJobClassError;
   EnqueueError: typeof EnqueuingModule.EnqueueError;
   Enqueuing: typeof EnqueuingModule.Enqueuing;
   EnqueueAfterTransactionCommit: typeof EnqueueAfterTransactionCommitModule.EnqueueAfterTransactionCommit;
@@ -114,6 +115,7 @@ ActiveJob.autoload("QueueAdapters");
 ActiveJob.autoload("Arguments");
 ActiveJob.autoload("DeserializationError", "active_job/arguments");
 ActiveJob.autoload("SerializationError", "active_job/arguments");
+ActiveJob.autoload("UnknownJobClassError", "active_job/core");
 ActiveJob.autoload("EnqueueAfterTransactionCommit");
 ActiveJob.eagerAutoload(() => {
   ActiveJob.autoload("Serializers");

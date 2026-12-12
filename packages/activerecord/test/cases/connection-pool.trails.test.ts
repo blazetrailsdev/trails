@@ -1311,7 +1311,7 @@ describe("checkout/checkin callbacks", () => {
   });
 });
 
-function checkoutCallbacks(klass: typeof AbstractAdapter) {
+function checkoutCallbacks(klass: typeof AbstractAdapter<unknown>) {
   return klass as unknown as {
     _checkoutCallbacks: { entries: unknown[] };
     skipCallback(name: string, ...filterList: unknown[]): void;

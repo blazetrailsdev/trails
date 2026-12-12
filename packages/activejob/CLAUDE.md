@@ -16,7 +16,7 @@ Rails runs a job synchronously. `Execution#perform_now`
 `rescue Exception` hands any error to `rescue_with_handler`, and returns the
 handler's value. `ClassMethods#perform_now` (`:22-24`) and `execute(job_data)`
 (`:26-31`) reach it, and `perform_later` / `enqueue`
-(`enqueuing.rb:81-88`, `:112-125`) hand the job to an adapter the same way.
+(`enqueuing.rb:51-58`, `:82-94`) hand the job to an adapter the same way.
 
 A job body does I/O, and in trails every AR read and every
 `GlobalID::Locator.locate` is awaited, so `perform` returns a promise. JS has

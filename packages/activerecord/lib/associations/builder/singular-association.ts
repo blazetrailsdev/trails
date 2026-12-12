@@ -18,10 +18,14 @@ export class SingularAssociation extends Association {
     }
 
     rbModDefineMethod(mixin, `reload${cap}`, function (this: AssociationInstanceHost) {
-      return this.association(name).forceReloadReader();
+      const association = this.association(name);
+      this.deprecatedAssociationsApiGuard(association, `reload${cap}`);
+      return association.forceReloadReader();
     });
     rbModDefineMethod(mixin, `reset${cap}`, function (this: AssociationInstanceHost) {
-      return this.association(name).reset();
+      const association = this.association(name);
+      this.deprecatedAssociationsApiGuard(association, `reset${cap}`);
+      return association.reset();
     });
   }
 
@@ -31,23 +35,43 @@ export class SingularAssociation extends Association {
       mixin,
       `build${cap}`,
       function (this: AssociationInstanceHost, ...args: unknown[]) {
-        return this.association(name).build(...args);
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, `build${cap}`);
+        return association.build(...args);
       },
     );
     rbModDefineMethod(
       mixin,
       `create${cap}`,
       function (this: AssociationInstanceHost, ...args: unknown[]) {
-        return this.association(name).create(...args);
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, `create${cap}`);
+        return association.create(...args);
       },
     );
     rbModDefineMethod(
       mixin,
       `create${cap}Bang`,
       function (this: AssociationInstanceHost, ...args: unknown[]) {
-        return this.association(name).createBang(...args);
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, `create${cap}Bang`);
+        return association.createBang(...args);
       },
     );
+  }
+
+  static override defineCallbacks(model: any, reflection: any): void {
+    super.defineCallbacks(model, reflection);
+
+    if (reflection.isDeprecated() && reflection.options.touch) {
+      model.beforeSave((o: any) =>
+        o.reportDeprecatedAssociation(reflection, { context: ":touch has a side effect here" }),
+      );
+
+      model.beforeDestroy((o: any) =>
+        o.reportDeprecatedAssociation(reflection, { context: ":touch has a side effect here" }),
+      );
+    }
   }
 }
 

@@ -140,7 +140,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_operator: "operator",
   // `refute_operator` is `refute_predicate` without `o2`, else `refute
   // o1.__send__(op, o2)` (minitest/lib/minitest/assertions.rb:771-775), and
-  // Rails aliases it `assert_not_operator` (active_support/test_case.rb:269).
+  // Rails aliases it `assert_not_operator` (active_support/test_case.rb:324).
   assert_not_operator: "falsy",
   refute_operator: "falsy",
   // `assert_silent` is `assert_output "", ""` (minitest/lib/minitest/assertions.rb:491-495).
@@ -153,8 +153,8 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_no_queries_match: "noQueriesMatch",
   // The assertion helpers ActiveRecord::TestCase itself defines. `assert_column`
   // is `assert_includes model.column_names, column_name.to_s`
-  // (activerecord/test/cases/test_case.rb:128-131) and `assert_no_column` its
-  // `assert_not_includes` twin (test_case.rb:133-136).
+  // (activerecord/test/cases/test_case.rb:148-151) and `assert_no_column` its
+  // `assert_not_includes` twin (test_case.rb:153-156).
   assert_column: "includes",
   assert_no_column: "excludes",
   // AsyncHelper#assert_async_equal (activerecord/test/support/async_helper.rb:5-14)
@@ -166,7 +166,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   //   assert_response / assert_redirected_to
   //     (actionpack/lib/action_dispatch/testing/assertions/response.rb:33,60)
   //   assert_recognizes / assert_generates / assert_routing
-  //     (actionpack/lib/action_dispatch/testing/assertions/routing.rb:168,208,252)
+  //     (actionpack/lib/action_dispatch/testing/assertions/routing.rb:176,216,260)
   assert_response: "response",
   assert_redirected_to: "redirectedTo",
   assert_recognizes: "recognizes",
@@ -184,7 +184,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   //   assert_called_on_instance_of / assert_not_called_on_instance_of
   //     (activesupport/lib/active_support/testing/method_call_assertions.rb:9-60)
   //   assert_difference / assert_no_difference / assert_changes / assert_no_changes
-  //     (activesupport/lib/active_support/testing/assertions.rb:101-252)
+  //     (activesupport/lib/active_support/testing/assertions.rb:105-280)
   //   assert_deprecated / assert_not_deprecated
   //     (activesupport/lib/active_support/testing/deprecation.rb:30-55)
   //   assert_error_reported / assert_no_error_reported

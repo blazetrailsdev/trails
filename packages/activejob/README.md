@@ -6,12 +6,12 @@ The port of Rails' `activejob` gem (`vendor/rails/v8.1.4.1/activejob/`).
 
 Job data names classes by their Ruby constant path and resolves them again
 with `constantize`: `Core#serialize` writes `"job_class" => self.class.name`
-(`vendor/rails/v8.1.4.1/activejob/lib/active_job/core.rb:109`) and
+(`vendor/rails/v8.1.4.1/activejob/lib/active_job/core.rb:119`) and
 `Core::ClassMethods#deserialize` reads it back with
-`job_data["job_class"].constantize` (`:63`);
+`job_data["job_class"].safe_constantize` (`:70`);
 `ObjectSerializer#serialize` writes `"_aj_serialized" => self.class.name`
-(`serializers/object_serializer.rb:40`) and `Serializers.deserialize` resolves
-it with `safe_constantize` (`serializers.rb:43`).
+(`serializers/object_serializer.rb:33`) and `Serializers.deserialize` resolves
+it with `safe_constantize` (`serializers.rb:44`).
 
 A JS class's own `name` is only the last segment of that path, so ActiveJob
 uses the repo's one constant mechanism, and nothing of its own. Today only
@@ -38,7 +38,6 @@ each story that ports a file follows:
   top level and names it. A namespaced job is registered under its full path,
   `registerConstant("Admin::HelloJob", HelloJob)`.
 
-A job class that was never registered is an unloadable constant: `constantize`
-raises `NameError` (`uninitialized constant HelloJob`).
-`Core::ClassMethods#deserialize` has no rescue around its `constantize`
-(`core.rb:63`), so its port must let that `NameError` propagate.
+A job class that was never registered is an unloadable constant:
+`safe_constantize` answers `nil`, and `Core::ClassMethods#deserialize` raises
+`ActiveJob::UnknownJobClassError` (`core.rb:70-71`).
