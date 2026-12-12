@@ -173,7 +173,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   }
 
   async pickMention(page: Page, name: string): Promise<void> {
-    const items = page.locator(".lexxy-prompt-menu__item");
+    const items = page.locator(".lexxy-prompt-menu__item").filter({ visible: true });
     await expect
       .poll(async () => {
         const texts = await items.allTextContents();
