@@ -48,7 +48,7 @@ describe("Metal#params", () => {
 describe("Metal#response_body=", () => {
   it("takes the String arm for an html-safe SafeBuffer, as Ruby's is_a?(String) does", async () => {
     const c = new (class extends Metal {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.setResponseBody(htmlSafe("<p>hi</p>"));
     expect(c.response.body).toBe("<p>hi</p>");
   });
@@ -57,14 +57,14 @@ describe("Metal#response_body=", () => {
 describe("Metal#response_body= / #status=", () => {
   it("joins an Array body", async () => {
     const c = new (class extends Metal {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.setResponseBody(["a", "b"]);
     expect(c.response.body).toBe("ab");
   });
 
   it("a nil body resets the response's", async () => {
     const c = new (class extends Metal {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.setResponseBody("hi");
     await c.setResponseBody(null);
     expect(c.response.body).toBe("");
@@ -74,7 +74,7 @@ describe("Metal#response_body= / #status=", () => {
     const klass = class extends Metal {};
     include(klass, Head);
     const c = new klass() as Metal & Included<typeof Head>;
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     expect(() => {
       c.status = ":bogus";
     }).toThrow("Unrecognized status code :bogus");
@@ -117,7 +117,7 @@ describe("Metal.middlewareStack", () => {
 describe("Metal#response_code / #to_a", () => {
   it("response_code is an alias of status", async () => {
     const c = new (class extends Metal {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     c.status = 404;
     expect(c.responseCode).toBe(404);
   });

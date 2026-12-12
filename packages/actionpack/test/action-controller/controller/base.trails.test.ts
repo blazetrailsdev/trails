@@ -386,7 +386,7 @@ describe("ActionController::Base conditional GET", () => {
 
   it("expiresIn sets cache-control header", async () => {
     const c = new (class extends Base {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     c.expiresIn(3600, { public: true, mustRevalidate: true });
     expect(c.response.cacheControl).toMatchObject({
       maxAge: 3600,
@@ -397,7 +397,7 @@ describe("ActionController::Base conditional GET", () => {
 
   it("expiresNow sets no-cache", async () => {
     const c = new (class extends Base {})();
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     c.expiresNow();
     expect(c.response.cacheControl).toEqual({ noCache: true });
   });
@@ -407,7 +407,7 @@ describe("ActionController::Base sendData", () => {
   it("sends data with filename", async () => {
     const c = new (class extends Base {})();
     c.setRequestBang(makeRequest());
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.sendData("csv,data", { filename: "export.csv", type: "text/csv" });
     expect(c.response.body).toBe("csv,data");
     expect(c.contentType).toBe("text/csv");
@@ -420,7 +420,7 @@ describe("ActionController::Base sendData", () => {
   it("sends data with custom disposition", async () => {
     const c = new (class extends Base {})();
     c.setRequestBang(makeRequest());
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.sendData("inline-data", { disposition: "inline", filename: "doc.pdf" });
     expect(c.headers.get("content-disposition")).toBe(
       "inline; filename=\"doc.pdf\"; filename*=UTF-8''doc.pdf",
@@ -430,7 +430,7 @@ describe("ActionController::Base sendData", () => {
   it("sends data without filename", async () => {
     const c = new (class extends Base {})();
     c.setRequestBang(makeRequest());
-    c.setResponseBang(await makeResponse());
+    await c.setResponseBang(await makeResponse());
     await c.sendData("raw");
     expect(c.response.body).toBe("raw");
     expect(c.contentType).toBe("application/octet-stream");

@@ -11,7 +11,8 @@ import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/ob
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
-import { Response } from "./response.js";
+import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { Response, raiseOnAsyncClose } from "./response.js";
 import { SET_COOKIE } from "./constants.js";
 import { Rack } from "./namespaces.js";
 
@@ -71,7 +72,12 @@ export class MockResponse extends Response {
   private _errors: any;
   private _bufferedBody: string | undefined;
 
-  constructor(status: number, headers: Record<string, any>, body: any, errors: any = null) {
+  protected constructor(
+    status: number,
+    headers: Record<string, any>,
+    body: any,
+    errors: any = null,
+  ) {
     super(body, status, headers);
     this.originalHeaders = headers;
 
@@ -82,7 +88,18 @@ export class MockResponse extends Response {
     }
 
     this.cookies = this.parseCookiesFromHeader();
-    this.bufferedBodyBang();
+  }
+
+  static async new<T extends MockResponse>(
+    this: { prototype: T },
+    status: number,
+    headers: Record<string, any>,
+    body: any,
+    errors: any = null,
+  ): Promise<T> {
+    const response = rbClassNewInstance(this, status, headers, body, errors);
+    await response.bufferedBodyBang();
+    return response;
   }
 
   get errors(): string | null {
@@ -109,13 +126,18 @@ export class MockResponse extends Response {
         }
       } else {
         const stream = new StringIO(buffer);
-        rbProcCall(this._body, stream);
-        buffer = stream.string();
+        try {
+          rbProcCall(this._body, stream);
+        } finally {
+          buffer = stream.string();
+        }
       }
     } finally {
-      if (rbObjRespondTo(this._body, "close")) this._body.close();
+      this._bufferedBody = buffer;
+      if (rbObjRespondTo(this._body, "close")) {
+        raiseOnAsyncClose(this._body.close(), "Rack::MockResponse#body");
+      }
     }
-    this._bufferedBody = buffer;
 
     return buffer;
   }

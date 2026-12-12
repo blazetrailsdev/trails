@@ -2,7 +2,6 @@ import { hashAref, hashAset, hasKey } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
 import { ETAG, CACHE_CONTROL } from "./constants.js";
 import { Digest } from "@blazetrails/ruby-compat/digest";
-import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import type { RackApp } from "./mock-request.js";
 import { Rack } from "./namespaces.js";
@@ -32,7 +31,7 @@ export class ETag {
     let digest: string | null = null;
 
     if (this.etagStatus(status) && rbObjRespondTo(body, "toAry") && !this.skipCaching(headers)) {
-      body = rbCheckArrayType(body) as Array<string | Uint8Array>;
+      body = (Array.isArray(body) ? body : await body.toAry()) as Array<string | Uint8Array>;
       digest = this.digestBody(body);
       if (digest) hashAset(headers, ETAG, `W/"${digest}"`);
 

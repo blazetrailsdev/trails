@@ -372,7 +372,7 @@ export class Session {
       : (app as RackMiddleware).call(env));
     const [status, headers, body] = rbFSend(response, "toA") as RackResponse;
 
-    this._lastResponse = new MockResponse(
+    this._lastResponse = await MockResponse.new(
       status,
       headers,
       body,

@@ -273,12 +273,12 @@ describe("ActionController::Instrumentation#send_file / #send_data (instrumentat
     try {
       const c = new (class extends Base {})();
       c.setRequestBang(newRequest());
-      c.setResponseBang(await Response.new());
+      await c.setResponseBang(await Response.new());
       await c.sendData("hi", { filename: "a.txt" });
       expect(data).toEqual([{ filename: "a.txt" }]);
 
       const missing = new (class extends Base {})();
-      missing.setResponseBang(await Response.new());
+      await missing.setResponseBang(await Response.new());
       expect(() => missing.sendFile("/nonexistent/file", { type: "text/plain" })).toThrow(
         /Cannot read file/,
       );

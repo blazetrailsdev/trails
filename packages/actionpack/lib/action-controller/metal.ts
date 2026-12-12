@@ -21,6 +21,8 @@ import {
   rbModSingletonP,
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import {
   MiddlewareStack as AbstractMiddlewareStack,
   Middleware as AbstractMiddleware,
@@ -158,7 +160,13 @@ export class Metal extends AbstractControllerBase {
     return this._response;
   }
   set response(response: Response | RackResponse | RackResponseObject) {
-    this.setResponseBang(response);
+    const closing = this.setResponseBang(response);
+    if (closing instanceof Promise) {
+      new Thread(() => closing);
+      throw new RuntimeError(
+        "response= cannot wait for a body whose close is async; `await setResponseBang(response)` first",
+      );
+    }
 
     this._responseBody = true;
   }
@@ -244,7 +252,7 @@ export class Metal extends AbstractControllerBase {
 
   async dispatch(name: string, request: Request, response: Response): Promise<RackResponse> {
     this.setRequestBang(request);
-    this.setResponseBang(response);
+    await this.setResponseBang(response);
     await this.process(name);
     await request.commitFlash();
     return this.toA();
@@ -255,13 +263,16 @@ export class Metal extends AbstractControllerBase {
     request.controllerInstance = this;
   }
 
-  setResponseBang(response: Response | RackResponse | RackResponseObject): void {
+  /** @inventedArm if — PERMANENT */
+  setResponseBang(response: Response | RackResponse | RackResponseObject): void | Promise<void> {
+    let closing: unknown = null;
     if (this._response) {
       const [, , body] = rbCheckArrayType(this._response) ?? [];
-      if (rbObjRespondTo(body, "close")) (body as { close(): void }).close();
+      if (rbObjRespondTo(body, "close")) closing = (body as { close(): unknown }).close();
     }
 
     this._response = response as Response;
+    if (closing instanceof Promise) return closing;
   }
 
   async resetSession(): Promise<void> {

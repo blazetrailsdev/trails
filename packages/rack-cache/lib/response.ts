@@ -175,8 +175,8 @@ export class Response {
     "last-modified",
   ]);
 
-  notModifiedBang(): null {
-    if (rbObjRespondTo(this.body, "close")) (this.body as { close(): void }).close();
+  async notModifiedBang(): Promise<null> {
+    if (rbObjRespondTo(this.body, "close")) await (this.body as { close(): unknown }).close();
     this.status = 304;
     this.body = [];
     for (const name of Response.NOT_MODIFIED_OMIT_HEADERS) this.headers.delete(name);

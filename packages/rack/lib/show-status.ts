@@ -42,7 +42,7 @@ export class ShowStatus {
       const size = Buffer.byteLength(html);
 
       response[2] = new BodyProxy([html], () => {
-        if (rbObjRespondTo(body, "close")) body.close();
+        if (rbObjRespondTo(body, "close")) return body.close();
       });
 
       hashAset(headers, CONTENT_TYPE, "text/html");

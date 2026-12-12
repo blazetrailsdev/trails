@@ -12,7 +12,11 @@ let loads = 0;
 const compiledFiles = new Map<string, () => Promise<unknown>>();
 const loadedFiles = new Map<string, Record<string, unknown>>();
 let importer: ((url: string) => Promise<unknown>) | null = null;
-const tableImporters: ((url: string) => Promise<unknown> | undefined)[] = [];
+let tableImporters: {
+  root: string;
+  files: string[];
+  load: (url: string) => Promise<unknown> | undefined;
+}[] = [];
 
 /**
  * Sets the import {@link loadIseqEval} (`load_iseq_eval`, `vendor/ruby/v3.3.11/load.c:744`) uses for a file no compiled build
@@ -42,7 +46,7 @@ export function loadImport(
   url: string,
   fn: ((url: string) => Promise<unknown>) | null = null,
 ): Promise<unknown> {
-  for (const load of tableImporters) {
+  for (const { load } of tableImporters) {
     const loading = load(url);
     if (loading !== undefined) return loading;
   }
@@ -80,7 +84,8 @@ export function setFileEvaluation(
  * § "Constant lookup is an import or a registry"). Registration lasts for the
  * process, as `$LOADED_FEATURES` does; nothing unregisters a file. A table a
  * live module graph supplies passes that graph's `load`, which
- * {@link loadImport} then asks for every file the table does not answer.
+ * {@link loadImport} then asks for every file the table does not answer, and
+ * replaces the one it registered for that `root` before.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -90,7 +95,15 @@ export function registerCompiledFiles(
   files: Record<string, () => Promise<unknown>>,
   load: ((url: string) => Promise<unknown> | undefined) | null = null,
 ): void {
-  if (load !== null) tableImporters.unshift(load);
+  if (load !== null) {
+    for (const table of tableImporters) {
+      if (table.root === root) for (const full of table.files) compiledFiles.delete(full);
+    }
+    tableImporters = [
+      { root, files: Object.keys(files).map((rel) => File.expandPath(rel, root)), load },
+      ...tableImporters.filter((table) => table.root !== root),
+    ];
+  }
   for (const [rel, load] of Object.entries(files)) {
     compiledFiles.set(File.expandPath(rel, root), load);
   }

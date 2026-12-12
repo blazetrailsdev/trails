@@ -17,7 +17,7 @@ export class Head {
     const [, , body] = response;
 
     if (env[REQUEST_METHOD] === HEAD_METHOD) {
-      if (rbObjRespondTo(body, "close")) body.close();
+      if (rbObjRespondTo(body, "close")) await body.close();
       response[2] = [];
     }
 

@@ -3,6 +3,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, eachPair, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbFSend, toS } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import {
   CONTENT_LENGTH,
   CONTENT_TYPE,
@@ -20,6 +22,13 @@ import { Rack } from "./namespaces.js";
 
 function downcaseKey(key: string): string {
   return key.toLowerCase();
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function raiseOnAsyncClose(closing: unknown, method: string): void {
+  if (!(closing instanceof Promise)) return;
+  new Thread(() => closing);
+  throw new RuntimeError(`${method} cannot wait for a body whose close is async`);
 }
 
 export abstract class Helpers {
@@ -202,7 +211,7 @@ export abstract class Helpers {
   }
 
   /** @internal */
-  bufferedBodyBang(): boolean {
+  bufferedBodyBang(): boolean | Promise<boolean> {
     if (this._buffered === null) {
       if (Array.isArray(this._body)) {
         this._body = this._body.filter((p: any) => p !== null && p !== undefined);
@@ -220,7 +229,8 @@ export abstract class Helpers {
           this._writer(toS(part));
         });
 
-        if (typeof body.close === "function") body.close();
+        const closing: unknown = typeof body.close === "function" ? body.close() : null;
+        if (closing instanceof Promise) return closing.then(() => true);
       } else {
         this._buffered = false;
       }
@@ -320,7 +330,7 @@ export class Response {
     if (this.noEntityBody()) {
       this.deleteHeader(CONTENT_TYPE);
       this.deleteHeader(CONTENT_LENGTH);
-      this.close();
+      raiseOnAsyncClose(this.close(), "Rack::Response#finish");
       return [this.status, this.headers, []];
     }
 
@@ -349,7 +359,7 @@ export class Response {
   }
 
   write(chunk: string | Uint8Array): void {
-    this.bufferedBodyBang();
+    raiseOnAsyncClose(this.bufferedBodyBang(), "Rack::Response#write");
     if (this._buffered && Array.isArray(this._body) && !this._bodyCloned) {
       this._body = [...this._body];
       this._bodyCloned = true;
@@ -358,8 +368,8 @@ export class Response {
   }
   private _bodyCloned = false;
 
-  close(): void {
-    if (this._body && typeof this._body.close === "function") this._body.close();
+  close(): void | Promise<void> {
+    if (this._body && typeof this._body.close === "function") return this._body.close();
   }
 
   isEmpty(): boolean {
