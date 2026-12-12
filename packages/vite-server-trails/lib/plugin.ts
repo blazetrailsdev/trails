@@ -68,10 +68,12 @@ const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
 /** @noRailsEquivalent PERMANENT */
 async function applicationRoot(viteRoot: string): Promise<string> {
   const path = getPath();
-  const root = await File.realpathAsync(path.resolve(viteRoot));
+  const root = path.resolve(viteRoot);
   for (let dir = root; ; dir = path.dirname(dir)) {
     for (const ext of ["ts", "js"]) {
-      if (await getFs().exists(path.join(dir, "config", `environment.${ext}`))) return dir;
+      if (await getFs().exists(path.join(dir, "config", `environment.${ext}`))) {
+        return File.realpathAsync(dir);
+      }
     }
     if (path.dirname(dir) === dir) return root;
   }
