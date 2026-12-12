@@ -1,15 +1,3 @@
-/*
- * fork(2) for a running Node process, called through node:ffi by
- * lib/fork-adapter.ts.
- *
- * V8 maps its heap MADV_DONTFORK, so a plain fork(2) leaves the child without
- * the pages its JS lives on. Each such mapping is marked MADV_DOFORK first. No
- * JS may run between that scan and the fork, since an allocation can map a new
- * DONTFORK page, which is why this is C rather than three FFI calls.
- *
- * Only the calling thread exists in the child. A lock another thread holds at
- * the fork stays held there forever, so the fork waits for the others to sleep.
- */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -65,7 +53,6 @@ static int inherit_heap(void) {
   return 0;
 }
 
-/* The child's pid, 0 in the child, or -errno. */
 int ruby_compat_fork(void) {
   if (inherit_heap() < 0) return -errno;
   for (int i = 0; i < 100000 && !others_asleep(); i++) sched_yield();

@@ -6,13 +6,14 @@ import {
 } from "@blazetrails/ruby-compat/backtrace-location";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbPipe } from "@blazetrails/ruby-compat/fork-pipe";
 import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { IO } from "@blazetrails/ruby-compat/io";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbInspect, rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { env, exitBang } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Assertion, Skip, UnexpectedError, type Test } from "./assertions.js";
@@ -78,18 +79,27 @@ export const Forking = {
    * @missingRailsCall dup — PERMANENT
    */
   async runInIsolation(this: Test, blk: () => unknown): Promise<[Status | null, unknown]> {
-    const tmpfile = Tempfile.new("isolation");
+    const [read, write] = rbPipe();
     try {
+      read.binmode();
+      write.binmode();
+
       const pid = await Process.fork(async () => {
+        read.close();
         await blk();
-        await File.writeAsync(tmpfile.path()!, pack([dump(this)], "m"));
+        const result = dump(this);
+
+        write.puts(pack([result], "m"));
+        exitBang(0);
       });
 
+      write.close();
+      const result = await read.readAsync();
       await Process.wait(pid);
-      const status = Process.lastStatus;
-      return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];
+      return [Process.lastStatus, unpack1(result, "m")];
     } finally {
-      tmpfile.close();
+      read.close();
+      write.close();
     }
   },
 };

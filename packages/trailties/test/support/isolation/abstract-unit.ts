@@ -1,5 +1,7 @@
-import { closeSync, createReadStream, openSync, writeSync } from "node:fs";
-import { rbCloexecDup2, rbPipe } from "@blazetrails/ruby-compat/fork-adapter";
+import { openSync } from "node:fs";
+import { rbCloexecDup2 } from "@blazetrails/ruby-compat/fork-adapter";
+import { STDERR } from "@blazetrails/ruby-compat/io";
+import { rbPipe } from "@blazetrails/ruby-compat/fork-pipe";
 import { isForkingEnv } from "@blazetrails/activesupport/testing/isolation";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -19,6 +21,7 @@ import {
   exitBang,
   rbArgv,
   setEnv,
+  setSourceMapsSupport,
 } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
@@ -155,6 +158,7 @@ export class Generation {
 
     if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
+    _resetEnv();
 
     const appPath = await this.appPath();
     await FileUtils.rmRfAsync(appPath);
@@ -329,7 +333,7 @@ export default { development: env("development"), test: env("test"), production:
     const app = (await fs.readFile(File.join(appPath, "config/application.ts"), "utf-8")).split(
       "\n",
     );
-    app.splice(4, 0, `import ${rbInspect(File.join(dir, "lib", `${name}.ts`))};`);
+    app.splice(8, 0, `await import(${rbInspect(File.join(dir, "lib", `${name}.ts`))});`);
 
     await fs.writeFile!(File.join(appPath, "config/application.ts"), app.join("\n"));
 
@@ -363,17 +367,20 @@ export default { development: env("development"), test: env("test"), production:
     if (fork) {
       const appPath = await this.appPath();
       const [outRead, outWrite] = rbPipe();
-      const errWrite = stderr ? 2 : outWrite;
+      const [errRead, errWrite] = stderr ? rbPipe() : [null, outWrite];
 
       const pid = await Process.fork(async () => {
-        closeSync(outRead);
+        outRead.close();
+        errRead?.close();
 
         rbCloexecDup2(openSync("/dev/null", "r"), 0);
-        rbCloexecDup2(outWrite, 1);
-        rbCloexecDup2(errWrite, 2);
+        rbCloexecDup2(outWrite.fileno(), 1);
+        rbCloexecDup2(errWrite.fileno(), 2);
 
         _resetEnv();
 
+        Reflect.deleteProperty(Error, "prepareStackTrace");
+        setSourceMapsSupport(true);
         Dir.chdir(appPath);
 
         rbArgv().splice(0, Infinity, ...argv.map(String));
@@ -382,17 +389,22 @@ export default { development: env("development"), test: env("test"), production:
         } catch (error) {
           if (error instanceof SystemExit) throw error;
           const { name, message } = error as Error;
-          writeSync(errWrite, `${name}: ${message}\n`);
+          errWrite.puts(`${name}: ${message}`);
           exitBang(1);
         }
       });
 
-      closeSync(outWrite);
+      outWrite.close();
 
-      output = "";
-      for await (const chunk of createReadStream("", { fd: outRead, encoding: "utf-8" })) {
-        output += chunk;
+      if (errRead) {
+        errWrite.close();
+
+        STDERR.write(await errRead.readAsync());
+        errRead.close();
       }
+
+      output = (await outRead.readAsync()) as string;
+      outRead.close();
 
       await Process.wait(pid);
     } else {

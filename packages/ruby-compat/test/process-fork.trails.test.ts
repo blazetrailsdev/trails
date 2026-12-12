@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, readFileSync, writeSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { rbPipe } from "../lib/fork-adapter.js";
+import { rbPipe } from "../lib/fork-pipe.js";
 import { rbObjRespondTo } from "../lib/object.js";
 import { SystemExit, exitBang } from "../lib/process-adapter.js";
 import { Process } from "../lib/process.js";
@@ -17,13 +16,13 @@ describe.skipIf(!rbObjRespondTo(Process, "fork"))("Process.fork", () => {
     let inherited = "parent";
     const parent = Process.pid;
     const pid = await Process.fork(() => {
-      writeSync(write, `${inherited} ${Process.pid !== parent}`);
+      write.write(`${inherited} ${Process.pid !== parent}`);
       inherited = "child";
     });
-    closeSync(write);
+    write.close();
     await Process.wait(pid);
-    expect(readFileSync(read, "utf-8")).toBe("parent true");
-    closeSync(read);
+    expect(await read.readAsync()).toBe("parent true");
+    read.close();
     expect(inherited).toBe("parent");
   });
 

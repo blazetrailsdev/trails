@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Application } from "../../lib/application.js";
@@ -10,6 +11,7 @@ import "../support/isolation/abstract-unit.js";
 
 class WatcherTest extends TestCase {}
 include(WatcherTest, Isolation);
+registerSpecType(/^ApplicationTests::WatcherTest$/, WatcherTest);
 
 describe("ApplicationTests::WatcherTest", { timeout: 120_000 }, () => {
   let t: Generation;
@@ -17,6 +19,7 @@ describe("ApplicationTests::WatcherTest", { timeout: 120_000 }, () => {
   beforeEach(async () => {
     t = new WatcherTest("test") as unknown as Generation;
     await t.buildApp();
+    Trails.env = "test";
   });
 
   afterEach(async () => {

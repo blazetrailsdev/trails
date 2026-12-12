@@ -1054,8 +1054,6 @@ jobs:
         env:
           VITEST_SHARD_DURATIONS: trailties
         run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
-      # `Process.fork` exists only under this job's ISOLATION_DIST worker flags, so the
-      # tests that skip without it run here.
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.shard == 1
         run: >
           pnpm vitest run
@@ -1065,13 +1063,13 @@ jobs:
           packages/connection-pool/test/connection-pool.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
         run: >
-          pnpm vitest related --run --passWithNoTests --project trailties
+          pnpm vitest related --run --passWithNoTests --project 'trailties*'
           $(git ls-files 'packages/actioncable/lib/*.ts')
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: pnpm vitest run packages/thor
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.thor && matrix.shard == 1
         run: >
-          pnpm vitest related --run --passWithNoTests --project trailties
+          pnpm vitest related --run --passWithNoTests --project 'trailties*'
           $(git ls-files 'packages/thor/lib/*.ts')
 
   generated-app-tests:

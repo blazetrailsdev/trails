@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import path from "path";
 import os from "os";
+import { globSync, readFileSync } from "node:fs";
 import { DurationSequencer } from "./scripts/ci/duration-sequencer.js";
 import { isolationDistPath, isolationDistResolver } from "./scripts/ci/isolation-dist-resolver.js";
 import { autoloadPlugin } from "./packages/vite-server-trails/lib/autoload.js";
@@ -752,6 +753,12 @@ const otherSetupFiles = [
   "./packages/mail/test/support/setup-unicode-tables.ts",
 ];
 
+const ISOLATED_TESTS = ISOLATION_DIST
+  ? globSync("packages/trailties/test/**/*.test.ts", { cwd: __dirname }).filter((file) =>
+      /testing\/isolation"/.test(readFileSync(path.resolve(__dirname, file), "utf8")),
+    )
+  : [];
+
 const AR_SPLIT = process.env.AR_SPLIT;
 const AR_ISOLATED_CASES = [
   // Asserts module defaults that serialized-attribute.test.ts leaks: needs a fresh module graph.
@@ -777,7 +784,6 @@ export default defineConfig({
       forks: {
         maxForks: TEST_FORKS,
         isolate: AR_SPLIT !== "cases",
-        // `Process.fork` needs a worker with none of V8's background threads.
         execArgv: ISOLATION_DIST ? ["--single-threaded", "--v8-pool-size=1"] : [],
       },
     },
@@ -1041,13 +1047,10 @@ export default defineConfig({
       },
       {
         resolve: otherResolve,
-        plugins: ISOLATION_DIST ? [isolationDistResolver(), autoloadPlugin()] : [autoloadPlugin()],
+        plugins: [autoloadPlugin()],
         test: {
           name: "trailties",
           globals: true,
-          server: ISOLATION_DIST
-            ? { deps: { external: [/\/packages\/[^/]+\/dist\//] } }
-            : undefined,
           include: [
             "packages/trailties/test/**/*.test.ts",
             "packages/vite-server-trails/test/**/*.test.ts",
@@ -1063,12 +1066,29 @@ export default defineConfig({
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",
           ],
-          exclude: SHARED_EXCLUDE,
+          exclude: [...SHARED_EXCLUDE, ...ISOLATED_TESTS],
+          globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
+          setupFiles: [
+            ...otherSetupFiles,
+            "./packages/trailties/test/abstract-unit.ts",
+            "./packages/trailties/test/support/env-guard.ts",
+          ],
+        },
+      },
+      {
+        resolve: otherResolve,
+        plugins: [isolationDistResolver(), autoloadPlugin()],
+        test: {
+          name: "trailties-isolated",
+          globals: true,
+          server: { deps: { external: [/\/packages\/[^/]+\/dist\//] } },
+          include: ISOLATED_TESTS,
           globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
           setupFiles: [
             ...(ISOLATION_DIST
               ? otherSetupFiles.map((file) => isolationDistPath(path.resolve(__dirname, file)))
-              : otherSetupFiles),
+              : []),
+            "./packages/trailties/test/support/isolation/framework-resolver.ts",
             "./packages/trailties/test/abstract-unit.ts",
             "./packages/trailties/test/support/env-guard.ts",
           ],

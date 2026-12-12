@@ -4,6 +4,7 @@ import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -37,7 +38,7 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
         this.config.setRoot("${await t.appPath()}");
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(LOAD_PATH).not.toContain(`${await t.appPath()}/app/models`);
   });
 
@@ -55,7 +56,9 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
         if (!("Foo" in TopLevel)) throw new Error("Expected Foo to be defined");
 `);
 
-    await expect(import(`${await t.appPath()}/config/environment.ts`)).resolves.not.toThrow();
+    await expect(
+      rbFRequireFile(`${await t.appPath()}/config/environment.ts`),
+    ).resolves.not.toThrow();
 
     expect(LOAD_PATH).toContain(`${await t.appPath()}/lib`);
   });
@@ -72,7 +75,7 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
         this.config.setRoot("${await t.appPath()}");
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(constants.Foo).toBeTruthy();
   });
 
@@ -100,7 +103,7 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
         this.config.eagerLoadPaths.push("${await t.appPath()}/lib");
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(constants.Zoo).toBeTruthy();
   });
 
@@ -122,7 +125,7 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
         (await getFs().readFile(`${await t.appPath()}/config/application.ts`, "utf-8")),
     );
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect(constants.Foo).toBeTruthy();
   });
 
@@ -146,7 +149,7 @@ describe("LoadPathTest", { timeout: 120_000 }, () => {
           this.config.timeZone = "UTC";
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
     expect($.$initializeTestSetFromEnv).toBe("success");
     expect(Trails.application!.config.isReloadingEnabled()).toBeFalsy();
     expect(Trails.application!.config.timeZone).toBe("Brasilia");

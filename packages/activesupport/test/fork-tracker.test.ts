@@ -1,6 +1,5 @@
-import { closeSync, readFileSync, writeSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { rbPipe } from "@blazetrails/ruby-compat/fork-adapter";
+import { rbPipe } from "@blazetrails/ruby-compat/fork-pipe";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { exitBang } from "@blazetrails/ruby-compat/process-adapter";
@@ -21,20 +20,20 @@ describe("ForkTrackerTest", () => {
 
     const handler = ForkTracker.afterFork(() => {
       called = true;
-      writeSync(write, "forked");
+      write.write("forked");
     });
 
     try {
       const pid = await Process.fork(() => {
-        closeSync(read);
-        closeSync(write);
+        read.close();
+        write.close();
       });
 
-      closeSync(write);
+      write.close();
 
       await Process.wait(pid);
-      expect(readFileSync(read, "utf-8")).toBe("forked");
-      closeSync(read);
+      expect(await read.readAsync()).toBe("forked");
+      read.close();
       expect(called).toBeFalsy();
     } finally {
       ForkTracker.unregister(handler);
@@ -47,17 +46,17 @@ describe("ForkTrackerTest", () => {
 
     const handler = ForkTracker.afterFork(() => {
       called = true;
-      writeSync(write, "forked");
+      write.write("forked");
     });
 
     try {
       const pid = await Process.fork();
       if (pid === null) exitBang(0);
-      closeSync(write);
+      write.close();
 
       await Process.wait(pid);
-      expect(readFileSync(read, "utf-8")).toBe("forked");
-      closeSync(read);
+      expect(await read.readAsync()).toBe("forked");
+      read.close();
       expect(called).toBeFalsy();
     } finally {
       ForkTracker.unregister(handler);
