@@ -130,11 +130,11 @@ export class MockResponse extends Response {
         buffer = stream.string();
       }
     } finally {
+      this._bufferedBody = buffer;
       if (rbObjRespondTo(this._body, "close")) {
         raiseOnAsyncClose(this._body.close(), "Rack::MockResponse#body");
       }
     }
-    this._bufferedBody = buffer;
 
     return buffer;
   }

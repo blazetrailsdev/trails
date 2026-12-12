@@ -263,6 +263,7 @@ export class Metal extends AbstractControllerBase {
     request.controllerInstance = this;
   }
 
+  /** @inventedArm if — PERMANENT */
   setResponseBang(response: Response | RackResponse | RackResponseObject): void | Promise<void> {
     let closing: unknown = null;
     if (this._response) {

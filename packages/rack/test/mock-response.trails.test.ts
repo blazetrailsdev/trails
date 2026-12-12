@@ -1,4 +1,5 @@
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect } from "vitest";
 import { BodyProxy } from "../lib/body-proxy.js";
 import { ContentLength } from "../lib/content-length.js";
@@ -66,9 +67,12 @@ describe("a body whose close is async", () => {
   });
 
   it("raises from MockResponse#body for a streaming body", async () => {
-    const body = Object.assign(() => {}, { close: async () => {} });
+    const body = Object.assign((stream: StringIO) => void stream.write("ok"), {
+      close: async () => {},
+    });
     const response = await MockResponse.new(200, {}, body);
 
     expect(() => response.body).toThrow("Rack::MockResponse#body cannot wait");
+    expect(response.body).toBe("ok");
   });
 });
