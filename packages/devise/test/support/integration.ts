@@ -166,8 +166,10 @@ rbModDefineMethod(IntegrationTest, "prependHost", function (this: Host, url: str
 prepend(ActionDispatch.Integration.Session, {
   process(this: Rendered, ...args: unknown[]): Promise<unknown> {
     this._templates = [];
-    const record = (...event: unknown[]) =>
-      this._templates.push((event.at(-1) as { virtual_path: string }).virtual_path);
+    const record = (...event: unknown[]) => {
+      const { virtual_path } = event.at(-1) as { virtual_path: string | null };
+      if (virtual_path != null) this._templates.push(virtual_path);
+    };
     return Notifications.subscribed(record, "!render_template.action_view", () =>
       rbCallSuper(this, ActionDispatch.Integration.Session.prototype.process, ...args),
     );
