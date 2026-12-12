@@ -35,16 +35,12 @@ describe("TrackableHooksTest", () => {
     const user = await t.createUser();
     expect(user.current_sign_in_at).toBeNil();
     expect(user.last_sign_in_at).toBeNil();
-
     await t.signInAsUser();
     await user.reload();
-
     expect(actsLike.call(user.current_sign_in_at, "time")).toBeTruthy();
     expect(actsLike.call(user.last_sign_in_at, "time")).toBeTruthy();
-
     expect(user.current_sign_in_at).toEqual(user.last_sign_in_at);
     expect(cmp(user.current_sign_in_at, user.created_at)! >= 0).toBeTruthy();
-
     await t.delete(t.destroyUserSessionPath());
     const newTime = seconds(2).fromNow().utc();
     vi.spyOn(Time, "now").mockReturnValue(newTime);
@@ -58,17 +54,14 @@ describe("TrackableHooksTest", () => {
     const user = await t.createUser();
     expect(user.current_sign_in_ip).toBeNil();
     expect(user.last_sign_in_ip).toBeNil();
-
     await t.signInAsUser();
     await user.reload();
-
     expect(user.current_sign_in_ip).toEqual("127.0.0.1");
     expect(user.last_sign_in_ip).toEqual("127.0.0.1");
   });
 
   it("current and last sign in remote ip returns original ip behind a non transparent proxy", async () => {
     const user = await t.createUser();
-
     const arbitraryIp = "200.121.1.69";
     await t.signInAsUser({}, () => {
       t.customHeaders = { HTTP_X_FORWARDED_FOR: arbitraryIp };
@@ -96,7 +89,6 @@ describe("TrackableHooksTest", () => {
     await swap(Devise, { allowUnconfirmedAccessFor: days(0) }, async () => {
       const user = await t.createUser({ confirm: false });
       await t.signInAsUser();
-
       await user.reload();
       expect(user.current_sign_in_at).toBeNil();
       expect(user.last_sign_in_at).toBeNil();

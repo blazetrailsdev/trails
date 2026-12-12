@@ -508,7 +508,6 @@ describe("AuthenticationOthersTest", () => {
       params: { user: { email: "user@test.com", password: "12345678" } },
     });
     t.assertResponse(":success");
-
     await t.get(t.newUserSessionPath({ format: "json" }));
     t.assertResponse(":success");
     await t.post(t.userSessionPath({ format: "json" }), {
@@ -705,7 +704,6 @@ describe("DoubleAuthenticationRedirectTest", () => {
 describe("DoubleSignOutRedirectTest", () => {
   it("sign out after already having signed out redirects to sign in", async () => {
     await t.signInAsUser();
-
     await t.post(t.destroySignOutViaDeleteOrPostSessionPath());
 
     await t.get(t.rootPath());
