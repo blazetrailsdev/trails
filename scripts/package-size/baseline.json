@@ -109,16 +109,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1129459,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 1146491,
+      "reason": "Drift already on main (8.0k), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
     },
     "unpacked": {
-      "value": 5539760,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 5608347,
+      "reason": "Drift already on main (33.9k), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
     },
     "entries": {
-      "value": 684,
-      "reason": "Ruby's stdlib TSort ported for Rails::Initializable::Collection and AppBase#deduce_implied_options (trails#11326, about 3 packed files); mostly drift already on main"
+      "value": 694,
+      "reason": "Drift already on main (3), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
     }
   },
   "bundle:Base": {
@@ -127,8 +127,8 @@
       "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "gzip": {
-      "value": 1354835,
-      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888)"
+      "value": 1369690,
+      "reason": "Mostly drift already on main (about 13.5k); Process.fork and its adapter add about 1.4k (trails#11383)"
     }
   }
 }
