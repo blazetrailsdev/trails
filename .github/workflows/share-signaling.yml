@@ -27,16 +27,25 @@ jobs:
         with:
           persist-credentials: false
       - name: Deploy with wrangler
-        working-directory: packages/website/playground/signaling
+        working-directory: ${{ runner.temp }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
-          ALLOWED_ORIGINS: ${{ vars.SHARE_ALLOWED_ORIGINS }}
+          ALLOWED_ORIGINS: ${{ vars.SHARE_ALLOWED_ORIGINS || 'https://blazetrails.dev' }}
+          SHARE_DOMAIN: ${{ vars.SHARE_DOMAIN }}
+          CONFIG: ${{ github.workspace }}/packages/website/playground/signaling/wrangler.jsonc
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4.171.1 deploy ${ALLOWED_ORIGINS:+--var "ALLOWED_ORIGINS:$ALLOWED_ORIGINS"}
+          allowed="$ALLOWED_ORIGINS,https://*.$PROJECT.pages.dev"
+          args=()
+          if [ -n "$SHARE_DOMAIN" ]; then
+            allowed="$allowed,https://*.$SHARE_DOMAIN"
+            args+=(--var "SHARE_DOMAIN:$SHARE_DOMAIN" --route "*.$SHARE_DOMAIN/*")
+          fi
+          npx --yes wrangler@4.171.1 deploy --config "$CONFIG" --var "ALLOWED_ORIGINS:$allowed" "${args[@]}"
           for name in TURN_KEY_ID TURN_KEY_API_TOKEN; do
-            [ -z "${!name}" ] || printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name"
+            [ -z "${!name}" ] || printf '%s' "${!name}" | npx --yes wrangler@4.171.1 secret put "$name" --config "$CONFIG"
           done
