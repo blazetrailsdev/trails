@@ -26,7 +26,7 @@ export interface AutoloadPlugin extends Plugin {
 
 /** @noRailsEquivalent PERMANENT */
 export function autoloadPlugin(
-  resolveRoot: (viteRoot: string) => string | Promise<string> = (viteRoot) => viteRoot,
+  resolveRoot?: (viteRoot: string) => string | Promise<string>,
 ): AutoloadPlugin {
   let root: string | undefined;
   return {
@@ -34,13 +34,14 @@ export function autoloadPlugin(
     enforce: "post",
 
     config(config) {
+      if (resolveRoot === undefined) return {};
       const appRoot = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
       return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as UserConfig;
     },
 
     async configResolved(config) {
-      root = await resolveRoot(config.root);
-      if (config.command === "build") return;
+      root = resolveRoot === undefined ? config.root : await resolveRoot(config.root);
+      if (resolveRoot === undefined || config.command === "build") return;
       (globalThis as Record<symbol, string>)[ROOT] = root;
     },
 

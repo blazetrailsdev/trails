@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { createServer, type ViteDevServer } from "vite";
+import { autoloadPlugin } from "../lib/autoload.js";
 import { trailsPlugin } from "../lib/plugin.js";
 
 const fs = () => getFs();
@@ -133,5 +134,21 @@ describe("virtual:trails/autoload", () => {
     await server.close();
     server = undefined;
     expect((globalThis as Record<symbol, unknown>)[key]).toBeUndefined();
+  });
+
+  it("marks no application root when it is given no way to resolve one", async () => {
+    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const root = await app();
+    const plugin = autoloadPlugin();
+    expect(plugin.config({ test: { root } } as object)).toEqual({});
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      server: { middlewareMode: true, hmr: false },
+      plugins: [plugin],
+    });
+    expect((globalThis as Record<symbol, unknown>)[key]).toBeUndefined();
+    expect(plugin.transform("x", `${root}/config/application.ts`)).not.toBeNull();
   });
 });
