@@ -11,7 +11,6 @@ const turboSignedStreamNames = [
 ];
 
 const dummyCookies = new SharedArray('another data name', function () {
-  // Load CSV file and parse it using Papa Parse
   return papaparse.parse(open('cookies.txt'), { header: false }).data;
 });
 
@@ -59,7 +58,6 @@ export function sockets() {
 
   ws.connect(url, params, function(socket) {
     socket.on('open', function open() {
-      // Subscribe to an ActionCable channel
       socket.send(JSON.stringify({ command: 'subscribe', identifier: '{"channel":"PresenceChannel", "room_id":1}' }));
       socket.send(JSON.stringify({ command: 'subscribe', identifier: '{"channel":"UnreadRoomsChannel"}' }));
       socket.send(JSON.stringify({ command: 'subscribe', identifier: '{"channel":"HeartbeatChannel"}' }));
@@ -67,7 +65,6 @@ export function sockets() {
         socket.send(JSON.stringify({ command: 'subscribe', identifier: `{"channel":"Turbo::StreamsChannel", "signed_stream_name":"${signedStreamName}"}` }));
       });
 
-      // Handle incoming messages
       socket.on('message', function(message) {
         if (message.includes("confirm_subscription")) {
           console.log("Subscription confirmed");

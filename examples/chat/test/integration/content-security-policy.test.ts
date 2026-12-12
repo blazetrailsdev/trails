@@ -69,10 +69,6 @@ describe("ContentSecurityPolicyTest", () => {
   ];
   const absolute = (url: string): string => new URL(url, t().request.baseUrl).href;
 
-  /**
-   * CSP source matching on a first request: 'self' and a bare origin match any path, a path ending
-   * in / matches as a prefix, any other path exactly. A source without a scheme takes the page's.
-   */
   function isAllowedByPath(sources: string[], href: string): boolean {
     const url = new URL(href);
     return sources.some((source) => {
@@ -91,7 +87,6 @@ describe("ContentSecurityPolicyTest", () => {
     });
   }
 
-  /** Every page script is allowed by a source with a path, never by a bare origin. */
   function assertScriptsAllowedByPath(sources: string[], hrefs: string[], message?: string): void {
     expect(
       sources.filter((source) => /^([a-z]+:\/\/)?[^/']+\/?$/.test(source)),
@@ -229,7 +224,7 @@ describe("ContentSecurityPolicyTest", () => {
         { DISABLE_CONTENT_SECURITY_POLICY: "true" },
         Trails.root()!.join("bin/trails").toString(),
         "runner",
-        "process.stdout.write(String(Trails.application.config.contentSecurityPolicy()))",
+        '(await import("@blazetrails/ruby-compat")).stdout.write(String(Trails.application.config.contentSecurityPolicy()))',
       ],
       { err: File.open(File.NULL, "w") },
     );

@@ -45,12 +45,6 @@ export const InlineScriptHashes = defineModule(
   },
   undefined,
   {
-    // Vite's paths go through the asset helpers the layout uses, so they carry any relative root
-    // and asset host. Each is allowed up to its output directory, the last one in its path, since
-    // an asset host's own path may contain one too; a URL outside it is allowed exactly.
-    //
-    // This origin's own sources leave out the scheme, so they match the page's scheme even behind
-    // a proxy that terminates TLS without saying so.
     async scriptLocations(this: Host, ...entryPoints: string[]): Promise<string[]> {
       const { baseUrl } = this.request;
       const vite = ViteAssets.instance();
