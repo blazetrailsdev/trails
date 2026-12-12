@@ -44,7 +44,7 @@ function destructureLines(locals: LocalEntry[]): string[] {
     });
   if (rest) pieces.push(`...${rest.name}`);
   const voids = `  ${bound.map((l) => `void ${l.name};`).join(" ")}`;
-  return [`  const { ${pieces.join(", ")} } = locals;`, voids];
+  return [`  const { ${pieces.join(", ")} } = localAssigns;`, voids];
 }
 
 type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst["nodes"][number]];
@@ -339,11 +339,10 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     "export default async function render(",
     ...(scope === undefined ? [] : ["  this: View,"]),
     "  context: RenderContext,",
-    `  locals: ${localsType},`,
+    `  localAssigns: ${localsType},`,
     "  __block?: (...name: [] | [string]) => unknown,",
     "): Promise<SafeString> {",
-    "  void context; void locals;",
-    "  const localAssigns = locals; void localAssigns;",
+    "  void context; void localAssigns;",
     "  const __view = context;",
     '  context = Object.create(__view, { yield: { value: (...name: [] | [string]) => (name.length > 0 ? __block!(...name) : __block !== undefined ? __block() : Reflect.get(__view, "yield")) } });',
     "  const _ob = context.outputBuffer;",
@@ -351,7 +350,8 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
     const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK]);
-    const scopes = ast.localsSignature === null ? "[locals, this, TopLevel]" : "[this, TopLevel]";
+    const scopes =
+      ast.localsSignature === null ? "[localAssigns, this, TopLevel]" : "[this, TopLevel]";
     header.push(...scopeLines(body, declared, scopes, (key) => `Scope<${key}>`, header));
   }
   if (scope?.preamble !== undefined) header[header.length - 1] += ` ${scope.preamble}`;
@@ -518,7 +518,6 @@ const UNDECLARABLE = new Set([
   "arguments",
   "eval",
   "context",
-  "locals",
   "_ob",
   "__block",
   "localAssigns",

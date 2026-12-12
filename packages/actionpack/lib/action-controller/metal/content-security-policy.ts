@@ -5,7 +5,7 @@ import { Callbacks, type CallbackOptions } from "../../abstract-controller/callb
 import { Helpers, type HelpersClass } from "../../abstract-controller/helpers.js";
 import { ContentSecurityPolicy as Policy } from "../../action-dispatch/http/content-security-policy.js";
 
-export type ContentSecurityPolicyBlock = (this: unknown, policy: Policy) => void;
+export type ContentSecurityPolicyBlock = (this: unknown, policy: Policy) => void | Promise<void>;
 
 interface CspRequest {
   contentSecurityPolicy?: Policy | null;
@@ -34,11 +34,11 @@ export function contentSecurityPolicy(
   options: CallbackOptions = {},
   block?: ContentSecurityPolicyBlock,
 ): void {
-  this.beforeAction(function (controller: unknown) {
+  this.beforeAction(async function (controller: unknown) {
     const host = controller as ContentSecurityPolicyController;
     if (block) {
       const policy = host.currentContentSecurityPolicy();
-      block.call(controller, policy);
+      await block.call(controller, policy);
       host.request.contentSecurityPolicy = policy;
     }
 

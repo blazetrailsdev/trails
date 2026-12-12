@@ -506,7 +506,7 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
     lineStart = false;
   };
 
-  push(`export default ${options.async ? "async " : ""}function render(context, locals) {`);
+  push(`export default ${options.async ? "async " : ""}function render(context, localAssigns) {`);
   push(`const _ob = ${bufvar};`);
   if (options.preamble) push(options.preamble);
   for (const { node, bufRef, awaits, suffix } of emitSteps(ast.nodes, bufvar, options.async)) {

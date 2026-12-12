@@ -21,7 +21,7 @@ const RESERVED_NAMES = new Set([
 
 // prettier-ignore
 const EMITTER_RESERVED = new Set([
-  "context", "locals", "localAssigns", "_ob", "__view", "__lookup", "__block",
+  "context", "localAssigns", "_ob", "__view", "__lookup", "__block",
   "__allowedKeys", "__extraKeys", "__missingKeys",
 ]);
 
