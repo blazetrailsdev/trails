@@ -2174,14 +2174,21 @@ jobs:
   # PR labelled `run-mysql-prepared` — never on a push to `main`, never on an
   # unlabelled PR. It is in the `ci` aggregator's `needs:`, so whenever it does
   # run a failure blocks the merge; when it legitimately doesn't run the
-  # aggregator treats the skip as "not required here". Unsharded (hence the
-  # wider timeout): off the critical path, one runner is the cheaper trade.
+  # aggregator treats the skip as "not required here". Sharded through the same
+  # work queue as maria-tests: unsharded, the pass had grown to ~29 minutes green
+  # and a slow runner went past the job limit with every file still passing. It
+  # leaves AR_SPLIT unset, so every file runs in its own fork.
   maria-prepared-tests:
     name: Active Record MariaDB Tests (prepared statements)
     needs: plan
     if: fromJSON(needs.plan.outputs.lanes)['maria-prepared-tests'].run
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    permissions:
+      contents: write
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['maria-prepared-tests'].matrix }}
     services:
       mariadb:
         image: mariadb:11
@@ -2215,8 +2222,10 @@ jobs:
             FLUSH PRIVILEGES;
             SET GLOBAL innodb_snapshot_isolation = OFF;"
       - uses: ./.github/actions/activestorage-media-binaries
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
+      - run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ strategy.job-total }} packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/orm-adapter/ packages/devise/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system'
         env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VITEST_SHARD_DURATIONS: mysql2
           ARCONN: mysql2
           MYSQL_HOST: localhost
           MYSQL_PORT: "3306"

@@ -102,7 +102,7 @@ describe("plan: SQL lanes", () => {
     for (const event of ["schedule", "workflow_dispatch"]) {
       expect(running({ event, changes: changes() })).toEqual([
         "bun-tests[1,2,3]",
-        "maria-prepared-tests",
+        "maria-prepared-tests[1,2,3]",
         "maria-tests[1,2,3]",
         "postgres-tests[1,2,3]",
         "sqlite-mem-tests[1,2]",
@@ -112,7 +112,7 @@ describe("plan: SQL lanes", () => {
     const pr = (labels, over) => running({ ...READY_PR, labels, changes: changes(over) });
     expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2]");
     expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2]");
-    expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests");
+    expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests[1,2,3]");
     expect(pr(["run-bun"])).toContain("bun-tests[1,2,3]");
     expect(pr([])).not.toContain("sqlite-mem-tests[1,2]");
   });
@@ -129,7 +129,7 @@ describe("plan: SQL lanes", () => {
       running({ event: "schedule", schedule: NIGHTLY, changes: changes({ docs_only: "true" }) }),
     ).toEqual([
       "bun-tests[1,2,3]",
-      "maria-prepared-tests",
+      "maria-prepared-tests[1,2,3]",
       "maria-tests[1,2,3]",
       "sqlite-mem-tests[1,2]",
     ]);
@@ -223,7 +223,7 @@ describe("plan CLI", () => {
     expect(out.ar_scope).toBe("packages/devise");
     const lanes = JSON.parse(out.lanes);
     expect(lanes["postgres-tests"]).toEqual({ run: true, matrix: { shard: [1] } });
-    expect(lanes["maria-prepared-tests"]).toEqual({ run: false });
+    expect(lanes["maria-prepared-tests"]).toEqual({ run: false, matrix: { shard: [1, 2, 3] } });
   });
 });
 
