@@ -1,7 +1,8 @@
 import type { Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
-const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
+/** @noRailsEquivalent PERMANENT */
+export const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
 const BOOT = /\/config\/(?:application|environment)\.[jt]s$/;
 const SKIPPED = [
   "node_modules",

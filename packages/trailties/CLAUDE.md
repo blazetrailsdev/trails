@@ -211,10 +211,14 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
   installed package; the plugin sets `resolve.external` where
   `@blazetrails/trailties` is workspace-linked, and raises if the runner
   evaluated a second copy.
-- Reloading is off: `config.enableReloading` is false whatever
-  `config/environments/development.ts` says, and a changed file under an
-  autoload root logs once that a restart is needed, until
-  `vite-hot-update-drives-the-reloader` lands.
+- Reloading is Rails'. `config.fileWatcher` is a class with
+  `FileUpdateChecker`'s interface that the plugin's `hotUpdate` feeds, so
+  nothing else watches the autoload roots. Before `setup` builds the next
+  generation, Zeitwerk asks the plugin to invalidate every module under the
+  reloadable roots in Vite's module graph and in the runner, and the autoload
+  table is imported again, so an added file is in it
+  ([packages/zeitwerk/CLAUDE.md](../zeitwerk/CLAUDE.md)). An installed
+  engine's models are external to the runner and are not invalidated.
 - `trails console`, `runner` and rake tasks load the application through Node.
 - `DevServer` owns the HTTP server and Vite runs on it in middleware mode, with
   the HMR socket on the same server. A server Vite owns answers every path
@@ -255,9 +259,9 @@ imports, the manifests and the compiled views.
   (`preserveModules`), so a class keeps its name and `import.meta.dirname` its
   depth. Dependencies are external, including a package-shipped engine's files,
   which the generated tables reach by relative path. `dist/` is therefore run
-  where it was built, beside `node_modules`. `noExternal: true` on the `ssr`
-  environment bundles every dependency; a list or a RegExp there is not
-  honored, and the package it names stays external.
+  where it was built, beside `node_modules`. `noExternal` on the `ssr`
+  environment bundles the packages it names, by string or RegExp, and `true`
+  bundles every dependency.
 - The entry is `config.ts`, written as `dist/server.js` with its constant also
   exported as `Server`, the name rackup reads: `rackup dist/server.js`. It is
   not `dist/config.js`, because `Application.find_root` would take `dist` for
@@ -267,6 +271,19 @@ imports, the manifests and the compiled views.
 - The application's directories must exist at run time, since the manifest's
   digest covers the autoload roots. No source file in them is loaded.
 - The generated `Dockerfile` does not use it (RFC 0286, open question 7).
+
+**A one-bundle target has no file system.** `target: "cloudflare-worker"`
+builds `worker/index.ts` as one `dist/worker.js`, and
+`target: "serverless-lambda"` builds `serverless/lambda.ts` as
+`dist/handler.mjs` and its chunks. Nothing but Node's built-ins is external.
+The bundle's `.trails/boot.generated.js` mounts the application's file list
+(`mountApplication`) over the `fs` adapter, so `find_root` and the manifest
+digest get their answers without the files, and each package's
+`import.meta.dirname` names a directory of its own. Those helpers and the
+fetch-to-Rack bridge are `@blazetrails/vite-server-trails/runtime`, which
+imports no `vite`. The application requires the railties it uses by name:
+`trailties/all` names its optional engines by computed specifiers, which no
+bundler follows (`trailties-all-engines-reach-a-one-bundle-target`).
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 

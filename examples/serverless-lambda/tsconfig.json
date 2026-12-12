@@ -18,6 +18,7 @@
     "config",
     "serverless",
     "config.ts",
+    "vite.config.ts",
     ".trails/autoload/*/constants.generated.d.ts"
   ]
 }

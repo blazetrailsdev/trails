@@ -3,14 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A minimal trails app bundled into one esbuild file and run on AWS Lambda",
+  "description": "A minimal trails app bundled with Vite and run on AWS Lambda",
   "scripts": {
-    "build": "bash scripts/build.sh",
+    "build": "node db/seed.mjs && TRAILS_ENV=production vite build --logLevel error",
     "package": "bash scripts/package.sh",
     "deploy": "terraform -chdir=infra init -input=false && terraform -chdir=infra apply",
     "invoke:local": "bash scripts/invoke-local.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "check:vite": "node bundle-vite.mjs"
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
@@ -25,7 +25,6 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vite-server-trails": "workspace:*",
     "@types/node": "^26.6.11",
-    "esbuild": "0.28.2",
     "vite": "^7.3.1"
   }
 }

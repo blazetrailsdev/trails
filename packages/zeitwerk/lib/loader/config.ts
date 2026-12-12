@@ -6,6 +6,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
@@ -48,7 +49,7 @@ export const Config = {
   },
 
   get tag(): string {
-    return (this as unknown as Loader)._tag;
+    return ((this as unknown as Loader)._tag ??= SecureRandom.hex(3));
   },
 
   set tag(tag: unknown) {

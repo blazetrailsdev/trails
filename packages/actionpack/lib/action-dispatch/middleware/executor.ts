@@ -60,7 +60,7 @@ export class Executor {
       });
       throw error;
     } finally {
-      if (!returned) state.completeBang();
+      if (!returned) await state.completeBang();
     }
   }
 }

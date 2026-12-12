@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { trailsPlugin } from "../lib/plugin.js";
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (e?: unknown) => void) => void;
@@ -39,6 +40,14 @@ describe("trailsPlugin", () => {
     const plugin = trailsPlugin({ app: okApp });
     expect(plugin.name).toBe("trails");
     expect(plugin.enforce).toBe("post");
+  });
+
+  it("raises on an unknown target, naming the known ones", () => {
+    expect(() => trailsPlugin({ target: "deno" as "node" })).toThrow(
+      new ArgumentError(
+        'Unknown trailsPlugin target "deno": expected one of node, cloudflare-worker, serverless-lambda',
+      ),
+    );
   });
 
   it("registers middleware via configureServer", async () => {

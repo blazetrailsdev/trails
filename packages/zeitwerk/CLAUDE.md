@@ -78,7 +78,22 @@ package it ships in is external to that graph.
 `Loader#importer` and `setLoadImporter` remain as seams for a host without the
 plugin until `importer-seams-are-deleted-once-trailmap-uses-the-plugin`. The
 URL carries the reload generation, so a reload through `importer` goes through
-it too. trails' own suite cannot see the second instance, because its vitest
+it too.
+
+**A host that can invalidate its graph reloads without a generation in the
+URL.** `trails server` in server mode sets `Loader#invalidator`. `unload`
+awaits it where it would install Node's resolve hook, handing it the test for
+"a file under this loader's reloadable roots", and the host drops those modules
+and registers its table again. Every later import then goes through the table,
+or through its import, at the file's own URL: no `zeitwerk=` is stamped and no
+resolve hook runs in that process. A `registerCompiledFiles` table that brings
+its own import replaces the one registered for the same root.
+
+`Config#tag` draws its random default on first read, not in the constructor:
+workerd refuses random bytes while modules evaluate, which is when a bundled
+application constructs its loaders.
+
+trails' own suite cannot see the second instance, because its vitest
 config aliases every package to its source; trailmap's suite is what found it.
 `@noRailsEquivalent PERMANENT`.
 
