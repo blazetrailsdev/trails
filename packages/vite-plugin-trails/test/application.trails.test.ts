@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const pkg = join(import.meta.dirname, "..");
 const trailties = join(pkg, "../trailties");
 
-const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-server-trails";
+const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 globalThis.__viteConfigs = (globalThis.__viteConfigs ?? 0) + 1;
 export default {
   plugins: [trailsPlugin(${options})],
@@ -32,7 +32,7 @@ async function app(options: string, files: Record<string, string> = {}): Promise
   root = join(trailties, "tmp", `server-mode-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   await cp(join(trailties, "test/fixtures/boot-app"), root, { recursive: true });
   await mkdir(join(root, "node_modules/@blazetrails"), { recursive: true });
-  await symlink(pkg, join(root, "node_modules/@blazetrails/vite-server-trails"));
+  await symlink(pkg, join(root, "node_modules/@blazetrails/vite-plugin-trails"));
   for (const name of ["@blazetrails/vite-trails", "vite-plugin-ruby"])
     await symlink(join(pkg, "node_modules", name), join(root, "node_modules", name));
   for (const [rel, body] of Object.entries({

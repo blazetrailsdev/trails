@@ -912,7 +912,7 @@ jobs:
           packages/tzinfo
           packages/vite-assets
           packages/vite-trails
-          packages/vite-server-trails
+          packages/vite-plugin-trails
           packages/vitest-matchers
           packages/warden
           packages/zeitwerk
@@ -1282,7 +1282,7 @@ jobs:
           packages/tzinfo
           packages/vite-assets
           packages/vite-trails
-          packages/vite-server-trails
+          packages/vite-plugin-trails
           packages/vitest-matchers
           packages/warden
           packages/zeitwerk

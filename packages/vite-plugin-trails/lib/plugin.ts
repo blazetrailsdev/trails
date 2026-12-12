@@ -3,20 +3,18 @@ import {
   mergeConfig,
   normalizePath,
   type BuildEnvironmentOptions,
-  type Connect,
   type Plugin,
   type RunnableDevEnvironment,
   type ViteDevServer,
 } from "vite";
-import { Handler } from "@blazetrails/rackup";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import { autoloadPlugin } from "./autoload.js";
+import { mountRackApp } from "./rack.js";
 
 export interface TrailsPluginOptions {
   app?: RackApp | RackMiddleware;
@@ -64,7 +62,6 @@ function isWorkspaceLinked(): boolean {
 /** @noRailsEquivalent PERMANENT */
 export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPluginApi> {
   const autoload = autoloadPlugin(applicationRoot);
-  let handler: InstanceType<typeof Handler.Node> | undefined;
   let root = "";
   let isBuilding = false;
   let entry = "";
@@ -243,7 +240,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         if (dirs.some((dir) => file.startsWith(`${dir}/`))) {
           restartNoticed = true;
           server.config.logger.warn(
-            `${file} changed. Reloading is off under @blazetrails/vite-server-trails: restart \`trails server\` to load it`,
+            `${file} changed. Reloading is off under @blazetrails/vite-plugin-trails: restart \`trails server\` to load it`,
           );
         }
       }
@@ -252,51 +249,12 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
 
     async configureServer(server: ViteDevServer) {
       if (!api.server && api.app === undefined) return;
-      const node = (await Handler.get("node")) as typeof Handler.Node;
       if (api.server) {
         server.restart = async () => {
           server.config.logger.warn("Restart `trails server` to apply the Vite config change");
         };
       }
-      const { hmr } = server.config.server;
-      const httpServer = server.httpServer ?? (typeof hmr === "object" ? hmr.server : undefined);
-      httpServer?.on("upgrade", (req, socket, head) => {
-        const protocol = req.headers["sec-websocket-protocol"];
-        if (protocol === "vite-hmr" || protocol === "vite-ping") return;
-        if (api.app === undefined) return;
-        handler ??= new node(api.app);
-        handler
-          .upgrade(
-            req as unknown as HttpRequest,
-            socket as unknown as HttpSocket,
-            head as Uint8Array,
-          )
-          .catch((error: unknown) => {
-            server.config.logger.error(
-              error instanceof Error ? (error.stack ?? error.message) : String(error),
-            );
-            socket.destroy();
-          });
-      });
-      const service: Connect.NextHandleFunction = (req, res, next) => {
-        if (api.app === undefined) return next();
-        handler ??= new node(api.app);
-        handler.service(req, res).catch(next);
-      };
-      const { base } = server.config;
-      const isBaseSplit = api.server && base !== "/";
-      if (isBaseSplit) {
-        server.middlewares.use((req, res, next) =>
-          req.url!.startsWith(base) ? next() : service(req, res, next),
-        );
-      }
-      return () => {
-        server.middlewares.use((req, res, next) => {
-          if (res.writableEnded) return;
-          if (isBaseSplit) req.url = req.originalUrl;
-          service(req, res, next);
-        });
-      };
+      return mountRackApp(server, api);
     },
   };
 }
