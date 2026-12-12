@@ -1008,6 +1008,7 @@
         "@blazetrails/rack",
         "@blazetrails/rackup",
         "@blazetrails/ruby-compat",
+        "@blazetrails/trailties",
         "vite@7.3.1"
       ],
       "upstreams": []
