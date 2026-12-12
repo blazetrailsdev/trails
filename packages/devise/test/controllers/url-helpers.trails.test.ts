@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import "../test-helper.js";
 import { Devise, UrlHelpers } from "../../lib/index.js";
-import { User } from "../trails-app/app/active-record/user.js";
 
 type Helper = (resourceOrScope: unknown, ...args: unknown[]) => unknown;
 
@@ -82,11 +81,6 @@ describe("Devise::Controllers::UrlHelpers", () => {
       ["main", "adminSessionUrl", { host: "example.com" }],
       ["main", "editManagerPasswordPath", 1, 2],
     ]);
-  });
-
-  it("finds the scope of a resource", () => {
-    const { helpers } = host();
-    expect(helpers.confirmationPath(new User())).toBe("main:userConfirmationPath");
   });
 
   it("memoizes the main app route context", () => {

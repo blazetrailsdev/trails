@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { normalizeRailsKind } from "../../lib/test-compare/assertion-kinds.js";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
 
@@ -178,6 +179,20 @@ describe("Ruby extractor receiver expect", () => {
     expect(cases["receiver"].count).toBe(1);
     expect(cases["receiver"].kinds).toEqual(["assert_equal"]);
   });
+});
+
+it("reads webrat's matchers as the assertions their ports make", () => {
+  const { page } = rubyTestCases(`
+    describe Foo do
+      it "page" do
+        assert_contain "a"
+        assert_contain %r{a}
+        assert_not_contain "a"
+        assert_have_selector "a"
+      end
+    end
+  `);
+  expect(page.kinds.map(normalizeRailsKind)).toEqual(["includes", "match", "excludes", "notNil"]);
 });
 
 describe("Ruby extractor spec titles", () => {

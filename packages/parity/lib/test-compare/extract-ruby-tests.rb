@@ -2709,6 +2709,7 @@ class TestExtractor
         unless @rspec_expects&.key?(node) || spec_value_receiver?(node)
           args = node[0] == :command ? node[2] : pending_args
           name = "assert_predicate" if name == "assert_operator" && predicate_operator?(positional_args(args))
+          name = "assert_match" if name == "assert_contain" && positional_args(args)&.dig(0, 0) == :regexp_literal
           results << (pending_never ? "#{name}_never" : name)
           values << literal_token(expected_arg(args, name))
         end
