@@ -565,7 +565,7 @@ describe("against the vendored schema.rb", () => {
   });
 
   it("keeps the primary-connection dogs table, not OtherDog's empty one", () => {
-    // schema.rb:559 declares dogs with columns; schema.rb:1462 declares a
+    // schema.rb:567 declares dogs with columns; schema.rb:1487 declares a
     // same-named table in a SECOND database. The latter must not clobber it.
     expect(railsTables.get("dogs")!.columns.size).toBeGreaterThan(0);
   });
@@ -734,7 +734,7 @@ describe("against the canonical registry", () => {
 
   it("reports a composite-PK column with the nullability schema.rb declares", async () => {
     // Rails' visit_PrimaryKeyDefinition (schema_creation.rb:79-81) emits only
-    // PRIMARY KEY (a, b), and schema.rb:243-250 declares cpk_books.author_id as
+    // PRIMARY KEY (a, b), and schema.rb:253-260 declares cpk_books.author_id as
     // a bare t.integer — so the declared view is nullable, and the DDL the
     // registry lays says the same: TableBuilder.col forces no NOT NULL on
     // composite-PK columns.

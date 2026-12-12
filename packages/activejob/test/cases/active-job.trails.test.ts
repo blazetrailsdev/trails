@@ -28,6 +28,7 @@ describe("ActiveJob", () => {
       "Arguments",
       "DeserializationError",
       "SerializationError",
+      "UnknownJobClassError",
       "EnqueueAfterTransactionCommit",
       "Serializers",
       "ConfiguredJob",

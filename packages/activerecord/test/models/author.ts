@@ -18,6 +18,7 @@ import type { Owner } from "./owner.js";
 import type { Post } from "./post.js";
 import type { PostWithDefaultInclude } from "./post.js";
 import type { PostWithSpecialCategorization } from "./post.js";
+import type { PostWithWhereDefaultScope } from "./post.js";
 import type { PublishedBook } from "./book.js";
 import { Rating } from "./rating.js";
 import type { SerializedPost } from "./post.js";
@@ -79,6 +80,8 @@ export class Author extends Base {
   declare specialPosts: AssociationProxy<SpecialPost>;
   declare specialPostComments: AssociationProxy<Comment>;
   declare specialPostsWithDefaultScope: AssociationProxy<SpecialPostWithDefaultScope>;
+  declare postsWithWhereDefaultScope: AssociationProxy<PostWithWhereDefaultScope>;
+  declare commentsOnPostsWithWhereDefaultScope: AssociationProxy<Comment>;
   declare stiPosts: AssociationProxy<StiPost>;
   declare stiPostComments: AssociationProxy<Comment>;
   declare specialNonexistentPosts: AssociationProxy<SpecialPost>;
@@ -483,6 +486,12 @@ export class Author extends Base {
     this.hasMany("specialPosts");
     this.hasMany("specialPostComments", { through: "specialPosts", source: "comments" });
     this.hasMany("specialPostsWithDefaultScope", { className: "SpecialPostWithDefaultScope" });
+
+    this.hasMany("postsWithWhereDefaultScope", { className: "PostWithWhereDefaultScope" });
+    this.hasMany("commentsOnPostsWithWhereDefaultScope", {
+      through: "postsWithWhereDefaultScope",
+      source: "comments",
+    });
 
     this.hasMany("stiPosts", { className: "StiPost" });
     this.hasMany("stiPostComments", { through: "stiPosts", source: "comments" });

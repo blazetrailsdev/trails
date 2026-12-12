@@ -4,7 +4,8 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Relation } from "../../lib/relation.js";
 import type { Time as RubyTime } from "@blazetrails/date";
 import type { Club } from "./club.js";
-import type { Member } from "./member.js";
+import type { Member, SimpleMember } from "./member.js";
+import type { Sponsor } from "./sponsor.js";
 import { Base } from "../../lib/base.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -54,6 +55,9 @@ export class Membership extends Base {
     this.inheritanceColumn = "type";
     this.belongsTo("member");
     this.belongsTo("club");
+    this.hasOne("sponsor", { through: "club" });
+
+    this.belongsTo("simpleMember", { foreignKey: "member_id" });
   }
 }
 constSet(TopLevel, "Membership", Membership);
@@ -64,6 +68,10 @@ export interface Membership {
   set member(value: Member | null);
   get club(): Club | null | Promise<Club | null>;
   set club(value: Club | null);
+  get sponsor(): Sponsor | null | Promise<Sponsor | null>;
+  set sponsor(value: Sponsor | null);
+  get simpleMember(): SimpleMember | null | Promise<SimpleMember | null>;
+  set simpleMember(value: SimpleMember | null);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

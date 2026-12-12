@@ -9,6 +9,7 @@ import type { AuthorAddress } from "./author.js";
 import type { AuthorFavorite } from "./author.js";
 import type { Categorization } from "./categorization.js";
 import type { Category } from "./category.js";
+import type { CommentOnPostWithWhereDefaultScope } from "./comment.js";
 import type { CommentThatAutomaticallyAltersPostBody } from "./comment.js";
 import type { CommentWithDefaultScopeReferencesAssociation } from "./comment.js";
 import type { Essay } from "./essay.js";
@@ -879,6 +880,35 @@ export class PostWithDefaultScope extends Base {
 }
 constSet(TopLevel, "PostWithDefaultScope", PostWithDefaultScope);
 DescendantsTracker.registerSubclass(Base, PostWithDefaultScope);
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class PostWithWhereDefaultScope extends Base {
+  declare comments: AssociationProxy<CommentOnPostWithWhereDefaultScope>;
+
+  static {
+    this.inheritanceColumn = "disabled";
+    this._tableName = "posts";
+    this.defaultScope(function () {
+      return this.where({ deleted_at: null });
+    });
+
+    this.belongsTo("author");
+    this.hasMany(
+      "comments",
+      function () {
+        return this.unscope({ ":where": "deleted_at" });
+      },
+      { className: "CommentOnPostWithWhereDefaultScope", foreignKey: "post_id" },
+    );
+  }
+}
+constSet(TopLevel, "PostWithWhereDefaultScope", PostWithWhereDefaultScope);
+DescendantsTracker.registerSubclass(Base, PostWithWhereDefaultScope);
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface PostWithWhereDefaultScope {
+  get author(): Author | null | Promise<Author | null>;
+  set author(value: Author | null);
+}
 
 export class PostWithPreloadDefaultScope extends Base {
   declare readers: AssociationProxy<Reader>;

@@ -220,7 +220,7 @@ The alternatives each lose more than they buy:
 
 The `permanent_connection_checkout = :disallowed` flag was armed by #7781.
 Rails' `active_record.define_attribute_methods` initializer is taken only under
-the guard at `railtie.rb:169`
+the guard at `railtie.rb:172`
 (`!check_schema_cache_dump_version && app.config.eager_load && !Rails.env.local?`);
 trails' boot-time warm ignores the `eager_load` / `check_schema_cache_dump_version`
 arms because in trails first touch IS a cold `new` in every env.
@@ -311,9 +311,9 @@ decision (trails#8342, 2026-10-01). The reasons:
   `@async ? Promise::Complete.new(result) : result` has one arm.
 
 The `Promise::Complete` sites in Rails: `calculate`'s `none` arms
-(`relation/calculations.rb:224,227`), `pluck` (`:294,303`), `pick` (`:355`) and
-`ids` (`:382`) on a loaded relation, `StatementCache#execute`'s
-`Promise.wrap([])` (`statement_cache.rb:155`), and `FutureResult#then`
+(`relation/calculations.rb:224,227`), `pluck` (`:299,308`), `pick` (`:360`) and
+`ids` (`:387`) on a loaded relation, `StatementCache#execute`'s
+`Promise::Complete.new([])` (`statement_cache.rb:159`), and `FutureResult#then`
 (`future_result.rb:22,82`).
 
 ## An action's name is its method's name
@@ -454,7 +454,7 @@ The operator reversed two rulings on 2026-10-30, in RFC 0213.
   Lookup now walks the namespaces; an import is still right for a known name.
 - **The former no-autoloader ruling.** Its premise was that Zeitwerk is not vendored,
   so a port would have no Ruby source to mirror. Vendoring v2.7.2, the version
-  Rails 8.0.2 locked (2.7.3 at `vendor/rails/v8.1.4.1/Gemfile.lock:698`), removes that, and
+  Rails 8.0.2 locked (2.8.1 at `vendor/rails/v8.1.4.1/Gemfile.lock:676`), removes that, and
   only `Module#autoload` lacks a JS form. The application scan in
   `packages/trailties/lib/application/finisher.ts` was an invented loader with
   no file contract and no reload.

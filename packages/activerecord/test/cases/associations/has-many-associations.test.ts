@@ -3818,7 +3818,7 @@ describe("HasManyAssociationsTest", () => {
     });
 
     expect(error.message).toBe(
-      "Unknown key: :trough. Valid keys are: :className, :anonymousClass, :primaryKey, :foreignKey, :dependent, :validate, :inverseOf, :strictLoading, :queryConstraints, :autosave, :beforeAdd, :afterAdd, :beforeRemove, :afterRemove, :extend, :counterCache, :joinTable, :indexErrors, :as, :through",
+      "Unknown key: :trough. Valid keys are: :anonymousClass, :primaryKey, :foreignKey, :dependent, :validate, :inverseOf, :strictLoading, :queryConstraints, :deprecated, :autosave, :className, :beforeAdd, :afterAdd, :beforeRemove, :afterRemove, :extend, :counterCache, :joinTable, :indexErrors, :as, :through",
     );
   });
 

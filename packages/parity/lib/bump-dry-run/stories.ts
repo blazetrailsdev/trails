@@ -8,7 +8,13 @@
  * Hard rules: no node:* imports, no process.*, no I/O.
  */
 
-import { testIndex, type PairSeedRow, type RubyTestManifest, type TestSeedRow } from "./ledger.js";
+import {
+  testDelta,
+  testIndex,
+  type PairSeedRow,
+  type RubyTestManifest,
+  type TestSeedRow,
+} from "./ledger.js";
 
 export interface Subsystem {
   name: string;
@@ -89,12 +95,16 @@ function testWork(input: StoryInput): Map<string, Map<string, TestFileWork>> {
         .filter((r) => r.package === pkg && r.kind === "moved")
         .flatMap((r) => [`${r.rubyFile} ${r.path}`, `${r.rubyFile} ${r.toPath ?? r.path}`]),
     );
+    const renamed = new Set(
+      testDelta(input.fromTests, input.toTests, pkg).moved.map(({ from }) => from),
+    );
     const missing = (tc: { file: string; description: string }) =>
       input.missing.get(`${pkg} ${tc.file}`)?.has(tc.description) ?? true;
     for (const [key, tc] of c)
       if (!a.has(key) && !moved.has(key) && missing(tc)) at(pkg, tc.file).added.push(tc.path);
     for (const [key, tc] of a)
-      if (!c.has(key) && !moved.has(key)) at(pkg, tc.file).removed.push(tc.path);
+      if (!c.has(key) && !moved.has(key) && !renamed.has(key))
+        at(pkg, tc.file).removed.push(tc.path);
   }
   for (const r of input.testRows)
     at(r.package, r.rubyFile).changed.push(r.kind === "moved" ? `${r.path} → ${r.toPath}` : r.path);
@@ -164,13 +174,17 @@ export function planStories(input: StoryInput): Story[] {
   return stories;
 }
 
+function code(text: string): string {
+  return text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``;
+}
+
 function list(title: string, items: readonly string[]): string[] {
   const span = (i: string) =>
     i
       .split(" > ")
       .map((seg) => seg.replace(/\s+/g, " ").trim())
       .join(" > ");
-  return items.length === 0 ? [] : [`${title}:`, "", ...items.map((i) => `- \`${span(i)}\``), ""];
+  return items.length === 0 ? [] : [`${title}:`, "", ...items.map((i) => `- ${code(span(i))}`), ""];
 }
 
 export function renderStory(input: StoryInput, s: Story, cluster: string): string {
@@ -204,7 +218,7 @@ export function renderStory(input: StoryInput, s: Story, cluster: string): strin
       `(${input.from} → ${input.to}): ${rows} ledger row(s) in ${s.libFiles.size} Ruby file(s), and ` +
       `${testCount} test(s) added, removed or changed upstream in ${s.testFiles.size} test file(s). ` +
       "The ledger is the authority; this list is its snapshot. Added tests the test comparer already matches are omitted. " +
-      "The PR LOC ceiling is waived for this story (RFC 0191, `generate-the-rails-8-0-5-1-burn-down-stories`).",
+      'The PR LOC ceiling is waived for this story; see this RFC\'s README, "The LOC ceiling".',
     "",
   ];
   for (const [file, fileRows] of s.libFiles) {

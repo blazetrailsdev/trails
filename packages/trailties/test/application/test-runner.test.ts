@@ -358,7 +358,7 @@ describe.concurrent("TestRunnerTest", { timeout: 600_000 }, () => {
     expect(await t.runTestCommand("")).toMatch("0 failures, 0 errors, 0 skips");
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)" — a test file runs only under Vitest, so `node test/models/post.test.ts` has no runner to autorun it.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)" — a test file runs only under Vitest, so `node test/models/post.test.ts` has no runner to autorun it.
   it.skip("run with ruby command", async (t) => {
     await t.appFile(
       "test/models/post.test.ts",

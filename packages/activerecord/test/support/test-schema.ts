@@ -183,6 +183,7 @@ export const TEST_SCHEMA: Schema = {
       name: { type: "string", default: "<untitled>", limit: 1024 },
       original_name: "string",
       logo: "binary",
+      metadata: "json",
       created_at: "datetime",
       updated_at: "datetime",
     },
@@ -336,6 +337,8 @@ export const TEST_SCHEMA: Schema = {
     shop_id: "integer",
     status: "string",
     books_count: { type: "integer", default: 0 },
+    created_at: { type: "datetime", null: false },
+    updated_at: { type: "datetime", null: false },
   },
 
   cpk_order_tags: {
@@ -536,16 +539,16 @@ export const TEST_SCHEMA: Schema = {
     developer: { type: "integer", null: false },
     extendedWarranty: { type: "integer", null: false },
     timezone: "integer",
-    created_at: "datetime",
-    updated_at: "datetime",
+    created_at: { type: "datetime", null: false },
+    updated_at: { type: "datetime", null: false },
   },
 
   computers_developers: {
     columns: {
       computer_id: "big_integer",
       developer_id: "big_integer",
-      created_at: "datetime",
-      updated_at: "datetime",
+      created_at: { type: "datetime", null: false },
+      updated_at: { type: "datetime", null: false },
     },
     indexes: [{ columns: "computer_id" }, { columns: "developer_id" }],
     primaryKey: false,
@@ -717,6 +720,11 @@ export const TEST_SCHEMA: Schema = {
 
   engines: {
     car_id: "big_integer",
+  },
+
+  enrollments: {
+    program_id: "integer",
+    member_id: "integer",
   },
 
   entrants: {
@@ -1187,8 +1195,8 @@ export const TEST_SCHEMA: Schema = {
       name: "string",
       owner_id: "integer",
       integer: { type: "integer", null: true },
-      created_at: "datetime",
-      updated_at: "datetime",
+      created_at: { type: "datetime", null: false },
+      updated_at: { type: "datetime", null: false },
     },
     primaryKey: ["pet_id"],
   },
@@ -1212,6 +1220,7 @@ export const TEST_SCHEMA: Schema = {
       indestructible_tags_count: { type: "integer", default: 0 },
       tags_with_destroy_count: { type: "integer", default: 0 },
       tags_with_nullify_count: { type: "integer", default: 0 },
+      deleted_at: "datetime",
     },
     indexes: [{ columns: "author_id" }],
   },
@@ -1251,6 +1260,16 @@ export const TEST_SCHEMA: Schema = {
       discounted_price: "decimal",
     },
     indexes: [{ columns: "collection_id" }, { columns: "type_id" }],
+  },
+
+  program_offerings: {
+    club_id: "integer",
+    program_id: "integer",
+    start_date: "datetime",
+  },
+
+  programs: {
+    name: "string",
   },
 
   product_types: {
@@ -1638,8 +1657,8 @@ export const TEST_SCHEMA: Schema = {
     department_id: "integer",
     employable_list_type: "string",
     employable_list_id: "integer",
-    created_at: "datetime",
-    updated_at: "datetime",
+    created_at: { type: "datetime", null: false },
+    updated_at: { type: "datetime", null: false },
   },
   recipes: { chef_id: "integer", hotel_id: "integer" },
 

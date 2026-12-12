@@ -19,6 +19,7 @@ interface SyncAssignmentHost {
     syncWrite(value: unknown): void;
     syncIdsWrite(value: unknown): void;
   };
+  deprecatedAssociationsApiGuard(association: AssociationProxyLike, methodName: string): void;
   [assigningSynchronously]?: boolean;
 }
 
@@ -28,6 +29,7 @@ export class CollectionAssociation extends Association {
   static override validOptions(options: Record<string, unknown>): string[] {
     return [
       ...super.validOptions(options),
+      "className",
       "beforeAdd",
       "afterAdd",
       "beforeRemove",
@@ -97,7 +99,9 @@ export class CollectionAssociation extends Association {
 
     rbModDefineMethod(mixin, idsName(name), {
       get(this: AssociationInstanceHost) {
-        return this.association(name).idsReader();
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, idsName(name));
+        return association.idsReader();
       },
     });
   }
@@ -111,6 +115,7 @@ export class CollectionAssociation extends Association {
       `${idsName(name)}=`,
       function (this: SyncAssignmentHost, value: unknown) {
         const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, `${idsName(name)}=`);
         if (this[assigningSynchronously]) {
           return association.syncIdsWrite(value);
         }

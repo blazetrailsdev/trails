@@ -4,6 +4,7 @@ import "./relation.js";
 import type { Relation } from "./relation.js";
 import { Associations as AssociationsNamespace } from "./namespaces.js";
 
+import { Deprecation } from "./associations/deprecation.js";
 import { AssociationNotFoundError } from "./associations/errors.js";
 import type { Association as AssociationInstance } from "./associations/association.js";
 export { joinTableName as joinHabtmTableNames } from "./migration/join-table.js";
@@ -58,6 +59,7 @@ export interface AssociationOptions {
   associationForeignKey?: string;
   foreignType?: string;
   strictLoading?: boolean;
+  deprecated?: boolean;
   indexErrors?: boolean | "nestedAttributesOrder";
 }
 
@@ -187,6 +189,7 @@ export class Associations {
       "className",
       "extend",
       "strictLoading",
+      "deprecated",
     ] as const) {
       if (Object.hasOwn(options, k)) hmOptions[k] = options[k];
     }
@@ -251,8 +254,28 @@ export function initializeDup(this: Base, other: unknown): void {
   rbCallSuper(this, initializeDup, other);
 }
 
+/** @internal */
+export function deprecatedAssociationsApiGuard(
+  this: Base,
+  association: AssociationInstance,
+  methodName: string,
+): void {
+  Deprecation.guard(association.reflection, () => `the method ${methodName} was invoked`);
+}
+
+/** @internal */
+export function reportDeprecatedAssociation(
+  this: Base,
+  reflection: AssociationReflection | ThroughReflection,
+  { context }: { context: string },
+): void {
+  Deprecation.report(reflection, { context });
+}
+
 Object.assign(AssociationsNamespace, {
   initializeDup,
+  deprecatedAssociationsApiGuard,
+  reportDeprecatedAssociation,
 });
 
 /** @internal */

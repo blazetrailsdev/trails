@@ -209,7 +209,7 @@ function toError(value: unknown): Error {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PostgreSQLAdapter
-  extends AbstractAdapter
+  extends AbstractAdapter<PG.Result>
   implements
     DatabaseAdapter,
     ValidateConstraintStatements,
@@ -1581,13 +1581,6 @@ export interface PostgreSQLAdapter {
   unescapeBytea: typeof quotingUnescapeBytea;
 
   query(sql: string, name?: string | null): Promise<unknown[][]>;
-
-  /** @noRailsEquivalent CONVERGEABLE pg-adapter-execute-narrows-result-without-a-rails-override */
-  execute(
-    sql: string | null,
-    name?: string | null,
-    options?: { allowRetry?: boolean },
-  ): Promise<PG.Result>;
 
   execInsert(
     sql: string,

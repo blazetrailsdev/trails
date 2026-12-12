@@ -178,7 +178,7 @@ export default defineConfig(
       // byte-for-byte copies of
       // vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/journey/visualizer/, and
       // index.html.tse is that directory's index.html.erb. TransitionTable#visualizer
-      // reads all three off disk (transition_table.rb:128-131).
+      // reads all three off disk (transition_table.rb:131-134).
       "packages/actionpack/lib/action-dispatch/journey/visualizer/**",
       // Byte-for-byte copies of vendor/rails/v8.1.4.1/actionpack/test/fixtures/{public,公共}.
       "packages/actionpack/test/fixtures/public/**",

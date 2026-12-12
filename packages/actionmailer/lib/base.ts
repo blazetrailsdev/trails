@@ -576,7 +576,7 @@ export class Base extends AbstractController.Base {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- `include Rescuable` (`action_mailer/base.rb:480`). */
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- `include Rescuable` (`action_mailer/base.rb:481`). */
 export interface Base
   extends Included<typeof Rescuable>, Included<typeof DeliveryMethods>, ParameterizedIncluded {
   readonly lookupContext: ReturnType<typeof ActionView.lookupContext>;

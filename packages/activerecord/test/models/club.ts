@@ -5,8 +5,10 @@ import type { ScopeOn } from "../../lib/scoping/named.js";
 import type { AssociationProxy } from "../../lib/associations/collection-proxy.js";
 import type { Relation } from "../../lib/relation.js";
 import type { Category } from "./category.js";
-import type { Member } from "./member.js";
+import type { Member, SimpleMember } from "./member.js";
 import type { Membership } from "./membership.js";
+import type { Program } from "./program.js";
+import type { ProgramOffering } from "./program-offering.js";
 import type { Sponsor } from "./sponsor.js";
 import type { SuperMembership } from "./membership.js";
 import { Base } from "../../lib/base.js";
@@ -24,6 +26,10 @@ export class Club extends Base {
   declare favorites: AssociationProxy<Member>;
   declare customMemberships: AssociationProxy<Membership>;
   declare customFavorites: AssociationProxy<Member>;
+  declare programOfferings: AssociationProxy<ProgramOffering>;
+  declare programs: AssociationProxy<Program>;
+  declare simpleMemberships: AssociationProxy<Membership>;
+  declare simpleMembers: AssociationProxy<SimpleMember>;
   declare static general: () => Relation<Club>;
   declare category_id: number;
   declare name: string;
@@ -68,6 +74,13 @@ export class Club extends Base {
         .where({ categories: { name: "General" } })
         .unscope(":limit");
     });
+
+    this.hasMany("programOfferings");
+    this.hasMany("programs", { through: "programOfferings" });
+
+    this.hasMany("simpleMemberships", { className: "Membership" });
+    this.hasMany("simpleMembers", { through: "simpleMemberships", foreignKey: "member_id" });
+
     this.acceptsNestedAttributesFor("membership");
   }
 

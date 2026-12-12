@@ -40,7 +40,7 @@ one action with a conversion between them was rejected in favour of one rule.
 
 **A non-action helper is `_`-prefixed or `#private`.** Rails' `action_methods`
 is `public_instance_methods(true) - internal_methods`
-(`actionpack/lib/abstract_controller/base.rb:77-107`), so a `private def` helper
+(`actionpack/lib/abstract_controller/base.rb:77-108`), so a `private def` helper
 is never an action. TypeScript's `private` keyword leaves nothing at run time
 (CLAUDE.md, "Method visibility is compile-time only"), so a `private` method is
 listed by `actionMethods()` and dispatchable through a dynamic `:action`
@@ -69,7 +69,7 @@ name becomes a file name or a locale key, and each site carries
   (`abstract-controller/translation.ts`)
 - `RouteInfo#viewPath` (`trailties/lib/commands/unused-routes.ts`)
 - `ActionMailer::Base#collectResponsesFromTemplates`
-  (`actionmailer/lib/base.ts`; `base.rb:991-1002`), which also dasherizes the
+  (`actionmailer/lib/base.ts`; `base.rb:1002-1013`), which also dasherizes the
   default `mailer_name` directory, as `localPrefixes` does
 
 The DIRECTORY a controller's templates are looked up in is kebab-case too.
@@ -119,12 +119,12 @@ This is ratified repo-wide here by the operator.
 ## A `null` positional keeps its url-helper slot (`UrlHelper#handle_positional_args`)
 
 Rails' `handle_positional_args`
-(`actionpack/lib/action_dispatch/routing/route_set.rb:292-318`) removes every
+(`actionpack/lib/action_dispatch/routing/route_set.rb:290-316`) removes every
 `inner_options` key from `path_params`, then merges `inner_options` over the
 positional values. In Ruby, `product_path(nil, "id" => "url-tested")` still
 fails generation, because the String key `"id"` is not the Symbol `:id` the
 positional `nil` fills
-(`actionpack/test/dispatch/routing_test.rb:4981-4984`).
+(`actionpack/test/dispatch/routing_test.rb:5101-5104`).
 
 A Ruby Symbol is a JS string (§ "A Ruby Symbol is a JS string, never a JS
 `Symbol`" in the root CLAUDE.md), so trails has one key `id` for both. One of
@@ -162,7 +162,7 @@ mechanism that holds the same fact:
 | inline screenshot env (`screenshot_helper.rb:122`)      | `RAILS_SYSTEM_TESTING_SCREENSHOT` only                          |
 | session reset (`setup_and_teardown.rb:16`)              | close the test's browser context in `afterTeardown`             |
 | test `metadata` (`screenshot_helper.rb:57`)             | the Vitest task's `meta`                                        |
-| driver path (`browser.rb:65-72`, `Service.driver_path`) | `serviceDriverPath` in `browser.ts`, keyed by browser type      |
+| driver path (`browser.rb:65-74`, `Service.driver_path`) | `serviceDriverPath` in `browser.ts`, keyed by browser type      |
 
 Rules that follow:
 
@@ -176,7 +176,7 @@ Rules that follow:
 - **The screenshot directory is a setting, not a config read.** Vitest does
   not serialize `browser.screenshotDirectory` to a worker, and a value read
   through `inject` cannot be changed by a test, where Rails' test sets the
-  save path and restores it (`screenshot_helper_test.rb:39-48`). So
+  save path and restores it (`screenshot_helper_test.rb:40-49`). So
   `ScreenshotHelper.screenshotDirectory` holds it, seeded from
   `inject("screenshotDirectory")`.
 - **webrat follows the same rule.** A gem test written against webrat
@@ -215,7 +215,7 @@ templates became async.
 ## Request params are a null-prototype plain object (`ParamBuilder#make_params`)
 
 Rails' `make_params` answers `ActiveSupport::HashWithIndifferentAccess.new`
-(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/http/param_builder.rb:162-164`).
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/http/param_builder.rb:163-165`).
 trails' `makeParams` answers `Object.create(null)`, and `paramsHashType`
 accepts a null-prototype or plain object. A params hash is keyed by the
 request's own strings, so the String/Symbol folding is the identity.
@@ -245,7 +245,7 @@ each site, and would still be wrong as soon as an `await` interleaved two
 handlers.
 
 Rails' `RackBody#each` and `Response#each`
-(`action_dispatch/http/response.rb:77-82`, `:526-528`) are synchronous, because
+(`action_dispatch/http/response.rb:77-82`, `:540-542`) are synchronous, because
 a Ruby server iterates the body on the thread that waits for `Live::Buffer`'s
 queue. A Node handler cannot block its thread, so trails' Rack handlers write a
 body with `for await` (`packages/rack/lib/handler/node.ts`), and a streamed
@@ -266,7 +266,7 @@ rails-dom-testing picks `Nokogiri::HTML4` or `HTML5` parser classes by
 `default_html_version`, which defaults to `:html4`
 (`vendor/rails-dom-testing/v2.3.0/lib/rails/dom/testing.rb:12,19-48`). A Rails 7.1+
 app sets it to `:html5` through the gem's railtie (`railtie.rb:7-10`,
-`railties/lib/rails/application/configuration.rb:276`). `@blazetrails/nokogiri` is
+`railties/lib/rails/application/configuration.rb:274`). `@blazetrails/nokogiri` is
 backed by parse5 and has no HTML4 parser. **trails' DOM testing is HTML5 only**:
 `Testing.defaultHtmlVersion` defaults to `:html5`, no railtie copies
 `domTestingDefaultHtmlVersion`, and the `:html4` arm of `chooseHtmlParser` raises
@@ -275,10 +275,10 @@ the operator on 2026-10-15 (trails#8947). There is no story to add an HTML4 pars
 
 ## A colon-leading route path is a Symbol (`Mapper#map_match`'s `path_types`)
 
-`Mapper#map_match` (`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/mapper.rb:1962-2006`)
+`Mapper#map_match` (`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/mapper.rb:2131-2163`)
 groups its paths by class: a String is a path (`post ":action"` draws
 `/:action(.:format)` with a dynamic segment), a Symbol is an action
-(`post :action` draws `/action(.:format)`, `path_for_action`, `:1887-1895`).
+(`post :action` draws `/action(.:format)`, `path_for_action`, `:2056-2064`).
 A Ruby Symbol is a colon-leading JS string (root CLAUDE.md, § "Ruby idioms that
 do not translate literally"), so the two are one JS value at the Mapper's
 signature, and `mapMatch` reads `/^:\w+[?!=]?$/` as the Symbol arm.
@@ -286,7 +286,7 @@ signature, and `mapMatch` reads `/^:\w+[?!=]?$/` as the Symbol arm.
 So a String path that starts with `:` is written with its leading slash:
 Rails' `post ":action", to: ...`
 (`actionpack/test/dispatch/request/multipart_params_parsing_test.rb:162`) is
-`this.post("/:action", { to })`. `Mapping.normalize_path` (`mapper.rb:116-117`, called at `:2058`)
+`this.post("/:action", { to })`. `Mapping.normalize_path` (`mapper.rb:116-117`, called at `:2210`)
 draws both spellings as the same route. Ruled by the operator on 2026-11-06.
 
 ## `method_missing` definers in this package

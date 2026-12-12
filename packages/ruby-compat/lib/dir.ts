@@ -218,9 +218,9 @@ async function globHelperAsync(
  * `Dir` (`vendor/ruby/v3.3.11/dir.c:3632` `rb_cDir`), the sliver of it trails calls.
  *
  * Rails reaches directories through this class — `Dir.children(cache_path)` in
- * `vendor/rails/v8.1.4.1/activesupport/lib/active_support/cache/file_store.rb:34`,
- * `Dir.delete(dir)` at `file_store.rb:198`, `Dir.each_child(dir)` at
- * `file_store.rb:210` — so trails reaches them through a class of the same
+ * `vendor/rails/v8.1.4.1/activesupport/lib/active_support/cache/file_store.rb:35`,
+ * `Dir.delete(dir)` at `file_store.rb:199`, `Dir.each_child(dir)` at
+ * `file_store.rb:211` — so trails reaches them through a class of the same
  * name. The backend is the `FsAdapter` contract in `./fs-adapter.js`.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Dir` (`vendor/ruby/v3.3.11/dir.c:3632`),
