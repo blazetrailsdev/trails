@@ -54,11 +54,26 @@ describe("the virtual:trails/autoload table", () => {
     });
   });
 
-  it("leaves a root with no config/environment alone", async () => {
+  it("raises for a root with no config/environment", async () => {
     const files: [string, string][] = [["app/models/user.ts", "export class User {}"]];
     await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
       setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
-      expect(await get(Object, "User")).toBeTruthy();
+      await expect(get(Object, "User")).rejects.toThrow(/no virtual:trails\/autoload table/);
+    });
+  });
+
+  it("ignores a marker a process outside a vitest worker inherited", async () => {
+    const files: [string, string][] = [["app/models/user.ts", "export class User {}"]];
+    const globals = globalThis as { __vitest_worker__?: unknown };
+    const worker = Object.getOwnPropertyDescriptor(globals, "__vitest_worker__")!;
+    await withSetup(loader, files, { dirs: ["app/models"] }, async () => {
+      setEnv("TRAILS_AUTOLOAD_TABLE", File.expandPath("app"));
+      delete globals.__vitest_worker__;
+      try {
+        expect(await get(Object, "User")).toBeTruthy();
+      } finally {
+        Object.defineProperty(globals, "__vitest_worker__", worker);
+      }
     });
   });
 

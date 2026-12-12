@@ -54,8 +54,7 @@ Trails.application.configure(function () { this.config.enableReloading = true; }
 
 function run(command: string[], env: Record<string, string> = {}) {
   const { TRAILS_ENV: _trails, RACK_ENV: _rack, NODE_ENV: _node, ...inherited } = process.env;
-  for (const name of Object.keys(inherited))
-    if (/^(VITEST|TRAILS_AUTOLOAD)/.test(name)) delete inherited[name];
+  for (const name of Object.keys(inherited)) if (/^VITEST/.test(name)) delete inherited[name];
   child = spawn(process.execPath, command, { cwd: root, env: { ...inherited, ...env } });
   const result = { output: "", code: new Promise<number | null>(() => {}) };
   const append = (chunk: unknown) => (result.output += String(chunk));

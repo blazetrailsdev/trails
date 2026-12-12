@@ -4,8 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
-process.chdir(root);
+process.chdir(app.getAppPath());
 process.env.TRAILS_ENV ??= app.isPackaged ? "production" : "development";
 if (process.env.TRAILS_ENV === "production") {
   const userData = app.getPath("userData");

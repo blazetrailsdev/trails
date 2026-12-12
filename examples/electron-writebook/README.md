@@ -14,20 +14,22 @@ code, stylesheets and icons are used under the MIT license.
 
 ## How it runs
 
+`vite build` writes the client assets to `public/assets` and the main process, with the
+application, to `dist` (`trailsPlugin({ target: "node", entry: "electron/main.ts" })`).
 `electron/main.ts` boots trails, runs `DatabaseTasks.prepareAll()`, serves the app with rackup's
 Node handler on a random `127.0.0.1` port, and opens a `BrowserWindow` on it. The database is
 SQLite through the `node-sqlite` adapter, so nothing needs rebuilding for Electron's ABI. Uploads
 go to Active Storage's disk service. In production, both live in the OS app-data directory.
 
-| Writebook (Rails 8)                  | Here                                                                                     |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- |
-| importmap + propshaft                | Vite bundles `app/javascript`; `pnpm build:assets` copies `app/assets` flat to `/assets` |
-| `stimulus-loading` eager load        | the static manifest `bin/trails stimulus:manifest:update` writes                         |
-| Stimulus controllers, `house.min.js` | copied byte-for-byte                                                                     |
-| redcarpet + rouge                    | `lib/redcarpet.ts`, a stand-in over `marked` (story `redcarpet-port`)                    |
-| rqrcode QR dialogs                   | omitted (story `rqrcode-port`)                                                           |
-| jbuilder upload response             | `render json:` (story `jbuilder-port`)                                                   |
-| `Migration[8.2]`                     | `Migration.get(8.0)`; trails targets Rails 8.0                                           |
+| Writebook (Rails 8)                  | Here                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| importmap + propshaft                | Vite bundles `app/javascript` and copies `app/assets` flat to `/assets` |
+| `stimulus-loading` eager load        | the static manifest `bin/trails stimulus:manifest:update` writes        |
+| Stimulus controllers, `house.min.js` | copied byte-for-byte                                                    |
+| redcarpet + rouge                    | `lib/redcarpet.ts`, a stand-in over `marked` (story `redcarpet-port`)   |
+| rqrcode QR dialogs                   | omitted (story `rqrcode-port`)                                          |
+| jbuilder upload response             | `render json:` (story `jbuilder-port`)                                  |
+| `Migration[8.2]`                     | `Migration.get(8.0)`; trails targets Rails 8.0                          |
 
 ## Framework stories it waits on
 
@@ -48,7 +50,7 @@ boot:
 From the repo root, run `pnpm install` and `pnpm build` once. Then, from this directory:
 
 ```sh
-pnpm build   # compile the views and the JavaScript/CSS
+pnpm build   # vite build: the main process, the views and the JavaScript/CSS
 pnpm start   # electron .
 ```
 

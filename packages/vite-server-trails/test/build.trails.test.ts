@@ -1,0 +1,131 @@
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { cp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const pkg = join(import.meta.dirname, "..");
+const trailties = join(pkg, "../trailties");
+const vite = join(pkg, "node_modules/vite/bin/vite.js");
+const rackup = join(pkg, "node_modules/@blazetrails/rackup/bin/rackup.js");
+const PLUGIN = "node_modules/@blazetrails/vite-server-trails";
+
+const WITHOUT_VITE = `import { registerHooks } from "node:module";
+registerHooks({
+  resolve(specifier, context, next) {
+    const resolved = next(specifier, context);
+    if (/\\/node_modules\\/(vite|rollup|esbuild)\\/|\\/vite-server-trails\\//.test(resolved.url))
+      throw new Error("not installed: " + resolved.url);
+    return resolved;
+  },
+});
+`;
+
+const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-server-trails";
+export default {
+  plugins: [trailsPlugin(${options})],
+  publicDir: false,
+  build: { outDir: "public/assets", rollupOptions: { input: { app: "app/assets/app.css" } } },
+};
+`;
+
+describe("vite build with target: node", () => {
+  let root = "";
+  let child: ChildProcess | undefined;
+  let env: NodeJS.ProcessEnv = {};
+
+  beforeEach(async () => {
+    const { NODE_ENV: _node, RACK_ENV: _rack, ...inherited } = process.env;
+    for (const name of Object.keys(inherited)) if (/^VITEST/.test(name)) delete inherited[name];
+    env = { ...inherited, TRAILS_ENV: "test", SECRET_KEY_BASE: "secret" };
+    root = join(trailties, "tmp", `build-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    await cp(join(trailties, "test/fixtures/boot-app"), root, { recursive: true });
+    for (const dir of ["node_modules/@blazetrails", "storage", "app/assets"])
+      await mkdir(join(root, dir), { recursive: true });
+    for (const [link, target] of [
+      [PLUGIN, pkg],
+      ["node_modules/@blazetrails/trailties", trailties],
+    ])
+      await symlink(target, join(root, link));
+    await writeFile(join(root, "app/assets/app.css"), "body { color: red }\n");
+    await writeFile(join(root, "without-vite.mjs"), WITHOUT_VITE);
+  });
+
+  afterEach(async () => {
+    if (child !== undefined && child.exitCode === null && child.signalCode === null) {
+      const closed = new Promise((resolve) => child!.on("close", resolve));
+      child.kill("SIGKILL");
+      await closed;
+    }
+    child = undefined;
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function build(options: string): Promise<void> {
+    await writeFile(join(root, "vite.config.ts"), CONFIG(options));
+    await promisify(execFile)(process.execPath, [vite, "build"], { cwd: root, env });
+    await rm(join(root, PLUGIN));
+    await rm(join(root, "vite.config.ts"));
+  }
+
+  const FLAGS = ["--no-experimental-strip-types", "--import", "./without-vite.mjs"];
+
+  it("serves a request under rackup with vite and the plugin absent", async () => {
+    await build(`{ target: "node" }`);
+
+    expect((await readdir(join(root, "public/assets/assets"))).join()).toMatch(/^app-.*\.css$/);
+    expect(await readdir(join(root, ".trails"))).toContain("entry.generated.js");
+    expect((await readdir(join(root, "dist"))).sort()).toEqual([
+      ".trails",
+      "app",
+      "config",
+      "server.js",
+    ]);
+
+    child = spawn(process.execPath, [...FLAGS, rackup, "dist/server.js", "-p", "0"], {
+      cwd: root,
+      env,
+    });
+    let output = "";
+    const port = await new Promise<string | undefined>((resolve) => {
+      const append = (chunk: unknown) => {
+        output += String(chunk);
+        const listening = /Listening on http:\/\/[^:]+:(\d+)/.exec(output);
+        if (listening) resolve(listening[1]);
+      };
+      child!.stdout!.on("data", append);
+      child!.stderr!.on("data", append);
+      child!.on("close", () => resolve(undefined));
+    });
+    expect(port, output).toBeDefined();
+
+    const origin = `http://localhost:${port}`;
+    const setting = await fetch(`${origin}/setting`);
+    expect([setting.status, await setting.text()]).toEqual([200, "set at boot"]);
+    const page = await fetch(`${origin}/posts/show`);
+    expect(page.status, output).toBe(200);
+    expect(await page.text()).toContain("<h1>Posts</h1>");
+  }, 180_000);
+
+  it("boots the application from the entry it is given", async () => {
+    await mkdir(join(root, "desktop"));
+    await writeFile(
+      join(root, "desktop/main.ts"),
+      `process.env.TRAILS_ENV = "test";
+const { Trails } = await import("@blazetrails/trailties");
+const { TopLevel } = await import("@blazetrails/ruby-compat");
+await import("../config/environment.ts");
+const { Post } = await import("../app/models/post.ts");
+console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Post === Post]));
+`,
+    );
+    await build(`{ target: "node", entry: "desktop/main.ts" }`);
+
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [...FLAGS, "dist/desktop/main.js"],
+      { cwd: root, env: { ...env, TRAILS_ENV: "production" } },
+    );
+    expect(JSON.parse(stdout.trim().split("\n").at(-1)!)).toEqual([root, true]);
+  }, 180_000);
+});

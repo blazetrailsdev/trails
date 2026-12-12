@@ -27,6 +27,7 @@ describe("virtual:trails/autoload", () => {
   async function app(): Promise<string> {
     dir = await fs().mkdtemp!(join(Dir.tmpdir(), "trails-autoload-"));
     const files: Record<string, string> = {
+      "config/application.ts": "export const application = true;\n",
       "config/environment.ts": "export const environment = true;\n",
       "config/initializers/inflections.ts": "export {};\n",
       "app/models/post.ts": "export class Post {}\n",
@@ -47,67 +48,73 @@ describe("virtual:trails/autoload", () => {
     return dir;
   }
 
-  it("registers the application's files from config/environment", async () => {
-    const root = await app();
-    server = await createServer({
-      root,
-      configFile: false,
-      logLevel: "silent",
-      server: { middlewareMode: true, hmr: false },
-      resolve: {
-        alias: {
-          "@blazetrails/ruby-compat/load": join(root, "load-stub.js"),
-          "@blazetrails/ruby-compat/fs-adapter": join(
-            import.meta.dirname,
-            "../../ruby-compat/lib/fs-adapter.ts",
-          ),
+  it.each(["environment", "application"])(
+    "registers the application's files from config/%s",
+    async (entry) => {
+      delete (globalThis as { __trailsAutoload?: Registered }).__trailsAutoload;
+      const root = await app();
+      server = await createServer({
+        root,
+        configFile: false,
+        logLevel: "silent",
+        server: { middlewareMode: true, hmr: false },
+        resolve: {
+          alias: {
+            "@blazetrails/ruby-compat/load": join(root, "load-stub.js"),
+            "@blazetrails/ruby-compat/fs-adapter": join(
+              import.meta.dirname,
+              "../../ruby-compat/lib/fs-adapter.ts",
+            ),
+          },
         },
-      },
-      plugins: [trailsPlugin()],
-    });
-    await server.ssrLoadModule("/config/environment.ts");
+        plugins: [trailsPlugin()],
+      });
+      await server.ssrLoadModule(`/config/${entry}.ts`);
 
-    const {
-      root: base,
-      files,
-      load,
-    } = (globalThis as { __trailsAutoload?: Registered }).__trailsAutoload!;
-    expect(base).toBe(join(root, ".trails"));
-    const keys = Object.keys(files).sort();
-    expect(keys).toEqual([
-      "../app/models/post.ts",
-      "../config/initializers/inflections.ts",
-      "../extras/money.ts",
-      "../load-stub.js",
-      "../test/models/post.ts",
-    ]);
-    const post = (await files["../app/models/post.ts"]()) as { Post: unknown };
-    expect(post.Post).toBe(
-      ((await server.ssrLoadModule("/app/models/post.ts")) as typeof post).Post,
-    );
+      const {
+        root: base,
+        files,
+        load,
+      } = (globalThis as { __trailsAutoload?: Registered }).__trailsAutoload!;
+      expect(base).toBe(join(root, ".trails"));
+      const keys = Object.keys(files).sort();
+      expect(keys).toEqual([
+        "../app/models/post.ts",
+        "../config/application.ts",
+        "../config/initializers/inflections.ts",
+        "../extras/money.ts",
+        "../load-stub.js",
+        "../test/models/post.ts",
+      ]);
+      const post = (await files["../app/models/post.ts"]()) as { Post: unknown };
+      expect(post.Post).toBe(
+        ((await server.ssrLoadModule("/app/models/post.ts")) as typeof post).Post,
+      );
 
-    const url = (rel: string) => getPath().pathToFileURL!(join(root, rel)).href;
-    const fresh = (await load(`${url("app/models/post.ts")}?1`)) as typeof post;
-    expect(fresh.Post).toBeDefined();
-    expect(fresh.Post).not.toBe(post.Post);
-    expect(load(url("../engine/app/models/post.ts"))).toBeUndefined();
-    expect(load(url("node_modules/pkg/index.js"))).toBeUndefined();
-  });
+      const url = (rel: string) => getPath().pathToFileURL!(join(root, rel)).href;
+      const fresh = (await load(`${url("app/models/post.ts")}?1`)) as typeof post;
+      expect(fresh.Post).toBeDefined();
+      expect(fresh.Post).not.toBe(post.Post);
+      expect(load(url("../engine/app/models/post.ts"))).toBeUndefined();
+      expect(load(url("node_modules/pkg/index.js"))).toBeUndefined();
+    },
+  );
 
-  it("leaves a module other than config/environment untouched", () => {
+  it("leaves a module other than the boot files untouched", () => {
     const plugin = trailsPlugin() as { transform(code: string, id: string): unknown };
-    expect(plugin.transform("x", "/app/config/application.ts")).toBeNull();
+    expect(plugin.transform("x", "/app/config/routes.ts")).toBeNull();
     expect(plugin.transform("x", "/app/node_modules/a/config/environment.ts")).toBeNull();
   });
 
   it("hands vitest workers the application root as TRAILS_AUTOLOAD_TABLE", async () => {
     const plugin = trailsPlugin() as unknown as {
-      config(config: object): Promise<{ test: { env: object } }>;
+      config(config: object, env: object): Promise<{ test: { env: object } }>;
     };
-    expect((await plugin.config({ test: { root: "/app" } })).test.env).toEqual({
+    const env = { command: "serve" };
+    expect((await plugin.config({ test: { root: "/app" } }, env)).test.env).toEqual({
       TRAILS_AUTOLOAD_TABLE: "/app",
     });
-    expect((await plugin.config({ root: "/site" })).test.env).toEqual({
+    expect((await plugin.config({ root: "/site" }, env)).test.env).toEqual({
       TRAILS_AUTOLOAD_TABLE: "/site",
     });
   });

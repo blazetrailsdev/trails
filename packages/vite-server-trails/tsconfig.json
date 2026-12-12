@@ -10,6 +10,7 @@
     { "path": "../rack" },
     { "path": "../rackup" },
     { "path": "../ruby-compat" },
+    { "path": "../trails-tsc" },
     { "path": "../trailties" }
   ]
 }

@@ -29,6 +29,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "vite": "^7.0.0"
   },

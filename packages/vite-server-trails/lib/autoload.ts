@@ -2,7 +2,7 @@ import type { Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
 const AUTOLOAD_FILE = "/.trails/autoload.virtual.js";
-const ENVIRONMENT = /\/config\/environment\.[jt]s$/;
+const BOOT = /\/config\/(?:application|environment)\.[jt]s$/;
 const SKIPPED = [
   "node_modules",
   "dist",
@@ -21,6 +21,7 @@ export interface AutoloadPlugin extends Plugin {
   config(config: UserConfig): UserConfig;
   resolveId(source: string, importer: string | undefined): string | null;
   load(id: string): string | null;
+  transform(code: string, id: string): { code: string; map: null } | null;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -39,6 +40,7 @@ export function autoloadPlugin(
 
     async configResolved(config) {
       root = await resolveRoot(config.root);
+      if (config.command === "build") return;
       (globalThis as Record<symbol, string>)[ROOT] = root;
     },
 
@@ -80,7 +82,7 @@ export function autoloadPlugin(
 
     transform(code, id) {
       const file = id.replace(/\?.*$/, "");
-      if (!ENVIRONMENT.test(file) || file.includes("/node_modules/")) return null;
+      if (!BOOT.test(file) || file.includes("/node_modules/")) return null;
       return { code: `import ${JSON.stringify(AUTOLOAD)};${code}`, map: null };
     },
   };
