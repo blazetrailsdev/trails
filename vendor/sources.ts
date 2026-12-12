@@ -1747,7 +1747,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/hashie/hashie.git",
-      ref: "v6.0.0",
+      ref: "v5.2.0",
     },
     packages: [
       {

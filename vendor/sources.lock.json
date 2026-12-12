@@ -69,8 +69,8 @@
       "sha": "a10102196ceaa9ffec3744eda857ebe421a57134"
     },
     "hashie": {
-      "ref": "v6.0.0",
-      "sha": "5d5d5161da6e3512e01cf71202a4223aa9910582"
+      "ref": "v5.2.0",
+      "sha": "dc2e9d8d05aad81ed8cee484b1701003ddbe4d53"
     },
     "i18n": {
       "ref": "v1.14.8",
