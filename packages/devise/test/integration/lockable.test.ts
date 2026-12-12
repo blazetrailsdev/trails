@@ -17,7 +17,6 @@ useDeviseSchema();
 let t: IntegrationTest & RouteHelpers;
 
 const text = () => t.doc.documentElement.textContent.replace(/\s+/g, " ");
-const locked = { devise: { failure: { user: { locked: "You are locked!" } } } };
 
 beforeEach(async ({ task }) => {
   t = new IntegrationTest(task.name) as IntegrationTest & RouteHelpers;
@@ -34,16 +33,12 @@ describe("LockTest", () => {
     await t.visitWithOption(undefined, t.userUnlockPath({ unlock_token: unlockToken }));
   }
 
-  async function visitNewUserUnlock(): Promise<void> {
-    await t.visitWithOption(undefined, t.newUserSessionPath());
-    await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
-  }
-
   async function sendUnlockRequest(): Promise<void> {
     const user = await t.createUser({ locked: true });
     ActionMailer.Base.deliveries.length = 0;
 
-    await visitNewUserUnlock();
+    await t.visitWithOption(undefined, t.newUserSessionPath());
+    await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
 
     vi.spyOn(Devise, "friendlyToken").mockReturnValue("abcdef");
     t.findField("email").setAttribute("value", user.email!);
@@ -80,7 +75,8 @@ describe("LockTest", () => {
     const user = await t.createUser({ locked: false });
     ActionMailer.Base.deliveries.length = 0;
 
-    await visitNewUserUnlock();
+    await t.visitWithOption(undefined, t.newUserSessionPath());
+    await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
 
     t.findField("email").setAttribute("value", user.email!);
     await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -140,25 +136,33 @@ describe("LockTest", () => {
   });
 
   it("error message is configurable by resource name", async () => {
-    await storeTranslations("en", locked, async () => {
-      const user = await t.createUser({ locked: true });
-      user.failed_attempts = User.maximumAttempts + 1;
-      await user.saveBang();
+    await storeTranslations(
+      "en",
+      { devise: { failure: { user: { locked: "You are locked!" } } } },
+      async () => {
+        const user = await t.createUser({ locked: true });
+        user.failed_attempts = User.maximumAttempts + 1;
+        await user.saveBang();
 
-      await t.signInAsUser({ password: "invalid" });
-      expect(text()).toContain("You are locked!");
-    });
+        await t.signInAsUser({ password: "invalid" });
+        expect(text()).toContain("You are locked!");
+      },
+    );
   });
 
   it("user should not be able to sign in when locked", async () => {
-    await storeTranslations("en", locked, async () => {
-      const user = await t.createUser({ locked: true });
-      user.failed_attempts = User.maximumAttempts + 1;
-      await user.saveBang();
+    await storeTranslations(
+      "en",
+      { devise: { failure: { user: { locked: "You are locked!" } } } },
+      async () => {
+        const user = await t.createUser({ locked: true });
+        user.failed_attempts = User.maximumAttempts + 1;
+        await user.saveBang();
 
-      await t.signInAsUser({ password: "123456" });
-      expect(text()).toContain("You are locked!");
-    });
+        await t.signInAsUser({ password: "123456" });
+        expect(text()).toContain("You are locked!");
+      },
+    );
   });
 
   it("user should be able to request a new unlock token via JSON request and should return empty and valid response", async () => {
@@ -200,7 +204,8 @@ describe("LockTest", () => {
     await swap(Devise, { paranoid: true }, async () => {
       const user = await t.createUser({ locked: true });
 
-      await visitNewUserUnlock();
+      await t.visitWithOption(undefined, t.newUserSessionPath());
+      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
 
       t.findField("email").setAttribute("value", user.email!);
       await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -216,7 +221,8 @@ describe("LockTest", () => {
     await swap(Devise, { paranoid: true }, async () => {
       const user = await t.createUser({ locked: false });
 
-      await visitNewUserUnlock();
+      await t.visitWithOption(undefined, t.newUserSessionPath());
+      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
 
       t.findField("email").setAttribute("value", user.email!);
       await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -230,7 +236,8 @@ describe("LockTest", () => {
 
   it("in paranoid mode, when trying to unlock a user that does not exists it should not say that it does not exists", async () => {
     await swap(Devise, { paranoid: true }, async () => {
-      await visitNewUserUnlock();
+      await t.visitWithOption(undefined, t.newUserSessionPath());
+      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
 
       t.findField("email").setAttribute("value", "arandomemail@hotmail.com");
       await t.submitForm(t.findButton("Resend unlock instructions"));
