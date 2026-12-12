@@ -255,7 +255,9 @@ imports, the manifests and the compiled views.
   (`preserveModules`), so a class keeps its name and `import.meta.dirname` its
   depth. Dependencies are external, including a package-shipped engine's files,
   which the generated tables reach by relative path. `dist/` is therefore run
-  where it was built, beside `node_modules`.
+  where it was built, beside `node_modules`. `noExternal: true` on the `ssr`
+  environment bundles every dependency; a list or a RegExp there is not
+  honored, and the package it names stays external.
 - The entry is `config.ts`, written as `dist/server.js` with its constant also
   exported as `Server`, the name rackup reads: `rackup dist/server.js`. It is
   not `dist/config.js`, because `Application.find_root` would take `dist` for
