@@ -55,4 +55,5 @@ const failed = tasks.filter(({ result }) => result?.state === "fail");
 for (const { result } of failed)
   for (const error of result.errors ?? []) console.error(error.stack ?? error.message);
 const ran = tasks.some((task) => task.type === "test" && task.result != null);
+if (!ran && failed.length === 0) console.error(`No test in ${file} matches ${testOpts}`);
 process.exit(ran && failed.length === 0 ? 0 : 1);

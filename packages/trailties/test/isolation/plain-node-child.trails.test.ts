@@ -60,7 +60,9 @@ describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, (
   }
 
   it("exits with an error when no test has the name", () => {
-    expect(run(`it("runs", () => {});`, "-t=^no such test$").status).toBe(1);
+    const { status, stderr } = run(`it("runs", () => {});`, "-t=^no such test$");
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/No test in .*child\.ts matches -t=\^no such test\$/);
   });
 
   it("exits cleanly when the test and its hooks pass", () => {
