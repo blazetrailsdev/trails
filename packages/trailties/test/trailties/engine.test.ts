@@ -1821,7 +1821,10 @@ describe("EngineTest", () => {
 
   it("engine is a rack app and can have its own middleware stack", async () => {
     class Upcaser {
-      constructor(private app: (env: never) => Promise<[number, object, string[]]>) {}
+      app: (env: never) => Promise<[number, object, string[]]>;
+      constructor(app: (env: never) => Promise<[number, object, string[]]>) {
+        this.app = app;
+      }
       async call(env: never): Promise<[number, object, string[]]> {
         const response = await (rbFSend(this.app, "call", env) as ReturnType<typeof this.app>);
         response[2] = response[2].map((part: string) => part.toUpperCase());

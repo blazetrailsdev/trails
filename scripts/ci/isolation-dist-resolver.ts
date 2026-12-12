@@ -22,11 +22,12 @@ export function isolationDistPath(file: string): string {
 }
 
 /**
- * Resolves every workspace `lib/*.ts` import to `dist/*.js` in an
- * `Isolation::Subprocess` child (`ISOLATION_TEST` set), so the child loads the
- * framework as native modules instead of re-transforming it from source on
- * every isolated test. Engaged by `ISOLATION_DIST=1`, which CI sets after
- * `pnpm build`, so a local run never reads a stale `dist`.
+ * Resolves every workspace `lib/*.ts` import to `dist/*.js` in the Vitest
+ * process that starts each `Isolation::Subprocess` child, so it loads the
+ * framework as native modules, as the plain-node child does
+ * (`trailties/test/support/isolation/child/hooks.mjs`). Engaged by
+ * `ISOLATION_DIST=1`, which CI sets after `pnpm build`, so a local run never
+ * reads a stale `dist`.
  *
  * @noRailsEquivalent PERMANENT
  */
