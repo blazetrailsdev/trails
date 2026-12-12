@@ -81,7 +81,6 @@ async function iceServers(env: Env): Promise<IceServer[]> {
   return [STUN, ...[iceServers].flat().map(reachable)].filter((s) => [s.urls].flat().length);
 }
 
-/** An `https://*.example.com` entry admits an origin one label below `example.com`. */
 function admits(entry: string, origin: string): boolean {
   const [before, after] = entry.trim().split("*");
   if (after === undefined) return before === origin;
