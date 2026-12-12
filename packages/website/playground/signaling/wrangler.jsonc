@@ -3,6 +3,7 @@
   "main": "worker.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "vars": { "PLAYGROUND_URL": "https://blazetrails.dev/playground/" },
   "durable_objects": { "bindings": [{ "name": "SHARES", "class_name": "Share" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Share"] }],
 }

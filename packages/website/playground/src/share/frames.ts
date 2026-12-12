@@ -75,12 +75,15 @@ export async function gathered(pc: RTCPeerConnection): Promise<string> {
 
 export const signaling: string | undefined = import.meta.env.VITE_SHARE_SIGNALING_URL;
 
-/** The origin guests open a share on, apart from the playground's, so a host's app cannot reach a guest's own apps. */
-export const shareOrigin: string | undefined = (() => {
-  const env: string | undefined = import.meta.env.VITE_SHARE_ORIGIN;
-  const origin = env && URL.canParse(env) && new URL(env).origin;
-  return origin && origin !== location.origin ? origin : undefined;
-})();
+/**
+ * The origin guests open `share` on, apart from the playground's, so a host's
+ * app cannot reach a guest's own apps. A `*` in `VITE_SHARE_ORIGIN` stands for
+ * the share's id, so one share's app cannot reach another share's storage.
+ */
+export function shareOrigin(share: string): string | undefined {
+  const env: string | undefined = import.meta.env.VITE_SHARE_ORIGIN?.replace("*", share);
+  return env && URL.canParse(env) ? new URL(env).origin : undefined;
+}
 
 export async function iceServers(share: string): Promise<RTCIceServer[]> {
   const response = await fetch(`${signaling}/shares/${share}/ice`);

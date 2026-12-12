@@ -25,11 +25,13 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   const dialog = document.getElementById("share-dialog") as HTMLDialogElement;
   const link = document.getElementById("share-link") as HTMLInputElement;
   const list = document.getElementById("share-guests")!;
-  if (!signaling || !shareOrigin) return;
+  const sample = shareOrigin(crypto.randomUUID());
+  if (!signaling || !sample || sample === location.origin) return;
   button.hidden = false;
 
   let share: string | null = null;
   let token = "";
+  let origin = "";
   let poll: ReturnType<typeof setInterval> | null = null;
   const guests = new Map<string, Guest>();
   const hostHeaders = () => ({ "x-share-host": token });
@@ -61,7 +63,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
 
   const local = (url: URL, key: string) => {
     const at = new RegExp(`^${base}(preview|rt)/${key}(?=/|$)`).exec(url.pathname);
-    if (url.origin !== shareOrigin || !at) return null;
+    if (url.origin !== origin || !at) return null;
     return `${location.origin}${base}${at[1]}/${tab}${url.pathname.slice(at[0].length)}${url.search}`;
   };
 
@@ -83,7 +85,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
 
   const outward = (text: string, key: string) =>
     text
-      .replaceAll(`${location.origin}${base}`, `${shareOrigin}${base}`)
+      .replaceAll(`${location.origin}${base}`, `${origin}${base}`)
       .replaceAll(`${base}preview/${tab}`, `${base}preview/${key}`)
       .replaceAll(`${base}rt/${tab}/`, `${base}rt/${key}/`);
 
@@ -91,7 +93,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     text
       .replaceAll(`${base}preview/${key}`, `${base}preview/${tab}`)
       .replaceAll(`${base}rt/${key}/`, `${base}rt/${tab}/`)
-      .replaceAll(shareOrigin!, location.origin);
+      .replaceAll(origin, location.origin);
 
   const ask = (frame: Window, message: Record<string, unknown>) => {
     const port = new MessageChannel();
@@ -206,7 +208,8 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     });
     if (!claimed.ok) throw new Error(`the signaling service refused the share: ${claimed.status}`);
     share = current;
-    const url = new URL(`${base}share.html`, shareOrigin);
+    origin = shareOrigin(current)!;
+    const url = new URL(`${base}share.html`, origin);
     url.search = new URLSearchParams({ share: current }).toString();
     link.value = url.href;
     poll = setInterval(() => {

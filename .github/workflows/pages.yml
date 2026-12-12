@@ -60,7 +60,7 @@ jobs:
       - name: Build playground (packages/website/playground)
         env:
           VITE_SHARE_SIGNALING_URL: ${{ vars.SHARE_SIGNALING_URL }}
-          VITE_SHARE_ORIGIN: ${{ vars.SHARE_ORIGIN }}
+          VITE_SHARE_ORIGIN: ${{ vars.SHARE_DOMAIN && format('https://*.{0}', vars.SHARE_DOMAIN) || '' }}
         run: pnpm --filter @blazetrails/website run playground:build
       - name: Boot the built playground before it deploys
         run: |

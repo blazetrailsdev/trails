@@ -5,9 +5,11 @@ import {
   iceServers,
   receive,
   send,
+  shareOrigin,
   signaling,
 } from "./frames.ts";
 
+const SHARE = /^[0-9a-f-]{36}$/;
 const query = new URLSearchParams(location.search);
 const share = query.get("share") ?? "";
 const stored = `trails-share:${share}`;
@@ -83,7 +85,10 @@ async function serviceWorker(): Promise<void> {
 }
 
 async function connect(): Promise<void> {
-  if (!signaling || !share) throw new Error("this share link is incomplete");
+  if (!signaling || !SHARE.test(share)) throw new Error("this share link is incomplete");
+  if (shareOrigin(share) !== location.origin) {
+    throw new Error("this link opens a share on another share's origin");
+  }
   await serviceWorker();
   const pc = new RTCPeerConnection({ iceServers: await iceServers(share) });
   channel = pc.createDataChannel("app");

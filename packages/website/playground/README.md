@@ -33,6 +33,25 @@ DIST=$PWD/static/playground BASE=/playground/ pnpm playground:smoke   # the same
 BROWSER=firefox pnpm playground:smoke   # or webkit; the service-worker stop step is Chromium-only (CDP)
 ```
 
+**Share app** shows only in a build with `VITE_SHARE_SIGNALING_URL` and `VITE_SHARE_ORIGIN`
+(`src/share/frames.ts`). A `*` in the second is the share's id, which gives each share its own
+origin. The workflows set both from repository variables; run the **Share signaling** workflow by
+hand after changing one:
+
+- `SHARE_SIGNALING_URL`: the signaling Worker's `workers.dev` URL. `share-signaling.yml` deploys
+  the Worker once it is set, and PR previews then offer **Share app**, with guests on
+  `pr-<N>-share.<project>.pages.dev`. `CLOUDFLARE_API_TOKEN` needs Workers edit access as well as
+  Pages
+- `SHARE_DOMAIN`: the domain shares run under, one subdomain each. Its zone must be on Cloudflare,
+  with a proxied wildcard DNS record and a certificate covering `*.<SHARE_DOMAIN>`; the deploy
+  adds the Worker's route, so the token also needs the zone's Workers Routes edit access. The main
+  site shows **Share app** once both variables are set. Use a domain that hosts nothing else,
+  since the route takes every subdomain. Submit it to the [Public Suffix List](https://publicsuffix.org)
+  too: until it is listed, one share's app can set a cookie for the whole domain that other shares'
+  pages read
+- `SHARE_ALLOWED_ORIGINS` (optional): the playground's origins, `https://blazetrails.dev` by
+  default; the deploy adds the share and preview origins
+
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
 The app menu, the open app's name in the header, lists your apps and holds every per-app action:

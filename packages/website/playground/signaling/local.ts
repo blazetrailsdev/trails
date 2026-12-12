@@ -3,7 +3,10 @@ import { transform } from "esbuild";
 import { Miniflare } from "miniflare";
 
 /** The signaling Worker on a local workerd, for the tests and the playground smoke. */
-export async function localSignaling(ttl = 5 * 60_000): Promise<Miniflare> {
+export async function localSignaling(
+  ttl = 5 * 60_000,
+  vars: Record<string, string> = {},
+): Promise<Miniflare> {
   const source = await readFile(new URL("./worker.ts", import.meta.url), "utf8");
   const { code } = await transform(source, { loader: "ts" });
   return new Miniflare({
@@ -18,7 +21,12 @@ export async function localSignaling(ttl = 5 * 60_000): Promise<Miniflare> {
           },
           env: {
             SHARES: { type: "durable-object", worker: "signaling", exportName: "Share" },
-            SHARE_TTL_MS: { type: "text", value: String(ttl) },
+            ...Object.fromEntries(
+              Object.entries({ SHARE_TTL_MS: String(ttl), ...vars }).map(([name, value]) => [
+                name,
+                { type: "text" as const, value },
+              ]),
+            ),
           },
           exports: { Share: { type: "durable-object", storage: "sqlite" } },
         },
