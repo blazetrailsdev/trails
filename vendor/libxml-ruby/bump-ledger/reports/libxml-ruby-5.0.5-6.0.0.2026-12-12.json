@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "method": "dry-run",
+  "date": "2026-12-12",
+  "source": "libxml-ruby",
+  "from": {
+    "ref": "5.0.5",
+    "sha": "daa51c5174196516be6cd3cb05d4e1c8f9e11ea0"
+  },
+  "to": {
+    "ref": "6.0.0",
+    "sha": "ef4b8eb4bce2306a817a6a7685f9e9a268bc1443"
+  },
+  "trailsCommit": "8765810647d2c8d4ac46f3a699f6ce5c3234fbf0",
+  "packages": [
+    {
+      "package": "libxml-ruby",
+      "filesChanged": 9,
+      "linesAdded": 86,
+      "linesRemoved": 141,
+      "pinsDrift": 0,
+      "pinsStale": 0,
+      "rubyFiles": 0,
+      "unpinnedChanged": 0,
+      "methodsBefore": "36/103",
+      "methodsAfter": "36/96",
+      "testsBefore": 393,
+      "testsAfter": 400,
+      "testsAdded": 10,
+      "testsRemoved": 3,
+      "testsChanged": 21,
+      "testsMoved": 0
+    }
+  ],
+  "gates": [
+    {
+      "gate": "API comparison",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5733 (91.3%)  |  excluded file 46  |  rowless",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "API comparison (privates)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5733 (91.3%)  |  excluded file 46  |  rowless",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Extra-surface tag gates",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "nokogiri                  20     100      67     167      54       1      64 / 1     69      1  nokogiri         xml/parse-options.ts / 11     12      6  nokogiri         xml/node.ts / 17     10      0  activerecord-test-support run-token.ts",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Body-pins gate",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "body-pins gate: 934 ledger row(s) — drifted or removed by a ref bump, tracked in vendor/<source>/bump-ledger/: / ledger  activerecord  connection_adapters/sqlite3/database_statements.rb:affected_rows / ledger  activerecord  connection_adapters/sqlite3/schema_statements.rb:new_column_from_field / body-pins gate: OK (15928 pinned)",
+      "ledgeredSummary": "body-pins gate: 934 ledger row(s) — drifted or removed by a ref bump, tracked in vendor/<source>/bump-ledger/: / ledger  activerecord  connection_adapters/sqlite3/database_statements.rb:affected_rows / ledger  activerecord  connection_adapters/sqlite3/schema_statements.rb:new_column_from_field / body-pins gate: OK (15928 pinned)"
+    },
+    {
+      "gate": "API comparison (calls)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "Ruby defs: 844  —  own row 776 (91.9%)  |  excluded file 0  |  rowless file 0  |  global skip 0  |  scoped skip 0  |  operator 29  |  same-name collapse 39  |  predicate kind mismatches 0 / errors.rb                                               errors.ts                                     1      0         0      1 100% ✓ / Ruby defs: 6280  —  own row 5733 (91.3%)  |  excluded file 46  |  rowless",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Call-mismatches ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "call-mismatches ratchet: skipped 103 row(s) on a bump-ledgered pair / call-mismatches ratchet: OK (27 baselined, 7 unreviewed, 6 per-file mark(s) totalling 7 tight)",
+      "ledgeredSummary": "call-mismatches ratchet: skipped 103 row(s) on a bump-ledgered pair / call-mismatches ratchet: OK (27 baselined, 7 unreviewed, 6 per-file mark(s) totalling 7 tight)"
+    },
+    {
+      "gate": "Call-argument ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "call-args ratchet: skipped 88 row(s) on a bump-ledgered pair / call-args ratchet: OK (21 baselined shape row(s); naming gated in abstractcontroller, actioncable, actioncontroller, actiondispatch, actionmailer, actiontext, activejob, activemodel, activerecord, activerecord-test-support, activestorage, activesupport, addressable, arel, bcrypt, builder, chronic, chunky-png, connection-pool, crass, da",
+      "ledgeredSummary": "call-args ratchet: skipped 88 row(s) on a bump-ledgered pair / call-args ratchet: OK (21 baselined shape row(s); naming gated in abstractcontroller, actioncable, actioncontroller, actiondispatch, actionmailer, actiontext, activejob, activemodel, activerecord, activerecord-test-support, activestorage, activesupport, addressable, arel, bcrypt, builder, chronic, chunky-png, connection-pool, crass, da"
+    },
+    {
+      "gate": "Receipt audit (activerecord)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "receipt-audit: skipped 8 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "receipt-audit: skipped 8 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Receipt audit (activemodel)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair",
+      "ledgeredSummary": "receipt-audit: skipped 0 row(s) on a bump-ledgered pair"
+    },
+    {
+      "gate": "Ruby-compat call ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "ruby-compat call ratchet: skipped 2 row(s) on a bump-ledgered pair / ruby-compat call ratchet: OK (88 enrolled package(s), 1 baselined row(s))",
+      "ledgeredSummary": "ruby-compat call ratchet: skipped 2 row(s) on a bump-ledgered pair / ruby-compat call ratchet: OK (88 enrolled package(s), 1 baselined row(s))"
+    },
+    {
+      "gate": "Arm-parity report",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "call-skeleton arms report: 2285 mismatched pair(s) across 923 file(s), 18638 pair(s) compared — report-only, nothing gates on this (RFC 0113) / short-circuit projection: 2823 mismatched pair(s) over the `or` / `and` tokens, which the arm verdicts above do not read / nokogiri                      40 / warden/hooks.ts                                         19",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Missing-throw arm ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "arm-throw gate: skipped 17 row(s) on a bump-ledgered pair / arm-throw gate: OK (activesupport 3/3)",
+      "ledgeredSummary": "arm-throw gate: skipped 17 row(s) on a bump-ledgered pair / arm-throw gate: OK (activesupport 3/3)"
+    },
+    {
+      "gate": "Extra-surface ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "extra-surface gate: skipped 99 row(s) on a bump-ledgered pair / extra-surface gate: OK (abstractcontroller novel 0/0, total 0/0 (rowless), internal 19/19; actioncable novel 0/0, total 0/0 (rowless), internal 48/48; actioncontroller novel 0/0 (pinned), total 10/10, no-counterpart files 0/0, allowed 3/3, internal 78/78; actiondispatch novel 0/0 (pinned), total 6/6, no-counterpart files 0/0, allowed ",
+      "ledgeredSummary": "extra-surface gate: skipped 99 row(s) on a bump-ledgered pair / extra-surface gate: OK (abstractcontroller novel 0/0, total 0/0 (rowless), internal 19/19; actioncable novel 0/0, total 0/0 (rowless), internal 48/48; actioncontroller novel 0/0 (pinned), total 10/10, no-counterpart files 0/0, allowed 3/3, internal 78/78; actiondispatch novel 0/0 (pinned), total 6/6, no-counterpart files 0/0, allowed "
+    },
+    {
+      "gate": "Parameter-name ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "param-name gate: skipped 24 row(s) on a bump-ledgered pair / param-name gate: OK (abstractcontroller 0/0; actioncable 0/0; actioncontroller 0/0; actiondispatch 0/0; actionview 0/0; activemodel 0/0; activerecord 0/0; activesupport 0/0; arel 0/0; bcrypt 0/0; builder 0/0; chronic 0/0; did-you-mean 0/0; et-orbi 0/0; raabro 0/0; zeitwerk 0/0; fugit 0/0; globalid 0/0; listen 0/0; marcel 0/0; mini-magick",
+      "ledgeredSummary": "param-name gate: skipped 24 row(s) on a bump-ledgered pair / param-name gate: OK (abstractcontroller 0/0; actioncable 0/0; actioncontroller 0/0; actiondispatch 0/0; actionview 0/0; activemodel 0/0; activerecord 0/0; activesupport 0/0; arel 0/0; bcrypt 0/0; builder 0/0; chronic 0/0; did-you-mean 0/0; et-orbi 0/0; raabro 0/0; zeitwerk 0/0; fugit 0/0; globalid 0/0; listen 0/0; marcel 0/0; mini-magick"
+    },
+    {
+      "gate": "Block-parameter ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "block-param gate: skipped 9 row(s) on a bump-ledgered pair / block-param gate: OK (10 dropped block arm(s) under the mark)",
+      "ledgeredSummary": "block-param gate: skipped 9 row(s) on a bump-ledgered pair / block-param gate: OK (10 dropped block arm(s) under the mark)"
+    },
+    {
+      "gate": "Predicate-kind ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "predicate-kind gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Returns-block ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "returns-block gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Exports ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "exports gate: 458 unexported name(s), at the mark.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Inlined-from staleness gate",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "inlined-from gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Class-path table gate",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "",
+      "ledgeredSummary": ""
+    },
+    {
+      "gate": "Ambiguous-parent ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "ambiguous-parent gate: OK",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Deprecation manifest up to date",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "packages/parity/eslint/rails-deprecated-methods.json is up to date.",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Dependency lint",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "2 ref mismatches (uses activesupport but different types):",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Test comparison (TS extract)",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "nokogiri: 37 files, 558 tests",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Test comparison",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "test-compare: skipped 292 mismatch row(s) on a bump-ledgered test / token_for_test.rb                             token-for.test.ts                               18    0    0    0    0     0   18 ✓ / connection_adapters/type_lookup_test.rb       connection-adapters/type-lookup.test.ts         12    0    0    0    0     0   12 ✓ / secure_token_test.rb                          secure-token.test.ts  ",
+      "ledgeredSummary": "test-compare: skipped 292 mismatch row(s) on a bump-ledgered test / token_for_test.rb                             token-for.test.ts                               18    0    0    0    0     0   18 ✓ / connection_adapters/type_lookup_test.rb       connection-adapters/type-lookup.test.ts         12    0    0    0    0     0   12 ✓ / secure_token_test.rb                          secure-token.test.ts  "
+    },
+    {
+      "gate": "Assertion-mismatch ratchet",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "assertion-mismatch ratchet: comparing against b9b32514be5d17802fa4fcddaeb7c26881ef2fbc.",
+      "ledgeredSummary": "assertion-mismatch ratchet: comparing against b9b32514be5d17802fa4fcddaeb7c26881ef2fbc."
+    },
+    {
+      "gate": "AR-closure test manifest guard",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": null,
+      "summary": "",
+      "ledgeredSummary": null
+    },
+    {
+      "gate": "Rails-private manifest",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "Wrote packages/parity/eslint/rails-callback-invocations.json — 23 methods (25 events) / Wrote packages/parity/eslint/rails-private-methods.json — 1081 files (15276 names)",
+      "ledgeredSummary": "Wrote packages/parity/eslint/rails-callback-invocations.json — 23 methods (25 events) / Wrote packages/parity/eslint/rails-private-methods.json — 1081 files (15276 names)"
+    },
+    {
+      "gate": "Rails-private JSDoc lint",
+      "active": "green",
+      "candidate": "green",
+      "ledgered": "green",
+      "summary": "",
+      "ledgeredSummary": ""
+    }
+  ],
+  "seed": []
+}
