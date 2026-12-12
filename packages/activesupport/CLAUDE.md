@@ -10,7 +10,7 @@ Rails' `DescendantsTracker#descendants`
 (`activesupport/lib/active_support/descendants_tracker.rb:107-110`) is
 `subclasses.concat(subclasses.flat_map(&:descendants))` over Ruby's native
 `Class#subclasses`, so `__update_callbacks`
-(`activesupport/lib/active_support/callbacks.rb:686-691`) reaches every subclass
+(`activesupport/lib/active_support/callbacks.rb:688-693`) reaches every subclass
 with no registration step. JS keeps no subclass list, and the missing
 `inherited` hook (root § "`inherited` is deferred to own-property memo guards")
 means nothing can build one at definition time.
@@ -40,12 +40,12 @@ body calls `const_set`, and a class's qualified Ruby path is a ruby-compat inter
 - `activesupport/lib/namespaces.ts`, `actionview/lib/namespaces.ts`,
   `actionpack/lib/namespaces.ts` hold the `ActiveSupport`, `ActionView` and
   `ActionDispatch` namespace objects. Autoloaded and seated there:
-  `ActionView.Base` (`action_view.rb:37`; read by `handlers/erb.rb:86`,
+  `ActionView.Base` (`action_view.rb:37`; read by `handlers/erb.rb:88`,
   `log_subscriber.rb:59`, `digestor.rb:39`); `ActionDispatch.Request`
   (`action_dispatch.rb:63`; read by `http/headers.rb:55`,
   `content_security_policy.rb:46`, `permissions_policy.rb:42`,
-  `middleware/cookies.rb:705`); `ActionController.TestRequest`
-  (`action_controller.rb:69-73`; read by `testing/assertions/routing.rb:315`),
+  `middleware/cookies.rb:722`); `ActionController.TestRequest`
+  (`action_controller.rb:69-73`; read by `testing/assertions/routing.rb:323`),
   which breaks `assertions/routing.ts -> test-case.ts -> assertions.ts`, whose
   `mod.include(RoutingAssertions)` reads `RoutingAssertions` in TDZ when
   routing.ts is the entry module. Required rather than autoloaded, so seated
@@ -63,9 +63,9 @@ body calls `const_set`, and a class's qualified Ruby path is a ruby-compat inter
   (`trailties/lib/trails.ts`), `TopLevel.ActionDispatch` /
   `TopLevel.ActionController` (`actionpack/lib/namespaces.ts`), and
   `TopLevel.BCrypt` (`bcrypt/lib/index.ts`; an unseated `BCrypt` is
-  `has_secure_password`'s `LoadError` arm, `secure_password.rb:120-125`). A
-  reader names it at call time: `TopLevel.Trails!.env` (`engine.rb:592`),
-  `new TopLevel.ActionDispatch!.Request(env)` (`shard_selector.rb:41`,
+  `has_secure_password`'s `LoadError` arm, `secure_password.rb:129-134`). A
+  reader names it at call time: `TopLevel.Trails!.env` (`engine.rb:591`),
+  `new TopLevel.ActionDispatch!.Request(env)` (`shard_selector.rb:56`,
   `database_selector.rb:64`), `TopLevel.ActionController!.Parameters` and
   `TopLevel.ActionDispatch!.Routing.PolymorphicRoutes.HelperMethodBuilder`
   (`routing_url_for.rb:92,109`). A read carries a guard only where Rails has a
@@ -73,7 +73,7 @@ body calls `const_set`, and a class's qualified Ruby path is a ruby-compat inter
   `testing/tagged_logging.rb:23`, `log_subscriber.rb:94`) and
   `TopLevel.Trails !== undefined` (`action_controller/log_subscriber.rb:40`).
 - `ActionView::RoutingUrlFor#url_for`'s `super` (`routing_url_for.rb:80-136`)
-  is a real `super`: the `on_load(:action_controller)` hook (`railtie.rb:97-101`)
+  is a real `super`: the `on_load(:action_controller)` hook (`railtie.rb:109-113`)
   includes UrlFor as a live `Module` whose link is spliced into
   `RoutingUrlFor`'s ancestry, because `include()` flattens a plain-object module
   beneath the class's own methods.
@@ -86,7 +86,7 @@ methods in each of `messages/serializer_with_fallback.rb` and
 format is asked for (`:9-15`), and `available?` requires it under
 `silence_warnings` and a `rescue LoadError` (`:134-140`). Their callers are
 synchronous constructors and readers: `Cache::Store#initialize`
-(`cache.rb:304`), `Messages::Codec#initialize` (`messages/codec.rb:17`) and
+(`cache.rb:311`), `Messages::Codec#initialize` (`messages/codec.rb:17`) and
 `SerializedCookieJars#serializer`
 (`actionpack/lib/action_dispatch/middleware/cookies.rb:582`).
 
@@ -111,7 +111,7 @@ before the synchronous reader.** As a consequence:
   `[]`'s raising load when the cache store names the format.
   `active_support.set_default_message_serializer` and
   `action_dispatch.configure` make the raising load in a
-  `config.after_initialize` block, Rails' position (`railtie.rb:148-154`),
+  `config.after_initialize` block, Rails' position (`railtie.rb:165-171`),
   when `active_support.message_serializer` or
   `action_dispatch.cookies_serializer` names it, so a serializer set in
   `config/initializers` is loaded at boot: `finisher_hook` awaits each
@@ -121,10 +121,10 @@ before the synchronous reader.** As a consequence:
 - Code outside a booted application awaits the load itself, or imports
   `@blazetrails/activesupport/message-pack`.
 
-## A thread-owned lock is owned by the Fiber (`ThreadLoadInterlockAwareMonitor`)
+## A thread-owned lock is owned by the Fiber (`ThreadMonitor`)
 
-Rails' `ThreadLoadInterlockAwareMonitor` records `Thread.current` as its owner
-(`vendor/rails/v8.1.4.1/activesupport/lib/active_support/concurrency/load_interlock_aware_monitor.rb:46-63`),
+Rails' `ThreadMonitor` records `Thread.current` as its owner
+(`vendor/rails/v8.1.4.1/activesupport/lib/active_support/concurrency/thread_monitor.rb:28-50`),
 and its `@mutex` is owned by the Fiber, as Ruby 3's `Mutex` is. Ruby runs one
 flow per Thread, so the Fiber that locks the mutex is the one whose exit
 unlocks it. JS can start two flows on one Thread, and `ExecutionWrapper.wrap`

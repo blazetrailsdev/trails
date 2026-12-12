@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
-import { excBacktraceLocations, rbFCaller } from "../lib/backtrace-location.js";
+import {
+  excBacktraceLocations,
+  Location,
+  rbFCaller,
+  rbFCallerLocations,
+} from "../lib/backtrace-location.js";
 import {
   Method,
   iseqLocationSetup,
@@ -338,5 +343,22 @@ describe("rbProcArity", () => {
 
   it("answers -min-1 for a lambda with a rest parameter", () => {
     expect(rbProcArity((a: unknown, ...rest: unknown[]) => [a, rest])).toBe(-2);
+  });
+});
+
+describe("rbFCallerLocations", () => {
+  const recurse = <T>(depth: number, block: () => T): T =>
+    depth === 0 ? block() : recurse(depth - 1, block);
+
+  it("answers the frames rbFCaller answers, each a Location", () => {
+    const inner = (): [Location[], string[]] => [rbFCallerLocations(), rbFCaller()];
+    const [locations, frames] = inner();
+    expect(locations[0]).toBeInstanceOf(Location);
+    expect(locations.map(String).slice(1)).toEqual(frames.slice(1));
+  });
+
+  it("answers every frame of a stack deeper than the engine's default limit", () => {
+    expect(recurse(40, rbFCallerLocations).length).toBeGreaterThan(40);
+    expect(recurse(40, rbFCaller).length).toBeGreaterThan(40);
   });
 });

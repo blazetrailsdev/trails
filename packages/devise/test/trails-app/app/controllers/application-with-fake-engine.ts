@@ -31,7 +31,7 @@ export class ApplicationWithFakeEngine extends ApplicationController {
 
   private _fakeEngine?: FakeEngine;
 
-  private fakeEngine(): FakeEngine {
+  private get fakeEngine(): FakeEngine {
     return (this._fakeEngine ??= new FakeEngine());
   }
 }

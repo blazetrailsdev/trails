@@ -10,6 +10,9 @@ import { RegistrationsController } from "../../../../lib/app/controllers/devise/
 import { UnlocksController } from "../../../../lib/app/controllers/devise/unlocks-controller.js";
 import { useDeviseSchema } from "../../../orm/active-record.js";
 import { swap } from "../../../support/helpers.js";
+import { IntegrationTest } from "../../../support/http-method-compatibility.js";
+import type { RouteHelpers } from "../../../support/integration.js";
+import "../../../support/integration.js";
 import { User } from "../../../trails-app/app/active-record/user.js";
 
 type Internals = Record<string, (...args: unknown[]) => unknown> & {
@@ -122,5 +125,16 @@ describe("Devise controllers", () => {
     await controller.create();
 
     expect(flash).toHaveBeenCalledWith("notice", "signed_up_but_unconfirmed");
+  });
+
+  it("answers JSON unlock and sign out requests with their status", async ({ task }) => {
+    const t = new IntegrationTest(task.name) as IntegrationTest & RouteHelpers;
+    await t.get(t.userUnlockPath({ format: "json", unlock_token: "invalid_token" }));
+    expect(t.response.status).toBe(422);
+    await t.signInAsUser();
+    await t.delete(t.destroyUserSessionPath({ format: "json" }));
+    expect(t.response.status).toBe(204);
+    await t.delete(t.destroyUserSessionPath({ format: "json" }));
+    expect(t.response.status).toBe(401);
   });
 });

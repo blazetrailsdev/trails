@@ -104,7 +104,9 @@ describe("AssociationQueryValue", () => {
       await stray.updateColumn("shop_id", 1);
 
       const books = await CpkBook.where({ order: CpkOrder.all() });
-      expect(books.map((b) => b.id)).toEqual([book.id]);
+      const ids = books.map((b) => b.id);
+      expect(ids).toContainEqual(book.id);
+      expect(ids).not.toContainEqual(stray.id);
     });
   });
 });

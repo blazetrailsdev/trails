@@ -198,10 +198,30 @@ export function excSetBacktrace(exc: Error, bt: string | string[] | null): strin
  * @noRailsEquivalent PERMANENT
  */
 export function rbFCaller(): string[] {
+  return rbFCallerLocations()
+    .slice(1)
+    .map((location) => location.toString());
+}
+
+/**
+ * `Kernel#caller_locations` (`vendor/ruby/v3.3.11/vm_backtrace.c:1261`
+ * `rb_f_caller_locations`): the frames `caller` answers, each a `Location`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbFCallerLocations(): Location[] {
+  const V8Error = Error as {
+    stackTraceLimit?: number;
+    captureStackTrace?: (exc: object, fn: unknown) => void;
+  };
   const exc = new Error();
-  (Error as { captureStackTrace?: (exc: object, fn: unknown) => void }).captureStackTrace?.(
-    exc,
-    rbFCaller,
-  );
-  return (excBacktraceLocations(exc) ?? []).slice(1).map((location) => location.toString());
+  const stackTraceLimit = V8Error.stackTraceLimit;
+  V8Error.stackTraceLimit = Infinity;
+  try {
+    V8Error.captureStackTrace?.(exc, rbFCallerLocations);
+  } finally {
+    V8Error.stackTraceLimit = stackTraceLimit;
+  }
+  return (excBacktraceLocations(exc) ?? []).slice(1);
 }

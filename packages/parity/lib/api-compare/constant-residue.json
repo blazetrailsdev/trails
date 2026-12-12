@@ -319,7 +319,7 @@
     }
   },
   "activejob": {
-    "rows": 50,
+    "rows": 51,
     "excluded": [],
     "unwalked": [
       "callbacks.ts::Callbacks",
@@ -333,6 +333,7 @@
     "residue": {
       "arguments.ts::DeserializationError": "ActiveJob::DeserializationError",
       "arguments.ts::SerializationError": "ActiveJob::SerializationError",
+      "core.ts::UnknownJobClassError": "ActiveJob::UnknownJobClassError",
       "enqueuing.ts::EnqueueError": "ActiveJob::EnqueueError",
       "test-helper.ts::ClassMethods": "ActiveJob::TestHelper::TestQueueAdapter::ClassMethods"
     }
@@ -388,7 +389,7 @@
     }
   },
   "activerecord": {
-    "rows": 577,
+    "rows": 579,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -434,6 +435,7 @@
       "associations/errors.ts::AssociationNotFoundError": "ActiveRecord::AssociationNotFoundError",
       "associations/errors.ts::CompositePrimaryKeyMismatchError": "ActiveRecord::CompositePrimaryKeyMismatchError",
       "associations/errors.ts::DeleteRestrictionError": "ActiveRecord::DeleteRestrictionError",
+      "associations/errors.ts::DeprecatedAssociationError": "ActiveRecord::DeprecatedAssociationError",
       "associations/errors.ts::EagerLoadPolymorphicError": "ActiveRecord::EagerLoadPolymorphicError",
       "associations/errors.ts::HasManyThroughAssociationNotFoundError": "ActiveRecord::HasManyThroughAssociationNotFoundError",
       "associations/errors.ts::HasManyThroughAssociationPointlessSourceTypeError": "ActiveRecord::HasManyThroughAssociationPointlessSourceTypeError",

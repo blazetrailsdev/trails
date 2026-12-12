@@ -27,7 +27,6 @@ describe("disable_joins shapes the deleted routing gate rejected", () => {
       this.attribute("origin_id", "integer");
       this.attribute("origin_type", "string");
       this.belongsTo("origin", {
-        className: "RjMember",
         foreignKey: "origin_id",
         polymorphic: true,
       });

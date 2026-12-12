@@ -8,4 +8,8 @@ export const cpkOrderFixtureData = {
   cpk_coffee_order_1: {
     status: "cancelled",
   },
+  cpk_book_order_1: {
+    status: "paid",
+    books_count: 1,
+  },
 };

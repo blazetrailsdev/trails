@@ -7,7 +7,7 @@ export class HasOne extends SingularAssociation {
   }
 
   static override validOptions(options: Record<string, unknown>): string[] {
-    const valid = [...super.validOptions(options), "as", "through"];
+    const valid = [...super.validOptions(options), "className", "as", "through"];
     if (options.as) valid.push("foreignType");
     if (options.dependent === "destroyAsync") valid.push("ensuringOwnerWas");
     if (options.through) valid.push("source", "sourceType", "disableJoins");

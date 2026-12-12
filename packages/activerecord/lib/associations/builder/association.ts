@@ -16,6 +16,11 @@ import type { Base } from "../../base.js";
 /** @internal */
 export interface AssociationInstanceHost {
   association(name: string): AssociationProxyLike;
+  deprecatedAssociationsApiGuard(association: AssociationProxyLike, methodName: string): void;
+  reportDeprecatedAssociation(
+    reflection: AssociationReflection,
+    options: { context: string },
+  ): void;
   [assigningSynchronously]?: boolean;
 }
 
@@ -44,7 +49,6 @@ export class Association {
   static extensions: ExtensionModule[] = [];
 
   static readonly VALID_OPTIONS: readonly string[] = [
-    "className",
     "anonymousClass",
     "primaryKey",
     "foreignKey",
@@ -53,6 +57,7 @@ export class Association {
     "inverseOf",
     "strictLoading",
     "queryConstraints",
+    "deprecated",
   ];
 
   static build(
@@ -154,7 +159,9 @@ export class Association {
   static defineReaders(mixin: object, name: string): void {
     rbModDefineMethod(mixin, name, {
       get(this: AssociationInstanceHost) {
-        return this.association(name).reader;
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, name);
+        return association.reader;
       },
       set: Object.getOwnPropertyDescriptor(mixin, name)?.set,
     });
@@ -169,6 +176,7 @@ export class Association {
         methodName,
         function (this: AssociationInstanceHost, value: unknown) {
           const association = this.association(name);
+          this.deprecatedAssociationsApiGuard(association, `${name}=`);
           if (this[assigningSynchronously]) return association.syncWrite(value);
           return association.writer(value);
         },
@@ -177,7 +185,9 @@ export class Association {
     rbModDefineMethod(mixin, name, {
       get: Object.getOwnPropertyDescriptor(mixin, name)?.get,
       set(this: AssociationInstanceHost, value: unknown) {
-        this.association(name).syncWrite(value);
+        const association = this.association(name);
+        this.deprecatedAssociationsApiGuard(association, `${name}=`);
+        association.syncWrite(value);
       },
     });
   }
@@ -209,8 +219,15 @@ export class Association {
   }
 
   static addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
-    const name = reflection.name;
-    model.beforeDestroy((o: any) => o.association(name).handleDependency());
+    if (reflection.isDeprecated()) {
+      model.beforeDestroy((o: AssociationInstanceHost) =>
+        o.reportDeprecatedAssociation(reflection, {
+          context: ":dependent has a side effect here",
+        }),
+      );
+    }
+
+    model.beforeDestroy((o: any) => o.association(reflection.name).handleDependency());
   }
 
   static addAfterCommitJobsCallback(model: typeof Base, dependent: string): void {

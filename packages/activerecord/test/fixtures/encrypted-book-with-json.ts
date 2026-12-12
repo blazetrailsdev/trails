@@ -1,0 +1,10 @@
+export const encryptedBookWithJsonFixtureData = {
+  pickaxe: {
+    author_id: 1,
+    name: "Programming Ruby",
+    metadata: {
+      pages: 448,
+      edition: 4,
+    },
+  },
+};

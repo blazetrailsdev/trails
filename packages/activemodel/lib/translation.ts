@@ -1,4 +1,4 @@
-import { humanize, include, isPresent, runLoadHooks } from "@blazetrails/activesupport";
+import { humanize, include, isPresent, runLoadHooks, underscore } from "@blazetrails/activesupport";
 import { classModule, rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { toS } from "@blazetrails/ruby-compat/object";
 import type { TranslateKey } from "@blazetrails/i18n";
@@ -30,6 +30,7 @@ export class Translation {
     }>;
   }
 
+  /** @inventedArm underscore — PERMANENT */
   humanAttributeName(attribute: string, options: HumanAttributeNameOptions = {}): string {
     attribute = toS(attribute);
     let namespace = "";
@@ -76,7 +77,7 @@ export class Translation {
       default: defaults,
     });
     if (translation === MISSING_TRANSLATION) {
-      translation = isPresent(attribute) ? humanize(attribute) : humanize(namespace);
+      translation = isPresent(attribute) ? humanize(underscore(attribute)) : humanize(namespace);
     }
     return translation as string;
   }

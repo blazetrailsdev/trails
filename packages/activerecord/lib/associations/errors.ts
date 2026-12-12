@@ -394,6 +394,13 @@ export class DeleteRestrictionError extends ActiveRecordError {
   }
 }
 
+export class DeprecatedAssociationError extends ActiveRecordError {
+  constructor(message?: string) {
+    super(message);
+    this.name = "ActiveRecord::DeprecatedAssociationError";
+  }
+}
+
 /** @noRailsEquivalent PERMANENT */
 export class CollectionPersistedAssignmentError extends ActiveRecordError {
   constructor(association: string) {

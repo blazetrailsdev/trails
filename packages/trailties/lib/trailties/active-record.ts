@@ -85,6 +85,7 @@ export interface ActiveRecordConfig {
   belongsToRequiredByDefault?: boolean;
   belongsToRequiredValidatesForeignKey: boolean;
   generateSecureTokenOn: "create" | "initialize";
+  deprecatedAssociationsOptions: { mode?: "warn" | "raise" | "notify"; backtrace?: boolean };
   queues: Record<string, unknown>;
   migrationError?: "page_load" | false;
   verboseQueryLogs?: boolean;
@@ -151,6 +152,7 @@ export class Trailtie extends BaseTrailtie {
       raiseOnAssignToAttrReadonly: false,
       belongsToRequiredValidatesForeignKey: true,
       generateSecureTokenOn: "create",
+      deprecatedAssociationsOptions: { mode: "warn", backtrace: false },
       queues: {},
     } satisfies ActiveRecordConfig);
 

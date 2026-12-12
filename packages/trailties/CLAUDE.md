@@ -106,10 +106,10 @@ to argue.
 ## Server blocks are awaited
 
 Rails runs `server` blocks synchronously: `config.ru` calls
-`Rails.application.load_server` (`railties/lib/rails/engine.rb:485-488`), which
+`Rails.application.load_server` (`railties/lib/rails/engine.rb:484-487`), which
 calls `run_server_blocks`. `Rails::Railtie#run_server_blocks`
-(`railtie.rb:288-290`) yields each registered block in turn, and
-`Rails::Application#run_server_blocks` (`application.rb:586-589`) runs every
+(`railtie.rb:287-289`) yields each registered block in turn, and
+`Rails::Application#run_server_blocks` (`application.rb:584-587`) runs every
 railtie's before its own. A block's I/O blocks the thread, so the server binds
 only after every block has returned.
 
@@ -126,7 +126,7 @@ Two rules bound it:
   the port is a `for` loop, never `Promise.all`; railties' blocks settle before
   the application's.
 - **`console` blocks are awaited the same way.** ActiveRecord's block
-  `require`s `console_sandbox` (`active_record/railtie.rb:63-74`), an awaited
+  `require`s `console_sandbox` (`active_record/railtie.rb:66-77`), an awaited
   `import()`, so `Engine#loadConsole` is async and `Console#start` awaits the
   load its constructor started. `runner` and `generators` blocks have no async
   caller yet; widening them is its own decision when one appears.
@@ -216,10 +216,37 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
   autoload root logs once that a restart is needed, until
   `vite-hot-update-drives-the-reloader` lands.
 - `trails console`, `runner` and rake tasks load the application through Node.
+- `DevServer` owns the HTTP server and Vite runs on it in middleware mode, with
+  the HMR socket on the same server. A server Vite owns answers every path
+  outside `base` with "did you mean /vite-dev/…" and binds where
+  `vite-plugin-ruby` says; middleware mode does neither, so `-p` and `-b` hold
+  and server blocks still settle before the bind.
+- Client assets come from the same origin. `DevServer` sets `VITE_RUBY_HOST`,
+  `_PORT`, `_HTTPS` and `_SKIP_PROXY`, which `vite-plugin-ruby` and
+  `ViteAssets::Config` both read over `config/vite.json`, and writes the
+  `tmp/vite-ruby-<mode>.json` that `ViteAssets#isDevServerRunning` reads, since
+  `vite-plugin-ruby` writes it only where Vite owns the server. With a `base`
+  other than `/`, Vite sees only requests under it and Rack gets the rest, as
+  `DevServerProxy` divides them.
+- HTTPS is out of scope in server mode. `trails server` binds plain HTTP, so
+  `VITE_RUBY_HTTPS` is `false` whatever `config/vite.json` says: its `https`,
+  like its `host`, `port` and `skipProxy`, describes a Vite process of its own.
+  TLS in development is a proxy in front of `trails server`, and the tags carry
+  no origin, so they follow it.
+- `vite-plugin-ruby`'s own middleware ends the response for `/index.html` and
+  then calls `next()`. The plugin passes an ended response over: its body is
+  already drained, so the Rack handler would hold one of its five threads on it
+  for good.
+- The HMR server is handed over by a `post` plugin, because `vite-plugin-ruby`'s
+  `config()` deletes null properties inside the `server.hmr` it is given. That
+  plugin also drops the `clientPort` it sets, so the browser opens the socket
+  on the page's own origin.
+- `DevServerProxy` is deleted from the application's middleware by the plugin;
+  `vite_trails.proxy` is unedited, and runs as in Rails with server mode off.
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
-Rails' `Engine.find_root` (`vendor/rails/v8.1.4.1/railties/lib/rails/engine.rb:375-377`)
+Rails' `Engine.find_root` (`vendor/rails/v8.1.4.1/railties/lib/rails/engine.rb:374-376`)
 is `find_root_with_flag "lib", from`: it walks up from `called_from` to the
 first directory holding `lib/`, which for a gem is the gem's root. An npm
 package has `src/` and `dist/`, never `lib/`, so the walk from an engine's
@@ -235,12 +262,12 @@ bundled into the application, whose `called_from` is the bundle's own
 directory, and `findRoot` answers `called_from` itself, so the engine does not
 claim the application's `config/routes.ts`. An engine registers with
 `Engine.register(this, import.meta.dirname)`, the `called_from` Rails reads off
-`caller_locations` (`engine.rb:354-366`). A per-engine `findRoot` override was
+`caller_locations` (`engine.rb:353-365`). A per-engine `findRoot` override was
 rejected because every package-shipped engine would carry the same one.
 
 The same package ships its code in `dist/`, so `Engine#config` points a
 package-root engine's `paths["lib"]` at `called_from` when the root holds no
-`lib/`. `set_load_path` (`engine.rb:571-576`) then puts that directory on
+`lib/`. `set_load_path` (`engine.rb:570-575`) then puts that directory on
 `LOAD_PATH`, as RubyGems puts a gem's `lib`, and `Generators.lookup` finds the
 package's `generators/` there. `paths["lib/tasks"]` points at its `tasks/`
 the same way, so `run_tasks_blocks` loads a published package's
@@ -255,7 +282,7 @@ declaration, so this section is its receipt.
 
 `Base.inherited` adds a named subclass not ending in `Base` to
 `Rails::Command.subclasses`
-(`vendor/rails/v8.1.4.1/railties/lib/rails/command/base.rb:59-65`). JS has no hook
+(`vendor/rails/v8.1.4.1/railties/lib/rails/command/base.rb:57-63`). JS has no hook
 at `extends` (CLAUDE.md § "`inherited` is deferred to own-property memo guards"),
 so `Base.methodAdded` seats the class the first time it adds a command, and
 `Base.namespace(name)` seats it when it names its namespace, both with
@@ -265,11 +292,11 @@ of its own (`RakeCommand` calls `namespace "rake"`,
 answers through `printing_commands` / `perform`. A subclass that does neither is
 never seated, which loses nothing: `find_by_namespace` has nothing to dispatch.
 
-## `TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:7`)
+## `TestUnitReporter` has no `Minitest::StatisticsReporter` superclass (`test_unit/reporter.rb:6`)
 
 `trails test` hands off to Vitest (RFC 0212 open question 1, trails#9567), so
 `Rails::TestUnitReporter < Minitest::StatisticsReporter`
-(`vendor/rails/v8.1.4.1/railties/lib/rails/test_unit/reporter.rb:7`) has no
+(`vendor/rails/v8.1.4.1/railties/lib/rails/test_unit/reporter.rb:6`) has no
 superclass here, and its `super` calls have nothing to reach.
 `test-unit/vitest-reporter.ts` is the sole reporter of a `trails test` run. Its
 `VitestReporter` stands in for Minitest's reporter calls, and carries the
@@ -278,7 +305,7 @@ superclass here, and its `super` calls have nothing to reach.
 Vitest reports no assertion count or Minitest timing, so the adapter's closing
 `N runs, N failures, N errors, N skips` line is `Minitest::SummaryReporter`'s
 summary as far as Vitest allows, built from the results it recorded. The
-`executable` default is `bin/trails test`, where `reporter.rb:9` says
+`executable` default is `bin/trails test`, where `reporter.rb:10` says
 `bin/trails test`, because generated applications ship `bin/trails`.
 
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
@@ -333,7 +360,7 @@ mechanism"; its cross-table rules and
 
 - `rails/engine/lazy_route_set.rb`'s `method_missing_module` is a plain-object
   module the constructor prepends onto `namedRoutes`' url and path helper
-  modules, where `initialize` prepends it (`lazy_route_set.rb:52-57`), so every
+  modules, where `initialize` prepends it (`lazy_route_set.rb:74-79`), so every
   includer receives `methodMissing` and `respondToMissing` through `include()`.
   `ProxyUrlHelpers` is a
   plain-object module prepended onto the generated module's statics, reaching
@@ -341,7 +368,7 @@ mechanism"; its cross-table rules and
   Proxy above the generated module's static chain, with no carrier copied into
   it. It asks `respondToMissing`, which reloads in line; a name the reload
   defined is read off the receiver, and any other name it answers is handed to
-  `methodMissing`, which re-sends after a reload (`lazy_route_set.rb:92-110`).
+  `methodMissing`, which re-sends after a reload (`lazy_route_set.rb:136-162`).
 - `RoutesReloader#execute_unless_loaded` runs synchronously because ESM has
   no synchronous `load`. `set_routes_reloader_hook`, `reload_routes!` and the
   `to_run` block first await `prefetchBang`, which `rbFLoad`s each routes file
@@ -399,7 +426,7 @@ Ruled by the operator on 2026-11-19.
   section. Clustered serving on `node:cluster` is a separate post-launch RFC.
   Ruled by the operator on 2026-11-19.
 - **web-console is a separate RFC.** `app_generator_test.rb`'s `test_web_console`
-  (`:789`) and `test_skip_dev_gems` (`:1032`), and `api_app_generator_test.rb:44`'s
+  (`:789`) and `test_skip_dev_gems` (`:1032`), and `api_app_generator_test.rb:47`'s
   web-console assertion, belong to the post-launch web-console RFC
   (`web-console-railtie-and-app-generator-entry`); RFC 0248 neither ports nor
   waits for them.
@@ -408,8 +435,8 @@ Ruled by the operator on 2026-11-19.
 
 `AppBase#version_manager_ruby_version` reads rbenv's `RBENV_VERSION`, rvm's
 `rvm_ruby_string`, `RUBY_ENGINE` and `Gem.ruby_version`
-(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb:751-761`;
-`vendor/rails/v8.1.4.1/railties/test/generators/generator_test.rb:47-112`).
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb:773-783`;
+`vendor/rails/v8.1.4.1/railties/test/generators/generator_test.rb:46-111`).
 None has a Node source, and the generated version file is already
 `.node-version` (§ "A Gemfile is a package.json"), so the method is not ported
 and its five tests are parked `PERMANENT-SKIP:` citing this section. Ruled by
@@ -421,25 +448,25 @@ A generated trails app runs its tests with `bin/trails test` and its
 `package.json` scripts. It has no `bin/rake` and no `test` rake task, so a test
 of the rake front-end (`TEST=`, `TESTOPTS=`, `rake test:*` chaining, rake's
 exit status, `DEFAULT_TEST_EXCLUDE` through rake,
-`vendor/rails/v8.1.4.1/railties/test/application/test_runner_test.rb:1000-1280`)
+`vendor/rails/v8.1.4.1/railties/test/application/test_runner_test.rb:1063-1355`)
 is parked `PERMANENT-SKIP:` citing this section. A test file runs only under
 Vitest, so a test that runs one with a bare interpreter
-(`running with ruby …`, `test_runner_test.rb:1041`, `:1058`) is parked the
+(`running with ruby …`, `test_runner_test.rb:1104`, `:1121`) is parked the
 same way. Ruled by the operator on 2026-12-04.
 
 ## Config files are TypeScript modules (`config_for`, `ActiveSupport::ConfigurationFile`)
 
-Rails' `Application#config_for` (`vendor/rails/v8.1.4.1/railties/lib/rails/application.rb:292-316`)
+Rails' `Application#config_for` (`vendor/rails/v8.1.4.1/railties/lib/rails/application.rb:286-310`)
 reads `config/<name>.yml` through `ActiveSupport::ConfigurationFile.parse`,
 which runs ERB and rescues `Psych::SyntaxError`. A trails app's config files
 are TypeScript modules: `configFor` loads `config/<name>.ts` / `.js` and reads
 its default export, and never reads YAML. Its miss arm names the `.ts` path
 (`Could not load configuration. No such file - <path>.ts`), where Rails'
-`application.rb:315` names the `.yml` one. The YAML-only arms (ERB evaluation,
+`application.rb:309` names the `.yml` one. The YAML-only arms (ERB evaluation,
 the "YAML syntax error occurred while parsing" message, a patched
 `YAML.load` dropping `symbolize_names`) have no counterpart, so a Rails test
-asserting one (`railties/test/application/configuration_test.rb:2687`,
-`:2698`, `:2723`) is parked as `it.skip` under a `PERMANENT-SKIP:` line citing
+asserting one (`railties/test/application/configuration_test.rb:2752`,
+`:2763`, `:2788`) is parked as `it.skip` under a `PERMANENT-SKIP:` line citing
 this section. Ruled by the operator on 2026-11-25.
 
 A generator that writes a config file writes the `.ts` module too. solid_cable's

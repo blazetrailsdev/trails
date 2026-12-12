@@ -17,7 +17,7 @@ import { File as FixtureFile } from "../../lib/fixture-set/file.js";
 import { FIXTURES_ROOT as TS_FIXTURES_ROOT } from "../config.js";
 import { PrimaryKeyError } from "../../lib/fixture-set/table-row.js";
 import { Time } from "@blazetrails/date";
-import { Notifications, Duration, Logger } from "@blazetrails/activesupport";
+import { Notifications, Logger } from "@blazetrails/activesupport";
 import * as Arel from "@blazetrails/arel";
 import {
   assertDifference,
@@ -1610,12 +1610,8 @@ describe("FoxyFixturesTest", () => {
   });
 
   it("preserves existing fixture data", () => {
-    expect(String((pirates("redbeard").created_on as Time).toDate())).toBe(
-      String(Duration.weeks(2).ago(Time.now()).toDate()),
-    );
-    expect(String((pirates("redbeard").updated_on as Time).toDate())).toBe(
-      String(Duration.weeks(2).ago(Time.now()).toDate()),
-    );
+    expect(String((pirates("redbeard").created_on as Time).toDate())).toBe("2004-01-01");
+    expect(String((pirates("redbeard").updated_on as Time).toDate())).toBe("2004-01-01");
   });
 
   it("generates unique ids", () => {

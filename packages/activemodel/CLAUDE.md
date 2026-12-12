@@ -10,7 +10,7 @@ one in this file.
 ## Serialization's dual sync/async hash (`serializable_hash` / `as_json`)
 
 Ruby's `serializable_add_includes`
-(`activemodel/lib/active_model/serialization.rb:191`) reads an association
+(`activemodel/lib/active_model/serialization.rb:193`) reads an association
 synchronously — `if records = send(association)` — and `CollectionProxy#to_ary`
 lazily loads it in-line at `serialization.rb:143`. In trails an association read
 is async, so an `include:`-bearing `serializable_hash` cannot be fully

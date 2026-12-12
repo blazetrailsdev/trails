@@ -35,14 +35,14 @@ thread.** The `connection/` port, when it lands, follows these rules:
   accessor's setter is where nio4r registers writable interest with the
   selector: setting `:rw` on an `:r` monitor starts the one writable wait,
   which calls `stream.flush_write_buffer` and sets `:r` when it answers true,
-  as `run` does (`stream_event_loop.rb:100-106`). So `writes_pending` is
+  as `run` does (`stream_event_loop.rb:101-107`). So `writes_pending` is
   Rails' body, `if monitor = @map[io]; monitor.interests = :rw; end`
   (`:47-53`), with no guard of its own.
 - `attach` and `detach` keep their Rails names and callers. The hijacked io
   is the ruby-compat `TCPSocket` the Rack handler hands out, a Ruby IO, so
   `attach(io, stream)` (`stream_event_loop.rb:30-36`) holds the stream in
   `@map` where Rails holds the NIO monitor and reads the io as `run` does
-  (`:111-129`): it awaits `io.wait_readable` where `run` waits in `select`,
+  (`:112-130`): it awaits `io.wait_readable` where `run` waits in `select`,
   then calls `io.read_nonblock(4096, exception: false)` and hands the result
   to `stream.receive`, or calls `stream.close` at end of file or on a raise,
   and keeps reading. The read ends when the io leaves `@map`: `detach`
