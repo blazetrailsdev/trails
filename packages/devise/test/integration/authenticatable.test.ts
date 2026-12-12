@@ -581,7 +581,6 @@ describe("AuthenticationKeysTest", () => {
 describe("AuthenticationRequestKeysTest", () => {
   it("request keys are used on authentication", async () => {
     t.hostBang("foo.bar.baz");
-
     await swap(Devise, { requestKeys: ["subdomain"] }, async () => {
       const findForAuthentication = vi
         .spyOn(User, "findForAuthentication")
@@ -605,7 +604,6 @@ describe("AuthenticationRequestKeysTest", () => {
 
   it("blank request keys cause authentication to abort", async () => {
     t.hostBang("test.com");
-
     await swap(Devise, { requestKeys: ["subdomain"] }, async () => {
       await t.signInAsUser();
       expect(text()).toContain("Invalid email or password.");
@@ -615,7 +613,6 @@ describe("AuthenticationRequestKeysTest", () => {
 
   it("blank request keys cause authentication to abort unless if marked as not required", async () => {
     t.hostBang("test.com");
-
     await swap(Devise, { requestKeys: { subdomain: false } }, async () => {
       await t.signInAsUser();
       expect(await isAuthenticated("user")).toBeTruthy();
