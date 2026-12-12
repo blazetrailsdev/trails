@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/redis",
-  "version": "0.1.0-alpha0.11",
+  "version": "0.1.0-alpha0.12",
   "description": "A Redis client for Trails, mirroring Ruby's redis gem",
   "license": "MIT",
   "repository": {

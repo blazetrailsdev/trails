@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/pagy",
-  "version": "0.1.0-alpha0.11",
+  "version": "0.1.0-alpha0.12",
   "description": "Pagination for Trails, mirroring the pagy gem",
   "license": "MIT",
   "repository": {

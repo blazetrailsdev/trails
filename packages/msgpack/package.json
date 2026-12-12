@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/msgpack",
-  "version": "0.1.0-alpha0.11",
+  "version": "0.1.0-alpha0.12",
   "description": "MessagePack serialization, mirroring Ruby's msgpack gem",
   "license": "MIT AND Apache-2.0",
   "repository": {
