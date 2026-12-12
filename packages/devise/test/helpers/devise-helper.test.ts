@@ -3,15 +3,17 @@ import { I18n } from "@blazetrails/activesupport";
 import "../test-helper.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
+import type { RouteHelpers } from "../support/integration.js";
+import "../support/integration.js";
 
 class DeviseHelperTest extends IntegrationTest {}
 
 describe("DeviseHelperTest", () => {
   useDeviseSchema();
-  let t: DeviseHelperTest;
+  let t: DeviseHelperTest & RouteHelpers;
 
   beforeEach(() => {
-    t = new DeviseHelperTest("devise helper");
+    t = new DeviseHelperTest("devise helper") as DeviseHelperTest & RouteHelpers;
     const modelLabels = { models: { user: "the user" } };
     const translations = {
       errors: {
@@ -35,30 +37,29 @@ describe("DeviseHelperTest", () => {
   });
 
   it("test errors.messages.not_saved with single error from i18n", async () => {
-    await t.get("/users/sign-up");
+    await t.get(t.newUserRegistrationPath());
 
-    await t.post("/users", {
-      params: { user: { password: "new_user123", passwordConfirmation: "new_user123" } },
-    });
+    t.findField("password").value = "new_user123";
+    t.findField("user_passwordConfirmation").value = "new_user123";
+    await t.submitForm(t.findButton("Sign up"));
 
-    t.assertSelect("#error_explanation");
-    expect(t.htmlDocument.text()).toContain("Can't save the user because of 1 error");
+    expect(t.doc.querySelector("#error_explanation")).not.toBeNull();
+    expect(t.doc.documentElement.textContent.replace(/\s+/g, " ")).toContain(
+      "Can't save the user because of 1 error",
+    );
   });
 
   it("test errors.messages.not_saved with multiple errors from i18n", async () => {
-    await t.get("/users/sign-up");
+    await t.get(t.newUserRegistrationPath());
 
-    await t.post("/users", {
-      params: {
-        user: {
-          email: "invalid_email",
-          password: "new_user123",
-          passwordConfirmation: "new_user321",
-        },
-      },
-    });
+    t.findField("email").setAttribute("value", "invalid_email");
+    t.findField("password").value = "new_user123";
+    t.findField("user_passwordConfirmation").value = "new_user321";
+    await t.submitForm(t.findButton("Sign up"));
 
-    t.assertSelect("#error_explanation");
-    expect(t.htmlDocument.text()).toContain("Can't save the user because of 2 errors");
+    expect(t.doc.querySelector("#error_explanation")).not.toBeNull();
+    expect(t.doc.documentElement.textContent.replace(/\s+/g, " ")).toContain(
+      "Can't save the user because of 2 errors",
+    );
   });
 });

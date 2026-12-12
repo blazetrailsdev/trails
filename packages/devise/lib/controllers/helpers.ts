@@ -12,7 +12,13 @@ import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, include, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
-import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import {
+  rbDeclareIvar,
+  rbFSend,
+  rbObjIvarSet,
+  rbObjRespondTo,
+  rtest,
+} from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
@@ -178,6 +184,7 @@ export class Helpers {
       return rtest(await rbFSend(this, `current${name}`));
     });
 
+    rbDeclareIvar(this, `@current_${scope}`, `_current${name}`);
     rbModDefineMethod(this, `current${name}`, async function (this: Host) {
       return (this[`_current${name}`] ??= await this.warden.authenticate({ scope: scope }));
     });
@@ -295,7 +302,7 @@ export class Helpers {
   /** @internal */
   async expireDataAfterSignOutBang(this: Host): Promise<void> {
     for (const m of Object.values(Devise.mappings)) {
-      this[`_current${camelize(m.name)}`] = null;
+      rbObjIvarSet(this, `@current_${m.name}`, null);
     }
     await rbCallSuper(this, Helpers.prototype.expireDataAfterSignOutBang);
   }

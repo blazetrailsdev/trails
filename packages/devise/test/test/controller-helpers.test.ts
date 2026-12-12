@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ControllerTestRequest as TestRequest, TestCase } from "@blazetrails/actionpack/testing";
 import { days } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbObjIvarSet } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import { Manager, type Proxy as WardenProxy } from "@blazetrails/warden";
 import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
@@ -71,7 +71,7 @@ describe("TestControllerHelpersTest", () => {
 
       await tc.signIn(user);
       await tc.get("accept", { params: { id: user } });
-      expect((tc.controller as unknown as { _currentUser: unknown })._currentUser).toBeNil();
+      expect(rbObjIvarGet(tc.controller, "@current_user")).toBeNil();
     });
   });
 

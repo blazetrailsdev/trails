@@ -6,7 +6,7 @@ import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/test-unit/trailtie";
 import "@blazetrails/trailties/trailties/active-record";
 
-import "../../../lib/index.js";
+import { Devise } from "../../../lib/index.js";
 
 export class Application extends TrailsApplication {
   static {
@@ -21,6 +21,10 @@ export class Application extends TrailsApplication {
     this.config.filterParameters.push("password");
 
     this.config.actionMailer.defaultUrlOptions = { host: "localhost", port: 3000 };
+
+    this.config.toPrepare(() => {
+      Devise.SessionsController!.layout("application");
+    });
 
     if (DEVISE_ORM === "active_record") {
       if (Test.isRails70()) {

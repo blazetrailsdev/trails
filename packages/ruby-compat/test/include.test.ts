@@ -2526,6 +2526,19 @@ describe("include() of a reopenable module", () => {
     expect(Object.keys(mod)).toContain("wave");
   });
 
+  it("declares a later ivar's field on an existing includer", () => {
+    class Mod {
+      static readonly [classModule] = true;
+      static readonly [reopenable] = true;
+    }
+    class Klass {}
+    include(Klass, Mod);
+    rbDeclareIvar(Mod, "@wave", "_wave");
+    const obj = new Klass();
+    rbObjIvarSet(obj, "@wave", 1);
+    expect(obj).toEqual({ _wave: 1 });
+  });
+
   it("keeps an includer's own method and replaces the module's previous copy", () => {
     const mod = reopened();
     class Own {

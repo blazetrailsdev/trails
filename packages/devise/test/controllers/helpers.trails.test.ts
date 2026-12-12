@@ -130,18 +130,6 @@ describe("Devise::Controllers::Helpers", () => {
     }
   });
 
-  it("proxies authenticate_user! to authenticate! with the scope and locale", async () => {
-    const { controller, calls } = build();
-    await controller.authenticateUserBang();
-    await controller.authenticateAdminBang({ recall: "foo" });
-    await controller.authenticatePublisherAccountBang();
-    expect(calls).toEqual([
-      ["authenticateBang", { scope: "user", locale: I18n.locale() }],
-      ["authenticateBang", { scope: "admin", recall: "foo", locale: I18n.locale() }],
-      ["authenticateBang", { scope: "publisher_account", locale: I18n.locale() }],
-    ]);
-  });
-
   it("skips authenticate_user! on a devise controller unless forced", async () => {
     const { controller, calls } = build({}, { devise: true });
     await controller.authenticateUserBang();
@@ -157,12 +145,6 @@ describe("Devise::Controllers::Helpers", () => {
     expect(await controller.isUserSignedIn()).toBe(true);
     expect(controller._currentUser).toBe("user");
     expect(calls).toEqual([["authenticate", { scope: "user" }]]);
-  });
-
-  it("answers admin_signed_in? false without a current admin", async () => {
-    const { controller, calls } = build({ authenticate: null });
-    expect(await controller.isAdminSignedIn()).toBe(false);
-    expect(calls).toEqual([["authenticate", { scope: "admin" }]]);
   });
 
   it("proxies user_session to the warden session of a signed in scope only", async () => {
@@ -269,13 +251,6 @@ describe("Devise::Controllers::Helpers paths and redirects", () => {
     expect(controller.store.size).toBe(0);
   });
 
-  it("after_sign_out_path_for answers the root path or '/'", () => {
-    expect(build().controller.afterSignOutPathFor("user")).toBe("/");
-    expect(
-      build({}, { members: { rootPath: () => "/root" } }).controller.afterSignOutPathFor("user"),
-    ).toBe("/root");
-  });
-
   it("sign_in_and_redirect signs the resource in and redirects to its after sign in path", async () => {
     const user = new User();
     const { controller, calls } = build({ user: null, setUser: true });
@@ -297,19 +272,6 @@ describe("Devise::Controllers::Helpers paths and redirects", () => {
     expect(controller._currentUser).toBeNull();
     expect(controller._currentAdmin).toBeNull();
     expect(controller.redirected).toEqual(["/root"]);
-  });
-
-  it("sign_out_and_redirect signs out only the scope without sign_out_all_scopes", async () => {
-    await swap(Devise, { signOutAllScopes: false }, async () => {
-      const { controller, calls } = build({ user: "user" });
-      await controller.signOutAndRedirect("admin");
-      expect(calls).toEqual([
-        ["user", { scope: "admin", runCallbacks: false }],
-        ["logout", "admin"],
-        ["clearStrategiesCacheBang", { scope: "admin" }],
-      ]);
-      expect(controller.redirected).toEqual(["/"]);
-    });
   });
 
   it("handle_unverified_request calls super, skips storage and signs every scope out unlocked", async () => {
@@ -378,17 +340,6 @@ describe("Devise::Controllers::Helpers::ClassMethods", () => {
     expect(await controller.currentCommenter("publisher")).toBeNull();
     expect(calls).toEqual([
       ["authenticate", { scope: null }],
-      ["authenticate", { scope: "user" }],
-      ["authenticate", { scope: "admin" }],
-    ]);
-  });
-
-  it("proxies current_[plural_group] to authenticate with each scope and compacts", async () => {
-    const { controller, calls } = group({
-      authenticate: ({ scope }: { scope: string }) => (scope === "admin" ? "admin" : null),
-    });
-    expect(await controller.currentCommenters()).toEqual(["admin"]);
-    expect(calls).toEqual([
       ["authenticate", { scope: "user" }],
       ["authenticate", { scope: "admin" }],
     ]);

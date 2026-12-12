@@ -1,5 +1,5 @@
-import { rtest } from "@blazetrails/ruby-compat/object";
-import { camelize, extractOptionsBang } from "@blazetrails/activesupport";
+import { rbObjIvarSet, rtest } from "@blazetrails/ruby-compat/object";
+import { extractOptionsBang } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
@@ -59,7 +59,7 @@ export const SignInOut = {
     const user = await this.warden.user({ scope, runCallbacks: false });
     await this.warden.logout(scope);
     this.warden.clearStrategiesCacheBang({ scope });
-    (this as unknown as Options)[`_current${camelize(scope)}`] = null;
+    rbObjIvarSet(this, `@current_${scope}`, null);
     return rtest(user);
   },
 

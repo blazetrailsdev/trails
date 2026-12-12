@@ -1,8 +1,13 @@
-import { Concern, camelize } from "@blazetrails/activesupport";
+import { Concern } from "@blazetrails/activesupport";
 import { extend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash, rbObjIvarGet, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  isPlainHash,
+  rbObjIvarGet,
+  rbObjIvarSet,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
 import { Manager, Proxy as WardenProxy, type Config as WardenConfig } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
 
@@ -61,7 +66,7 @@ export const ControllerHelpers = {
 
   async signOut(this: Host, resourceOrScope: unknown) {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
-    this.controller[`_current${camelize(scope)}`] = null;
+    rbObjIvarSet(this.controller, `@current_${scope}`, null);
     const users = rbObjIvarGet(this.warden(), "@users") as Options;
     const user = users[scope];
     delete users[scope];

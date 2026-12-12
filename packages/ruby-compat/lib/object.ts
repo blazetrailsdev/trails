@@ -2499,7 +2499,8 @@ const ivarFields = new WeakMap<object, Map<string, string>>();
  * is not the field-name rule's spelling. An ivar behind a same-named reader
  * lives in the `_`-prefixed field. {@link rbObjIvarGet}, {@link rbObjIvarSet}
  * and {@link rbObjInstanceVariables} read the declaration, which subclasses
- * inherit.
+ * inherit. A {@link reopenable} module's declaration also reaches every live
+ * includer, as its methods do ({@link rbModDefineMethod}).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core ivar table (`vendor/ruby/v3.3.11/variable.c:1923`).
@@ -2508,6 +2509,9 @@ export function rbDeclareIvar(klass: { prototype: object }, iv: string, field: s
   let table = ivarFields.get(klass.prototype);
   if (!table) ivarFields.set(klass.prototype, (table = new Map()));
   table.set(iv, field);
+  for (const proto of _reopenableIncluders(klass)) {
+    if (!ivarFields.get(proto)?.has(iv)) rbDeclareIvar({ prototype: proto }, iv, field);
+  }
 }
 
 /**
