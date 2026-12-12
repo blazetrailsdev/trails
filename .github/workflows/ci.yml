@@ -1354,7 +1354,7 @@ jobs:
       # double-run across the two legs.
       - if: ${{ matrix.shard == 1 && needs.plan.outputs.ar_scope == '' }}
         run: pnpm vitest run scripts/test-deps packages/parity/test/pipeline/query/node scripts/mixin-declaration-drift.test.ts
-      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.plan.outputs.ar_scope == '' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: scripts/ci/ar-non-isolated-cases.sh ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -1721,7 +1721,7 @@ jobs:
       # redundant double-run and keeps the CLI's subprocess tests out of this
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
-      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
@@ -2129,7 +2129,7 @@ jobs:
       # redundant double-run and keeps the CLI's subprocess tests out of this
       # large suite's worker scheduler (they otherwise starve its reporter RPC
       # / perturb fork scheduling — see trails-models-dump tests).
-      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage')
+      - if: needs.plan.outputs.ar_scope == '' || contains(needs.plan.outputs.ar_scope, 'packages/activestorage') || contains(needs.plan.outputs.ar_scope, 'packages/lexxy')
         uses: ./.github/actions/activestorage-media-binaries
       - if: needs.plan.outputs.ar_scope != ''
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
