@@ -124,6 +124,9 @@ export class ApplicationRecord extends Base {
 `;
 
 const RELOADING: Record<string, string> = {
+  "storage/plain.txt": "secret",
+  "log/plain.txt": "secret",
+  "config/plain.yml": "secret",
   "vite.config.ts": CONFIG("{ server: true }").replace(
     "plugins: [",
     `root: import.meta.dirname + "-linked", plugins: [{ name: "log", hotUpdate({ file }) {
@@ -398,6 +401,12 @@ await Trails.application.initializeBang();
 
     const booted = { generation: 1, edits: 0, isCurrent: true, tag: false, stamped: false };
     expect([await state(), await state()]).toEqual([booted, booted]);
+    for (const path of ["storage/plain.txt", "log/plain.txt", "config/plain.yml"])
+      for (const url of [path, `@fs${root}/${path}`, `@fs${root}-linked/${path}`]) {
+        const response = await fetch(`${origin}/${url}`);
+        expect([url, response.status]).not.toEqual([url, 200]);
+        expect(await response.text()).not.toContain("secret");
+      }
 
     for (const rel of ["config/initializers/graph.ts", "config/application.ts"])
       await edit(rel, `${await readFile(join(root, rel), "utf8")}// edited\n`);

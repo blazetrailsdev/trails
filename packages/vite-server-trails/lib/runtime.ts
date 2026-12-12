@@ -36,7 +36,7 @@ export function requestToRackEnv(request: Request, basePath = ""): RackEnv {
     SCRIPT_NAME: scriptName,
     HTTPS: url.protocol === "https:" ? "on" : "off",
     "rack.url_scheme": url.protocol.replace(":", ""),
-    "rack.input": new StringIO(),
+    "rack.input": new StringIO(new Uint8Array(0)),
     "rack.errors": new StringIO(),
   };
 

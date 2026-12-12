@@ -66,17 +66,22 @@ const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
 
 /** @noRailsEquivalent PERMANENT */
-async function applicationRoot(viteRoot: string): Promise<string> {
+async function applicationDir(viteRoot: string): Promise<string | null> {
   const path = getPath();
-  const root = path.resolve(viteRoot);
-  for (let dir = root; ; dir = path.dirname(dir)) {
+  for (let dir = path.resolve(viteRoot); ; dir = path.dirname(dir)) {
     for (const ext of ["ts", "js"]) {
       if (await getFs().exists(path.join(dir, "config", `environment.${ext}`))) {
-        return File.realpathAsync(dir);
+        return dir;
       }
     }
-    if (path.dirname(dir) === dir) return root;
+    if (path.dirname(dir) === dir) return null;
   }
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function applicationRoot(viteRoot: string): Promise<string> {
+  const dir = await applicationDir(viteRoot);
+  return dir === null ? getPath().resolve(viteRoot) : File.realpathAsync(dir);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -270,8 +275,12 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       }
       if (!api.server) return base;
       root = await applicationRoot(config.root ?? ".");
-      const pattern = root.replace(/[\\*?[\]{}()!+@|]/g, "\\$&");
-      const unwatched = UNWATCHED.map((dir) => getPath().join(root, dir));
+      const roots = [...new Set([root, (await applicationDir(config.root ?? ".")) ?? root])];
+      const unserved = roots.flatMap((dir) => {
+        const pattern = dir.replace(/[\\*?[\]{}()!+@|]/g, "\\$&");
+        return UNSERVED.map((name) => `${pattern}/${name}/**`);
+      });
+      const unwatched = roots.flatMap((dir) => UNWATCHED.map((name) => getPath().join(dir, name)));
       return {
         ...base,
         environments: {
@@ -286,7 +295,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           },
         },
         server: {
-          fs: { deny: [...VITE_DENY, "*.key", ...UNSERVED.map((dir) => `${pattern}/${dir}/**`)] },
+          fs: { deny: [...VITE_DENY, "*.key", ...unserved] },
           watch: {
             ignored: [
               (file: string) => unwatched.some((dir) => file === dir || file.startsWith(`${dir}/`)),

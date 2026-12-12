@@ -200,7 +200,7 @@ describe("ActionController rendering", () => {
   describe("head", () => {
     it("head raises ArgumentError for a Hash status", async () => {
       const c = new HeadMetal();
-      c.setResponseBang(await makeResponse());
+      await c.setResponseBang(await makeResponse());
       await expect(c.head({ location: "/" } as never)).rejects.toThrow(ArgumentError);
       await expect(c.head(new Map() as never)).rejects.toThrow(ArgumentError);
     });

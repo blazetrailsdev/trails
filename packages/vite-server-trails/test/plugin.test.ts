@@ -51,6 +51,12 @@ describe("trailsPlugin", () => {
     );
   });
 
+  it("hands an absent request body to Rack as bytes", async () => {
+    const env = await requestToRackEnvWithBody(new Request("http://localhost/"));
+
+    expect((env["rack.input"] as StringIO<Uint8Array>).read()).toEqual(new Uint8Array(0));
+  });
+
   it("hands a binary request body to Rack as bytes", async () => {
     const body = new Uint8Array([0xff, 0xd8, 0, 0x80]);
     const request = new Request("http://example.com/", { method: "POST", body });

@@ -30,7 +30,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const app = await boot(env);
     try {
-      return rackResponseToFetchResponse(await app.call(await requestToRackEnvWithBody(request)));
+      return await rackResponseToFetchResponse(
+        await app.call(await requestToRackEnvWithBody(request)),
+      );
     } finally {
       await Base.connectionHandler.clearAllConnectionsBang();
     }

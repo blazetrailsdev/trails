@@ -11,7 +11,7 @@ type Env = Record<string, unknown>;
 export interface RendererController extends Pick<typeof ClassMethods, "_routes"> {
   new (): {
     setRequestBang(request: Request): void;
-    setResponseBang(response: Response): void;
+    setResponseBang(response: Response): void | Promise<void>;
     renderToString(...args: unknown[]): unknown;
   };
   makeResponseBang(request: Request): Promise<Response>;
@@ -100,7 +100,7 @@ export class Renderer {
 
     const instance = new this.controller();
     instance.setRequestBang(request);
-    instance.setResponseBang(await this.controller.makeResponseBang(request));
+    await instance.setResponseBang(await this.controller.makeResponseBang(request));
     return instance.renderToString(...args);
   }
 
