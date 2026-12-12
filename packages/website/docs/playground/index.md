@@ -320,8 +320,8 @@ data is uploaded anywhere.
    own id.
 3. **The host answers.** It takes the oldest pending offer with its token, fetches ICE servers for
    that guest and PUTs an answer. The guest collects the answer. The Worker deletes each entry once
-   it has been read, or after `SHARE_TTL_MS` (5 minutes). A claimed share id stays with its host's
-   token for 30 days after its last use. The Worker never sees the app's requests or responses.
+   it has been read, or after `SHARE_TTL_MS` (5 minutes). No one else can ever claim a share id
+   again. The Worker never sees the app's requests or responses.
 4. **ICE.** `GET /shares/:share/ice` returns Cloudflare STUN. With the `TURN_KEY_ID` and
    `TURN_KEY_API_TOKEN` secrets set, it also mints TURN credentials from Cloudflare Calls'
    `generate-ice-servers` with a 2-hour TTL, up to 30 a minute per share. The key stays on the Worker.
@@ -342,6 +342,8 @@ data is uploaded anywhere.
 Limits: keep the host tab open, since a background tab may be throttled. A guest sees code changes
 on its next request. Action Cable does not run over a share. On a pull request's preview, every
 share uses that preview's one share origin, so shares there are not kept apart from each other.
+Share origins under one domain can still set cookies for that whole domain, which other shares'
+pages can read.
 
 ## WebAssembly and other dependencies
 
@@ -356,7 +358,7 @@ share uses that preview's one share origin, so shares there are not kept apart f
 | [`buffer`](https://github.com/feross/buffer), `path-browserify`                                                              | 6.x, 1.x      | `Buffer` and `path` for packages written against Node                              | Small, standard browser versions of the Node modules.                                                                       |
 | [`yaml`](https://eemeli.org/yaml/)                                                                                           | 2.9.1         | Psych's backend (`config/*.yml`, fixtures, locales)                                | The same YAML backend trails uses under Node.                                                                               |
 | `@hotwired/turbo-rails`, `@rails/actioncable`                                                                                | 8.0.x         | Turbo Drive, Frames and Streams in the preview, and the Action Cable client        | The npm packages a trails app uses on any server.                                                                           |
-| Cloudflare Workers, Durable Objects and Calls TURN                                                                           | —             | Signaling and relays for **Share app**                                             | Holds no app data. One Durable Object per share keeps each exchange separate.                                               |
+| Cloudflare Workers, Durable Objects and Calls TURN                                                                           | —             | Signaling, relays and the guest origins for **Share app**                          | Holds no app data. One Durable Object per share keeps each exchange separate.                                               |
 
 Two WebAssembly modules that trails uses elsewhere are **not** loaded in the playground:
 `libxml2-wasm` (Nokogiri, for the HTML sanitizer and Action Text) and `wasm-vips` (Active Storage

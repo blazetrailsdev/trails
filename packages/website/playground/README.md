@@ -46,7 +46,9 @@ hand after changing one:
   with a proxied wildcard DNS record and a certificate covering `*.<SHARE_DOMAIN>`; the deploy
   adds the Worker's route, so the token also needs the zone's Workers Routes edit access. The main
   site shows **Share app** once both variables are set. Use a domain that hosts nothing else,
-  since the route takes every subdomain
+  since the route takes every subdomain. Submit it to the [Public Suffix List](https://publicsuffix.org)
+  too: until it is listed, one share's app can set a cookie for the whole domain that other shares'
+  pages read
 - `SHARE_ALLOWED_ORIGINS` (optional): the playground's origins, `https://blazetrails.dev` by
   default; the deploy adds the share and preview origins
 

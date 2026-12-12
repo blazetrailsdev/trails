@@ -93,9 +93,21 @@ describe("share signaling", () => {
     const request = (path: string, init: RequestInit = {}) =>
       share.fetch(new Request(`http://share.test/shares/share-0003${path}`, init));
     await request("", { method: "PUT", headers: HOST });
+    alarm = null;
     await share.alarm();
     await request("/answers/guest-0006", { method: "PUT", headers: HOST, body: "answer" });
+    expect(alarm).not.toBeNull();
     expect(alarm).toBeLessThanOrEqual(Date.now() + 1000);
+
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 365 * 24 * 60 * 60_000);
+    try {
+      await share.alarm();
+      expect([...kv.keys()]).toEqual(["host"]);
+      const other = { "x-share-host": "other-token-01" };
+      expect((await request("", { method: "PUT", headers: other })).status).toBe(403);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("answers Cloudflare STUN without a TURN key, only for a claimed share", async () => {

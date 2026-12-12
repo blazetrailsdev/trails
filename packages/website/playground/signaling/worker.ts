@@ -1,7 +1,8 @@
 /**
  * Share signaling (RFC 0270): relays one SDP offer and answer per guest and
  * forgets each once read or after `SHARE_TTL_MS`. Only the claiming host's
- * token reads offers and writes answers; a claimed id is never claimed again.
+ * token reads offers and writes answers; a claimed id is never claimed again,
+ * since its origin keeps what past guests stored there.
  *
  * Each `<share>.<SHARE_DOMAIN>` is an origin of its own, where the Worker serves
  * the playground build at `PLAYGROUND_URL`: Pages takes no wildcard domain.
@@ -37,7 +38,6 @@ type IceServer = { urls: string | string[] };
 const STUN = { urls: "stun:stun.cloudflare.com:3478" };
 const TURN_TTL_SECONDS = 2 * 60 * 60;
 const MINTS_PER_MINUTE = 30;
-const CLAIM_TTL = 30 * 24 * 60 * 60_000;
 const MAX_SDP = 64 * 1024;
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const HOST_HEADER = "x-share-host";
@@ -185,10 +185,7 @@ export class Share {
     for (const prefix of ["offers:", "answers:"]) {
       left += (await this.expire(await this.storage.list<Slot>({ prefix }))).length;
     }
-    const host = await this.storage.get<Host>("host");
     if (left) await this.storage.setAlarm(Date.now() + this.ttl);
-    else if (host && Date.now() - host.at >= CLAIM_TTL) await this.storage.delete("host");
-    else if (host) await this.storage.setAlarm(host.at + CLAIM_TTL);
   }
 
   private async touch(host: Host): Promise<void> {
