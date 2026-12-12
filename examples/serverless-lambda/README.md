@@ -45,7 +45,7 @@ function's environment, so keep the state private.
   adapters' `ConnectionAdapters.loadPath` specifiers are computed, so a bundler only pulls in the
   driver of an adapter the app imports. `bundle.mjs` needs no driver stub.
 - `pnpm check:vite` (`bundle-vite.mjs`) builds the app as a Vite (Rollup) SSR bundle and serves
-  `GET /posts` from it, after `pnpm build`.
+  `GET /posts` from it, through `trailsPlugin({ target: "node" })`. `pnpm build` seeds its database.
 - The bundle is split (`splitting: true`). `libxml2-wasm` is reached only through
   `Nokogiri.loadPath["nokogiri/extension"]`, a dynamic import, and esbuild's lazy initialisation of
   an inlined top-level-await module never settles. A split chunk is a real ES module.

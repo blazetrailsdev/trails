@@ -1,11 +1,15 @@
 import {
   createRunnableDevEnvironment,
+  mergeConfig,
+  normalizePath,
+  type BuildEnvironmentOptions,
   type Connect,
   type Plugin,
   type RunnableDevEnvironment,
   type ViteDevServer,
 } from "vite";
 import { Handler } from "@blazetrails/rackup";
+import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
@@ -17,6 +21,8 @@ import { autoloadPlugin } from "./autoload.js";
 export interface TrailsPluginOptions {
   app?: RackApp | RackMiddleware;
   server?: boolean;
+  target?: "node";
+  entry?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -28,6 +34,11 @@ export interface TrailsPluginApi {
 
 const FRAMEWORK = "virtual:trails/framework";
 const FRAMEWORK_FILE = "/.trails/framework.virtual.js";
+const INSTALL_FILE = "/.trails/autoload/install.generated.js";
+const RACKUP_FILE = /^\/config\.[jt]s$/;
+const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
+const EXTERNAL = "trails-external:";
+const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
@@ -55,6 +66,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
   const autoload = autoloadPlugin(applicationRoot);
   let handler: InstanceType<typeof Handler.Node> | undefined;
   let root = "";
+  let isBuilding = false;
+  let entry = "";
+  let ownBuild: BuildEnvironmentOptions = {};
   let restartNoticed = false;
 
   const api: TrailsPluginApi = {
@@ -93,8 +107,24 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     enforce: "post",
     api,
 
-    async config(config) {
+    async config(config, { command }) {
       const base = autoload.config(config);
+      isBuilding = options.target === "node" && command === "build" && !config.build?.ssr;
+      if (isBuilding) {
+        root = normalizePath(await File.realpathAsync(await applicationRoot(config.root ?? ".")));
+        const isTyped = await getFs().exists(getPath().join(root, "config.ts"));
+        entry = normalizePath(
+          getPath().join(root, options.entry ?? (isTyped ? "config.ts" : "config.js")),
+        );
+        ownBuild = config.environments?.ssr?.build ?? {};
+        return {
+          ...base,
+          builder: {},
+          environments: {
+            ssr: isWorkspaceLinked() ? { resolve: { external: true } } : {},
+          },
+        };
+      }
       if (!api.server) return base;
       root = await applicationRoot(config.root ?? ".");
       const pattern = root.replace(/[\\*?[\]{}()!+@|]/g, "\\$&");
@@ -121,6 +151,76 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           },
         },
       };
+    },
+
+    configEnvironment(name, config) {
+      if (!isBuilding || name !== "ssr") return;
+      const external = config.build?.rollupOptions?.external ?? [];
+      const isBundled = config.resolve?.noExternal === true;
+      config.build = mergeConfig<{ build: BuildEnvironmentOptions }, object>(
+        {
+          build: {
+            outDir: getPath().join(root, "dist"),
+            emptyOutDir: true,
+            copyPublicDir: false,
+            target: "esnext",
+            minify: false,
+            rollupOptions: {
+              input: entry,
+              output: {
+                format: "es",
+                entryFileNames: ({ name }) => (name === "config" ? "server.js" : "[name].js"),
+                preserveModules: true,
+                preserveModulesRoot: root,
+                paths: (id) => (getPath().isAbsolute!(id) ? `${EXTERNAL}${id}` : id),
+              },
+            },
+          },
+        },
+        { build: ownBuild },
+      ).build;
+      config.build!.rollupOptions!.external = (id, importer, isResolved) => {
+        const isExternal =
+          typeof external === "function"
+            ? external(id, importer, isResolved)
+            : [external]
+                .flat()
+                .some((own) => (typeof own === "string" ? own === id : own.test(id)));
+        if (isExternal) return true;
+        if (isBundled || !isResolved || !getPath().isAbsolute!(id)) return false;
+        const file = normalizePath(id);
+        return (
+          /\.[cm]?js$/.test(file) &&
+          (file.includes("/node_modules/") || !file.startsWith(`${root}/`))
+        );
+      };
+    },
+
+    async buildStart() {
+      if (!isBuilding || this.environment.name !== "ssr") return;
+      const { buildAutoload } = await import("@blazetrails/trails-tsc");
+      await buildAutoload({ cwd: root, views: true });
+    },
+
+    transform(code, id) {
+      if (!isBuilding || this.environment.name !== "ssr") return autoload.transform(code, id);
+      const file = id.replace(/\?.*$/, "");
+      if (!file.startsWith(`${root}/`)) return null;
+      const path = file.slice(root.length);
+      if (file === entry && RACKUP_FILE.test(path)) {
+        return { code: `${code}\nexport { Config as Server };`, map: null };
+      }
+      if (!ENVIRONMENT_FILE.test(path)) return null;
+      return { code: `import ${JSON.stringify(`${root}${INSTALL_FILE}`)};${code}`, map: null };
+    },
+
+    renderChunk(code, { fileName }, { dir }) {
+      if (!code.includes(EXTERNAL)) return null;
+      const from = getPath().dirname(getPath().join(dir!, fileName));
+      const rendered = code.replace(EXTERNAL_IMPORT, (_match, _quote, id: string) =>
+        JSON.stringify(normalizePath(getPath().relative!(from, id))),
+      );
+      return { code: rendered, map: null };
     },
 
     resolveId(source, importer) {

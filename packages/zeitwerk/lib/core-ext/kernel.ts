@@ -83,20 +83,18 @@ let _tableFallbackLogged = false;
 /** @noRailsEquivalent PERMANENT */
 function _tableFallback(loader: Loader, fname: string): void {
   const marked =
-    env.TRAILS_AUTOLOAD_TABLE ??
+    ("__vitest_worker__" in globalThis ? env.TRAILS_AUTOLOAD_TABLE : undefined) ??
     (globalThis as Record<symbol, string | undefined>)[
       Symbol.for("@blazetrails/vite-server-trails:autoload-root")
     ];
   if (marked === undefined || loader.imports != null) return;
   const appRoot = File.expandPath(marked);
-  const environment = `${appRoot}${getPath().sep}config${getPath().sep}environment`;
-  if (!File.isExist(`${environment}.ts`) && !File.isExist(`${environment}.js`)) return;
   const sep = getPath().sep;
   if (!fname.startsWith(appRoot.endsWith(sep) ? appRoot : `${appRoot}${sep}`)) return;
   if (fname.includes(`${sep}node_modules${sep}`)) return;
   if (compiledFilesIn(appRoot).length === 0) {
     throw new ZeitwerkError(
-      `${fname} is autoloaded under @blazetrails/vite-server-trails, but no virtual:trails/autoload table was registered: import config/environment through Vite`,
+      `${fname} is autoloaded under @blazetrails/vite-server-trails, but no virtual:trails/autoload table was registered: import config/application or config/environment through Vite`,
     );
   }
   if (_tableFallbackLogged) return;

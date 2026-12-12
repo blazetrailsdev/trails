@@ -758,6 +758,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -3008,6 +3011,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties

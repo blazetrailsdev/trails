@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "A trails port of 37signals' Writebook, a book-authoring app, served inside Electron",
-  "main": "electron/main.ts",
+  "main": "dist/electron/main.js",
   "exports": {
     "./*.tse": {
       "types": "./.trails/views/*.tse.d.ts",
@@ -12,15 +12,13 @@
     }
   },
   "scripts": {
-    "build": "pnpm build:views && pnpm build:assets",
-    "build:views": "trails build --no-check",
-    "build:assets": "rm -rf public/assets && mkdir -p public/assets && cp -r app/assets/images/. app/assets/stylesheets/. public/assets/ && vite build",
+    "build": "vite build",
     "trails": "trails",
     "db:prepare": "trails db:prepare",
     "start": "electron .",
     "test": "vitest run",
     "typecheck": "trails build",
-    "test:system": "pnpm build:assets && TRAILS_SYSTEM_TESTS=1 vitest run"
+    "test:system": "vite build && TRAILS_SYSTEM_TESTS=1 vitest run"
   },
   "dependencies": {
     "@blazetrails/actioncable": "workspace:*",

@@ -244,6 +244,30 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
 - `DevServerProxy` is deleted from the application's middleware by the plugin;
   `vite_trails.proxy` is unedited, and runs as in Rails with server mode off.
 
+**`vite build` for Node is opt-in.** `trailsPlugin({ target: "node" })` makes
+`vite build`, and so `assets:precompile`, build the `ssr` environment after the
+client one. The plugin runs `buildAutoload`, which writes `.trails/` as
+`trails build` does, and `config/environment` imports
+`.trails/autoload/install.generated.js`, so the bundle holds the autoload
+imports, the manifests and the compiled views.
+
+- `dist/` mirrors the application's tree, one file per module
+  (`preserveModules`), so a class keeps its name and `import.meta.dirname` its
+  depth. Dependencies are external, including a package-shipped engine's files,
+  which the generated tables reach by relative path. `dist/` is therefore run
+  where it was built, beside `node_modules`. `noExternal: true` on the `ssr`
+  environment bundles every dependency; a list or a RegExp there is not
+  honored, and the package it names stays external.
+- The entry is `config.ts`, written as `dist/server.js` with its constant also
+  exported as `Server`, the name rackup reads: `rackup dist/server.js`. It is
+  not `dist/config.js`, because `Application.find_root` would take `dist` for
+  the application root. `entry: "electron/main.ts"` names another file, which
+  keeps its path under `dist`; any entry that imports `config/environment`
+  boots from the bundle.
+- The application's directories must exist at run time, since the manifest's
+  digest covers the autoload roots. No source file in them is loaded.
+- The generated `Dockerfile` does not use it (RFC 0286, open question 7).
+
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
 Rails' `Engine.find_root` (`vendor/rails/v8.1.4.1/railties/lib/rails/engine.rb:374-376`)

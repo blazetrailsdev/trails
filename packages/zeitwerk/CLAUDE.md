@@ -62,8 +62,14 @@ seats would be a second module instance the test never touched.
 `@blazetrails/vite-server-trails`' `trailsPlugin`, which `trails new` adds to
 `vite.config.ts`, fills the table: its `virtual:trails/autoload` module
 registers an `import.meta.glob` of the application root, and its `transform`
-imports that module from `config/environment`, so no application file sets
-anything (RFC 0286). The virtual module also registers an `import()` in the
+imports that module from `config/application` and `config/environment`, so no
+application file sets anything (RFC 0286). With the plugin active, a file under
+the application root that a loader autoloads before any table is registered
+raises. The plugin marks the root in `TRAILS_AUTOLOAD_TABLE` for a vitest
+worker, and a child process that inherits the variable is not a worker and
+ignores it. `autoloadPlugin()` with no root resolver, which only trails' own
+vitest config uses, fills tables but marks no root: that project's root is the
+repository, not an application. The virtual module also registers an `import()` in the
 application's graph, so a reload, a repeated `Kernel#load`, and a file the
 table misses go through that graph too. It declines a file outside the
 application root or under `node_modules` (a package-shipped engine's

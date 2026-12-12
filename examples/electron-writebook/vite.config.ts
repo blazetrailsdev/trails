@@ -1,12 +1,23 @@
+import { cp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
 import { trailsPlugin } from "@blazetrails/vite-server-trails";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
+const copyAssets: Plugin = {
+  name: "bookshelf:assets",
+  applyToEnvironment: ({ name }) => name === "client",
+  async writeBundle({ dir }) {
+    for (const kind of ["images", "stylesheets"]) {
+      await cp(path(`app/assets/${kind}`), dir!, { recursive: true });
+    }
+  },
+};
+
 export default defineConfig({
-  plugins: [trailsPlugin()],
+  plugins: [trailsPlugin({ target: "node", entry: "electron/main.ts" }), copyAssets],
   test: {
     root: path("."),
     include: process.env.TRAILS_SYSTEM_TESTS
@@ -34,7 +45,7 @@ export default defineConfig({
   build: {
     outDir: "public/assets",
     assetsDir: ".",
-    emptyOutDir: false,
+    emptyOutDir: true,
     rollupOptions: {
       input: { application: path("app/javascript/application.js") },
       output: {
