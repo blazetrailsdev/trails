@@ -23,5 +23,5 @@ export const devise: Record<string, AssertionReceipt[]> = {
   "devise:integration/authenticatable_test.rb › AuthenticationWithScopedViewsTest › renders the scoped view if turned on in a specific controller":
     webrat("404"),
   "devise:integration/lockable_test.rb › LockTest › unlocked pages should not be available if email strategy is disabled":
-    webrat("76", "lockable_test.rb"),
+    webrat("61", "lockable_test.rb"),
 };

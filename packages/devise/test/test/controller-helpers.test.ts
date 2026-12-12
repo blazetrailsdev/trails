@@ -4,7 +4,6 @@ import { days } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import { Manager, type Proxy as WardenProxy } from "@blazetrails/warden";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { Test } from "../trails-app/config/boot.js";
@@ -42,7 +41,6 @@ describe("TestControllerHelpersTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestControllerHelpersTest(task.name) as TestControllerHelpersTest & Helpers;
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   it("redirects if attempting to access a page unauthenticated", async () => {
@@ -252,7 +250,6 @@ describe("TestControllerHelpersForStreamingControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestControllerHelpersForStreamingControllerTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   it("doesn't hang when sending an authentication error response body", async () => {

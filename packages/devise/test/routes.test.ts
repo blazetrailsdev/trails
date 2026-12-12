@@ -3,7 +3,6 @@ import { RouteSet } from "@blazetrails/actionpack";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { Assertion, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Trails } from "@blazetrails/trailties";
 import "./test-helper.js";
 import "../lib/index.js";
 
@@ -23,7 +22,6 @@ describe("DefaultRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   const assertNamedRoute = (result: string, name: string, ...args: unknown[]) => {
@@ -202,7 +200,6 @@ describe("CustomizedRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   it("map admin with :path option", () => {
@@ -429,7 +426,6 @@ describe("ScopedRoutingTest", () => {
   beforeEach(async ({ task }) => {
     tc = new TestCase(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   it("map publisher account", () => {

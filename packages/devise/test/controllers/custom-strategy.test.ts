@@ -3,7 +3,6 @@ import { ActionController } from "@blazetrails/actionpack";
 import { TestResponse } from "@blazetrails/actionpack/testing";
 import { Response } from "@blazetrails/rack";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Trails } from "@blazetrails/trailties";
 import { Strategies, StrategiesBase, type Proxy as WardenProxy } from "@blazetrails/warden";
 import "../test-helper.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
@@ -41,7 +40,6 @@ describe("CustomStrategyTest", () => {
   beforeEach(async ({ task }) => {
     tc = new CustomStrategyTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
     Strategies.add("custom_strategy", CustomStrategy);
   });
 

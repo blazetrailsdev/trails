@@ -19,6 +19,7 @@ describe("app/views/devise", () => {
 
   it("renders the sign in, password, confirmation and unlock forms", async () => {
     const t = new DeviseViewsTest("views");
+    await t.beforeSetup();
     expect(await page(t, "/users/sign-in")).toContain("Log in");
     t.assertSelect("input[name='user[rememberMe]']");
     expect(await page(t, "/users/password/new")).toContain("Forgot your password?");
@@ -32,6 +33,7 @@ describe("app/views/devise", () => {
 
   it("renders the account edit page for a signed in user", async () => {
     const t = new DeviseViewsTest("edit");
+    await t.beforeSetup();
     const user = await createUser();
     await user.confirm();
     await t.post("/users/sign-in", {

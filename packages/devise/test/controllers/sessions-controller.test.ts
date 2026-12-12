@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { Notifications, isBlank } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { SessionsController } from "../../lib/app/controllers/devise/sessions-controller.js";
@@ -21,25 +20,11 @@ describe("SessionsControllerTest", () => {
     }
   }
 
-  let tc: Omit<SessionsControllerTest, "assertTemplate"> & {
-    assertTemplate(options: string): void;
-  };
-  let subscription: ReturnType<typeof Notifications.subscribe>;
+  let tc: SessionsControllerTest;
 
   beforeEach(async ({ task }) => {
-    const templates: unknown[] = [];
-    tc = Object.assign(new SessionsControllerTest(task.name), {
-      assertTemplate: (options: string) => expect(templates).toContain(options),
-    });
+    tc = new SessionsControllerTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
-    subscription = Notifications.subscribe("!render_template.action_view", (event) => {
-      templates.push(event.payload.virtual_path);
-    });
-  });
-
-  afterEach(() => {
-    Notifications.unsubscribe(subscription);
   });
 
   it("#create doesn't raise unpermitted params when sign in fails", async () => {

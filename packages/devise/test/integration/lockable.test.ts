@@ -30,15 +30,20 @@ afterEach(async () => {
 
 describe("LockTest", () => {
   async function visitUserUnlockWithToken(unlockToken: string): Promise<void> {
-    await t.visitWithOption(undefined, t.userUnlockPath({ unlock_token: unlockToken }));
+    const path = t.userUnlockPath({ unlock_token: unlockToken });
+    await t.get(path, { headers: t.requestHeaders() });
+    await t.followRedirects(path);
   }
 
   async function sendUnlockRequest(): Promise<void> {
     const user = await t.createUser({ locked: true });
     ActionMailer.Base.deliveries.length = 0;
 
-    await t.visitWithOption(undefined, t.newUserSessionPath());
-    await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
+    await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+    await t.followRedirects(t.newUserSessionPath());
+    const { href } = t.findLink("Didn't receive unlock instructions?");
+    await t.get(href, { headers: t.requestHeaders() });
+    await t.followRedirects(href);
 
     vi.spyOn(Devise, "friendlyToken").mockReturnValue("abcdef");
     t.findField("email").setAttribute("value", user.email!);
@@ -75,8 +80,11 @@ describe("LockTest", () => {
     const user = await t.createUser({ locked: false });
     ActionMailer.Base.deliveries.length = 0;
 
-    await t.visitWithOption(undefined, t.newUserSessionPath());
-    await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
+    await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+    await t.followRedirects(t.newUserSessionPath());
+    const { href } = t.findLink("Didn't receive unlock instructions?");
+    await t.get(href, { headers: t.requestHeaders() });
+    await t.followRedirects(href);
 
     t.findField("email").setAttribute("value", user.email!);
     await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -87,17 +95,18 @@ describe("LockTest", () => {
   });
 
   it("unlocked pages should not be available if email strategy is disabled", async () => {
-    await t.visitWithOption(undefined, "/admin_area/sign-in");
+    await t.get("/admin_area/sign-in", { headers: t.requestHeaders() });
+    await t.followRedirects("/admin_area/sign-in");
 
     expect(
       queryAllByRole(t.doc.body, "link", { name: /Didn't receive unlock instructions\?/i }),
     ).toBeEmpty();
 
-    await expect(async () => t.visitWithOption(undefined, t.newAdminUnlockPath())).rejects.toThrow(
-      TypeError,
-    );
+    await expect(async () =>
+      t.get(t.newAdminUnlockPath(), { headers: t.requestHeaders() }),
+    ).rejects.toThrow(TypeError);
 
-    await expect(t.visitWithOption(undefined, "/admin_area/unlock/new")).rejects.toThrow(
+    await expect(t.get("/admin_area/unlock/new", { headers: t.requestHeaders() })).rejects.toThrow(
       ActionController.RoutingError,
     );
   });
@@ -204,8 +213,11 @@ describe("LockTest", () => {
     await swap(Devise, { paranoid: true }, async () => {
       const user = await t.createUser({ locked: true });
 
-      await t.visitWithOption(undefined, t.newUserSessionPath());
-      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+      await t.followRedirects(t.newUserSessionPath());
+      const { href } = t.findLink("Didn't receive unlock instructions?");
+      await t.get(href, { headers: t.requestHeaders() });
+      await t.followRedirects(href);
 
       t.findField("email").setAttribute("value", user.email!);
       await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -221,8 +233,11 @@ describe("LockTest", () => {
     await swap(Devise, { paranoid: true }, async () => {
       const user = await t.createUser({ locked: false });
 
-      await t.visitWithOption(undefined, t.newUserSessionPath());
-      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+      await t.followRedirects(t.newUserSessionPath());
+      const { href } = t.findLink("Didn't receive unlock instructions?");
+      await t.get(href, { headers: t.requestHeaders() });
+      await t.followRedirects(href);
 
       t.findField("email").setAttribute("value", user.email!);
       await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -236,8 +251,11 @@ describe("LockTest", () => {
 
   it("in paranoid mode, when trying to unlock a user that does not exists it should not say that it does not exists", async () => {
     await swap(Devise, { paranoid: true }, async () => {
-      await t.visitWithOption(undefined, t.newUserSessionPath());
-      await t.visitWithOption(undefined, t.findLink("Didn't receive unlock instructions?").href);
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+      await t.followRedirects(t.newUserSessionPath());
+      const { href } = t.findLink("Didn't receive unlock instructions?");
+      await t.get(href, { headers: t.requestHeaders() });
+      await t.followRedirects(href);
 
       t.findField("email").setAttribute("value", "arandomemail@hotmail.com");
       await t.submitForm(t.findButton("Resend unlock instructions"));
@@ -256,7 +274,8 @@ describe("LockTest", () => {
     await swap(Devise, { paranoid: true, maximumAttempts: 1 }, async () => {
       const user = await t.createUser({ locked: false });
 
-      await t.visitWithOption(undefined, t.newUserSessionPath());
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
+      await t.followRedirects(t.newUserSessionPath());
       t.findField("email").setAttribute("value", user.email!);
       t.findField("password").value = "abadpassword";
       await t.submitForm(t.findButton("Log in"));

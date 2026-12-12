@@ -129,6 +129,7 @@ describe("Devise controllers", () => {
 
   it("answers JSON unlock and sign out requests with their status", async ({ task }) => {
     const t = new IntegrationTest(task.name) as IntegrationTest & RouteHelpers;
+    await t.beforeSetup();
     await t.get(t.userUnlockPath({ format: "json", unlock_token: "invalid_token" }));
     expect(t.response.status).toBe(422);
     await t.signInAsUser();

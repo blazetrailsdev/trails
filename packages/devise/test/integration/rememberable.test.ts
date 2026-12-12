@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ControllerTestRequest as TestRequest } from "@blazetrails/actionpack/testing";
 import { days, years } from "@blazetrails/activesupport";
 import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
+import type { Time } from "@blazetrails/date";
 import { Trails } from "@blazetrails/trailties";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import "../test-helper.js";
@@ -129,15 +130,15 @@ describe("RememberMeTest", () => {
       const user = await t.createUser();
       await user.rememberMeBang();
 
-      const old = days(10).ago().utc();
-      user.remember_created_at = old;
+      const old = days(10).ago();
+      user.remember_created_at = old as Time;
       await user.save();
 
       await t.signInAsUser({ rememberMe: true });
       await user.reload();
 
       expect(user.equals(await warden().user("user"))).toBeTruthy();
-      expect(user.remember_created_at.toI()).toEqual(old.toI());
+      expect(user.remember_created_at!.toI()).toEqual(old.toI());
     });
   });
 
@@ -226,7 +227,7 @@ describe("RememberMeTest", () => {
     const user = await createUserAndRemember();
 
     const serializeFromCookie = vi.spyOn(User, "serializeFromCookie").mockResolvedValue(user);
-    const afterRemembered = vi.spyOn(user, "afterRemembered");
+    const afterRemembered = vi.spyOn(user, "afterRemembered").mockImplementation(() => {});
 
     await t.get(t.newUserRegistrationPath());
     expect(serializeFromCookie).toHaveBeenCalledOnce();

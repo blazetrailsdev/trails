@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { camelize } from "@blazetrails/activesupport";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
@@ -22,7 +21,6 @@ describe("RoutesTest", () => {
   beforeEach(async ({ task }) => {
     tc = new RoutesTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
   });
 
   function assertPathAndUrl(name: string, prependPath: string | null = null): void {

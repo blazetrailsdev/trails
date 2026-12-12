@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { PasswordsController } from "../../lib/app/controllers/devise/passwords-controller.js";
@@ -27,7 +26,6 @@ describe("PasswordsControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new PasswordsControllerTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
     tc.request.env["devise.mapping"] = Devise.mappings.user;
     user = await createUser();
     await user.confirm();

@@ -12,8 +12,9 @@ describe("DeviseHelperTest", () => {
   useDeviseSchema();
   let t: DeviseHelperTest & RouteHelpers;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     t = new DeviseHelperTest("devise helper") as DeviseHelperTest & RouteHelpers;
+    await t.beforeSetup();
     const modelLabels = { models: { user: "the user" } };
     const translations = {
       errors: {

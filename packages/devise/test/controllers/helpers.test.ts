@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { I18n } from "@blazetrails/activesupport";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";
@@ -50,7 +49,6 @@ describe("ControllerAuthenticatableTest", () => {
     const tc = new ControllerAuthenticatableTest(task.name) as ControllerAuthenticatableTest &
       Record<"rootPath" | "adminRootPath", () => string>;
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
     rootPath = () => tc.rootPath();
     adminRootPath = () => tc.adminRootPath();
     controller = tc.controller as unknown as Controller;
