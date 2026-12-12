@@ -442,8 +442,13 @@ export class ServerCommand extends Base {
     if (!(await File.isExistAsync(config))) return null;
 
     for (let dir = root; ; dir = File.dirname(dir)) {
-      const entry = File.join(dir, "node_modules", VITE_SERVER_TRAILS, "dist/index.js");
-      if (await File.isExistAsync(entry)) {
+      const gem = File.join(dir, "node_modules", VITE_SERVER_TRAILS);
+      const manifest = File.join(gem, "package.json");
+      if (await File.isExistAsync(manifest)) {
+        const { exports } = JSON.parse(await File.readAsync(manifest)) as {
+          exports: { ".": { default: string } };
+        };
+        const entry = File.join(gem, exports["."].default);
         const { DevServer } = (await import(getPath().pathToFileURL!(entry).href)) as {
           DevServer: ViteHandler;
         };
