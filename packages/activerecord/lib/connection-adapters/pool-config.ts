@@ -4,6 +4,7 @@ import { ConnectionPool } from "./abstract/connection-pool.js";
 import { ConnectionDescriptor, type ConnectionOwner } from "./abstract/connection-handler.js";
 import { SchemaReflection } from "./schema-cache.js";
 import { synchronize } from "@blazetrails/activesupport";
+import { ForkTracker } from "@blazetrails/activesupport/fork-tracker";
 import { ObjectSpace } from "@blazetrails/ruby-compat/object-space";
 
 const INSTANCES = new ObjectSpace.WeakMap<PoolConfig, PoolConfig>();
@@ -100,6 +101,8 @@ export class PoolConfig {
     });
   }
 }
+
+ForkTracker.afterFork(() => PoolConfig.discardPoolsBang());
 
 export interface TrailsAdapterOptions {
   statementLimit?: number;

@@ -40,6 +40,10 @@ const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
+/** @noRailsEquivalent PERMANENT */
+const WORKSPACE_EXTERNAL = {
+  test: { server: { deps: { external: [/\/packages\/[^/]+\/dist\//] } } },
+};
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
@@ -125,7 +129,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           },
         };
       }
-      if (!api.server) return base;
+      if (!api.server) return isWorkspaceLinked() ? mergeConfig(base, WORKSPACE_EXTERNAL) : base;
       root = await applicationRoot(config.root ?? ".");
       const pattern = root.replace(/[\\*?[\]{}()!+@|]/g, "\\$&");
       const unwatched = UNWATCHED.map((dir) => getPath().join(root, dir));

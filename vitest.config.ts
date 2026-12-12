@@ -38,7 +38,7 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-const ISOLATION_DIST = process.env.ISOLATION_TEST != null && process.env.ISOLATION_DIST === "1";
+const ISOLATION_DIST = process.env.ISOLATION_DIST === "1";
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -212,6 +212,10 @@ const alias = {
   "@blazetrails/activesupport/namespaces": path.resolve(
     __dirname,
     "packages/activesupport/lib/namespaces.ts",
+  ),
+  "@blazetrails/activesupport/fork-tracker": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/fork-tracker.ts",
   ),
   "@blazetrails/activesupport/digest": path.resolve(
     __dirname,
@@ -769,7 +773,14 @@ export default defineConfig({
     // silent no-op and the cap falls back to `numCpus - 1`, which on a
     // many-core host forks every file at once and exhausts the AR_DB
     // advisory-slot pool: "all N GET_LOCK slots are held").
-    poolOptions: { forks: { maxForks: TEST_FORKS, isolate: AR_SPLIT !== "cases" } },
+    poolOptions: {
+      forks: {
+        maxForks: TEST_FORKS,
+        isolate: AR_SPLIT !== "cases",
+        // `Process.fork` needs a worker with none of V8's background threads.
+        execArgv: ISOLATION_DIST ? ["--single-threaded", "--v8-pool-size=1"] : [],
+      },
+    },
     // In the isolated trails-tsc coverage run, the build-views/watch tests are
     // CPU-pegged in tsc under v8 instrumentation long enough to starve vitest's
     // reporter heartbeat, surfacing a `Timeout calling "onTaskUpdate"` worker
@@ -1052,9 +1063,7 @@ export default defineConfig({
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",
           ],
-          exclude: process.env.TRAILTIES_EXCLUDE
-            ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]
-            : SHARED_EXCLUDE,
+          exclude: SHARED_EXCLUDE,
           globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
           setupFiles: [
             ...(ISOLATION_DIST

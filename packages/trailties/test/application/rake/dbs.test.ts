@@ -352,8 +352,8 @@ export default { development };`,
   });
 
   it("db:migrate and db:migrate:status with database_url", async () => {
-    await t.bootTrails();
     await setDatabaseUrl();
+    await t.bootTrails();
     await dbMigrateAndStatus(databaseUrlDbName());
   });
 

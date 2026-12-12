@@ -186,7 +186,8 @@
     "./dist/zlib.js"
   ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc && pnpm build:ext",
+    "build:ext": "node ext/build.mjs"
   },
   "optionalDependencies": {
     "yaml": "^2.8.3"

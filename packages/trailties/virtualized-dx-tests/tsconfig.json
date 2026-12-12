@@ -8,6 +8,7 @@
       "@blazetrails/activerecord": ["../../activerecord/lib/index.ts"],
       "@blazetrails/activemodel": ["../../activemodel/lib/index.ts"],
       "@blazetrails/arel": ["../../arel/lib/index.ts"],
+      "@blazetrails/activesupport/fork-tracker": ["../../activesupport/lib/fork-tracker.ts"],
       "@blazetrails/activesupport": ["../../activesupport/lib/index.ts"],
       "@blazetrails/i18n": ["../../i18n/lib/index.ts"],
       "@blazetrails/ruby-compat/include": ["../../ruby-compat/lib/include.ts"],

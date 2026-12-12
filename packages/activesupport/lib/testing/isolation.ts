@@ -27,7 +27,7 @@ export function isForkingEnv(): boolean {
 }
 
 /** @missingRailsCall parallelize_me! — PERMANENT */
-async function run(this: Test & typeof Subprocess): Promise<Test> {
+async function run(this: Test & typeof Forking): Promise<Test> {
   const [status, serialized] = await this.runInIsolation(() => rbCallSuper(this, run));
 
   if (status?.isSuccess() !== true) {
@@ -71,11 +71,33 @@ function load(test: Test, serialized: unknown): Test {
   return result;
 }
 
+export const Forking = {
+  /**
+   * @missingRailsCall error? — PERMANENT
+   * @missingRailsCall from — PERMANENT
+   * @missingRailsCall dup — PERMANENT
+   */
+  async runInIsolation(this: Test, blk: () => unknown): Promise<[Status | null, unknown]> {
+    const tmpfile = Tempfile.new("isolation");
+    try {
+      const pid = await Process.fork(async () => {
+        await blk();
+        await File.writeAsync(tmpfile.path()!, pack([dump(this)], "m"));
+      });
+
+      await Process.wait(pid);
+      const status = Process.lastStatus;
+      return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];
+    } finally {
+      tmpfile.close();
+    }
+  },
+};
+
 export const Subprocess = {
   /**
-   * @missingRailsCall ORIG_ARGV — PERMANENT
-   * @missingRailsCall exit! — PERMANENT
-   * @missingRailsCall require — PERMANENT
+   * @missingRailsCall from — PERMANENT
+   * @missingRailsCall dup — PERMANENT
    */
   async runInIsolation(this: Test, blk: () => unknown): Promise<[Status | null, unknown]> {
     if (env["ISOLATION_TEST"] != null) {
@@ -112,7 +134,7 @@ export const Subprocess = {
   },
 };
 
-export const Isolation = { SubprocessCrashed, Subprocess, run };
+export const Isolation = { SubprocessCrashed, Forking, Subprocess, run };
 Object.defineProperty(Isolation, "isForkingEnv", { value: isForkingEnv });
 
-include(Isolation, Subprocess);
+include(Isolation, isForkingEnv() ? Forking : Subprocess);

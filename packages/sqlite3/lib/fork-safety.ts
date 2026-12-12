@@ -8,8 +8,8 @@ import type { Database } from "./database.js";
 
 export const CoreExt = {
   /** @internal */
-  _fork(this: object): unknown {
-    const pid = rbCallSuper(this, CoreExt._fork);
+  async _fork(this: object): Promise<number> {
+    const pid = (await rbCallSuper(this, CoreExt._fork)) as number;
     if (pid === 0) {
       ForkSafety.discard();
     }
