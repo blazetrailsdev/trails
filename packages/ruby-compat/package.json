@@ -91,7 +91,7 @@
     "./dist/file-utils.js",
     "./dist/file.js",
     "./dist/float-domain-error.js",
-    "./dist/fork-adapter.js",
+    "./dist/fork-children.js",
     "./dist/frozen-error.js",
     "./dist/gem/requirement.js",
     "./dist/hash.js",

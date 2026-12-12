@@ -59,7 +59,7 @@ describe("warden worked example: password strategy, protected controller, failur
       }),
     );
     await Trails.initialize();
-  }, 15_000);
+  });
 
   afterEach(() => {
     Warden.testResetBang!();

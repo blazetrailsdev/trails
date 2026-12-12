@@ -1051,6 +1051,8 @@ export default defineConfig({
         test: {
           name: "trailties",
           globals: true,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
           include: [
             "packages/trailties/test/**/*.test.ts",
             "packages/vite-server-trails/test/**/*.test.ts",

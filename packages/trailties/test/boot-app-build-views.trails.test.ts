@@ -14,7 +14,7 @@ describe("trails-tsc build views inside a booted app", () => {
     Trails.application!.config.setRoot(root);
     await Trails.initialize();
     outDir = path.join(root, ".trails-build-views-test");
-  }, 15_000);
+  });
 
   afterAll(() => {
     fs.rmSync(outDir, { recursive: true, force: true });

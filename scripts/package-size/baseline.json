@@ -109,16 +109,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1146491,
-      "reason": "Drift already on main (8.0k), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
+      "value": 1146343,
+      "reason": "Drift already on main (8.0k), then Process.fork: fork.so, fork-children and fork-pipe (trails#11383)"
     },
     "unpacked": {
-      "value": 5608347,
-      "reason": "Drift already on main (33.9k), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
+      "value": 5607887,
+      "reason": "Drift already on main (33.9k), then Process.fork: fork.so, fork-children and fork-pipe (trails#11383)"
     },
     "entries": {
-      "value": 694,
-      "reason": "Drift already on main (3), then Process.fork: fork.so, fork-adapter and fork-pipe (trails#11383)"
+      "value": 691,
+      "reason": "Drift already on main (3), then Process.fork: fork.so, fork-children and fork-pipe (trails#11383)"
     }
   },
   "bundle:Base": {
@@ -127,7 +127,7 @@
       "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "gzip": {
-      "value": 1369690,
+      "value": 1369649,
       "reason": "Mostly drift already on main (about 13.5k); Process.fork and its adapter add about 1.4k (trails#11383)"
     }
   }

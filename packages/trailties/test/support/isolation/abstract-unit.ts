@@ -1,5 +1,5 @@
 import { openSync } from "node:fs";
-import { rbCloexecDup2 } from "@blazetrails/ruby-compat/fork-adapter";
+import { rbCloexecDup2 } from "@blazetrails/ruby-compat/fork-children";
 import { STDERR } from "@blazetrails/ruby-compat/io";
 import { rbPipe } from "@blazetrails/ruby-compat/fork-pipe";
 import { isForkingEnv } from "@blazetrails/activesupport/testing/isolation";

@@ -7,8 +7,14 @@ import { isPlainHash, rbBuiltinClassName, rbInspect } from "./object.js";
 import { SystemExit, env as processEnv, getProcessAdapter, trapSignm } from "./process-adapter.js";
 import type { WaitStatus } from "./child-process-adapter.js";
 import { Thread } from "./thread.js";
-import { childExit, forkProcess, haveWorkingFork } from "./fork-adapter.js";
-import { rbWaitpidNohang, rbWaitpidPidNohang, rbWaitpidWait } from "./fork-children.js";
+import {
+  childExit,
+  forkProcess,
+  haveWorkingFork,
+  rbWaitpidNohang,
+  rbWaitpidPidNohang,
+  rbWaitpidWait,
+} from "./fork-children.js";
 
 interface SystemCallError extends Error {
   code?: string;

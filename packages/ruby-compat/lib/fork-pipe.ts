@@ -1,4 +1,4 @@
-import { pipe2 } from "./fork-adapter.js";
+import { pipe2 } from "./fork-children.js";
 import { getFs } from "./fs-adapter.js";
 import { IO } from "./io.js";
 
