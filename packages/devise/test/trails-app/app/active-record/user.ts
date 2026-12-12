@@ -19,6 +19,7 @@ export interface User extends DeviseModel {
 export class User extends Base {
   declare static authenticationKeys: string[];
   declare static reconfirmable: boolean;
+  declare static maximumAttempts: number;
   declare static toAdapter: () => { findFirst(options: object): Promise<unknown> };
   declare static confirmByToken: (confirmationToken: string | null) => Promise<User>;
   declare static sendConfirmationInstructions: (attributes?: object) => Promise<User>;

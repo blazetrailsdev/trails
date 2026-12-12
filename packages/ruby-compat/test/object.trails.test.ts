@@ -404,6 +404,12 @@ describe("Object#respond_to?", () => {
     expect(rbFSend(map, "toHash")).toBe(map);
   });
 
+  it("answers Hash#to_s with Hash#inspect", () => {
+    const hash = new Hash().set(":error", "Denied.");
+    expect(rbObjRespondTo(hash, "toS")).toBe(true);
+    expect(rbFSend(hash, "toS")).toBe(inspect(hash));
+  });
+
   it("answers a class instance from its own chain only, never from a core receiver's table", () => {
     class Record {
       each() {}

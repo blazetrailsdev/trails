@@ -5,7 +5,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { swap } from "../support/helpers.js";
+import { teardown, swap } from "../support/helpers.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
@@ -22,7 +22,7 @@ beforeEach(async ({ task }) => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  await t.beforeTeardown();
+  await teardown(t);
 });
 
 describe("TrackableHooksTest", () => {

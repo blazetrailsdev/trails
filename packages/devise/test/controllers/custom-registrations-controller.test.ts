@@ -1,11 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { createUser } from "../support/helpers.js";
+import { teardown, createUser } from "../support/helpers.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
 import type { User } from "../trails-app/app/active-record/user.js";
 import { RegistrationsController } from "../trails-app/app/controllers/custom/registrations-controller.js";
@@ -31,10 +30,13 @@ describe("CustomRegistrationsControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new CustomRegistrationsControllerTest(task.name) as typeof tc;
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
     tc.request.env["devise.mapping"] = Devise.mappings.user;
     user = await createUser({ password, passwordConfirmation: password });
     await user.confirm();
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("yield resource to block on create success", async () => {

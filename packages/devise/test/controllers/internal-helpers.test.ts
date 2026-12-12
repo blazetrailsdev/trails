@@ -7,7 +7,7 @@ import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { DeviseController } from "../../lib/app/controllers/devise-controller.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { swap } from "../support/helpers.js";
+import { teardown, swap } from "../support/helpers.js";
 import { User } from "../trails-app/app/active-record/user.js";
 
 class MyController extends DeviseController {}
@@ -43,8 +43,9 @@ describe("HelpersTest", () => {
     controller.request.env["devise.mapping"] = Devise.mappings["user"];
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await teardown(tc);
   });
 
   it("get resource name from env", () => {

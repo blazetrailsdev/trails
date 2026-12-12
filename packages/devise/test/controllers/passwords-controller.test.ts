@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { PasswordsController } from "../../lib/app/controllers/devise/passwords-controller.js";
 import { ControllerHelpers } from "../../lib/test/controller-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
-import { createUser } from "../support/helpers.js";
+import { teardown, createUser } from "../support/helpers.js";
 import { ControllerTestCase } from "../support/http-method-compatibility.js";
 import { User } from "../trails-app/app/active-record/user.js";
 
@@ -27,15 +26,15 @@ describe("PasswordsControllerTest", () => {
   beforeEach(async ({ task }) => {
     tc = new PasswordsControllerTest(task.name);
     await tc.beforeSetup();
-    tc.routes = Trails.application!.routes();
     tc.request.env["devise.mapping"] = Devise.mappings.user;
     user = await createUser();
     await user.confirm();
     raw = await user.sendResetPasswordInstructions();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await teardown(tc);
   });
 
   async function putUpdateWithParams(): Promise<void> {

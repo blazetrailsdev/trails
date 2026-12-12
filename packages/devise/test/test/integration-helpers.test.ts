@@ -6,6 +6,7 @@ import { IntegrationHelpers } from "../../lib/test/integration-helpers.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { IntegrationTest } from "../support/http-method-compatibility.js";
 import "../support/integration.js";
+import { teardown } from "../support/helpers.js";
 
 type Helpers = {
   signIn(resource: unknown, opts?: { scope?: string | null }): void;
@@ -34,7 +35,7 @@ describe("TestIntegrationsHelpersTest", () => {
   });
 
   afterEach(async () => {
-    await t.beforeTeardown();
+    await teardown(t);
   });
 
   it("#sign_in signs in the resource directly", async () => {

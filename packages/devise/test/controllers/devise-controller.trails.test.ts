@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { block } from "@blazetrails/ruby-compat/hash";
 import "../test-helper.js";
@@ -6,6 +6,7 @@ import { Devise } from "../../lib/index.js";
 import { SessionsController } from "../../lib/app/controllers/devise/sessions-controller.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { User } from "../trails-app/app/active-record/user.js";
+import { teardown } from "../support/helpers.js";
 
 type Internals = Record<string, (...args: unknown[]) => unknown> & {
   request: { env: Record<string, unknown> };
@@ -21,14 +22,19 @@ describe("DeviseController", () => {
     }
   }
 
+  let tc: SessionsTest;
   let controller: Internals;
 
   beforeEach(async ({ task }) => {
-    const tc = new SessionsTest(task.name);
+    tc = new SessionsTest(task.name);
     await tc.beforeSetup();
     controller = tc.controller as unknown as Internals;
     controller.request.env["devise.mapping"] = Devise.mappings["user"];
     controller.actionName = "new";
+  });
+
+  afterEach(async () => {
+    await teardown(tc);
   });
 
   it("new builds the resource from the sanitized sign-in params and responds with it", async () => {

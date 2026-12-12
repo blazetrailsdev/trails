@@ -13,7 +13,7 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
@@ -45,10 +45,6 @@ export type CookieExpires = Date | Temporal.Instant | { toF(): number; httpdate(
 type MetadataOptions = NonNullable<Parameters<MessageVerifier["generate"]>[1]>;
 
 type FromNowExpires = { fromNow(): CookieExpires };
-
-function isFromNow(expires: unknown): expires is FromNowExpires {
-  return expires != null && typeof (expires as { fromNow?: unknown }).fromNow === "function";
-}
 
 function toInstant(expires: CookieExpires | undefined): Temporal.Instant | null {
   if (expires == null) return null;
@@ -265,8 +261,8 @@ export class CookieJar implements Iterable<[string, string | null]> {
 
   /** @missingRailsArgs split — PERMANENT */
   private handleOptions(options: Partial<SetCookieOptions>): void {
-    if (isFromNow(options.expires)) {
-      options.expires = options.expires.fromNow();
+    if (rbObjRespondTo(options.expires, "fromNow")) {
+      options.expires = (options.expires as FromNowExpires).fromNow();
     }
 
     options.path ||= "/";
@@ -446,10 +442,10 @@ export class AbstractCookieJar {
 
   /** @internal */
   protected expiryOptions(options: SerializedSetOptions): MetadataOptions {
-    if (isFromNow(options.expires)) {
+    if (rbObjRespondTo(options.expires, "fromNow")) {
       return { expiresIn: options.expires as Duration };
     } else {
-      return { expiresAt: toInstant(options.expires) };
+      return { expiresAt: toInstant(options.expires as CookieExpires | undefined) };
     }
   }
 
