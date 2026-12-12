@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { connect } from "node:net";
+import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -33,6 +33,8 @@ async function app(options: string, files: Record<string, string> = {}): Promise
   await cp(join(trailties, "test/fixtures/boot-app"), root, { recursive: true });
   await mkdir(join(root, "node_modules/@blazetrails"), { recursive: true });
   await symlink(pkg, join(root, "node_modules/@blazetrails/vite-server-trails"));
+  for (const name of ["@blazetrails/vite-trails", "vite-plugin-ruby"])
+    await symlink(join(pkg, "node_modules", name), join(root, "node_modules", name));
   for (const [rel, body] of Object.entries({
     "vite.config.ts": CONFIG(options),
     "config/database.ts": `const sqlite = (env) => ({ adapter: "sqlite3", database: \`storage/\${env}.sqlite3\` });
@@ -64,7 +66,7 @@ function run(command: string[], env: Record<string, string> = {}) {
 }
 
 async function serve(...args: string[]) {
-  const server = run(["bin/trails", "server", "-p", "0", "-b", "127.0.0.1", ...args], {
+  const server = run(["bin/trails", "server", "-b", "127.0.0.1", "-p", "0", ...args], {
     SECRET_KEY_BASE: "secret",
   });
   let exited = false;
@@ -116,6 +118,58 @@ Trails.application.config.afterInitialize(() => {
 `,
 });
 
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer().once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+const viteApp = (options: string) => ({
+  "vite.config.ts": CONFIG(options)
+    .replace("plugins: [", "plugins: [RubyPlugin(), ")
+    .replace(/^/, 'import RubyPlugin from "vite-plugin-ruby";\n'),
+  "config/vite.json": JSON.stringify({
+    all: { sourceCodeDir: "app/javascript" },
+    development: { autoBuild: true, skipProxy: true, publicOutputDir: "vite-dev", port: 3036 },
+  }),
+  "app/javascript/entrypoints/application.js": "console.log('entrypoint');\n",
+  "app/javascript/entrypoints/application.css":
+    "body { color: red; background: url('~/images/dot.svg'); }\n",
+  "app/javascript/images/dot.svg": `<svg xmlns="http://www.w3.org/2000/svg">${"<g/>".repeat(2000)}</svg>`,
+  "config/application.ts": `import { Application } from "@blazetrails/trailties";
+import "@blazetrails/trailties/all";
+import "@blazetrails/vite-trails";
+export class BootApp extends Application {
+  static {
+    Application.register(this, import.meta.dirname);
+    this.config.x.boot.setting = "set at boot";
+  }
+}
+`,
+  "app/controllers/dashboard-controller.ts": `import { htmlSafe } from "@blazetrails/activesupport";
+import { Trails } from "@blazetrails/trailties";
+import { ApplicationController } from "./application-controller.ts";
+export class DashboardController extends ApplicationController {
+  async show() {
+    const stack = [];
+    Trails.configuration.middleware.each((middleware) => stack.push(middleware.inspect()));
+    console.log("stack", stack.join(" "));
+    const view = this.helpers();
+    const tags = [
+      await view.viteClientTag(),
+      await view.viteJavascriptTag("application"),
+      await view.viteStylesheetTag("application"),
+    ];
+    await this.render({ html: htmlSafe("<head>" + tags.join("") + "</head><body>dashboard</body>") });
+  }
+}
+`,
+});
+
 describe("trailsPlugin under vitest", () => {
   it("boots, reloads and loads the application in Vite's graph", async () => {
     await app("", {
@@ -131,6 +185,90 @@ Trails.application.configure(function () { this.config.enableReloading = true; }
     });
     expect(await vitest.code, vitest.output).toBe(0);
     expect(vitest.output).toContain("4 passed");
+  }, 120_000);
+});
+
+function hmr(origin: string, token: string): Promise<{ messages: string[]; socket: WebSocket }> {
+  const socket = new WebSocket(`${origin.replace("http", "ws")}/vite-dev/?token=${token}`, [
+    "vite-hmr",
+  ]);
+  const messages: string[] = [];
+  socket.addEventListener("message", ({ data }) => messages.push(String(data)));
+  return new Promise((resolve, reject) => {
+    socket.addEventListener("open", () => resolve({ messages, socket }));
+    socket.addEventListener("error", () => reject(new Error("the HMR socket did not open")));
+  });
+}
+
+describe("trails server with vite-plugin-ruby", () => {
+  it("serves the application, its client assets and HMR from one origin", async () => {
+    await app("{ server: true }", viteApp("{ server: true }"));
+    const port = String(await freePort());
+    const { server, origin } = await serve("-p", port);
+    expect(origin).toBe(`http://127.0.0.1:${port}`);
+
+    const page = await fetch(`${origin}/dashboard`, { headers: { accept: "text/html" } });
+    const html = await page.text();
+    expect(page.status, server.output).toBe(200);
+    const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+    expect(urls).toEqual([
+      "/vite-dev/@vite/client",
+      "/vite-dev/entrypoints/application.js",
+      "/vite-dev/entrypoints/application.css",
+    ]);
+    expect(server.output).toMatch(/^stack /m);
+    expect(server.output).not.toContain("DevServerProxy");
+
+    const [client, script, style] = await Promise.all(
+      urls.map(async (url) => {
+        const accept = url.endsWith(".css") ? "text/css" : "*/*";
+        const response = await fetch(`${origin}${url}`, { headers: { accept } });
+        expect(response.status, url).toBe(200);
+        return response.text();
+      }),
+    );
+    expect(script).toContain("entrypoint");
+    expect(style).toContain("color: red");
+    expect(style).toContain("url('/vite-dev/images/dot.svg')");
+    expect((await fetch(`${origin}/vite-dev/images/dot.svg`)).status).toBe(200);
+    expect(client).toContain("const hmrPort = null;");
+
+    expect(await (await fetch(`${origin}/setting`)).text()).toBe("set at boot");
+    expect((await fetch(`${origin}/vite-dev/setting`)).status).toBe(404);
+    expect((await fetch(`${origin}/entrypoints/application.js`)).status).toBe(404);
+    expect((await fetch(`${origin}/vite-dev/index.html`)).status).toBe(404);
+
+    const { messages, socket } = await hmr(origin, /const wsToken = "([^"]+)"/.exec(client)![1]);
+    await writeFile(join(root, "app/javascript/entrypoints/application.css"), "body { top: 0 }\n");
+    await until(() => messages.some((message) => message.includes("css-update")));
+    socket.close();
+    expect(messages.join("\n")).toContain('"path":"/entrypoints/application.css');
+
+    const post = join(root, "app/models/post.ts");
+    await writeFile(post, `${await readFile(post, "utf8")}// edited\n`);
+    await until(() => server.output.includes("restart `trails server`"));
+    expect(server.output).toContain("Reloading is off");
+
+    child!.kill("SIGINT");
+    expect(await server.code).toBe(0);
+    expect(await readdir(join(root, "tmp"))).not.toContain("vite-ruby-development.json");
+  }, 120_000);
+
+  it("serves client assets on a port the system chose", async () => {
+    await app("{ server: true }", viteApp("{ server: true }"));
+    const { origin } = await serve();
+
+    expect(await (await fetch(`${origin}/dashboard`)).text()).toContain(
+      'src="/vite-dev/@vite/client"',
+    );
+  }, 120_000);
+
+  it("keeps DevServerProxy first where server mode is off", async () => {
+    await app("", viteApp(""));
+    const { server, origin } = await serve();
+
+    await fetch(`${origin}/dashboard`);
+    expect(server.output).toMatch(/^stack \S*DevServerProxy/m);
   }, 120_000);
 });
 

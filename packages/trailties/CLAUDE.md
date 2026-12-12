@@ -216,6 +216,24 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
   autoload root logs once that a restart is needed, until
   `vite-hot-update-drives-the-reloader` lands.
 - `trails console`, `runner` and rake tasks load the application through Node.
+- `DevServer` owns the HTTP server and Vite runs on it in middleware mode, with
+  the HMR socket on the same server. A server Vite owns answers every path
+  outside `base` with "did you mean /vite-dev/…" and binds where
+  `vite-plugin-ruby` says; middleware mode does neither, so `-p` and `-b` hold
+  and server blocks still settle before the bind.
+- Client assets come from the same origin. `DevServer` sets `VITE_RUBY_HOST`,
+  `_PORT`, `_HTTPS` and `_SKIP_PROXY`, which `vite-plugin-ruby` and
+  `ViteAssets::Config` both read over `config/vite.json`, and writes the
+  `tmp/vite-ruby-<mode>.json` that `ViteAssets#isDevServerRunning` reads, since
+  `vite-plugin-ruby` writes it only where Vite owns the server. With a `base`
+  other than `/`, Vite sees only requests under it and Rack gets the rest, as
+  `DevServerProxy` divides them.
+- The HMR server is handed over by a `post` plugin, because `vite-plugin-ruby`'s
+  `config()` deletes null properties inside the `server.hmr` it is given. That
+  plugin also drops the `clientPort` it sets, so the browser opens the socket
+  on the page's own origin.
+- `DevServerProxy` is deleted from the application's middleware by the plugin;
+  `vite_trails.proxy` is unedited, and runs as in Rails with server mode off.
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 

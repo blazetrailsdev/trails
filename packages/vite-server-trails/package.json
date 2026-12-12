@@ -34,7 +34,9 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
-    "@blazetrails/zeitwerk": "workspace:*"
+    "@blazetrails/vite-trails": "workspace:*",
+    "@blazetrails/zeitwerk": "workspace:*",
+    "vite-plugin-ruby": "^5.2.6"
   },
   "engines": {
     "node": ">=26"
