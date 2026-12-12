@@ -1,108 +1,36 @@
-import { describe, it, beforeEach } from "vitest";
-import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
-import { Thread } from "@blazetrails/ruby-compat/thread";
-import {
-  LoadInterlockAwareMonitor,
-  ThreadLoadInterlockAwareMonitor,
-} from "../../lib/concurrency/load-interlock-aware-monitor.js";
-import { Dependencies } from "../../lib/dependencies.js";
-import { assert } from "../../lib/testing/assertions.js";
+import { describe, it, expect } from "vitest";
+import { Monitor } from "@blazetrails/ruby-compat/monitor";
+import { LoadInterlockAwareMonitor } from "../../lib/concurrency/load-interlock-aware-monitor.js";
+import { deprecator } from "../../lib/deprecator.js";
+import { assertDeprecated } from "../../lib/testing/deprecation.js";
+
+type MonitorConstant = { new: () => Monitor };
 
 describe("LoadInterlockAwareMonitorTest", () => {
-  let monitor: LoadInterlockAwareMonitor;
-
-  beforeEach(() => {
-    monitor = new LoadInterlockAwareMonitor();
+  it("deprecated constant resolves to monitor", async () => {
+    let monitor: Monitor | null = null;
+    await assertDeprecated(
+      /ActiveSupport::Concurrency::LoadInterlockAwareMonitor is deprecated/,
+      deprecator(),
+      () => {
+        monitor = (LoadInterlockAwareMonitor as unknown as MonitorConstant).new();
+      },
+    );
+    expect(monitor).toBeInstanceOf(Monitor);
   });
 
-  it("entering with no blocking", async () => {
-    assert(await (monitor as unknown as { monEnter(): unknown }).monEnter());
-  });
-
-  it("entering with blocking", async () => {
-    const loadInterlockLatch = new Concurrent.CountDownLatch();
-    const monitorLatch = new Concurrent.CountDownLatch();
-
-    let ableToUseMonitor = false;
-    let ableToLoad = false;
-
-    const threadWithLoadInterlock = new Thread(() =>
-      Dependencies.interlock.running(async () => {
-        loadInterlockLatch.countDown();
-        await monitorLatch.wait();
-
+  it("deprecated constant can synchronize", async () => {
+    await assertDeprecated(
+      /ActiveSupport::Concurrency::LoadInterlockAwareMonitor is deprecated/,
+      deprecator(),
+      async () => {
+        const monitor = (LoadInterlockAwareMonitor as unknown as MonitorConstant).new();
+        let result: number | null = null;
         await monitor.synchronize(() => {
-          ableToUseMonitor = true;
+          result = 42;
         });
-      }),
+        expect(result).toBe(42);
+      },
     );
-
-    const threadWithMonitorLock = new Thread(() =>
-      monitor.synchronize(async () => {
-        monitorLatch.countDown();
-        await loadInterlockLatch.wait();
-
-        await Dependencies.interlock.loading(() => {
-          ableToLoad = true;
-        });
-      }),
-    );
-
-    await threadWithLoadInterlock.join();
-    await threadWithMonitorLock.join();
-
-    assert(ableToUseMonitor);
-    assert(ableToLoad);
   });
-});
-
-describe("ThreadLoadInterlockAwareMonitorTest", () => {
-  let monitor: ThreadLoadInterlockAwareMonitor;
-
-  beforeEach(() => {
-    monitor = new ThreadLoadInterlockAwareMonitor();
-  });
-
-  it("entering with no blocking", async () => {
-    assert(await (monitor as unknown as { monEnter(): unknown }).monEnter());
-  });
-
-  it("entering with blocking", async () => {
-    const loadInterlockLatch = new Concurrent.CountDownLatch();
-    const monitorLatch = new Concurrent.CountDownLatch();
-
-    let ableToUseMonitor = false;
-    let ableToLoad = false;
-
-    const threadWithLoadInterlock = new Thread(() =>
-      Dependencies.interlock.running(async () => {
-        loadInterlockLatch.countDown();
-        await monitorLatch.wait();
-
-        await monitor.synchronize(() => {
-          ableToUseMonitor = true;
-        });
-      }),
-    );
-
-    const threadWithMonitorLock = new Thread(() =>
-      monitor.synchronize(async () => {
-        monitorLatch.countDown();
-        await loadInterlockLatch.wait();
-
-        await Dependencies.interlock.loading(() => {
-          ableToLoad = true;
-        });
-      }),
-    );
-
-    await threadWithLoadInterlock.join();
-    await threadWithMonitorLock.join();
-
-    assert(ableToUseMonitor);
-    assert(ableToLoad);
-  });
-
-  // PERMANENT-SKIP: packages/activesupport/CLAUDE.md, "A thread-owned lock is owned by the Fiber (`ThreadLoadInterlockAwareMonitor`)"
-  it.skip("lock owned by thread");
 });

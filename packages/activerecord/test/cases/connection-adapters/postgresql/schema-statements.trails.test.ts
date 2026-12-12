@@ -538,19 +538,6 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect(sql).toMatch(/relname/);
     });
 
-    it("columnNamesFromColumnNumbers", async () => {
-      const rows = await adapter.internalExecQuery(
-        `SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE c.relname = $1 AND n.nspname = $2`,
-        "SCHEMA",
-        [TABLE_NAME, SCHEMA_NAME],
-      );
-      const oid = Number(rows.at(0)!.oid);
-      const names = await adapter.columnNamesFromColumnNumbers(oid, [1, 2]);
-      expect(Array.isArray(names)).toBe(true);
-      expect(names.length).toBe(2);
-    });
-
     it("extractSchemaQualifiedName splits schema-qualified name", () => {
       expect(adapter.extractSchemaQualifiedName("public.things")).toEqual(["public", "things"]);
       expect(adapter.extractSchemaQualifiedName("things")).toEqual([null, "things"]);

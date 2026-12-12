@@ -20,3 +20,6 @@ export class DateSerializer extends ObjectSerializer {
   }
 }
 Serializers.DateSerializer = DateSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateSerializer, null, "ActiveJob::Serializers::DateSerializer"]]);

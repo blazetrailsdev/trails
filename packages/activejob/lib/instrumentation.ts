@@ -84,3 +84,6 @@ Concern.included.call(Instrumentation, null, function (this: InstrumentationClas
     }),
   );
 });
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Instrumentation, null, "ActiveJob::Instrumentation"]]);

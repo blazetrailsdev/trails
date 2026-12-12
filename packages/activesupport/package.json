@@ -164,6 +164,7 @@
     "./dist/concurrency/load-interlock-aware-monitor.js",
     "./dist/concurrency/null-lock.js",
     "./dist/concurrency/share-lock.js",
+    "./dist/concurrency/thread-monitor.js",
     "./dist/configurable.js",
     "./dist/configuration-file.js",
     "./dist/constants.excluded.generated.js",

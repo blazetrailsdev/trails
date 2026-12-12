@@ -823,7 +823,9 @@ describe("AssociationScope", () => {
         klass: reflection.klass,
       }) as any
     ).toSql();
-    expect(sql).toMatch(/INNER JOIN\s+["`]pst_galleries["`]\s+["`]children_imageables["`]/i);
+    expect(sql).toMatch(
+      /INNER JOIN\s+["`]pst_galleries["`]\s+(AS\s+)?["`]children_imageables["`]/i,
+    );
     expect(sql).toMatch(/["`]children_imageables["`]\.["`]pst_gallery_id["`]\s*=\s*5/);
     expect(sql).toMatch(/["`]children_imageables["`]\.["`]imageable_type["`]\s*=\s*'PstGallery'/);
     expect(sql).not.toMatch(/["`]pst_galleries["`]\.["`]imageable_type["`]/);

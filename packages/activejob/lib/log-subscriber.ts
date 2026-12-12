@@ -304,3 +304,6 @@ LogSubscriber.subscribeLogLevel("retry_stopped", "error");
 LogSubscriber.subscribeLogLevel("discard", "error");
 
 LogSubscriber.attachTo("active_job");
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => LogSubscriber, null, "ActiveJob::LogSubscriber"]]);

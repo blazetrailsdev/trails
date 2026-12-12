@@ -1,3 +1,4 @@
+import { PG } from "@blazetrails/pg";
 import "../../constants.postgresql-schema-statements.generated.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { type ArelNode } from "@blazetrails/arel";
@@ -12,10 +13,9 @@ import {
   symbolizeKeys,
   wrap,
 } from "@blazetrails/activesupport";
-import { block, fetch, valuesAt } from "@blazetrails/ruby-compat/hash";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbInspect, rbObjAsString, rtest, toS } from "@blazetrails/ruby-compat/object";
-import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { SchemaStatements as AbstractSchemaStatements } from "../abstract/schema-statements.js";
@@ -193,8 +193,13 @@ export class SchemaStatements extends AbstractSchemaStatements {
     const scope = this.quotedScope(tableName);
 
     const result = await this.query(
-      `SELECT distinct i.relname, d.indisunique, d.indkey, pg_get_indexdef(d.indexrelid), t.oid,
-                      pg_catalog.obj_description(i.oid, 'pg_class') AS comment, d.indisvalid
+      `SELECT distinct i.relname, d.indisunique, d.indkey, pg_get_indexdef(d.indexrelid),
+                      pg_catalog.obj_description(i.oid, 'pg_class') AS comment, d.indisvalid,
+                      ARRAY(
+                        SELECT pg_get_indexdef(d.indexrelid, k + 1, true)
+                        FROM generate_subscripts(d.indkey, 1) AS k
+                        ORDER BY k
+                      ) AS columns
        FROM pg_class t
        INNER JOIN pg_index d ON t.oid = d.indrelid
        INNER JOIN pg_class i ON d.indexrelid = i.oid
@@ -216,9 +221,11 @@ export class SchemaStatements extends AbstractSchemaStatements {
         .filter((n) => n !== "")
         .map((n) => Number(n));
       const inddef = row[3] as string;
-      const oid = Number(row[4]);
-      const comment = row[5] as string | null;
-      const valid = row[6] as boolean;
+      const comment = row[4] as string | null;
+      const valid = row[5] as boolean;
+      let columns: string | string[] = this.decodeStringArray(row[6] as string).map((c) =>
+        Utils.unquoteIdentifier(c.trim().replace(/""/g, '"')),
+      );
 
       const defMatch = inddef.match(
         / USING (\w+?) \((.+?)\)(?: INCLUDE \((.+?)\))?( NULLS NOT DISTINCT)?(?: WHERE (.+))?$/s,
@@ -235,17 +242,15 @@ export class SchemaStatements extends AbstractSchemaStatements {
         ? includeStr.split(",").map((c) => Utils.unquoteIdentifier(c.trim().replace(/""/g, '"')))
         : [];
 
-      let columns: string | string[];
       if (indkey.includes(0)) {
         columns = expressions;
       } else {
-        const names = await this.columnNamesFromColumnNumbers(oid, indkey);
+        columns = columns.filter((c) => !includeColumns.includes(c));
 
-        columns = names.filter((c) => !includeColumns.includes(c));
-
-        const COL_RE = /(\w+)"?\s?(\w+_ops(?:_\w+)?)?\s?(DESC)?\s?(NULLS (?:FIRST|LAST))?/g;
+        const COL_RE =
+          /(\w+)"?\s?((?:\w+\.)?\w+_ops(?:_\w+)?)?\s?(DESC)?\s?(NULLS (?:FIRST|LAST))?/g;
         for (const [, column, opclass, desc, nulls] of expressions.matchAll(COL_RE)) {
-          if (opclass) opclasses[column] = opclass;
+          if (opclass) opclasses[column] = opclass.split(".").at(-1)!;
           if (nulls) {
             orders[column] = [desc, nulls].filter(Boolean).join(" ");
           } else if (desc) {
@@ -862,19 +867,32 @@ export class SchemaStatements extends AbstractSchemaStatements {
     const scope = this.quotedScope(tableName);
     const fkInfo = await this.internalExecQuery(
       `
-      SELECT t2.oid::regclass::text AS to_table, a1.attname AS column, a2.attname AS primary_key,
-             c.conname AS name, c.confupdtype AS on_update, c.confdeltype AS on_delete,
-             c.convalidated AS valid, c.condeferrable AS deferrable, c.condeferred AS deferred,
-             c.conkey, c.confkey, c.conrelid, c.confrelid
+      SELECT t2.oid::regclass::text AS to_table, c.conname AS name, c.confupdtype AS on_update, c.confdeltype AS on_delete, c.convalidated AS valid, c.condeferrable AS deferrable, c.condeferred AS deferred, c.conrelid, c.confrelid,
+        (
+          SELECT array_agg(a.attname ORDER BY idx)
+          FROM (
+            SELECT idx, c.conkey[idx] AS conkey_elem
+            FROM generate_subscripts(c.conkey, 1) AS idx
+          ) indexed_conkeys
+          JOIN pg_attribute a ON a.attrelid = t1.oid
+          AND a.attnum = indexed_conkeys.conkey_elem
+        ) AS conkey_names,
+        (
+          SELECT array_agg(a.attname ORDER BY idx)
+          FROM (
+            SELECT idx, c.confkey[idx] AS confkey_elem
+            FROM generate_subscripts(c.confkey, 1) AS idx
+          ) indexed_confkeys
+          JOIN pg_attribute a ON a.attrelid = t2.oid
+          AND a.attnum = indexed_confkeys.confkey_elem
+        ) AS confkey_names
       FROM pg_constraint c
       JOIN pg_class t1 ON c.conrelid = t1.oid
       JOIN pg_class t2 ON c.confrelid = t2.oid
-      JOIN pg_attribute a1 ON a1.attnum = c.conkey[1] AND a1.attrelid = t1.oid
-      JOIN pg_attribute a2 ON a2.attnum = c.confkey[1] AND a2.attrelid = t2.oid
-      JOIN pg_namespace t3 ON c.connamespace = t3.oid
+      JOIN pg_namespace n ON c.connamespace = n.oid
       WHERE c.contype = 'f'
         AND t1.relname = ${scope.name}
-        AND t3.nspname = ${scope.schema}
+        AND n.nspname = ${scope.schema}
       ORDER BY c.conname
     `,
       "SCHEMA",
@@ -883,22 +901,14 @@ export class SchemaStatements extends AbstractSchemaStatements {
     );
     const foreignKeys: ForeignKeyDefinition[] = [];
     for (const row of fkInfo.toArray()) {
-      const toTable = Utils.unquoteIdentifier(row.to_table as string);
-      const conkey = String(row.conkey).replace(/[{}]/g, "").split(",").map(Number);
-      const confkey = String(row.confkey).replace(/[{}]/g, "").split(",").map(Number);
-      let column: string | string[];
-      let primaryKey: string | string[];
-      if (conkey.length > 1) {
-        column = await this.columnNamesFromColumnNumbers(Number(row.conrelid), conkey);
-        primaryKey = await this.columnNamesFromColumnNumbers(Number(row.confrelid), confkey);
-      } else {
-        column = Utils.unquoteIdentifier(row.column as string);
-        primaryKey = row.primary_key as string;
-      }
+      const toTable = Utils.extractSchemaQualifiedName(row.to_table as string).toString();
+
+      const column = this.decodeStringArray(row.conkey_names as string);
+      const primaryKey = this.decodeStringArray(row.confkey_names as string);
       const options: Partial<AddForeignKeyOptions> = {
-        column,
+        column: column.length === 1 ? column[0] : column,
         name: row.name as string,
-        primaryKey,
+        primaryKey: primaryKey.length === 1 ? primaryKey[0] : primaryKey,
       };
 
       options.onDelete = this.extractForeignKeyAction(row.on_delete as string);
@@ -999,8 +1009,16 @@ export class SchemaStatements extends AbstractSchemaStatements {
     const scope = this.quotedScope(tableName);
     const uniqueInfo = await this.internalExecQuery(
       `
-      SELECT c.conname, c.conrelid, c.conkey, c.condeferrable, c.condeferred,
-             pg_get_constraintdef(c.oid) AS constraintdef
+      SELECT c.conname, c.conrelid, c.condeferrable, c.condeferred, pg_get_constraintdef(c.oid) AS constraintdef,
+      (
+        SELECT array_agg(a.attname ORDER BY idx)
+        FROM (
+          SELECT idx, c.conkey[idx] AS conkey_elem
+          FROM generate_subscripts(c.conkey, 1) AS idx
+        ) indexed_conkeys
+        JOIN pg_attribute a ON a.attrelid = t.oid
+        AND a.attnum = indexed_conkeys.conkey_elem
+      ) AS conkey_names
       FROM pg_constraint c
       JOIN pg_class t ON c.conrelid = t.oid
       JOIN pg_namespace n ON n.oid = c.connamespace
@@ -1015,8 +1033,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
     const uniqueConstraints: UniqueConstraintDefinition[] = [];
     for (const row of uniqueInfo.toArray()) {
       const r = row;
-      const conkey = stringDelete(String(r.conkey), "{}").split(",").map(Number);
-      const columns = await this.columnNamesFromColumnNumbers(Number(r.conrelid), conkey);
+      const columns = this.decodeStringArray(r.conkey_names as string);
       const nullsNotDistinct = (r.constraintdef as string).startsWith("UNIQUE NULLS NOT DISTINCT");
       const deferrable = this.extractConstraintDeferrable(
         r.condeferrable as boolean,
@@ -1574,21 +1591,9 @@ export class SchemaStatements extends AbstractSchemaStatements {
     return [name.schema, name.identifier];
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE converge-rails-8-1-flip-skips
-   */
-  async columnNamesFromColumnNumbers(tableOid: number, columnNumbers: number[]): Promise<string[]> {
-    if (columnNumbers.length === 0) return [];
-    const rows = await this.query(
-      `SELECT a.attnum, a.attname
-       FROM pg_attribute a
-       WHERE a.attrelid = ${tableOid}
-       AND a.attnum IN (${columnNumbers.join(", ")})`,
-      "SCHEMA",
-    );
-    const map = new Map(rows.map((r) => [Number(r[0]), r[1] as string]));
-    return valuesAt(map, ...columnNumbers).filter((name): name is string => name != null);
+  /** @internal */
+  private decodeStringArray(value: string): string[] {
+    return new PG.TextDecoder.Array().decode(value) as string[];
   }
 }
 

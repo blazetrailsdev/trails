@@ -141,7 +141,7 @@ describe("Listen::Event::Processor", () => {
               });
 
               listener.waitForState.mockImplementation((...args: string[]) => {
-                if (args.join() !== "initializing,backendStarted,processingEvents,stopped") {
+                if (args.join() !== ":initializing,:backendStarted,:processingEvents,:stopped") {
                   throw new Error(`unexpected arguments ${args.join()}`);
                 }
                 state.monotonicTime += 3.0;

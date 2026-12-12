@@ -13,3 +13,6 @@ export class DateTimeSerializer extends TimeObjectSerializer {
   }
 }
 Serializers.DateTimeSerializer = DateTimeSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DateTimeSerializer, null, "ActiveJob::Serializers::DateTimeSerializer"]]);

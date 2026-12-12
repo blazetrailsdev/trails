@@ -57,3 +57,9 @@ Object.defineProperty(QueuePriority, "ClassMethods", { value: ClassMethods });
 });
 
 ActiveJob.QueuePriority = QueuePriority;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => QueuePriority, null, "ActiveJob::QueuePriority"],
+  [() => ClassMethods, null, "ActiveJob::QueuePriority::ClassMethods"],
+]);

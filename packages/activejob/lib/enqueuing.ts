@@ -134,3 +134,10 @@ extend(Enqueuing, Concern);
 Object.defineProperty(Enqueuing, "ClassMethods", { value: ClassMethods });
 
 ActiveJob.Enqueuing = Enqueuing;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => EnqueueError, null, "ActiveJob::EnqueueError"],
+  [() => Enqueuing, null, "ActiveJob::Enqueuing"],
+  [() => ClassMethods, null, "ActiveJob::Enqueuing::ClassMethods"],
+]);

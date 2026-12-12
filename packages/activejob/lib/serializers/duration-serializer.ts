@@ -22,3 +22,6 @@ export class DurationSerializer extends ObjectSerializer {
   }
 }
 Serializers.DurationSerializer = DurationSerializer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => DurationSerializer, null, "ActiveJob::Serializers::DurationSerializer"]]);

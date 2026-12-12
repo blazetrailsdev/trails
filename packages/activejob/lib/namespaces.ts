@@ -29,6 +29,7 @@ import type { Execution } from "./execution.js";
 import type { QueueName } from "./queue-name.js";
 import type { QueueAdapter } from "./queue-adapter.js";
 import type * as QueueAdapterModule from "./queue-adapter.js";
+import type { ExecutionState } from "./execution-state.js";
 import type { QueuePriority } from "./queue-priority.js";
 import type * as TestCaseModule from "./test-case.js";
 import type * as ActiveJobModule from "./active-job.js";
@@ -98,6 +99,7 @@ export const ActiveJob = { name: "ActiveJob", loadPath } as AutoloadModule & {
   instrumentEnqueueAll: typeof InstrumentationModule.instrumentEnqueueAll;
   Exceptions: typeof Exceptions;
   Execution: typeof Execution;
+  ExecutionState: typeof ExecutionState;
   QueuePriority: typeof QueuePriority;
   Serializers: typeof Serializers;
   TestCase: typeof TestCaseModule.TestCase;
@@ -134,7 +136,12 @@ export const QueueAdapters = {
 } as AutoloadModule & QueueAdaptersNamespace;
 extend(QueueAdapters, Autoload);
 
-export const Serializers = { name: "ActiveJob::Serializers", loadPath } as AutoloadModule & {
+export const Serializers = {
+  name: "ActiveJob::Serializers",
+  loadPath,
+  OBJECT_SERIALIZER_KEY: "_aj_serialized",
+} as AutoloadModule & {
+  OBJECT_SERIALIZER_KEY: "_aj_serialized";
   /** @internal */
   _serializers: Set<SerializerLike>;
   /** @internal */

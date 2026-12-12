@@ -258,3 +258,9 @@ export class Core {
     }
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Core, null, "ActiveJob::Core"],
+  [() => ClassMethods, null, "ActiveJob::Core::ClassMethods"],
+]);

@@ -9,7 +9,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
-import { Arguments, SerializationError } from "./arguments.js";
+import { SerializationError } from "./arguments.js";
 import { ActiveJob, Serializers, type SerializerLike } from "./namespaces.js";
 import { deprecator } from "./deprecator.js";
 import { ObjectSerializer } from "./serializers/object-serializer.js";
@@ -49,7 +49,7 @@ export function serialize(argument: unknown): unknown {
 }
 
 export function deserialize(argument: Record<string, unknown> | Map<string, unknown>): unknown {
-  const serializerName = hashAref(argument, Arguments.OBJECT_SERIALIZER_KEY);
+  const serializerName = hashAref(argument, Serializers.OBJECT_SERIALIZER_KEY);
   if (!rtest(serializerName)) {
     throw new ArgumentError(
       `Serializer name is not present in the argument: ${rbInspect(argument)}`,
@@ -126,3 +126,6 @@ addSerializers(
 );
 ActiveJob.Serializers = Serializers;
 export { Serializers };
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Serializers, null, "ActiveJob::Serializers"]]);
