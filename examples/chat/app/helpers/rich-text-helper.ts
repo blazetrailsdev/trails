@@ -1,6 +1,7 @@
 import { ActionText } from "@blazetrails/actiontext";
 import { Fragment } from "@blazetrails/actiontext/fragment";
 import { RichText } from "@blazetrails/actiontext/rich-text";
+import { loadSerializedAttributes } from "@blazetrails/activerecord";
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { Message } from "../models/message.ts";
 import type { Room } from "../models/room.ts";
@@ -43,8 +44,8 @@ export const RichTextHelper = {
       return node;
     });
 
-    const richText = new RichText();
-    await richText.setBody(transformed.toHtml());
+    const richText = new RichText({ body: transformed.toHtml() });
+    await loadSerializedAttributes(richText);
     return richText;
   },
 };

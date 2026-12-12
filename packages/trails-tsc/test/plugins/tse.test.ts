@@ -11,45 +11,45 @@ import { diagnose } from "../../lib/plugins/tse-diagnose.js";
 describe("virtualizeTse", () => {
   it("defaults to Record<string, unknown> when no locals declared", () => {
     const ts = virtualizeTse("<p>hi</p>");
-    expect(ts).toContain("locals: Record<string, unknown>");
+    expect(ts).toContain("localAssigns: Record<string, unknown>");
     expect(ts).not.toContain("const {");
     expect(ts).not.toContain("NoExtraKeys");
   });
 
   it("types empty `<%# locals: () %>` as NoExtraKeys<Record<string, never>> (Rails **nil parity)", () => {
     const out = virtualizeTse("<%# locals: () %><p>hi</p>");
-    expect(out).toContain("locals: NoExtraKeys<Record<string, never>>");
+    expect(out).toContain("localAssigns: NoExtraKeys<Record<string, never>>");
     const probe = out + "\nrender({} as RenderContext, { extra: 1 });";
     expect(diagnose(probe).join("\n")).toMatch(/not assignable|extra/i);
   });
 
   it("destructures locals and types them as unknown when no types block", () => {
     const ts = virtualizeTse("<%# locals: (user:, count: 0) %><%= user %>");
-    expect(ts).toContain("locals: NoExtraKeys<{ user: unknown; count?: unknown }>");
-    expect(ts).toContain("const { user, count = 0 } = locals;");
+    expect(ts).toContain("localAssigns: NoExtraKeys<{ user: unknown; count?: unknown }>");
+    expect(ts).toContain("const { user, count = 0 } = localAssigns;");
   });
 
   it("lifts the types annotation verbatim (no NoExtraKeys wrapper when types block present)", () => {
     const ts = virtualizeTse(
       "<%# locals: (user:) %><%! types: { user: { name: string } } !%><%= user.name %>",
     );
-    expect(ts).toContain("locals: { user: { name: string } }");
-    expect(ts).toContain("const { user } = locals;");
+    expect(ts).toContain("localAssigns: { user: { name: string } }");
+    expect(ts).toContain("const { user } = localAssigns;");
   });
 
   it("splits locals on top-level commas only", () => {
     const ts = virtualizeTse("<%# locals: (a: f(1, 2), b: [1, 2]) %>");
-    expect(ts).toContain("const { a = f(1, 2), b = [1, 2] } = locals;");
+    expect(ts).toContain("const { a = f(1, 2), b = [1, 2] } = localAssigns;");
   });
 
   it("does not split commas inside string or template literals", () => {
     const ts = virtualizeTse("<%# locals: (a: \"x, y\", b: 'p, q', c: `t, ${x}, u`) %>");
-    expect(ts).toContain("const { a = \"x, y\", b = 'p, q', c = `t, ${x}, u` } = locals;");
+    expect(ts).toContain("const { a = \"x, y\", b = 'p, q', c = `t, ${x}, u` } = localAssigns;");
   });
 
   it("shields unused destructured locals with `void name;`", () => {
     const out = virtualizeTse("<%# locals: (user:, count: 0) %><p>hi</p>");
-    expect(out).toContain("const { user, count = 0 } = locals;");
+    expect(out).toContain("const { user, count = 0 } = localAssigns;");
     expect(out).toContain("void user; void count;");
   });
 
@@ -84,8 +84,8 @@ describe("virtualizeTse", () => {
 
   it("accepts mixed named kwargs + `**nil` sentinel (Rails parity)", () => {
     const out = virtualizeTse("<%# locals: (user:, **nil) %><%= user %>");
-    expect(out).toContain("const { user } = locals;");
-    expect(out).toContain("locals: NoExtraKeys<{ user: unknown }>");
+    expect(out).toContain("const { user } = localAssigns;");
+    expect(out).toContain("localAssigns: NoExtraKeys<{ user: unknown }>");
   });
 
   it("throws on an empty / invalid local name", () => {
@@ -101,7 +101,7 @@ describe("virtualizeTse", () => {
 
   it("leaves positional and block parameters to Template#compile's non-keyword check", () => {
     const out = virtualizeTse("<%# locals: (user, count = {a: 1}, *rest, &block) %>");
-    expect(out).not.toContain("} = locals;");
+    expect(out).not.toContain("} = localAssigns;");
   });
 
   it("still rejects a locals entry compile would not read as a parameter", () => {
@@ -111,14 +111,14 @@ describe("virtualizeTse", () => {
 
   it("types a reserved-word keyword local without binding it", () => {
     const out = virtualizeTse("<%# locals: (class:, context:) %>");
-    expect(out).toContain("locals: NoExtraKeys<{ class: unknown; context: unknown }>");
-    expect(out).not.toContain("} = locals;");
+    expect(out).toContain("localAssigns: NoExtraKeys<{ class: unknown; context: unknown }>");
+    expect(out).not.toContain("} = localAssigns;");
   });
 
   it("collects a named keyrest local with an object rest", () => {
     const out = virtualizeTse("<%# locals: (message: 'Hi', **kwargs) %>");
-    expect(out).toContain("const { message = 'Hi', ...kwargs } = locals;");
-    expect(out).toContain("locals: { message?: unknown; [key: string]: unknown }");
+    expect(out).toContain("const { message = 'Hi', ...kwargs } = localAssigns;");
+    expect(out).toContain("localAssigns: { message?: unknown; [key: string]: unknown }");
   });
 
   it("dispatches expression sites and preserves code chunks raw", () => {
@@ -182,7 +182,7 @@ describe("virtualizeTse", () => {
 
   it("wraps named locals type in NoExtraKeys so variable-typed excess keys are rejected", () => {
     const out = virtualizeTse("<%# locals: (count:) %><%= count %>");
-    expect(out).toContain("locals: NoExtraKeys<{ count: unknown }>");
+    expect(out).toContain("localAssigns: NoExtraKeys<{ count: unknown }>");
     const probe =
       out +
       "\nconst l: { count: number; extra: string } = { count: 1, extra: 'x' };" +
