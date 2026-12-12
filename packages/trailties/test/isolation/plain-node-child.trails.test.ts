@@ -38,10 +38,36 @@ describe.skipIf(RUNNER === undefined)("PlainNodeChildTest", { timeout: 120_000 }
   });
 });
 
-describe.skipIf(RUNNER === undefined)("PlainNodeRunner", () => {
-  it("exits with an error when no test has the name", { timeout: 120_000 }, () => {
+describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, () => {
+  function run(source: string, testOpts: string) {
+    const dir = mkdtempSync(join(tmpdir(), "plain-node-child-"));
+    onTestFinished(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, "child.ts");
+    writeFileSync(
+      file,
+      `import { afterAll, afterEach, beforeAll, beforeEach, it } from "vitest";\n${source}`,
+    );
     const [command, ...args] = Shellwords.shellwords(RUNNER!);
-    const { status } = spawnSync(command, [...args, import.meta.filename, "-t=^no such test$"]);
-    expect(status).toBe(1);
+    return spawnSync(command, [...args, file, testOpts], { encoding: "utf8" });
+  }
+
+  it("exits with an error when no test has the name", () => {
+    expect(run(`it("runs", () => {});`, "-t=^no such test$").status).toBe(1);
   });
+
+  it("exits cleanly when the test and its hooks pass", () => {
+    expect(run(`afterEach(() => {}); it("runs", () => {});`, "-t=^runs$").status).toBe(0);
+  });
+
+  it.each(["beforeAll", "beforeEach", "afterEach", "afterAll"])(
+    "exits with an error and prints it when %s raises",
+    (hook) => {
+      const { status, stderr } = run(
+        `${hook}(() => { throw new Error("raised in ${hook}"); }); it("runs", () => {});`,
+        "-t=^runs$",
+      );
+      expect(status).toBe(1);
+      expect(stderr).toContain(`raised in ${hook}`);
+    },
+  );
 });

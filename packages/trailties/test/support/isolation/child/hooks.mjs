@@ -18,7 +18,9 @@ function dist(url) {
   const match = LIB.exec(url);
   if (!match || match[2].includes("/templates/")) return url;
   const built = `${match[1]}/dist/${match[2]}.js`;
-  return existsSync(fileURLToPath(built)) ? built : url;
+  if (!existsSync(fileURLToPath(built)))
+    throw new Error(`ISOLATION_DIST=1 but ${fileURLToPath(built)} is not built`);
+  return built;
 }
 
 function find(specifier, context, next) {

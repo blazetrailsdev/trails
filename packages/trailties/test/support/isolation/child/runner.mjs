@@ -16,13 +16,19 @@ const config = {
   sequence: { shuffle: false, concurrent: false, hooks: "stack", setupFiles: "list", seed: 0 },
 };
 
-process.env.NODE_OPTIONS = `--max-semi-space-size=64 --import ${new URL("hooks.mjs", import.meta.url).href}`;
+process.env.NODE_OPTIONS = [
+  process.env.NODE_OPTIONS,
+  "--max-semi-space-size=64",
+  `--import ${new URL("hooks.mjs", import.meta.url).href}`,
+]
+  .filter(Boolean)
+  .join(" ");
 globalThis.__vitest_worker__ = { config, filepath: file, environment: { name: "node" } };
 
 const { expect } = await import("vitest");
 const { startTests } = await import("@vitest/runner");
 
-const [{ tasks, result }] = await startTests([file], {
+const [suite] = await startTests([file], {
   config,
   importFile: (path) => import(pathToFileURL(path).href),
   onBeforeTryTask(test) {
@@ -30,6 +36,10 @@ const [{ tasks, result }] = await startTests([file], {
   },
 });
 
-const ran = (list) => list.some((task) => (task.tasks ? ran(task.tasks) : task.result != null));
-if (result?.errors?.length) console.error(...result.errors);
-process.exit(ran(tasks) ? 0 : 1);
+const flatten = (task) => [task, ...(task.tasks ?? []).flatMap(flatten)];
+const tasks = flatten(suite);
+const failed = tasks.filter(({ result }) => result?.state === "fail");
+for (const { result } of failed)
+  for (const error of result.errors ?? []) console.error(error.stack ?? error.message);
+const ran = tasks.some((task) => task.type === "test" && task.result != null);
+process.exit(ran && failed.length === 0 ? 0 : 1);
