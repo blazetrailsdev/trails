@@ -6,7 +6,7 @@ describe("compileJs", () => {
     const { code } = compileJs("<h1><%= name %></h1>");
     expect(code).toBe(
       [
-        "export default function render(context, locals) { const _ob = context.outputBuffer;" +
+        "export default function render(context, localAssigns) { const _ob = context.outputBuffer;" +
           ' _ob.safeAppend("<h1>"); _ob.append( name ); _ob.safeAppend("</h1>");',
         "return _ob;",
         "}",
@@ -45,7 +45,7 @@ describe("compileJs", () => {
       "<% if (x) { %><%= yield %><% } %><% const each = (i) => { %><%= i %><% } %><%== y %>",
       { async: true },
     );
-    expect(code).toContain("export default async function render(context, locals) {");
+    expect(code).toContain("export default async function render(context, localAssigns) {");
     expect(code).toContain("_ob.append(await ( (await yield) ));");
     expect(code).toContain("_ob.append( i );");
     expect(code).toContain("_ob.safeExprAppend(await ( y ));");
@@ -275,7 +275,7 @@ describe("compileJs", () => {
     const { code } = compileJs(src);
     expect(code).toBe(
       [
-        "export default function render(context, locals) { const _ob = context.outputBuffer;" +
+        "export default function render(context, localAssigns) { const _ob = context.outputBuffer;" +
           " _ob.append( forEach(items, _tseBlock((item) => { " +
           ' context.outputBuffer.safeAppend("<li>"); context.outputBuffer.append( item );' +
           ' context.outputBuffer.safeAppend("</li>");  }) ));',

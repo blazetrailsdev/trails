@@ -145,7 +145,7 @@ export class TSE implements TemplateHandler {
     const result = ctor.tseImplementation(prepared, options);
     return result.code
       .replace(
-        /^\s*export\s+default\s+(?:async\s+)?function\s+render\(context, locals\)\s*\{/u,
+        /^\s*export\s+default\s+(?:async\s+)?function\s+render\(context, localAssigns\)\s*\{/u,
         "const context = this;",
       )
       .replace(/\}\n$/u, "");

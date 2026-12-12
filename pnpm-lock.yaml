@@ -250,6 +250,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rake':
+        specifier: workspace:*
+        version: link:../../packages/rake
       '@blazetrails/rqrcode':
         specifier: workspace:*
         version: link:../../packages/rqrcode
@@ -283,6 +286,9 @@ importers:
       '@blazetrails/useragent':
         specifier: workspace:*
         version: link:../../packages/useragent
+      '@blazetrails/vite-assets':
+        specifier: workspace:*
+        version: link:../../packages/vite-assets
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../../packages/vite-trails
@@ -308,6 +314,9 @@ importers:
       '@blazetrails/vite-server-trails':
         specifier: workspace:*
         version: link:../../packages/vite-server-trails
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../../packages/vitest-matchers
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11

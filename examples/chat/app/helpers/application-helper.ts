@@ -13,6 +13,11 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
+  /** @noRailsEquivalent CONVERGEABLE example-apps-override-compute-asset-path-for-propshaft */
+  computeAssetPath(source: string): string {
+    return `/assets/${source}`;
+  },
+
   /** @noRailsEquivalent PERMANENT — `String#all_emoji?` (lib/rails_ext/string.rb), a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
   isAllEmoji,
 

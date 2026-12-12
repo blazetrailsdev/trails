@@ -53,6 +53,16 @@ describe("contentSecurityPolicy class DSL", () => {
     expect(controller.request.contentSecurityPolicy).toBe(yielded);
   });
 
+  it("waits for an async block before setting the request policy", async () => {
+    const controller = makeController({ contentSecurityPolicy: null });
+    host.contentSecurityPolicy(true, {}, async function (policy) {
+      await new Promise((resolve) => setTimeout(resolve));
+      policy.scriptSrc(":self");
+    });
+    await registered[0].callback(controller);
+    expect(controller.request.contentSecurityPolicy.directives["script-src"]).toEqual(["'self'"]);
+  });
+
   it("starts from a fresh policy when the request has none", async () => {
     const controller = makeController({ contentSecurityPolicy: null });
     host.contentSecurityPolicy(true, {}, function (policy) {
