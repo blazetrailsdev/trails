@@ -87,7 +87,7 @@ describe("compileJs", () => {
       "{ let _tseQ0 = (async () => {})(); await h.forEach(([k, v]) => { _tseQ0 = (async () => { await _tseQ0;",
     );
     expect(code).toContain("_ob.append(await ( render(v) ));");
-    expect(code).toContain("})(); }); await _tseQ0; }");
+    expect(code).toContain("})().then(() => {}); }); await _tseQ0; }");
     expect(code).toContain('_ob.safeAppend("after");');
     expect(
       () =>
