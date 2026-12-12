@@ -477,15 +477,21 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
+      '@blazetrails/vite-server-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-server-trails
       '@cloudflare/workers-types':
         specifier: ^5.20261207.1
         version: 5.20261207.1
+      '@js-temporal/polyfill':
+        specifier: ^0.5.1
+        version: 0.5.1
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
+      vite:
+        specifier: ^7.3.1
+        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
       wrangler:
         specifier: ^4.86.0
         version: 4.171.1(@cloudflare/workers-types@5.20261207.1)(@types/node@26.6.11)(vitest@3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1))
@@ -764,9 +770,6 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
       vite:
         specifier: ^7.3.1
         version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
@@ -3002,6 +3005,9 @@ importers:
 
   packages/vite-server-trails:
     dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack
@@ -3024,9 +3030,6 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
-      '@blazetrails/activesupport':
-        specifier: workspace:*
-        version: link:../activesupport
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../vite-trails

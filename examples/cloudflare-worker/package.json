@@ -3,10 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A minimal trails app bundled with esbuild and run on Cloudflare Workers, on PostgreSQL through Hyperdrive",
+  "description": "A minimal trails app bundled with Vite and run on Cloudflare Workers, on PostgreSQL through Hyperdrive",
   "scripts": {
-    "build": "bash scripts/build.sh",
-    "dev": "bash scripts/build.sh && wrangler dev",
+    "build": "TRAILS_ENV=production vite build --logLevel error",
+    "dev": "pnpm run build && wrangler dev",
     "deploy": "bash scripts/deploy.sh",
     "db:migrate": "node bin/trails db:migrate",
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -22,9 +22,11 @@
   },
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vite-server-trails": "workspace:*",
     "@cloudflare/workers-types": "^5.20261207.1",
+    "@js-temporal/polyfill": "^0.5.1",
     "@types/node": "^26.6.11",
-    "esbuild": "0.28.2",
+    "vite": "^7.3.1",
     "wrangler": "^4.86.0"
   }
 }

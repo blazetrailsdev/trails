@@ -4,24 +4,31 @@ import { Rack } from "./namespaces.js";
 
 export class BodyProxy {
   protected body: any;
-  private block: () => void;
+  private block: () => unknown;
   private _closed = false;
+  /** @noRailsEquivalent PERMANENT */
+  private _closing: void | Promise<void> = undefined;
 
-  constructor(body: any, block: () => void) {
+  constructor(body: any, block: () => unknown) {
     this.body = body;
     this.block = block;
   }
 
-  close(): void {
-    if (this._closed) return;
+  close(): void | Promise<void> {
+    if (this._closed) return this._closing;
     this._closed = true;
+    let closed: unknown;
     try {
       if (rbObjRespondTo(this.body, "close")) {
-        this.body.close();
+        closed = this.body.close();
       }
     } finally {
-      this.block();
+      if (!(closed instanceof Promise)) this._closing = this.block() as void | Promise<void>;
     }
+    if (closed instanceof Promise) {
+      this._closing = closed.finally(() => this.block() as Promise<void>);
+    }
+    return this._closing;
   }
 
   get closed(): boolean {
@@ -66,7 +73,7 @@ export class BodyProxy {
       this.each((item) => result.push(item));
       return result;
     } finally {
-      this.close();
+      this._closing = this.close();
     }
   }
 
@@ -93,7 +100,7 @@ export class BodyProxy {
         try {
           return rbFSend(this.body, methodName, ...args);
         } finally {
-          this.close();
+          this._closing = this.close();
         }
       default:
         return rbFSend(this.body, methodName, ...args);

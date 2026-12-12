@@ -1005,6 +1005,7 @@
     "@blazetrails/vite-server-trails": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/activesupport",
         "@blazetrails/rack",
         "@blazetrails/rackup",
         "@blazetrails/ruby-compat",
