@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/web-push",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "Web push delivery for Trails, mirroring the web-push gem",
   "license": "MIT",
   "repository": {
