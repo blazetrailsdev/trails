@@ -110,7 +110,7 @@ export class Deprecation {
 
   /** @internal */
   private static isSetBacktraceSupportsArrayOfLocations(): boolean {
-    return (this._backtraceSupportsArrayOfLocations ??=
+    return (this._backtraceSupportsArrayOfLocations ||=
       new Version(RUBY_VERSION).compare(new Version("3.4.0"))! >= 0);
   }
 

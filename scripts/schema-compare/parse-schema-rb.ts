@@ -241,7 +241,6 @@ function applyColumnLine(table: RailsTable, body: string): void {
   if (IGNORED_MACROS.has(macro)) return;
 
   if (macro === "timestamps") {
-    // Rails defaults `null: false` (schema_definitions.rb:525-526).
     const options = { null: false, ...parseOptions(args) };
     addColumn(table, "created_at", "datetime", options);
     addColumn(table, "updated_at", "datetime", options);
