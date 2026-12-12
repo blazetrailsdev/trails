@@ -10,11 +10,6 @@ type Host = Omit<ActionController.Base, "helpers" | "config"> & {
   serviceWorkerPath(options: { format: string }): string;
 };
 
-/**
- * Allows the scripts Vite built for the entry point and nothing else. Not the whole origin,
- * because uploads are served from this origin too. The layout emits no inline script, so there
- * is none to allow by hash.
- */
 export const InlineScriptHashes = defineModule(
   {
     ENTRY_POINT: "application",

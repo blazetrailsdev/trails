@@ -837,11 +837,6 @@ export default {
       reason: "idna/native.rb wraps the idn gem's libidn binding, which trails does not port.",
     },
     { testFile: "idna_spec.rb", className: "when using the pure-Ruby implementation", tests: IDNA_TO_UNICODE_EXAMPLES, reason: NOT_CALLED },
-    {
-      testFile: "idna_spec.rb",
-      tests: ["should raise for bytes that aren't UTF-8 in a ISO-8859-1 string", "should raise for bytes that aren't UTF-8 in a UTF-8 string"],
-      reason: 'A JS string has no encoding to force. PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
-    },
     { testFile: "/net_http_compat_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/normalize_path_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/origin_spec.rb", package: "addressable", reason: NOT_CALLED },

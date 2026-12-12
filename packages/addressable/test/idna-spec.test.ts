@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type {} from "@blazetrails/vitest-matchers";
@@ -219,8 +220,13 @@ describe("when using the pure-Ruby implementation", () => {
     expect(IDNA.toAscii(new TextEncoder().encode("bücher.example"))).toBe("xn--bcher-kva.example");
   });
 
-  it("should raise for bytes that aren't UTF-8 in a binary string", () => {
-    const input = Uint8Array.from("caf\xE9.example", (c) => c.charCodeAt(0));
-    expect(() => IDNA.toAscii(input)).toThrow(ArgumentError);
-  });
+  for (const name of ["binary", "ISO-8859-1", "UTF-8"]) {
+    it(`should raise for bytes that aren't UTF-8 in a ${name} string`, () => {
+      const input = forceEncoding(
+        Uint8Array.from("caf\xE9.example", (c) => c.charCodeAt(0)),
+        encoding,
+      );
+      expect(() => IDNA.toAscii(input)).toThrow(ArgumentError);
+    });
+  }
 });
