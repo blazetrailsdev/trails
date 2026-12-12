@@ -14,7 +14,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import { autoloadPlugin } from "./autoload.js";
-import { mountRackApp } from "./rack.js";
+import { rackMounter } from "./rack.js";
 
 export interface TrailsPluginOptions {
   app?: RackApp | RackMiddleware;
@@ -97,6 +97,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       });
     },
   };
+  const mountRackApp = rackMounter(api);
 
   return {
     ...autoload,
@@ -254,7 +255,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           server.config.logger.warn("Restart `trails server` to apply the Vite config change");
         };
       }
-      return mountRackApp(server, api);
+      return mountRackApp(server);
     },
   };
 }

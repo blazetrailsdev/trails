@@ -27,6 +27,8 @@ Vite's [plugin conventions](https://vite.dev/guide/api-plugin) reserve the
 `vite-plugin-` prefix for a plugin that works only in Vite, and ask it to say
 why. This one is built on parts of Vite that Rollup and Rolldown do not have:
 
+- `import.meta.glob`, which Vite expands, builds the autoload import graph.
+  `trailsPlugin()` with no options depends on it.
 - `configureServer` mounts the Rack application as dev-server middleware and
   forwards WebSocket upgrades to it.
 - The module runner (`createRunnableDevEnvironment`) evaluates the application
@@ -38,5 +40,7 @@ why. This one is built on parts of Vite that Rollup and Rolldown do not have:
 ## Renamed from `@blazetrails/vite-server-trails`
 
 This package was published as `@blazetrails/vite-server-trails` up to
-`0.1.0-alpha0.12`. That name is deprecated. Replace it in `package.json` and
-`vite.config.ts`; the exports are the same.
+`0.1.0-alpha0.12`. `@blazetrails/trailties` and `@blazetrails/zeitwerk` at that
+version look for the old name, so switch only when you upgrade every
+`@blazetrails/*` package to a later release. Then replace the name in
+`package.json` and `vite.config.ts`; the exports are the same.
