@@ -38,11 +38,8 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-const ISOLATION_PLAIN_NODE = process.env.ISOLATION_PLAIN_NODE === "1";
 const CHILD = path.resolve(__dirname, "packages/trailties/test/support/isolation/child");
-const ISOLATION_DIST =
-  (process.env.ISOLATION_TEST != null || ISOLATION_PLAIN_NODE) &&
-  process.env.ISOLATION_DIST === "1";
+const ISOLATION_DIST = process.env.ISOLATION_DIST === "1";
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -1038,9 +1035,15 @@ export default defineConfig({
         test: {
           name: "trailties",
           globals: true,
-          env: ISOLATION_PLAIN_NODE
+          env: ISOLATION_DIST
             ? {
-                ISOLATION_RUNNER: `${process.execPath} --max-semi-space-size=64 --import ${CHILD}/hooks.mjs ${CHILD}/runner.mjs`,
+                ISOLATION_RUNNER: `"${process.execPath}" --max-semi-space-size=64 --import "${CHILD}/hooks.mjs" "${CHILD}/runner.mjs"`,
+                ISOLATION_SETUP_FILES: JSON.stringify(
+                  [
+                    ...otherSetupFiles.filter((file) => !file.endsWith("/class-paths.ts")),
+                    "./packages/trailties/test/abstract-unit.ts",
+                  ].map((file) => path.resolve(__dirname, file)),
+                ),
               }
             : {},
           server: ISOLATION_DIST

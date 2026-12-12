@@ -150,6 +150,12 @@ A Vitest child hands its result back and lets the runner finish, so
 `isolation.ts` calls neither, and dumps the test itself. Both are `PERMANENT`
 receipts. Ruled by the operator on 2026-11-01 (trails#9561).
 
+Rails re-runs its own command line (`Gem.ruby, *load_path_args, $0, *ORIG_ARGV`,
+`isolation.rb:103`). `ISOLATION_RUNNER` names that command, and is `vitest run`
+where it is unset. The trailties project sets it under `ISOLATION_DIST=1` to a
+plain-node runner over `dist/` (`packages/trailties/test/support/isolation/child/`),
+which needs a `pnpm build` first.
+
 ## A name ported on two receivers is exported once from the barrel (`compact_blank`, `to_fs`, `to_xml`)
 
 Ruby tells `Enumerable#compact_blank` and `Hash#compact_blank`

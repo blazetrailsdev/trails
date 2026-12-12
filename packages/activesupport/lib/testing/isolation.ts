@@ -13,6 +13,7 @@ import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbInspect, rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Assertion, Skip, UnexpectedError, type Test } from "./assertions.js";
@@ -97,8 +98,8 @@ export const Subprocess = {
         const testName = [className, ...description]
           .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
           .join("[\\s_]+");
-        const runner = env["ISOLATION_RUNNER"]?.split(" ") ?? ["vitest", "run"];
-        const testOpts = env["ISOLATION_RUNNER"] ? `^${testName}$` : `-t=^${testName}$`;
+        const testOpts = `-t=^${testName}$`;
+        const runner = Shellwords.shellwords(env["ISOLATION_RUNNER"] ?? "vitest run");
 
         const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 

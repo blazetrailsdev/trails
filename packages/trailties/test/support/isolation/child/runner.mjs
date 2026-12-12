@@ -1,21 +1,11 @@
 import { pathToFileURL } from "node:url";
 
-const [, , file, pattern] = process.argv;
-const root = process.cwd();
+const [, , file, testOpts] = process.argv;
 
 const config = {
-  root,
-  setupFiles: [
-    "packages/vitest-matchers/lib/setup.ts",
-    "packages/activesupport/lib/testing/autorun.ts",
-    "packages/activesupport/test/support/test-setup-abstract-unit.ts",
-    "packages/arel/test/support/test-setup-engine.ts",
-    "packages/actionview/test/support/setup-compile-template.ts",
-    "packages/nokogiri/test/support/setup-extension.ts",
-    "packages/mail/test/support/setup-unicode-tables.ts",
-    "packages/trailties/test/abstract-unit.ts",
-  ].map((path) => `${root}/${path}`),
-  testNamePattern: new RegExp(pattern),
+  root: process.cwd(),
+  setupFiles: JSON.parse(process.env.ISOLATION_SETUP_FILES),
+  testNamePattern: new RegExp(testOpts.replace(/^-t=/, "")),
   passWithNoTests: false,
   allowOnly: true,
   testTimeout: 0,
