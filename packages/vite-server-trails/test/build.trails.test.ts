@@ -193,14 +193,10 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
         join(root, "app/models/uses.ts"),
         `import "installed";\nimport "linked";\nimport "other";\nexport class Uses {}\n`,
       );
+      const config = CONFIG(`{ target: "node" }`);
+      const ssr = `environments: { ssr: { resolve: { noExternal: ${noExternal} } } }, publicDir`;
       try {
-        await build(
-          "",
-          CONFIG(`{ target: "node" }`).replace(
-            "publicDir: false,",
-            `publicDir: false,\n  environments: { ssr: { resolve: { noExternal: ${noExternal} } } },`,
-          ),
-        );
+        await build("", config.replace("publicDir", ssr));
       } finally {
         await rm(linked, { recursive: true });
       }
@@ -226,14 +222,10 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     async (target, entry, output) => {
       await mkdir(join(root, entry, ".."), { recursive: true });
       const application = join(root, "config/application.ts");
-      const railties = ["active-record", "action-controller", "action-view"]
-        .map((name) => `import "@blazetrails/trailties/trailties/${name}";`)
-        .join("\n");
+      const railties = ["active-record", "action-controller", "action-view"];
+      const imports = railties.map((name) => `import "@blazetrails/trailties/trailties/${name}";`);
       const config = await readFile(application, "utf8");
-      await writeFile(
-        application,
-        config.replace('import "@blazetrails/trailties/all";', railties),
-      );
+      await writeFile(application, config.replace(/import ".*\/all";/, imports.join("\n")));
       await writeFile(
         join(root, entry),
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-server-trails/runtime";

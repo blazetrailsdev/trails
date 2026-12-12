@@ -12,10 +12,10 @@ it("call each on the wrapped body", () => {
   expect(called).toBe(true);
 });
 
-it("call close on the wrapped body", () => {
+it("call close on the wrapped body", async () => {
   const body = new StringIO();
   const proxy = new BodyProxy(body, () => {});
-  proxy.close();
+  await proxy.close();
   expect(body.isClosed()).toBeTruthy();
 });
 
@@ -25,17 +25,17 @@ it("only call close on the wrapped body if it responds to close", () => {
   expect(proxy.close()).toBeUndefined();
 });
 
-it("call the passed block on close", () => {
+it("call the passed block on close", async () => {
   let called = false;
   const proxy = new BodyProxy([], () => {
     called = true;
   });
   expect(called).toBe(false);
-  proxy.close();
+  await proxy.close();
   expect(called).toBe(true);
 });
 
-it("call the passed block on close even if there is an exception", () => {
+it("call the passed block on close even if there is an exception", async () => {
   const body = {
     close() {
       throw new Error("No!");
@@ -45,10 +45,10 @@ it("call the passed block on close even if there is an exception", () => {
   const proxy = new BodyProxy(body, () => {
     called = true;
   });
-  const e = (() => {
+  const e = await (async () => {
     try {
       expect(called).toBe(false);
-      proxy.close();
+      await proxy.close();
     } catch (error: any) {
       return error;
     }
@@ -122,22 +122,22 @@ it("not respond to :to_path if body does not respond to it", () => {
   expect(() => proxy.methodMissing("toPath")).toThrow(NoMethodError);
 });
 
-it("not close more than one time", () => {
+it("not close more than one time", async () => {
   let count = 0;
   const proxy = new BodyProxy([], () => {
     count += 1;
     if (count > 1) throw new Error("Block invoked more than 1 time!");
   });
-  proxy.close();
-  proxy.close();
+  await proxy.close();
+  await proxy.close();
   expect(count).toBe(1);
 });
 
-it("be closed when the callback is triggered", () => {
+it("be closed when the callback is triggered", async () => {
   let closedDuringCallback = false;
   const proxy = new BodyProxy([], () => {
     closedDuringCallback = proxy.closed;
   });
-  proxy.close();
+  await proxy.close();
   expect(closedDuringCallback).toBe(true);
 });

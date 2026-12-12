@@ -16,3 +16,18 @@ describe("BodyProxy method_missing in the prototype chain", () => {
     expect(Object.getPrototypeOf(proxy)).toBe(Sub.prototype);
   });
 });
+
+describe("BodyProxy over an async block", () => {
+  it("settles each close once the inner body's block and its own have finished", async () => {
+    const log: string[] = [];
+    const inner = new BodyProxy(["a"], async () => {
+      await Promise.resolve();
+      log.push("inner");
+    });
+    const proxy = new BodyProxy(inner, () => log.push("outer"));
+    expect(proxy.toArray()).toEqual(["a"]);
+    expect(log).toEqual([]);
+    await proxy.close();
+    expect(log).toEqual(["inner", "outer"]);
+  });
+});

@@ -43,10 +43,9 @@ describe("trailsPlugin", () => {
   });
 
   it("raises on an unknown target, naming the known ones", () => {
+    const known = "node, cloudflare-worker, serverless-lambda";
     expect(() => trailsPlugin({ target: "deno" as "node" })).toThrow(
-      new ArgumentError(
-        'Unknown trailsPlugin target "deno": expected one of node, cloudflare-worker, serverless-lambda',
-      ),
+      new ArgumentError(`Unknown trailsPlugin target "deno": expected one of ${known}`),
     );
   });
 

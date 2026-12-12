@@ -1,4 +1,3 @@
-// Serves one request from the build's output in a directory that holds nothing else, as /var/task does.
 import { cp, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

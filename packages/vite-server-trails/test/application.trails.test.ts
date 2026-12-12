@@ -388,7 +388,7 @@ await Trails.application.initializeBang();
   it("reloads the application on the request after a model changes", async () => {
     await app("{ server: true }", RELOADING);
     const { server, origin } = await serve();
-    const state = async () => JSON.parse(await (await fetch(`${origin}/state`)).text());
+    const state = async () => (await fetch(`${origin}/state`)).json();
     const edit = async (rel: string, body: string) => {
       await writeFile(join(root, rel), body);
       await until(() => server.output.includes(`saw ${rel}`));
@@ -397,12 +397,8 @@ await Trails.application.initializeBang();
     const booted = { generation: 1, edits: 0, isCurrent: true, tag: false, stamped: false };
     expect([await state(), await state()]).toEqual([booted, booted]);
 
-    const initializer = "config/initializers/graph.ts";
-    await edit(initializer, `${RELOADING[initializer]}// edited\n`);
-    await edit(
-      "config/application.ts",
-      `${await readFile(join(root, "config/application.ts"), "utf8")}// edited\n`,
-    );
+    for (const rel of ["config/initializers/graph.ts", "config/application.ts"])
+      await edit(rel, `${await readFile(join(root, rel), "utf8")}// edited\n`);
     expect(await state()).toEqual(booted);
 
     await edit("app/models/application-record.ts", RECORD(1));
@@ -412,12 +408,8 @@ await Trails.application.initializeBang();
     expect([await state(), await state()], server.output).toEqual([reloaded, reloaded]);
 
     const callbacks = server.output.slice(log).match(/^(?:unload|load) .*$/gm);
-    expect(callbacks).toEqual([
-      "unload ApplicationRecord 0",
-      "unload Post 0",
-      "load ApplicationRecord 1",
-      "load Post 1",
-    ]);
+    const unloads = ["unload ApplicationRecord 0", "unload Post 0"];
+    expect(callbacks).toEqual([...unloads, "load ApplicationRecord 1", "load Post 1"]);
     expect(server.output.match(/^initialized$/gm)).toHaveLength(1);
   }, 120_000);
 
@@ -432,11 +424,7 @@ Trails.application.configure(function () {
 `,
     });
     const { server, origin } = await serve();
-    const generation = async () => {
-      const body = await (await fetch(`${origin}/state`)).text();
-      expect(body, server.output).not.toBe("");
-      return JSON.parse(body).generation;
-    };
+    const generation = async () => (await (await fetch(`${origin}/state`)).json()).generation;
 
     const first = await generation();
     expect([await generation(), await generation()], server.output).toEqual([first + 1, first + 2]);

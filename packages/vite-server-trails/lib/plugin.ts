@@ -61,7 +61,6 @@ const NOKOGIRI_EXTENSION = /\/nokogiri\/dist\/extension\.js$/;
 const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
 const WORKER_FILE = "/bundle/worker.js";
 const WORKER_URL = `file://${WORKER_FILE}`;
-const WORKER_BUILTINS = [/^node:/, /^cloudflare:/];
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
@@ -260,7 +259,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
                     ? { external: true }
                     : {}),
                 ...(isWorker
-                  ? { conditions: ["workerd", "worker"], builtins: WORKER_BUILTINS }
+                  ? { conditions: ["workerd", "worker"], builtins: [/^node:/, /^cloudflare:/] }
                   : {}),
               },
             },
