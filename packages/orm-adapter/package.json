@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/orm-adapter",
-  "version": "0.1.0-alpha0.11",
+  "version": "0.1.0-alpha0.12",
   "description": "ORM adapters for Trails, mirroring the orm_adapter gem",
   "license": "MIT",
   "repository": {
