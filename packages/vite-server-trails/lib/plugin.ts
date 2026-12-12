@@ -1,6 +1,7 @@
 import {
   createRunnableDevEnvironment,
   mergeConfig,
+  normalizePath,
   type BuildEnvironmentOptions,
   type Connect,
   type Plugin,
@@ -8,6 +9,7 @@ import {
   type ViteDevServer,
 } from "vite";
 import { Handler } from "@blazetrails/rackup";
+import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
@@ -33,6 +35,7 @@ export interface TrailsPluginApi {
 const FRAMEWORK = "virtual:trails/framework";
 const FRAMEWORK_FILE = "/.trails/framework.virtual.js";
 const INSTALL_FILE = "/.trails/autoload/install.generated.js";
+const RACKUP_FILE = /^\/config\.[jt]s$/;
 const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
@@ -108,9 +111,11 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const base = autoload.config(config);
       isBuilding = options.target === "node" && command === "build" && !config.build?.ssr;
       if (isBuilding) {
-        root = await applicationRoot(config.root ?? ".");
+        root = normalizePath(await File.realpathAsync(await applicationRoot(config.root ?? ".")));
         const isTyped = await getFs().exists(getPath().join(root, "config.ts"));
-        entry = getPath().join(root, options.entry ?? (isTyped ? "config.ts" : "config.js"));
+        entry = normalizePath(
+          getPath().join(root, options.entry ?? (isTyped ? "config.ts" : "config.js")),
+        );
         ownBuild = config.environments?.ssr?.build ?? {};
         return {
           ...base,
@@ -150,6 +155,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
 
     configEnvironment(name, config) {
       if (!isBuilding || name !== "ssr") return;
+      const external = config.build?.rollupOptions?.external ?? [];
+      const isBundled = config.resolve?.noExternal === true;
       config.build = mergeConfig<{ build: BuildEnvironmentOptions }, object>(
         {
           build: {
@@ -172,11 +179,21 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         },
         { build: ownBuild },
       ).build;
-      config.build!.rollupOptions!.external ??= (id, _importer, isResolved) =>
-        isResolved &&
-        getPath().isAbsolute!(id) &&
-        /\.[cm]?js$/.test(id) &&
-        (id.includes("/node_modules/") || !id.startsWith(`${root}/`));
+      config.build!.rollupOptions!.external = (id, importer, isResolved) => {
+        const isExternal =
+          typeof external === "function"
+            ? external(id, importer, isResolved)
+            : [external]
+                .flat()
+                .some((own) => (typeof own === "string" ? own === id : own.test(id)));
+        if (isExternal) return true;
+        if (isBundled || !isResolved || !getPath().isAbsolute!(id)) return false;
+        const file = normalizePath(id);
+        return (
+          /\.[cm]?js$/.test(file) &&
+          (file.includes("/node_modules/") || !file.startsWith(`${root}/`))
+        );
+      };
     },
 
     async buildStart() {
@@ -188,10 +205,12 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     transform(code, id) {
       if (!isBuilding || this.environment.name !== "ssr") return autoload.transform(code, id);
       const file = id.replace(/\?.*$/, "");
-      if (options.entry === undefined && file === entry) {
+      if (!file.startsWith(`${root}/`)) return null;
+      const path = file.slice(root.length);
+      if (file === entry && RACKUP_FILE.test(path)) {
         return { code: `${code}\nexport { Config as Server };`, map: null };
       }
-      if (!file.startsWith(root) || !ENVIRONMENT_FILE.test(file.slice(root.length))) return null;
+      if (!ENVIRONMENT_FILE.test(path)) return null;
       return { code: `import ${JSON.stringify(`${root}${INSTALL_FILE}`)};${code}`, map: null };
     },
 
@@ -199,7 +218,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       if (!code.includes(EXTERNAL)) return null;
       const from = getPath().dirname(getPath().join(dir!, fileName));
       const rendered = code.replace(EXTERNAL_IMPORT, (_match, _quote, id: string) =>
-        JSON.stringify(getPath().relative!(from, id)),
+        JSON.stringify(normalizePath(getPath().relative!(from, id))),
       );
       return { code: rendered, map: null };
     },

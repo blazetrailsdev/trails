@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -61,9 +61,9 @@ describe("vite build with target: node", () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  async function build(options: string): Promise<void> {
-    await writeFile(join(root, "vite.config.ts"), CONFIG(options));
-    await promisify(execFile)(process.execPath, [vite, "build"], { cwd: root, env });
+  async function build(options: string, config = CONFIG(options), dir = root): Promise<void> {
+    await writeFile(join(root, "vite.config.ts"), config);
+    await promisify(execFile)(process.execPath, [vite, "build", dir], { cwd: root, env });
     await rm(join(root, PLUGIN));
     await rm(join(root, "vite.config.ts"));
   }
@@ -128,4 +128,48 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     );
     expect(JSON.parse(stdout.trim().split("\n").at(-1)!)).toEqual([root, true]);
   }, 180_000);
+
+  it.each([
+    ["the ssr environment", "environments: { ssr: { build: { rollupOptions: %s } } },"],
+    ["the top level", ""],
+  ])(
+    "adds to the externals %s names, through a symlinked root",
+    async (_where, ssr) => {
+      await writeFile(
+        join(root, "app/models/native.ts"),
+        'import "../../lib/some-native.js";\nexport class Native {}\n',
+      );
+      await mkdir(join(root, "lib"));
+      await writeFile(join(root, "lib/some-native.js"), "export {};\n");
+      const own = "{ external: [/some-native/] }";
+      const config = CONFIG(`{ target: "node", entry: "config.ts" }`);
+      const link = `${root}-link`;
+      await symlink(root, link);
+      try {
+        await build(
+          "",
+          ssr === ""
+            ? config.replace("rollupOptions: {", "rollupOptions: { external: [/some-native/],")
+            : config.replace("publicDir: false,", `publicDir: false,\n  ${ssr.replace("%s", own)}`),
+          link,
+        );
+      } finally {
+        await rm(link);
+      }
+
+      const read = (file: string) => readFile(join(root, "dist", file), "utf8");
+      expect(await read("app/models/native.js")).toMatch(
+        /import ["']\.\.\/\.\.\/\.\.\/lib\/some-native\.js["']/,
+      );
+      expect(await read("server.js")).toContain("Config as Server");
+      expect(await read("config/environment.js")).toContain("autoload/install.generated.js");
+      expect((await readdir(join(root, "dist"))).sort()).toEqual([
+        ".trails",
+        "app",
+        "config",
+        "server.js",
+      ]);
+    },
+    180_000,
+  );
 });
