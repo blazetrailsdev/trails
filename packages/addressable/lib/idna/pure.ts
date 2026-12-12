@@ -71,7 +71,7 @@ export const IDNA = {
   PunycodeOverflow,
   CONVERSION_ERRORS,
 
-  /** @missingRailsName bidi_rule_broken? — PERMANENT */
+  /** @missingRailsArgs bidi_rule_broken? — PERMANENT */
   toAscii(input: string | Uint8Array | null | undefined): string {
     if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
     if (input instanceof Uint8Array) input = forceEncoding(input, Encoding.UTF_8);
