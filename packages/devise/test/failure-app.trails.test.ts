@@ -69,4 +69,15 @@ describe("FailureApp#http_auth_body", () => {
     app.requestFormat = () => ":param";
     expect(app.httpAuthBody()).toBe("error=Denied.");
   });
+
+  it("answers the Hash's to_s for an :s format", () => {
+    const app = new FailureApp() as unknown as {
+      requestFormat(): unknown;
+      i18nMessage(): string;
+      httpAuthBody(): unknown;
+    };
+    app.requestFormat = () => ":s";
+    app.i18nMessage = () => "Denied.";
+    expect(app.httpAuthBody()).toBe('{:error=>"Denied."}');
+  });
 });
