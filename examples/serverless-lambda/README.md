@@ -41,7 +41,7 @@ function's environment, so keep the state private.
 
 - `serverless/lambda.ts` exposes an API Gateway v2 / Function URL `handler`, a fetch-style `fetch` and a
   raw `rack` entry. It boots during Lambda's INIT phase by calling `.trails/entry.generated.js`'s default export, which
-  the build writes. The request and response bridge is `@blazetrails/vite-server-trails/runtime`.
+  the build writes. The request and response bridge is `@blazetrails/vite-plugin-trails/runtime`.
 - `config/database.ts` imports the adapter modules the app is configured with. The built-in
   adapters' `ConnectionAdapters.loadPath` specifiers are computed, so a bundler only pulls in the
   driver of an adapter the app imports.

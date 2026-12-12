@@ -1,7 +1,7 @@
 import {
   requestToRackEnvWithBody,
   rackResponseToFetchResponse,
-} from "@blazetrails/vite-server-trails/runtime";
+} from "@blazetrails/vite-plugin-trails/runtime";
 import { Trails } from "@blazetrails/trailties";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 

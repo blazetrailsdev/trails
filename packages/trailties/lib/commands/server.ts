@@ -32,7 +32,7 @@ import { DevCaching } from "../dev-caching.js";
 import { Trails } from "../trails.js";
 
 /** @noRailsEquivalent PERMANENT */
-const VITE_SERVER_TRAILS = "@blazetrails/vite-server-trails";
+const VITE_PLUGIN_TRAILS = "@blazetrails/vite-plugin-trails";
 
 /** @noRailsEquivalent PERMANENT */
 interface ViteHandler {
@@ -442,7 +442,7 @@ export class ServerCommand extends Base {
     if (!(await File.isExistAsync(config))) return null;
 
     for (let dir = root; ; dir = File.dirname(dir)) {
-      const gem = File.join(dir, "node_modules", VITE_SERVER_TRAILS);
+      const gem = File.join(dir, "node_modules", VITE_PLUGIN_TRAILS);
       const manifest = File.join(gem, "package.json");
       if (await File.isExistAsync(manifest)) {
         const { exports } = JSON.parse(await File.readAsync(manifest)) as {

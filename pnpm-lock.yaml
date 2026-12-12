@@ -311,9 +311,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../../packages/vitest-matchers
@@ -446,9 +446,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -486,9 +486,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@cloudflare/workers-types':
         specifier: ^5.20261207.1
         version: 5.20261207.1
@@ -629,9 +629,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -773,9 +773,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -822,9 +822,9 @@ importers:
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../../packages/trails-tsc
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -3012,7 +3012,7 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
-  packages/vite-server-trails:
+  packages/vite-plugin-trails:
     dependencies:
       '@blazetrails/activesupport':
         specifier: workspace:*
@@ -3494,9 +3494,9 @@ importers:
       '@blazetrails/vite-assets':
         specifier: workspace:*
         version: link:../../packages/vite-assets
-      '@blazetrails/vite-server-trails':
+      '@blazetrails/vite-plugin-trails':
         specifier: workspace:*
-        version: link:../../packages/vite-server-trails
+        version: link:../../packages/vite-plugin-trails
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../../packages/vite-trails
