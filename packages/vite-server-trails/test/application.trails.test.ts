@@ -236,7 +236,13 @@ describe("trails server with vite-plugin-ruby", () => {
     expect(await (await fetch(`${origin}/setting`)).text()).toBe("set at boot");
     expect((await fetch(`${origin}/vite-dev/setting`)).status).toBe(404);
     expect((await fetch(`${origin}/entrypoints/application.js`)).status).toBe(404);
-    expect((await fetch(`${origin}/vite-dev/index.html`)).status).toBe(404);
+    for (let i = 0; i < 6; i++) {
+      const index = await fetch(`${origin}/vite-dev/index.html`);
+      expect([index.status, await index.text()]).toEqual([404, expect.stringContaining("Vite")]);
+    }
+    const signal = AbortSignal.timeout(10_000);
+    expect((await fetch(`${origin}/vite-dev/missing?a=1`, { signal })).status).toBe(404);
+    expect(server.output).toContain('"/vite-dev/missing?a=1"');
 
     const { messages, socket } = await hmr(origin, /const wsToken = "([^"]+)"/.exec(client)![1]);
     await writeFile(join(root, "app/javascript/entrypoints/application.css"), "body { top: 0 }\n");
@@ -280,6 +286,7 @@ describe("trails server in server mode", () => {
 import "./config/environment.ts";
 export const Config = (env) => {
   if (env.PATH_INFO === "/raise") throw new Error("raised in rack");
+  if (env.PATH_INFO === "/query") return [200, {}, [env.QUERY_STRING]];
   return Trails.application.call(env);
 };
 `,
@@ -300,6 +307,7 @@ await Trails.application.initializeBang();
     expect(server.output).toContain("reloading false");
     expect(await readdir(join(root, "tmp/pids"))).toEqual(["dev.pid"]);
 
+    expect(await (await fetch(`${origin}/query?import&a=1`)).text()).toBe("import&a=1");
     expect((await fetch(`${origin}/raise`)).status).toBe(500);
     expect(server.output).toContain("raised in rack");
 

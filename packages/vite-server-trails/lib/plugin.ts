@@ -184,7 +184,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         handler.service(req, res).catch(next);
       };
       const { base } = server.config;
-      if (api.server && base !== "/") {
+      const isBaseSplit = api.server && base !== "/";
+      if (isBaseSplit) {
         server.middlewares.use((req, res, next) =>
           req.url!.startsWith(base) ? next() : service(req, res, next),
         );
@@ -192,7 +193,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       return () => {
         server.middlewares.use((req, res, next) => {
           if (res.writableEnded) return;
-          if (api.server) req.url = req.originalUrl ?? req.url;
+          if (isBaseSplit) req.url = req.originalUrl;
           service(req, res, next);
         });
       };

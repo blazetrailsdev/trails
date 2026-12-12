@@ -228,12 +228,15 @@ where `@blazetrails/vite-server-trails` is installed; `-u node` and
   `vite-plugin-ruby` writes it only where Vite owns the server. With a `base`
   other than `/`, Vite sees only requests under it and Rack gets the rest, as
   `DevServerProxy` divides them.
-- The HMR server is handed over by a `post` plugin, because `vite-plugin-ruby`'s
-  `config()` deletes null properties inside the `server.hmr` it is given. That
-  plugin also drops the `clientPort` it sets, so the browser opens the socket
-  on the page's own origin.
-- `DevServerProxy` is deleted from the application's middleware by the plugin;
-  `vite_trails.proxy` is unedited, and runs as in Rails with server mode off.
+- HTTPS is out of scope in server mode. `trails server` binds plain HTTP, so
+  `VITE_RUBY_HTTPS` is `false` whatever `config/vite.json` says: its `https`,
+  like its `host`, `port` and `skipProxy`, describes a Vite process of its own.
+  TLS in development is a proxy in front of `trails server`, and the tags carry
+  no origin, so they follow it.
+- `vite-plugin-ruby`'s own middleware ends the response for `/index.html` and
+  then calls `next()`. The plugin passes an ended response over: its body is
+  already drained, so the Rack handler would hold one of its five threads on it
+  for good.
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 
