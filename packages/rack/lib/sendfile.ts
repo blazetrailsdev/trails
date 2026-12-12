@@ -42,7 +42,7 @@ export class Sendfile {
           hashAset(headers, type.toLowerCase(), escapePath(url).replace(/\?/g, "%3F"));
           const obody = body;
           response[2] = new BodyProxy([], () => {
-            if (rbObjRespondTo(obody, "close")) obody.close();
+            if (rbObjRespondTo(obody, "close")) return obody.close();
           });
         } else {
           env[RACK_ERRORS].puts("x-accel-mapping header missing");
@@ -53,7 +53,7 @@ export class Sendfile {
         hashAset(headers, type.toLowerCase(), path);
         const obody = body;
         response[2] = new BodyProxy([], () => {
-          if (rbObjRespondTo(obody, "close")) obody.close();
+          if (rbObjRespondTo(obody, "close")) return obody.close();
         });
       } else if (type === "" || type == null) {
         /** @empty */

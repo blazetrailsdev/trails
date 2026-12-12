@@ -98,7 +98,11 @@ export class Loader {
    */
   _manifestChildren: Record<string, Set<string> | null> | null;
   private _manifestRows: Record<string, [string, ManifestRow][]>;
-  /** @internal */ _tag: string | null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _tag: string | null;
   /** @internal */ _initializedAt: Date;
   /** @internal */ roots: Record<string, object>;
   /** @internal */ ignoredGlobPatterns: Set<string>;

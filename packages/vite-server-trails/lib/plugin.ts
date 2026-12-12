@@ -68,7 +68,7 @@ const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
 /** @noRailsEquivalent PERMANENT */
 async function applicationRoot(viteRoot: string): Promise<string> {
   const path = getPath();
-  const root = path.resolve(viteRoot);
+  const root = await File.realpathAsync(path.resolve(viteRoot));
   for (let dir = root; ; dir = path.dirname(dir)) {
     for (const ext of ["ts", "js"]) {
       if (await getFs().exists(path.join(dir, "config", `environment.${ext}`))) return dir;
@@ -240,7 +240,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const base = autoload.config(config);
       isBuilding = options.target !== undefined && command === "build" && !config.build?.ssr;
       if (isBuilding) {
-        root = normalizePath(await File.realpathAsync(await applicationRoot(config.root ?? ".")));
+        root = normalizePath(await applicationRoot(config.root ?? "."));
         const own = ENTRIES[target];
         const isTyped = await getFs().exists(getPath().join(root, `${own}.ts`));
         entry = normalizePath(

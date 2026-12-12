@@ -24,7 +24,7 @@ export class Cascade {
     let lastBody: any = null;
 
     for (const app of this.apps) {
-      if (lastBody && typeof lastBody.close === "function") lastBody.close();
+      if (lastBody && typeof lastBody.close === "function") await lastBody.close();
       result = await rbProcCall(app, env);
       if (!Object.hasOwn(this.cascadeFor, Number(result[0]))) return result;
       lastBody = result[2];

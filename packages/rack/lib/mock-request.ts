@@ -104,7 +104,7 @@ export class MockRequest {
       body = b;
       return new MockResponse(status, headers, body, errors);
     } finally {
-      if (body && typeof body.close === "function") body.close();
+      if (body && typeof body.close === "function") await body.close();
     }
   }
 

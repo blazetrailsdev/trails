@@ -1,3 +1,4 @@
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Rack } from "./namespaces.js";
@@ -6,8 +7,6 @@ export class BodyProxy {
   protected body: any;
   private block: () => unknown;
   private _closed = false;
-  /** @noRailsEquivalent PERMANENT */
-  private _closing: void | Promise<void> = undefined;
 
   constructor(body: any, block: () => unknown) {
     this.body = body;
@@ -15,20 +14,16 @@ export class BodyProxy {
   }
 
   close(): void | Promise<void> {
-    if (this._closed) return this._closing;
+    if (this._closed) return;
     this._closed = true;
-    let closed: unknown;
-    try {
-      if (rbObjRespondTo(this.body, "close")) {
-        closed = this.body.close();
-      }
-    } finally {
-      if (!(closed instanceof Promise)) this._closing = this.block() as void | Promise<void>;
-    }
-    if (closed instanceof Promise) {
-      this._closing = closed.finally(() => this.block() as Promise<void>);
-    }
-    return this._closing;
+    return rbEnsure<void | Promise<void>>(
+      () => {
+        if (rbObjRespondTo(this.body, "close")) {
+          return this.body.close();
+        }
+      },
+      () => this.block(),
+    );
   }
 
   get closed(): boolean {
@@ -65,16 +60,17 @@ export class BodyProxy {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  toArray(): any[] {
-    try {
-      if (Array.isArray(this.body)) return this.body;
-      if (typeof this.body.toArray === "function") return this.body.toArray();
-      const result: any[] = [];
-      this.each((item) => result.push(item));
-      return result;
-    } finally {
-      this._closing = this.close();
-    }
+  toArray(): any[] | Promise<any[]> {
+    return rbEnsure<any[] | Promise<any[]>>(
+      () => {
+        if (Array.isArray(this.body)) return this.body;
+        if (typeof this.body.toArray === "function") return this.body.toArray();
+        const result: any[] = [];
+        this.each((item) => result.push(item));
+        return result;
+      },
+      () => this.close(),
+    );
   }
 
   respondToMissing(methodName: string, _includeAll = false): boolean {
@@ -97,11 +93,10 @@ export class BodyProxy {
           { receiver: this },
         );
       case "toAry":
-        try {
-          return rbFSend(this.body, methodName, ...args);
-        } finally {
-          this._closing = this.close();
-        }
+        return rbEnsure(
+          () => rbFSend(this.body, methodName, ...args),
+          () => this.close(),
+        );
       default:
         return rbFSend(this.body, methodName, ...args);
     }

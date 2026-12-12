@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -126,7 +126,7 @@ export class ApplicationRecord extends Base {
 const RELOADING: Record<string, string> = {
   "vite.config.ts": CONFIG("{ server: true }").replace(
     "plugins: [",
-    `plugins: [{ name: "log", hotUpdate({ file }) {
+    `root: import.meta.dirname + "-linked", plugins: [{ name: "log", hotUpdate({ file }) {
       if (this.environment.name === "ssr") setTimeout(() => console.log("saw", file.slice(import.meta.dirname.length + 1)), 50);
     } }, `,
   ),
@@ -387,10 +387,12 @@ await Trails.application.initializeBang();
 
   it("reloads the application on the request after a model changes", async () => {
     await app("{ server: true }", RELOADING);
+    await symlink(root, `${root}-linked`);
     const { server, origin } = await serve();
     const state = async () => (await fetch(`${origin}/state`)).json();
     const edit = async (rel: string, body: string) => {
       await writeFile(join(root, rel), body);
+      await utimes(join(root, rel), 1, 1);
       await until(() => server.output.includes(`saw ${rel}`));
     };
 
@@ -402,20 +404,24 @@ await Trails.application.initializeBang();
     expect(await state()).toEqual(booted);
 
     await edit("app/models/application-record.ts", RECORD(1));
-    await edit("app/models/tag.ts", "export class Tag {}\n");
     const log = server.output.length;
-    const reloaded = { ...booted, generation: 2, edits: 1, tag: true };
+    const reloaded = { ...booted, generation: 2, edits: 1 };
     expect([await state(), await state()], server.output).toEqual([reloaded, reloaded]);
 
     const callbacks = server.output.slice(log).match(/^(?:unload|load) .*$/gm);
     const unloads = ["unload ApplicationRecord 0", "unload Post 0"];
     expect(callbacks).toEqual([...unloads, "load ApplicationRecord 1", "load Post 1"]);
+
+    await edit("app/models/tag.ts", "export class Tag {}\n");
+    expect(await state()).toEqual({ ...reloaded, generation: 3, tag: true });
     expect(server.output.match(/^initialized$/gm)).toHaveLength(1);
+    await rm(`${root}-linked`);
   }, 120_000);
 
   it("reloads on every request where reloadClassesOnlyOnChange is false", async () => {
     await app("{ server: true }", {
       ...RELOADING,
+      "vite.config.ts": CONFIG("{ server: true }"),
       "config/environments/development.ts": `import { Trails } from "@blazetrails/trailties";
 Trails.application.configure(function () {
   this.config.enableReloading = true;
