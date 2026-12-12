@@ -3,6 +3,9 @@ import { Addressable } from "../namespaces.js";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { UnicodeNormalization } from "../unicode-normalization.js";
 
@@ -68,15 +71,11 @@ export const IDNA = {
   PunycodeOverflow,
   CONVERSION_ERRORS,
 
-  toAscii(input: string | Uint8Array | object | null | undefined): string {
+  /** @missingRailsName bidi_rule_broken? — PERMANENT */
+  toAscii(input: string | Uint8Array | null | undefined): string {
     if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
-    if (input instanceof Uint8Array) {
-      try {
-        input = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input);
-      } catch {
-        throw new ArgumentError("invalid byte sequence in UTF-8");
-      }
-    }
+    if (input instanceof Uint8Array) input = forceEncoding(input, Encoding.UTF_8);
+    if (input instanceof Uint8Array) throw new ArgumentError("invalid byte sequence in UTF-8");
     const empty = input
       .split(LABEL_SEPARATORS)
       .some((label) => label !== "" && label.replace(MAPPED_TO_NOTHING, "") === "");
@@ -89,7 +88,7 @@ export const IDNA = {
     input = UnicodeNormalization.normalize(input, "nfkc");
     input = input.replaceAll("\u3002", ".");
     if (UTF8_REGEX.test(input) && UTF8_REGEX_MULTIBYTE.test(input)) {
-      const parts = unicodeDowncase(input).split(".");
+      const parts = stringSplit(unicodeDowncase(input), ".", -1);
       return parts
         .map((part) => {
           if (UTF8_REGEX.test(part) && UTF8_REGEX_MULTIBYTE.test(part)) {

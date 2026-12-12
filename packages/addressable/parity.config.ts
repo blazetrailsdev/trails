@@ -773,6 +773,42 @@ const UNPORTED_URI_SPEC_EXAMPLES: Record<string, string[]> = {
   ],
 };
 
+const IDNA_TO_ASCII_EXAMPLES = [
+  ["should convert 'www.google.com' correctly", "should convert '' correctly", "should convert 'www.詹姆斯.com' correctly", "also accepts unicode strings encoded as ascii-8bit", "should convert 'www.Iñtërnâtiônàlizætiøn.com' correctly"],
+  ["should convert 'www.ほんとうにながいわけのわからないどめいんめいのらべるまだながくしないとたりない.w3.mag.keio.ac.jp' correctly", "should convert '点心和烤鸭.w3.mag.keio.ac.jp' correctly", "should convert '가각갂갃간갅갆갇갈갉힢힣.com' correctly"],
+  ["should convert '\\347\\242\\274\\346\\250\\231\\346\\272\\226\\350\\220\\254\\345\\234\\213\\347\\242\\274.com' correctly", "should convert 'ﾘ宠퐱〹.com' correctly", "should convert 'リ宠퐱卄.com' correctly", "should convert 'ᆵ' correctly", "should convert 'ﾯ' correctly"],
+  ["should convert '🌹🌹🌹.ws' correctly", "should handle two adjacent '.'s correctly", "should drop , which nameprep maps to nothing", "should reject a label of only ", 'should reject "​", which has a label of only characters '],
+  ['should reject "a.­‍.example", which has a label of only characters ', 'should reject "example.﻿", which has a label of only characters ', 'should reject "​。example", which has a label of only characters ', 'should reject "​．example", which has a label of only characters '],
+  ['should reject "​｡example", which has a label of only characters ', 'should reject "exampleא.test", which has a label that breaks the ', 'should reject "EXAMPLEא.test", which has a label that breaks the ', 'should reject "אa.test", which has a label that breaks the '],
+  ['should reject "aא.test", which has a label that breaks the ', 'should reject "א1.test", which has a label that breaks the ', 'should reject "1شركة.23.test", which has a label that breaks the ', 'should reject "اب.aא", which has a label that breaks the '],
+  ['should convert "אב.test", which keeps the bidi rule', 'should convert "اب.test", which keeps the bidi rule', 'should convert "שלום.example", which keeps the bidi rule', 'should convert "א1ב.test", which keeps the bidi rule'],
+  ['should convert "א‍.test", which keeps the bidi rule', "should list each error it raises for a name it can't convert", 'should keep the empty labels in "bücher.example."', 'should keep the empty labels in "bücher.example.."', 'should keep the empty labels in "ü."'],
+  ['should keep the empty labels in ".bücher"', 'should keep the empty labels in "bücher..example"', 'should keep the empty labels in "."', 'should keep the empty labels in ".."', 'should keep the empty labels in ""'],
+  ['should keep the label with a NUL in "internal.example\\u0000x"', 'should keep the label with a NUL in "example\\u0000"', 'should keep the label with a NUL in "\\u0000example"', 'should keep the label with a NUL in "\\u0000"', 'should keep the label with a NUL in "a.\\u0000.b"'],
+  ["should keep a non-ASCII label with a NUL", 'should treat each label separator in "paypal。com" as a dot', 'should treat each label separator in "paypal．com" as a dot', 'should treat each label separator in "paypal｡com" as a dot'],
+  ['should treat each label separator in "bücher。example" as a dot', 'should treat each label separator in "bücher｡example。" as a dot', "should read the bytes of a binary string as UTF-8", "should raise for bytes that aren't UTF-8 in a binary string"],
+  ["should raise for bytes that aren't UTF-8 in a ISO-8859-1 string", "should raise for bytes that aren't UTF-8 in a UTF-8 string"],
+].flat();
+
+const IDNA_TO_UNICODE_EXAMPLES = [
+  ["should return the identity conversion when punycode decode fails", "should leave 'xn--kba' unchanged", "should leave 'xn--zug' unchanged", "should leave 'xn--1ug' unchanged", "should leave 'xn--v86c' unchanged", "should leave 'xn--qg7c' unchanged", "should leave 'xn--zuga' unchanged"],
+  ["should return the identity conversion when the ACE prefix has no suffix", "should return the identity conversion when a Punycode digit isn't alphanumeric", "should display a URI whose host has a Punycode digit that isn't alphanumeric", "should convert '詹姆斯.com' correctly"],
+  ["should convert 'www.iñtërnâtiônàlizætiøn.com' correctly", "should convert 'iñtërnâtiônàlizætiøn.com' correctly", "should return the identity conversion for a label too long to decode", "should return the identity conversion for a label that overflows the decoder"],
+  ["should return the identity conversion for a label that decodes past U+10FFFF", "should convert the other labels when one label can't be decoded", "leaves malformed A-label in place on to_unicode (toUnicode never-fails)", "leaves bare malformed A-label in place on to_unicode"],
+  ["should return the identity conversion for a label that decodes to ASCII after its basic code points", "should return the identity conversion for a label with a decomposed character", "should return the identity conversion for a label with a compatibility character"],
+  ["should return the identity conversion for a label with a fullwidth character", "should return the identity conversion for a label with a fullwidth full stop", "should return the identity conversion for a label with a halfwidth ideographic full stop"],
+  ["should return the identity conversion for a label with an uppercase non-ASCII character", "should return the identity conversion for a label that decodes to surrogate code points", "should convert a label with uppercase ASCII letters"],
+  ["should return the identity conversion for a Latin label with a Syriac sublinear full stop (U+0702)", "should return the identity conversion for a Latin label that ends with a Hebrew letter", "should return the identity conversion for a Latin label that starts with a Hebrew letter"],
+  ["should return the identity conversion for a Hebrew label with a Latin letter", "should return the identity conversion for an Arabic label that ends with a digit", "should return the identity conversion for an Arabic label that starts with a digit"],
+  ["should convert the right-to-left label 'xn--1-ymce' correctly", "should convert the right-to-left label 'xn--mgbc4o' correctly", "should convert the right-to-left label 'xn--9dbne9b' correctly", "should convert 'xn--mgbh0fb' correctly", "should convert 'xn--4dbrk0ce' correctly"],
+  ["should convert 'xn--n3h' correctly", 'should keep the empty labels in "xn--bcher-kva.example."', 'should keep the empty labels in "xn--bcher-kva.example.."', 'should keep the empty labels in "xn--tda."', 'should keep the empty labels in ".xn--tda"'],
+  ['should keep the empty labels in "xn--tda..xn--tda"', 'should keep the empty labels in "example.com."', 'should keep the label with a NUL in "xn--a\\u0000b.example"', 'should keep the label with a NUL in "xn--caf-dma\\u0000x.example"'],
+  ['should keep the label with a NUL in "a.xn--\\u0000"', "should convert the other labels of a host with a NUL", "should match exactly the controls, format characters and default ignorable code points", "should match exactly the ASCII characters other than letters, digits and hyphens"],
+  ["should match a hyphen only at the start or end", "should prohibit exactly the code points in the nameprep tables", "should match exactly the code points in bidi table D.1", "should match the code points in bidi table D.2", "should decode only letters and digits as Punycode digits"],
+  ["should encode the RFC 3492 sample strings", "should encode an empty string as an empty string", "should encode up to 256 characters of Punycode", "should encode the longest labels in any order", "should decode whatever it encodes", "should reject a delimiter as the first Punycode digit"],
+  ["should return any label with a Punycode digit that isn't alphanumeric", "should not blow up inside fibers"],
+].flat();
+
 export default {
   sources: [{ name: "addressable", version: "addressable-2.10.0" }],
   units: [{ name: "addressable", tsRoot: "packages/addressable/lib", testRoot: "packages/addressable/test/" }],
@@ -781,6 +817,31 @@ export default {
     { pattern: "idna/native.rb", package: "addressable", reason: NOT_CALLED },
     { pattern: "/template.rb", package: "addressable", reason: NOT_CALLED },
     { pattern: "/version.rb", package: "addressable", reason: NOT_CALLED },
+    {
+      testFile: "idna_spec.rb",
+      className: "when using the native-code implementation",
+      tests: [
+        ...IDNA_TO_ASCII_EXAMPLES,
+        ...IDNA_TO_UNICODE_EXAMPLES,
+        ...[
+          ['should raise when Punycode encoding "a\\u0000bé"', 'should raise when Punycode encoding "\\u0000"', 'should raise when Punycode encoding "é\\u0000"', 'should raise when Punycode decoding "a\\u0000b-dma"', 'should raise when Punycode decoding "\\u0000"'],
+          [
+            'should raise when Punycode decoding "-\\u0000"',
+            "should still Punycode encode and decode a value without a NUL",
+            "should raise for bytes that aren't UTF-8 in a binary string converted to unicode",
+            "should raise for bytes that aren't UTF-8 in a ISO-8859-1 string converted to unicode",
+            "should raise for a UTF-16 string, not read its bytes as UTF-8",
+          ],
+        ].flat(),
+      ],
+      reason: "idna/native.rb wraps the idn gem's libidn binding, which trails does not port.",
+    },
+    { testFile: "idna_spec.rb", className: "when using the pure-Ruby implementation", tests: IDNA_TO_UNICODE_EXAMPLES, reason: NOT_CALLED },
+    {
+      testFile: "idna_spec.rb",
+      tests: ["should raise for bytes that aren't UTF-8 in a ISO-8859-1 string", "should raise for bytes that aren't UTF-8 in a UTF-8 string"],
+      reason: 'A JS string has no encoding to force. PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
+    },
     { testFile: "/net_http_compat_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/normalize_path_spec.rb", package: "addressable", reason: NOT_CALLED },
     { testFile: "/origin_spec.rb", package: "addressable", reason: NOT_CALLED },

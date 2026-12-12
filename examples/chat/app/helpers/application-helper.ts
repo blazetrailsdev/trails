@@ -13,7 +13,7 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent CONVERGEABLE example-apps-override-compute-asset-path-for-propshaft */
   computeAssetPath(source: string): string {
     return `/assets/${source}`;
   },

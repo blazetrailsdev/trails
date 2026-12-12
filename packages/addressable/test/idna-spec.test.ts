@@ -147,7 +147,7 @@ describe("when using the pure-Ruby implementation", () => {
     "\u05D01\u05D1.test": "xn--1-zhce.test",
     "\u05D0\u200D.test": "xn--4db.test",
   })) {
-    it(`should convert ${rbInspect(input)}, which keeps the bidi rule`, () => {
+    it(`should convert "${input}", which keeps the bidi rule`, () => {
       expect(IDNA.toAscii(input)).toBe(ascii);
     });
   }
@@ -171,7 +171,7 @@ describe("when using the pure-Ruby implementation", () => {
         }
       })
       .filter((error) => error != null);
-    expect(errors).not.toEqual([]);
+    expect(errors).not.toBeEmpty();
     for (const error of errors) {
       expect(IDNA.CONVERSION_ERRORS.some((c) => error instanceof c)).toBe(true);
     }
@@ -187,7 +187,7 @@ describe("when using the pure-Ruby implementation", () => {
     "..": "..",
     "": "",
   })) {
-    it(`should keep the empty labels in ${rbInspect(unicode)}`, () => {
+    it(`should keep the empty labels in "${unicode}"`, () => {
       expect(IDNA.toAscii(unicode)).toBe(ascii);
     });
   }
@@ -209,7 +209,7 @@ describe("when using the pure-Ruby implementation", () => {
     "b\u00FCcher\u3002example": "xn--bcher-kva.example",
     "b\u00FCcher\uFF61example\u3002": "xn--bcher-kva.example.",
   })) {
-    it(`should treat each label separator in ${rbInspect(unicode)} as a dot`, () => {
+    it(`should treat each label separator in "${unicode}" as a dot`, () => {
       expect(IDNA.toAscii(unicode)).toBe(ascii);
     });
   }
