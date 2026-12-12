@@ -33,6 +33,15 @@ export default async function setup(): Promise<void> {
     `export default {\n  local: {\n    service: "Disk",\n    root: "storage",\n  },\n  test: {\n    service: "Disk",\n    root: "tmp/storage",\n  },\n};\n`,
   );
 
+  const viteConfigPath = File.join(appTemplatePath, "vite.config.ts");
+  await getFs().writeFile!(
+    viteConfigPath,
+    (await File.readAsync(viteConfigPath)).replace(
+      "\n  test: {\n",
+      "\n  test: {\n    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n",
+    ),
+  );
+
   await FileUtils.mkdirPAsync(File.join(appTemplatePath, "app/javascript"));
   await getFs().writeFile!(File.join(appTemplatePath, "app/javascript/application.js"), "\n");
 

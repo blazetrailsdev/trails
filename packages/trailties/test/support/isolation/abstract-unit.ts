@@ -1,3 +1,8 @@
+import { openSync } from "node:fs";
+import { rbCloexecDup2 } from "@blazetrails/ruby-compat/fork-adapter";
+import { STDERR } from "@blazetrails/ruby-compat/io";
+import { rbPipe } from "@blazetrails/ruby-compat/fork-pipe";
+import { isForkingEnv } from "@blazetrails/activesupport/testing/isolation";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
@@ -7,9 +12,17 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  SystemExit,
+  env as ENV,
+  exitBang,
+  rbArgv,
+  setEnv,
+  setSourceMapsSupport,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { Dependencies } from "@blazetrails/activesupport";
@@ -66,7 +79,7 @@ export class Rack {
         _resetEnv();
 
         const environment = await this.appPath("config", "environment.ts");
-        await import(environment);
+        await rbFRequireFile(environment);
 
         return (this._app = Trails.application as unknown as RackHost);
       } finally {
@@ -145,6 +158,7 @@ export class Generation {
 
     if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
+    _resetEnv();
 
     const appPath = await this.appPath();
     await FileUtils.rmRfAsync(appPath);
@@ -319,7 +333,7 @@ export default { development: env("development"), test: env("test"), production:
     const app = (await fs.readFile(File.join(appPath, "config/application.ts"), "utf-8")).split(
       "\n",
     );
-    app.splice(4, 0, `import ${rbInspect(File.join(dir, "lib", `${name}.ts`))};`);
+    app.splice(8, 0, `await import(${rbInspect(File.join(dir, "lib", `${name}.ts`))});`);
 
     await fs.writeFile!(File.join(appPath, "config/application.ts"), app.join("\n"));
 
@@ -330,10 +344,9 @@ export default { development: env("development"), test: env("test"), production:
 
   async bootTrails(): Promise<void> {
     const environment = await this.appPath("config", "environment.ts");
-    await import(environment);
+    await rbFRequireFile(environment);
   }
 
-  /** @missingRailsCall fork — PERMANENT */
   async trails(
     ...args: (string | unknown[] | { allowFailure?: boolean; stderr?: boolean })[]
   ): Promise<string> {
@@ -346,12 +359,61 @@ export default { development: env("development"), test: env("test"), production:
 
     const command = `bin/trails ${Shellwords.join(argv)}${stderr ? "" : " 2>&1"}`;
 
+    let fork = isForkingEnv();
+
+    if (argv[0] === "t" || argv.some((arg) => /^test(:|$)/.test(String(arg)))) fork = false;
+
     let output: string;
-    setEnv("BOOTSNAP_CACHE_DIR", this.bootsnapCachePath());
-    try {
-      output = await rbFBackquote(`cd ${await this.appPath()}; ${command}`);
-    } finally {
-      setEnv("BOOTSNAP_CACHE_DIR", undefined);
+    if (fork) {
+      const appPath = await this.appPath();
+      const [outRead, outWrite] = rbPipe();
+      const [errRead, errWrite] = stderr ? rbPipe() : [null, outWrite];
+
+      const pid = await Process.fork(async () => {
+        outRead.close();
+        errRead?.close();
+
+        rbCloexecDup2(openSync("/dev/null", "r"), 0);
+        rbCloexecDup2(outWrite.fileno(), 1);
+        rbCloexecDup2(errWrite.fileno(), 2);
+
+        _resetEnv();
+
+        Reflect.deleteProperty(Error, "prepareStackTrace");
+        setSourceMapsSupport(true);
+        Dir.chdir(appPath);
+
+        rbArgv().splice(0, Infinity, ...argv.map(String));
+        try {
+          await import(`${appPath}/bin/trails`);
+        } catch (error) {
+          if (error instanceof SystemExit) throw error;
+          const { name, message } = error as Error;
+          errWrite.puts(`${name}: ${message}`);
+          exitBang(1);
+        }
+      });
+
+      outWrite.close();
+
+      if (errRead) {
+        errWrite.close();
+
+        STDERR.write(await errRead.readAsync());
+        errRead.close();
+      }
+
+      output = (await outRead.readAsync()) as string;
+      outRead.close();
+
+      await Process.wait(pid);
+    } else {
+      setEnv("BOOTSNAP_CACHE_DIR", this.bootsnapCachePath());
+      try {
+        output = await rbFBackquote(`cd ${await this.appPath()}; ${command}`);
+      } finally {
+        setEnv("BOOTSNAP_CACHE_DIR", undefined);
+      }
     }
 
     if (!allowFailure && !Process.lastStatus!.isSuccess()) {

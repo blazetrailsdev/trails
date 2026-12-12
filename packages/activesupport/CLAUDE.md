@@ -138,6 +138,17 @@ MRI's would re-enter. `ThreadError`'s message stays Rails' "current thread not
 owner". ruby-compat's `Monitor#enter` is owned by the Fiber as well, as MRI's
 is (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76-85`). Ruled by the operator on 2026-11-04 (trails#9706). Do not converge it back to `Thread`.
 
+## `Isolation::Forking` runs where the process can fork
+
+`isolation.ts` includes `Forking` where `Process.fork` exists and `Subprocess`
+elsewhere, as Rails does. `Minitest::Test#run`, which `Isolation#run` calls in the child,
+also runs `setup` and `teardown`, so `autorun.ts` runs a suite's `beforeEach`,
+`afterEach` and `onTestFinished` in the child and not in the parent, whose
+state every later fork would inherit. `Process.fork` needs the worker flags root § "Runtime
+facts Node does not expose" names; `vitest.config.ts` sets them under
+`ISOLATION_DIST=1`, which loads the framework from `dist/` and so needs a
+`pnpm build` first. `NO_FORK=1` forces `Subprocess`. Ruled by the operator on 2026-12-12.
+
 ## `Isolation::Subprocess#run_in_isolation`'s child
 
 A runtime fact Node does not expose (root § "Runtime facts Node does not

@@ -9,9 +9,10 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbModMethodDefined, rbModToS, rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { ForkTracker } from "../fork-tracker.js";
 import { safeConstantize } from "../inflector.js";
 import { TestCase } from "../test-case.js";
-import { Isolation } from "./isolation.js";
+import { Isolation, isForkingEnv } from "./isolation.js";
 import { TestHelper as ExecutorTestHelper } from "../executor/test-helper.js";
 import type { CompletableExecution } from "../execution-wrapper.js";
 import { Assertion, Skip, Test, UnexpectedError, _takeAssertions } from "./assertions.js";
@@ -122,6 +123,62 @@ const capturing = shared.capturing;
 const captured = shared.captured;
 const raised = new WeakMap<TestCase, unknown[]>();
 
+const suiteHooks = new WeakMap<object, (...args: unknown[]) => unknown>();
+const isolatedTasks = new WeakSet<object>();
+
+/** @noRailsEquivalent PERMANENT */
+function withSuiteHooks(context: TestContext): () => Promise<void> {
+  const { task } = context;
+  const test = getFn(task);
+  isolatedTasks.add(task);
+  const suites: NonNullable<typeof task.suite>[] = [];
+  for (let suite = task.suite; suite !== undefined && suite !== task.file; suite = suite.suite) {
+    suites.unshift(suite);
+  }
+  for (const suite of suites) {
+    const { beforeEach: setup, afterEach: teardown } = getHooks(suite);
+    for (const hooks of [setup, teardown] as unknown[][]) {
+      hooks.forEach((hook, i) => {
+        if (suiteHooks.has(hook as object)) return;
+        const run = hook as (...args: unknown[]) => unknown;
+        const inParent = (...args: unknown[]): unknown =>
+          isolatedTasks.has((args[0] as TestContext).task) ? undefined : run(...args);
+        suiteHooks.set(inParent, run);
+        hooks[i] = inParent;
+      });
+    }
+  }
+  return async () => {
+    const errors: unknown[] = [];
+    const cleanups: (() => unknown)[] = [];
+    const attempt = async (block: () => unknown): Promise<void> => {
+      try {
+        await block();
+      } catch (error) {
+        errors.push(error);
+      }
+    };
+    await attempt(async () => {
+      for (const suite of suites) {
+        for (const hook of getHooks(suite).beforeEach) {
+          const cleanup = await suiteHooks.get(hook)!(context, suite);
+          if (typeof cleanup === "function") cleanups.unshift(cleanup as () => unknown);
+        }
+      }
+      await test();
+    });
+    for (const suite of [...suites].reverse()) {
+      for (const hook of [...getHooks(suite).afterEach].reverse()) {
+        await attempt(() => suiteHooks.get(hook)!(context, suite));
+      }
+    }
+    for (const cleanup of cleanups) await attempt(cleanup);
+    const { onFinished = [] } = task as { onFinished?: ((context: TestContext) => unknown)[] };
+    for (const finished of [...onFinished].reverse()) await attempt(() => finished(context));
+    if (errors.length > 0) throw errors[0];
+  };
+}
+
 beforeEach(async (context: TestContext) => {
   _takeAssertions();
   const klass = describe(context.task.suite);
@@ -130,7 +187,7 @@ beforeEach(async (context: TestContext) => {
   if (defined) throw new RuntimeError(`${testName} is already defined in ${rbModToS(klass)}`);
   const testCase = (context.testCase = new klass(testName));
   if (isModuleIncluded(klass, Isolation)) {
-    const body = getFn(context.task);
+    const body = isForkingEnv() ? withSuiteHooks(context) : getFn(context.task);
     const isolated = async (): Promise<void> => {
       try {
         await body();
@@ -245,6 +302,41 @@ afterEach(async (context: TestContext) => {
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
 });
+
+interface ForkedWorker {
+  process: NodeProcess;
+  __vitest_worker__: { config: { root: string }; rpc: object };
+}
+
+ForkTracker.afterFork(() => {
+  const host: object = globalThis;
+  const { process, __vitest_worker__: worker } = host as ForkedWorker;
+  const { Console } = process.getBuiltinModule("node:console");
+  globalThis.console = new Console(process.stdout, process.stderr);
+  process.exit = (code) => {
+    process.emit("exit", Number(code ?? process.exitCode ?? 0));
+  };
+  const { root } = worker.config;
+  const imported = {
+    fetch(id: string) {
+      const rooted = /^\/(?:packages|examples)\//.test(id) ? `${root}${id}` : id;
+      return { externalize: rooted };
+    },
+    resolveId: () => null,
+  };
+  worker.rpc = new Proxy(imported, {
+    get: (target, name) => Reflect.get(target, name) ?? (() => Promise.resolve()),
+  });
+});
+
+interface NodeProcess {
+  stdout: unknown;
+  stderr: unknown;
+  exitCode?: number | string | null;
+  exit: (code?: number | string | null) => void;
+  emit(event: "exit", code: number): boolean;
+  getBuiltinModule(id: "node:console"): { Console: new (out: unknown, err: unknown) => Console };
+}
 
 expect.addEqualityTesters([
   function timeEquals(a: unknown, b: unknown): boolean | undefined {

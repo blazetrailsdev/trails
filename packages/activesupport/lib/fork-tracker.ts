@@ -5,10 +5,10 @@ import { Process } from "@blazetrails/ruby-compat/process";
 
 export const ForkTracker = {
   CoreExt: {
-    _fork(this: object): unknown {
-      const pid = rbCallSuper(this, ForkTracker.CoreExt._fork);
+    async _fork(this: object): Promise<number> {
+      const pid = (await rbCallSuper(this, ForkTracker.CoreExt._fork)) as number;
       if (pid === 0) {
-        ForkTracker.afterForkCallback();
+        await ForkTracker.afterForkCallback();
       }
       return pid;
     },
@@ -17,10 +17,10 @@ export const ForkTracker = {
   _pid: Process.pid,
   _callbacks: [] as Array<() => unknown>,
 
-  afterForkCallback(): void {
+  async afterForkCallback(): Promise<void> {
     const newPid = Process.pid;
     if (ForkTracker._pid !== newPid) {
-      ForkTracker._callbacks.forEach((callback) => callback());
+      for (const callback of ForkTracker._callbacks) await callback();
       ForkTracker._pid = newPid;
     }
   },

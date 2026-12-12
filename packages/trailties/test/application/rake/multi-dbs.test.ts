@@ -1141,7 +1141,6 @@ export default { development, test: { ...development } };
   });
 
   it("each database can have its own schema_format", async () => {
-    await t.bootTrails();
     await t.appFile(
       "config/database.ts",
       `export default {
@@ -1156,6 +1155,7 @@ export default { development, test: { ...development } };
 };
 `,
     );
+    await t.bootTrails();
 
     expect(await exists("db/schema.ts")).toBeFalsy();
     expect(await exists("db/animals_structure.sql")).toBeFalsy();
@@ -1166,7 +1166,6 @@ export default { development, test: { ...development } };
   });
 
   it("defaults to ruby schema_format", async () => {
-    await t.bootTrails();
     await t.appFile(
       "config/database.ts",
       `export default {
@@ -1181,6 +1180,7 @@ export default { development, test: { ...development } };
 };
 `,
     );
+    await t.bootTrails();
 
     expect(await exists("db/schema.ts")).toBeFalsy();
     expect(await exists("db/animals_structure.sql")).toBeFalsy();
@@ -1191,7 +1191,6 @@ export default { development, test: { ...development } };
   });
 
   it("raises an exception for invalid schema formats", async () => {
-    await t.bootTrails();
     await t.appFile(
       "config/database.ts",
       `export default {
@@ -1204,6 +1203,7 @@ export default { development, test: { ...development } };
 };
 `,
     );
+    await t.bootTrails();
 
     await assertRaises([StandardError], { message: "Invalid schema format" }, () =>
       t.trails("db:migrate"),

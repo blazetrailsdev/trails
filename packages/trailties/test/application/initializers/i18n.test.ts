@@ -4,6 +4,7 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include, includedModules } from "@blazetrails/ruby-compat/include";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Rack, type Generation } from "../../support/isolation/abstract-unit.js";
@@ -15,7 +16,7 @@ interface I18nTest extends Generation, Pick<Rack, "_app" | "get" | "extractBody"
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class I18nTest extends TestCase {
   async loadApp(): Promise<void> {
-    await import(`${await this.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await this.appPath()}/config/environment.ts`);
   }
 
   app(): unknown {

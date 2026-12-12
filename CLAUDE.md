@@ -1443,8 +1443,15 @@ Each of these is a Ruby or C-library fact with no Node source. They are
 ratified here so no port re-derives them.
 
 - **`fork`.** Ruby's `fork` copies the parent's heap; `child_process.fork`
-  starts a fresh process. A Rails test that asserts on per-pid state after a
-  fork is permanently unportable.
+  starts a fresh process. ruby-compat's `Process.fork` is `fork(2)`, called
+  through `node:ffi`, and it exists only on Linux in a process started
+  `--single-threaded --v8-pool-size=1`: V8's background threads do not survive
+  a fork, and the child's first garbage collection would wait on them forever.
+  Everywhere else `rbObjRespondTo(Process, "fork")` is false, the arm Rails
+  takes on Windows and JRuby. Our own isolated tests run where it is true. An
+  application's process does not have those flags, so nothing under `lib/` may
+  depend on it. A Rails test of `fork` runs under `skipIf` on that predicate.
+  Ruled by the operator on 2026-12-12.
 - **Allocated-object count.** `Event#now_allocations`
   (`activesupport/lib/active_support/notifications/instrumenter.rb:229-236`)
   reads `GC.stat(:total_allocated_objects)`, which only grows. V8's heap
