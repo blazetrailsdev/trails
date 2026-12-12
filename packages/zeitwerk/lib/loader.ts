@@ -5,7 +5,6 @@ import { LOADED_FEATURES } from "@blazetrails/ruby-compat/load";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { NameError as RubyNameError } from "@blazetrails/ruby-compat/name-error";
-import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { extend, type Extended, include, type Included } from "@blazetrails/ruby-compat/include";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
@@ -86,6 +85,8 @@ export class Loader {
   imports: Record<string, () => Promise<unknown>> | null;
   /** @noRailsEquivalent PERMANENT */
   importer: ((url: string) => Promise<unknown>) | null;
+  /** @noRailsEquivalent PERMANENT */
+  invalidator: ((isReloadable: (path: string) => boolean) => Promise<void>) | null;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -97,7 +98,7 @@ export class Loader {
    */
   _manifestChildren: Record<string, Set<string> | null> | null;
   private _manifestRows: Record<string, [string, ManifestRow][]>;
-  /** @internal */ _tag: string;
+  /** @internal */ _tag: string | null;
   /** @internal */ _initializedAt: Date;
   /** @internal */ roots: Record<string, object>;
   /** @internal */ ignoredGlobPatterns: Set<string>;
@@ -149,10 +150,11 @@ export class Loader {
     this.manifestRoot = null;
     this.imports = null;
     this.importer = null;
+    this.invalidator = null;
     this._manifestConstants = null;
     this._manifestChildren = null;
     this._manifestRows = {};
-    this._tag = SecureRandom.hex(3);
+    this._tag = null;
     this._initializedAt = new Date();
     this.roots = {};
     this.ignoredGlobPatterns = new Set();
@@ -260,7 +262,7 @@ export class Loader {
       for (const realRoot of Object.keys(this._realRoots)) {
         _generations.set(realRoot, this._generation);
       }
-      _installResolveHook();
+      await _installResolveHook(this);
     });
   }
 

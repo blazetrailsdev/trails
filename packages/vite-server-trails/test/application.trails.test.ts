@@ -117,6 +117,61 @@ Trails.application.config.afterInitialize(() => {
 `,
 });
 
+const RECORD = (edits: number) => `import { Base } from "@blazetrails/activerecord";
+export class ApplicationRecord extends Base {
+  static edits = ${edits};
+}
+`;
+
+const RELOADING: Record<string, string> = {
+  "vite.config.ts": CONFIG("{ server: true }").replace(
+    "plugins: [",
+    `plugins: [{ name: "log", hotUpdate({ file }) {
+      if (this.environment.name === "ssr") setTimeout(() => console.log("saw", file.slice(import.meta.dirname.length + 1)), 50);
+    } }, `,
+  ),
+  "app/models/application-record.ts": RECORD(0),
+  "app/models/post.ts": `import { ApplicationRecord } from "./application-record.ts";
+export class Post extends ApplicationRecord {}
+`,
+  "config/initializers/graph.ts": `import { Trails } from "@blazetrails/trailties";
+const { main } = Trails.autoloaders;
+console.log("initialized");
+globalThis.__generation = 1;
+main.onUnload("ApplicationRecord", () => { globalThis.__generation += 1; });
+for (const name of ["ApplicationRecord", "Post"]) {
+  main.onLoad(name, (klass) => console.log("load", name, klass.edits));
+  main.onUnload(name, (klass) => console.log("unload", name, klass.edits));
+}
+`,
+  "config/routes.ts": `import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Trails } from "@blazetrails/trailties";
+Trails.application.routes().draw(function () {
+  this.get("/state", { to: async () => {
+    const { Post, ApplicationRecord, Tag } = TopLevel;
+    return [200, {}, [JSON.stringify({
+      generation: globalThis.__generation,
+      edits: Post.edits,
+      isCurrent: Object.getPrototypeOf(Post) === ApplicationRecord,
+      tag: Tag !== undefined,
+      stamped: globalThis.__resolved.some((url) => url.includes("zeitwerk=")),
+    })]];
+  } });
+});
+`,
+  "config.ts": `import { registerHooks } from "node:module";
+import { Trails } from "@blazetrails/trailties";
+import "./config/environment.ts";
+globalThis.__resolved = [];
+registerHooks({ resolve(specifier, context, next) {
+  const resolved = next(specifier, context);
+  globalThis.__resolved.push(resolved.url);
+  return resolved;
+} });
+export const Config = (env) => Trails.application.call(env);
+`,
+};
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer().once("error", reject);
@@ -249,11 +304,6 @@ describe("trails server with vite-plugin-ruby", () => {
     socket.close();
     expect(messages.join("\n")).toContain('"path":"/entrypoints/application.css');
 
-    const post = join(root, "app/models/post.ts");
-    await writeFile(post, `${await readFile(post, "utf8")}// edited\n`);
-    await until(() => server.output.includes("restart `trails server`"));
-    expect(server.output).toContain("Reloading is off");
-
     child!.kill("SIGINT");
     expect(await server.code).toBe(0);
     expect(await readdir(join(root, "tmp"))).not.toContain("vite-ruby-development.json");
@@ -318,7 +368,7 @@ await Trails.application.initializeBang();
     expect([response.status, await response.text()]).toEqual([200, "set at boot"]);
     expect(server.output).toContain("in vite true");
     expect(server.output).toContain("seated true InboundEmail");
-    expect(server.output).toContain("reloading false");
+    expect(server.output).toContain("reloading true");
     expect(await readdir(join(root, "tmp/pids"))).toEqual(["dev.pid"]);
 
     expect(await (await fetch(`${origin}/query?import&a=1`)).text()).toBe("import&a=1");
@@ -330,18 +380,54 @@ await Trails.application.initializeBang();
     expect(await (await fetch(`${origin}/config/master.key`)).text()).not.toContain("secret");
     expect(await (await fetch(`${origin}/config/database.ts`)).text()).not.toContain("storage/");
 
-    for (const name of ["post", "comment"]) {
-      const file = join(root, `app/models/${name}.ts`);
-      await writeFile(file, `${await readFile(file, "utf8")}// edited\n`);
-    }
-    await until(() => server.output.includes("restart `trails server`"));
-    expect(await (await fetch(`${origin}/setting`)).text()).toBe("set at boot");
-    expect(server.output.match(/Reloading is off/g)).toHaveLength(1);
-    expect(server.output.match(/in vite/g)).toHaveLength(1);
-
     child!.kill("SIGINT");
     expect(await server.code).toBe(0);
     expect(await readdir(join(root, "tmp/pids"))).toEqual([]);
+  }, 120_000);
+
+  it("reloads the application on the request after a model changes", async () => {
+    await app("{ server: true }", RELOADING);
+    const { server, origin } = await serve();
+    const state = async () => (await fetch(`${origin}/state`)).json();
+    const edit = async (rel: string, body: string) => {
+      await writeFile(join(root, rel), body);
+      await until(() => server.output.includes(`saw ${rel}`));
+    };
+
+    const booted = { generation: 1, edits: 0, isCurrent: true, tag: false, stamped: false };
+    expect([await state(), await state()]).toEqual([booted, booted]);
+
+    for (const rel of ["config/initializers/graph.ts", "config/application.ts"])
+      await edit(rel, `${await readFile(join(root, rel), "utf8")}// edited\n`);
+    expect(await state()).toEqual(booted);
+
+    await edit("app/models/application-record.ts", RECORD(1));
+    await edit("app/models/tag.ts", "export class Tag {}\n");
+    const log = server.output.length;
+    const reloaded = { ...booted, generation: 2, edits: 1, tag: true };
+    expect([await state(), await state()], server.output).toEqual([reloaded, reloaded]);
+
+    const callbacks = server.output.slice(log).match(/^(?:unload|load) .*$/gm);
+    const unloads = ["unload ApplicationRecord 0", "unload Post 0"];
+    expect(callbacks).toEqual([...unloads, "load ApplicationRecord 1", "load Post 1"]);
+    expect(server.output.match(/^initialized$/gm)).toHaveLength(1);
+  }, 120_000);
+
+  it("reloads on every request where reloadClassesOnlyOnChange is false", async () => {
+    await app("{ server: true }", {
+      ...RELOADING,
+      "config/environments/development.ts": `import { Trails } from "@blazetrails/trailties";
+Trails.application.configure(function () {
+  this.config.enableReloading = true;
+  this.config.reloadClassesOnlyOnChange = false;
+});
+`,
+    });
+    const { server, origin } = await serve();
+    const generation = async () => (await (await fetch(`${origin}/state`)).json()).generation;
+
+    const first = await generation();
+    expect([await generation(), await generation()], server.output).toEqual([first + 1, first + 2]);
   }, 120_000);
 
   it("raises when the runner evaluates a second copy of the framework", async () => {

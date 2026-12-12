@@ -1,14 +1,18 @@
 import {
+  createFilter,
   createRunnableDevEnvironment,
   mergeConfig,
   normalizePath,
   type BuildEnvironmentOptions,
   type Connect,
   type Plugin,
+  type Rollup,
   type RunnableDevEnvironment,
   type ViteDevServer,
 } from "vite";
 import { Handler } from "@blazetrails/rackup";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
@@ -16,12 +20,21 @@ import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
-import { autoloadPlugin } from "./autoload.js";
+import { AUTOLOAD_FILE, autoloadPlugin } from "./autoload.js";
+import { fileWatcher } from "./hot-updates.js";
+
+const ENTRIES = {
+  node: "config",
+  "cloudflare-worker": "worker/index",
+  "serverless-lambda": "serverless/lambda",
+};
+
+export type BuildTarget = keyof typeof ENTRIES;
 
 export interface TrailsPluginOptions {
   app?: RackApp | RackMiddleware;
   server?: boolean;
-  target?: "node";
+  target?: BuildTarget;
   entry?: string;
 }
 
@@ -34,12 +47,20 @@ export interface TrailsPluginApi {
 
 const FRAMEWORK = "virtual:trails/framework";
 const FRAMEWORK_FILE = "/.trails/framework.virtual.js";
+const RUNTIME = "@blazetrails/vite-server-trails/runtime";
+const FILES = "virtual:trails/files";
+const BOOT_FILE = "/.trails/boot.generated.js";
 const INSTALL_FILE = "/.trails/autoload/install.generated.js";
 const RACKUP_FILE = /^\/config\.[jt]s$/;
 const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
+/** @noRailsEquivalent CONVERGEABLE nokogiri-extension-fails-in-workerd-runtime-wasm-compile */
+const NOKOGIRI_EXTENSION = /\/nokogiri\/dist\/extension\.js$/;
+const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
+const WORKER_FILE = "/bundle/worker.js";
+const WORKER_URL = `file://${WORKER_FILE}`;
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
@@ -62,14 +83,106 @@ function isWorkspaceLinked(): boolean {
 }
 
 /** @noRailsEquivalent PERMANENT */
+async function owningPackage(file: string): Promise<{ name: string; dir: string } | undefined> {
+  const installed = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(file);
+  if (installed !== null) return { name: installed[1], dir: installed[0] };
+  const path = getPath();
+  for (let dir = path.dirname(file); path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+    const manifest = path.join(dir, "package.json");
+    if (!(await getFs().exists(manifest))) continue;
+    const { name } = JSON.parse(await getFs().readFile(manifest, "utf8")) as { name?: string };
+    if (name !== undefined) return { name, dir: `${dir}/` };
+  }
+  return undefined;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function dirnameSpans(node: unknown, spans: [number, number][] = []): [number, number][] {
+  if (typeof node !== "object" || node === null) return spans;
+  const { type, object, property, start, end } = node as Rollup.AstNode & {
+    object?: { type: string };
+    property?: { name?: string };
+  };
+  if (type === "MemberExpression" && object?.type === "MetaProperty") {
+    if (property?.name === "dirname") spans.push([start, end]);
+  } else {
+    for (const child of Object.values(node)) dirnameSpans(child, spans);
+  }
+  return spans;
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function rewriteDirname(
+  root: string,
+  code: string,
+  file: string,
+  spans: [number, number][],
+): Promise<{ code: string; map: null } | null> {
+  const owner = await owningPackage(file);
+  if (owner === undefined || spans.length === 0) return null;
+  const rels = [owner.dir, getPath().dirname(file)].map((dir) =>
+    JSON.stringify(normalizePath(getPath().relative!(root, dir))),
+  );
+  let rewritten = code;
+  for (const [start, end] of spans.reverse()) {
+    rewritten = `${rewritten.slice(0, start)}packageDirname(import.meta.dirname, ${rels.join(", ")})${rewritten.slice(end)}`;
+  }
+  return { code: `import { packageDirname } from "${RUNTIME}";${rewritten}`, map: null };
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function applicationFiles(root: string): Promise<string[]> {
+  const { Trails } = await import("@blazetrails/trailties/trails");
+  const { main, once } = Trails.autoloaders;
+  const dirs = [main, once]
+    .flatMap((loader) => loader.dirs() as readonly string[])
+    .map((dir) => `${normalizePath(getPath().relative!(root, dir))}/`);
+  const found = new Set<string>();
+  for (const file of ["config.ts", "config.js", "app/", "config/", "lib/", ...dirs]) {
+    const full = getPath().join(root, file);
+    if (!(await getFs().exists(full))) continue;
+    found.add(file);
+    if (!file.endsWith("/")) continue;
+    for (const child of await Dir.globAsync("**/*", 0, { base: full })) {
+      if (await File.isDirectoryAsync(File.join(full, child))) found.add(`${file}${child}/`);
+      else if (/\.([cm]?[jt]s|tse)$/.test(child)) found.add(`${file}${child}`);
+    }
+  }
+  return [...found].sort();
+}
+
+/** @noRailsEquivalent PERMANENT */
+function bundleOutput(isWorker: boolean): Rollup.OutputOptions {
+  const url = isWorker ? JSON.stringify(WORKER_URL) : "import.meta.url";
+  return {
+    format: "es",
+    entryFileNames: isWorker ? "worker.js" : "handler.mjs",
+    chunkFileNames: "[name]-[hash].mjs",
+    inlineDynamicImports: isWorker,
+    ...(isWorker ? { paths: (id) => (id.includes(":") ? id : `node:${id}`) } : {}),
+    banner: `import{createRequire as __cr}from'node:module';const require=__cr(${url});`,
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPluginApi> {
   const autoload = autoloadPlugin(applicationRoot);
   let handler: InstanceType<typeof Handler.Node> | undefined;
   let root = "";
+  const target = options.target ?? "node";
+  if (!Object.hasOwn(ENTRIES, target)) {
+    throw new ArgumentError(
+      `Unknown trailsPlugin target ${JSON.stringify(target)}: expected one of ${Object.keys(ENTRIES).join(", ")}`,
+    );
+  }
+  const isWorker = target === "cloudflare-worker";
+  const isOneBundle = target !== "node";
+  const bundledDirs = new Set<string>();
+  let isNoExternal: ((name: string) => boolean) | undefined;
   let isBuilding = false;
   let entry = "";
   let ownBuild: BuildEnvironmentOptions = {};
-  let restartNoticed = false;
+  const watchers = new Set<(file: string) => void>();
 
   const api: TrailsPluginApi = {
     server: options.server ?? false,
@@ -91,8 +204,24 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           : import(url),
       );
       await runner.import(path);
+      Trails.autoloaders.main.invalidator = async (isReloadable) => {
+        const { moduleGraph } = server.environments.ssr;
+        const tables = new Set<string>();
+        const isStale = (file: string | null) => {
+          if (file?.startsWith(`${root}/`) && file.endsWith(AUTOLOAD_FILE)) tables.add(file);
+          else if (file === null || !isReloadable(file)) return false;
+          return true;
+        };
+        for (const module of moduleGraph.idToModuleMap.values()) {
+          if (isStale(module.file)) moduleGraph.invalidateModule(module);
+        }
+        for (const module of runner.evaluatedModules.idToModuleMap.values()) {
+          if (isStale(module.file)) runner.evaluatedModules.invalidateModule(module);
+        }
+        for (const table of tables) await runner.import(table);
+      };
       Trails.application!.config.beforeInitialize((app) => {
-        app.config.enableReloading = false;
+        app.config.fileWatcher = fileWatcher(root, watchers);
         const { middleware } = app.config;
         type Middleware = Parameters<typeof middleware.delete>[0];
         const { ViteAssets } = TopLevel as { ViteAssets?: { DevServerProxy: Middleware } };
@@ -109,19 +238,31 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
 
     async config(config, { command }) {
       const base = autoload.config(config);
-      isBuilding = options.target === "node" && command === "build" && !config.build?.ssr;
+      isBuilding = options.target !== undefined && command === "build" && !config.build?.ssr;
       if (isBuilding) {
         root = normalizePath(await File.realpathAsync(await applicationRoot(config.root ?? ".")));
-        const isTyped = await getFs().exists(getPath().join(root, "config.ts"));
+        const own = ENTRIES[target];
+        const isTyped = await getFs().exists(getPath().join(root, `${own}.ts`));
         entry = normalizePath(
-          getPath().join(root, options.entry ?? (isTyped ? "config.ts" : "config.js")),
+          getPath().join(root, options.entry ?? `${own}.${isTyped ? "ts" : "js"}`),
         );
         ownBuild = config.environments?.ssr?.build ?? {};
         return {
           ...base,
           builder: {},
           environments: {
-            ssr: isWorkspaceLinked() ? { resolve: { external: true } } : {},
+            ssr: {
+              resolve: {
+                ...(isOneBundle
+                  ? { noExternal: true }
+                  : isWorkspaceLinked()
+                    ? { external: true }
+                    : {}),
+                ...(isWorker
+                  ? { conditions: ["workerd", "worker"], builtins: [/^node:/, /^cloudflare:/] }
+                  : {}),
+              },
+            },
           },
         };
       }
@@ -156,24 +297,31 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     configEnvironment(name, config) {
       if (!isBuilding || name !== "ssr") return;
       const external = config.build?.rollupOptions?.external ?? [];
-      const isBundled = config.resolve?.noExternal === true;
+      const noExternal = config.resolve?.noExternal;
+      const isBundled = noExternal === true;
+      if (typeof noExternal !== "boolean" && [noExternal ?? []].flat().length > 0) {
+        const isLeftExternal = createFilter(undefined, noExternal, { resolve: false });
+        isNoExternal = (name) => !isLeftExternal(name);
+      }
       config.build = mergeConfig<{ build: BuildEnvironmentOptions }, object>(
         {
           build: {
             outDir: getPath().join(root, "dist"),
             emptyOutDir: true,
             copyPublicDir: false,
-            target: "esnext",
+            target: isWorker ? "es2023" : isOneBundle ? "node22" : "esnext",
             minify: false,
             rollupOptions: {
               input: entry,
-              output: {
-                format: "es",
-                entryFileNames: ({ name }) => (name === "config" ? "server.js" : "[name].js"),
-                preserveModules: true,
-                preserveModulesRoot: root,
-                paths: (id) => (getPath().isAbsolute!(id) ? `${EXTERNAL}${id}` : id),
-              },
+              output: isOneBundle
+                ? bundleOutput(isWorker)
+                : {
+                    format: "es",
+                    entryFileNames: ({ name }) => (name === "config" ? "server.js" : "[name].js"),
+                    preserveModules: true,
+                    preserveModulesRoot: root,
+                    paths: (id) => (getPath().isAbsolute!(id) ? `${EXTERNAL}${id}` : id),
+                  },
             },
           },
         },
@@ -189,6 +337,11 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         if (isExternal) return true;
         if (isBundled || !isResolved || !getPath().isAbsolute!(id)) return false;
         const file = normalizePath(id);
+        for (const dir of bundledDirs) {
+          if (file.startsWith(dir) && !file.slice(dir.length).includes("node_modules/")) {
+            return false;
+          }
+        }
         return (
           /\.[cm]?js$/.test(file) &&
           (file.includes("/node_modules/") || !file.startsWith(`${root}/`))
@@ -205,13 +358,33 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     transform(code, id) {
       if (!isBuilding || this.environment.name !== "ssr") return autoload.transform(code, id);
       const file = id.replace(/\?.*$/, "");
-      if (!file.startsWith(`${root}/`)) return null;
+      if (!file.startsWith(`${root}/`) || file.includes("/node_modules/")) {
+        if (!isOneBundle || !code.includes("import.meta.dirname")) return null;
+        return rewriteDirname(root, code, file, dirnameSpans(this.parse(code)));
+      }
       const path = file.slice(root.length);
+      if (isOneBundle && path === BOOT_FILE) {
+        return { code: `import ${JSON.stringify(FILES)};${code}`, map: null };
+      }
       if (file === entry && RACKUP_FILE.test(path)) {
         return { code: `${code}\nexport { Config as Server };`, map: null };
       }
       if (!ENVIRONMENT_FILE.test(path)) return null;
       return { code: `import ${JSON.stringify(`${root}${INSTALL_FILE}`)};${code}`, map: null };
+    },
+
+    resolveImportMeta(property) {
+      if (!isBuilding || !isWorker || this.environment.name !== "ssr") return null;
+      if (property === "filename") return JSON.stringify(WORKER_FILE);
+      return property === "url" ? JSON.stringify(WORKER_URL) : null;
+    },
+
+    async buildApp(builder) {
+      if (!isBuilding) return;
+      const { client, ssr } = builder.environments;
+      const { input } = client.config.build.rollupOptions;
+      const index = getPath().join(client.config.root, "index.html");
+      if (input === undefined && !(await getFs().exists(index))) await builder.build(ssr);
     },
 
     renderChunk(code, { fileName }, { dir }) {
@@ -223,30 +396,42 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       return { code: rendered, map: null };
     },
 
-    resolveId(source, importer) {
-      if (source === FRAMEWORK) return `${root}${FRAMEWORK_FILE}`;
-      return autoload.resolveId(source, importer);
+    resolveId: {
+      order: "pre",
+      async handler(source, importer, options) {
+        if (source === FRAMEWORK) return `${root}${FRAMEWORK_FILE}`;
+        if (source === RUNTIME && isBuilding) return RUNTIME_FILE;
+        if (source === FILES) return `\0${FILES}`;
+        if (isNoExternal !== undefined && this.environment.name === "ssr") {
+          const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+          const file = normalizePath(resolved?.id ?? "").replace(/\?.*$/, "");
+          const owner = getPath().isAbsolute!(file) ? await owningPackage(file) : undefined;
+          const [specifier] = /^(?:@[^/]+\/)?[^./@][^/]*/.exec(source) ?? [];
+          if (
+            owner !== undefined &&
+            !`${root}/`.startsWith(owner.dir) &&
+            [owner.name, specifier].some((name) => name !== undefined && isNoExternal!(name))
+          ) {
+            bundledDirs.add(owner.dir);
+          }
+        }
+        return autoload.resolveId(source, importer);
+      },
     },
 
-    load(id) {
+    async load(id) {
+      if (id === `\0${FILES}`) {
+        const files = JSON.stringify(await applicationFiles(root));
+        return `import { mountApplication } from "${RUNTIME}";\nmountApplication(import.meta.dirname, ${files});\n`;
+      }
+      if (isBuilding && isWorker && NOKOGIRI_EXTENSION.test(id)) return "";
       if (id.endsWith(FRAMEWORK_FILE)) return `export { Trails } from "${TRAILTIES}/trails";\n`;
       return autoload.load(id);
     },
 
-    async hotUpdate({ file, server }) {
+    hotUpdate({ file }) {
       if (!api.server || this.environment.name !== "ssr") return;
-      if (restartNoticed) return [];
-      const { Trails } = await import("@blazetrails/trailties/trails");
-      if (Trails.application != null) {
-        const { main, once } = Trails.autoloaders;
-        const dirs = [main, once].flatMap((loader) => loader.dirs() as readonly string[]);
-        if (dirs.some((dir) => file.startsWith(`${dir}/`))) {
-          restartNoticed = true;
-          server.config.logger.warn(
-            `${file} changed. Reloading is off under @blazetrails/vite-server-trails: restart \`trails server\` to load it`,
-          );
-        }
-      }
+      for (const watcher of watchers) watcher(file);
       return [];
     },
 
@@ -254,6 +439,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       if (!api.server && api.app === undefined) return;
       const node = (await Handler.get("node")) as typeof Handler.Node;
       if (api.server) {
+        server.watcher.add(root);
         server.restart = async () => {
           server.config.logger.warn("Restart `trails server` to apply the Vite config change");
         };
