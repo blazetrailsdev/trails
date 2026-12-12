@@ -200,6 +200,25 @@ The JavaScript these gems ship (`turbo-rails/app/javascript/turbo/`, the npm
 dependency, not a port. `compareApi` and `compareTests` are off until the RFC
 creates each `packages/<name>`.
 
+## `vendor/omniauth/`, `vendor/hashie/` — the OmniAuth anchors
+
+The omniauth-gem-port RFC ports `omniauth` (**2.4.2**) and the part of `hashie`
+(**6.0.0**) that `Hashie::Mash` needs. Rails depends on neither, so
+`vendor/rails/v8.1.4.1/Gemfile.lock` resolves neither and the RFC is the pins'
+authority; each is the newest release on rubygems.org as of 2026-12-11.
+Devise's `omniauthable` is the consumer.
+
+`omniauth` uses hashie only as `Hashie::Mash`: `class KeyStore < ::Hashie::Mash`
+(`vendor/omniauth/v2.4.2/lib/omniauth/key_store.rb:5`) and `AuthHash`'s
+`subkey_class` (`vendor/omniauth/v2.4.2/lib/omniauth/auth_hash.rb:9-11`). Its
+gemspec asks for `hashie >= 3.5.2`
+(`vendor/omniauth/v2.4.2/omniauth.gemspec:8`). hashie 6.0.0 is a major release
+with breaking changes to `Mash`, so the pair was checked: omniauth 2.4.2's own
+suite passes against hashie 6.0.0 on ruby 3.3.11 (579 examples, 0 failures).
+
+`compareApi` and `compareTests` are off until the RFC creates
+`packages/hashie` and `packages/omniauth`.
+
 ## Scoping a Rails bump (dry run)
 
 Scope any bump, Rails or a gem, with the dry run (RFC 0191 § 7):
