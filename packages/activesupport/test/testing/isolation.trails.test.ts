@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { TestCase } from "../../lib/test-case.js";
 import { registerSpecType } from "../../lib/testing/autorun.js";
-import { Isolation, SubprocessCrashed } from "../../lib/testing/isolation.js";
+import { Isolation, SubprocessCrashed, isForkingEnv } from "../../lib/testing/isolation.js";
 import { Assertion, Skip, UnexpectedError } from "../../lib/testing/assertions.js";
 
 class IsolatedStateTest extends TestCase {}
@@ -13,10 +14,14 @@ include(IsolatedStateTest, Isolation);
 registerSpecType(/^IsolatedStateTest$/, IsolatedStateTest);
 
 const leaked: string[] = [];
+const isolationTest = isForkingEnv() ? undefined : "IsolatedStateTest";
+const forks = rbObjRespondTo(Process, "fork");
+const parent = env["ISOLATION_TEST"] == null ? Process.pid : null;
 
 describe("IsolatedStateTest", () => {
   it("runs in a child process", { timeout: 120_000 }, () => {
-    expect(env["ISOLATION_TEST"]).toBe("IsolatedStateTest");
+    expect(env["ISOLATION_TEST"]).toBe(isolationTest);
+    expect(Process.pid).not.toBe(parent);
     leaked.push("child");
   });
 
@@ -30,8 +35,8 @@ describe("IsolationTest", () => {
     expect(leaked).toEqual([]);
   });
 
-  it("does not fork on node", () => {
-    expect((Isolation as unknown as { isForkingEnv(): boolean }).isForkingEnv()).toBe(false);
+  it("forks where the process can", () => {
+    expect(isForkingEnv()).toBe(forks && env["NO_FORK"] == null);
   });
 
   it("records a crashed subprocess as a failure", async () => {

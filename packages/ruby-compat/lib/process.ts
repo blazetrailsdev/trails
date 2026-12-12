@@ -1,11 +1,13 @@
 import { NotImplementedError } from "./not-implemented-error.js";
 import { ArgumentError } from "./argument-error.js";
 import type { IO } from "./io.js";
+import { Errno } from "./errno.js";
 import { IOError } from "./io-error.js";
 import { isPlainHash, rbBuiltinClassName, rbInspect } from "./object.js";
-import { env as processEnv, getProcessAdapter, trapSignm } from "./process-adapter.js";
+import { SystemExit, env as processEnv, getProcessAdapter, trapSignm } from "./process-adapter.js";
 import type { WaitStatus } from "./child-process-adapter.js";
 import { Thread } from "./thread.js";
+import { childExit, forkProcess, haveWorkingFork } from "./fork-adapter.js";
 import { rbWaitpidNohang, rbWaitpidPidNohang, rbWaitpidWait } from "./fork-children.js";
 
 interface SystemCallError extends Error {
@@ -333,6 +335,29 @@ export class Process {
   }
 
   /**
+   * `rb_proc__fork` (`vendor/ruby/v3.3.11/process.c:4280`): `fork(2)`, answering
+   * the child's pid, or `0` in the child. Where there is no working fork this
+   * is `rb_f_notimplement`, so `respond_to?` answers false.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Process._fork`.
+   */
+  declare static _fork: () => number | Promise<number>;
+
+  /**
+   * `rb_f_fork` (`vendor/ruby/v3.3.11/process.c:4375`). Only the calling thread
+   * runs in the child, so the fork waits for a turn of the event loop of its
+   * own: whatever another async flow had queued runs in the parent alone. The
+   * child's side of the returned promise never settles once its block is given,
+   * and the child exits with the block.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Process.fork`.
+   */
+  declare static fork: {
+    (): Promise<number | null>;
+    (block: () => unknown): Promise<number>;
+  };
+
+  /**
    * `proc_get_ppid` (`vendor/ruby/v3.3.11/process.c:559`), `getppid(2)`.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Process.ppid`
@@ -451,6 +476,44 @@ export class Process {
     }
     return makeClockResult(performance.now(), unit);
   }
+}
+
+if (haveWorkingFork) {
+  let forking: Promise<unknown> = Promise.resolve();
+
+  Process._fork = function _fork() {
+    const pid = forkProcess();
+    if (pid < 0) {
+      for (const klass of Object.values(Errno))
+        if (klass.Errno === -pid) throw new klass("fork(2)");
+    }
+    return pid;
+  };
+
+  Process.fork = async function fork(block?: () => unknown): Promise<number> {
+    const turn = forking.then(() => new Promise<void>((resolve) => setTimeout(resolve)));
+    let release!: () => void;
+    forking = turn.then(() => new Promise<void>((resolve) => (release = resolve)));
+    await turn;
+    await null;
+
+    const pid = await Process._fork();
+    if (pid !== 0) {
+      release();
+      return pid;
+    }
+    forking = Promise.resolve();
+    if (block === undefined) return null as never;
+    let status = 0;
+    try {
+      await block();
+    } catch (error) {
+      status = error instanceof SystemExit ? error.status : 1;
+      if (!(error instanceof SystemExit)) console.error(error);
+    }
+    childExit!(status);
+    return null as never;
+  };
 }
 
 /**

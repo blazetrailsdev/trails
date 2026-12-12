@@ -9,6 +9,7 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbModMethodDefined, rbModToS, rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { ForkTracker } from "../fork-tracker.js";
 import { safeConstantize } from "../inflector.js";
 import { TestCase } from "../test-case.js";
 import { Isolation } from "./isolation.js";
@@ -245,6 +246,41 @@ afterEach(async (context: TestContext) => {
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
 });
+
+interface VitestWorker {
+  config: { root: string };
+  rpc: object;
+}
+
+ForkTracker.afterFork(() => {
+  const { process } = globalThis as unknown as { process: NodeProcess };
+  const { Console } = process.getBuiltinModule("node:console");
+  globalThis.console = new Console(process.stdout, process.stderr);
+  process.exit = (code) => {
+    process.emit("exit", Number(code ?? process.exitCode ?? 0));
+  };
+  const worker = (globalThis as unknown as { __vitest_worker__: VitestWorker }).__vitest_worker__;
+  const { root } = worker.config;
+  const imported = {
+    fetch(id: string) {
+      const rooted = /^\/(?:packages|examples)\//.test(id) ? `${root}${id}` : id;
+      return { externalize: rooted };
+    },
+    resolveId: () => null,
+  };
+  worker.rpc = new Proxy(imported, {
+    get: (target, name) => Reflect.get(target, name) ?? (() => Promise.resolve()),
+  });
+});
+
+interface NodeProcess {
+  stdout: unknown;
+  stderr: unknown;
+  exitCode?: number | string | null;
+  exit: (code?: number | string | null) => void;
+  emit(event: "exit", code: number): boolean;
+  getBuiltinModule(id: "node:console"): { Console: new (out: unknown, err: unknown) => Console };
+}
 
 expect.addEqualityTesters([
   function timeEquals(a: unknown, b: unknown): boolean | undefined {

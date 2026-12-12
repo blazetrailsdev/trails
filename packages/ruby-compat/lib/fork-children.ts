@@ -72,9 +72,14 @@ export function rbWaitpidPidNohang(pid: number): WaitStatus | null {
  * @noRailsEquivalent PERMANENT — Ruby core `rb_waitpid`.
  */
 export async function rbWaitpidWait(pid: number): Promise<WaitStatus> {
-  for (;;) {
-    const status = rbWaitpidPidNohang(pid);
-    if (status !== null) return status;
-    await new Promise<void>((resolve) => exited.push(resolve));
+  const blocked = setInterval(() => {}, 0x7fffffff);
+  try {
+    for (;;) {
+      const status = rbWaitpidPidNohang(pid);
+      if (status !== null) return status;
+      await new Promise<void>((resolve) => exited.push(resolve));
+    }
+  } finally {
+    clearInterval(blocked);
   }
 }
