@@ -280,7 +280,7 @@ data is uploaded anywhere.
 
   <rect class="box" x="540" y="40" width="200" height="130" rx="8" />
   <text x="554" y="64" font-weight="600">Guest page</text>
-  <text class="sub" x="554" y="84">share.html on SHARE_ORIGIN</text>
+  <text class="sub" x="554" y="84">share.html, own origin</text>
   <text class="sub" x="554" y="102">its own service worker</text>
   <text class="sub" x="554" y="120">routes preview/s-&lt;guest&gt;</text>
   <text class="sub" x="554" y="138">to the data channel</text>
@@ -312,16 +312,19 @@ data is uploaded anywhere.
 
 1. **The host opens a share.** It claims a new share on the signaling Worker with a secret token
    that is not in the link, and shows the link.
-2. **A guest opens the link** on the share origin (`SHARE_ORIGIN`), a separate origin that serves
-   the same playground build. Because the origins differ, the host's app cannot read the guest's
-   own saved apps in OPFS. The guest page registers its service worker and PUTs a WebRTC offer to
-   the Worker under its own id.
+2. **A guest opens the link** on the share's own origin, `<share-id>.<share domain>`, where the
+   Worker serves the same playground build. Because the origins differ, the host's app cannot read
+   the guest's own saved apps in OPFS, and one share's app cannot read or write another share's
+   Cache Storage, `localStorage` or IndexedDB. The guest page refuses a link whose share id is not
+   its origin's. It registers its service worker and PUTs a WebRTC offer to the Worker under its
+   own id.
 3. **The host answers.** It takes the oldest pending offer with its token, fetches ICE servers for
    that guest and PUTs an answer. The guest collects the answer. The Worker deletes each entry once
-   it has been read, or after `SHARE_TTL_MS` (5 minutes). It sees only SDP.
+   it has been read, or after `SHARE_TTL_MS` (5 minutes). A claimed share id stays with its host's
+   token for 30 days after its last use. The Worker never sees the app's requests or responses.
 4. **ICE.** `GET /shares/:share/ice` returns Cloudflare STUN. With the `TURN_KEY_ID` and
    `TURN_KEY_API_TOKEN` secrets set, it also mints TURN credentials from Cloudflare Calls'
-   `generate-ice-servers` with a 2-hour TTL, up to 50 per share. The key stays on the Worker.
+   `generate-ice-servers` with a 2-hour TTL, up to 30 a minute per share. The key stays on the Worker.
    `:53` URLs are filtered out.
 5. **Requests.** The guest's service worker sends each `preview/s-<guest>/…` request over the data
    channel (`src/share/frames.ts`: a JSON head, then 16 KB binary chunks with backpressure). The
@@ -329,14 +332,16 @@ data is uploaded anywhere.
    out and `Origin`/`Referer` on the way in, and passes the request to the runtime as
    `host:request`. Each guest has its own cookie jar, and the host's jar is never touched.
 6. **What a guest cannot reach.** The forwarder only accepts `preview/<tab>/…` and the module paths
-   `rt/<tab>/<n>/pkg/` and `vfs/app/javascript/`. It refuses `/trails/*` (the info pages and
-   migration actions) with a 403, after decoding and collapsing repeated slashes. Config, models,
-   controllers and seeds are not served, and guests never see the editor.
+   `rt/<tab>/<n>/pkg/` and `rt/<tab>/<n>/vfs/app/javascript/`. It refuses `/trails/*` (the info
+   pages and migration actions) with a 403, after decoding and collapsing repeated slashes, and any
+   path with a backslash or a `.` or `..` segment. Config, models, controllers and seeds are not
+   served, guests never see the editor, and an error page shows a guest no source or route table.
 7. **Ending.** **End share**, closing the host tab, or the connection failing shows the guest "The
    host stopped sharing". A runtime answer that takes longer than 30 seconds becomes a 504.
 
 Limits: keep the host tab open, since a background tab may be throttled. A guest sees code changes
-on its next request. Action Cable does not run over a share.
+on its next request. Action Cable does not run over a share. On a pull request's preview, every
+share uses that preview's one share origin, so shares there are not kept apart from each other.
 
 ## WebAssembly and other dependencies
 

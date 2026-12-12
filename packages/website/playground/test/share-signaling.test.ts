@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Miniflare } from "miniflare";
 import { localSignaling as start } from "../signaling/local.ts";
-import { Share } from "../signaling/worker.ts";
+import worker, { Share } from "../signaling/worker.ts";
 
 const HOST = { "x-share-host": "host-token-0001" };
 
@@ -104,5 +104,52 @@ describe("share signaling", () => {
     expect(await get(mf, at("ice"))).toEqual({
       iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
     });
+  });
+
+  it("admits the listed origins and each share's origin under a wildcard entry", async () => {
+    const env = { ALLOWED_ORIGINS: "https://play.test, https://*.share.test" } as never;
+    const status = async (origin?: string) => {
+      const headers: Record<string, string> = origin ? { origin } : {};
+      const request = new Request("https://signal.test/shares/x", { method: "OPTIONS", headers });
+      return (await worker.fetch(request, env)).status;
+    };
+    expect(await status("https://play.test")).toBe(204);
+    expect(await status("https://share-0001.share.test")).toBe(204);
+    for (const origin of [
+      undefined,
+      "https://share.test",
+      "https://.share.test",
+      "https://a.b.share.test",
+      "https://evil-share.test",
+      "http://share-0001.share.test",
+      "https://share-0001.share.test.evil.test",
+      "https://share-0001.share.test:8443",
+    ]) {
+      expect(await status(origin), origin).toBe(403);
+    }
+  });
+
+  it("serves the playground build on each share's origin, and nothing else of its site", async () => {
+    const upstream = vi.fn(async (_: URL) => new Response("build"));
+    vi.stubGlobal("fetch", upstream);
+    try {
+      const env = {
+        SHARE_DOMAIN: "share.test",
+        PLAYGROUND_URL: "https://play.test/playground/",
+      } as never;
+      const at = (path: string, method = "GET") =>
+        worker.fetch(new Request(`https://share-0001.share.test${path}`, { method }), env);
+      expect(await (await at("/playground/share.html?share=1")).text()).toBe("build");
+      expect(String(upstream.mock.calls[0][0])).toBe(
+        "https://play.test/playground/share.html?share=1",
+      );
+      for (const path of ["/", "/docs/", "//evil.test/playground/", "/playground/%2e%2e/docs/"]) {
+        expect((await at(path)).status, path).toBe(404);
+      }
+      expect((await at("/playground/share.html", "POST")).status).toBe(405);
+      expect(upstream).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

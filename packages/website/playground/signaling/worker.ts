@@ -2,6 +2,9 @@
  * Share signaling (RFC 0270): relays one SDP offer and answer per guest and
  * forgets each once read or after `SHARE_TTL_MS`. Only the claiming host's
  * token reads offers and writes answers; a claimed id is never claimed again.
+ *
+ * Each `<share>.<SHARE_DOMAIN>` is an origin of its own, where the Worker serves
+ * the playground build at `PLAYGROUND_URL`: Pages takes no wildcard domain.
  */
 interface Storage {
   get<T>(key: string): Promise<T | undefined>;
@@ -21,6 +24,8 @@ interface Env {
   SHARES: Namespace;
   SHARE_TTL_MS?: string;
   ALLOWED_ORIGINS?: string;
+  SHARE_DOMAIN?: string;
+  PLAYGROUND_URL?: string;
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
 }
@@ -76,13 +81,35 @@ async function iceServers(env: Env): Promise<IceServer[]> {
   return [STUN, ...[iceServers].flat().map(reachable)].filter((s) => [s.urls].flat().length);
 }
 
+/** An `https://*.example.com` entry admits an origin one label below `example.com`. */
+function admits(entry: string, origin: string): boolean {
+  const [before, after] = entry.trim().split("*");
+  if (after === undefined) return before === origin;
+  const label = origin.slice(before.length, -after.length);
+  return origin === `${before}${label}${after}` && /^[a-z0-9-]+$/.test(label);
+}
+
+async function playground(request: Request, url: URL, root: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return new Response(null, { status: 405 });
+  const target = new URL(url.pathname + url.search, root);
+  if (!target.href.startsWith(root)) return new Response(null, { status: 404 });
+  return fetch(target, { method: request.method });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (env.SHARE_DOMAIN && env.PLAYGROUND_URL && url.hostname.endsWith(`.${env.SHARE_DOMAIN}`)) {
+      return playground(request, url, env.PLAYGROUND_URL);
+    }
     const origin = request.headers.get("origin");
-    const allowed = env.ALLOWED_ORIGINS?.split(",").map((o) => o.trim());
-    if (allowed && (!origin || !allowed.includes(origin))) return reply(request, 403);
+    const allowed = env.ALLOWED_ORIGINS?.split(",");
+    if (allowed && (!origin || !allowed.some((entry) => admits(entry, origin)))) {
+      return reply(request, 403);
+    }
     if (request.method === "OPTIONS") return reply(request, 204);
-    const [, root, share] = new URL(request.url).pathname.split("/");
+    const [, root, share] = url.pathname.split("/");
     if (root !== "shares" || !ID.test(share ?? "")) return reply(request, 404);
     return env.SHARES.get(env.SHARES.idFromName(share)).fetch(request);
   },

@@ -7,11 +7,17 @@ let url = process.argv[2];
 const dist = process.env.DIST;
 const signaling =
   !dist && (process.env.BROWSER ?? "chromium") === "chromium"
-    ? await (await import("../signaling/local.ts")).localSignaling()
+    ? await (
+        await import("../signaling/local.ts")
+      ).localSignaling(undefined, {
+        ALLOWED_ORIGINS: ["localhost", "*.localhost"]
+          .map((host) => `http://${host}:${process.env.PORT ?? 4179}`)
+          .join(),
+      })
     : null;
 if (signaling) {
   process.env.VITE_SHARE_SIGNALING_URL = (await signaling.ready).origin;
-  process.env.VITE_SHARE_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? 4179}`;
+  process.env.VITE_SHARE_ORIGIN = `http://*.localhost:${process.env.PORT ?? 4179}`;
 }
 const port = Number(process.env.PORT ?? 4179);
 if (dist) {
@@ -368,10 +374,33 @@ try {
       console.log(
         "a guest created a post through the shared app; the host's preview and database show it",
       );
+      const stores = (plant) =>
+        guest
+          .frameLocator("#share-view")
+          .locator("body")
+          .evaluate(async (_, plant) => {
+            if (plant) {
+              localStorage.setItem("planted", "1");
+              await (
+                await caches.open("trails-playground-planted")
+              ).put("/planted", new Response());
+              await new Promise((resolve, reject) => {
+                const open = globalThis.indexedDB.open("planted");
+                open.onsuccess = () => resolve(open.result.close());
+                open.onerror = () => reject(open.error);
+              });
+            }
+            return [
+              localStorage.getItem("planted") && "localStorage",
+              (await caches.has("trails-playground-planted")) && "Cache Storage",
+              (await globalThis.indexedDB.databases()).some(({ name }) => name === "planted") &&
+                "IndexedDB",
+            ].filter(Boolean);
+          }, plant);
+      if ((await stores(true)).length !== 3) throw new Error("the first share stored nothing");
       await page.locator("#share-app").click();
       await page.locator("#share-end").click();
       await guest.locator("#share-ended", { hasText: "The host stopped sharing" }).waitFor();
-      await guests.close();
       console.log("ending the share shows the guest that the host stopped sharing");
       const destroy =
         'await (await Post.findBy({ title: "Shared from a guest" })).destroy(); await Post.count()';
@@ -383,15 +412,21 @@ try {
       await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
       const again = await page.locator("#share-link").inputValue();
       await page.locator("#share-dialog button[value=close]").click();
-      const second = await browser.newContext();
-      const watcher = await second.newPage();
-      await watcher.goto(again);
+      const crossed = new URL(again);
+      crossed.host = new URL(link).host;
+      await guest.goto(crossed.href);
+      await guest.locator("#share-status", { hasText: "another share's origin" }).waitFor();
+      await guest.goto(again);
+      await shared.locator("h1", { hasText: "Edited posts" }).waitFor({ timeout: 60_000 });
+      const reached = await stores(false);
+      if (reached.length) throw new Error(`one share reached another's ${reached.join(", ")}`);
+      console.log("a second share's app sees none of the first share's storage");
       await page.locator("#share-app", { hasText: "Sharing (1)" }).waitFor({ timeout: 60_000 });
       await page.reload();
-      await watcher
+      await guest
         .locator("#share-ended", { hasText: "The host stopped sharing" })
         .waitFor({ timeout: 15_000 });
-      await second.close();
+      await guests.close();
       await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
       console.log("reloading the host tab ends the share for its guests");
     }

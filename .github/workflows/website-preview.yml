@@ -77,6 +77,9 @@ jobs:
           true
       - name: Build playground
         if: env.HAS_TOKEN == 'true'
+        env:
+          VITE_SHARE_SIGNALING_URL: ${{ vars.SHARE_SIGNALING_URL }}
+          VITE_SHARE_ORIGIN: https://pr-${{ github.event.pull_request.number }}-share.${{ vars.CLOUDFLARE_PAGES_PROJECT || 'blazetrails' }}.pages.dev
         run: pnpm --filter @blazetrails/website run playground:build
       - name: Boot the built playground before it deploys
         if: env.HAS_TOKEN == 'true'
@@ -141,8 +144,21 @@ jobs:
             --project-name="$PROJECT" --branch="pr-$PR" \
             --commit-hash="$HEAD_SHA" --commit-dirty=true | tee deploy.log
           echo "deployment-url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | head -n1)" >> "$GITHUB_OUTPUT"
+      - name: Deploy the same build on the share origin
+        if: vars.SHARE_SIGNALING_URL != ''
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npx --yes wrangler@4.170.0 pages deploy "$RUNNER_TEMP/site" \
+            --project-name="$PROJECT" --branch="pr-$PR-share" \
+            --commit-hash="$HEAD_SHA" --commit-dirty=true
       - name: Comment the preview URL
         env:
+          SIGNALING: ${{ vars.SHARE_SIGNALING_URL }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -154,6 +170,11 @@ jobs:
           body="$marker
           **Website preview:** $url
           (this commit: ${DEPLOY_URL:-$url}, built from \`${SHA:0:10}\`)"
+          if [ -n "$SIGNALING" ]; then
+            body="$body
+
+          **Share app:** open $url/playground/ and press Share app; guests use https://pr-$PR-share.$PROJECT.pages.dev"
+          fi
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
           if [ -n "$id" ]; then
