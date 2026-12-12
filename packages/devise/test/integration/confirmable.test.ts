@@ -37,7 +37,7 @@ afterEach(async () => {
 describe("ConfirmationTest", () => {
   async function visitUserConfirmationWithToken(confirmationToken: string | null): Promise<void> {
     const path = t.userConfirmationPath({ confirmation_token: confirmationToken });
-    await t.get(path, { headers: t.referer() });
+    await t.get(path, { headers: t.requestHeaders() });
     await t.followRedirects(path);
   }
 
@@ -45,10 +45,10 @@ describe("ConfirmationTest", () => {
     const user = await t.createUser({ confirm: false });
     ActionMailer.Base.deliveries.length = 0;
 
-    await t.get(t.newUserSessionPath(), { headers: t.referer() });
+    await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
     await t.followRedirects(t.newUserSessionPath());
     const { href } = t.findLink("Didn't receive confirmation instructions?");
-    await t.get(href, { headers: t.referer() });
+    await t.get(href, { headers: t.requestHeaders() });
     await t.followRedirects(href);
 
     t.findField("email").setAttribute("value", user.email!);
@@ -114,7 +114,7 @@ describe("ConfirmationTest", () => {
       const path = t.userOnMainAppConfirmationPath({
         confirmation_token: user.rawConfirmationToken(),
       });
-      await t.get(path, { headers: t.referer() });
+      await t.get(path, { headers: t.requestHeaders() });
       await t.followRedirects(path);
 
       t.assertCurrentUrl(
@@ -130,7 +130,7 @@ describe("ConfirmationTest", () => {
       const path = t.userOnEngineConfirmationPath({
         confirmation_token: user.rawConfirmationToken(),
       });
-      await t.get(path, { headers: t.referer() });
+      await t.get(path, { headers: t.requestHeaders() });
       await t.followRedirects(path);
 
       t.assertCurrentUrl(
@@ -325,10 +325,10 @@ describe("ConfirmationTest", () => {
   it("when in paranoid mode and with a valid e-mail, should not say that the e-mail is valid", async () => {
     await swap(Devise, { paranoid: true }, async () => {
       const user = await t.createUser({ confirm: false });
-      await t.get(t.newUserSessionPath(), { headers: t.referer() });
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
       await t.followRedirects(t.newUserSessionPath());
       const { href } = t.findLink("Didn't receive confirmation instructions?");
-      await t.get(href, { headers: t.referer() });
+      await t.get(href, { headers: t.requestHeaders() });
       await t.followRedirects(href);
       t.findField("email").setAttribute("value", user.email!);
       await t.submitForm(t.findButton("Resend confirmation instructions"));
@@ -342,10 +342,10 @@ describe("ConfirmationTest", () => {
 
   it("when in paranoid mode and with a invalid e-mail, should not say that the e-mail is invalid", async () => {
     await swap(Devise, { paranoid: true }, async () => {
-      await t.get(t.newUserSessionPath(), { headers: t.referer() });
+      await t.get(t.newUserSessionPath(), { headers: t.requestHeaders() });
       await t.followRedirects(t.newUserSessionPath());
       const { href } = t.findLink("Didn't receive confirmation instructions?");
-      await t.get(href, { headers: t.referer() });
+      await t.get(href, { headers: t.requestHeaders() });
       await t.followRedirects(href);
       t.findField("email").setAttribute("value", "idonthavethisemail@gmail.com");
       await t.submitForm(t.findButton("Resend confirmation instructions"));
@@ -369,7 +369,7 @@ describe("ConfirmationOnChangeTest", () => {
 
   async function visitAdminConfirmationWithToken(confirmationToken: string | null): Promise<void> {
     const path = t.adminConfirmationPath({ confirmation_token: confirmationToken });
-    await t.get(path, { headers: t.referer() });
+    await t.get(path, { headers: t.requestHeaders() });
     await t.followRedirects(path);
   }
 
@@ -377,10 +377,10 @@ describe("ConfirmationOnChangeTest", () => {
     const admin = await t.createAdmin();
     await admin.update({ email: "new_test@example.com" });
 
-    await t.get(t.newAdminSessionPath(), { headers: t.referer() });
+    await t.get(t.newAdminSessionPath(), { headers: t.requestHeaders() });
     await t.followRedirects(t.newAdminSessionPath());
     const { href } = t.findLink("Didn't receive confirmation instructions?");
-    await t.get(href, { headers: t.referer() });
+    await t.get(href, { headers: t.requestHeaders() });
     await t.followRedirects(href);
 
     t.findField("email").setAttribute("value", admin.unconfirmed_email!);

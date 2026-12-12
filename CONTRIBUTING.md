@@ -102,7 +102,7 @@ fills the page the `get` returned, as webrat does.
 | `assert_not_contain "x"`             | the `assert_contain` row with `.not.toContain("x")`                                                                                                                      |
 | `assert_have_selector s`             | `expect(doc.querySelector(s)).not.toBeNull()`                                                                                                                            |
 | `within s do … end`                  | queries scoped to `within(doc.querySelector(s))`                                                                                                                         |
-| `assert_raise Webrat::NotFoundError` | the step's `queryAll*` query, `expect(…).toHaveLength(0)`                                                                                                                |
+| `assert_raise Webrat::NotFoundError` | the step's `queryAll*` query, `expect(…).toBeEmpty()`, with an `assert_empty` receipt                                                                                    |
 | `header k, v`                        | merged into the `headers` (or `env`) of the requests the rows above make, never a direct `get` / `post` / `delete`                                                       |
 | `current_url`                        | the recorded URL (below)                                                                                                                                                 |
 

@@ -66,7 +66,7 @@ export class DeviseController extends ParentController {
       rtest((this.constructor as typeof DeviseController).isScopedViews()) &&
         this.request &&
         this.deviseMapping()
-        ? [`${this.deviseMapping()!.scopedPath}/${this.controllerName}`, ...super._prefixes()]
+        ? [`${this.deviseMapping()!.scopedPath}/${this.controllerName()}`, ...super._prefixes()]
         : super._prefixes(),
     ) as string[];
     return prefixes;
@@ -232,7 +232,7 @@ This may happen for two reasons:
 
   /** @internal */
   protected translationScope(): string {
-    return `devise.${this.controllerName}`;
+    return `devise.${this.controllerName()}`;
   }
 
   /** @internal */

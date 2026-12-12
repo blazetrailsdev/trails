@@ -149,7 +149,7 @@ export class Proxy {
         if (Object.isFrozen(options)) {
           this.env[Proxy.ENV_SESSION_OPTIONS] = Object.freeze({ ...options, renew: true });
         } else {
-          options.renew = true;
+          hashAset(options, "renew", true);
         }
       }
       await this.sessionSerializer().store(user, scope);

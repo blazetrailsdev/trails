@@ -72,7 +72,7 @@ describe("HelpersTest", () => {
   it("get resource params from request params using resource name as key", () => {
     const userParams = { email: "shirley@templar.com" };
 
-    Object.defineProperty(controller, "controllerName", { value: "sessions_controller" });
+    Object.defineProperty(controller, "controllerName", { value: () => "sessions_controller" });
 
     const params = new ActionController.Parameters({ user: userParams });
 

@@ -1,5 +1,6 @@
 import { Base } from "@blazetrails/activerecord";
 import { mattrAccessor } from "@blazetrails/activesupport";
+import type { Time } from "@blazetrails/date";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { DeviseModel } from "../../../orm/active-record.js";
@@ -11,6 +12,7 @@ export interface User extends DeviseModel {
   username: string | null;
   facebook_token: string | null;
   otherKey: unknown;
+  created_at: Time | null;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -29,6 +31,7 @@ export class User extends Base {
   declare static serializeIntoCookie: (record: User) => unknown[];
   declare static serializeFromCookie: (...args: unknown[]) => Promise<User | null>;
   declare static validationsPerformed: boolean | null;
+  declare static findForAuthentication: (taintedConditions: object) => Promise<User | null>;
   declare static findFirstByAuthConditions: (
     taintedConditions: object,
     opts?: object,
