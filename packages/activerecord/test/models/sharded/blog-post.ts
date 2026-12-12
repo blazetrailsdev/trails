@@ -32,7 +32,7 @@ export class ShardedBlogPost extends Base {
   static {
     queryConstraints.call(this, "blog_id", "id");
 
-    this.belongsTo("parent", { className: rbModName(this)!, polymorphic: true });
+    this.belongsTo("parent", { polymorphic: true });
     this.belongsTo("blog");
     this.hasMany("comments");
     this.hasMany("deleteComments", { className: "Sharded::Comment", dependent: "deleteAll" });

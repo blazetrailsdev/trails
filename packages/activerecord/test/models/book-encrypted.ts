@@ -153,6 +153,17 @@ export class EncryptedBookWithBinary extends Base {
 constSet(TopLevel, "EncryptedBookWithBinary", EncryptedBookWithBinary);
 DescendantsTracker.registerSubclass(Base, EncryptedBookWithBinary);
 
+export class EncryptedBookWithJson extends Base {
+  declare metadata: unknown;
+  static tableName = "encrypted_books";
+
+  static {
+    this.encrypts("metadata");
+  }
+}
+constSet(TopLevel, "EncryptedBookWithJson", EncryptedBookWithJson);
+DescendantsTracker.registerSubclass(Base, EncryptedBookWithJson);
+
 export class EncryptedBookWithSerializedFirstBinary extends Base {
   static tableName = "encrypted_books";
 

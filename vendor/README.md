@@ -161,7 +161,7 @@ Railties asks for `zeitwerk ~> 2.6`
 
 `has_secure_password` reaches the `bcrypt` gem —
 `BCrypt::Engine::MIN_COST`, `BCrypt::Engine.cost` and `BCrypt::Password.create`
-at `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:192-193`.
+at `vendor/rails/v8.1.4.1/activemodel/lib/active_model/secure_password.rb:206-207`.
 `vendor/rails/v8.1.4.1/Gemfile:35` declares `gem "bcrypt", "~> 3.1.11"`, and
 `vendor/rails/v8.1.4.1/Gemfile.lock:143` resolves bcrypt (3.1.22). The port is
 `packages/bcrypt`, over the `bcryptjs` npm client where the gem calls its C

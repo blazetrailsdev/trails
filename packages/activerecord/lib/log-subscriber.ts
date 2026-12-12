@@ -2,7 +2,6 @@ import { Attribute } from "@blazetrails/activemodel";
 import {
   any,
   BacktraceCleaner,
-  callerLocations,
   classAttribute,
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
@@ -11,7 +10,7 @@ import {
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { verboseQueryLogs } from "./active-record.js";
-import { Base } from "./base.js";
+import { ActiveRecord } from "./namespaces.js";
 
 function byteLength(value: unknown): number {
   if (value == null) return 0;
@@ -113,7 +112,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   /** @internal */
   override get logger(): Logger | null {
-    return Base.logger as Logger | null;
+    return ActiveRecord.Base.logger as Logger | null;
   }
 
   /** @internal */
@@ -129,11 +128,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   private querySourceLocation(): string | null {
-    for (const location of callerLocations()) {
-      const frame = this.backtraceCleaner.cleanFrame(String(location));
-      if (frame) return frame;
-    }
-    return null;
+    return this.backtraceCleaner.firstCleanFrame();
   }
 
   private typeCastedBinds(castedBinds: unknown): any[] {
@@ -175,7 +170,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   private filter(name: string | null, value: unknown): unknown {
-    return Base.inspectionFilter().filterParam(name as string, value);
+    return ActiveRecord.Base.inspectionFilter().filterParam(name as string, value);
   }
 }
 

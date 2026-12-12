@@ -184,6 +184,7 @@ export {
   HasOneThroughNestedAssociationsAreReadonly,
   EagerLoadPolymorphicError,
   DeleteRestrictionError,
+  DeprecatedAssociationError,
   CollectionPersistedAssignmentError,
   CollectionIdsAssignmentError,
 } from "./associations/errors.js";

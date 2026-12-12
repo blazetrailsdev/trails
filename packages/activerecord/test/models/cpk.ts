@@ -11,6 +11,9 @@ constSet(TopLevel, "Cpk", Cpk);
 
 export class CpkAuthor extends Base {
   declare books: AssociationProxy<CpkBook>;
+  declare orderedBooks: AssociationProxy<CpkBook>;
+  declare orders: AssociationProxy<CpkOrder>;
+  declare noJoinsOrders: AssociationProxy<CpkOrder>;
   declare name: string;
 
   static tableName = "cpk_authors";
@@ -24,6 +27,20 @@ export class CpkAuthor extends Base {
       className: "Cpk::Book",
       foreignKey: "author_id",
       dependent: "deleteAll",
+    });
+
+    this.hasMany(
+      "orderedBooks",
+      function () {
+        return this.order({ id: "desc" });
+      },
+      { className: "Cpk::Book" },
+    );
+    this.hasMany("orders", { through: "orderedBooks", source: "order" });
+    this.hasMany("noJoinsOrders", {
+      through: "orderedBooks",
+      source: "order",
+      disableJoins: true,
     });
   }
 }
@@ -51,6 +68,7 @@ export class CpkBook extends Base {
       autosave: true,
       foreignKey: ["shop_id", "order_id"],
       counterCache: true,
+      touch: true,
     });
     this.belongsTo("orderExplicitFkPk", {
       className: "Cpk::Order",
@@ -529,12 +547,10 @@ export class CpkComment extends Base {
 
   static {
     this.belongsTo("commentable", {
-      className: "Cpk::Post",
       foreignKey: ["commentable_title", "commentable_author"],
       polymorphic: true,
     });
     this.belongsTo("post", {
-      className: "Cpk::Post",
       foreignKey: ["commentable_title", "commentable_author"],
     });
   }

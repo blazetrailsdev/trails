@@ -30,6 +30,9 @@ import {
   AuthorAddress,
   AuthorFavoriteWithScope,
 } from "../../models/author.js";
+import "../../models/enrollment.js";
+import "../../models/program-offering.js";
+import { Program } from "../../models/program.js";
 import { Post, FirstPost, TaggedPost, CategoryPost } from "../../models/post.js";
 import { Comment, VerySpecialComment } from "../../models/comment.js";
 import { Tag, OrderedTag } from "../../models/tag.js";
@@ -2463,6 +2466,21 @@ describe("HasManyThroughAssociationsTest", () => {
 
     expect(await (author as any).specialCategoriesWithConditionIds).toEqual([general.id]);
     expect(await (author as any).nonspecialCategoriesWithConditionIds).toEqual([]);
+  });
+
+  it("has many through from same parent to same child creates join models", async () => {
+    const club = new Club({ name: "Awesome Rails Club" });
+    const member = club.simpleMembers.build({ name: "Jane Doe" });
+
+    const program = new Program({ name: "Learn Ruby on Rails" });
+    await program.members.push(member);
+
+    await club.programs.push(program);
+
+    await club.saveBang();
+
+    expect(await program.enrollments.size()).toBe(1);
+    expect(await club.simpleMemberships.size()).toBe(1);
   });
 
   it("single has many through association with unpersisted parent instance", async () => {

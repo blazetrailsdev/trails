@@ -1,11 +1,20 @@
 import type { ConfiguredJob } from "./configured-job.js";
-import { constantize, I18n, seconds, zone } from "@blazetrails/activesupport";
+import { I18n, safeConstantize, seconds, zone } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toF, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Arguments } from "./arguments.js";
 import { ActiveJob } from "./namespaces.js";
+
+export class UnknownJobClassError extends NameError {
+  constructor(jobClassName: string) {
+    super(`Failed to instantiate job, class \`${jobClassName}\` doesn't exist`, jobClassName);
+    this.name = "ActiveJob::UnknownJobClassError";
+  }
+}
+ActiveJob.UnknownJobClassError = UnknownJobClassError;
 
 type JobData = Record<string, unknown>;
 
@@ -26,7 +35,10 @@ interface UtcTime {
 
 export class ClassMethods {
   static deserialize<T extends Core>(this: unknown, jobData: JobData): T {
-    const job = new (constantize(jobData["job_class"] as string) as new () => T)();
+    const jobClass = safeConstantize(jobData["job_class"] as string) as (new () => T) | null;
+    if (jobClass == null) throw new UnknownJobClassError(jobData["job_class"] as string);
+
+    const job = new jobClass();
     job.deserialize(jobData);
     return job;
   }
@@ -263,4 +275,5 @@ import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
   [() => Core, null, "ActiveJob::Core"],
   [() => ClassMethods, null, "ActiveJob::Core::ClassMethods"],
+  [() => UnknownJobClassError, null, "ActiveJob::UnknownJobClassError"],
 ]);

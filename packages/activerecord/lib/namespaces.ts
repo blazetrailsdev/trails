@@ -7,6 +7,7 @@ import type { AssociationScope } from "./associations/association-scope.js";
 import type { BelongsToAssociation } from "./associations/belongs-to-association.js";
 import type { BelongsToPolymorphicAssociation } from "./associations/belongs-to-polymorphic-association.js";
 import type { CollectionProxy } from "./associations/collection-proxy.js";
+import type { Deprecation } from "./associations/deprecation.js";
 import type { DisableJoinsAssociationScope } from "./associations/disable-joins-association-scope.js";
 import type { HasManyAssociation } from "./associations/has-many-association.js";
 import type { HasManyThroughAssociation } from "./associations/has-many-through-association.js";
@@ -365,6 +366,7 @@ export const Associations = { name: "ActiveRecord::Associations", loadPath } as 
   AssociationScope: typeof AssociationScope;
   DisableJoinsAssociationScope: typeof DisableJoinsAssociationScope;
   AliasTracker: typeof AliasTracker;
+  Deprecation: typeof Deprecation;
 };
 constSet(ActiveRecord, "Associations", Associations);
 
@@ -410,6 +412,8 @@ Associations.eagerAutoload(() => {
   Associations.autoload("AssociationScope");
   Associations.autoload("DisableJoinsAssociationScope");
   Associations.autoload("AliasTracker");
+
+  Associations.autoload("Deprecation");
 });
 
 export const AttributeMethods = {

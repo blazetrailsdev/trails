@@ -177,6 +177,20 @@ export interface Member {
   set premiumClub(value: Base | null);
 }
 
+export class SimpleMember extends Base {
+  declare memberships: AssociationProxy<Membership>;
+  declare clubs: AssociationProxy<Club>;
+  declare name: string;
+
+  static {
+    this._tableName = "members";
+    this.hasMany("memberships");
+    this.hasMany("clubs", { through: "memberships" });
+  }
+}
+constSet(TopLevel, "SimpleMember", SimpleMember);
+DescendantsTracker.registerSubclass(Base, SimpleMember);
+
 export class SelfMember extends Base {
   declare friends: AssociationProxy<SelfMember>;
 

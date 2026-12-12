@@ -26,7 +26,7 @@ is never filed as a porting story unless a trails caller has appeared.
 return. It is `PQlibVersion()` (`vendor/pg/v1.6.2/ext/pg.c:246-250`), and
 node-pg links no libpq. So it is skipped, and
 `cancel_any_running_query`'s libpq-18 guard
-(`activerecord/lib/active_record/connection_adapters/postgresql/database_statements.rb:135`)
+(`activerecord/lib/active_record/connection_adapters/postgresql/database_statements.rb:120`)
 is omitted under `@missingRailsCall library_version — PERMANENT`.
 
 Ruled by the operator on 2026-11-22 (trails#10601).

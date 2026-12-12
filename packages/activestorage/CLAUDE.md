@@ -13,10 +13,11 @@ one in this file.
 keys of a variant's transformation hash and the methods
 `image_processing` dispatches. trails' option keys are camelCase, so
 `ActiveStorage.supportedImageProcessingMethods` is the list in camelCase:
-`validate_transformation`'s comparison stays exact (`image_processing_transformer.rb:54`),
-`operations` pushes `[name, argument]` as written (`:45`), and `:38`'s
-`"combine_options"` is `"combineOptions"`. A snake_case or hyphenated key is an
-unsupported method. `process` awaits `ImageProcessing.loadPath[...]` where Ruby's
+`operations` pushes `[name, argument]` as written
+(`image_processing_transformer.rb:33`), and `validate_transformation`'s
+`"combine_options"` (`:39`) is `"combineOptions"`. Rails 8.1 dropped the
+allow-list comparison from `validate_transformation`; the port still has it
+until its ledger row is burned down. `process` awaits `ImageProcessing.loadPath[...]` where Ruby's
 `autoload` loads inside `const_get` (`vendor/image_processing/v1.14.0/lib/image_processing.rb:10-11`),
 the shape of § "An adapter file is loaded by an awaited step", and carries
 `@inventedArm loadPath — PERMANENT`. Ruled by the operator on 2026-10-31.
@@ -28,7 +29,7 @@ mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 
 - `active_storage/attached/one.rb`'s `attachment`, `blank?` and `attached?` are
-  sync because the association lazily loads (`one.rb:32-34,44-46,73-75`), and
+  sync because the association lazily loads (`one.rb:32-34,44-46,79-81`), and
   a JS read cannot. `isAttached`, `isBlank` and a delegated read are sync and
   raise `RuntimeError` on an unloaded attachment until `await one.load()`, so
   activesupport's `isBlank(one)` never reads a promise. Ruled by the operator
@@ -53,7 +54,7 @@ and `url_for_direct_upload` are synchronous, because the Ruby SDKs sign in
 process. The JS SDKs do not: `getSignedUrl` in `@aws-sdk/s3-request-presigner`
 and `File#getSignedUrl` in `@google-cloud/storage` are async with no sync
 form, S3's endpoint and credential providers are async, and GCS IAM signing
-(`gcs_service.rb:211-226`) is a network call. So `url` and
+(`gcs_service.rb:215-225`) is a network call. So `url` and
 `urlForDirectUpload` are async on every service, Disk and Mirror included,
 and so are `Blob#url`, `Blob#serviceUrlForDirectUpload`, `Variant#url` and
 `VariantWithRecord#url`; every caller awaits. `privateUrl` / `publicUrl` may

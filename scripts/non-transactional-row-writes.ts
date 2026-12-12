@@ -11,7 +11,7 @@
  * book survived into the `ignore_case: true` case and `findBy({ name: "dune" })`
  * read the wrong row. The fix was to give that describe the Rails shape, since
  * Rails' own `ActiveRecord::TestCase` runs with `use_transactional_tests` on
- * (vendor/rails/v8.1.4.1/activerecord/lib/active_record/test_fixtures.rb:113, :146).
+ * (vendor/rails/v8.1.4.1/activerecord/lib/active_record/test_fixtures.rb:129, :162).
  *
  * What was left is an unenforced invariant: a test file that writes rows must
  * either ride `fixtures()`,
@@ -334,7 +334,7 @@ export function hasTransactionalWiring(src: string): boolean {
  * not talking to a database at all.
  *
  * `leaseConnection` goes straight to the model's pool
- * (`connection_handling.rb:309`), so on any model resolving through `Base` it
+ * (`connection_handling.rb:272`), so on any model resolving through `Base` it
  * hands back the shared connection.
  */
 export const SHARED_CONNECTION_ACCESSORS = [

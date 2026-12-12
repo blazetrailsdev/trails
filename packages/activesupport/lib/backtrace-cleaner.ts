@@ -2,6 +2,8 @@ import { Gem } from "@blazetrails/ruby-compat/gem";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { Thread, rbIterBreakValue } from "@blazetrails/ruby-compat/thread";
+import type { Location } from "@blazetrails/ruby-compat/backtrace-location";
 
 type LineFilter = (line: string) => string;
 type LineSilencer = (line: string) => boolean;
@@ -54,6 +56,10 @@ export class BacktraceCleaner {
     return this.clean(backtrace, kind);
   }
 
+  cleanLocations<T extends object>(locations: T[], kind: CleanKind = "silent"): T[] {
+    return locations.filter((location) => this.cleanFrame(location, kind) != null);
+  }
+
   cleanFrame(
     frame: string | object | number | bigint | boolean | null | undefined,
     kind: CleanKind = "silent",
@@ -69,6 +75,33 @@ export class BacktraceCleaner {
       default:
         return frame;
     }
+  }
+
+  firstCleanFrame(kind: CleanKind = "silent"): string | null {
+    let callerLocationSkipped = false;
+
+    return Thread.eachCallerLocation<string>((location) => {
+      if (!callerLocationSkipped) {
+        callerLocationSkipped = true;
+        return;
+      }
+
+      const frame = this.cleanFrame(location, kind);
+      if (frame != null) rbIterBreakValue(frame);
+    });
+  }
+
+  firstCleanLocation(kind: CleanKind = "silent"): Location | null {
+    let callerLocationSkipped = false;
+
+    return Thread.eachCallerLocation<Location>((location) => {
+      if (!callerLocationSkipped) {
+        callerLocationSkipped = true;
+        return;
+      }
+
+      if (this.cleanFrame(location, kind) != null) rbIterBreakValue(location);
+    });
   }
 
   static readonly FORMATTED_GEMS_PATTERN = /^[^/]+ \([\w.]+\) /;

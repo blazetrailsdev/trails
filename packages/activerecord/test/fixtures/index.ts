@@ -53,6 +53,7 @@ export * from "./doubloons.js";
 export * from "./drink-designers.js";
 export * from "./edges.js";
 export * from "./encrypted-book-that-ignores-cases.js";
+export * from "./encrypted-book-with-json.js";
 export * from "./encrypted-books.js";
 export * from "./entrants.js";
 export * from "./essays.js";
