@@ -6,7 +6,6 @@ import { defineConfig, type Plugin } from "vite";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-/** Copies `app/assets` flat beside the bundle, where `stylesheet_link_tag` and `image_tag` look. */
 const copyAssets: Plugin = {
   name: "bookshelf:assets",
   applyToEnvironment: ({ name }) => name === "client",

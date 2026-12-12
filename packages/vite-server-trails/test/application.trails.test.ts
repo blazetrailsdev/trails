@@ -277,6 +277,21 @@ describe("trails server with vite-plugin-ruby", () => {
   }, 120_000);
 });
 
+describe("assets:precompile with target: node", () => {
+  it("builds the client assets and the application", async () => {
+    await app('{ target: "node" }', viteApp('{ target: "node" }'));
+    const precompile = run(["bin/trails", "assets:precompile"], {
+      TRAILS_ENV: "production",
+      SECRET_KEY_BASE_DUMMY: "1",
+    });
+
+    expect(await precompile.code, precompile.output).toBe(0);
+    const manifest = await readFile(join(root, "public/vite/.vite/manifest.json"), "utf8");
+    expect(Object.keys(JSON.parse(manifest))).toContain("entrypoints/application.js");
+    expect(await readdir(join(root, "dist"))).toContain("server.js");
+  }, 180_000);
+});
+
 describe("trails server in server mode", () => {
   it("loads the application through Vite's module runner", async () => {
     await app("{ server: true }", {
