@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/connection-pool",
-  "version": "0.1.0-alpha0.10",
+  "version": "0.1.0-alpha0.11",
   "description": "A generic connection pool for Trails, mirroring the connection_pool gem",
   "license": "MIT",
   "repository": {
