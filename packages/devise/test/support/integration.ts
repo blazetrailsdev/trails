@@ -146,10 +146,13 @@ rbModDefineMethod(
   IntegrationTest,
   "visitWithOption",
   async function (this: Host, given: string | false | undefined, dflt: string) {
-    if (given === false) return;
-    const path = given ?? dflt;
-    await this.get(path, { headers: this.referer() });
-    await this.followRedirects(path);
+    if (typeof given === "string") {
+      await this.get(given, { headers: this.referer() });
+      await this.followRedirects(given);
+    } else if (given !== false) {
+      await this.get(dflt, { headers: this.referer() });
+      await this.followRedirects(dflt);
+    }
   },
 );
 
