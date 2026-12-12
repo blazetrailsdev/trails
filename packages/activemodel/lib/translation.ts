@@ -76,7 +76,9 @@ export class Translation {
       default: defaults,
     });
     if (translation === MISSING_TRANSLATION) {
-      translation = isPresent(attribute) ? humanize(underscore(attribute)) : humanize(namespace);
+      translation = isPresent(attribute)
+        ? humanize(underscore(attribute))
+        : humanize(underscore(namespace));
     }
     return translation as string;
   }
