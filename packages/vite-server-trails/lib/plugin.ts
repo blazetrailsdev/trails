@@ -10,7 +10,7 @@ import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adap
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
-import { applicationRoot, autoloadPlugin } from "./autoload.js";
+import { autoloadPlugin } from "./autoload.js";
 
 export interface TrailsPluginOptions {
   app?: RackApp | RackMiddleware;
@@ -32,6 +32,18 @@ const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
 
 /** @noRailsEquivalent PERMANENT */
+async function applicationRoot(viteRoot: string): Promise<string> {
+  const path = getPath();
+  const root = path.resolve(viteRoot);
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    for (const ext of ["ts", "js"]) {
+      if (await getFs().exists(path.join(dir, "config", `environment.${ext}`))) return dir;
+    }
+    if (path.dirname(dir) === dir) return root;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
 async function isWorkspaceLinked(root: string): Promise<boolean> {
   const path = getPath();
   for (let dir = root; ; dir = path.dirname(dir)) {
@@ -45,7 +57,7 @@ async function isWorkspaceLinked(root: string): Promise<boolean> {
 
 /** @noRailsEquivalent PERMANENT */
 export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPluginApi> {
-  const autoload = autoloadPlugin();
+  const autoload = autoloadPlugin(applicationRoot);
   let handler: InstanceType<typeof Handler.Node> | undefined;
   let root = "";
   let restartNoticed = false;

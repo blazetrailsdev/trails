@@ -138,6 +138,13 @@ describe("trails server in server mode", () => {
   it("loads the application through Vite's module runner", async () => {
     await app("{ server: true }", {
       ...graph("js"),
+      "config.ts": `import { Trails } from "@blazetrails/trailties";
+import "./config/environment.ts";
+export const Config = (env) => {
+  if (env.PATH_INFO === "/raise") throw new Error("raised in rack");
+  return Trails.application.call(env);
+};
+`,
       "config/environment.ts": `import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { Trails } from "@blazetrails/trailties";
 await import("./application.ts");
@@ -146,14 +153,17 @@ setLoadImporter((url) => import(url));
 await Trails.application.initializeBang();
 `,
     });
-    const { server, port, origin } = await serve();
+    const { server, port, origin } = await serve("--pid", "tmp/pids/dev.pid");
 
     const response = await fetch(`${origin}/setting`);
     expect([response.status, await response.text()]).toEqual([200, "set at boot"]);
     expect(server.output).toContain("in vite true");
     expect(server.output).toContain("seated true InboundEmail");
     expect(server.output).toContain("reloading false");
-    expect(await readdir(join(root, "tmp/pids"))).toEqual(["server.pid"]);
+    expect(await readdir(join(root, "tmp/pids"))).toEqual(["dev.pid"]);
+
+    expect((await fetch(`${origin}/raise`)).status).toBe(500);
+    expect(server.output).toContain("raised in rack");
 
     expect(await upgrade(port)).toContain("set at boot");
     expect(await upgrade(port, "vite-ping")).toContain("101 Switching Protocols");

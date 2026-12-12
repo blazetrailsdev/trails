@@ -54,7 +54,15 @@ describe("virtual:trails/autoload", () => {
       configFile: false,
       logLevel: "silent",
       server: { middlewareMode: true, hmr: false },
-      resolve: { alias: { "@blazetrails/ruby-compat/load": join(root, "load-stub.js") } },
+      resolve: {
+        alias: {
+          "@blazetrails/ruby-compat/load": join(root, "load-stub.js"),
+          "@blazetrails/ruby-compat/fs-adapter": join(
+            import.meta.dirname,
+            "../../ruby-compat/lib/fs-adapter.ts",
+          ),
+        },
+      },
       plugins: [trailsPlugin()],
     });
     await server.ssrLoadModule("/config/environment.ts");

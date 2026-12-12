@@ -65,7 +65,6 @@ describe("generated app", () => {
 EOF
 pnpm test
 
-# RFC 0286: in server mode `trails server` boots the installed packages through Vite's module runner.
 cp vite.config.ts "$WORK/vite.config.ts"
 sed -i 's/trailsPlugin()/trailsPlugin({ server: true })/' vite.config.ts
 grep -q "server: true" vite.config.ts

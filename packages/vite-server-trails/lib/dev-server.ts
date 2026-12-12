@@ -117,7 +117,14 @@ export class DevServer {
     const http = await getHttpAsync();
     const httpServer = http.createServer((req, res) => {
       const [connectReq, connectRes] = [req, res] as unknown as ConnectRequest;
-      this.server!.middlewares(connectReq, connectRes);
+      this.server!.middlewares(connectReq, connectRes, () => {
+        if (res.headersSent) {
+          res.socket?.destroy();
+          return;
+        }
+        res.writeHead(500, { "content-length": "0" });
+        res.end();
+      });
     });
     this.httpServer = httpServer;
     this.server = await createServer({
