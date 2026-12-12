@@ -70,7 +70,7 @@ describe("RackProxyTest", () => {
   async function request(method: string, path: string, opts: Env = {}): Promise<void> {
     const env = MockRequest.envFor(path, { ":method": method, ...opts });
     const [status, headers, body] = (await app!.call(env)) as unknown as Triplet;
-    lastResponse = new MockResponse(
+    lastResponse = await MockResponse.new(
       status,
       "toA" in headers ? Object.fromEntries(headers.toA()) : headers,
       [await bodyString(body)],

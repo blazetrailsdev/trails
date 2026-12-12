@@ -71,7 +71,7 @@ describe("BareTest", () => {
   it("response_body value is wrapped in an array when the value is a String", async () => {
     const controller = new BareController();
     controller.setRequestBang(Request.empty());
-    controller.setResponseBang(await BareController.makeResponseBang(controller.request));
+    await controller.setResponseBang(await BareController.makeResponseBang(controller.request));
     await controller.index();
 
     assertPredicate(controller, (c) => c.performed);
@@ -109,7 +109,7 @@ describe("BareTest", () => {
   it("can assign response body streamable object as part of the controller execution", async () => {
     const controller = new BareController();
     controller.setRequestBang(Request.empty());
-    controller.setResponseBang(await BareController.makeResponseBang(controller.request));
+    await controller.setResponseBang(await BareController.makeResponseBang(controller.request));
     await controller.assignResponseBodyProc();
 
     assertPredicate(controller, (c) => c.performed);
@@ -136,7 +136,7 @@ describe("BareEmptyTest", () => {
   it("response body is nil", async () => {
     const controller = new BareEmptyController();
     controller.setRequestBang(Request.empty());
-    controller.setResponseBang(await BareController.makeResponseBang(controller.request));
+    await controller.setResponseBang(await BareController.makeResponseBang(controller.request));
     await controller.index();
     assertNil(controller.responseBody);
   });

@@ -102,9 +102,9 @@ export class MockRequest {
       const result = await (rbProcCall(app, env) as ReturnType<RackApp>);
       const [status, headers, b] = result;
       body = b;
-      return new MockResponse(status, headers, body, errors);
+      return await MockResponse.new(status, headers, body, errors);
     } finally {
-      if (body && typeof body.close === "function") body.close();
+      if (body && typeof body.close === "function") await body.close();
     }
   }
 

@@ -44,10 +44,10 @@ const app = new Lint((env: Record<string, any>) => {
   return response.finish();
 });
 
-it("has standard constructor", () => {
+it("has standard constructor", async () => {
   const headers = { header: "value" };
   const body = ["body"];
-  const response = new MockResponse(200, headers, body);
+  const response = await MockResponse.new(200, headers, body);
   expect(response.status).toBe(200);
   expect(response.headers).toEqual(headers);
   expect(response.body).toBe(body.join(""));
@@ -176,15 +176,15 @@ it("provides access to the Rack errors", async () => {
   expect(res.errors).toContain("foo");
 });
 
-it("allows calling body.close afterwards", () => {
+it("allows calling body.close afterwards", async () => {
   const body = new StringIO("hi");
-  const res = new MockResponse(200, {}, body);
+  const res = await MockResponse.new(200, {}, body);
   body.close();
   expect(res.body).toBe("hi");
 });
 
-it("ignores plain strings passed as errors", () => {
-  expect(new MockResponse(200, {}, [], "e").errors).toBeNull();
+it("ignores plain strings passed as errors", async () => {
+  expect((await MockResponse.new(200, {}, [], "e")).errors).toBeNull();
 });
 
 it("optionally makes Rack errors fatal", async () => {
@@ -219,14 +219,14 @@ class ChunkedBody {
   close(): void {}
 }
 
-it("does not calculate content length for streaming body", () => {
+it("does not calculate content length for streaming body", async () => {
   const body = new ChunkedBody(["a".repeat(96)]);
-  const res = new MockResponse(200, { "transfer-encoding": "chunked" }, body).toA();
+  const res = (await MockResponse.new(200, { "transfer-encoding": "chunked" }, body)).toA();
   const headers = res[1];
   expect(Object.hasOwn(headers, "content-length")).toBeFalsy();
 });
 
-it("handles Proc bodies", () => {
+it("handles Proc bodies", async () => {
   const headers = { "content-type": "text/event-stream" };
 
   const body = (stream: StringIO) => {
@@ -234,14 +234,14 @@ it("handles Proc bodies", () => {
     stream.write("world!");
   };
 
-  const response = new MockResponse(200, headers, body);
+  const response = await MockResponse.new(200, headers, body);
 
   expect(response.status).toBe(200);
   expect(response.headers).toEqual(headers);
   expect(response.body).toBe("Hello, world!");
 });
 
-it("closes streaming bodies that respond to close", () => {
+it("closes streaming bodies that respond to close", async () => {
   const body = Object.assign(
     (stream: StringIO) => {
       stream.write("content");
@@ -257,7 +257,7 @@ it("closes streaming bodies that respond to close", () => {
     },
   );
 
-  const response = new MockResponse(200, {}, body);
+  const response = await MockResponse.new(200, {}, body);
   expect(response.body).toBe("content");
   expect(body.isClosed()).toBeTruthy();
 });

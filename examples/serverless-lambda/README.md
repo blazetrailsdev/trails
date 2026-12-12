@@ -1,12 +1,13 @@
 # trails on AWS Lambda
 
-A minimal trails application bundled into a single esbuild file and run on AWS Lambda (`nodejs26.x`,
+A minimal trails application bundled with `vite build` and run on AWS Lambda (`nodejs26.x`,
 arm64). It has one controller (`PostsController`), one `.tse` view and one Active Record model, `Post`,
 on SQLite through the `node-sqlite` adapter, so the function ships no native addon, or on RDS PostgreSQL.
 
 ```bash
-pnpm run build          # views + `trails build` AOT maps + seed DB + esbuild bundle -> dist/handler.mjs + chunks
-pnpm run package        # build/lambda.zip (bundle chunks, app/, config/, config.ts, db/)
+pnpm run build          # seed DB + `vite build` -> dist/handler.mjs + chunks
+pnpm run check          # serve GET /posts from dist/ alone
+pnpm run package        # build/lambda.zip (bundle chunks, db/)
 pnpm run invoke:local   # run it under public.ecr.aws/lambda/nodejs:26 (Runtime Interface Emulator)
 pnpm run deploy         # terraform apply in infra/: function + public Function URL
 ```
@@ -40,19 +41,18 @@ function's environment, so keep the state private.
 
 - `serverless/lambda.ts` exposes an API Gateway v2 / Function URL `handler`, a fetch-style `fetch` and a
   raw `rack` entry. It boots during Lambda's INIT phase by calling `.trails/entry.generated.js`'s default export, which
-  `trails build` writes. It reuses the website's `packages/website/src/lib/frontiers/rack-bridge.ts`.
+  the build writes. The request and response bridge is `@blazetrails/vite-server-trails/runtime`.
 - `config/database.ts` imports the adapter modules the app is configured with. The built-in
   adapters' `ConnectionAdapters.loadPath` specifiers are computed, so a bundler only pulls in the
-  driver of an adapter the app imports. `bundle.mjs` needs no driver stub.
-- `pnpm check:vite` (`bundle-vite.mjs`) builds the app as a Vite (Rollup) SSR bundle and serves
-  `GET /posts` from it, through `trailsPlugin({ target: "node" })`. `pnpm build` seeds its database.
-- The bundle is split (`splitting: true`). `libxml2-wasm` is reached only through
-  `Nokogiri.loadPath["nokogiri/extension"]`, a dynamic import, and esbuild's lazy initialisation of
-  an inlined top-level-await module never settles. A split chunk is a real ES module.
+  driver of an adapter the app imports.
+- `vite.config.ts` is `trailsPlugin({ target: "serverless-lambda" })`. The bundle holds the autoload
+  manifest and the compiled views, so the package ships no `app/` or `config/`.
+- The bundle is split: a dynamic import, such as the one that reaches `libxml2-wasm`, is a chunk of
+  its own.
 - `/var/task` is read-only, so the seed DB is copied to `/tmp` at cold start, and the production logger
   writes to stdout.
 - `config.ts` is the generated app's rackup file. `Application.findRoot` looks for it to find the app
-  root, and the `trails build` boot map is rooted the same way.
+  root; the bundle answers for it, and for the autoload roots, without the files.
 - With `PGHOST` set, `config/database.ts` uses the `postgresql` adapter, with TLS through pg's own `ssl`
   option. The boot verifies one connection after `trails build`'s entry runs, as a workaround for
   `pg-first-model-read-after-boot-flush-hits-cold-type-map`.

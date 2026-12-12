@@ -26,7 +26,7 @@ export class ConditionalGet {
       response[0] = 304;
       hashDelete(headers, CONTENT_TYPE);
       hashDelete(headers, CONTENT_LENGTH);
-      if (rbObjRespondTo(body, "close")) body.close();
+      if (rbObjRespondTo(body, "close")) await body.close();
       response[2] = [];
     }
 

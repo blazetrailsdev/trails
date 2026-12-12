@@ -31,7 +31,7 @@ describe("LiveSmokeTest", () => {
       chunks.push(typeof c === "string" ? c : new TextDecoder().decode(c));
     if (Array.isArray(body)) body.forEach(push);
     else await (body as { each(b: typeof push): Promise<void> }).each(push);
-    lastResponse = new MockResponse(
+    lastResponse = await MockResponse.new(
       status,
       "toA" in headers ? Object.fromEntries(headers.toA()) : headers,
       [chunks.join("")],

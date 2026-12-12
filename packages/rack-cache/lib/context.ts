@@ -122,11 +122,12 @@ export class Context {
     }
 
     if ((this._request.isGet() || this._request.isHead()) && this.isNotModified(response)) {
-      response.notModifiedBang();
+      await response.notModifiedBang();
     }
 
     if (this._request.isHead()) {
-      if (rbObjRespondTo(response.body, "close")) (response.body as { close(): unknown }).close();
+      if (rbObjRespondTo(response.body, "close"))
+        await (response.body as { close(): unknown }).close();
       response.body = [];
     }
     return response.toA();
@@ -282,7 +283,8 @@ export class Context {
         entry.headers.set(name, value);
       }
 
-      if (rbObjRespondTo(response.body, "close")) (response.body as { close(): unknown }).close();
+      if (rbObjRespondTo(response.body, "close"))
+        await (response.body as { close(): unknown }).close();
 
       response = entry;
     } else {

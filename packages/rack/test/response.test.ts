@@ -639,10 +639,10 @@ it("handles string reuse in existing body when calling #write", () => {
   expect([...result]).toEqual(["Large", " larg", "e fil", "e con", "tent", " written"]);
 });
 
-it("calls close on #body", () => {
+it("calls close on #body", async () => {
   const res = new Response();
   res.body = new StringIO();
-  res.close();
+  await res.close();
   expect(res.body.isClosed()).toBeTruthy();
 });
 
