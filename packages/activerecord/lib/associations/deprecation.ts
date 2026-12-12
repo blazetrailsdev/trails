@@ -1,6 +1,11 @@
-import { callerLocations, Notifications, toSentence } from "@blazetrails/activesupport";
+import { Notifications, toSentence } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { excSetBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import {
+  excSetBacktrace,
+  type Location,
+  rbFCaller,
+  rbFCallerLocations,
+} from "@blazetrails/ruby-compat/backtrace-location";
 import { Version } from "@blazetrails/ruby-compat/gem/version";
 import { rbModName, rtest } from "@blazetrails/ruby-compat/object";
 import { RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
@@ -104,8 +109,8 @@ export class Deprecation {
   }
 
   /** @internal */
-  private static cleanLocations(): ReturnType<typeof callerLocations> {
-    return this.backtraceCleaner().cleanLocations(callerLocations());
+  private static cleanLocations(): Location[] {
+    return this.backtraceCleaner().cleanLocations(rbFCallerLocations());
   }
 
   /** @internal */

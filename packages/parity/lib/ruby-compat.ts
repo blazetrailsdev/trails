@@ -78,6 +78,7 @@ export const RUBY_COMPAT_EXPORTS = new Map<string, string>([
   ["Kernel#Float", "kernelFloat"],
   ["Kernel#Integer", "kernelInteger"],
   ["Kernel#caller", "rbFCaller"],
+  ["Kernel#caller_locations", "rbFCallerLocations"],
   ["Kernel#catch", "kernelCatch"],
   ["Kernel#dup", "rbObjDup"],
   ["Kernel#inspect", "rbInspect"],

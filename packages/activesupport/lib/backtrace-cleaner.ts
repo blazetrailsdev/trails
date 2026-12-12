@@ -56,7 +56,7 @@ export class BacktraceCleaner {
     return this.clean(backtrace, kind);
   }
 
-  cleanLocations<T extends object>(locations: T[], kind: CleanKind = "silent"): T[] {
+  cleanLocations(locations: Location[], kind: CleanKind = "silent"): Location[] {
     return locations.filter((location) => this.cleanFrame(location, kind) != null);
   }
 
