@@ -1505,6 +1505,7 @@ describe("AppGeneratorTest", () => {
       expect(pkg.scripts.build).toBe("trails build && cp -R bin dist/");
       expect(pkg.scripts.postinstall).toBeUndefined();
       expect(pkg.devDependencies["@blazetrails/trails-tsc"]).toBeDefined();
+      expect(pkg.devDependencies["@blazetrails/vite-plugin-trails"]).toBeDefined();
       expect(pkg.dependencies["@blazetrails/trails"]).toBeDefined();
       expect(pkg.devDependencies["@types/node"]).toBeDefined();
     });
@@ -1685,7 +1686,7 @@ describe("AppGeneratorTest", () => {
     });
     await t.assertFile("my-app/vite.config.ts", (viteConfig: string) => {
       expect(viteConfig).toContain(
-        `import { trailsPlugin } from "@blazetrails/vite-server-trails";`,
+        `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";`,
       );
       expect(viteConfig).toContain("plugins: [trailsPlugin()],");
     });

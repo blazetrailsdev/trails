@@ -8,20 +8,20 @@ const pkg = join(import.meta.dirname, "..");
 const trailties = join(pkg, "../trailties");
 const vite = join(pkg, "node_modules/vite/bin/vite.js");
 const rackup = join(pkg, "node_modules/@blazetrails/rackup/bin/rackup.js");
-const PLUGIN = "node_modules/@blazetrails/vite-server-trails";
+const PLUGIN = "node_modules/@blazetrails/vite-plugin-trails";
 
 const WITHOUT_VITE = `import { registerHooks } from "node:module";
 registerHooks({
   resolve(specifier, context, next) {
     const resolved = next(specifier, context);
-    if (/\\/node_modules\\/(vite|rollup|esbuild)\\/|\\/vite-server-trails\\//.test(resolved.url))
+    if (/\\/node_modules\\/(vite|rollup|esbuild)\\/|\\/vite-plugin-trails\\//.test(resolved.url))
       throw new Error("not installed: " + resolved.url);
     return resolved;
   },
 });
 `;
 
-const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-server-trails";
+const CONFIG = (options: string) => `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 export default {
   plugins: [trailsPlugin(${options})],
   publicDir: false,

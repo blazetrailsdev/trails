@@ -1971,11 +1971,11 @@ dependencies, not ports.
   knowledge lives in `@blazetrails/vite-assets` (the `vite_ruby` port) and
   `@blazetrails/vite-trails`.
 - Both packages handle only the app's browser assets, and remain ports of
-  their gems. `@blazetrails/vite-server-trails` is the one package that hosts
+  their gems. `@blazetrails/vite-plugin-trails` is the one package that hosts
   a trails application in Vite; it may import both, and no framework package
   imports it. The website build imports none of the three. A generated app's vite
   config, and this repo's own vitest config for the trailties project,
-  import `vite-server-trails` and neither of the other two. An
+  import `vite-plugin-trails` and neither of the other two. An
   ESLint `no-restricted-imports` boundary enforces this.
 - `@blazetrails/turbo` and `@blazetrails/stimulus` (the turbo-rails and
   stimulus-rails ports) stay Vite-free. Their `turbo:install` and
@@ -2004,10 +2004,11 @@ dependencies, not ports.
   `entrypoints/`, `./controllers` does not resolve, and vite-plugin-ruby's
   `~` alias names `sourceCodeDir`. Ruled by the operator on 2026-11-18.
 - `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
-  `@blazetrails/vite-server-trails` (RFC 0286, open questions 1 and 4 ruled
-  by the operator on 2026-12-10). The generated `vite.config.ts` adds
-  `trailsPlugin()` with no `app`, so it supplies the application's import
-  graph under vitest and leaves how `trails server` runs unchanged.
+  `@blazetrails/vite-plugin-trails` (RFC 0286, open question 1 ruled by the
+  operator on 2026-12-10, question 4 on 2026-12-11). The generated
+  `vite.config.ts` adds `trailsPlugin()` with no `app`, so it supplies the
+  application's import graph under vitest and leaves how `trails server` runs
+  unchanged.
 - Package and identifier names follow the `rails` → `trails` token rename
   in `docs/ruby-ts-conventions.md`, compound names included: `vite_rails`
   is `@blazetrails/vite-trails` and `ViteRails::*` is `ViteTrails::*`.

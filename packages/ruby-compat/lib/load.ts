@@ -112,7 +112,7 @@ export function isCompiledFile(fname: string): boolean {
  * The thunk {@link registerCompiledFiles} registered for the expanded path
  * `full`, else for its `.js` sibling, the import `load_iseq_eval`
  * (`vendor/ruby/v3.3.11/load.c:744`) makes of it. Zeitwerk reads it for a
- * file a loader owns, so a table `@blazetrails/vite-server-trails`'s
+ * file a loader owns, so a table `@blazetrails/vite-plugin-trails`'s
  * `import.meta.glob` registers serves both.
  *
  * @nativeForm none

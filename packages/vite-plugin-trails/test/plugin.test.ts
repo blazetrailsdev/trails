@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
+import { Handler } from "@blazetrails/rackup";
 import { trailsPlugin } from "../lib/plugin.js";
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (e?: unknown) => void) => void;
@@ -124,6 +125,30 @@ describe("trailsPlugin", () => {
       const err = next.mock.calls[0][0];
       expect(err).toBeInstanceOf(Error);
       expect((err as Error).message).toContain("too large");
+    }
+  });
+
+  it("keeps one handler across a Vite restart", async () => {
+    const service = vi.spyOn(Handler.Node.prototype, "service").mockResolvedValue(undefined);
+    try {
+      const plugin = trailsPlugin({ app: okApp });
+      for (let i = 0; i < 2; i++) {
+        const middlewares: Middleware[] = [];
+        const fakeServer = {
+          config: { server: { port: 3000 } },
+          httpServer: null,
+          middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
+        };
+        const registerFn = await (plugin as unknown as ServerHook).configureServer(fakeServer);
+        registerFn();
+        const res = new ServerResponse(new IncomingMessage(new Socket()));
+        middlewares[0](createMockReq({}), res, vi.fn());
+      }
+      const [first, second] = service.mock.contexts;
+      expect(first).toBeInstanceOf(Handler.Node);
+      expect(second).toBe(first);
+    } finally {
+      service.mockRestore();
     }
   });
 

@@ -3,7 +3,7 @@ import path from "path";
 import os from "os";
 import { DurationSequencer } from "./scripts/ci/duration-sequencer.js";
 import { isolationDistPath, isolationDistResolver } from "./scripts/ci/isolation-dist-resolver.js";
-import { autoloadPlugin } from "./packages/vite-server-trails/lib/autoload.js";
+import { autoloadPlugin } from "./packages/vite-plugin-trails/lib/autoload.js";
 import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-forks-default.js";
 
 // AR_DB_FORKS (read in test-setup-worker-db.ts) requests a vitest worker
@@ -537,9 +537,9 @@ const alias = {
   "@blazetrails/zeitwerk": path.resolve(__dirname, "packages/zeitwerk/lib/zeitwerk.ts"),
   "@blazetrails/vite-assets/": path.resolve(__dirname, "packages/vite-assets/lib") + "/",
   "@blazetrails/vite-assets": path.resolve(__dirname, "packages/vite-assets/lib/index.ts"),
-  "@blazetrails/vite-server-trails": path.resolve(
+  "@blazetrails/vite-plugin-trails": path.resolve(
     __dirname,
-    "packages/vite-server-trails/lib/index.ts",
+    "packages/vite-plugin-trails/lib/index.ts",
   ),
   "@blazetrails/vite-trails/": path.resolve(__dirname, "packages/vite-trails/lib") + "/",
   "@blazetrails/vite-trails": path.resolve(__dirname, "packages/vite-trails/lib/index.ts"),
@@ -975,7 +975,7 @@ export default defineConfig({
             "packages/zeitwerk/**",
             "packages/vite-assets/**",
             "packages/vite-trails/**",
-            "packages/vite-server-trails/**",
+            "packages/vite-plugin-trails/**",
             "packages/stimulus/**",
             "packages/fugit/**",
             "packages/sqlite3/**",
@@ -1039,7 +1039,7 @@ export default defineConfig({
             : undefined,
           include: [
             "packages/trailties/test/**/*.test.ts",
-            "packages/vite-server-trails/test/**/*.test.ts",
+            "packages/vite-plugin-trails/test/**/*.test.ts",
             "packages/solid-cable/test/generators/**/*.test.ts",
             "packages/solid-queue/test/generators/**/*.test.ts",
             "packages/solid-queue/test/update-generator.test.ts",

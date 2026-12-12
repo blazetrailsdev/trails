@@ -1,7 +1,7 @@
 // Builds the app as a Vite (Rollup) SSR bundle and serves one request from it, the check for
 // Vite-based serverless hosts. `trailsPlugin` writes `.trails/`; run after `pnpm build`, which
 // seeds the database. The second run inlines every dynamic import, as Vite's `webworker` SSR target does.
-import { trailsPlugin } from "@blazetrails/vite-server-trails";
+import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 import { createBuilder } from "vite";
 import { copyFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
