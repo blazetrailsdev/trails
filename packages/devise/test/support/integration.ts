@@ -1,16 +1,18 @@
 import { expect } from "vitest";
 import { getAllByLabelText, getAllByRole } from "@testing-library/dom";
 import { JSDOM } from "jsdom";
+import { ActionDispatch } from "@blazetrails/actionpack";
 import { IntegrationTest, type TestResponse } from "@blazetrails/actionpack/testing";
 import { Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Admin } from "../trails-app/app/active-record/admin.js";
 import { User } from "../trails-app/app/active-record/user.js";
 
 type Options = Record<string, unknown>;
-
+type Rendered = { _templates: string[] };
 type Field = HTMLInputElement;
 type SignInOptions = Options & { visit?: string | false };
 type Block = () => void | Promise<void>;
@@ -161,16 +163,18 @@ rbModDefineMethod(IntegrationTest, "prependHost", function (this: Host, url: str
   return url;
 });
 
-let renderedTemplates: string[] = [];
-Notifications.subscribe("start_processing.action_controller", () => {
-  renderedTemplates = [];
-});
-Notifications.subscribe("!render_template.action_view", (...args: unknown[]) => {
-  const { virtual_path } = args.at(-1) as { virtual_path: string | null };
-  if (virtual_path != null) renderedTemplates.push(virtual_path);
+prepend(ActionDispatch.Integration.Session, {
+  process(this: Rendered, ...args: unknown[]): Promise<unknown> {
+    this._templates = [];
+    const record = (...event: unknown[]) =>
+      this._templates.push((event.at(-1) as { virtual_path: string }).virtual_path);
+    return Notifications.subscribed(record, "!render_template.action_view", () =>
+      rbCallSuper(this, ActionDispatch.Integration.Session.prototype.process, ...args),
+    );
+  },
 });
 rbModDefineMethod(IntegrationTest, "assertTemplate", function (this: Host, options: string) {
-  expect(renderedTemplates).toContain(options);
+  expect((this.integrationSession as unknown as Rendered)._templates).toContain(options);
 });
 
 rbModDefineMethod(IntegrationTest, "doc", {
