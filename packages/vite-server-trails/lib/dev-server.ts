@@ -1,6 +1,10 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getHttpAsync, type HttpServer } from "@blazetrails/ruby-compat/http-adapter";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { atExit, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Handler } from "@blazetrails/rackup";
 import {
   createServer,
@@ -8,6 +12,7 @@ import {
   type Plugin,
   type PluginOption,
   type ServerOptions,
+  type UserConfig,
   type ViteDevServer,
 } from "vite";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
@@ -22,6 +27,8 @@ export interface DevServerOptions {
 
 type HmrServer = NonNullable<Exclude<ServerOptions["hmr"], boolean>>["server"];
 type ConnectRequest = Parameters<ViteDevServer["middlewares"]["handle"]>;
+
+const WILDCARD_HOSTS = ["", "0.0.0.0", "::", "::1"];
 
 /** @noRailsEquivalent PERMANENT */
 async function viteConfigFile(cwd: string): Promise<string | false> {
@@ -115,7 +122,15 @@ export class DevServer {
     return new Promise((resolve) => server.server!.httpServer!.on("close", resolve));
   }
 
+  private viteRubyHost(): string {
+    return WILDCARD_HOSTS.includes(this.host) ? "localhost" : this.host;
+  }
+
   private async createServerMode(): Promise<void> {
+    setEnv("VITE_RUBY_HOST", this.viteRubyHost());
+    setEnv("VITE_RUBY_PORT", String(this.port));
+    setEnv("VITE_RUBY_HTTPS", "false");
+    setEnv("VITE_RUBY_SKIP_PROXY", "false");
     const http = await getHttpAsync();
     const httpServer = http.createServer((req, res) => {
       const [connectReq, connectRes] = [req, res] as unknown as ConnectRequest;
@@ -131,29 +146,57 @@ export class DevServer {
     this.httpServer = httpServer;
     this.server = await createServer({
       configFile: await viteConfigFile(this.cwd),
-      server: {
-        middlewareMode: true,
-        hmr: { server: httpServer as unknown as HmrServer },
-        cors: false,
-      },
+      plugins: [
+        {
+          name: "trails:hmr-server",
+          enforce: "post",
+          config: ({ server, viteRuby }: UserConfig & { viteRuby?: { port: number } }) => {
+            const hmr = server?.hmr;
+            if (typeof hmr === "object" && hmr.clientPort === viteRuby?.port) delete hmr.clientPort;
+            return { server: { hmr: { server: httpServer as unknown as HmrServer } } };
+          },
+        },
+      ],
+      server: { middlewareMode: true, cors: false },
       logLevel: "warn",
       appType: "custom",
     });
     this.api = serverModeApi(this.server.config.plugins);
   }
 
-  private listen(): Promise<HttpServer> {
+  private async listen(): Promise<HttpServer> {
     const httpServer = this.httpServer!;
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       httpServer.once("error", reject);
       httpServer.listen(this.port, this.host, () => {
         httpServer.off("error", reject);
-        const address = httpServer.address();
-        const port = typeof address === "object" && address !== null ? address.port : this.port;
-        console.log(`* Listening on http://${this.host}:${port}`);
-        resolve(httpServer);
+        resolve();
       });
     });
+    const address = httpServer.address();
+    const port = typeof address === "object" && address !== null ? address.port : this.port;
+    await this.writeDevServerMeta(port);
+    console.log(`* Listening on http://${this.host}:${port}`);
+    return httpServer;
+  }
+
+  private async writeDevServerMeta(port: number): Promise<void> {
+    const { viteRuby } = this.server!.config as { viteRuby?: { mode: string; port: number } };
+    if (viteRuby === undefined) return;
+    const path = File.join(this.cwd, "tmp", `vite-ruby-${viteRuby.mode}.json`);
+    const host = this.viteRubyHost();
+    await FileUtils.mkdirPAsync(File.dirname(path));
+    await File.writeAsync(
+      path,
+      JSON.stringify({
+        url: `http://${host}:${port}`,
+        host,
+        port: viteRuby.port,
+        https: false,
+        pid: Process.pid,
+      }),
+    );
+    atExit(() => FileUtils.rmF(path));
   }
 
   async start(): Promise<void> {

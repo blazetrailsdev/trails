@@ -3018,9 +3018,18 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/vite-trails':
+        specifier: workspace:*
+        version: link:../vite-trails
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../zeitwerk
+      vite-plugin-ruby:
+        specifier: ^5.2.6
+        version: 5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/vite-trails:
     dependencies:

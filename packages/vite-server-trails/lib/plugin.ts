@@ -1,5 +1,6 @@
 import {
   createRunnableDevEnvironment,
+  type Connect,
   type Plugin,
   type RunnableDevEnvironment,
   type ViteDevServer,
@@ -8,6 +9,7 @@ import { Handler } from "@blazetrails/rackup";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import { autoloadPlugin } from "./autoload.js";
@@ -77,6 +79,10 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       await runner.import(path);
       Trails.application!.config.beforeInitialize((app) => {
         app.config.enableReloading = false;
+        const { middleware } = app.config;
+        type Middleware = Parameters<typeof middleware.delete>[0];
+        const { ViteAssets } = TopLevel as { ViteAssets?: { DevServerProxy: Middleware } };
+        if (ViteAssets !== undefined) middleware.delete(ViteAssets.DevServerProxy);
       });
     },
   };
@@ -172,11 +178,23 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
             socket.destroy();
           });
       });
+      const service: Connect.NextHandleFunction = (req, res, next) => {
+        if (api.app === undefined) return next();
+        handler ??= new node(api.app);
+        handler.service(req, res).catch(next);
+      };
+      const { base } = server.config;
+      const isBaseSplit = api.server && base !== "/";
+      if (isBaseSplit) {
+        server.middlewares.use((req, res, next) =>
+          req.url!.startsWith(base) ? next() : service(req, res, next),
+        );
+      }
       return () => {
         server.middlewares.use((req, res, next) => {
-          if (api.app === undefined) return next();
-          handler ??= new node(api.app);
-          handler.service(req, res).catch(next);
+          if (res.writableEnded) return;
+          if (isBaseSplit) req.url = req.originalUrl;
+          service(req, res, next);
         });
       };
     },
