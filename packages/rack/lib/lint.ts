@@ -9,7 +9,8 @@ import {
   rbObjAsString,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
-import { rbCheckArrayType, each } from "@blazetrails/ruby-compat/array";
+import { each } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { stringInspect } from "@blazetrails/ruby-compat/string/inspect";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -653,15 +654,18 @@ export class Wrapper {
     }
   }
 
-  close(): void {
+  close(): void | Promise<void> {
     this._closed = true;
 
-    if (rbObjRespondTo(this._body, "close")) this._body.close();
+    const closed = rbObjRespondTo(this._body, "close") ? this._body.close() : undefined;
 
-    const index = this._lint.indexOf(this);
-    if (!this.env!["rack.lint"].slice(0, index + 1).every((lint: Wrapper) => lint._closed)) {
-      throw new LintError("Body has not been closed");
-    }
+    const finish = () => {
+      const index = this._lint.indexOf(this);
+      if (!this.env!["rack.lint"].slice(0, index + 1).every((lint: Wrapper) => lint._closed)) {
+        throw new LintError("Body has not been closed");
+      }
+    };
+    return closed instanceof Promise ? closed.then(finish) : finish();
   }
 
   verifyToPath(): void {
@@ -736,16 +740,20 @@ export class Wrapper {
     }
   }
 
-  toAry(): string[] {
-    try {
-      const content = rbCheckArrayType(this._body) as string[];
+  toAry(): string[] | Promise<string[]> {
+    const verify = (content: string[]) => {
       if (!rbEqual(content, toEnum<string>(this._body).toA())) {
         throw new LintError("#to_ary not identical to contents produced by calling #each");
       }
       return content;
-    } finally {
-      this.close();
-    }
+    };
+    return rbEnsure<string[] | Promise<string[]>>(
+      () => {
+        const content = Array.isArray(this._body) ? this._body : this._body.toAry();
+        return content instanceof Promise ? content.then(verify) : verify(content);
+      },
+      () => this.close(),
+    );
   }
 
   call(stream: any): unknown {

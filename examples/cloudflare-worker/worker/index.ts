@@ -1,3 +1,4 @@
+import "./temporal.ts";
 import { Base } from "@blazetrails/activerecord";
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 import { setEnv } from "@blazetrails/ruby-compat";
@@ -5,7 +6,7 @@ import { Trails } from "@blazetrails/trailties";
 import {
   requestToRackEnvWithBody,
   rackResponseToFetchResponse,
-} from "../../serverless-lambda/serverless/rack-bridge.ts";
+} from "@blazetrails/vite-server-trails/runtime";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -15,7 +16,7 @@ let booted: Promise<typeof Trails.application> | undefined;
 function boot(env: Env) {
   booted ??= (async () => {
     setEnv("DATABASE_URL", env.HYPERDRIVE.connectionString);
-    await import("../.trails/entry.generated.js");
+    await (await import("../.trails/entry.generated.js")).default();
     return Trails.application;
   })().catch((e: unknown) => {
     booted = undefined;

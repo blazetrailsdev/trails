@@ -80,7 +80,7 @@ describe("ConnectionManagementTest", () => {
 
   it("connections are cleared after body close", async () => {
     const [, , body] = await management(env);
-    (body as BodyProxy).close();
+    await (body as BodyProxy).close();
     expect(Base.connectionHandler.hasActiveConnections("all")).toBeFalsy();
   });
 
@@ -91,7 +91,7 @@ describe("ConnectionManagementTest", () => {
         expect(await Base.leaseConnection()).toBeTruthy();
         expect(Base.connectionHandler.hasActiveConnections("all")).toBeTruthy();
         const [, , body] = await management(env);
-        (body as BodyProxy).close();
+        await (body as BodyProxy).close();
         expect(Base.connectionHandler.hasActiveConnections("all")).toBeFalsy();
       }).join();
     } finally {
@@ -102,7 +102,7 @@ describe("ConnectionManagementTest", () => {
   it("active connections are not cleared on body close during transaction", async () => {
     await Base.transaction(async () => {
       const [, , body] = await management(env);
-      (body as BodyProxy).close();
+      await (body as BodyProxy).close();
       expect(Base.connectionHandler.hasActiveConnections("all")).toBeTruthy();
     });
   });

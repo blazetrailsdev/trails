@@ -303,7 +303,7 @@ export class Node {
             await partial(stream);
             return;
           }
-          const ary = _arrayBody(env, status, headers, body);
+          const ary = await _arrayBody(env, status, headers, body);
           if (ary !== null) {
             const sent = sentHeaders(headers);
             sent["content-length"] = String(
@@ -527,12 +527,12 @@ export class Node {
 }
 
 /** @perf 20% — PERMANENT */
-function _arrayBody(
+async function _arrayBody(
   env: RackEnv,
   status: number,
   headers: RackResponse[1],
   body: unknown,
-): (string | Uint8Array)[] | null {
+): Promise<(string | Uint8Array)[] | null> {
   if (
     env[REQUEST_METHOD] === "HEAD" ||
     status === 205 ||
@@ -545,7 +545,11 @@ function _arrayBody(
     if (name === "content-length" || name === "transfer-encoding") return null;
   }
   const toAry = (body as { toAry?: () => unknown } | null)?.toAry;
-  const ary = Array.isArray(body) ? body : typeof toAry === "function" ? toAry.call(body) : null;
+  const ary = Array.isArray(body)
+    ? body
+    : typeof toAry === "function"
+      ? await toAry.call(body)
+      : null;
   if (!Array.isArray(ary)) return null;
   for (const chunk of ary) {
     if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) return null;

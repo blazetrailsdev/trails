@@ -21,7 +21,7 @@ on:
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
     #                         the nightly / the weekly sweep / workflow_dispatch).
-    #   run-vite-bundle     — the serverless-lambda Vite SSR bundle check in
+    #   run-vite-bundle     — the serverless-lambda `vite build` check in
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
     #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
@@ -1140,13 +1140,13 @@ jobs:
       - uses: ./.github/actions/cache-build
       - run: pnpm build
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
-      # The serverless spike as a Vite (Rollup) SSR bundle, serving GET /posts: guards
-      # module-eval cycles and `trails build`'s entry order on a Vite host. Nightly, or the
-      # `run-vite-bundle` label.
+      # The serverless-lambda example's `vite build`, serving GET /posts from a directory
+      # that holds only its output: guards module-eval cycles and `trails build`'s entry
+      # order in one bundle. Nightly, or the `run-vite-bundle` label.
       - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda build
       - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
-        run: pnpm --filter @blazetrails/example-serverless-lambda check:vite
+        run: pnpm --filter @blazetrails/example-serverless-lambda check
 
   bun-tests:
     name: Bun Tests (non-blocking)

@@ -73,7 +73,7 @@ export class Deflater {
       default: {
         const message = `An acceptable encoding for the requested resource ${request.fullpath} could not be found.`;
         const bp = new BodyProxy([message], () => {
-          if (typeof body?.close === "function") body.close();
+          if (typeof body?.close === "function") return body.close();
         });
         return [
           406,
@@ -165,8 +165,8 @@ export class GzipStream {
     this.writer.call(undefined, data);
   }
 
-  close(): void {
-    if (typeof this.body.close === "function") this.body.close();
+  close(): void | Promise<void> {
+    if (typeof this.body.close === "function") return this.body.close();
   }
 }
 
