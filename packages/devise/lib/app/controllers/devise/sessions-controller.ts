@@ -46,7 +46,7 @@ export class SessionsController extends DeviseController {
       : await this.signOut(this.resourceName());
     if (signedOut) await this.setFlashMessageBang("notice", "signed_out");
     if (block) await rbProcCall(block);
-    await this.respondToOnDestroy({ nonNavigationalStatus: "no_content" });
+    await this.respondToOnDestroy({ nonNavigationalStatus: ":no_content" });
   }
 
   /** @internal */
@@ -68,7 +68,7 @@ export class SessionsController extends DeviseController {
   protected authOptions(): Options {
     return {
       scope: this.resourceName(),
-      recall: `${this.controllerPath}#new`,
+      recall: `${this.controllerPath()}#new`,
       locale: I18n.locale(),
     };
   }
@@ -83,7 +83,7 @@ export class SessionsController extends DeviseController {
     if (await this.isAllSignedOut()) {
       await this.setFlashMessageBang("notice", "already_signed_out");
 
-      await this.respondToOnDestroy({ nonNavigationalStatus: "unauthorized" });
+      await this.respondToOnDestroy({ nonNavigationalStatus: ":unauthorized" });
     }
   }
 
@@ -99,7 +99,7 @@ export class SessionsController extends DeviseController {
 
   /** @internal */
   private respondToOnDestroy({
-    nonNavigationalStatus = "no_content",
+    nonNavigationalStatus = ":no_content",
   }: { nonNavigationalStatus?: string } = {}): unknown {
     return this.respondTo((format: Format) => {
       format.all(() => this.head(nonNavigationalStatus));
