@@ -84,13 +84,9 @@ describe("AbstractStoreTest", () => {
       "action_dispatch.cookies_same_site_protection": () => ":strict",
     });
 
-    const response = new MockResponse(...((await stack.call(env)) as [number, never, never]));
+    const response = await MockResponse.new(...((await stack.call(env)) as [number, never, never]));
 
-    t.assertSetCookieAttributes(
-      "_session_id",
-      "SameSite=Strict",
-      response.headers["set-cookie"] as string,
-    );
+    t.assertSetCookieAttributes("_session_id", "SameSite=Strict", response.headers["set-cookie"]);
   });
 
   it("store composed from the mixins gets same site from env", async () => {
@@ -118,15 +114,11 @@ describe("AbstractStoreTest", () => {
       "action_dispatch.cookies_same_site_protection": () => ":strict",
     });
 
-    const response = new MockResponse(
+    const response = await MockResponse.new(
       ...((await new StoreClass(writeSession as never).call(env)) as [number, never, never]),
     );
 
-    t.assertSetCookieAttributes(
-      "_session_id",
-      "SameSite=Strict",
-      response.headers["set-cookie"] as string,
-    );
+    t.assertSetCookieAttributes("_session_id", "SameSite=Strict", response.headers["set-cookie"]);
   });
 
   it("new session object is merged with old", async () => {

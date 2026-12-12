@@ -192,8 +192,8 @@ export class DebugExceptions {
       const [, headers, body] = response;
 
       if (hashAref(headers, X_CASCADE) === "pass") {
-        const closable = body as { close?: () => void };
-        if (typeof closable.close === "function") closable.close();
+        const closable = body as { close?: () => unknown };
+        if (typeof closable.close === "function") await closable.close();
         throw new RoutingError(
           `No route matches [${env["REQUEST_METHOD"]}] ${rbInspect(env["PATH_INFO"])}`,
         );

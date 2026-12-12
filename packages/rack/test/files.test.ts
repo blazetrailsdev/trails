@@ -185,7 +185,7 @@ it("returns bodies that do not respond to #to_path if a byte range is requested"
 it("returns correct byte range in body", async () => {
   const env = MockRequest.envFor("/cgi/test");
   env["HTTP_RANGE"] = "bytes=22-33";
-  const res = new MockResponse(...(await files(DOCROOT).call(env)));
+  const res = await MockResponse.new(...(await files(DOCROOT).call(env)));
 
   expect(res.status).toBe(206);
   expect(res.get("content-length")).toBe("12");
@@ -202,7 +202,7 @@ it("handles cases where the file is truncated during request", async () => {
     }
   })(DOCROOT);
 
-  const res = new MockResponse(...(await files.call(env)));
+  const res = await MockResponse.new(...(await files.call(env)));
   expect(res.status).toBe(206);
   expect(res.length).toBe(209);
   res.finish();
@@ -214,7 +214,7 @@ it("handles cases where the file is truncated during request", async () => {
 it("returns correct multiple byte ranges in body", async () => {
   const env = MockRequest.envFor("/cgi/test");
   env["HTTP_RANGE"] = "bytes=22-33, 60-80";
-  const res = new MockResponse(...(await files(DOCROOT).call(env)));
+  const res = await MockResponse.new(...(await files(DOCROOT).call(env)));
 
   expect(res.status).toBe(206);
   expect(res.get("content-length")).toBe("191");
@@ -239,7 +239,7 @@ content-range: bytes 60-80/209\r
 it("returns 416 error and correct Content-Range for unsatisfiable byte range", async () => {
   const env = MockRequest.envFor("/cgi/test");
   env["HTTP_RANGE"] = "bytes=1234-5678";
-  const res = new MockResponse(...(await files(DOCROOT).call(env)));
+  const res = await MockResponse.new(...(await files(DOCROOT).call(env)));
 
   expect(res.status).toBe(416);
   expect(res.get("content-range")).toBe("bytes */209");
@@ -248,7 +248,7 @@ it("returns 416 error and correct Content-Range for unsatisfiable byte range", a
 it("ignores range when file size is 0 bytes", async () => {
   const env = MockRequest.envFor("/cgi/assets/images/favicon.ico");
   env["HTTP_RANGE"] = "bytes=0-1234";
-  const res = new MockResponse(...(await files(DOCROOT).call(env)));
+  const res = await MockResponse.new(...(await files(DOCROOT).call(env)));
 
   expect(res.status).toBe(200);
   expect(res.get("content-range")).toBeUndefined();

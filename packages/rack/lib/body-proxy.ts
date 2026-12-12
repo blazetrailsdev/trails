@@ -1,27 +1,29 @@
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Rack } from "./namespaces.js";
 
 export class BodyProxy {
   protected body: any;
-  private block: () => void;
+  private block: () => unknown;
   private _closed = false;
 
-  constructor(body: any, block: () => void) {
+  constructor(body: any, block: () => unknown) {
     this.body = body;
     this.block = block;
   }
 
-  close(): void {
+  close(): void | Promise<void> {
     if (this._closed) return;
     this._closed = true;
-    try {
-      if (rbObjRespondTo(this.body, "close")) {
-        this.body.close();
-      }
-    } finally {
-      this.block();
-    }
+    return rbEnsure<void | Promise<void>>(
+      () => {
+        if (rbObjRespondTo(this.body, "close")) {
+          return this.body.close();
+        }
+      },
+      () => this.block(),
+    );
   }
 
   get closed(): boolean {
@@ -58,16 +60,17 @@ export class BodyProxy {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  toArray(): any[] {
-    try {
-      if (Array.isArray(this.body)) return this.body;
-      if (typeof this.body.toArray === "function") return this.body.toArray();
-      const result: any[] = [];
-      this.each((item) => result.push(item));
-      return result;
-    } finally {
-      this.close();
-    }
+  toArray(): any[] | Promise<any[]> {
+    return rbEnsure<any[] | Promise<any[]>>(
+      () => {
+        if (Array.isArray(this.body)) return this.body;
+        if (typeof this.body.toArray === "function") return this.body.toArray();
+        const result: any[] = [];
+        this.each((item) => result.push(item));
+        return result;
+      },
+      () => this.close(),
+    );
   }
 
   respondToMissing(methodName: string, _includeAll = false): boolean {
@@ -90,11 +93,10 @@ export class BodyProxy {
           { receiver: this },
         );
       case "toAry":
-        try {
-          return rbFSend(this.body, methodName, ...args);
-        } finally {
-          this.close();
-        }
+        return rbEnsure(
+          () => rbFSend(this.body, methodName, ...args),
+          () => this.close(),
+        );
       default:
         return rbFSend(this.body, methodName, ...args);
     }

@@ -20,3 +20,34 @@ describe("ActionController::Metal#to_a", () => {
     expect(body).toEqual(["moved"]);
   });
 });
+
+describe("ActionController::Metal#set_response!", () => {
+  const assigned = async () => {
+    const state = { closed: false };
+    const controller = new RackArrayController();
+    const body = {
+      each() {},
+      async close() {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        state.closed = true;
+      },
+    };
+    await controller.setResponseBang([200, {}, body] as never);
+    return { state, controller };
+  };
+
+  it("waits for the replaced body's async close", async () => {
+    const { state, controller } = await assigned();
+    await controller.setResponseBang([200, {}, []]);
+
+    expect(state.closed).toBe(true);
+  });
+
+  it("raises from response=, which cannot wait", async () => {
+    const { controller } = await assigned();
+
+    expect(() => (controller.response = [200, {}, []] as never)).toThrow(
+      "response= cannot wait for a body whose close is async",
+    );
+  });
+});

@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ export default {
 };
 `;
 
-describe("vite build with target: node", () => {
+describe("vite build with a target", () => {
   let root = "";
   let child: ChildProcess | undefined;
   let env: NodeJS.ProcessEnv = {};
@@ -171,5 +172,105 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
       ]);
     },
     180_000,
+  );
+
+  it.each([
+    ["a list", '["installed", "linked"]'],
+    ["a RegExp", "/^(installed|linked)$/"],
+  ])(
+    "bundles only the packages noExternal names by %s",
+    async (_by, noExternal) => {
+      const linked = `${root}-linked`;
+      const modules = join(root, "node_modules");
+      for (const name of ["installed", "other", "linked"]) {
+        const dir = name === "linked" ? linked : join(modules, name);
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, "package.json"), JSON.stringify({ name, type: "module" }));
+        await writeFile(join(dir, "index.js"), `globalThis.marks = "body of ${name}";\n`);
+      }
+      await symlink(linked, join(modules, "linked"));
+      await writeFile(
+        join(root, "app/models/uses.ts"),
+        `import "installed";\nimport "linked";\nimport "other";\nexport class Uses {}\n`,
+      );
+      const config = CONFIG(`{ target: "node" }`);
+      const ssr = `environments: { ssr: { resolve: { noExternal: ${noExternal} } } }, publicDir`;
+      try {
+        await build("", config.replace("publicDir", ssr));
+      } finally {
+        await rm(linked, { recursive: true });
+      }
+
+      const dist = join(root, "dist");
+      const files = (await readdir(dist, { recursive: true })).filter((f) => f.endsWith(".js"));
+      const modulesCode = await Promise.all(files.map((f) => readFile(join(dist, f), "utf8")));
+      const code = modulesCode.join("\n");
+      expect(code.match(/body of \w+/g)!.sort()).toEqual(["body of installed", "body of linked"]);
+      const uses = await readFile(join(dist, "app/models/uses.js"), "utf8");
+      expect(uses).toMatch(/import ["'][^"']*other[^"']*["']/);
+      expect(code).not.toMatch(/from ["']@?installed|import ["'](installed|linked)/);
+      expect(code).toMatch(/from ["'][^"']*trailties[^"']*["']/);
+    },
+    180_000,
+  );
+
+  it.each([
+    ["cloudflare-worker", "worker/index.ts", "worker.js"],
+    ["serverless-lambda", "serverless/lambda.ts", "handler.mjs"],
+  ])(
+    "boots the %s bundle where no application file exists",
+    async (target, entry, output) => {
+      await mkdir(join(root, entry, ".."), { recursive: true });
+      const application = join(root, "config/application.ts");
+      const railties = ["active-record", "action-controller", "action-view"];
+      const imports = railties.map((name) => `import "@blazetrails/trailties/trailties/${name}";`);
+      const config = await readFile(application, "utf8");
+      await writeFile(application, config.replace(/import ".*\/all";/, imports.join("\n")));
+      await writeFile(
+        join(root, entry),
+        `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-server-trails/runtime";
+import { Trails } from "@blazetrails/trailties";
+import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
+process.env.DATABASE_URL = "postgres://localhost/none";
+let booted;
+const boot = async () => (await import("../.trails/entry.generated.js")).default();
+export default {
+  async fetch(request) {
+    await (booted ??= boot());
+    return rackResponseToFetchResponse(await Trails.application.call(await requestToRackEnvWithBody(request)));
+  },
+};
+`,
+      );
+      await build(
+        `{ target: ${JSON.stringify(target)} }`,
+        `import { trailsPlugin } from "@blazetrails/vite-server-trails";
+export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] };
+`,
+      );
+
+      const bare = await mkdtemp(join(tmpdir(), "trails-bundle-"));
+      await cp(join(root, "dist"), bare, { recursive: true });
+      try {
+        const files = await readdir(bare);
+        expect(files.length === 1).toBe(target === "cloudflare-worker");
+        await writeFile(join(bare, "package.json"), '{ "type": "module" }');
+        const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
+for (const path of ["/setting", "/posts/show"]) {
+  const response = await fetch(new Request("http://localhost" + path));
+  console.log("served", response.status, (await response.text()).includes(path === "/setting" ? "set at boot" : "<h1>Posts</h1>"));
+}
+process.exit();`;
+        const { stdout } = await promisify(execFile)(
+          process.execPath,
+          ["--input-type=module", "-e", script],
+          { cwd: bare, env },
+        );
+        expect(stdout.match(/^served .*$/gm)).toEqual(["served 200 true", "served 200 true"]);
+      } finally {
+        await rm(bare, { recursive: true, force: true });
+      }
+    },
+    240_000,
   );
 });

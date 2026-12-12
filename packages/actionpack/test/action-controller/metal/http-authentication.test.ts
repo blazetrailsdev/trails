@@ -23,7 +23,7 @@ const req = (auth?: string) => new Request(auth === undefined ? {} : { HTTP_AUTH
 async function controllerFor(request: Request): Promise<TestController> {
   const controller = new TestController();
   controller.setRequestBang(request);
-  controller.setResponseBang(await TestController.makeResponseBang(request));
+  await controller.setResponseBang(await TestController.makeResponseBang(request));
   return controller;
 }
 

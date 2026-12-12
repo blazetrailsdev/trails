@@ -166,7 +166,7 @@ describe("ControllerInstanceTests", () => {
     class EmptyController extends Base {}
     const empty = new EmptyController();
     empty.setRequestBang(Request.empty());
-    empty.setResponseBang(await EmptyController.makeResponseBang(empty.request));
+    await empty.setResponseBang(await EmptyController.makeResponseBang(empty.request));
     assertNot(empty.performed);
     await empty.setResponseBody(["sweet"]);
     assert(empty.performed);

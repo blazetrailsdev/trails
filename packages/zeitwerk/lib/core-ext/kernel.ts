@@ -33,7 +33,10 @@ export const _generations = new Map<string, number>();
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export function _installResolveHook(): void {
+export async function _installResolveHook(loader: Loader): Promise<void> {
+  if (loader.invalidator !== null) {
+    return loader.invalidator((path) => _reloadingLoader(path) === loader);
+  }
   if (_resolveHookInstalled) return;
 
   const adapter = getProcessAdapter();
@@ -108,15 +111,15 @@ function _evaluation(fname: string): (() => Promise<unknown>) | undefined {
   const cref = loader?.autoloads[fname];
   if (loader == null || cref === undefined) return undefined;
 
-  const thunk =
-    loader._generation === 1
-      ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
-      : undefined;
+  const isCurrent = loader._generation === 1 || loader.invalidator !== null;
+  const thunk = isCurrent
+    ? (compiledFileEvaluation(fname) ?? loader.imports?.[cref.path()])
+    : undefined;
   if (thunk !== undefined) return thunk;
-  if (loader._generation === 1) _tableFallback(loader, fname);
+  if (isCurrent) _tableFallback(loader, fname);
 
   const url = getPath().pathToFileURL!(fname);
-  if (loader._generation > 1) url.searchParams.set("zeitwerk", String(loader._generation));
+  if (!isCurrent) url.searchParams.set("zeitwerk", String(loader._generation));
   return () => loadImport(url.href, loader.importer);
 }
 

@@ -1,6 +1,5 @@
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { RackHeaders } from "./index.js";
-import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { CONTENT_LENGTH, TRANSFER_ENCODING, STATUS_WITH_NO_ENTITY_BODY } from "./constants.js";
 import type { RackApp } from "./mock-request.js";
@@ -24,7 +23,9 @@ export class ContentLength {
       !hashAref(headers, TRANSFER_ENCODING) &&
       rbObjRespondTo(body, "toAry")
     ) {
-      response[2] = body = rbCheckArrayType(body) as Array<string | Uint8Array>;
+      response[2] = body = (Array.isArray(body) ? body : await body.toAry()) as Array<
+        string | Uint8Array
+      >;
       const totalSize = body.reduce(
         (sum: number, chunk: string | Uint8Array) => sum + Buffer.byteLength(chunk),
         0,

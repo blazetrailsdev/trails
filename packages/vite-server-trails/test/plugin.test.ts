@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { trailsPlugin } from "../lib/plugin.js";
+import { requestToRackEnvWithBody } from "../lib/runtime.js";
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (e?: unknown) => void) => void;
 type ServerHook = { configureServer(server: unknown): Promise<() => void> };
@@ -39,6 +42,27 @@ describe("trailsPlugin", () => {
     const plugin = trailsPlugin({ app: okApp });
     expect(plugin.name).toBe("trails");
     expect(plugin.enforce).toBe("post");
+  });
+
+  it("raises on an unknown target, naming the known ones", () => {
+    const known = "node, cloudflare-worker, serverless-lambda";
+    expect(() => trailsPlugin({ target: "deno" as "node" })).toThrow(
+      new ArgumentError(`Unknown trailsPlugin target "deno": expected one of ${known}`),
+    );
+  });
+
+  it("hands an absent request body to Rack as bytes", async () => {
+    const env = await requestToRackEnvWithBody(new Request("http://localhost/"));
+
+    expect((env["rack.input"] as StringIO<Uint8Array>).read()).toEqual(new Uint8Array(0));
+  });
+
+  it("hands a binary request body to Rack as bytes", async () => {
+    const body = new Uint8Array([0xff, 0xd8, 0, 0x80]);
+    const request = new Request("http://example.com/", { method: "POST", body });
+    const env = await requestToRackEnvWithBody(request);
+    const input = env["rack.input"] as StringIO<Uint8Array>;
+    expect([input.read(2), input.read()]).toEqual([body.slice(0, 2), body.slice(2)]);
   });
 
   it("registers middleware via configureServer", async () => {
