@@ -46,6 +46,20 @@ describe("RakeMultiDbsTest", { concurrent: true, timeout: 600_000 }, () => {
   const versions = (output: string) =>
     [...output.matchAll(/^== (\d+).+migrated/gm)].map((m) => Number(m[1]));
 
+  async function dbCreateAndDrop(namespace: string, expectedDatabase: string): Promise<void> {
+    let output = await t.trails("db:create");
+    expect(output).toMatch(/Created database/);
+    assertMatchNamespace(namespace, output);
+    expect(output).not.toMatch(/already exists/);
+    expect(await exists(expectedDatabase)).toBeTruthy();
+
+    output = await t.trails("db:drop");
+    expect(output).toMatch(/Dropped database/);
+    assertMatchNamespace(namespace, output);
+    expect(output).not.toMatch(/does not exist/);
+    expect(await exists(expectedDatabase)).toBeFalsy();
+  }
+
   async function dbCreateAndDropNamespace(namespace: string, expectedDatabase: string) {
     let output = await t.trails(`db:create:${namespace}`);
     expect(output).toMatch(/Created database/);
@@ -286,6 +300,15 @@ describe("RakeMultiDbsTest", { concurrent: true, timeout: 600_000 }, () => {
       assertMatchNamespace(dbConfig.name, output);
       expect(await exists(dbConfig.database!)).toBeTruthy();
     }
+  }
+
+  async function dbSetupNamespaced(namespace: string, expectedDatabase: string): Promise<void> {
+    await t.trails("db:migrate");
+    await t.trails(`db:drop:${namespace}`);
+    const output = await t.trails(`db:setup:${namespace}`);
+    expect(output).toMatch(/Created database/);
+    assertMatchNamespace(namespace, output);
+    expect(await exists(expectedDatabase)).toBeTruthy();
   }
 
   async function dbReset(): Promise<void> {
@@ -1208,5 +1231,311 @@ export default { development, test: { ...development } };
     await assertRaises([StandardError], { message: "Invalid schema format" }, () =>
       t.trails("db:migrate"),
     );
+  });
+
+  it("db:create and db:drop works on all databases for env", async () => {
+    await t.bootTrails();
+    for (const dbConfig of configsFor()) {
+      await dbCreateAndDrop(dbConfig.name, dbConfig.database!);
+    }
+  });
+
+  it("db:create:namespace and db:drop:namespace works on specified databases", async () => {
+    await t.bootTrails();
+    for (const dbConfig of configsFor()) {
+      try {
+        await dbCreateAndDropNamespace(dbConfig.name, dbConfig.database!);
+      } finally {
+        await t.trails("db:drop:all");
+      }
+    }
+  });
+
+  const dummyTask = `
+import { DSL } from "@blazetrails/rake";
+import { block } from "@blazetrails/ruby-compat/hash";
+import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+DSL.task({ foo: "environment" }, block(async () => {
+  await constGet(TopLevel, "Book").first();
+}));
+`;
+
+  it("db:migrate set back connection to its original state", async () => {
+    await t.bootTrails();
+    await t.appFile("Rakefile.ts", dummyTask, "a");
+    await generateModelsForAnimals();
+    await t.trails("db:migrate", "foo");
+  });
+
+  it("db:migrate:name sets the connection back to its original state", async () => {
+    await t.bootTrails();
+    await t.appFile("Rakefile.ts", dummyTask, "a");
+    await generateModelsForAnimals();
+    await t.trails("db:migrate:primary");
+    await t.trails("db:migrate:animals", "foo");
+  });
+
+  it("db:schema:load:name sets the connection back to its original state", async () => {
+    await t.bootTrails();
+    await t.appFile("Rakefile.ts", dummyTask, "a");
+    await generateModelsForAnimals();
+    await t.trails("db:migrate:primary");
+    await t.trails("db:migrate:animals", "db:schema:dump:animals");
+
+    await t.trails("db:schema:load:animals", "foo");
+  });
+
+  it("db:schema:load:name doesn't purge the test database. The test schema is maintained when running tests", async () => {
+    await t.bootTrails();
+    await generateModelsForAnimals();
+
+    await t.appFile(
+      "test/models/dog.test.ts",
+      `import "../test-helper.ts";
+import { describe, it } from "vitest";
+import { Dog } from "../../app/models/dog.ts";
+
+describe("DogTest", () => {
+  it("Dog name type", async () => {
+    await Dog.loadSchema();
+    console.log(Dog.typeForAttribute("name").type());
+  });
+});
+`,
+    );
+
+    await t.trails("db:migrate:primary", "db:migrate:animals");
+
+    const dogNameType = `const { constGet, TopLevel } = await import("@blazetrails/ruby-compat"); const Dog = constGet(TopLevel, "Dog"); await Dog.loadSchema(); console.log(Dog.typeForAttribute("name").type())`;
+    let developmentRunnerOutput = await t.trails("runner", dogNameType);
+    expect(developmentRunnerOutput).toMatch(/string/);
+
+    let testOutput = await t.trails("test", "test/models/dog.test.ts");
+    expect(testOutput).toMatch(/string/);
+
+    const content = (await read("db/animals_schema.ts")).replace(
+      /t\.string\("name"/g,
+      't.text("name"',
+    );
+    await t.appFile("db/animals_schema.ts", content);
+
+    await t.trails("db:schema:load:animals");
+    developmentRunnerOutput = await t.trails("runner", dogNameType);
+    expect(developmentRunnerOutput).toMatch(/text/);
+
+    testOutput = await t.trails("test", "test/models/dog.test.ts");
+    expect(testOutput).toMatch(/text/);
+  });
+
+  it("db:setup:namespace works", async () => {
+    await t.bootTrails();
+    for (const dbConfig of configsFor()) {
+      await dbSetupNamespaced(dbConfig.name, dbConfig.database!);
+    }
+  });
+
+  it("db:migrate:reset:primary regenerates the schema from migrations", async () => {
+    await t.bootTrails();
+    await generateModelsForAnimals();
+    await t.trails("db:migrate");
+    expect(await read("db/schema.ts")).not.toContain("director");
+
+    const mtime = async (path: string) =>
+      (await File.mtimeAsync(`${await t.appPath()}/${path}`)).getTime();
+    const primaryMtime = await mtime("db/schema.ts");
+    const animalsMtime = await mtime("db/animals_schema.ts");
+
+    await t.appFile(
+      "db/migrate/02_create_movies.ts",
+      migration(
+        "CreateMovies",
+        ` async change() { await this.createTable("movies", (t) => t.string("director")); } `,
+      ),
+    );
+    await t.appFile(
+      "db/animals_migrate/02_new_animals.ts",
+      migration("NewAnimals", ` async change() { await this.createTable("cats", () => {}); } `),
+    );
+
+    await t.trails("db:migrate:reset:primary");
+
+    expect(await read("db/schema.ts")).toContain("director");
+    expect(await mtime("db/schema.ts")).toBeGreaterThan(primaryMtime);
+    expect(await mtime("db/animals_schema.ts")).toEqual(animalsMtime);
+    expect(await read("db/animals_schema.ts")).not.toContain("cats");
+  });
+
+  const databaseReadingConfig = (
+    primary: string,
+  ) => `import { env } from "@blazetrails/ruby-compat";
+import { Trails } from "@blazetrails/trailties";
+export default {
+  development: {
+    primary: {
+      ${primary},
+      adapter: "sqlite3",
+    },
+    animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3" },
+  },
+};
+`;
+  const developmentDatabase = `import { Trails } from "@blazetrails/trailties";
+Trails.application.configure(function () {
+  this.config.database = "storage/development.sqlite3";
+});
+`;
+
+  async function dbCreateAndDropReadingConfig(primary: string): Promise<void> {
+    await t.appFile("config/database.ts", databaseReadingConfig(primary));
+    await t.appFile("config/environments/development.ts", developmentDatabase);
+
+    await dbCreateAndDropNamespace("primary", "storage/development.sqlite3");
+  }
+
+  it("db:create and db:drop don't raise errors when loading YAML with multiline ERB", async () => {
+    await dbCreateAndDropReadingConfig(`database:
+        Trails.application.config.database`);
+  });
+
+  it("db:create and db:drop don't raise errors when loading YAML containing conditional statements in ERB", async () => {
+    await dbCreateAndDropReadingConfig(`...(Trails.application.config.database
+        ? { database: Trails.application.config.database }
+        : { database: "storage/default.sqlite3" })`);
+  });
+
+  it("db:create and db:drop don't raise errors when loading YAML containing multiple ERB statements on the same line", async () => {
+    await dbCreateAndDropReadingConfig(
+      `database: Trails.application.config.database ? Trails.application.config.database : "storage/default.sqlite3"`,
+    );
+  });
+
+  it("db:create and db:drop don't raise errors when loading YAML with single-line ERB", async () => {
+    await dbCreateAndDropReadingConfig(
+      `...(Trails.application.config.database ? { database: "storage/development.sqlite3" } : { database: "storage/development.sqlite3" })`,
+    );
+  });
+
+  it("db:create and db:drop don't raise errors when loading YAML which contains a key's value as an ERB statement", async () => {
+    await dbCreateAndDropReadingConfig(`database: Trails.application.config.database ? "storage/development.sqlite3" : "storage/development.sqlite3",
+      custom_option: env.CUSTOM_OPTION`);
+  });
+
+  it("when database_tasks is false, then do not run the database tasks on that db", async () => {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `export default {
+  development: {
+    primary: { database: "storage/default.sqlite3", adapter: "sqlite3" },
+    animals: {
+      database: "storage/development_animals.sqlite3",
+      adapter: "sqlite3",
+      databaseTasks: false,
+      schemaDump: true,
+    },
+  },
+};
+`,
+    );
+
+    await generateModelsForAnimals();
+
+    expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
+    expect(await exists("db/animals_schema.ts")).toBeFalsy();
+
+    const error = await assertRaises([RuntimeError], {}, () => t.trails("db:migrate:animals"));
+    expect(error.message).toContain("Unrecognized command");
+
+    await t.trails("db:migrate");
+    expect(await exists("storage/default.sqlite3")).toBeTruthy();
+    expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
+    expect(await exists("db/schema.ts")).toBeTruthy();
+    expect(await exists("db/animals_schema.ts")).toBeFalsy();
+
+    await t.trails("db:drop");
+    expect(await exists("storage/default.sqlite3")).toBeFalsy();
+    expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
+  });
+
+  async function runsTasksOnAnimalsOnly(primary: string): Promise<void> {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `export default {
+  development: {
+    ${primary}: { database: "storage/development.sqlite3", adapter: "sqlite3", databaseTasks: false },
+    animals: {
+      database: "storage/development_animals.sqlite3",
+      adapter: "sqlite3",
+      migrationsPaths: "db/animals_migrate",
+    },
+  },
+};
+`,
+    );
+    await generateModelsForAnimals();
+    expect(await exists("storage/development.sqlite3")).toBeFalsy();
+    expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
+    expect(await exists("db/schema.ts")).toBeFalsy();
+    expect(await exists("db/animals_schema.ts")).toBeFalsy();
+    const error = await assertRaises([RuntimeError], {}, () => t.trails("db:migrate:animals"));
+    expect(error.message).toContain("Unrecognized command");
+    await t.trails("db:migrate");
+    expect(await exists("storage/development.sqlite3")).toBeFalsy();
+    expect(await exists("storage/development_animals.sqlite3")).toBeTruthy();
+    expect(await exists("db/schema.ts")).toBeFalsy();
+    expect(await exists("db/animals_schema.ts")).toBeTruthy();
+    await t.trails("db:drop");
+    expect(await exists("storage/development.sqlite3")).toBeFalsy();
+    expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
+  }
+
+  it("when database_tasks is false on 'primary', then run the database tasks on other dbs", async () => {
+    await runsTasksOnAnimalsOnly("primary");
+  });
+
+  it("when database_tasks is false on the implicit primary database, then run the database tasks on other dbs", async () => {
+    await runsTasksOnAnimalsOnly("main");
+  });
+
+  it("after schema is loaded test run on the correct connections", async () => {
+    await t.bootTrails();
+    await t.appFile(
+      "config/database.ts",
+      `const env = (primary, animals) => ({
+  primary: { database: \`storage/\${primary}.sqlite3\`, adapter: "sqlite3" },
+  animals: {
+    database: \`storage/\${animals}.sqlite3\`,
+    adapter: "sqlite3",
+    migrationsPaths: "db/animals_migrate",
+  },
+});
+export default {
+  development: env("default", "development_animals"),
+  test: env("default_test", "test_animals"),
+};
+`,
+    );
+
+    await generateModelsForAnimals();
+
+    await t.appFile(
+      "test/models/book.test.ts",
+      `import "../test-helper.ts";
+import { describe, expect, it } from "vitest";
+import { Book } from "../../app/models/book.ts";
+
+describe("BookTest", () => {
+  it("a book", async () => {
+    expect(await Book.first()).toBeTruthy();
+  });
+});
+`,
+    );
+
+    await t.trails("db:migrate");
+    await t.trails("db:schema:dump");
+    const output = await t.trails("test");
+    expect(output).toMatch(/1 runs, 0 failures, 0 errors, 0 skips/);
   });
 });

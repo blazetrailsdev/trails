@@ -1812,7 +1812,7 @@
     }
   },
   "trailties": {
-    "rows": 183,
+    "rows": 187,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
@@ -1987,6 +1987,10 @@
       "source-annotation-extractor.ts::ParserExtractor": "Trails::SourceAnnotationExtractor::ParserExtractor",
       "source-annotation-extractor.ts::PatternExtractor": "Trails::SourceAnnotationExtractor::PatternExtractor",
       "source-annotation-extractor.ts::SourceAnnotationExtractor": "Trails::SourceAnnotationExtractor",
+      "test-unit/runner.ts::CompositeFilter": "Trails::TestUnit::CompositeFilter",
+      "test-unit/runner.ts::Filter": "Trails::TestUnit::Filter",
+      "test-unit/runner.ts::InvalidTestError": "Trails::TestUnit::InvalidTestError",
+      "test-unit/runner.ts::Runner": "Trails::TestUnit::Runner",
       "test-unit/trailtie.ts::TestUnitRailtie": "Trails::TestUnitRailtie",
       "trailtie.ts::Trailtie": "Trails::Trailtie",
       "trailtie/configurable.ts::ClassMethods": "Trails::Trailtie::Configurable::ClassMethods",

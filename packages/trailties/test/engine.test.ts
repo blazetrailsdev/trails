@@ -1,5 +1,5 @@
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { resetLoadHooks, runLoadHooks } from "@blazetrails/activesupport";
 import {
   fsAdapterConfig,
@@ -10,7 +10,9 @@ import {
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { RouteSet } from "@blazetrails/actionpack";
 import { MockRequest } from "@blazetrails/rack";
+import { Application } from "../lib/application.js";
 import { Engine } from "../lib/engine.js";
+import { Trails } from "../lib/trails.js";
 import { loaded } from "./fixtures/loaded.js";
 import { Configuration as EngineConfiguration } from "../lib/engine/configuration.js";
 import { MiddlewareStackProxy } from "../lib/configuration.js";
@@ -418,5 +420,35 @@ describe("Engine", () => {
 
       expect(app.config.helpersPaths).toEqual([]);
     });
+  });
+});
+
+describe("EngineTest", () => {
+  it("reports routes as available only if they're actually present", () => {
+    class engine extends Engine {
+      constructor() {
+        super();
+        this._routes = undefined;
+      }
+    }
+    Engine.register(engine, fixtureRoot);
+
+    expect(engine.instance().hasRoutes()).toBe(false);
+  });
+
+  it("application can be subclassed", () => {
+    class klass extends Application {
+      hello: string;
+      constructor() {
+        super();
+        this.hello = "world";
+      }
+    }
+    Application.register(klass);
+    onTestFinished(() => {
+      Trails.application = null;
+      Application.appClass = null;
+    });
+    expect(klass.instance().hello).toBe("world");
   });
 });

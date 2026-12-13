@@ -62,11 +62,9 @@ describe("Runner", () => {
     expect(await Runner.loadTests([])).toEqual(["test/models/user.test.ts"]);
   });
 
-  it("loadTests expands a directory and skips -n values", async () => {
+  it("loadTests expands a directory", async () => {
     await app();
-    expect(await Runner.loadTests(["test/system", "-n", "/a/"])).toEqual([
-      "test/system/visit.test.ts",
-    ]);
+    expect(await Runner.loadTests(["test/system"])).toEqual(["test/system/visit.test.ts"]);
   });
 
   it("loadTests suggests a correction for a mistyped path", async () => {

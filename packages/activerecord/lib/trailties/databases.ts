@@ -246,6 +246,21 @@ DSL.namespace("db", (dbNamespace) => {
     DSL.desc("Resets your database using your migrations for the current environment");
     DSL.task({ reset: ["db:drop", "db:create", "db:schema:dump", "db:migrate"] });
 
+    DSL.namespace("reset", () => {
+      DatabaseTasks.forEach(databases, (name) => {
+        DSL.desc(`Drop and recreate the ${name} database using migrations`);
+        DSL.task(
+          { [name]: "load_config" },
+          block(async () => {
+            await dbNamespace.get(`drop:${name}`)!.invoke();
+            await dbNamespace.get(`create:${name}`)!.invoke();
+            await dbNamespace.get(`schema:dump:${name}`)!.invoke();
+            await dbNamespace.get(`migrate:${name}`)!.invoke();
+          }),
+        );
+      });
+    });
+
     DSL.desc('Run the "up" for a given migration VERSION.');
     DSL.task(
       { up: "load_config" },

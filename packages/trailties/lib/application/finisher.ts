@@ -1,6 +1,7 @@
 import {
   Dependencies,
   DescendantsTracker,
+  moduleParents,
   runLoadHooks,
   type ExecutionHook,
 } from "@blazetrails/activesupport";
@@ -9,7 +10,7 @@ import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
-import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Loader } from "@blazetrails/zeitwerk";
 import type { Autoloaders } from "../autoloaders.js";
@@ -347,5 +348,9 @@ async function defineController(klass: object): Promise<void> {
   for (const path of await Trails.application!.helpersPaths()) {
     if (roots.includes(path)) await main.eagerLoadDir(path);
   }
+  const namespace = moduleParents(klass).find((m) =>
+    rbObjRespondTo(m, "trailtieRoutesUrlHelpers"),
+  ) as { trailtieRoutesUrlHelpers(): object } | undefined;
+  if (namespace) include(klass, namespace.trailtieRoutesUrlHelpers());
   await ActionController.Trailties.Helpers.inherited(klass);
 }

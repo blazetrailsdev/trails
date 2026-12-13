@@ -15,7 +15,7 @@ export default defineConfig({
         test: {
           name: "unit",
           globalSetup: ["test/global-setup.ts"],
-          include: ["test/**/*.test.ts"],
+          include: ["test/**/*.test.ts", "*.test.ts"],
           exclude: ["test/{system,dummy,fixtures}/**/*.test.ts"],
         },
       },
@@ -31,7 +31,7 @@ export default defineConfig({
       },
     ],
 <% } else { -%>
-    include: ["test/**/*.test.ts"],
+    include: ["test/**/*.test.ts", "*.test.ts"],
     exclude: ["test/{system,dummy,fixtures}/**/*.test.ts"],
     globalSetup: ["test/global-setup.ts"],
 <% } -%>
