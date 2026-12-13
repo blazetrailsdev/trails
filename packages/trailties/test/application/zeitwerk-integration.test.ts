@@ -267,6 +267,31 @@ export class User {}
     expect(globals.zeitwerkIntegrationTestEagerLoadCount).toBe(2);
   });
 
+  it("root directories manually set by the user are honored (once)", async () => {
+    await t.appFile("extras1/x.ts", "export const X = true;");
+    await t.appFile("extras2/y.ts", "export const Y = true;");
+
+    await t.addToEnvConfig(
+      "development",
+      `  const { constSet, TopLevel } = await import("@blazetrails/ruby-compat");
+
+  this.config.autoloadOncePaths.push(\`\${Trails.root()}/extras1\`);
+  this.config.autoloadOncePaths.push(Trails.root()!.join("extras2").toString());
+
+  class ZeitwerkIntegrationTestExtras {}
+  constSet(TopLevel, "ZeitwerkIntegrationTestExtras", ZeitwerkIntegrationTestExtras);
+
+  const autoloader = Trails.autoloaders.once;
+  await autoloader.pushDir(\`\${Trails.root()}/extras1\`, { namespace: ZeitwerkIntegrationTestExtras });
+  await autoloader.pushDir(\`\${Trails.root()}/extras2\`, { namespace: ZeitwerkIntegrationTestExtras });`,
+    );
+
+    await boot();
+
+    expect(constGet(TopLevel, "ZeitwerkIntegrationTestExtras::X")).toBeTruthy();
+    expect(constGet(TopLevel, "ZeitwerkIntegrationTestExtras::Y")).toBeTruthy();
+  });
+
   it("root directories manually set by the user are honored (main)", async () => {
     await t.appFile("app/services/x.ts", "export const X = true;");
     await t.appFile("extras/x.ts", "export const X = true;");
