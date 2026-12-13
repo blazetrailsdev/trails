@@ -7,7 +7,7 @@ import { uniq } from "../support/uniq.js";
 
 const words = (...names: string[]): Node => names as unknown as Node;
 
-describe("Arel::Nodes::SelectStatement", () => {
+describe("Arel::Nodes::SelectStatementTest", () => {
   describe("#clone", () => {
     it("clones cores", () => {
       const statement = new Nodes.SelectStatement(words("a", "b", "c"));

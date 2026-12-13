@@ -611,6 +611,7 @@ export function classifyPair(
   if (
     tsRef === "toS" ||
     tsRef === "toString" ||
+    (tsRef === "symbolToS" && rubyRef === "name") ||
     (tsRef === "toF" && DURATION_TO_F_RUBY_REFS.has(rubyRef)) ||
     rubyRef === "toS" ||
     rubyRef === "to_s"

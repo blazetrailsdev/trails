@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { star, Table, Nodes } from "../../lib/index.js";
 import { uniq } from "../support/uniq.js";
 
-describe("table alias", () => {
+describe("TableAliasTest", () => {
   describe("equality", () => {
     it("is equal with equal ivars", () => {
       const relation1 = new Table("users");

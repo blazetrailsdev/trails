@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { uniq } from "../support/uniq.js";
 import { Nodes } from "../../lib/index.js";
 
-describe("And", () => {
+describe("AndTest", () => {
   describe("equality", () => {
     it("is equal with equal ivars", () => {
       const array = [new Nodes.And(["foo", "bar"]), new Nodes.And(["foo", "bar"])];

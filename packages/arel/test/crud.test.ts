@@ -4,7 +4,7 @@ import { Attribute } from "../lib/attributes/attribute.js";
 
 class FakeCrudder extends SelectManager {}
 
-describe("crud", () => {
+describe("CrudTest", () => {
   describe("insert", () => {
     it("should call insert on the connection", () => {
       const table = new Table("users");

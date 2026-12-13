@@ -109,10 +109,19 @@ export class SelectManager extends TreeManager<SelectStatement> {
     return this;
   }
 
+  /** @missingRailsName name — PERMANENT */
   group(...columns: (ArelNode | string)[]): this {
     for (let column of columns) {
-      if (typeof column === "string" && !isSymbol(column)) column = new SqlLiteral(column);
-      if (isSymbol(column)) column = new SqlLiteral(symbolToS(column));
+      switch (true) {
+        case column instanceof SqlLiteral:
+          break;
+        case typeof column === "string" && !isSymbol(column):
+          column = new SqlLiteral(column);
+          break;
+        case isSymbol(column):
+          column = new SqlLiteral(symbolToS(column));
+          break;
+      }
 
       this.ctx.groups.push(new Group(column));
     }
