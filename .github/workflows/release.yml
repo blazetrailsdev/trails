@@ -144,10 +144,24 @@ jobs:
             npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag"
           done < "$RUNNER_TEMP/order.txt"
 
+  registry:
+    name: Registry check
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: scripts/release/registry-check.sh "${GITHUB_REF_NAME#v}"
+
   latest:
     name: Point latest at the alpha
-    needs: publish
-    if: contains(github.ref_name, '-alpha')
+    needs: registry
+    if: startsWith(github.ref_name, 'v0.1.0-alpha0.') || github.ref_name == 'v0.1.0-alpha1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
@@ -184,17 +198,20 @@ jobs:
           [ "$failed" = 0 ] || echo "::error::See docs/releasing.md, Dist-tags: each Trusted Publisher needs 'Allow npm dist-tag'."
           exit "$failed"
 
-  registry:
-    name: Registry check
+  dist-tags:
+    name: Dist-tags agree
     needs: [publish, latest]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-pnpm
-      - run: scripts/release/registry-check.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - run: scripts/release/dist-tags-check.sh "${GITHUB_REF_NAME#v}"

@@ -873,7 +873,7 @@ The first official release is `0.1.0-alpha1`. Until then the packages sit at
 `0.1.0-alpha0`, and alpha releases go out as `0.1.0-alpha0.1`,
 `0.1.0-alpha0.2`, … under the npm dist-tag `alpha`, so semver sorts every
 one of them below `0.1.0-alpha1`. `latest` names the same version as `alpha`
-until then, since npm does not let a package go without one.
+up to `0.1.0-alpha1`, since npm does not let a package go without one.
 
 To release, run `pnpm release:version <version>`, merge it, and push the tag
 `v<version>`. `.github/workflows/release.yml` builds and publishes every public
@@ -883,10 +883,10 @@ After the publish, its `registry` job runs `scripts/release/registry-check.sh`
 on Node 26 against the version just published: the `npm-new` block above, and
 an install of `@blazetrails/activerecord` and `@blazetrails/actionpack` that
 must hold exactly one copy each of `@blazetrails/ruby-compat` and
-`@blazetrails/activesupport`. It also loads every public package, sends a web
-push to a local stand-in, and checks that every package's dist-tags agree. Before promoting a prerelease to `latest`, check
-that job and trailmap's `canary` workflow, which builds, tests and smoke-tests
-trailmap against the newest `alpha`.
+`@blazetrails/activesupport`. It also loads every public package and sends a
+web push to a local stand-in. When that job passes, the workflow points `latest`
+at the version by itself; see
+[docs/releasing.md § "Dist-tags"](docs/releasing.md#dist-tags).
 
 No real publish runs until RFC 0100's publish-shape stories land:
 `exclude-compiled-tests-from-published-dist`, `stop-publishing-sourcemaps`,

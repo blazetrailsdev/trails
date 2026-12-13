@@ -32,29 +32,33 @@ under the `alpha` dist-tag; anything else goes to `latest`.
 
 ## Dist-tags
 
-Until the first official release, `latest` names the same version as `alpha`.
-npm points `latest` at whatever version of a package is published first and
-does not let it be removed, so left alone each package's `latest` stays at the
-alpha it was added in. `@blazetrails/web-push`'s stayed at one that could not
-encrypt a payload.
+Up to and including the first official release, `0.1.0-alpha1`, `latest` names
+the same version as `alpha`. A later prerelease moves only `alpha`. npm points
+`latest` at whatever version of a package is published first and does not let
+it be removed, so left alone each package's `latest` stays at the alpha it was
+added in. `@blazetrails/web-push`'s stayed at one that could not encrypt a
+payload.
 
-After an alpha is published, the workflow's "Point latest at the alpha" job
-runs `npm dist-tag add <pkg>@<version> latest` for every package. npm allows
-that only where the package's Trusted Publisher has **Allow npm dist-tag**
-turned on. It is off by default and `npm trust` has no flag for it: an owner
-turns it on under the package's settings on npmjs.com. A package without it
-fails the job, which names it, and the packages stay published. The job uses a
-newer Node than `.node-version` because `npm dist-tag` authenticates through
-OIDC only from npm 11.21. It moves `latest` only to the version `alpha` names,
-so rerunning an older tag cannot move it back.
+After the publish, three jobs run in this order:
 
-The Registry check job then runs `scripts/release/registry-check.sh`. Besides
-installing the README's app, it installs every public package from npm, loads
-each one, sends a web push to a local stand-in, and fails if any package's
-`alpha` or `latest` is not the released version. `registry-smoke.mjs` does the
-loading, in one process per package so that one cannot supply what another
-forgot to import. A package whose optional peer dependency is not installed
-(`mysql2`, `@parcel/watcher`) is skipped.
+1. **Registry check** runs `scripts/release/registry-check.sh` against the
+   published version. It installs the README's app, then installs every public
+   package from npm, loads each one and sends a web push to a local stand-in
+   (`registry-smoke.mjs`). Each package loads in a process of its own, so one
+   cannot supply what another forgot to import. A package whose optional peer
+   dependency is not installed (`mysql2`, `@parcel/watcher`) is skipped.
+2. **Point latest at the alpha** runs `npm dist-tag add <pkg>@<version> latest`
+   for every package, only if the Registry check passed. It moves `latest` only
+   to the version `alpha` names, so rerunning an older tag cannot move it back.
+3. **Dist-tags agree** runs `scripts/release/dist-tags-check.sh`, which fails if
+   any package's `alpha` (and `latest`, while it follows) is not the version.
+
+npm allows the second job only where a package's Trusted Publisher has **Allow
+npm dist-tag** turned on. It is off by default and `npm trust` has no flag for
+it: an owner turns it on under the package's settings on npmjs.com. A package
+without it fails the job, which names it, and the packages stay published. The
+job uses a newer Node than `.node-version` because `npm dist-tag` authenticates
+through OIDC only from npm 11.21.
 
 ## Authentication: npm trusted publishing
 
