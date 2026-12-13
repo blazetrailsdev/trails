@@ -283,6 +283,8 @@ export class Delegator {
    * `Kernel#then`, which `include kernel` (`vendor/ruby/v3.3.11/lib/delegate.rb:42-56`)
    * keeps on `Delegator` itself, so it never reaches the delegate: a delegator
    * over a thenable is not one, and `await` answers the delegator.
+   *
+   * @noRailsEquivalent PERMANENT
    */
   get then(): undefined {
     return undefined;
