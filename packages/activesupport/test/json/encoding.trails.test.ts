@@ -106,5 +106,6 @@ describe("JSON Encoding a boxed Float (trails)", () => {
     expect(ActiveSupportJSON.encode({ a: new Number(1), b: [new Number(1e20)], c: 1 })).toBe(
       '{"a":1.0,"b":[1.0e+20],"c":1}',
     );
+    expect(ActiveSupportJSON.encode([new Number(NaN), new Number(Infinity)])).toBe("[null,null]");
   });
 });

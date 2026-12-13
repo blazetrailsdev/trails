@@ -53,14 +53,11 @@ describe("the Node HTTP adapter", () => {
     const server = http.createServer(() => received());
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
     const { port } = server.address() as { port: number };
-    const client = connect(port, "127.0.0.1", () =>
-      client.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"),
-    );
-    client.on("error", () => {});
+    const answer = fetch(`http://127.0.0.1:${port}/`);
     await request;
-
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
     server.closeAllConnections();
+    await expect(answer).rejects.toThrow();
     await closed;
   });
 });
