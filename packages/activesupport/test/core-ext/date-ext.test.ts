@@ -4,17 +4,19 @@ import {
   endOfMonth,
   endOfYear,
   advance,
-  lastWeek,
-  allDay,
-  allWeek,
-  allMonth,
-  allQuarter,
-  allYear,
-  endOfWeek,
   beginningOfQuarter,
   change,
   toDate,
 } from "../../lib/time-ext.js";
+import {
+  allDay,
+  allMonth,
+  allQuarter,
+  allWeek,
+  allYear,
+  endOfWeek,
+  lastWeek,
+} from "../../lib/core-ext/date-and-time/calculations.js";
 import {
   inspect as dateInspect,
   readableInspect,

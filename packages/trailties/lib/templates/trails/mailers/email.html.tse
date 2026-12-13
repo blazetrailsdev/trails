@@ -98,15 +98,15 @@
     <dt>Subject:</dt>
     <dd><strong id="subject"><%= this.email.subject() %></strong></dd>
 
-    <% if (Object.keys(this.attachments).length > 0 || Object.keys(this.inlineAttachments).length > 0) { %>
+    <% if (this.attachments.size > 0 || this.inlineAttachments.size > 0) { %>
       <dt>Attachments:</dt>
       <dd>
-        <% for (const [filename, attachment] of Object.entries(this.attachments)) { %>
+        <% for (const [filename, attachment] of this.attachments) { %>
           <%= linkTo(filename, attachmentUrl(attachment), { download: filename }) %>
         <% } %>
 
-        <% if (Object.keys(this.inlineAttachments).length > 0) { %>
-          (Inline: <% for (const [filename, attachment] of Object.entries(this.inlineAttachments)) { %>
+        <% if (this.inlineAttachments.size > 0) { %>
+          (Inline: <% for (const [filename, attachment] of this.inlineAttachments) { %>
             <%= linkTo(filename, attachmentUrl(attachment), { download: filename }) %><% } %>)
         <% } %>
       </dd>

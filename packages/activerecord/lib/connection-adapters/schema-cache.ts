@@ -455,7 +455,12 @@ export class SchemaCache {
       tableName,
       block(async () => {
         const hash = Object.freeze(
-          indexBy(await this.columns(pool, tableName), (column) => column.name),
+          Object.assign(
+            Object.create(null) as Record<string, Column>,
+            Object.fromEntries(
+              indexBy(await this.columns(pool, tableName), (column) => column.name),
+            ),
+          ),
         );
         this._columnsHash.set(this.deepDeduplicate(tableName), hash);
         return hash;
@@ -579,7 +584,10 @@ export class SchemaCache {
   private deriveColumnsHashAndDeduplicateValues(): void {
     this._columns = this.deepDeduplicate(this._columns);
     this._columnsHash = transformValues(this._columns, (columns) =>
-      indexBy(columns, (column) => column.name),
+      Object.assign(
+        Object.create(null) as Record<string, Column>,
+        Object.fromEntries(indexBy(columns, (column) => column.name)),
+      ),
     );
     this._primaryKeys = this.deepDeduplicate(this._primaryKeys);
     this._dataSources = this.deepDeduplicate(this._dataSources);

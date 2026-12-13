@@ -1132,6 +1132,12 @@ class ApiExtractor
     true
   end
 
+  public def drop_files!(filepaths, package_root)
+    files = filepaths.map { |f| f.delete_prefix("#{package_root.chomp("/")}/") }
+    [@classes, @modules].each { |table| table.reject! { |_fqn, info| files.include?(info[:file]) } }
+    [@file_constants, @file_hash_keys].each { |table| files.each { |f| table.delete(f) } }
+  end
+
   public def resolve_boot_mixins!
     (@boot_mixins || []).each do |mixin|
       scopes = mixin[:context].to_s.split("::")
@@ -6105,6 +6111,8 @@ def run
     packages: {},
   }
 
+  hosted_files = PACKAGE_EXTRA_DIRS.values.flatten.grep(/\.rb\z/).map { |f| f.sub("/./", "/") }
+
   extractors = {}
   PACKAGE_DIRS.each do |pkg_name, pkg_dir|
     next unless File.directory?(pkg_dir)
@@ -6118,11 +6126,13 @@ def run
     rb_files.each do |filepath|
       extractor.process_file(filepath, pkg_dir)
     end
+    extractor.drop_files!(rb_files & hosted_files, pkg_dir)
 
     PACKAGE_EXTRA_DIRS.fetch(pkg_name, []).each do |extra_dir|
-      abort "Extra lib directory for #{pkg_name} not found at #{extra_dir}." unless File.directory?(extra_dir)
+      abort "Extra lib path for #{pkg_name} not found at #{extra_dir}." unless File.exist?(extra_dir)
       extra_root = extra_dir.include?("/./") ? extra_dir.split("/./").first : extra_dir
-      Dir.glob(File.join(extra_dir, "**", "*.rb")).sort.each do |filepath|
+      extra_files = File.file?(extra_dir) ? [extra_dir] : Dir.glob(File.join(extra_dir, "**", "*.rb")).sort
+      extra_files.each do |filepath|
         extractor.process_file(filepath.sub("/./", "/"), extra_root)
       end
     end

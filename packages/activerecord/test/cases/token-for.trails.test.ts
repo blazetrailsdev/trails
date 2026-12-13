@@ -51,6 +51,16 @@ describe("token-for relation finders", () => {
     ).toEqual(["1152921504606846977"]);
   });
 
+  it("resolves a token for an id past Number.MAX_SAFE_INTEGER back to its record", async () => {
+    const id = 2n ** 60n + 1n;
+    const user = await TokenUser.create({ id, token: "first" });
+    for (const purpose of ["lookup", "token_snapshot"]) {
+      const token = user.generateTokenFor(purpose);
+      expect((await TokenUser.findByTokenFor(purpose, token))?.id).toBe(id);
+      expect((await TokenUser.findByTokenForBang(purpose, token)).id).toBe(id);
+    }
+  });
+
   it("raises Ruby's Hash#fetch KeyError when a relation looks up an unknown purpose", async () => {
     await expect(TokenUser.where("1=1").findByTokenFor("bad", "token")).rejects.toThrow(
       /key not found: "bad"/,

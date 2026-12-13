@@ -1,4 +1,10 @@
 [
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"include_fallbacks_module","digest":"02f6cd0ef933ef76","ref":"v8.1.4.1"},
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"init_fallbacks","digest":"4f6e52cc727ea415","ref":"v8.1.4.1"},
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"initialize_i18n","digest":"f3ea2870876cf58c","ref":"v8.1.4.1"},
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"setup_raise_on_missing_translations_config","digest":"0db010635421321a","ref":"v8.1.4.1"},
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"validate_fallbacks","digest":"4068912ba84a829a","ref":"v8.1.4.1"},
+{"package":"trailties","rubyFile":"active_support/i18n_railtie.rb","rubyName":"watched_dirs_with_extensions","digest":"5e5563a412be4eac","ref":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"app_loader.rb","rubyName":"exec_app","digest":"fca6719387b00b0a","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"app_loader.rb","rubyName":"find_executable","digest":"fa3353a69d61f145","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"application.rb","rubyName":"add_lib_to_load_path!","digest":"042b4f81adadfda0","ref":"v8.0.2"},
