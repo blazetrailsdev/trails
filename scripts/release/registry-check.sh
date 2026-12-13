@@ -15,8 +15,11 @@ fail() {
   exit 1
 }
 
+public_packages() {
+  jq -r 'select(.private != true) | .name' "$TRAILS"/packages/*/package.json
+}
 unresolved() {
-  jq -r 'select(.private != true) | .name' "$TRAILS"/packages/*/package.json |
+  public_packages |
     xargs -P 16 -I{} sh -c 'npm view "{}@$1" version >/dev/null 2>&1 || echo "{}"' _ "$VERSION"
 }
 for _ in $(seq 1 30); do
@@ -51,4 +54,14 @@ for name in ruby-compat activesupport; do
   copies=$(find node_modules/.pnpm -maxdepth 1 -name "@blazetrails+$name@*" | wc -l)
   [ "$copies" -eq 1 ] || fail "@blazetrails/$name installed $copies times"
 done
+
+echo "== every package loads, and web-push sends"
+mkdir "$WORK/smoke"
+cd "$WORK/smoke"
+echo '{ "name": "smoke", "private": true }' >package.json
+public_packages | sed "s/$/@$VERSION/" | xargs pnpm add --config.strict-dep-builds=false
+cp "$TRAILS/scripts/release/registry-smoke.mjs" .
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2>/dev/null
+NODE_EXTRA_CA_CERTS="$PWD/cert.pem" node registry-smoke.mjs || fail "a published package does not run"
 echo "registry-check $VERSION: ok"
