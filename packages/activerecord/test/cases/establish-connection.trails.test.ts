@@ -68,7 +68,12 @@ describe("Base.establishConnection", () => {
   });
 
   it("connects and queries with no host process and no process adapter", async () => {
+    await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
+    await (await Base.leaseConnection()).selectValue("SELECT 1");
+    await Base.connectionHandler.clearAllConnectionsBang();
+    Base.connectionHandler = new ConnectionHandler();
     __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    await new Promise((resolve) => setImmediate(resolve));
     vi.stubGlobal("process", undefined);
     try {
       await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
