@@ -107,6 +107,39 @@ return load;`) as () => (() => Promise<unknown>)[];
     }
   });
 
+  it.each([
+    ["cloudflare-worker", true],
+    ["serverless-lambda", false],
+  ] as const)("leaves mini-magick out of %s: %s", async (target, isLeftOut) => {
+    const packages = join(import.meta.dirname, "../..");
+    const plugin = trailsPlugin({ target }) as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+      transform(code: string, id: string): Promise<{ code: string } | null>;
+    };
+    await plugin.config(
+      { root: join(packages, "trailties/test/fixtures/boot-app") },
+      { command: "build", mode: "production" },
+    );
+    const context = {
+      environment: { name: "ssr" },
+      warn: vi.fn(),
+      parse: (code: string) => parseAst(code),
+      resolve: async (source: string) =>
+        source === "mini_magick"
+          ? { id: join(packages, "mini-magick/dist/mini-magick.js") }
+          : { id: "/x" },
+    };
+
+    const result = await plugin.transform.call(
+      context,
+      'export const load = () => import("mini_magick");',
+      join(packages, "activestorage/dist/image-magick.js"),
+    );
+
+    expect(result?.code.includes("ERR_MODULE_NOT_FOUND") ?? false).toBe(isLeftOut);
+    expect(context.warn).toHaveBeenCalledTimes(isLeftOut ? 1 : 0);
+  });
+
   it("hands an absent request body to Rack as bytes", async () => {
     const env = await requestToRackEnvWithBody(new Request("http://localhost/"));
 

@@ -225,12 +225,32 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
       const setting = 'this.config.x.boot.setting = "set at boot";';
       await writeFile(
         application,
-        (await readFile(application, "utf8")).replace(
+        `import "guest";\n${await readFile(application, "utf8")}`.replace(
           setting,
           `${setting}
     this.config.activeStorage.service = "local";
     this.config.actionMailbox.ingress = "mandrill";`,
         ),
+      );
+      const guest = join(root, "node_modules/guest");
+      await mkdir(join(guest, "config/initializers"), { recursive: true });
+      await writeFile(
+        join(guest, "package.json"),
+        '{ "name": "guest", "type": "module", "main": "index.js" }',
+      );
+      await writeFile(
+        join(guest, "index.js"),
+        `import { Engine } from "@blazetrails/trailties/engine";
+export class Guest extends Engine {
+  static {
+    Engine.register(this, import.meta.dirname);
+  }
+}
+`,
+      );
+      await writeFile(
+        join(guest, "config/initializers/guest.js"),
+        'globalThis.guestInitializer = "guest initialized";\n',
       );
       await writeFile(
         join(root, entry),
@@ -247,6 +267,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/railties")
       return new Response([...Trails.application.railties()].map((r) => rbModName(r.constructor)).join());
+    if (pathname === "/guest") return new Response(String(globalThis.guestInitializer));
     if (pathname === "/stored") {
       const { ActiveStorage } = TopLevel;
       await ActiveStorage.Blob.service.upload("storedkey", new StringIO("stored on disk"));
@@ -273,7 +294,7 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.length === 1).toBe(target === "cloudflare-worker");
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
@@ -286,6 +307,7 @@ process.exit();`;
           { cwd: bare, env },
         );
         expect(stdout.match(/^served .*$/gm)).toEqual([
+          "served 200 true",
           "served 200 true",
           "served 200 true",
           "served 200 true",
