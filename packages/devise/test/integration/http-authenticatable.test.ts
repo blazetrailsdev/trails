@@ -28,24 +28,6 @@ afterEach(async () => {
 });
 
 describe("HttpAuthenticationTest", () => {
-  async function signInAsNewUserWithHttp(
-    username = "user@test.com",
-    password = "12345678",
-  ): Promise<User> {
-    const user = await t.createUser();
-    await t.get(t.usersPath({ format: "json" }), {
-      headers: { HTTP_AUTHORIZATION: `Basic ${Base64.encode64(`${username}:${password}`)}` },
-    });
-    return user;
-  }
-
-  async function addOauth2Header(): Promise<void> {
-    const user = await t.createUser();
-    await t.get(t.usersPath({ format: "json" }), {
-      headers: { HTTP_AUTHORIZATION: `OAuth ${Base64.encode64(`${user.email}:12345678`)}` },
-    });
-  }
-
   it("sign in with HTTP should not run model validations", async () => {
     await signInAsNewUserWithHttp();
 
@@ -146,4 +128,22 @@ describe("HttpAuthenticationTest", () => {
       expect(t.headers!.get("WWW-Authenticate")).toEqual('Basic realm="Application"');
     });
   });
+
+  async function signInAsNewUserWithHttp(
+    username = "user@test.com",
+    password = "12345678",
+  ): Promise<User> {
+    const user = await t.createUser();
+    await t.get(t.usersPath({ format: "json" }), {
+      headers: { HTTP_AUTHORIZATION: `Basic ${Base64.encode64(`${username}:${password}`)}` },
+    });
+    return user;
+  }
+
+  async function addOauth2Header(): Promise<void> {
+    const user = await t.createUser();
+    await t.get(t.usersPath({ format: "json" }), {
+      headers: { HTTP_AUTHORIZATION: `OAuth ${Base64.encode64(`${user.email}:12345678`)}` },
+    });
+  }
 });
