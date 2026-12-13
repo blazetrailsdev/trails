@@ -10,7 +10,6 @@ import type { User } from "../../app/models/user.ts";
 const rooms = (label: string) => fixture<Room>("rooms", label);
 const users = (label: string) => fixture<User>("users", label);
 
-/** The cable sockets a page opens from now on, with the disconnect messages each received. */
 function cableSockets(page: Page): { socket: WebSocket; disconnects: unknown[] }[] {
   const sockets: { socket: WebSocket; disconnects: unknown[] }[] = [];
   page.on("websocket", (socket) => {

@@ -53,7 +53,6 @@ examples/electron-writebook/test/fixtures/
 
 # Copies of vendor/campfire/v1.5.13's app/javascript, app/assets, vendor/javascript and public.
 examples/chat/app/javascript/
-examples/chat/app/assets/
 examples/chat/vendor/javascript/
 examples/chat/public/
 
