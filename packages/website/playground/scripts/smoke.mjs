@@ -96,15 +96,34 @@ const bounded = async (promise, what, ms = 30_000) => {
   }
 };
 const page = await context.newPage();
+const ACTIONS = [
+  "check",
+  "click",
+  "count",
+  "fill",
+  "getAttribute",
+  "goto",
+  "innerText",
+  "inputValue",
+  "isVisible",
+  "press",
+  "reload",
+  "textContent",
+  "uncheck",
+  "waitFor",
+  "waitForFunction",
+];
 for (const [prototype, what] of [
-  [Object.getPrototypeOf(page), "page.evaluate"],
-  [Object.getPrototypeOf(page.locator("body")), "locator.evaluate"],
+  [Object.getPrototypeOf(page), "page"],
+  [Object.getPrototypeOf(page.locator("body")), "locator"],
 ]) {
-  for (const name of ["evaluate", "evaluateAll"]) {
+  for (const name of ["evaluate", "evaluateAll", ...ACTIONS]) {
     const method = prototype[name];
     if (!method) continue;
     prototype[name] = function (...args) {
-      return bounded(method.apply(this, args), what.replace("evaluate", name));
+      const own = args.at(-1)?.timeout ?? 30_000;
+      const ms = ACTIONS.includes(name) ? own + 5000 : 30_000;
+      return bounded(method.apply(this, args), `${what}.${name}`, ms);
     };
   }
 }
@@ -173,6 +192,22 @@ const confirmAndReboot = async () => {
     { timeout: 120_000 },
   );
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+};
+const debug = failures && engine === "chromium" ? await context.newCDPSession(page) : null;
+const scripts = new Map();
+debug?.on("Debugger.scriptParsed", (script) => scripts.set(script.scriptId, script.url));
+/** Chromium pauses a busy main thread only for a debugger enabled before it got busy. */
+await debug?.send("Debugger.enable");
+const blockedStack = async () => {
+  const paused = new Promise((resolve) => debug.once("Debugger.paused", resolve));
+  await debug.send("Debugger.pause");
+  const { callFrames } = await paused;
+  return callFrames
+    .map(
+      ({ functionName, location }) =>
+        `    at ${functionName || "<anonymous>"} (${scripts.get(location.scriptId)}:${location.lineNumber + 1}:${location.columnNumber + 1})`,
+    )
+    .join("\n");
 };
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
@@ -1213,13 +1248,21 @@ try {
   console.log("no boot, request or socket overlapped another's async context scopes");
   failed = false;
 } finally {
-  console.log(
-    "--- console ---\n" +
-      (await page
-        .locator("#console")
-        .innerText({ timeout: 5000 })
-        .catch(() => "")),
-  );
+  const text = await page
+    .locator("#console")
+    .innerText({ timeout: 5000 })
+    .catch(() => null);
+  if (text !== null) console.log(`--- console ---\n${text}`);
+  else {
+    console.log("--- the page did not answer; its frames logged ---");
+    console.log(consoleMessages.slice(-40).join("\n"));
+    if (debug) {
+      const stack = await bounded(blockedStack(), "pausing the page", 10_000).catch(
+        (e) => `    no stack: ${e.message}`,
+      );
+      console.log(`--- its main thread was running ---\n${stack}`);
+    }
+  }
   if (failures && failed) {
     await mkdir(failures, { recursive: true });
     await writeFile(`${failures}/console-${engine}.log`, consoleMessages.join("\n") + "\n");
