@@ -1134,7 +1134,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
         let source: string | Uint8Array = Buffer.from(File.binread(migration.filename)).toString(
           "latin1",
         );
-        const insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
+        let insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
         let magicComments = "";
         let substituted: unknown;
         for (;;) {
