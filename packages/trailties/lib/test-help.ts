@@ -51,11 +51,6 @@ onLoad("active_support_test_case", function (this: typeof TestCase & FixtureHost
   this.fileFixturePath = `${root}/test/fixtures/files`;
 });
 
-await ActionMailer.loadPath["action_mailer/test_helper"]();
-await ActionMailer.loadPath["action_mailer/test_case"]();
-await ActiveJob.loadPath["active_job/test_helper"]();
-await ActiveJob.loadPath["active_job/test_case"]();
-
 onLoad("action_dispatch_integration_test", function (this: FixtureHost) {
   this.fixturePaths = [...this.fixturePaths, ...TestCase.fixturePaths];
 });
@@ -75,3 +70,8 @@ onLoad("action_dispatch_integration_test", function (this: typeof TestCase) {
   }
   rbModDefineMethod(this, "beforeSetup", beforeSetup);
 });
+
+await ActionMailer.loadPath["action_mailer/test_helper"]();
+await ActionMailer.loadPath["action_mailer/test_case"]();
+await ActiveJob.loadPath["active_job/test_helper"]();
+await ActiveJob.loadPath["active_job/test_case"]();

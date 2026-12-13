@@ -79,20 +79,20 @@ describe("test_help wires a booted app into the test case classes", () => {
   });
 
   it.each(["ActiveJob", "ActionMailer"] as const)(
-    "loads the app's fixtures from %s::TestCase's before_setup (test_help.rb:18)",
+    "loads the app's fixtures from %s::TestCase's before_setup (test_help.rb:19)",
     async (framework) => {
       class FixtureTest extends ({ ActiveJob, ActionMailer }[framework]
         .TestCase as typeof TestCase) {
         test(): void {}
       }
       const testCase = new FixtureTest("test") as unknown as {
-        _loadedFixtures?: Record<string, unknown>;
+        posts: FixtureSetAccessor<{ title: string }>;
         beforeSetup(): Promise<void>;
         afterTeardown(): Promise<void>;
       };
       await testCase.beforeSetup();
       try {
-        expect(Object.keys(testCase._loadedFixtures ?? {})).toContain("posts");
+        expect((await testCase.posts("welcome")).title).toBe("Welcome to Trails");
       } finally {
         await testCase.afterTeardown();
       }
