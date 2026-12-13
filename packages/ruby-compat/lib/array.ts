@@ -20,6 +20,7 @@ import {
   partition,
   sortBy,
   sum,
+  take as enumTake,
   takeWhile,
   tally,
 } from "./enumerable.js";
@@ -33,6 +34,7 @@ import {
   rbBuiltinClassName,
   rbObjClassname,
   rbObjIsProc,
+  rbObjRespondTo,
   rtest,
   toS,
 } from "./object.js";
@@ -1584,6 +1586,24 @@ export function rbCheckArrayType(ary: unknown): unknown[] | null {
   if (v == null) return null;
   if (!Array.isArray(v)) conversionMismatch(ary, "Array", "to_ary", v);
   return v;
+}
+
+/**
+ * Ruby `Array#zip` (`vendor/ruby/v3.3.11/array.c:4422` `rb_ary_zip`), its
+ * blockless arm, over `take_items` (`:4349`).
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function zip<T>(ary: readonly T[], ...others: unknown[]): [T, ...unknown[]][] {
+  const n = ary.length;
+  const items = others.map((other) => {
+    const result = rbCheckArrayType(other);
+    if (result !== null) return result;
+    if (n !== 0 && !rbObjRespondTo(other, "each"))
+      throw new TypeError(`wrong argument type ${rbObjClassname(other)} (must respond to :each)`);
+    return enumTake(other as Iterable<unknown>, n) as unknown[];
+  });
+  return ary.map((elt, i) => [elt, ...items.map((item) => item[i] ?? null)]);
 }
 
 /** `rb_check_to_array` (`vendor/ruby/v3.3.11/array.c:981`): the receiver's `to_a`, or nil. */

@@ -1940,7 +1940,7 @@ describe("buildReport — novel vs moved classification", () => {
 
   it("resolves the unported guard against a cross-package module's OWNING package", () => {
     // A cross-package `::`-qualified include where the module's source is
-    // unported only in its OWN package (i18n_railtie.rb, scoped to
+    // unported only in its OWN package (testing/parallelization.rb, scoped to
     // activesupport in UNPORTED_FILES). The guard must call isSourceUnported
     // with the owning package (activesupport) — not the host's (activerecord)
     // — or the package-scoped pattern wouldn't match and the methods would
@@ -1954,7 +1954,7 @@ describe("buildReport — novel vs moved classification", () => {
           modules: {
             "AS::Injected": rubyClass({
               name: "Injected",
-              file: "i18n_railtie.rb",
+              file: "testing/parallelization.rb",
               instance: [method("injected_method")],
             }),
           },

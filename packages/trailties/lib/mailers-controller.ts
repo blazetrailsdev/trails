@@ -1,4 +1,5 @@
 import "./constants.mailers-controller.generated.js";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { I18n, indexBy, toQuery } from "@blazetrails/activesupport";
 import { AbstractController, DebugView, Mime, MimeType } from "@blazetrails/actionpack";
 import { ActionMailer, Preview } from "@blazetrails/actionmailer";
@@ -21,8 +22,8 @@ export class MailersController extends ApplicationController {
   declare _preview: typeof Preview;
   declare emailAction: string;
   declare email: Message;
-  declare attachments: Record<string, Part>;
-  declare inlineAttachments: Record<string, Part>;
+  declare attachments: Hash<string, Part>;
+  declare inlineAttachments: Hash<string, Part>;
   declare part: Part | Message | null | undefined;
 
   static override controllerPath(): string {
@@ -56,15 +57,11 @@ export class MailersController extends ApplicationController {
       if (this._preview.isEmailExists(this.emailAction)) {
         this.pageTitle = `Mailer Preview for ${this._preview.previewName()}#${this.emailAction}`;
         this.email = await this._preview.call(this.emailAction, this.params);
-        this.attachments = Object.fromEntries(
-          Object.entries(this.attachmentsFor(this.email)).filter(
-            ([_filename, attachment]) => !attachment.isInline(),
-          ),
+        this.attachments = this.attachmentsFor(this.email).reject((_filename, attachment) =>
+          attachment.isInline(),
         );
-        this.inlineAttachments = Object.fromEntries(
-          Object.entries(this.attachmentsFor(this.email)).filter(([_filename, attachment]) =>
-            attachment.isInline(),
-          ),
+        this.inlineAttachments = this.attachmentsFor(this.email).select((_filename, attachment) =>
+          attachment.isInline(),
         );
 
         if (this.params.get("part") != null) {
@@ -154,7 +151,7 @@ export class MailersController extends ApplicationController {
   }
 
   /** @internal */
-  private attachmentsFor(email: Message): Record<string, Part> {
+  private attachmentsFor(email: Message): Hash<string, Part> {
     return indexBy(
       (email.allParts() ?? []).filter((part) => part.isAttachment()),
       (attachment) =>

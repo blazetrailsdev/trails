@@ -32,6 +32,38 @@ setEnv("TRAILS_ENV", "test"); // ENV["TRAILS_ENV"] = "test", through the process
 env.TRAILS_ENV; // "test"
 ```
 
+### Hosts other than Node
+
+A host with Web Crypto needs no crypto adapter. One without it (Hermes, the React
+Native engine) supplies a random source, and `SecureRandom` raises Ruby's
+`NotImplementedError` "No random device" until it does:
+
+```ts
+import { cryptoAdapterConfig, registerCryptoAdapter } from "@blazetrails/ruby-compat";
+import { getRandomBytes } from "expo-crypto";
+
+registerCryptoAdapter("react-native", { randomBytes: getRandomBytes });
+cryptoAdapterConfig.adapter = "react-native";
+```
+
+A process adapter is optional there too. Without one the program is a single
+process: `Process.pid` is 1, `ENV` and `ARGV` are empty, `$stdout` and `$stderr`
+write to `console`, and `exit` and `Dir.chdir` raise `NotImplementedError`.
+
+### CPU-bound work
+
+`getWorkerAsync()` runs a module's exported function on a worker thread, over
+`worker_threads` in Node and a Web Worker elsewhere, so synchronous work does not
+hold the event loop:
+
+```ts
+import { getWorkerAsync } from "@blazetrails/ruby-compat";
+
+const worker = await getWorkerAsync();
+const url = new URL("./render-log.js", import.meta.url);
+await worker.run(url, "renderLog", [bytes], { transfer: [bytes] });
+```
+
 The subpath exports `./include`, `./method-missing-proxy`, `./name-error` and
 `./range` exist for the packages that need those modules without loading the
 barrel.

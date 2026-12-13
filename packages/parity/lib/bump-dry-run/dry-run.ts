@@ -96,7 +96,8 @@ async function missingOf(rel: string): Promise<Map<string, Set<string>>> {
 }
 
 const { fetchCandidate } = await import("../../../../vendor/fetch.js");
-const { SOURCES, testPathsManifest, vendoredRoot } = await import("../../../../vendor/sources.js");
+const { SOURCES, targetLibPaths, testPathsManifest, vendoredRoot } =
+  await import("../../../../vendor/sources.js");
 const { extractTargetApi } = await import("../api-compare/drift.js");
 const { compareArms } = await import("../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../api-compare/extra-surface.js");
@@ -313,7 +314,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
     return 2;
   }
   const fromRef = source.origin.ref;
-  const packages = source.packages.filter((p) => p.compareApi !== false).map((p) => p.name);
   const outDir = path.join(
     ROOT,
     "packages/parity/lib/output/bump-dry-run",
@@ -322,6 +322,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
   const childEnv: Env = { ...env, API_COMPARE_SKIP_REGEN: "1" };
   const activeRoot = vendoredRoot(source.name);
   const candidateRoot = await fetchCandidate(source, ref, { refresh: false });
+  const packages = Object.keys(targetLibPaths(source, candidateRoot).libPaths);
   if ((await trackedDiff(env)).length > 0) {
     console.error(
       "[bump] the tracked tree must be clean: the run restores what it rewrites from HEAD",

@@ -308,15 +308,15 @@ describe("Mysql2::Statement", () => {
         const id1 = await (await state.client.query(
           "INSERT INTO mysql2_test (bool_cast_test) VALUES ( 1)",
         ),
-        state.client.lastId!);
+        state.client.lastId);
         const id2 = await (await state.client.query(
           "INSERT INTO mysql2_test (bool_cast_test) VALUES ( 0)",
         ),
-        state.client.lastId!);
+        state.client.lastId);
         const id3 = await (await state.client.query(
           "INSERT INTO mysql2_test (bool_cast_test) VALUES (-1)",
         ),
-        state.client.lastId!);
+        state.client.lastId);
         ids = [id1, id2, id3];
         const query = await state.client.prepare(
           "SELECT bool_cast_test FROM mysql2_test WHERE id = ?",
@@ -340,11 +340,11 @@ describe("Mysql2::Statement", () => {
         const id1 = await (await state.client.query(
           "INSERT INTO mysql2_test (single_bit_test) VALUES (1)",
         ),
-        state.client.lastId!);
+        state.client.lastId);
         const id2 = await (await state.client.query(
           "INSERT INTO mysql2_test (single_bit_test) VALUES (0)",
         ),
-        state.client.lastId!);
+        state.client.lastId);
         ids = [id1, id2];
         const query = await state.client.prepare(
           "SELECT single_bit_test FROM mysql2_test WHERE id = ?",

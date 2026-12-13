@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   apiComparePackages,
   libEntryFilesManifest,
+  libExtraPathsManifest,
+  targetLibPaths,
   libPathsManifest,
   resolvePath,
   resolveSourcePath,
@@ -127,10 +129,37 @@ describe("vendor/sources.ts", () => {
       {
         name: "globalid",
         libPath: "lib/global_id",
+        railtiePaths: ["lib/./global_id/railtie.rb"],
         libEntryFile: "lib/global_id.rb",
         testPath: "test/cases",
       },
     ]);
+  });
+
+  it("records each framework's railtie file under trailties", () => {
+    const trailties = libExtraPathsManifest().trailties!;
+    for (const file of ["active_support/i18n_railtie.rb", "global_id/railtie.rb"])
+      expect(trailties.some((p) => p.endsWith(`/lib/./${file}`))).toBe(true);
+    expect(libExtraPathsManifest()).not.toHaveProperty("activesupport");
+  });
+
+  it("extracts one source with every railtie file trailties hosts, its own from the clone", () => {
+    const globalid = SOURCES.find((s) => s.name === "globalid")!;
+    const rails = SOURCES.find((s) => s.name === "rails")!;
+    const all = libExtraPathsManifest().trailties!;
+
+    const bumped = targetLibPaths(globalid, "/clone");
+    expect(Object.keys(bumped.libPaths).sort()).toEqual(["globalid", "trailties"]);
+    expect(bumped.libPaths.trailties).toBe(libPathsManifest().trailties);
+    expect(bumped.entryFiles.trailties).toBe(libEntryFilesManifest().trailties);
+    expect(bumped.extraPaths.trailties).toHaveLength(all.length);
+    expect(bumped.extraPaths.trailties).toContain("/clone/lib/./global_id/railtie.rb");
+
+    const drifted = targetLibPaths(rails, "/clone").extraPaths.trailties!;
+    expect(drifted).toHaveLength(all.length);
+    expect(drifted.filter((p) => !p.startsWith("/clone/"))).toEqual(
+      all.filter((p) => p.endsWith("/global_id/railtie.rb")),
+    );
   });
 
   it("declares the date source, enrolled in api-compare and test-compare", () => {

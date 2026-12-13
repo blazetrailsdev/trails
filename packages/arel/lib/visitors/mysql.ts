@@ -128,7 +128,7 @@ export class MySQL extends ToSql {
       relation: ArelNode | Table | null;
       wheres: ArelNode[];
       groups: ArelNode[];
-      havings: ArelNode[];
+      havings: (ArelNode | string)[];
       limit: Node | null;
       offset: Node | null;
       orders: ArelNode[];

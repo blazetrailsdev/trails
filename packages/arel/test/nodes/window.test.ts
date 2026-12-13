@@ -3,7 +3,7 @@ import { Nodes } from "../../lib/index.js";
 import type { Node } from "../../lib/nodes/node.js";
 import { uniq } from "../support/uniq.js";
 
-describe("Window", () => {
+describe("WindowTest", () => {
   describe("equality", () => {
     it("is equal with equal ivars", () => {
       const window1 = new Nodes.Window();

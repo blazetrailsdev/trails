@@ -1240,9 +1240,9 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("rowid column", async () => {
     await withExampleTable("id_uppercase INTEGER PRIMARY KEY", undefined, async () => {
       expect(
-        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name)[
-          "id_uppercase"
-        ].rowid,
+        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name).get(
+          "id_uppercase",
+        )!.rowid,
       ).toBeTruthy();
     });
   });
@@ -1250,9 +1250,9 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("lowercase rowid column", async () => {
     await withExampleTable("id_lowercase integer PRIMARY KEY", undefined, async () => {
       expect(
-        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name)[
-          "id_lowercase"
-        ].rowid,
+        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name).get(
+          "id_lowercase",
+        )!.rowid,
       ).toBeTruthy();
     });
   });
@@ -1260,9 +1260,9 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("non integer column returns false for rowid", async () => {
     await withExampleTable("id_int_short int PRIMARY KEY", undefined, async () => {
       expect(
-        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name)[
-          "id_int_short"
-        ].rowid,
+        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name).get(
+          "id_int_short",
+        )!.rowid,
       ).toBeFalsy();
     });
   });
@@ -1270,9 +1270,9 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("mixed case integer colum returns true for rowid", async () => {
     await withExampleTable("id_mixed_case InTeGeR PRIMARY KEY", undefined, async () => {
       expect(
-        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name)[
-          "id_mixed_case"
-        ].rowid,
+        indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name).get(
+          "id_mixed_case",
+        )!.rowid,
       ).toBeTruthy();
     });
   });
@@ -1283,9 +1283,10 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       undefined,
       async () => {
         expect(
-          indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name)[
-            "id_autoincrement"
-          ].rowid,
+          indexBy(
+            (await adapter.columns("ex")) as SQLite3Column[],
+            (c: SQLite3Column) => c.name,
+          ).get("id_autoincrement")!.rowid,
         ).toBeTruthy();
       },
     );

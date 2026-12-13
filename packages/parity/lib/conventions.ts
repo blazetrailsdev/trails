@@ -908,6 +908,11 @@ export function explainConventions(conventions: Conventions = TRAILS): string {
     .map(([from, to]) => `| \`${from}\` | \`${to}\` |`)
     .join("\n");
 
+  const railtieRows = Object.entries(conventions.rubyFileTsOverrides)
+    .filter(([rubyFile]) => rubyFile.endsWith("railtie.rb"))
+    .map(([rubyFile, tsFile]) => `| \`${rubyFile}\` | \`${tsFile}\` |`)
+    .join("\n");
+
   const operatorList = [...OPERATORS].map((o) => `\`${o}\``).join(", ");
 
   // Enumerate the real already-predicate prefix list (not a hand-picked
@@ -1124,6 +1129,17 @@ flattens both segments onto one file, so
 (\`commands/unused_routes/unused_routes_command.rb\` →
 \`commands/unused-routes.ts\`). The directory and the file's stem must agree;
 anything else takes the plain kebab-case rule.
+
+### Framework railties
+
+A framework's railtie is ported in \`@blazetrails/trailties\`, because the
+framework's own package cannot depend on it. The Ruby extractor records the
+file under \`trailties\` with its framework directory (\`railtiePaths\` in
+vendor/sources.ts), and it maps to \`trailties/<framework>.ts\`:
+
+| Ruby file | TS file |
+| --------- | ------- |
+${railtieRows}
 
 ## Skipped methods
 

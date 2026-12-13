@@ -33,47 +33,41 @@ describe("FormCollectionsHelperTest", () => {
   const categories = () => [new Category(1, "Category 1"), new Category(2, "Category 2")];
 
   it("collection radio accepts a collection and generates inputs from value method", async () => {
-    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "to_s", "to_s");
 
     tc.assertSelect("input[type=radio][value=true]#user_active_true");
     tc.assertSelect("input[type=radio][value=false]#user_active_false");
   });
 
   it("collection radio accepts a collection and generates inputs from label method", async () => {
-    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "to_s", "to_s");
 
     tc.assertSelect("label[for=user_active_true]", "true");
     tc.assertSelect("label[for=user_active_false]", "false");
   });
 
   it("collection radio handles camelized collection values for labels correctly", async () => {
-    await tc.withCollectionRadioButtons("user", "active", ["Yes", "No"], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "active", ["Yes", "No"], "to_s", "to_s");
 
     tc.assertSelect("label[for=user_active_yes]", "Yes");
     tc.assertSelect("label[for=user_active_no]", "No");
   });
 
   it("collection radio generates labels for non-English values correctly", async () => {
-    await tc.withCollectionRadioButtons(
-      "user",
-      "title",
-      ["Господин", "Госпожа"],
-      "toString",
-      "toString",
-    );
+    await tc.withCollectionRadioButtons("user", "title", ["Господин", "Госпожа"], "to_s", "to_s");
 
     tc.assertSelect("input[type=radio]#user_title_господин");
     tc.assertSelect("label[for=user_title_господин]", "Господин");
   });
 
   it("collection radio should sanitize collection values for labels correctly", async () => {
-    await tc.withCollectionRadioButtons("user", "name", ["$0.99", "$1.99"], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "name", ["$0.99", "$1.99"], "to_s", "to_s");
     tc.assertSelect("label[for=user_name_0_99]", "$0.99");
     tc.assertSelect("label[for=user_name_1_99]", "$1.99");
   });
 
   it("collection radio correctly builds unique DOM IDs for float values", async () => {
-    await tc.withCollectionRadioButtons("user", "name", [1.0, 10], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "name", [1.0, 10], "to_s", "to_s");
     tc.assertSelect("label[for=user_name_10]", "10");
     tc.assertSelect('input#user_name_10[type=radio][value="10"]');
   });
@@ -213,7 +207,7 @@ describe("FormCollectionsHelperTest", () => {
   });
 
   it("collection radio does not wrap input inside the label", async () => {
-    await tc.withCollectionRadioButtons("user", "active", [true, false], "toString", "toString");
+    await tc.withCollectionRadioButtons("user", "active", [true, false], "to_s", "to_s");
 
     tc.assertSelect("input[type=radio] + label");
     tc.assertNoSelect("label input");
@@ -224,8 +218,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) => await b.label(undefined, () => b.radioButton()),
@@ -240,8 +234,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       (b: any) => b.label().plus(b.radioButton()),
@@ -256,8 +250,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       (b: any) => b.label({ class: "radio_button" }).plus(b.radioButton({ class: "radio_button" })),
@@ -276,8 +270,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) =>
@@ -305,8 +299,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) => await b.label({ class: b.object }, () => b.radioButton().plus(b.text)),
@@ -506,32 +500,26 @@ describe("FormCollectionsHelperTest", () => {
   });
 
   it("collection check boxes handles camelized collection values for labels correctly", async () => {
-    await tc.withCollectionCheckboxes("user", "active", ["Yes", "No"], "toString", "toString");
+    await tc.withCollectionCheckboxes("user", "active", ["Yes", "No"], "to_s", "to_s");
 
     tc.assertSelect("label[for=user_active_yes]", "Yes");
     tc.assertSelect("label[for=user_active_no]", "No");
   });
 
   it("collection check box should sanitize collection values for labels correctly", async () => {
-    await tc.withCollectionCheckboxes("user", "name", ["$0.99", "$1.99"], "toString", "toString");
+    await tc.withCollectionCheckboxes("user", "name", ["$0.99", "$1.99"], "to_s", "to_s");
     tc.assertSelect("label[for=user_name_0_99]", "$0.99");
     tc.assertSelect("label[for=user_name_1_99]", "$1.99");
   });
 
   it("collection check boxes correctly builds unique DOM IDs for float values", async () => {
-    await tc.withCollectionCheckboxes("user", "name", [1.0, 10], "toString", "toString");
+    await tc.withCollectionCheckboxes("user", "name", [1.0, 10], "to_s", "to_s");
     tc.assertSelect("label[for=user_name_10]", "10");
     tc.assertSelect('input#user_name_10[type=checkbox][value="10"]');
   });
 
   it("collection check boxes generates labels for non-English values correctly", async () => {
-    await tc.withCollectionCheckboxes(
-      "user",
-      "title",
-      ["Господин", "Госпожа"],
-      "toString",
-      "toString",
-    );
+    await tc.withCollectionCheckboxes("user", "title", ["Господин", "Госпожа"], "to_s", "to_s");
 
     tc.assertSelect("input[type=checkbox]#user_title_господин");
     tc.assertSelect("label[for=user_title_господин]", "Господин");
@@ -738,7 +726,7 @@ describe("FormCollectionsHelperTest", () => {
   });
 
   it("collection check boxes does not wrap input inside the label", async () => {
-    await tc.withCollectionCheckboxes("user", "active", [true, false], "toString", "toString");
+    await tc.withCollectionCheckboxes("user", "active", [true, false], "to_s", "to_s");
 
     tc.assertSelect("input[type=checkbox] + label");
     tc.assertNoSelect("label input");
@@ -749,8 +737,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) => await b.label(undefined, () => b.checkbox()),
@@ -765,8 +753,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       (b: any) => b.label().plus(b.checkbox()),
@@ -781,8 +769,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       (b: any) => b.label({ class: "checkbox" }).plus(b.checkbox({ class: "checkbox" })),
@@ -801,8 +789,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) => await b.label({ "data-value": b.value }, () => b.checkbox().plus(b.text)),
@@ -829,8 +817,8 @@ describe("FormCollectionsHelperTest", () => {
       "user",
       "active",
       [true, false],
-      "toString",
-      "toString",
+      "to_s",
+      "to_s",
       {},
       {},
       async (b: any) => await b.label({ class: b.object }, () => b.checkbox().plus(b.text)),

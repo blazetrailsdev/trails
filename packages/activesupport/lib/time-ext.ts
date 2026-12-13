@@ -17,35 +17,6 @@ import { ArgumentError } from "./hash-utils.js";
 import { zone as timeZone } from "./time-zone-config.js";
 import { TimeWithZone } from "./time-with-zone.js";
 import { currentTime, currentTimeInstant } from "./time-travel.js";
-import {
-  allDay,
-  allMonth,
-  allQuarter,
-  allWeek,
-  allYear,
-  beginningOfWeek,
-  endOfWeek,
-  lastWeek,
-  nextOccurring,
-  nextWeek,
-  prevOccurring,
-  prevWeek,
-} from "./core-ext/date-and-time/calculations.js";
-
-export {
-  nextWeek,
-  prevWeek,
-  lastWeek,
-  nextOccurring,
-  prevOccurring,
-  beginningOfWeek,
-  endOfWeek,
-  allDay,
-  allWeek,
-  allMonth,
-  allQuarter,
-  allYear,
-};
 
 function clone(date: Date): Date {
   return new Date(date.getTime());

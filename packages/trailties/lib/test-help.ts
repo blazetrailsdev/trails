@@ -39,10 +39,6 @@ if (Trails.env.isProduction()) {
 }
 
 await import("./testing/maintain-test-schema.js");
-await ActionMailer.loadPath["action_mailer/test_helper"]();
-await ActionMailer.loadPath["action_mailer/test_case"]();
-await ActiveJob.loadPath["active_job/test_helper"]();
-await ActiveJob.loadPath["active_job/test_case"]();
 
 const root = Trails.root();
 
@@ -74,3 +70,8 @@ onLoad("action_dispatch_integration_test", function (this: typeof TestCase) {
   }
   rbModDefineMethod(this, "beforeSetup", beforeSetup);
 });
+
+await ActionMailer.loadPath["action_mailer/test_helper"]();
+await ActionMailer.loadPath["action_mailer/test_case"]();
+await ActiveJob.loadPath["active_job/test_helper"]();
+await ActiveJob.loadPath["active_job/test_case"]();

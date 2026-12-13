@@ -99,3 +99,13 @@ describe("JSON Encoding a bigint (trails)", () => {
     );
   });
 });
+
+describe("JSON Encoding a boxed Float (trails)", () => {
+  it("keeps the point of a whole-valued Float", () => {
+    expect(ActiveSupportJSON.encode(new Number(1))).toBe("1.0");
+    expect(ActiveSupportJSON.encode({ a: new Number(1), b: [new Number(1e20)], c: 1 })).toBe(
+      '{"a":1.0,"b":[1.0e+20],"c":1}',
+    );
+    expect(ActiveSupportJSON.encode([new Number(NaN), new Number(Infinity)])).toBe("[null,null]");
+  });
+});

@@ -371,7 +371,7 @@ describe("File.fnmatch", () => {
   it("read decodes through the encoding: option, rather than always as UTF-8", () => {
     // vendor/ruby/v3.3.11/io.c:12163 open_key_args — the opt hash opens the stream.
     const path = File.join(mkdtempSync(join(tmpdir(), "trails-file-")), "latin1.txt");
-    File.binwrite(path, "h\u00e9l");
+    File.binwrite(path, Uint8Array.of(0x68, 0xe9, 0x6c));
     expect(File.read(path, { encoding: "ISO-8859-1" })).toBe("hél");
     expect(File.read(path, { encoding: "ASCII-8BIT" })).toEqual(Uint8Array.of(0x68, 0xe9, 0x6c));
   });

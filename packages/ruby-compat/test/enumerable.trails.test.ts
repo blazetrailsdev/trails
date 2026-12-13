@@ -9,6 +9,7 @@ import {
   eachWithObject,
   eachSlice,
   isAll,
+  isInclude,
   maxBy,
   minBy,
   sortBy,
@@ -843,6 +844,24 @@ describe("Enumerable#take and #take_while", () => {
     expect(takeWhile(endless, (i) => i < 4)).toEqual([0, 1, 2, 3]);
     expect(takeWhile([1, 2, null, 4], (i) => i)).toEqual([1, 2]);
     expect(new Enumerable([0, 1, 2]).takeWhile((i) => i === 0)).toEqual([0]);
+  });
+});
+
+describe("Enumerable#include?", () => {
+  it("finds an element of a plain Array, by == where the element defines it", () => {
+    expect(isInclude(["a"], "a")).toBe(true);
+    expect(isInclude(["a"], "b")).toBe(false);
+    const one = { equals: (other: unknown) => other === 1 };
+    expect([isInclude([one], 1), isInclude([one], 2)]).toEqual([true, false]);
+  });
+
+  it("stops an each receiver at the first hit", () => {
+    const yielded: number[] = [];
+    const receiver = {
+      each: (block: (n: number) => void) => [1, 2, 3].forEach((n) => (yielded.push(n), block(n))),
+    };
+    expect(isInclude(receiver, 2)).toBe(true);
+    expect(yielded).toEqual([1, 2]);
   });
 });
 
