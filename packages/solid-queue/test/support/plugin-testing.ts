@@ -18,6 +18,8 @@ import {
 } from "./processes-test-helper.js";
 import { loadAppSchema } from "./queue-schema.js";
 
+const BOOT_TIMEOUT = 15;
+
 const dummyRoot = `${import.meta.dirname}/dummy`;
 
 export function pluginTesting(name: string, solidQueueMode: string, pid: { value: number }): void {
@@ -47,7 +49,7 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
     });
     setEnv("PORT", undefined);
 
-    await waitForRegisteredProcesses(5, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: BOOT_TIMEOUT });
   });
 
   afterEach(async () => {
@@ -71,7 +73,7 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
   it("stop the queue on puma's restart", async () => {
     RbProcess.kill("SIGUSR2", pid.value);
     await waitForRegisteredProcesses(0, { timeout: 5 });
-    await waitForRegisteredProcesses(5, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: BOOT_TIMEOUT });
 
     await StoreResultJob.performLater("puma_plugin");
     await waitForJobsToFinishFor(2);

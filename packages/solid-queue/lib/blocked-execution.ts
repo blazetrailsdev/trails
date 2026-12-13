@@ -32,7 +32,11 @@ export class BlockedExecution extends Execution {
 
   static async unblock(limit: number): Promise<unknown> {
     return await SolidQueue.instrument("release_many_blocked", { limit }, async (payload) => {
-      const concurrencyKeys = await this.expired().distinct().limit(limit).pluck("concurrency_key");
+      const concurrencyKeys = await this.expired()
+        .order("concurrency_key")
+        .distinct()
+        .limit(limit)
+        .pluck("concurrency_key");
       return (payload["size"] = await this.releaseMany(await this.releasable(concurrencyKeys)));
     });
   }
