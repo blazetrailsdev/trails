@@ -61,7 +61,7 @@ export class AssociationQueryValue {
 
   /** @internal */
   private primaryKey(): string | string[] {
-    return this.reflection.joinPrimaryKey()!;
+    return this.reflection.joinPrimaryKey();
   }
 
   /** @internal */

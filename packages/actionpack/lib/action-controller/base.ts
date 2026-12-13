@@ -516,7 +516,7 @@ export class Base extends Metal {
     this._urlOptions = null;
     this._markedForSameOriginVerification = null;
     this.viewRuntime = null;
-    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime as never)) {
+    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime)) {
       (this as this & { dbRuntime: number | null }).dbRuntime = null;
     }
   }

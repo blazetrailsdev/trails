@@ -246,7 +246,7 @@ export class Base {
     assigns: Record<string, unknown> = {},
     controller: unknown = null,
   ) {
-    if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor as never)) {
+    if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor)) {
       this._routes = null;
     }
     this._config = new InheritableOptions();
