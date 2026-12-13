@@ -98,7 +98,8 @@ function mountAdapter(): void {
   };
   const relative = (from: string, to: string) => {
     for (const [full, { base, root }] of packages) {
-      if (from === base && `${to}/`.startsWith(`${full}/`)) return root + to.slice(full.length);
+      if (from !== base || `${to}/`.startsWith(`${base}/`)) continue;
+      if (`${to}/`.startsWith(`${full}/`)) return root + to.slice(full.length);
     }
     return path.relative!(from, to);
   };
