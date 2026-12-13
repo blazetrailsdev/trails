@@ -1,4 +1,5 @@
 import type { AnyClass } from "./descendants-tracker.js";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Interlock } from "./dependencies/interlock.js";
 
 export class Dependencies {
@@ -18,9 +19,9 @@ export class Dependencies {
 
   static autoloadPaths: string[] = [];
 
-  static autoloadOncePaths: string[] = [];
+  static autoloadOncePaths: (string | Pathname)[] = [];
 
-  static _eagerLoadPaths: Set<string> = new Set();
+  static _eagerLoadPaths: Set<string | Pathname> = new Set();
 
   static _autoloadedTrackedClasses: Set<AnyClass> = new Set();
 
@@ -35,7 +36,7 @@ export class Dependencies {
     });
   }
 
-  static isEagerLoad(path: string): boolean {
+  static isEagerLoad(path: string | Pathname): boolean {
     return this._eagerLoadPaths.has(path);
   }
 }

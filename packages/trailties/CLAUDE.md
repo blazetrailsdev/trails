@@ -186,6 +186,18 @@ is) and a `static {}` block cannot await, so `trails new` emits it as a top-leve
 It is about the application loader only: framework-internal call-time constant
 resolution is root § "Call-time constant resolution".
 
+## An async `configure` block is awaited by its caller (`Railtie#configure`)
+
+`configure` is `instance_eval(&block)`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/railtie.rb:254-256`) and answers the
+block's value. `Loader#pushDir` is async, so a block that calls it, as
+`zeitwerk_integration_test.rb:58-79` does in `config/environments/development.rb`,
+is written `await Trails.application.configure(async function () { … })`, and the
+awaited value is the block's promise. `configure` itself awaits nothing, and the
+generated environment files stay synchronous: a user who needs an await there adds
+both `async` and `await`. `addToEnvConfig` in the isolation harness does that rewrite
+when the added text awaits. Ruled by the operator on 2026-12-13 (trails#11389).
+
 ## The development host may be Vite's module runner (`ServerCommand#perform`'s `require APP_PATH`)
 
 `ServerCommand#perform` does `require APP_PATH`

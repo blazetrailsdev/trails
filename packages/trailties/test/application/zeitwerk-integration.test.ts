@@ -276,7 +276,7 @@ export class User {}
       `  const { constSet, TopLevel } = await import("@blazetrails/ruby-compat");
 
   this.config.autoloadOncePaths.push(\`\${Trails.root()}/extras1\`);
-  this.config.autoloadOncePaths.push(Trails.root()!.join("extras2").toString());
+  this.config.autoloadOncePaths.push(Trails.root()!.join("extras2"));
 
   class ZeitwerkIntegrationTestExtras {}
   constSet(TopLevel, "ZeitwerkIntegrationTestExtras", ZeitwerkIntegrationTestExtras);

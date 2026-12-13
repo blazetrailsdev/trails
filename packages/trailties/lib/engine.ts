@@ -399,7 +399,7 @@ export class Engine extends Trailtie {
   }
 
   /** @internal */
-  async _allAutoloadOncePaths(): Promise<string[]> {
+  async _allAutoloadOncePaths(): Promise<(string | Pathname)[]> {
     return Array.from(new Set(await this.config.allAutoloadOncePaths()));
   }
 
@@ -421,7 +421,7 @@ export class Engine extends Trailtie {
     const out = [...paths.loadPaths()];
     if (addAutoloadPathsToLoadPath) {
       out.push(...(await this._allAutoloadPaths()));
-      out.push(...(await this._allAutoloadOncePaths()));
+      out.push(...(await this._allAutoloadOncePaths()).map(String));
     }
     this._allLoadPathsCache = Array.from(new Set(out));
     return this._allLoadPathsCache;

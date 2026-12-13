@@ -1,0 +1,28 @@
+import { env } from "@blazetrails/ruby-compat";
+import { Node } from "../../dist/handler/node.js";
+import { Plugin } from "../../dist/plugin.js";
+
+class ProbePlugin extends Plugin {
+  start(launcher) {
+    launcher.events.afterStopped(() => launcher.logWriter.log("after_stopped"));
+    ProbePlugin.launcher = launcher;
+  }
+}
+Plugin.create("probe", ProbePlugin);
+
+await Node.run(
+  async (rackEnv) => {
+    if (rackEnv.PATH_INFO === "/restart") {
+      setTimeout(() => ProbePlugin.launcher.restart(), 0);
+      return [200, {}, ["restarting"]];
+    }
+    const io = await rackEnv["rack.hijack"]();
+    io.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n");
+    return [-1, {}, []];
+  },
+  {
+    Port: Number(env.PORT),
+    Host: "127.0.0.1",
+    configFiles: [`${import.meta.dirname}/probe-plugin.mjs`],
+  },
+);

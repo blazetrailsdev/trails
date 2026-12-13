@@ -2134,10 +2134,11 @@ Trails.application!.config.actionView.applyStylesheetMediaDefault = false;
     expect(ActiveJobBase.retryJitter).toBe(0.0);
   });
 
-  it("ActiveJob::Base.retry_jitter can be set by config", async () => {
-    const application = await app("development");
-    application.config.activeJob.retryJitter = 0.22;
-    await application.initializeBang();
+  // PERMANENT-SKIP: CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveJob::Base.retry_jitter can be set by config", async () => {
+    await (await app("development")).initializeBang();
+
+    Trails.application!.config.activeJob.retryJitter = 0.22;
 
     expect(ActiveJobBase.retryJitter).toBe(0.22);
   });

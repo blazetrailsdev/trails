@@ -12,9 +12,10 @@ export async function assertOutput(
   const decoder = new TextDecoder();
   let output = "";
   while (!output.includes(expected) && Date.now() <= deadline) {
-    const char = io instanceof PipeIO ? await io.getsAsync() : io.read(1);
+    if (io instanceof PipeIO && (await io.waitReadable(0.1)) === null) continue;
+    const char = io.read(1);
     if (char === null) break;
-    output += typeof char === "string" ? char : decoder.decode(char, { stream: true });
+    output += decoder.decode(char, { stream: true });
   }
 
   expect(output, `${JSON.stringify(expected)} expected, but got:\n\n${output}`).toContain(expected);

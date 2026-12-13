@@ -17,7 +17,7 @@ import { except, block } from "@blazetrails/ruby-compat/hash";
 import { rbModGt } from "@blazetrails/ruby-compat/include";
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
-import { rbObjRespondTo, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbModName, rbModToS } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { prepend } from "@blazetrails/ruby-compat/include";
@@ -250,12 +250,14 @@ export class Trailtie extends BaseTrailtie {
       this.config.afterInitialize((app) => {
         onLoad("active_record", () => {
           if (app.config.activeRecord.cacheVersioning && Trails.cache) {
-            const klass = Trails.cache.constructor as { supportsCacheVersioning?(): boolean };
+            const klass = Trails.cache.constructor as (new () => object) & {
+              supportsCacheVersioning?(): boolean;
+            };
             if (!klass.supportsCacheVersioning?.()) {
               throw new RuntimeError(`
 You're using a cache store that doesn't support native cache versioning.
-Your best option is to upgrade to a newer version of ${rbModName(klass)}
-that supports cache versioning (${rbModName(klass)}.supports_cache_versioning? #=> true).
+Your best option is to upgrade to a newer version of ${rbModToS(klass)}
+that supports cache versioning (${rbModToS(klass)}.supports_cache_versioning? #=> true).
 
 Next best, switch to a different cache store that does support cache versioning:
 https://guides.rubyonrails.org/caching_with_rails.html#cache-stores.

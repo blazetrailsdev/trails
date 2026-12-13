@@ -76,6 +76,24 @@ export interface Options {
 /** @noRailsEquivalent PERMANENT */
 const unhijacked = new Set<HttpSocket>();
 
+/** @noRailsEquivalent PERMANENT */
+const hijackedSockets = new Set<HttpSocket>();
+
+/** @noRailsEquivalent PERMANENT */
+let closing = false;
+
+/** @noRailsEquivalent PERMANENT */
+function trackHijacked(socket: HttpSocket): void {
+  if (closing) {
+    socket.destroy();
+    return;
+  }
+  hijackedSockets.add(socket);
+  socket.on("close", () => {
+    hijackedSockets.delete(socket);
+  });
+}
+
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
   /** @noRailsEquivalent PERMANENT */
@@ -199,7 +217,7 @@ export class Node {
         logWriter: new LogWriter(),
         restart: async () => {
           await events.fireBeforeRestart();
-          await Node.shutdown();
+          await Node.stop();
           const argv = options.restartCmd?.split(/\s+/) ?? [
             RbConfig.ruby(),
             ...rbExecArgv(),
@@ -240,9 +258,11 @@ export class Node {
       });
     });
     Node.server = server;
-    if (Cluster.workerIndex() !== null) {
-      trap("TERM", () => {
-        Node.shutdown().then(
+    closing = false;
+    const stop = (): void => {
+      Node.stop()
+        .then(() => launcher?.events.fireAfterStopped())
+        .then(
           () => exit(),
           (error: unknown) => {
             stderr.write(
@@ -251,8 +271,10 @@ export class Node {
             exit(false);
           },
         );
-      });
-    }
+    };
+    const isPlugged = launcher?.options.plugins != null;
+    if (isPlugged || Cluster.workerIndex() !== null) trap("TERM", stop);
+    if (isPlugged) trap("INT", stop);
     const host = options.Host ?? "localhost";
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -293,6 +315,13 @@ export class Node {
       await launcher.events.fireAfterBooted();
     }
     return server;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  private static async stop(): Promise<void> {
+    closing = true;
+    for (const socket of hijackedSockets) socket.destroy();
+    await Node.shutdown();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -378,6 +407,8 @@ export class Node {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
+      } finally {
+        if (hijacked) trackHijacked(socket!);
       }
     });
   }
@@ -494,6 +525,8 @@ export class Node {
         if (socket.writableEnded) return;
         if (started) socket.destroy();
         else socket.end(responseHead(500, { "content-length": "0" }));
+      } finally {
+        if (hijacked) trackHijacked(socket);
       }
     });
   }

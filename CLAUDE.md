@@ -1619,6 +1619,29 @@ port, and a test asserting a framework constant is undefined in a process that
 imports it (`frameworks_test.rb:212-216`) is parked the same way. Ruled by the
 operator on 2026-11-09.
 
+## A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)
+
+In Rails an `on_load` block runs when its framework class is first referenced,
+because Zeitwerk or `autoload` evaluates the class body at that moment, and that
+can be after boot: `ActiveJob::Base`'s options are read at its first reference
+(`vendor/rails/v8.1.4.1/activejob/lib/active_job/railtie.rb`), and both
+`on_load(:action_view)` blocks that clear `DetailsKey`
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch.rb:160`,
+`vendor/rails/v8.1.4.1/actionmailer/lib/action_mailer.rb:110`) run inside the first
+request. trails loads a framework class by an ES import, so
+`runLoadHooks("active_job", Base)` has run before the initializers do, and an
+`onLoad` block runs where it is registered. No `on_load` block of a framework
+class waits for a first reference after boot, and trails adds no lazy loader to
+make it wait.
+
+A Rails test that turns on that later moment ("ActiveJob::Base.retry_jitter can
+be set by config",
+`vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:3615-3621`;
+"template digests are cleared before a request",
+`vendor/rails/v8.1.4.1/railties/test/application/per_request_digest_cache_test.rb`)
+is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section. Ruled by
+the operator on 2026-12-13 (trails#11389).
+
 ## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
 
 Ruby's `case`/`in` and rightward `=>` pattern matching

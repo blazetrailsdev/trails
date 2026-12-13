@@ -7,7 +7,9 @@ import { NameError } from "@blazetrails/zeitwerk";
 import { Trails } from "../trails.js";
 import { ZeitwerkChecker } from "../zeitwerk-checker.js";
 
-const reportUnchecked = (unchecked: string[]): void => {
+type Unchecked = Awaited<ReturnType<typeof ZeitwerkChecker.check>>;
+
+const reportUnchecked = (unchecked: Unchecked): void => {
   STDOUT.puts();
   STDOUT.puts(`WARNING: The following directories will only be checked if you configure
 them to be eager loaded:
@@ -38,7 +40,7 @@ DSL.namespace("zeitwerk", () => {
     block(async () => {
       STDOUT.puts("Hold on, I am eager loading the application.");
 
-      let unchecked: string[];
+      let unchecked: Unchecked;
       try {
         unchecked = await ZeitwerkChecker.check();
       } catch (e) {
