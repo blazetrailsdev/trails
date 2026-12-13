@@ -347,7 +347,7 @@ function runTs(c: Case): unknown {
           d.toLongS(),
           num(d.toSec()),
           guard(() => eo(d.add(new EoTime(c.from, c.zone)) as EoTime)),
-          guard(() => eo(new EoTime(c.from, c.zone).minus(d as never))),
+          guard(() => eo(new EoTime(c.from, c.zone).minus(d as unknown as number))),
         ];
       }
       case "eo": {

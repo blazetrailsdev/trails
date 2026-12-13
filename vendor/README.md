@@ -46,7 +46,7 @@ the patch; since `v3_3_12` is byte-identical here, the two are interchangeable
 for this anchor and `.11` wins only as the revision the host and the date port
 name.
 
-The `date` gem keeps its own `v3.4.1` ref; interpreter and gem refs move
+The `date` gem keeps its own `v3.5.1` ref; interpreter and gem refs move
 independently.
 
 It is **never enrolled in `parity:api`** (`compareApi: false`) — MRI's surface

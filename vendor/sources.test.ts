@@ -139,7 +139,7 @@ describe("vendor/sources.ts", () => {
     expect(date!.origin).toEqual({
       type: "git",
       url: "https://github.com/ruby/date.git",
-      ref: "v3.4.1",
+      ref: "v3.5.1",
     });
     expect(apiComparePackages()).toContain("date");
     expect(Object.keys(libPathsManifest())).toContain("date");

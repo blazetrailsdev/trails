@@ -673,7 +673,7 @@ export const CLASS_METHOD_TABLE: Record<string, (self: never, ...args: never[]) 
  * (`vendor/ruby/v3.3.11/time.c:4340,4425,4374`) there and on
  * `Temporal.Instant`. An instance of {@link rbCDate} (the date package's
  * `Date` and its subclasses) is keyed `"rbCDate"`, for the private methods
- * `Date` defines (`hour` and the rest, `date_core.c:9773-9777`): they answer
+ * `Date` defines (`hour` and the rest, `date_core.c:9758-9762`): they answer
  * `send` but not a JS `name in object`, and a subclass's own member, such as
  * `DateTime#hour`, is found first.
  *

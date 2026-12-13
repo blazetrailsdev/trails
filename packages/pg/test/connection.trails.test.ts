@@ -74,3 +74,23 @@ describe("PG::Connection escaping", () => {
     expect(conn(PG).unescapeBytea("a\\134\\000b")).toEqual(Uint8Array.of(0x61, 0x5c, 0x00, 0x62));
   });
 });
+
+describe("PG::Connection frozen", () => {
+  it("raises FrozenError before reaching the server", async () => {
+    const { PG } = await import("../lib/index.js");
+    const { FrozenError } = await import("@blazetrails/ruby-compat");
+    const c = Object.assign(Object.create(PG.Connection.prototype), {
+      client: {},
+      inspect: () => "#<PG::Connection>",
+      readyForQuery: "I",
+      _cmdQueue: [],
+      _results: [],
+    }) as import("../lib/connection.js").Connection;
+    Object.freeze(c);
+    await expect(c.exec("")).rejects.toThrow(FrozenError);
+    expect(() => c.sendQuery("")).toThrow(FrozenError);
+    await expect(c.execPrepared("a", [])).rejects.toThrow(FrozenError);
+    await expect(c.finish()).rejects.toThrow(FrozenError);
+    expect(c.isFinished()).toBeFalsy();
+  });
+});

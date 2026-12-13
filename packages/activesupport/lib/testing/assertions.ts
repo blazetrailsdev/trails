@@ -297,7 +297,7 @@ export class Result {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Minitest::Reportable` (`minitest.rb:652`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Minitest::Reportable` (`minitest.rb:660`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Result extends Included<typeof Reportable> {}
 include(Result, Reportable);
 

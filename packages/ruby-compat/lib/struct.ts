@@ -60,7 +60,7 @@ export function rstructGet(st: StructInstance, k: number): unknown {
  * `rb_struct_initialize_m` (`struct.c:742`). A JS call carries no keyword
  * splat, so `rb_keyword_given_p` is false and, with `keyword_init: nil`, a
  * sole Hash stays positional, as `Struct.new(:author).new({ ... })` passes it
- * (`vendor/jbuilder/v2.15.0/test/jbuilder_test.rb:714`).
+ * (`vendor/jbuilder/v2.15.0/test/jbuilder_test.rb:722`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT

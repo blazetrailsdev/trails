@@ -297,6 +297,7 @@ export default {
         "should deny changes when frozen",
         "should be shareable for Ractor",
         "should be usable with Ractor",
+        "should be distributable to Ractors",
         "uses string field names per default",
         "can set string field names",
         "can set symbol field names",

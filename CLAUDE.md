@@ -1514,7 +1514,7 @@ ratified here so no port re-derives them.
   `vendor/ruby/v3.3.11/vm_args.c:800`); TypeScript rejects the call at compile
   time and JS passes it through at run time. A Rails test asserting that raise
   (`test_raise_if_bind_params_not_an_array`,
-  `vendor/sqlite3/v2.9.4/test/test_statement.rb:491-503`) is permanently
+  `vendor/sqlite3/v2.9.4/test/test_statement.rb:497-509`) is permanently
   unportable, and no method grows a runtime arity guard for it. Ruled by the
   operator on 2026-11-23.
 - **`sqlite3_interrupt` on a binding that does not expose it.**

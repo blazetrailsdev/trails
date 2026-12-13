@@ -233,7 +233,7 @@ function helperCalleeArguments(call: ts.CallExpression): readonly ts.Expression[
  * `mustBe(obj, "isEmpty")` / `wontBe(obj, "isEmpty")` with no third operand are
  * minitest's `assert_predicate` / `refute_predicate`, the twin of the Ruby
  * extractor's PREDICATE_FORMS (`assert_operator`'s `UNDEFINED == o2` arm,
- * vendor/minitest/v6.0.6/lib/minitest/assertions.rb:315-316).
+ * vendor/minitest/v6.0.6/lib/minitest/assertions.rb:293-294).
  */
 function predicateFormOf(name: string, args: readonly ts.Expression[]): string | null {
   if (

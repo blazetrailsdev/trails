@@ -567,6 +567,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ged/ruby-pg.git",
+      // vendor/rails/v8.1.4.1/Gemfile.lock:396 resolves pg (1.6.3).
       ref: "v1.6.3",
     },
     packages: [
@@ -731,6 +732,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ruby/date.git",
+      // vendor/rails/v8.1.4.1/Gemfile.lock:186 resolves date (3.5.1).
       ref: "v3.5.1",
     },
     packages: [
@@ -947,7 +949,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       // so the two are interchangeable for this anchor and .11 wins only as
       // the revision the host and the date port name.
       //
-      // The `date` gem above keeps its own `v3.4.1` ref: interpreter and gem
+      // The `date` gem above keeps its own `v3.5.1` ref: interpreter and gem
       // refs move independently.
       ref: "v3_3_11",
     },
@@ -1142,6 +1144,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/solid_cache.git",
+      // vendor/rails/v8.1.4.1/Gemfile.lock:579 resolves solid_cache (1.0.10).
       ref: "v1.0.10",
     },
     packages: [
@@ -1258,6 +1261,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/floraison/et-orbi.git",
+      // vendor/rails/v8.1.4.1/Gemfile.lock:198 resolves et-orbi (1.4.0).
       ref: "v1.4.0",
     },
     packages: [
@@ -1420,6 +1424,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/guard/listen.git",
       // @blazetrails/listen wraps @parcel/watcher rather than porting the
       // gem line for line (operator ruling 2026-11-22).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:319 resolves listen (3.10.0).
       ref: "v3.10.0",
     },
     packages: [
@@ -1625,7 +1630,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/jbuilder.git",
-      // Campfire's Gemfile.lock resolves jbuilder (2.14.1).
+      // vendor/rails/v8.1.4.1/Gemfile.lock:288 resolves jbuilder (2.15.0).
       ref: "v2.15.0",
     },
     packages: [

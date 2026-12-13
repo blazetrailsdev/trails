@@ -5568,7 +5568,7 @@ export class Date extends rbCDate {
   }
 
   /**
-   * Ruby `Date#to_date` (ruby/date, `date_core.c` `date_to_date`, `date_core.c:8977-8981`), which
+   * Ruby `Date#to_date` (ruby/date, `date_core.c` `date_to_date`, `date_core.c:8979-8983`), which
    * answers the receiver's `::Date` value — `self` in MRI, because MRI's
    * `::Date` value *is* the gem object. trails' `::Date` value is
    * `Temporal.PlainDate` (RFC 0088's mapping table), so `self` is converted to
