@@ -22,7 +22,35 @@ DSL.namespace("vite", () => {
       await import("../cli.js");
       const root = Dir.pwd();
       await FileUtils.mkdirPAsync(File.join(root, "app/javascript"));
-      await new CLI.Install().call();
+      const { dependencies, devDependencies } = JSON.parse(
+        await File.readAsync(File.join(root, "package.json")),
+      );
+      const declared = Object.keys({ ...dependencies, ...devDependencies });
+      const Install = class extends CLI.Install {
+        protected override jsDependencies(): string[] {
+          return super
+            .jsDependencies()
+            .filter((dep) => !declared.includes(dep.slice(0, dep.lastIndexOf("@"))));
+        }
+
+        protected override async installJsPackages(deps: string): Promise<void> {
+          if (deps !== "") await super.installJsPackages(deps);
+        }
+      };
+      await new Install().call();
+
+      const application = File.join(root, "config/application.ts");
+      if (await File.isExistAsync(application)) {
+        const body = await File.readAsync(application);
+        if (!body.includes(`"@blazetrails/vite-trails"`))
+          await File.writeAsync(
+            application,
+            body.replace(
+              /^import [^\n]*;\n(?![^]*^import )/m,
+              `$&import type {} from "@blazetrails/vite-trails";\n`,
+            ),
+          );
+      }
 
       const config = File.join(root, "vite.config.ts");
       const source = await File.readAsync(config);

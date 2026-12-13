@@ -121,6 +121,7 @@ if(!s.includes("ping-performed"))throw new Error("could not edit "+f);
 fs.writeFileSync(f,s);'
 pnpm trails db:migrate
 pnpm build
+TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 ./bin/trails assets:precompile
 # As Dockerfile.tt does: copy what tsc does not emit into dist/, build its entry there, prune.
 tar --exclude=./dist --exclude=./node_modules --exclude="*.ts" -cf - . | tar -xf - -C dist
 (cd dist && ../node_modules/.bin/trails build --no-check)

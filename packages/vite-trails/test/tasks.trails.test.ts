@@ -28,16 +28,27 @@ describe("vite.rake", () => {
   });
 
   it("vite:install adds vite-plugin-ruby to the generated vite.config.ts, once", async () => {
-    vi.spyOn(
-      CLI.Install.prototype as unknown as { installJsPackages(): unknown },
-      "installJsPackages",
-    ).mockResolvedValue(undefined);
+    const installJsPackages = vi
+      .spyOn(
+        CLI.Install.prototype as unknown as { installJsPackages(deps: string): unknown },
+        "installJsPackages",
+      )
+      .mockResolvedValue(undefined);
     const config = rootDir.join("vite.config.ts").toString();
     await File.writeAsync(
       config,
       `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";\nexport default { plugins: [trailsPlugin({ server: true })] };\n`,
     );
-    await File.writeAsync(rootDir.join("package.json").toString(), `{ "type": "module" }`);
+    await File.writeAsync(
+      rootDir.join("package.json").toString(),
+      `{ "type": "module", "devDependencies": { "vite": "^7.0.0" } }`,
+    );
+    const application = rootDir.join("config/application.ts").toString();
+    await FileUtils.mkdirPAsync(rootDir.join("config").toString());
+    await File.writeAsync(
+      application,
+      `import "./boot.ts";\n\nimport "@blazetrails/trailties/all";\n\nawait 0;\n`,
+    );
     await Dir.chdir(rootDir.toString(), async () => {
       await ViteAssets.reloadWith({
         root: rootDir.toString(),
@@ -49,6 +60,12 @@ describe("vite.rake", () => {
       await task.execute();
     });
 
+    expect(await File.readAsync(application)).toBe(
+      `import "./boot.ts";\n\nimport "@blazetrails/trailties/all";\nimport type {} from "@blazetrails/vite-trails";\n\nawait 0;\n`,
+    );
+    expect(installJsPackages).toHaveBeenCalledWith(
+      `vite-plugin-ruby@${ViteAssets.DEFAULT_PLUGIN_VERSION}`,
+    );
     expect(await File.readAsync(config)).toBe(
       `import RubyPlugin from "vite-plugin-ruby";\nimport { trailsPlugin } from "@blazetrails/vite-plugin-trails";\nexport default { plugins: [RubyPlugin(), trailsPlugin({ server: true })] };\n`,
     );
