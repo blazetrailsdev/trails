@@ -83,12 +83,13 @@ if (bootOnly) {
 const failures = process.env.FAILURE_DIR;
 if (failures) await context.tracing.start({ screenshots: true, snapshots: true });
 const bounded = async (promise, what, ms = 30_000) => {
+  const error = new Error(`${what} did not settle in ${ms}ms`);
   let timer;
   try {
     return await Promise.race([
       promise,
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`${what} did not settle in ${ms}ms`)), ms);
+        timer = setTimeout(() => reject(error), ms);
       }),
     ]);
   } finally {
