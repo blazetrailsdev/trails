@@ -20,7 +20,7 @@ describe("scoped manifest depPackages", () => {
       source: "typescript",
       generatedAt: "",
       packages: { activerecord: pkgWith(base), activemodel: pkgWith(model) },
-    } as ApiManifest;
+    };
 
     splitDepPackages(manifest, ["activemodel"]);
 

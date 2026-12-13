@@ -50,7 +50,7 @@ describe("Pagy::Method in a controller", () => {
   it("paginates with this.pagy('offset', scope) from the request params", async () => {
     await tc.get("index", { params: { page: 3 } });
 
-    const body = JSON.parse(tc.response.body as string) as { page: number; ids: number[] };
+    const body = JSON.parse(tc.response.body) as { page: number; ids: number[] };
     expect(body.page).toBe(3);
     expect(body.ids).toEqual([41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
   });

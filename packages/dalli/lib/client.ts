@@ -111,7 +111,7 @@ export class Client {
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
     else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
-    return await this.casCore(key, false, ttl, reqOptions as RequestOptions, block!);
+    return await this.casCore(key, false, ttl, reqOptions, block!);
   }
 
   async casBang(
@@ -122,7 +122,7 @@ export class Client {
   ): Promise<number | false | null> {
     if (typeof ttl === "function") [ttl, reqOptions, block] = [null, null, ttl as CasBlock];
     else if (typeof reqOptions === "function") [reqOptions, block] = [null, reqOptions];
-    return await this.casCore(key, true, ttl, reqOptions as RequestOptions, block!);
+    return await this.casCore(key, true, ttl, reqOptions, block!);
   }
 
   async set(

@@ -147,7 +147,7 @@ export class ConnectionPool<C = unknown> {
     /** @inventedArm fork — PERMANENT */
     return await _fork(this, this._key, () =>
       Thread.handleInterrupt(ConnectionPool.DEFER_INTERRUPTS, async () => {
-        const conn = await this.checkout(kwargs as Kwargs);
+        const conn = await this.checkout(kwargs);
         try {
           return await Thread.handleInterrupt(ConnectionPool.IMMEDIATE_INTERRUPTS, () =>
             body(conn),

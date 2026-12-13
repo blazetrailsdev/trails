@@ -138,7 +138,7 @@ describe("RememberMeTest", () => {
       await user.reload();
 
       expect(user.equals(await warden().user("user"))).toBeTruthy();
-      expect(user.remember_created_at!.toI()).toEqual(old.toI());
+      expect(user.remember_created_at.toI()).toEqual(old.toI());
     });
   });
 

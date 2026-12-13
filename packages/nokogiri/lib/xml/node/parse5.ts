@@ -85,7 +85,7 @@ export function nativeContent(this: XmlNode, content: string): void {
   for (const child of [...(node as Parse5Parent).childNodes]) {
     defaultTreeAdapter.detachNode(child);
   }
-  defaultTreeAdapter.insertText(node as Parse5Parent, string);
+  defaultTreeAdapter.insertText(node, string);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -191,11 +191,7 @@ export function htmlStandardSerialize(
   preserveNewline: boolean,
   parseNoscriptContentAsText: boolean | null,
 ): string {
-  return _outputNode(
-    _p5(this) as unknown as _OutputNode,
-    preserveNewline,
-    parseNoscriptContentAsText === true,
-  );
+  return _outputNode(_p5(this), preserveNewline, parseNoscriptContentAsText === true);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -233,7 +229,7 @@ export function addNamespaceDefinition(
   let ns = this.namespaceDefinitions.find((n) => n.prefix === prefix);
   if (ns === undefined) {
     this.set(prefix == null ? "xmlns" : `xmlns:${prefix}`, href);
-    ns = new Namespace({ owner: this as Html5Node, prefix, href }, this.document);
+    ns = new Namespace({ owner: this, prefix, href }, this.document);
   }
   if (prefix == null) setNamespace.call(this, ns);
   return ns;
@@ -250,10 +246,7 @@ export function namespaceDefinitions(this: XmlNode): Namespace[] {
       const match = HTML5.Document.NCNAME_RE.exec(key);
       if (match === null) return [];
       return [
-        new Namespace(
-          { owner: this as Html5Node, prefix: match[1] ?? null, href: attr.value },
-          this.document,
-        ),
+        new Namespace({ owner: this, prefix: match[1] ?? null, href: attr.value }, this.document),
       ];
     }),
   );
@@ -269,7 +262,7 @@ export function nextSibling(this: XmlNode): Html5Node | null {
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function parent(this: XmlNode): Html5Node | null {
   const parent = _p5(this).parentNode;
-  return parent ? new HTML5.Node(parent as unknown as Parse5Node, this.document) : null;
+  return parent ? new HTML5.Node(parent, this.document) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

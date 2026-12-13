@@ -88,7 +88,7 @@ export function packageRegisterDirs(
  */
 function packageMarkFiles(gate: string, config: ParityConfig, root: string): string[] {
   const dirs = Object.keys(config.marks)
-    .filter((dir) => config.marks[dir]!.includes(gate))
+    .filter((dir) => config.marks[dir].includes(gate))
     .sort();
   return [...dirs.map((dir) => path.join(root, dir)), path.join(root, "parity")].map((dir) =>
     path.join(dir, `${gate}-mark.json`),

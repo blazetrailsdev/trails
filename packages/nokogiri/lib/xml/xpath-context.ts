@@ -445,7 +445,7 @@ export class XPathContext {
       return new Attr(node, this._document) as unknown as Node;
     }
     if (this._tree.kind(node) === "root") return this._document as Node;
-    return new Node(node as DefaultTreeAdapterMap["childNode"], this._document);
+    return new Node(node, this._document);
   }
 
   private xpath2ruby(value: Value<XPathNode>): NodeSet | string | number | boolean {

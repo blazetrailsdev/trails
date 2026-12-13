@@ -250,7 +250,7 @@ export function checkPackageSources(
 ): void {
   const problems: string[] = [];
   for (const c of configs) {
-    const where = c.units[0]!.name;
+    const where = c.units[0].name;
     for (const named of c.sources ?? []) {
       const source = sources.find((s) => s.name === named.name);
       if (source === undefined) problems.push(`${where}: source ${named.name} is not vendored`);

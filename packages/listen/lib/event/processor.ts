@@ -114,7 +114,7 @@ export class Processor {
   /** @internal */
   private async _flushWakeupReasons(block?: (reason: string) => void): Promise<void> {
     while (!this._reasons.isEmpty()) {
-      const reason = (await this._reasons.pop()) as string;
+      const reason = await this._reasons.pop();
       block?.(reason);
     }
   }
