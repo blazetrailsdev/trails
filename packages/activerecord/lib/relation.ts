@@ -1909,8 +1909,8 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   private _incrementAttribute(attribute: any, value = 1): any {
     const bind = this.predicateBuilder.buildBindAttribute(attribute.name, Math.abs(value));
-    const coalesce = this.table.coalesce(attribute, 0);
-    const expr = value < 0 ? coalesce.subtract(bind) : coalesce.add(bind);
+    let expr: Nodes.NamedFunction | Nodes.Grouping = this.table.coalesce(attribute, 0);
+    expr = value < 0 ? expr.subtract(bind) : expr.add(bind);
     return expr.expr;
   }
 
