@@ -15,6 +15,7 @@ import {
   rbModName,
   rbObjClass,
   rbObjRespondTo,
+  toS,
 } from "@blazetrails/ruby-compat/object";
 import { ActiveJob, QueueAdapters } from "./namespaces.js";
 
@@ -57,7 +58,7 @@ export class ClassMethods {
     if (typeof nameOrAdapter === "string") {
       const queueAdapter = new (QueueAdapters.lookup(nameOrAdapter) as new () => object)();
       Tryable.try(queueAdapter, "checkAdapter");
-      self.assignAdapter(String(nameOrAdapter), queueAdapter);
+      self.assignAdapter(toS(nameOrAdapter), queueAdapter);
     } else {
       if (self.isQueueAdapter(nameOrAdapter)) {
         const adapterName = underscore(ActiveJob.adapterName(nameOrAdapter));

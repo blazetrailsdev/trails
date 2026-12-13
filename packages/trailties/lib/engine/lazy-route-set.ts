@@ -65,42 +65,35 @@ export class LazyRouteSet extends RouteSet {
   override generateUrlHelpers(supportsPath: boolean): ReturnType<RouteSet["generateUrlHelpers"]> {
     const mod = super.generateUrlHelpers(supportsPath);
     prepend({ prototype: mod }, LazyRouteSet.ProxyUrlHelpers);
-    const parent = Object.getPrototypeOf(mod) as object;
-    Object.setPrototypeOf(
-      mod,
-      new Proxy(Object.create(parent) as object, {
-        get(target, name, receiver: MethodMissingModule) {
-          if (
-            typeof name === "symbol" ||
-            Reflect.has(target, name) ||
-            PROTOCOL_PROBES.has(name) ||
-            KERNEL_METHODS.has(name)
-          ) {
-            return Reflect.get(target, name, receiver);
-          }
-          if (!receiver.respondToMissing(name)) return undefined;
-          return (receiver as Record<string, unknown>)[name];
-        },
-      }),
-    );
+    const missed: ProxyHandler<object> = {
+      get(target, name, receiver: MethodMissingModule) {
+        if (
+          typeof name === "symbol" ||
+          Reflect.has(target, name) ||
+          PROTOCOL_PROBES.has(name) ||
+          KERNEL_METHODS.has(name)
+        ) {
+          return Reflect.get(target, name, receiver);
+        }
+        if (!receiver.respondToMissing(name)) return undefined;
+        if (Reflect.has(receiver, name)) return Reflect.get(receiver, name);
+        return (...args: unknown[]) => receiver.methodMissing(name, ...args);
+      },
+    };
+    const spliced = new WeakSet<object>();
+    const splice = (object: object): void => {
+      for (let proto: object | null = object; proto; proto = Object.getPrototypeOf(proto)) {
+        if (spliced.has(proto)) return;
+      }
+      const parent = Object.getPrototypeOf(object) as object;
+      Object.setPrototypeOf(object, new Proxy(Object.create(parent) as object, missed));
+      spliced.add(object);
+    };
+    splice(mod);
     const { included } = mod;
-    const { respondToMissing } = this.methodMissingModule();
     mod.included = function (this: typeof mod, base: unknown): void {
       included.call(this, base);
-      if (typeof base !== "function") return;
-      const { prototype } = base as { prototype: object };
-      Object.setPrototypeOf(
-        prototype,
-        new Proxy(Object.create(Object.getPrototypeOf(prototype) as object) as object, {
-          get(target, name, receiver: object) {
-            if (typeof name === "symbol" || Reflect.has(target, name)) {
-              return Reflect.get(target, name, receiver);
-            }
-            if (!respondToMissing.call(receiver, name)) return undefined;
-            return (receiver as Record<string, unknown>)[name];
-          },
-        }),
-      );
+      if (typeof base === "function") splice((base as { prototype: object }).prototype);
     };
     return mod;
   }

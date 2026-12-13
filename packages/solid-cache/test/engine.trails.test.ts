@@ -25,6 +25,11 @@ describe("SolidCache::Engine", () => {
 
       expect(SolidCache.configuration.connectsTo).toEqual({ database: { writing: ":cache" } });
       expect(connectsTo).not.toHaveBeenCalled();
+
+      const hooks = Engine.instance().config.afterInitialize(() => {});
+      const [afterInitialize] = hooks.find(([hook]) => String(hook).includes("setupBang"))!;
+      await afterInitialize(Engine.instance());
+      expect(connectsTo).toHaveBeenCalledExactlyOnceWith({ database: { writing: ":cache" } });
     } finally {
       Engine.instance().config.solidCache.connectsTo = undefined;
       SolidCache.configuration = configuration;

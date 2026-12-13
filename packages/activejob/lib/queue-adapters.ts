@@ -1,4 +1,5 @@
 import { camelize } from "@blazetrails/activesupport";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ActiveJob, QueueAdapters } from "./namespaces.js";
 import "./queue-adapters/abstract-adapter.js";
@@ -16,7 +17,7 @@ const ADAPTER = "Adapter";
 export { QueueAdapters };
 
 export function lookup(name: string): unknown {
-  return constGet(QueueAdapters, camelize(String(name)) + ADAPTER);
+  return constGet(QueueAdapters, camelize(toS(name)) + ADAPTER);
 }
 Object.assign(QueueAdapters, { lookup });
 

@@ -66,6 +66,43 @@ describe("LazyRouteSet url helper modules", () => {
     expect(view.userPath()).toBe("/users/1");
   });
 
+  it("adds one trap to a class however often the helpers are included", () => {
+    const mod = new LazyRouteSet().urlHelpers(true);
+    class View {}
+    const depth = (klass: { prototype: object }): number => {
+      let count = 0;
+      for (let proto: object | null = klass.prototype; proto; proto = Object.getPrototypeOf(proto))
+        count++;
+      return count;
+    };
+    include(View, mod);
+    const once = depth(View);
+    include(View, mod);
+    include(View, mod);
+    expect(depth(View)).toBe(once);
+
+    class SubView extends View {}
+    include(SubView, mod);
+    expect(depth(SubView)).toBe(once + 1);
+  });
+
+  it("asks an including class's own respond_to_missing? and method_missing", () => {
+    class View {
+      respondToMissing(name: string): boolean {
+        return name === "customPath";
+      }
+      methodMissing(name: string, id: number): string {
+        return `${name}/${id}`;
+      }
+    }
+    include(View, new LazyRouteSet().urlHelpers(true));
+    const view = new View() as unknown as Record<string, (id: number) => string>;
+
+    expect(view.customPath(1)).toBe("customPath/1");
+    expect(view.otherPath).toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it("prepends respond_to_missing? onto the named route helper modules", () => {
     const { namedRoutes } = new LazyRouteSet();
 

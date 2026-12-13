@@ -1,1 +1,4 @@
-{}
+production:
+  clear_solid_queue_finished_jobs:
+    command: "<%= Trails.root() %>/lib/tasks/clear-solid-queue-finished-jobs.ts"
+    schedule: every hour at minute 12
