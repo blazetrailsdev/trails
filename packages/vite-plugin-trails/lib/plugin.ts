@@ -42,7 +42,7 @@ export interface TrailsPluginApi {
   server: boolean;
   app: RackApp | RackMiddleware | undefined;
   load(server: ViteDevServer, path: string): Promise<void>;
-  watchViews(server: ViteDevServer): Promise<void>;
+  watchViews(server: ViteDevServer): Promise<{ close(): void }>;
 }
 
 const FRAMEWORK = "virtual:trails/framework";
@@ -340,7 +340,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     async watchViews(server) {
       const { watchViews } = await import("@blazetrails/trails-tsc");
       const { logger } = server.config;
-      await watchViews({
+      return watchViews({
         cwd: root,
         onRebuild: ({ trigger = "" }) => notify(`${root}${VIEWS}${trigger}`),
         onError: (error, trigger = "") => {

@@ -65,12 +65,10 @@ describe("generated app", () => {
 EOF
 pnpm test
 
-# Boots the app in development with "$2...", and loads a page and its client assets.
 check_development() {
   local html=""
   DEV_LOG="$WORK/$1.log"
   shift
-  # A process group of its own, so that the signal reaches every process, as Ctrl-C does.
   set -m
   "$@" >"$DEV_LOG" 2>&1 &
   DEV_SERVER=$!
