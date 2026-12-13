@@ -7,7 +7,10 @@ import { ConnectionHandler } from "../../lib/connection-adapters/abstract/connec
 import { join } from "path";
 import { tmpdir } from "os";
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
-import { __INTERNAL_resetProcessAdapter_TEST_ONLY } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  __INTERNAL_resetProcessAdapter_TEST_ONLY,
+  runtime,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { fixtures } from "../support/use-fixtures.js";
 
 let originalHandler: ConnectionHandler | undefined;
@@ -23,6 +26,12 @@ async function restoreConnection() {
   await Base.connectionHandler.clearAllConnectionsBang();
   if (originalHandler) Base.connectionHandler = originalHandler;
   else IsolatedExecutionState.delete("active_record_connection_handler");
+}
+
+async function loadNativeBinding() {
+  if (runtime() === "bun") return;
+  const { default: Database } = await import("better-sqlite3");
+  new Database(":memory:").close();
 }
 
 describe("Base.establishConnection", () => {
@@ -68,10 +77,7 @@ describe("Base.establishConnection", () => {
   });
 
   it("connects and queries with no host process and no process adapter", async () => {
-    await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
-    await (await Base.leaseConnection()).selectValue("SELECT 1");
-    await Base.connectionHandler.clearAllConnectionsBang();
-    Base.connectionHandler = new ConnectionHandler();
+    await loadNativeBinding();
     __INTERNAL_resetProcessAdapter_TEST_ONLY();
     await new Promise((resolve) => setImmediate(resolve));
     vi.stubGlobal("process", undefined);
