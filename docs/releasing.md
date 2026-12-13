@@ -112,4 +112,6 @@ has. The next tag then publishes its second version through OIDC,
 which is what validates its Trusted Publisher. That first version's
 `@blazetrails` dependencies resolve to the last release, which may predate
 what the new code needs; it exists only to hold the Trusted Publisher. Its
-`latest` joins the rest at that next tag.
+`latest` joins the rest at the next tag up to `0.1.0-alpha1`, otherwise at the
+next stable release; until then it stays at the package's first version, and
+the Dist-tags agree job does not check it.
