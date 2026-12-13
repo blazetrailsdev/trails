@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from "vitest";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import * as fs from "node:fs";
@@ -11,6 +11,7 @@ import { HashConfig } from "../../../lib/database-configurations/hash-config.js"
 import { DatabaseAlreadyExists, NoDatabaseError } from "../../../lib/errors.js";
 import { SchemaDumper } from "../../../lib/schema-dumper.js";
 import { Base } from "../../../lib/base.js";
+import { fixtures } from "../../support/use-fixtures.js";
 
 function tmpDbPath(): string {
   return path.join(os.tmpdir(), `trails-sqlite-test-${process.pid}-${randomUUID()}.sqlite3`);
@@ -31,6 +32,14 @@ function withRestoredConnection(): void {
 describe("SQLiteDatabaseTasks", () => {
   const created: string[] = [];
 
+  afterAll(() => {
+    const leaked = fs
+      .readdirSync(".")
+      .filter((file) => file.startsWith(`trails-relative-${process.pid}-`));
+    expect(leaked).toEqual([]);
+  });
+
+  fixtures({}, { useTransactionalTests: false });
   withRestoredConnection();
 
   afterEach(() => {

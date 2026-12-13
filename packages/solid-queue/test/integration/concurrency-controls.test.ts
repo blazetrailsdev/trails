@@ -157,9 +157,9 @@ describe("ConcurrencyControlsTest", { timeout: 30_000 }, () => {
       async () => await BlockedExecution.count(),
       null,
       async () => {
-        await ThrottledUpdateResultJob.performLater(result, { name: "A", pause: 3 });
-        await ThrottledUpdateResultJob.performLater(result, { name: "B", pause: 3 });
-        await ThrottledUpdateResultJob.performLater(result, { name: "C", pause: 8 });
+        await ThrottledUpdateResultJob.performLater(result, { name: "A", pause: 1.5 });
+        await ThrottledUpdateResultJob.performLater(result, { name: "B", pause: 1.5 });
+        await ThrottledUpdateResultJob.performLater(result, { name: "C", pause: 4 });
       },
     );
 
