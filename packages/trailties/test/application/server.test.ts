@@ -16,9 +16,6 @@ import { assertOutput } from "../support/console-helpers.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
-interface ServerTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ServerTest extends TestCase {}
 
 await Handler.get("node");
@@ -49,7 +46,7 @@ describe("ServerTest", () => {
   });
 
   it("restart trails server with custom pid file path", { timeout: 120_000 }, async () => {
-    const t = new ServerTest("test");
+    const t = new ServerTest("test") as ServerTest & Generation;
     await t.buildApp();
     try {
       const command = `cd ${await t.appPath()}; exec bin/trails server -b localhost -P tmp/dummy.pid 2>&1`;

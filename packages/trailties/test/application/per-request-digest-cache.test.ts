@@ -98,7 +98,7 @@ describe("PerRequestDigestCacheTest", { timeout: 120_000 }, () => {
     expect(t.lastResponse().body.trim().split(/\s+/)).toEqual(["david", "dingus"]);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — a framework is loaded by an ES import, so no `on_load(:action_view)` hook (action_dispatch.rb:160, action_mailer.rb:110) runs during a request.
+  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)"
   it.skip("template digests are cleared before a request", async () => {
     await assertCalled(LookupContext.DetailsKey, "clear", null, { times: 2 }, async () => {
       await t.get("/customers");

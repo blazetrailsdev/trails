@@ -8,22 +8,19 @@ import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
-interface ActiveJobAdapterTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ActiveJobAdapterTest extends TestCase {}
 include(ActiveJobAdapterTest, Isolation);
 registerSpecType(/^ApplicationTests::ActiveJobAdapterTest$/, ActiveJobAdapterTest);
 
 describe("ApplicationTests::ActiveJobAdapterTest", { timeout: 240_000 }, () => {
-  let t: ActiveJobAdapterTest;
+  let t: ActiveJobAdapterTest & Generation;
   let old: string | undefined;
 
   beforeEach(async () => {
     old = ENV["PARALLEL_WORKERS"];
     setEnv("PARALLEL_WORKERS", "0");
 
-    t = new ActiveJobAdapterTest("test");
+    t = new ActiveJobAdapterTest("test") as ActiveJobAdapterTest & Generation;
     await t.buildApp();
   });
 

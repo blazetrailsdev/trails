@@ -56,19 +56,12 @@ export function viewCacheDependency(
 
 export const ClassMethods = { viewCacheDependency };
 
-export const Caching = { ClassMethods, viewCacheDependencies, cache } as {
-  ClassMethods: typeof ClassMethods;
-  viewCacheDependencies: typeof viewCacheDependencies;
-  cache: typeof cache;
-  Fragments: typeof Fragments;
-} & Autoload.Autoload &
-  Extended<typeof Autoload>;
+export const Caching = { ClassMethods, viewCacheDependencies, cache, Fragments };
 extend(Caching, Concern);
 extend(Caching, Autoload);
-Caching.eagerAutoload(() => {
-  Caching.autoload("Fragments");
+(Caching as typeof Caching & Extended<typeof Autoload>).eagerAutoload(() => {
+  (Caching as typeof Caching & Extended<typeof Autoload>).autoload("Fragments");
 });
-Caching.Fragments = Fragments;
 include(Caching, ConfigMethods);
 include(Caching, Fragments);
 Concern.included.call(

@@ -223,7 +223,7 @@ extend(AbstractController, Autoload);
 Object.defineProperty(AbstractController, "eagerLoadBang", {
   value: async function (this: AutoloadModule) {
     await Autoload.eagerLoadBang.call(this);
-    await AbstractCaching.eagerLoadBang();
+    await (AbstractCaching as typeof AbstractCaching & AutoloadModule).eagerLoadBang();
     for (const controller of descendants(AbstractBase) as (typeof AbstractBase)[]) {
       if (!controller.isAbstract()) {
         controller.eagerLoadBang();
