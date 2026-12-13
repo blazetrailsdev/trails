@@ -6,7 +6,7 @@ import { Trails } from "@blazetrails/trailties";
 import {
   requestToRackEnvWithBody,
   rackResponseToFetchResponse,
-} from "@blazetrails/vite-server-trails/runtime";
+} from "@blazetrails/vite-plugin-trails/runtime";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };

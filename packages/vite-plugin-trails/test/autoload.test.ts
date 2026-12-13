@@ -121,7 +121,7 @@ describe("virtual:trails/autoload", () => {
   });
 
   it("seats the resolved root for an in-process server and clears it on close", async () => {
-    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const root = await app();
     server = await createServer({
       root,
@@ -137,7 +137,7 @@ describe("virtual:trails/autoload", () => {
   });
 
   it("marks no application root when it is given no way to resolve one", async () => {
-    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const root = await app();
     const plugin = autoloadPlugin();
     expect(plugin.config({ test: { root } } as object)).toEqual({});

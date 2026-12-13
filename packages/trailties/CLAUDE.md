@@ -204,7 +204,7 @@ environment's module runner (`DevServer.load`). `Rackup::Server` parses
 go through the same runner, so `config.ru`'s order, `-C` and the server blocks
 are unchanged. Every other run takes Rails' arm. A development run with no
 other handler named reads the application's Vite config to answer the question,
-where `@blazetrails/vite-server-trails` is installed; `-u node` and
+where `@blazetrails/vite-plugin-trails` is installed; `-u node` and
 `-e production` import no Vite. The arm carries `@inventedArm if — PERMANENT`.
 
 - The framework is external to the runner. Vite's default does that for an
@@ -280,7 +280,7 @@ The bundle's `.trails/boot.generated.js` mounts the application's file list
 (`mountApplication`) over the `fs` adapter, so `find_root` and the manifest
 digest get their answers without the files, and each package's
 `import.meta.dirname` names a directory of its own. Those helpers and the
-fetch-to-Rack bridge are `@blazetrails/vite-server-trails/runtime`, which
+fetch-to-Rack bridge are `@blazetrails/vite-plugin-trails/runtime`, which
 imports no `vite`. The application requires the railties it uses by name:
 `trailties/all` names its optional engines by computed specifiers, which no
 bundler follows (`trailties-all-engines-reach-a-one-bundle-target`).

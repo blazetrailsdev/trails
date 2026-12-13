@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { trailsPlugin } from "@blazetrails/vite-server-trails";
+import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 import { defineConfig } from "vitest/config";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));

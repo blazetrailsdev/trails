@@ -1,13 +1,16 @@
 {
-  "name": "@blazetrails/vite-server-trails",
+  "name": "@blazetrails/vite-plugin-trails",
   "version": "0.1.0-alpha0.12",
   "description": "Vite plugin that hosts a Trails application: the autoload import graph and the Rack app as dev-server middleware",
+  "keywords": [
+    "vite-plugin"
+  ],
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/vite-server-trails"
+    "directory": "packages/vite-plugin-trails"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/vite-server-trails#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/vite-plugin-trails#readme",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
