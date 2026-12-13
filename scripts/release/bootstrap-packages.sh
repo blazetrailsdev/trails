@@ -67,4 +67,6 @@ while [ ${#remaining[@]} -gt 0 ]; do
 done
 
 echo
+echo "Turn on \"Allow npm dist-tag\" for each new package's Trusted Publisher; npm trust cannot:"
+printf '  https://www.npmjs.com/package/%s/access\n' "${missing[@]}"
 echo "Done. Push the next release tag within two days, or npm expires the Trusted Publishers."

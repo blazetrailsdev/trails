@@ -157,3 +157,61 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: scripts/release/registry-check.sh "${GITHUB_REF_NAME#v}"
+
+  latest:
+    name: Point latest at the alpha
+    needs: registry
+    if: startsWith(github.ref_name, 'v0.1.0-alpha0.') || github.ref_name == 'v0.1.0-alpha1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      - working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          npm --version
+          version="${GITHUB_REF_NAME#v}"
+          failed=0
+          for f in *.tgz; do
+            name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
+            for _ in $(seq 1 30); do
+              alpha="$(npm view "$name" dist-tags.alpha 2>/dev/null || true)"
+              [ "$alpha" = "$version" ] && break
+              sleep 10
+            done
+            if [ "$alpha" != "$version" ]; then
+              echo "::error::$name: alpha is ${alpha:-unset}, not $version, so latest was not moved"
+              exit 1
+            fi
+            npm dist-tag add "$name@$version" latest || { echo "::error::$name: latest was not moved"; failed=1; }
+          done
+          [ "$failed" = 0 ] || echo "::error::See docs/releasing.md, Dist-tags: each Trusted Publisher needs 'Allow npm dist-tag'."
+          exit "$failed"
+
+  dist-tags:
+    name: Dist-tags agree
+    needs: [publish, latest]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - run: scripts/release/dist-tags-check.sh "${GITHUB_REF_NAME#v}"
