@@ -41,7 +41,7 @@ describe("TaggedLoggingTest", () => {
       debug: () => {},
       info: (msg: unknown) => infos.push(msg),
       isInfo: () => true,
-    } as never);
+    });
     try {
       new TestCase("a test").beforeSetup();
     } finally {
@@ -60,7 +60,7 @@ describe("TaggedLoggingTest", () => {
       debug: () => {},
       info: (msg: unknown) => infos.push(msg),
       isInfo: () => false,
-    } as never);
+    });
     try {
       new TestCase("a test").beforeSetup();
     } finally {

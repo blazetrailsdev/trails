@@ -855,6 +855,21 @@ describe("rbFSend to an accessor reader", () => {
   });
 });
 
+describe("rbFSend to_s", () => {
+  it("answers each receiver's own to_s", () => {
+    class Tag {
+      toS() {
+        return "tag";
+      }
+    }
+    expect(
+      [1, 1.5, new Number(1), 10n, true, false, null, "a", [1, "b"], new Tag()].map((x) =>
+        rbFSend(x, "to_s"),
+      ),
+    ).toEqual(["1", "1.5", "1.0", "10", "true", "false", "", "a", '[1, "b"]', "tag"]);
+  });
+});
+
 describe("rbProcCall", () => {
   it("reads a zero-argument call reader through send_internal", () => {
     class Reader {

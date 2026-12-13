@@ -31,7 +31,7 @@ export class Bulb extends Base {
     this.defaultScope(function () {
       return this.where({ name: "defaulty" });
     });
-    this.belongsTo("car", { touch: true, counterCache: { active: false } as any });
+    this.belongsTo("car", { touch: true, counterCache: { active: false } });
     this.scope("awesome", function () {
       return this.where({ frickinawesome: true });
     });

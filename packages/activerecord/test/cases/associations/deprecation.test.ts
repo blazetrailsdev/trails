@@ -169,7 +169,7 @@ describe("AssociationDeprecationTest", () => {
 
     describe("WarnModeNoLoggerTest", () => {
       it("report does not assume the logger is present", () => {
-        Base.logger = null as never;
+        Base.logger = null;
         expect(() => new DATSCar().deprecatedTires).not.toThrow();
       });
     });

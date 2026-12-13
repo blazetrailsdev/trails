@@ -4,6 +4,7 @@ import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { Interrupt } from "../lib/signal-exception.js";
 import { RangeError } from "../lib/range-error.js";
 import { TypeError } from "../lib/type-error.js";
+import { Process } from "../lib/process.js";
 import { RUBY_PLATFORM } from "../lib/ruby-platform.js";
 import {
   __INTERNAL_resetProcessAdapter_TEST_ONLY,
@@ -355,7 +356,8 @@ describe("processAdapter", () => {
         new TypeError("no implicit conversion of true into Integer"),
       );
       await expect(stdin.gets(NaN)).rejects.toThrow("float NaN out of range of integer");
-      await expect(stdin.gets(1 as never, 2)).rejects.toThrow(
+      const sep = 1 as never;
+      await expect(stdin.gets(sep, 2)).rejects.toThrow(
         new TypeError("no implicit conversion of Integer into String"),
       );
       await expect(stdin.gets(1e100)).rejects.toThrow(
@@ -591,18 +593,24 @@ describe("processAdapter", () => {
   });
 
   describe("missing adapter", () => {
-    it("throws a helpful error when no adapter is configured and node is unavailable", () => {
+    it("answers a single process, with console-backed stdio, when node is unavailable", async () => {
       __INTERNAL_resetProcessAdapter_TEST_ONLY();
-      const originalProcessDescriptor = Object.getOwnPropertyDescriptor(globalThis, "process");
-      Object.defineProperty(globalThis, "process", { value: undefined, configurable: true });
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.stubGlobal("process", undefined);
       try {
-        expect(() => getProcessAdapter()).toThrow(/No process adapter configured/);
+        expect(Process.pid).toBe(1);
+        expect(getProcessAdapter().argvSnapshot()).toEqual([]);
+        expect(processAdapterConfig.adapter).toBeNull();
+        stdout.write("one\ntw");
+        stdout.write("o\n");
+        expect(log.mock.calls).toEqual([["one"], ["two"]]);
+        expect(await stdin.gets()).toBeNull();
+        setEnv("TRAILS_SINGLE_PROCESS", "1");
+        expect(env.TRAILS_SINGLE_PROCESS).toBe("1");
+        expect(() => getProcessAdapter().exit(1)).toThrow(NotImplementedError);
       } finally {
-        if (originalProcessDescriptor) {
-          Object.defineProperty(globalThis, "process", originalProcessDescriptor);
-        } else {
-          delete (globalThis as { process?: unknown }).process;
-        }
+        vi.unstubAllGlobals();
+        log.mockRestore();
       }
     });
   });

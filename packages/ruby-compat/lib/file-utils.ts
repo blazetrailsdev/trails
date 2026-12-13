@@ -1247,6 +1247,23 @@ export class FileUtils {
   /** @noRailsEquivalent PERMANENT */
   static symlinkAsync = FileUtils.lnSAsync;
 
+  /** `FileUtils.ln_s` (`vendor/ruby/v3.3.11/lib/fileutils.rb:706-716`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static lnS(
+    src: string | string[],
+    dest: string,
+    { force, noop, verbose }: { force?: unknown; noop?: boolean; verbose?: boolean } = {},
+  ): void {
+    if (rtest(verbose))
+      fuOutputMessage(`ln -s${rtest(force) ? "f" : ""} ${[src, dest].flat().join(" ")}`);
+    if (rtest(noop)) return;
+    fuEachSrcDest0(src, dest, (s, d) => {
+      if (rtest(force)) FileUtils.removeFile(d, true);
+      fileSymlink(s, d);
+    });
+  }
+
   /** `FileUtils.ln_sf` (`vendor/ruby/v3.3.11/lib/fileutils.rb:724-726`).
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
    */
@@ -1355,6 +1372,36 @@ export class FileUtils {
     await FileUtils.fuEachSrcDestAsync(src, dest, (s, d) =>
       FileUtils.copyEntryAsync(s, d, preserve, dereferenceRoot, removeDestination),
     );
+  }
+
+  /** `FileUtils.cp_r` (`vendor/ruby/v3.3.11/lib/fileutils.rb:985-992`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static cpR(
+    src: string | string[],
+    dest: string,
+    {
+      preserve,
+      noop,
+      verbose,
+      dereferenceRoot = true,
+      removeDestination,
+    }: {
+      preserve?: boolean;
+      noop?: boolean;
+      verbose?: boolean;
+      dereferenceRoot?: boolean;
+      removeDestination?: boolean;
+    } = {},
+  ): void {
+    if (rtest(verbose))
+      fuOutputMessage(
+        `cp -r${rtest(preserve) ? "p" : ""}${removeDestination ? " --remove-destination" : ""} ${[src, dest].flat().join(" ")}`,
+      );
+    if (rtest(noop)) return;
+    fuEachSrcDest(src, dest, (s, d) => {
+      FileUtils.copyEntry(s, d, preserve, dereferenceRoot, removeDestination);
+    });
   }
 
   /** `FileUtils.cp_lr` (`vendor/ruby/v3.3.11/lib/fileutils.rb:627-634`).

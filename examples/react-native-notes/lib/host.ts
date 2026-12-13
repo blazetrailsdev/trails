@@ -48,7 +48,7 @@ const reactNativeProcess: ProcessAdapter = {
 registerProcessAdapter(reactNativeProcess);
 
 const FS_OPERATIONS =
-  "readFileSync writeFileSync mkdirSync appendFileSync unlinkSync readdirSync rmSync rmdirSync renameSync fstatSync lstatSync chmodSync utimesSync chownSync readlinkSync symlinkSync realpathSync accessSync openSync openAsync closeSync copyFileSync mkdtempSync accessAsync lstat readFile writeFile unlink rm rename mkdtemp realpath rmdir readdir mkdir symlink link chmod chown lchown utimes readlink openHandle";
+  "readFileSync writeFileSync mkdirSync appendFileSync unlinkSync readdirSync rmSync rmdirSync renameSync fstatSync lstatSync chmodSync utimesSync chownSync readlinkSync symlinkSync realpathSync accessSync openSync openAsync closeSync copyFileSync mkdtempSync accessAsync lstat readFile writeFile appendFile unlink rm rename mkdtemp realpath rmdir readdir mkdir symlink link chmod chown lchown utimes readlink openHandle";
 
 const CWD = new Set(["/", "."]);
 const cwdStat = {

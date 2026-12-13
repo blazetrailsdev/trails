@@ -146,7 +146,7 @@ export class RedisCacheStore extends Store implements CacheStore {
     const redis = (redisOptions as { redis?: unknown }).redis;
 
     const alreadyPool =
-      (redis != null && (redis as object).constructor === ConnectionPool) ||
+      (redis != null && redis.constructor === ConnectionPool) ||
       (rbObjRespondTo(redis, "wrappedPool") &&
         (redis as Wrapper).wrappedPool().constructor === ConnectionPool);
 

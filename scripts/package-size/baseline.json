@@ -109,16 +109,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1129459,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 1142000,
+      "reason": "worker adapter (worker-adapter.js, builtin-module.js), the single-process adapter and the sync cp_r / ln_s of FileUtils"
     },
     "unpacked": {
-      "value": 5539760,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 5602000,
+      "reason": "worker adapter (worker-adapter.js, builtin-module.js), the single-process adapter and the sync cp_r / ln_s of FileUtils"
     },
     "entries": {
-      "value": 684,
-      "reason": "Ruby's stdlib TSort ported for Rails::Initializable::Collection and AppBase#deduce_implied_options (trails#11326, about 3 packed files); mostly drift already on main"
+      "value": 693,
+      "reason": "worker adapter (worker-adapter.js, builtin-module.js), the single-process adapter and the sync cp_r / ln_s of FileUtils"
     }
   },
   "bundle:Base": {
