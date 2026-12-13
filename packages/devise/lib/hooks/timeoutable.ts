@@ -1,5 +1,6 @@
 import { I18n } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { Manager, type Proxy as WardenProxy } from "@blazetrails/warden";
@@ -22,7 +23,7 @@ Manager.afterSetUser(
       options.store !== false &&
       !rtest(env["devise.skip_timeoutable"])
     ) {
-      let lastRequestAt = (await warden.session(scope))["last_request_at"];
+      let lastRequestAt = hashAref(await warden.session(scope), "last_request_at");
 
       if (Number.isInteger(lastRequestAt)) {
         lastRequestAt = Time.at(lastRequestAt).utc();
@@ -47,7 +48,7 @@ Manager.afterSetUser(
       }
 
       if (!rtest(env["devise.skip_trackable"])) {
-        (await warden.session(scope))["last_request_at"] = Time.now().utc().toI();
+        hashAset(await warden.session(scope), "last_request_at", Time.now().utc().toI());
       }
     }
   },

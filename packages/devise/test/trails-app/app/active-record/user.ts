@@ -20,7 +20,10 @@ export class User extends Base {
   declare static authenticationKeys: string[];
   declare static reconfirmable: boolean;
   declare static maximumAttempts: number;
-  declare static toAdapter: () => { findFirst(options: object): Promise<unknown> };
+  declare static toAdapter: () => {
+    findFirst(options?: object): Promise<User | null>;
+    findAll(options?: object): ReturnType<typeof Base.where>;
+  };
   declare static confirmByToken: (confirmationToken: string | null) => Promise<User>;
   declare static sendConfirmationInstructions: (attributes?: object) => Promise<User>;
   declare static findByUnconfirmedEmailWithErrors: (attributes?: object) => Promise<User>;
@@ -32,6 +35,7 @@ export class User extends Base {
   declare static serializeIntoCookie: (record: User) => unknown[];
   declare static serializeFromCookie: (...args: unknown[]) => Promise<User | null>;
   declare static validationsPerformed: boolean | null;
+  declare static findForDatabaseAuthentication: (conditions: object) => Promise<User | null>;
   declare static findForAuthentication: (taintedConditions: object) => Promise<User | null>;
   declare static findFirstByAuthConditions: (
     taintedConditions: object,

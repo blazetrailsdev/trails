@@ -3,6 +3,7 @@ import { queryAllByLabelText } from "@testing-library/dom";
 import { AbstractController, ActionController } from "@blazetrails/actionpack";
 import { I18n, camelize } from "@blazetrails/activesupport";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import "../test-helper.js";
@@ -378,8 +379,8 @@ describe("AuthenticationSessionTest", () => {
   it("allows session to be set for a given scope", async () => {
     await t.signInAsUser();
     await t.get("/users");
-    const controller = t.controller as unknown as { userSession(): Promise<{ cart: string }> };
-    expect((await controller.userSession()).cart).toEqual("Cart");
+    const controller = t.controller as unknown as { userSession(): Promise<object> };
+    expect(hashAref(await controller.userSession(), "cart")).toEqual("Cart");
   });
 
   it("session id is changed on sign in", async () => {
