@@ -66,6 +66,30 @@ describe("watchViews", () => {
     }
   }, 30_000);
 
+  it("settles when two watchers share the views", async () => {
+    const cwd = mkScratch();
+    fs.mkdirSync(path.join(cwd, "app/views"), { recursive: true });
+    const events: number[] = [];
+    const watch = (watcher: number) =>
+      watchViews({
+        cwd,
+        outDir: `.trails-${watcher}`,
+        debounceMs: 5,
+        onRebuild: ({ kind }) => kind === "change" && events.push(watcher),
+      });
+    const handles = [await watch(1), await watch(2)];
+    try {
+      fs.writeFileSync(path.join(cwd, "app/views/home.html.tse"), "<%= name %>");
+      await waitFor(() => events.includes(1) && events.includes(2));
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const settled = events.length;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(events).toHaveLength(settled);
+    } finally {
+      for (const handle of handles) handle.close();
+    }
+  }, 30_000);
+
   it("rebuilds a template saved again right after its touch", async () => {
     const cwd = mkScratch();
     fs.mkdirSync(path.join(cwd, "app/views"), { recursive: true });
