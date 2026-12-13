@@ -1,5 +1,5 @@
 import { rbFSleep as sleep } from "@blazetrails/ruby-compat";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import "../support/dummy-application.js";
 import { Base, StatementInvalid } from "@blazetrails/activerecord";
 import {
@@ -34,7 +34,8 @@ import { ThrottledUpdateResultJob } from "../support/throttled-update-result-job
 import { UpdateResultJob } from "../support/update-result-job.js";
 import { assertNoUnfinishedJobs, waitForJobsToFinishFor } from "../support/jobs-test-helper.js";
 import {
-  runSupervisor,
+  isProcessExists,
+  runSupervisorAsFork,
   terminateProcess,
   waitFor,
   waitForRegisteredProcesses,
@@ -70,7 +71,7 @@ constSet(TopLevel, "ConcurrencyControlsTest", ConcurrencyControlsTest);
 
 describe("ConcurrencyControlsTest", { timeout: 30_000 }, () => {
   let result: JobResult;
-  let run: ReturnType<typeof runSupervisor>;
+  let pid: number | null = null;
   let oldPermanentConnectionCheckout: ReturnType<typeof permanentConnectionCheckout>;
 
   beforeAll(async () => {
@@ -81,24 +82,23 @@ describe("ConcurrencyControlsTest", { timeout: 30_000 }, () => {
   });
 
   beforeEach(async () => {
+    await waitForRegisteredProcesses(0, { timeout: 5 });
     await destroyRecords();
-  });
-
-  beforeEach(async () => {
-    result = await JobResult.createBang({ queue_name: "default", status: "" });
 
     const defaultWorker = { queues: "default", pollingInterval: 0.1, processes: 3, threads: 2 };
     const dispatcher = { pollingInterval: 0.1, batchSize: 200, concurrencyMaintenanceInterval: 1 };
 
-    run = runSupervisor({ workers: [defaultWorker], dispatchers: [dispatcher] });
+    pid = runSupervisorAsFork({ workers: [defaultWorker], dispatchers: [dispatcher] });
+    await waitForRegisteredProcesses(5, { timeout: 15 });
 
-    await waitForRegisteredProcesses(5, { timeout: 3 });
+    result = await JobResult.createBang({ queue_name: "default", status: "" });
   });
 
   afterEach(async () => {
-    await run.terminate();
+    if (pid != null && isProcessExists(pid)) {
+      await terminateProcess(pid);
+    }
     await waitForRegisteredProcesses(0, { timeout: 5 });
-    vi.restoreAllMocks();
     await destroyRecords();
   });
 
@@ -195,7 +195,7 @@ describe("ConcurrencyControlsTest", { timeout: 30_000 }, () => {
       await NonOverlappingUpdateResultJob.performLater(result, { name });
     }
 
-    await waitForJobsToFinishFor(5);
+    await waitForJobsToFinishFor(15);
     expect(await FailedExecution.count()).toBe(3);
 
     await assertStoredSequence(result, ["B", "D", "F", ...new Range("G", "K").toA()]);
@@ -289,7 +289,7 @@ describe("ConcurrencyControlsTest", { timeout: 30_000 }, () => {
 
     await waitFor({ timeout: 2 }, async () => (await job.reload()).isClaimed());
 
-    await terminateProcess(run);
+    await terminateProcess(pid!);
 
     expect((await job.reload()).isFinished()).toBeFalsy();
     expect(await (await job.reload()).isReady()).toBeTruthy();
