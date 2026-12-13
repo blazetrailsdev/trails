@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { uniq } from "../support/uniq.js";
 import { sql, Table, Nodes } from "../../lib/index.js";
 
-describe("As", () => {
+describe("AsTest", () => {
   describe("#as", () => {
     it("makes an AS node", () => {
       const attr = new Table("users").get("id");
@@ -14,6 +14,12 @@ describe("As", () => {
     it("converts right to SqlLiteral if a string", () => {
       const attr = new Table("users").get("id");
       const as = attr.as("foo");
+      expect(as.right).toBeInstanceOf(Nodes.SqlLiteral);
+    });
+
+    it("converts right to SqlLiteral if a symbol", () => {
+      const attr = new Table("users").get("id");
+      const as = attr.as(":foo");
       expect(as.right).toBeInstanceOf(Nodes.SqlLiteral);
     });
   });

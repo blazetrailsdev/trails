@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { Table, UpdateManager, DeleteManager, SelectManager } from "../lib/index.js";
+import { Table, UpdateManager, DeleteManager, SelectManager, Nodes, sql } from "../lib/index.js";
 
 describe("crud (trails)", () => {
   const users = new Table("users");
@@ -39,6 +39,27 @@ describe("crud (trails)", () => {
       const dm = mgr.compileDelete(null);
       expect(dm.ast.comment).toBe(mgr.comment());
       expect(dm.toSql()).toMatch(/ \/\* x \*\/$/);
+    });
+  });
+
+  describe("compileUpdate / compileDelete groups and havings", () => {
+    const grouped = () =>
+      new SelectManager(users).group("name").having(users.get("id").gt(1)).having(sql("2 = 2"));
+
+    it("compileUpdate carries the select groups and havings", () => {
+      const mgr = grouped();
+      const um = mgr.compileUpdate([[users.get("name"), "a"]], users.get("id"));
+      expect(um.ast.groups).toEqual([new Nodes.Group(sql("name"))]);
+      expect(um.ast.havings).toEqual([users.get("id").gt(1), sql("2 = 2")]);
+      expect(um.toSql()).toContain("GROUP BY name HAVING");
+    });
+
+    it("compileDelete carries the select groups and havings", () => {
+      const mgr = grouped();
+      const dm = mgr.compileDelete(users.get("id"));
+      expect(dm.ast.groups).toEqual([new Nodes.Group(sql("name"))]);
+      expect(dm.ast.havings).toEqual([users.get("id").gt(1), sql("2 = 2")]);
+      expect(dm.toSql()).toContain("GROUP BY name HAVING");
     });
   });
 });

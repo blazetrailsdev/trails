@@ -7,7 +7,7 @@ import { uniq } from "../support/uniq.js";
 
 const words = (...names: string[]): Node[] => names as unknown as Node[];
 
-describe("Arel::Nodes::DeleteStatement", () => {
+describe("Arel::Nodes::DeleteStatementTest", () => {
   describe("#clone", () => {
     it("clones wheres", () => {
       const statement = new Nodes.DeleteStatement();

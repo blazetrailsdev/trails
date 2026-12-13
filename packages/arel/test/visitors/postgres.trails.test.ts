@@ -135,3 +135,28 @@ describe("quotedDate normalisation", () => {
     ).toContain("'-1-04-26'");
   });
 });
+
+describe("PostgreSQL visitor joined UPDATE", () => {
+  const users = new Table("users");
+  const posts = new Table("posts");
+  const compile = (node: Nodes.Node) =>
+    new Visitors.PostgreSQL(postgresqlTestConnection).compile(node);
+
+  it("aliases the updated table and self-joins on the key", () => {
+    const um = users
+      .join(posts)
+      .on(posts.get("user_id").eq(users.get("id")))
+      .compileUpdate([[users.get("name"), "a"]], users.get("id"));
+    expect(compile(um.ast)).toBe(
+      'UPDATE "users" "__active_record_update_alias" SET "name" = \'a\' ' +
+        'FROM "users" INNER JOIN "posts" ON "posts"."user_id" = "users"."id" ' +
+        'WHERE "users"."id" = "__active_record_update_alias"."id"',
+    );
+  });
+
+  it("renders an inner join without a constraint as a CROSS JOIN", () => {
+    expect(compile(users.join(posts).project("1").ast)).toBe(
+      'SELECT 1 FROM "users" CROSS JOIN "posts"',
+    );
+  });
+});

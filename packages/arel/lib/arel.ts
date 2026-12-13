@@ -7,11 +7,14 @@ import type { Attribute } from "./attributes/attribute.js";
 
 export type ArelNode = Node | Attribute | SqlLiteral;
 
-export function sql(sqlString: string, options?: { retryable: boolean }): SqlLiteral;
-export function sql(sqlString: string, ...positionalBinds: unknown[]): SqlLiteral | BoundSqlLiteral;
+export function sql(sqlString: string | SqlLiteral, options?: { retryable: boolean }): SqlLiteral;
+export function sql(
+  sqlString: string | SqlLiteral,
+  ...positionalBinds: unknown[]
+): SqlLiteral | BoundSqlLiteral;
 /** @inventedArm rbScanArgs — PERMANENT */
 export function sql(
-  sqlString: string,
+  sqlString: string | SqlLiteral,
   ...positionalBinds: unknown[]
 ): SqlLiteral | BoundSqlLiteral {
   let retryable: boolean, namedBinds: Record<string, unknown>;
@@ -19,7 +22,9 @@ export function sql(
     retryable?: boolean;
     [key: string]: unknown;
   }>(positionalBinds);
-  if (positionalBinds.length === 0 && Object.keys(namedBinds).length === 0) {
+  if (sqlString instanceof SqlLiteral) {
+    return sqlString;
+  } else if (positionalBinds.length === 0 && Object.keys(namedBinds).length === 0) {
     return new SqlLiteral(sqlString, { retryable });
   } else {
     return new BoundSqlLiteral(sqlString, positionalBinds, namedBinds);

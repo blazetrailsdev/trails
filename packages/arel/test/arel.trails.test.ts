@@ -28,4 +28,9 @@ describe("Arel.sql", () => {
     expect(literal).toBeInstanceOf(Nodes.BoundSqlLiteral);
     expect(compile(literal as Nodes.Node)).toBe("id = ?");
   });
+
+  it("answers a SqlLiteral unchanged", () => {
+    const literal = sql("id = 1", { retryable: true });
+    expect(sql(literal)).toBe(literal);
+  });
 });
