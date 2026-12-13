@@ -7,7 +7,6 @@ const PACKAGES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const OUT_DIRS = ["dist", "dist-test"];
 const SOURCE_RE = /\.([cm]?)tsx?$/;
 
-/** The files `tsc` emits for `source`, a path relative to its `rootDir`. */
 function outputsOf(source, outDir, declarationDir) {
   const kind = source.match(SOURCE_RE)?.[1];
   if (kind === undefined) return [path.join(outDir, source)];

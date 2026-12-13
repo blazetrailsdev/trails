@@ -819,8 +819,6 @@ jobs:
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
-      # The suites that read the package tree, for a diff no other suite here can
-      # see (package_only). `pnpm build` stays: some of them read dist/.
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)

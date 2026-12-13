@@ -82,7 +82,6 @@ const DOCS_RE = /^docs\/|^examples\/|^README\.md$|^(packages\/[^/]+\/)?CLAUDE\.m
 const THOR_ONLY_RE = /^(packages\/thor\/|vendor\/thor\/)/;
 const ACTIONCABLE_ONLY_RE = /^packages\/actioncable\//;
 const WEBSITE_ONLY_RE = /^packages\/website\//;
-/** A path no Repo Checks suite classified `tool` reads (scripts/ci/repo-checks-suites.json). */
 const PACKAGE_ONLY_RE =
   /^(packages\/(?!parity\/)[^/]+|examples|docs)\/(?!(.*\/)?(package\.json|parity\.config\.ts|tsconfig[^/]*\.json)$)/;
 /** A change to the scoping machinery itself un-scopes the SQL lanes. */
@@ -627,7 +626,6 @@ function arSuite(c, suite) {
   return arCore(c) || (c.ar && c.arScope.split(" ").includes(`packages/${suite}`));
 }
 
-/** A diff confined to a package whose Repo Checks guards are listed in the job. */
 function onePackage(c) {
   return c.is("thor_only") || c.is("actioncable_only") || c.is("website_only");
 }
