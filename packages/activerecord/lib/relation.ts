@@ -2,7 +2,6 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
 import { isBlank, isPresent, stripThenable } from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
-import { uniq } from "@blazetrails/ruby-compat/array";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
@@ -733,9 +732,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return groupBy(await this.toArray(), fn);
   }
 
-  async indexBy<K extends string>(fn: (record: T) => K): Promise<Record<K, T>>;
-  async indexBy<K>(fn: (record: T) => K): Promise<Hash<K, T>>;
-  async indexBy<K>(fn: (record: T) => K): Promise<Record<string, T> | Hash<K, T>> {
+  async indexBy<K>(fn: (record: T) => K): Promise<Hash<K, T>> {
     return ENUMERABLE_DELEGATES.indexBy(await this.toArray(), fn);
   }
 
@@ -919,13 +916,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
         ? (await this.applyJoinDependency()).arel()
         : this.buildArel(c);
       arel.source.left = this.table;
-      const groupValuesArelColumns = this.arelColumns(uniq(this.groupValues)) as ArelNode[];
-      const havingClauseAst = this.havingClause.isEmpty() ? null : this.havingClause.ast;
       const primaryKey = this.primaryKey;
       const key = this.model.isCompositePrimaryKey()
         ? (primaryKey as string[]).map((pk) => this.table.get(pk))
         : this.table.get((primaryKey as string | null) ?? null);
-      const stmt = arel.compileUpdate(values, key, havingClauseAst, groupValuesArelColumns).ast;
+      const stmt = arel.compileUpdate(values, key).ast;
       const count = await c.update(stmt, `${this.model.name} Update All`);
       this.reset();
       return count;
@@ -957,13 +952,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
         ? (await this.applyJoinDependency()).arel()
         : this.buildArel(c);
       arel.source.left = this.table;
-      const groupValuesArelColumns = this.arelColumns(uniq(this.groupValues)) as ArelNode[];
-      const havingClauseAst = this.havingClause.isEmpty() ? null : this.havingClause.ast;
       const primaryKey = this.model.primaryKey;
       const key = this.model.isCompositePrimaryKey()
         ? (primaryKey as string[]).map((pk) => this.table.get(pk))
         : this.table.get((primaryKey as string | null) ?? null);
-      const stmt = arel.compileDelete(key, havingClauseAst, groupValuesArelColumns).ast;
+      const stmt = arel.compileDelete(key).ast;
 
       const count = await c.delete(stmt, `${this.model.name} Delete All`);
       this.reset();
@@ -1914,8 +1907,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   private _incrementAttribute(attribute: any, value = 1): any {
     const bind = this.predicateBuilder.buildBindAttribute(attribute.name, Math.abs(value));
-    const expr = this.table.coalesce(new Nodes.UnqualifiedColumn(attribute), 0) as Nodes.Node;
-    return value < 0 ? new Nodes.Subtraction(expr, bind) : new Nodes.Addition(expr, bind);
+    let expr: Nodes.NamedFunction | Nodes.Grouping = this.table.coalesce(attribute, 0);
+    expr = value < 0 ? expr.subtract(bind) : expr.add(bind);
+    return expr.expr;
   }
 
   /** @internal */

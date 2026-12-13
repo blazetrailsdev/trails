@@ -552,6 +552,15 @@ describe("rubyFileToTs", () => {
     expect(rubyFileToTs("railtie.rb", "trailties")).toBe("trailtie.ts");
   });
 
+  it("maps a framework's railtie, recorded under trailties, onto its trailties file", () => {
+    expect(rubyFileToTs("active_support/i18n_railtie.rb", "trailties")).toBe("trailties/i18n.ts");
+    expect(rubyFileToTs("active_support/railtie.rb", "trailties")).toBe(
+      "trailties/active-support.ts",
+    );
+    expect(rubyFileToTs("global_id/railtie.rb", "trailties")).toBe("trailties/global-id.ts");
+    expect(rubyFileToTs("test_unit/railtie.rb", "trailties")).toBe("test-unit/trailtie.ts");
+  });
+
   it("aliases `railties` directory segment → `trailties` across all framework source roots", () => {
     expect(rubyFileToTs("railties/helpers.rb", "actioncontroller")).toBe("trailties/helpers.ts");
     expect(rubyFileToTs("railties/asset_paths.rb", "actioncontroller")).toBe(

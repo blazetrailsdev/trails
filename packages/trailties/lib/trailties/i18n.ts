@@ -119,12 +119,9 @@ export class Trailtie extends BaseTrailtie {
 
     if (app.config.isReloadingEnabled()) {
       const directories = this.watchedDirsWithExtensions(reloadablePaths);
-      const rootLoadPaths = I18n.loadPath().filter((path) =>
-        String(path).startsWith(String(Trails.root())),
-      );
       const FileWatcher = app.config.fileWatcher as typeof FileUpdateChecker;
       const reloader = new FileWatcher(
-        rootLoadPaths as string[],
+        I18n.loadPath() as string[],
         directories as Record<string, string[]>,
         async () => {
           await I18n.setLoadPath(

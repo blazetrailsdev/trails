@@ -34,4 +34,23 @@ export default {
       reason: `Every test boots an app on the Propshaft pipeline and asserts on its debug and digest behavior. ${VITE}`,
     },
   ],
+  conventions: {
+    rubyFileTsOverrideGroups: [
+      {
+        reason: "A framework's railtie is ported in trailties, as the framework's own package cannot depend on it; the extractor records each under trailties (`railtiePaths` in vendor/sources.ts).",
+        files: {
+          "trailties:action_controller/railtie.rb": "trailties/action-controller.ts",
+          "trailties:action_dispatch/railtie.rb": "trailties/action-dispatch.ts",
+          "trailties:action_mailer/railtie.rb": "trailties/action-mailer.ts",
+          "trailties:action_view/railtie.rb": "trailties/action-view.ts",
+          "trailties:active_job/railtie.rb": "trailties/active-job.ts",
+          "trailties:active_model/railtie.rb": "trailties/active-model.ts",
+          "trailties:active_record/railtie.rb": "trailties/active-record.ts",
+          "trailties:active_support/railtie.rb": "trailties/active-support.ts",
+          "trailties:global_id/railtie.rb": "trailties/global-id.ts",
+          "trailties:active_support/i18n_railtie.rb": "trailties/i18n.ts",
+        },
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

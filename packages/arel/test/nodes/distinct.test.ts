@@ -3,7 +3,7 @@ import { Nodes } from "../../lib/index.js";
 import type { Node } from "../../lib/nodes/node.js";
 import { uniq } from "../support/uniq.js";
 
-describe("Distinct", () => {
+describe("DistinctTest", () => {
   describe("equality", () => {
     it("is equal to other distinct nodes", () => {
       const array = [new Nodes.Distinct(), new Nodes.Distinct()];

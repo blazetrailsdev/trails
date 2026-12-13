@@ -213,7 +213,7 @@ export interface SchemaHost {
   /** @internal */
   _columnDefaults?: Readonly<Record<string, unknown>>;
   /** @internal */
-  _symbolColumnToStringNameHash?: Record<string, string>;
+  _symbolColumnToStringNameHash?: Hash<string, string>;
   connection: any;
   prototype: object;
   superclass?: SchemaHost;

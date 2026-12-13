@@ -1514,3 +1514,19 @@ describe("hashAset / hashDelete on a receiver with its own async []= / delete", 
     expect(hashDelete(store, "b", (k: never) => `missing ${k}`)).toBe("missing b");
   });
 });
+
+describe("Hash#reject and Hash#select", () => {
+  it("answer a new Hash in insertion order and leave the receiver alone", () => {
+    const hash = new Hash<string, number>();
+    hash.set("10", 1).set("2", 0).set("1", 3);
+    expect([...hash.reject((_key, value) => value > 2)]).toEqual([
+      ["10", 1],
+      ["2", 0],
+    ]);
+    expect([...hash.select((_key, value) => (value === 0 ? null : 0))]).toEqual([
+      ["10", 1],
+      ["1", 3],
+    ]);
+    expect(hash.size).toBe(3);
+  });
+});

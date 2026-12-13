@@ -43,12 +43,12 @@
   },
   "arel": {
     "tarball": {
-      "value": 76587,
-      "reason": "ruby-compat barrel imports moved to longer subpath specifiers (RFC 0192)"
+      "value": 77971,
+      "reason": "Rails 8.1 convergence: the SQLite and PostgreSQL visitors port visit_Arel_Nodes_UpdateStatement and prepare_update_statement (trails#11399)"
     },
     "unpacked": {
-      "value": 445130,
-      "reason": "ruby-compat barrel imports moved to longer subpath specifiers (RFC 0192)"
+      "value": 451566,
+      "reason": "Rails 8.1 convergence: the SQLite and PostgreSQL visitors port visit_Arel_Nodes_UpdateStatement and prepare_update_statement (trails#11399)"
     },
     "entries": {
       "value": 261

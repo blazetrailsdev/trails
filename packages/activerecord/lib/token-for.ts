@@ -49,7 +49,9 @@ export class TokenDefinition {
   }
 
   payloadFor(model: Base): unknown[] {
-    return this.block ? [model.id, asJson(this.block.call(model, model))] : [model.id];
+    return this.block
+      ? [asJson(model.id), asJson(this.block.call(model, model))]
+      : [asJson(model.id)];
   }
 
   generateToken(model: Base): string {

@@ -38,7 +38,7 @@ export class DeleteManager extends TreeManager<DeleteStatement> {
     return this;
   }
 
-  having(expr: ArelNode): this {
+  having(expr: ArelNode | string): this {
     this.ast.havings.push(expr);
     return this;
   }

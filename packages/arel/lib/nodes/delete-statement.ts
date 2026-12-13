@@ -10,7 +10,7 @@ export class DeleteStatement extends Node {
   wheres: ArelNode[];
   orders: ArelNode[];
   groups: ArelNode[];
-  havings: ArelNode[];
+  havings: (ArelNode | string)[];
   limit: Node | null;
   offset: Node | null;
   comment: Node | null;

@@ -5045,7 +5045,7 @@ describe("rubyDefinitionBreakdown", () => {
         entity("Foo", "foo.rb", ["bar", "baz", skipName, "=="], ["bar"]),
         entity("Qux", "foo.rb", ["bar"]),
         entity("Skipped", scoped.rubyFile, [scoped.name, "real_method"]),
-        entity("Railtie", "i18n_railtie.rb", ["bar"]),
+        entity("Parallelization", "testing/parallelization.rb", ["bar"]),
         entity("OnlySkipped", "only_skipped.rb", [skipName]),
       ],
       "activesupport",

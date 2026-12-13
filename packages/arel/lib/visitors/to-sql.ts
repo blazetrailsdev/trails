@@ -622,7 +622,7 @@ export class ToSql extends Visitor {
     return collector;
   }
 
-  private visitArelNodesInnerJoin(o: Nodes.InnerJoin, collector: SQLString): SQLString {
+  protected visitArelNodesInnerJoin(o: Nodes.InnerJoin, collector: SQLString): SQLString {
     collector.append("INNER JOIN ");
     this.visit(o.left, collector);
     if (o.right) {
@@ -1079,7 +1079,10 @@ export class ToSql extends Visitor {
   protected prepareUpdateStatement<T extends Nodes.UpdateStatement | Nodes.DeleteStatement>(
     o: T,
   ): T {
-    if (o.key && (this.hasLimitOrOffsetOrOrders(o) || this.hasJoinSources(o))) {
+    if (
+      o.key &&
+      (this.hasLimitOrOffsetOrOrders(o) || this.hasJoinSources(o) || this.hasGroupByAndHaving(o))
+    ) {
       const stmt = rbObjClone(o);
       stmt.limit = null;
       stmt.offset = null;
@@ -1098,7 +1101,7 @@ export class ToSql extends Visitor {
   protected prepareDeleteStatement<T extends Nodes.UpdateStatement | Nodes.DeleteStatement>(
     o: T,
   ): T {
-    return this.prepareUpdateStatement(o);
+    return ToSql.prototype.prepareUpdateStatement.call(this, o) as T;
   }
 
   protected buildSubselect(
