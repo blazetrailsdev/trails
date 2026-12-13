@@ -4,6 +4,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
 import { Base, SubclassNotFound, UnknownPrimaryKey } from "../../lib/index.js";
 import { ValueType } from "@blazetrails/activemodel";
+import { restoreSeatOnFinish } from "../support/restore-seat-on-finish.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { loadSchema } from "../../lib/model-schema.js";
 import { Firm } from "../models/company.js";
@@ -344,6 +345,7 @@ describe("ignored columns follow Rails' value-keyed attribute set (trails)", () 
     }
     class Firm extends Company {
       static {
+        restoreSeatOnFinish("Firm");
         constSet(TopLevel, "Firm", this);
         DescendantsTracker.registerSubclass(Company, this);
         this.ignoredColumns = ["rating"];
@@ -389,6 +391,7 @@ describe("ignored columns follow Rails' value-keyed attribute set (trails)", () 
     }
     class Firm extends Company {
       static {
+        restoreSeatOnFinish("Firm");
         constSet(TopLevel, "Firm", this);
         DescendantsTracker.registerSubclass(Company, this);
         this.ignoredColumns = ["rating"];

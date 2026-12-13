@@ -16,6 +16,7 @@ import { EncryptedAttributeType } from "../../lib/encryption/encrypted-attribute
 import { Associations } from "../../lib/associations.js";
 import { AggregateReflection, ThroughReflection, create } from "../../lib/reflection.js";
 import { NameError } from "../../lib/errors.js";
+import { restoreSeatOnFinish } from "../support/restore-seat-on-finish.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { Post } from "../models/post.js";
 import { Tagging } from "../models/tagging.js";
@@ -90,8 +91,10 @@ describe("ReflectionTest", () => {
         this.hasOne("adminUser", { className: "Admin::User" });
       }
     }
+    restoreSeatOnFinish("User");
     constSet(TopLevel, "User", TopUser);
     DescendantsTracker.registerSubclass(Base, TopUser);
+    restoreSeatOnFinish("User", Admin);
     constSet(Admin, "User", NsAdminUser);
     const ref = reflectOnAssociation(NsAdminUser, "user");
     expect(ref!.klass).toBe(TopUser);

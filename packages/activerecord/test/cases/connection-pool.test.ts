@@ -60,6 +60,12 @@ function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfi
   });
 }
 
+const pools: ConnectionPool[] = [];
+
+afterEach(async () => {
+  for (const pool of pools.splice(0)) await pool.disconnectBang();
+});
+
 function makeAmbientPool(
   overrides: Record<string, unknown> = {},
   { role = "writing", shard = "default" }: AmbientPoolOptions = {},
@@ -70,7 +76,9 @@ function makeAmbientPool(
     role,
     shard,
   );
-  return new ConnectionPool(pc);
+  const pool = new ConnectionPool(pc);
+  pools.push(pool);
+  return pool;
 }
 
 const activeConnections = (pool: ConnectionPool) => pool.connections.filter((c) => c.isInUse());

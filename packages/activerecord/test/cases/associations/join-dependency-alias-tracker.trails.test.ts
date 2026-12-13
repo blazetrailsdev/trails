@@ -2,6 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import { aliasTrackerFor } from "../../support/join-dependency-paths.js";
@@ -34,10 +35,13 @@ describe("JoinDependency AliasTracker wiring", () => {
     for (const m of [Post, Comment, Tag]) {
       (m as any)._reflections = {};
     }
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
+    restoreSeatOnFinish("Tag");
     constSet(TopLevel, "Tag", Tag);
     DescendantsTracker.registerSubclass(Base, Tag);
     Associations.hasMany.call(Post, "comments", { className: "Comment", foreignKey: "postId" });

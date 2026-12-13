@@ -441,7 +441,11 @@ export const LANES = {
   },
   quickstart: {
     gate: "release",
-    run: (c) => weekly(c) || c.release || (nightly(c) && (c.is("trailties_affected") || c.ar)),
+    run: (c) =>
+      weekly(c) ||
+      c.release ||
+      (nightly(c) && (c.is("trailties_affected") || c.ar)) ||
+      (c.pr && suitesOptIn(c) && !c.docs && c.is("generators_affected")),
   },
   "trails-tsc-tests": {
     gate: "trails_tsc_affected",

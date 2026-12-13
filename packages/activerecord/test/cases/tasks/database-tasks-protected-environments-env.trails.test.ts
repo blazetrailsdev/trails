@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { EnvironmentInquirer, TopLevel } from "@blazetrails/activesupport";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
@@ -25,9 +25,14 @@ describe("DatabaseTasksCheckProtectedEnvironmentsCurrentEnvironmentTest", () => 
   fixtures({}, { useTransactionalTests: false });
   const dirs: string[] = [];
   const env = "storyenv";
+  let oldConfigurations: DatabaseConfigurations;
+
+  beforeEach(() => {
+    oldConfigurations = Base.configurations();
+  });
 
   afterEach(async () => {
-    Base.configurations({});
+    Base.configurations(oldConfigurations);
     resetRegisteredTasks();
     for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
   });
@@ -117,9 +122,14 @@ describe("DatabaseTasksCheckCurrentProtectedEnvironmentTest", () => {
   fixtures({}, { useTransactionalTests: false });
   const dirs: string[] = [];
   const env = "storyenv";
+  let oldConfigurations: DatabaseConfigurations;
+
+  beforeEach(() => {
+    oldConfigurations = Base.configurations();
+  });
 
   afterEach(async () => {
-    Base.configurations({});
+    Base.configurations(oldConfigurations);
     resetRegisteredTasks();
     for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
   });

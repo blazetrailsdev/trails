@@ -4,6 +4,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import type { JoinPart } from "../../../lib/associations/join-dependency/join-part.js";
@@ -44,6 +45,7 @@ describe("JoinDependency Arel node construction", () => {
   beforeEach(() => {
     (Owner as any)._reflections = {};
     (Asset as any)._reflections = {};
+    restoreSeatOnFinish("Owner");
     constSet(TopLevel, "Owner", Owner);
     DescendantsTracker.registerSubclass(Base, Owner);
     constSet(TopLevel, "Asset", Asset);
@@ -208,6 +210,7 @@ describe("JoinDependency Arel node construction", () => {
       }
     }
     (Comment as any)._reflections = {};
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
 
