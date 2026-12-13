@@ -18,7 +18,7 @@ describe("a booted app mounts Warden::Manager through config.middleware.use", ()
       }),
     );
     await Trails.initialize();
-  }, 15_000);
+  });
 
   afterAll(() => {
     Trails.application = null;

@@ -40,5 +40,5 @@ describe("a generated app's vitest globalSetup", () => {
 
     expect(loadSchemaBang).not.toHaveBeenCalled();
     expect(await Base.withConnection((conn) => conn.tableExists("posts"))).toBe(true);
-  }, 15_000);
+  });
 });

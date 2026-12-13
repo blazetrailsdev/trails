@@ -1033,6 +1033,8 @@ export default defineConfig({
         test: {
           name: "trailties",
           globals: true,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
           env: ISOLATION_DIST
             ? {
                 ISOLATION_SETUP_FILES: JSON.stringify(

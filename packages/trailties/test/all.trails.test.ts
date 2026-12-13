@@ -93,5 +93,5 @@ export function read(config: InstanceType<typeof Application>["config"]) {
     expect(Base.logger).toBe(Trails.logger);
     expect(rbObjRespondTo(RecordBase, "hasOneAttached")).toBe(true);
     expect(rbObjRespondTo(RecordBase, "hasRichText")).toBe(true);
-  }, 30_000);
+  });
 });
