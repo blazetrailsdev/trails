@@ -259,6 +259,22 @@ function localType(x: string): string {
   return "any";
 }
 
+const MAX_TABLE_LINE = 4000;
+
+function tableRows(values: string[]): string {
+  const rows: string[] = [];
+  let row = "";
+  for (const v of values) {
+    if (row !== "" && row.length + v.length + 2 > MAX_TABLE_LINE) {
+      rows.push(row);
+      row = "";
+    }
+    row += row === "" ? v : `, ${v}`;
+  }
+  rows.push(row);
+  return rows.length === 1 ? `[${row}]` : `[\n      ${rows.join(",\n      ")},\n    ]`;
+}
+
 function generate(p: Parser): string {
   const accessors = new Set([...p.tables.map(([n]) => n), ...p.scalars.map(([n]) => n)]);
   const t = new Translator(accessors, new Set(p.structs.map(([n]) => n)));
@@ -301,7 +317,7 @@ function generate(p: Parser): string {
       : [`export const ${p.name} = extend(`, "  {"]),
     ...p.structs.map(([n]) => (p.kind === "class" ? `    static ${n} = ${n};` : `    ${n},`)),
     ...p.tables.map(
-      ([n, v]) => `    /** @internal */\n    ${member(camel(n))}[${v.join(", ")}]${end}`,
+      ([n, v]) => `    /** @internal */\n    ${member(camel(n))}${tableRows(v)}${end}`,
     ),
     ...p.scalars.map(([n, v]) => `    ${member(camel(n))}${v}${end}`),
     "",
