@@ -471,6 +471,21 @@ function gateRegex(name: string): RegExp {
  *    non-transactional-row-writes are not kept: they read only
  *    packages/activerecord/.
  *
+ *  package_only
+ *  True only on a pull_request whose EVERY changed path is under packages/
+ *  (packages/parity/ aside), examples/ or docs/ and is not a package.json,
+ *  tsconfig*.json or parity.config.ts. repo-checks then runs the `tree` suites
+ *  of scripts/ci/repo-checks-suites.json instead of its whole list:
+ *  - `tree`: reads a package's sources, tests, dist/ or parity registers, so a
+ *    package change can fail it. These run on every repo-checks run.
+ *  - `tool`: tests its own rule or script on fixtures. It may load every
+ *    parity.config.ts, package.json or tsconfig by importing the tool, which
+ *    is why a change to one of those runs the whole list.
+ *  The split was taken from the files each suite opens (strace), not from its
+ *  name. A suite in the job that is in neither list, or in both, fails the
+ *  guard below. thor_only, actioncable_only and website_only narrow further
+ *  and win over package_only.
+ *
  *  ar_scope (scripts/ci/sql-lanes.mjs)
  *  The SQL-lane suites are activerecord plus the packages ar-shard-queue.mts
  *  runs beside it and activerecord-cli (SUITES in sql-lanes.mjs). A suite is
@@ -486,6 +501,13 @@ function gateRegex(name: string): RegExp {
  *  file, or a change to the gate scripts, eslint or vendor/, leaves it empty.
  *  It is empty on every non-PR event, so main, the sweeps and
  *  workflow_dispatch are full.
+ *  actionpack, actionview and rack (WEB_STACK) are not upstream of
+ *  activerecord: five of its test files load them, and those files
+ *  (WEB_TESTS) are a suite of their own. A change to the web stack, or to a
+ *  package only it reaches, puts the five paths in ar_scope beside the
+ *  downstream suites, and the core shards do not run. A core run includes
+ *  them. sql-lanes.test.mjs fails when another activerecord test loads the
+ *  web stack.
  *
  *  sqlite_only (scripts/ci/sql-lanes.mjs)
  *  True when every changed package upstream of a SQL-lane suite is
@@ -1878,6 +1900,62 @@ describe("CI runs every tooling test suite", () => {
       ).toBe(TRAILTIES_SUITES);
     },
   );
+
+  it("classifies every repo-checks suite as reading the package tree or testing its tool", async () => {
+    const suites: { tree: string[]; tool: string[] } = JSON.parse(
+      await readFile(path.join(REPO_ROOT, "scripts/ci/repo-checks-suites.json"), "utf8"),
+    );
+    const job = parseYaml(await readFile(CI_YML, "utf8")).jobs["repo-checks"];
+    const step = (name: string): { run: string; env: Record<string, string> } =>
+      job.steps.find((s: { if?: string; run?: string }) => {
+        return s.if?.endsWith(`.steps.${name}`) && s.run?.includes("vitest run");
+      });
+    const filtersOf = (run: string) => run.split("vitest run")[1].trim().split(/\s+/);
+    const full = step("full");
+    const filters = filtersOf(full.run);
+    const excluded = full.env.OTHER_EXCLUDE.split(",");
+    const files: string[] = [];
+    for (const root of TOOLING_ROOTS) await collectTestFiles(path.join(REPO_ROOT, root), files);
+    const ran = [...new Set(files)].filter(
+      (file) => filters.some((f) => file.startsWith(f)) && !excluded.includes(file),
+    );
+    expect(
+      [...suites.tree, ...suites.tool].sort(),
+      "add a new suite to scripts/ci/repo-checks-suites.json: `tree` if it reads anything under packages/, else `tool`",
+    ).toEqual(ran.sort());
+    expect(suites.tree).toEqual(expect.arrayContaining(filtersOf(step("narrow").run)));
+    expect(step("tree").run).toContain(".tree[]");
+  });
+
+  it("runs only the tree-reading repo-checks suites on a package-only pull request", () => {
+    const steps = (files: string[], event = "pull_request") =>
+      plan({ event, changes: gates({ files, event }) }).lanes["repo-checks"].steps;
+    const full = { build: true, full: true, tree: false, narrow: false };
+    const tree = { build: true, full: false, tree: true, narrow: false };
+    const relation = "packages/activerecord/lib/relation.ts";
+    expect(steps([relation])).toEqual(tree);
+    expect(steps([relation, "docs/a.md", "packages/arel/parity/body-pins.json"])).toEqual(tree);
+    for (const tooling of [
+      "scripts/strip-asany.ts",
+      "eslint/no-raw-sql.mjs",
+      "vendor/sources.ts",
+      "packages/parity/lib/config.ts",
+      "packages/arel/parity.config.ts",
+      "packages/arel/package.json",
+      "packages/arel/tsconfig.test.json",
+      "vitest.config.ts",
+      ".github/workflows/ci.yml",
+    ]) {
+      expect(steps([relation, tooling]), tooling).toEqual(full);
+    }
+    expect(steps([relation], "push")).toEqual(full);
+    expect(steps(["packages/thor/lib/actions.ts"])).toEqual({
+      build: false,
+      full: false,
+      tree: false,
+      narrow: true,
+    });
+  });
 
   it("scopes by the same suites every database lane's shard queue runs", async () => {
     const { SUITES } = await import("./ci/sql-lanes.mjs");
