@@ -864,12 +864,7 @@ describe("Enumerable#include?", () => {
   it("stops an each receiver at the first hit", () => {
     const yielded: number[] = [];
     const receiver = {
-      each(block: (n: number) => void) {
-        for (const n of [1, 2, 3]) {
-          yielded.push(n);
-          block(n);
-        }
-      },
+      each: (block: (n: number) => void) => [1, 2, 3].forEach((n) => (yielded.push(n), block(n))),
     };
     expect(isInclude(receiver, 2)).toBe(true);
     expect(yielded).toEqual([1, 2]);

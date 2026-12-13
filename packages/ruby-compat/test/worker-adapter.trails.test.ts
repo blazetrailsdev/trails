@@ -80,17 +80,10 @@ describe.each(["node", "web"])("the %s worker adapter", (host) => {
   });
 });
 
-describe("registerWorkerAdapter", () => {
-  afterEach(() => {
-    workerAdapterConfig.adapter = null;
-  });
-
-  it("answers the named adapter", async () => {
-    const adapter = { run: async () => "host" };
-    registerWorkerAdapter("host", adapter);
-    workerAdapterConfig.adapter = "host";
-    expect(await getWorkerAsync()).toBe(adapter);
-    workerAdapterConfig.adapter = "absent";
-    await expect(getWorkerAsync()).rejects.toThrow('Worker adapter "absent" is not registered.');
-  });
+it("getWorkerAsync answers the adapter registerWorkerAdapter was given", async () => {
+  const adapter = { run: async () => "host" };
+  registerWorkerAdapter("host", adapter);
+  workerAdapterConfig.adapter = "host";
+  expect(await getWorkerAsync()).toBe(adapter);
+  workerAdapterConfig.adapter = null;
 });

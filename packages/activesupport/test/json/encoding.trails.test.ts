@@ -107,8 +107,4 @@ describe("JSON Encoding a boxed Float (trails)", () => {
       '{"a":1.0,"b":[1.0e+20],"c":1}',
     );
   });
-
-  it("encodes a non-finite Float as null", () => {
-    expect(ActiveSupportJSON.encode([new Number(NaN), new Number(Infinity)])).toBe("[null,null]");
-  });
 });

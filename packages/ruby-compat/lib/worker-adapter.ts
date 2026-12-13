@@ -64,57 +64,58 @@ call(workerData, (reply) => parentPort.postMessage(reply));`;
 const WEB_WORKER = `${CALL}
 self.onmessage = (event) => call(event.data, (reply) => self.postMessage(reply));`;
 
-function transferList(transfer: readonly Uint8Array[] = []): ArrayBufferLike[] {
-  return [...new Set(transfer.map((bytes) => bytes.buffer))];
-}
+type Spawn = (
+  call: { module: string; name: string; args: readonly unknown[] },
+  transfer: ArrayBufferLike[],
+  resolve: (reply: WorkerReply) => void,
+  reject: (error: unknown) => void,
+) => () => unknown;
 
-function buildNodeAdapter({ Worker }: NodeWorkerThreads): WorkerAdapter {
+function buildAdapter(spawn: Spawn): WorkerAdapter {
   return {
-    async run(module, name, args = [], { transfer } = {}) {
-      const worker = new Worker(NODE_WORKER, {
-        eval: true,
-        workerData: { module: String(module), name, args },
-        transferList: transferList(transfer),
-      });
+    async run(module, name, args = [], { transfer = [] } = {}) {
+      const buffers = [...new Set(transfer.map((bytes) => bytes.buffer))];
+      let terminate: (() => unknown) | undefined;
       try {
         const reply = await new Promise<WorkerReply>((resolve, reject) => {
-          worker.on("message", resolve);
-          worker.on("messageerror", reject);
-          worker.on("error", reject);
-          worker.on("exit", (code) =>
-            reject(new Error(`Worker exited with code ${code} before ${name} returned`)),
-          );
+          terminate = spawn({ module: String(module), name, args }, buffers, resolve, reject);
         });
         if ("error" in reply) throw reply.error;
         return reply.result;
       } finally {
-        await worker.terminate();
+        await terminate?.();
       }
     },
   };
 }
 
-function buildWebAdapter(Worker: new (url: string, options: object) => WebWorker): WorkerAdapter {
-  return {
-    async run(module, name, args = [], { transfer } = {}) {
-      const url = URL.createObjectURL(new Blob([WEB_WORKER], { type: "text/javascript" }));
-      const worker = new Worker(url, { type: "module" });
-      try {
-        const reply = await new Promise<WorkerReply>((resolve, reject) => {
-          worker.onmessage = ({ data }) => resolve(data);
-          worker.onmessageerror = () =>
-            reject(new Error(`The result of ${name} could not be deserialized`));
-          worker.onerror = ({ message }) =>
-            reject(new Error(message ?? `Worker failed to run ${name}`));
-          worker.postMessage({ module: String(module), name, args }, transferList(transfer));
-        });
-        if ("error" in reply) throw reply.error;
-        return reply.result;
-      } finally {
-        worker.terminate();
-        URL.revokeObjectURL(url);
-      }
-    },
+function nodeSpawn({ Worker }: NodeWorkerThreads): Spawn {
+  return (call, transferList, resolve, reject) => {
+    const worker = new Worker(NODE_WORKER, { eval: true, workerData: call, transferList });
+    worker.on("message", resolve);
+    worker.on("messageerror", reject);
+    worker.on("error", reject);
+    worker.on("exit", (code) => reject(new Error(`Worker exited with code ${code}`)));
+    return () => worker.terminate();
+  };
+}
+
+function webSpawn(Worker: new (url: string, options: object) => WebWorker): Spawn {
+  return (call, transfer, resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([WEB_WORKER], { type: "text/javascript" }));
+    const worker = new Worker(url, { type: "module" });
+    worker.onmessage = ({ data }) => resolve(data);
+    worker.onmessageerror = () => reject(new Error(`${call.name} answered an uncloneable value`));
+    worker.onerror = ({ message }) => reject(new Error(message ?? `${call.name} failed to run`));
+    try {
+      worker.postMessage(call, transfer);
+    } catch (error) {
+      reject(error);
+    }
+    return () => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
   };
 }
 
@@ -124,8 +125,8 @@ function hostAdapter(): WorkerAdapter | null {
     Worker?: new (url: string, options: object) => WebWorker;
   };
   const req = host.process?.versions?.node ? syncBuiltinLoader() : null;
-  if (req) return buildNodeAdapter(req("node:worker_threads") as NodeWorkerThreads);
-  return typeof host.Worker === "function" ? buildWebAdapter(host.Worker) : null;
+  if (req) return buildAdapter(nodeSpawn(req("node:worker_threads") as NodeWorkerThreads));
+  return typeof host.Worker === "function" ? buildAdapter(webSpawn(host.Worker)) : null;
 }
 
 /**
