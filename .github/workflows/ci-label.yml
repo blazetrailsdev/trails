@@ -1,0 +1,43 @@
+name: CI labels
+
+# ci.yml does not trigger on `labeled`. GitHub cannot filter that event by label
+# name, so a review-cycle label would start a full run on a commit that already
+# has one. This workflow re-runs the commit's CI run for an opt-in label only;
+# for any other label its one job is skipped and takes no runner. No job here
+# may be named `CI`: that is the check the merge requires.
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Re-run CI for a label
+    # OPT_IN_LABELS in scripts/ci/plan.mjs.
+    if: >-
+      contains(fromJSON('["run-parity-sqlite", "run-parity-postgres", "run-parity-mysql",
+      "run-sqlite-mem", "run-mysql-prepared", "run-bun", "run-vite-bundle", "run-db-adapters",
+      "run-full-ci", "run-trailties-postgres", "website", "release"]'), github.event.label.name)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # A fork's token is read-only whatever is declared here, so there the job
+    # fails and says to re-run CI by hand.
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELED_AT: ${{ github.event.pull_request.updated_at }}
+        run: node scripts/ci/rerun-for-label.mjs
