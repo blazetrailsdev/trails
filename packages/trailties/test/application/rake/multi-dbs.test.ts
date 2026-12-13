@@ -1388,7 +1388,6 @@ Trails.application.configure(function () {
   async function dbCreateAndDropReadingConfig(primary: string): Promise<void> {
     await t.appFile("config/database.ts", databaseReadingConfig(primary));
     await t.appFile("config/environments/development.ts", developmentDatabase);
-
     await dbCreateAndDropNamespace("primary", "storage/development.sqlite3");
   }
 
@@ -1437,7 +1436,6 @@ Trails.application.configure(function () {
 };
 `,
     );
-
     await generateModelsForAnimals();
 
     expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
@@ -1445,13 +1443,11 @@ Trails.application.configure(function () {
 
     const error = await assertRaises([RuntimeError], {}, () => t.trails("db:migrate:animals"));
     expect(error.message).toContain("Unrecognized command");
-
     await t.trails("db:migrate");
     expect(await exists("storage/default.sqlite3")).toBeTruthy();
     expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
     expect(await exists("db/schema.ts")).toBeTruthy();
     expect(await exists("db/animals_schema.ts")).toBeFalsy();
-
     await t.trails("db:drop");
     expect(await exists("storage/default.sqlite3")).toBeFalsy();
     expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
