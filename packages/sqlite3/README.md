@@ -1,6 +1,6 @@
 # @blazetrails/sqlite3
 
-The SQLite client, mirroring Ruby's sqlite3 gem (`vendor/sqlite3/v2.7.3`).
+The SQLite client, mirroring Ruby's sqlite3 gem (`vendor/sqlite3/v2.9.4`).
 
 ## `SQLite3.Constants`
 

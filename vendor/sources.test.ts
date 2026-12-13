@@ -144,7 +144,7 @@ describe("vendor/sources.ts", () => {
     expect(apiComparePackages()).toContain("date");
     expect(Object.keys(libPathsManifest())).toContain("date");
     expect(Object.keys(testPathsManifest())).toContain("date");
-    expect(resolvePath("date", "test").endsWith("vendor/date/v3.4.1/test/date")).toBe(true);
+    expect(resolvePath("date", "test").endsWith("vendor/date/v3.5.1/test/date")).toBe(true);
   });
 
   it("declares the ruby source, read-anchor for api-compare and enrolled in test-compare", () => {

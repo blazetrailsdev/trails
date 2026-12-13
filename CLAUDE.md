@@ -1223,7 +1223,7 @@ by a ruby-compat `Thread`.** There is no fifth shape and no receipt tag for one.
 
 An `initialize` that is async on only some engines answers `T | Promise<T>`
 from `static new`: `SQLite3::Statement.new` (`packages/sqlite3/lib/statement.ts`;
-`vendor/sqlite3/v2.7.3/lib/sqlite3/statement.rb:28-37`), whose `prepare` is
+`vendor/sqlite3/v2.9.4/lib/sqlite3/statement.rb:28-37`), whose `prepare` is
 synchronous on better-sqlite3 and async on expo-sqlite. Ruled by the operator
 on 2026-11-22.
 
@@ -1505,7 +1505,7 @@ ratified here so no port re-derives them.
 - **A JS thread blocked in a synchronous engine call.** SQLite3's
   `busy_handler_timeout=` releases the GVL while it waits, so another Ruby
   thread runs (`test_busy_handler_timeout_releases_gvl`,
-  `vendor/sqlite3/v2.7.3/test/test_integration_pending.rb:116-179`). A
+  `vendor/sqlite3/v2.9.4/test/test_integration_pending.rb:116-179`). A
   synchronous engine (better-sqlite3, node:sqlite) waits inside `step` on the
   one JS thread, so nothing else runs until it returns. Ruled by the operator
   on 2026-11-23.
@@ -1514,18 +1514,18 @@ ratified here so no port re-derives them.
   `vendor/ruby/v3.3.11/vm_args.c:800`); TypeScript rejects the call at compile
   time and JS passes it through at run time. A Rails test asserting that raise
   (`test_raise_if_bind_params_not_an_array`,
-  `vendor/sqlite3/v2.7.3/test/test_statement.rb:491-503`) is permanently
+  `vendor/sqlite3/v2.9.4/test/test_statement.rb:491-503`) is permanently
   unportable, and no method grows a runtime arity guard for it. Ruled by the
   operator on 2026-11-23.
 - **`sqlite3_interrupt` on a binding that does not expose it.**
   `SQLite3::Database#interrupt` is an unconditional `sqlite3_interrupt`
-  (`vendor/sqlite3/v2.7.3/ext/sqlite3/database.c:552-561`). libsql and
+  (`vendor/sqlite3/v2.9.4/ext/sqlite3/database.c:552-561`). libsql and
   expo-sqlite expose it; better-sqlite3, node:sqlite and bun:sqlite do not,
   so on those engines `interrupt` raises `NotImplementedError`, as the gem's
   other unbound arms do. Ruled by the operator on 2026-11-27.
 - **A user-defined function on a binding that cannot register one.**
   `SQLite3::Database#define_function_with_flags` is an unconditional
-  `sqlite3_create_function` (`vendor/sqlite3/v2.7.3/ext/sqlite3/database.c:507-540`).
+  `sqlite3_create_function` (`vendor/sqlite3/v2.9.4/ext/sqlite3/database.c:507-540`).
   better-sqlite3 and node:sqlite expose it; libsql's `Database#function`
   throws "not implemented", and expo-sqlite and bun:sqlite have no
   user-function API, so on those engines `defineFunctionWithFlags` raises
