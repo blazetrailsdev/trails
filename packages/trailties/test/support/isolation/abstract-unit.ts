@@ -7,6 +7,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
@@ -66,7 +67,7 @@ export class Rack {
         _resetEnv();
 
         const environment = await this.appPath("config", "environment.ts");
-        await import(environment);
+        await rbFRequireFile(environment);
 
         return (this._app = Trails.application as unknown as RackHost);
       } finally {
@@ -319,7 +320,7 @@ export default { development: env("development"), test: env("test"), production:
     const app = (await fs.readFile(File.join(appPath, "config/application.ts"), "utf-8")).split(
       "\n",
     );
-    app.splice(4, 0, `import ${rbInspect(File.join(dir, "lib", `${name}.ts`))};`);
+    app.splice(4, 0, `await import(${rbInspect(File.join(dir, "lib", `${name}.ts`))});`);
 
     await fs.writeFile!(File.join(appPath, "config/application.ts"), app.join("\n"));
 
@@ -330,7 +331,7 @@ export default { development: env("development"), test: env("test"), production:
 
   async bootTrails(): Promise<void> {
     const environment = await this.appPath("config", "environment.ts");
-    await import(environment);
+    await rbFRequireFile(environment);
   }
 
   /** @missingRailsCall fork — PERMANENT */
