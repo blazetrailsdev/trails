@@ -81,6 +81,28 @@ describe("Rack::Handler::Node", () => {
     expect(env).not.toHaveProperty("REMOTE_USER");
   });
 
+  it("handle OPTIONS * requests through the Rack app", async () => {
+    const app: RackApp = async (env) =>
+      env.REQUEST_METHOD === "OPTIONS" && env.PATH_INFO === "*" && env.REQUEST_PATH === "*"
+        ? [200, { allow: "GET,HEAD,POST,PUT,DELETE,OPTIONS" }, [""]]
+        : [404, { "content-type": "text/plain" }, ["Not Found"]];
+
+    await serving(new Lint(app), async (url) => {
+      const { hostname, port } = new URL(url);
+      const response = await new Promise<string>((resolve, reject) => {
+        let data = "";
+        const socket = connect(Number(port), hostname, () =>
+          socket.write(`OPTIONS * HTTP/1.1\r\nHost: ${hostname}\r\nConnection: close\r\n\r\n`),
+        );
+        socket.on("data", (chunk) => (data += String(chunk)));
+        socket.on("end", () => resolve(data));
+        socket.on("error", reject);
+      });
+      expect(response).toMatch(/HTTP\/1.1 200/);
+      expect(response).toMatch(/Allow: GET,HEAD,POST,PUT,DELETE,OPTIONS/i);
+    });
+  });
+
   it("reads request body", async () => {
     const env = await envFor("/users", { method: "POST", body: '{"name":"dean"}' });
 

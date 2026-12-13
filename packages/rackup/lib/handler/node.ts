@@ -539,12 +539,16 @@ export class Node {
     env[RACK_URL_SCHEME] = ["yes", "on", "1"].includes(env[HTTPS] as string) ? "https" : "http";
 
     env[QUERY_STRING] ??= "";
-    if (env[PATH_INFO] !== "") {
-      const path = new URL(env["REQUEST_URI"] as string).pathname;
-      const n = (env[SCRIPT_NAME] as string).length;
-      env[PATH_INFO] = path.slice(n, path.length);
+    if (req.url === "*") {
+      env[PATH_INFO] = "*";
+      env[REQUEST_PATH] = "*";
+    } else {
+      if (env[PATH_INFO] !== "") {
+        const scriptNameLength = (env[SCRIPT_NAME] as string).length;
+        env[PATH_INFO] = new URL(env["REQUEST_URI"] as string).pathname.slice(scriptNameLength);
+      }
+      env[REQUEST_PATH] ??= `${env[SCRIPT_NAME] as string}${env[PATH_INFO] as string}`;
     }
-    env[REQUEST_PATH] ??= `${env[SCRIPT_NAME] as string}${env[PATH_INFO] as string}`;
     return env;
   }
 
