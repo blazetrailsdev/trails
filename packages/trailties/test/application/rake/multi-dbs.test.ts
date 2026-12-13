@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
+import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { Base } from "@blazetrails/activerecord";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -1264,7 +1264,7 @@ DSL.task({ foo: "environment" }, block(async () => {
     await t.bootTrails();
     await t.appFile("Rakefile.ts", dummyTask, "a");
     await generateModelsForAnimals();
-    await t.trails("db:migrate", "foo");
+    await assertNothingRaised(() => t.trails("db:migrate", "foo"));
   });
 
   it("db:migrate:name sets the connection back to its original state", async () => {
@@ -1272,7 +1272,7 @@ DSL.task({ foo: "environment" }, block(async () => {
     await t.appFile("Rakefile.ts", dummyTask, "a");
     await generateModelsForAnimals();
     await t.trails("db:migrate:primary");
-    await t.trails("db:migrate:animals", "foo");
+    await assertNothingRaised(() => t.trails("db:migrate:animals", "foo"));
   });
 
   it("db:schema:load:name sets the connection back to its original state", async () => {
@@ -1282,7 +1282,7 @@ DSL.task({ foo: "environment" }, block(async () => {
     await t.trails("db:migrate:primary");
     await t.trails("db:migrate:animals", "db:schema:dump:animals");
 
-    await t.trails("db:schema:load:animals", "foo");
+    await assertNothingRaised(() => t.trails("db:schema:load:animals", "foo"));
   });
 
   it("db:schema:load:name doesn't purge the test database. The test schema is maintained when running tests", async () => {
@@ -1338,7 +1338,7 @@ describe("DogTest", () => {
     await t.bootTrails();
     await generateModelsForAnimals();
     await t.trails("db:migrate");
-    expect(await read("db/schema.ts")).not.toContain("director");
+    expect((await read("db/schema.ts")).includes("director")).toBeFalsy();
 
     const mtime = async (path: string) =>
       (await File.mtimeAsync(`${await t.appPath()}/${path}`)).getTime();
@@ -1359,10 +1359,10 @@ describe("DogTest", () => {
 
     await t.trails("db:migrate:reset:primary");
 
-    expect(await read("db/schema.ts")).toContain("director");
-    expect(await mtime("db/schema.ts")).toBeGreaterThan(primaryMtime);
+    expect((await read("db/schema.ts")).includes("director")).toBeTruthy();
+    expect((await mtime("db/schema.ts")) > primaryMtime).toBeTruthy();
     expect(await mtime("db/animals_schema.ts")).toEqual(animalsMtime);
-    expect(await read("db/animals_schema.ts")).not.toContain("cats");
+    expect((await read("db/animals_schema.ts")).includes("cats")).toBeFalsy();
   });
 
   const databaseReadingConfig = (

@@ -331,6 +331,6 @@ class MyRailtie extends Trailtie {
 
     await t.bootTrails();
 
-    expect(Trails.application!.routes()).toBeInstanceOf(LazyRouteSet);
+    expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
   });
 });

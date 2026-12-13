@@ -682,9 +682,13 @@ describe("PostTest", () => {
     expect(output).toMatch("3 runs, 0 failures");
   }
 
-  it("declarative style regexp filter", regexpFilter);
+  it("declarative style regexp filter", async (t) => {
+    await regexpFilter(t);
+  });
 
-  it("declarative style regexp filter with minitest spec", regexpFilter);
+  it("declarative style regexp filter with minitest spec", async (t) => {
+    await regexpFilter(t);
+  });
 
   it("output inline by default", async (t) => {
     await t.createTestFile("models", "post", { pass: false, print: false });
