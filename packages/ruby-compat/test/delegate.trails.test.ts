@@ -76,4 +76,9 @@ describe("DelegateClass (trails)", () => {
     const delegator = new SimpleDelegator(Promise.resolve(1));
     expect(await (async () => delegator)()).toBe(delegator);
   });
+
+  it("does not generate a then forwarder for a thenable superclass", async () => {
+    const delegator = new (DelegateClass(Promise))(Promise.resolve(1));
+    expect(await (async () => delegator)()).toBe(delegator);
+  });
 });

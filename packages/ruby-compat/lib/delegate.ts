@@ -133,6 +133,10 @@ export function DelegateClass<T extends MixinBase>(
     toString(): string {
       return String(this.__getobj__());
     }
+
+    get then(): undefined {
+      return undefined;
+    }
   };
 
   Object.defineProperty(klass.prototype, "marshalDump", {
