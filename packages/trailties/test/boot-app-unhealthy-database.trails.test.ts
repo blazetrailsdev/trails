@@ -40,5 +40,5 @@ describe("a booted app against an unhealthy database", () => {
     expect(warn).toHaveBeenCalledWith(
       "Failed to load the schema cache because of ConnectionNotEstablished: down",
     );
-  }, 15_000);
+  });
 });

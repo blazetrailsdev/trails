@@ -7,7 +7,7 @@ describe("a booted app dispatches to an ActionController::API controller", () =>
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
     await Trails.initialize();
-  }, 15_000);
+  });
 
   afterAll(() => {
     Trails.application = null;

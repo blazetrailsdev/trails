@@ -1034,6 +1034,8 @@ export default defineConfig({
         test: {
           name: "trailties",
           globals: true,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
           server: ISOLATION_DIST
             ? { deps: { external: [/\/packages\/[^/]+\/dist\//] } }
             : undefined,

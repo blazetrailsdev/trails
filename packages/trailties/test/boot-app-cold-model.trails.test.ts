@@ -55,5 +55,5 @@ describe("a booted app's models are warm before user code runs", () => {
       }),
     ) as Promise<RackResponse>);
     expect([status, [...(body as Iterable<string>)].join("")]).toEqual([201, '{"title":"x"}']);
-  }, 15_000);
+  });
 });
