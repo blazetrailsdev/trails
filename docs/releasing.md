@@ -30,6 +30,26 @@ those tarballs, checks that each one's version matches the tag, and runs
 `npm publish --provenance --ignore-scripts` on each. A version containing `-alpha` is published
 under the `alpha` dist-tag; anything else goes to `latest`.
 
+## Dist-tags
+
+Until the first official release, `latest` names the same version as `alpha`.
+npm points `latest` at whatever version of a package is published first and
+does not let it be removed, so left alone each package's `latest` stays at the
+alpha it was added in. `@blazetrails/web-push`'s stayed at one that could not
+encrypt a payload.
+
+After an alpha is published, the workflow's "Point latest at the alpha" job
+runs `npm dist-tag add <pkg>@<version> latest` for every package. npm allows
+that only where the package's Trusted Publisher has **Allow npm dist-tag**
+turned on. It is off by default and `npm trust` has no flag for it: an owner
+turns it on under the package's settings on npmjs.com. A package without it
+fails the job, which names it, and the packages stay published.
+
+The Registry check job then runs `scripts/release/registry-check.sh`. Besides
+installing the README's app, it installs every public package from npm, loads
+each one, sends a web push to a local stand-in, and fails if any package's
+`alpha` or `latest` is not the released version.
+
 ## Authentication: npm trusted publishing
 
 The Publish job holds no npm credential. It runs in the `release` environment
@@ -65,6 +85,9 @@ order:
    (`npm trust github <pkg> --file release.yml --repo blazetrailsdev/trails --allow-publish`),
    which needs 2FA and is refused to a token that bypasses it.
 
+Then turn on **Allow npm dist-tag** for each new package's Trusted Publisher
+("Dist-tags", above); the script prints the links.
+
 It restores the `package.json` files it changed when it exits. A package that
 was published but whose Trusted Publisher step failed is no longer "missing",
 so add its Trusted Publisher by hand with the command above.
@@ -78,6 +101,5 @@ one, because the workflow's Publish job skips a version the registry already
 has. The next tag then publishes its second version through OIDC,
 which is what validates its Trusted Publisher. That first version's
 `@blazetrails` dependencies resolve to the last release, which may predate
-what the new code needs; it exists only to hold the Trusted Publisher. npm
-points `latest` at a new package's first version whatever `--tag` says, so no
-`npm dist-tag` step is needed.
+what the new code needs; it exists only to hold the Trusted Publisher. Its
+`latest` joins the rest at that next tag.
