@@ -46,6 +46,15 @@ describe("runtime", () => {
     expect(adapter.pid()).toBe(realProcess.pid);
   });
 
+  it("reads the Bun global when there is no host process", () => {
+    vi.stubGlobal("process", undefined);
+    const withoutBun = runtime();
+    vi.stubGlobal("Bun", { version: "1.4.0" });
+    const withBun = runtime();
+    vi.unstubAllGlobals();
+    expect([withoutBun, withBun]).toEqual(["node", "bun"]);
+  });
+
   it.skipIf(realProcess.versions.bun === undefined)(
     "real Bun sets process.versions.node, which auto-registration reads",
     () => {
