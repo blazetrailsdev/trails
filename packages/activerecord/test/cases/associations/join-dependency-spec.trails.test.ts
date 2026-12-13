@@ -4,6 +4,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { clearReflectionsCache } from "../../../lib/reflection.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import { nodePaths } from "../../support/join-dependency-paths.js";
@@ -44,12 +45,16 @@ describe("JoinDependency#build", () => {
       (m as any)._reflections = {};
       clearReflectionsCache(m);
     }
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
+    restoreSeatOnFinish("Author");
     constSet(TopLevel, "Author", Author);
     DescendantsTracker.registerSubclass(Base, Author);
+    restoreSeatOnFinish("Tag");
     constSet(TopLevel, "Tag", Tag);
     DescendantsTracker.registerSubclass(Base, Tag);
     Post.hasMany("comments", { className: "Comment" });

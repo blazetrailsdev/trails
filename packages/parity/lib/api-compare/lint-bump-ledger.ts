@@ -130,12 +130,14 @@ export async function main(argv: string[]): Promise<number> {
   const { pairSeed } = await import("../bump-dry-run/ledger.js");
   for (const s of SOURCES) {
     const file = path.relative(ROOT_DIR, ledgerPath(s.name));
-    const [base, head] = await Promise.all(
-      [revs.base, revs.head].map((rev) => showJson<LedgerRow[]>(rev, file, [])),
+    const [fork, base, head] = await Promise.all(
+      [revs.fork, revs.base, revs.head].map((rev) => showJson<LedgerRow[]>(rev, file, [])),
     );
     const bump = bumpOf(s.name, forkLock, baseLock, headLock);
     if (bump.kind === "none") {
-      for (const row of addedRows(base, head)) problems.push({ row, problem: "unbumped" });
+      // A row main deleted since the fork is still in the PR's tip: not the PR's.
+      for (const row of addedRows([...fork, ...base], head))
+        problems.push({ row, problem: "unbumped" });
       continue;
     }
     if (bump.kind === "rebase") {

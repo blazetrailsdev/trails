@@ -130,7 +130,14 @@ export class ApplicationSystemTestCase extends SystemTestCase {
 
   async revealMessageActions(scope: Locator): Promise<void> {
     const button = scope.locator(".message__options-btn");
-    if (await button.isVisible()) {
+    const found = await button
+      .filter({ visible: true })
+      .waitFor({ timeout: 2_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (found) {
       await button.click();
     } else {
       await button.hover({ force: true });
@@ -173,13 +180,14 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   }
 
   async pickMention(page: Page, name: string): Promise<void> {
-    const items = page.locator(".lexxy-prompt-menu__item").filter({ visible: true });
     await expect
-      .poll(async () => {
-        const texts = await items.allTextContents();
-        return texts.length > 0 && texts.every((text) => text.includes(name));
-      })
-      .toBe(true);
+      .element(
+        page
+          .locator(".lexxy-prompt-menu__item", { hasText: name })
+          .filter({ visible: true })
+          .first(),
+      )
+      .toBeVisible();
     await this.composerEditor(page).press("Tab");
   }
 

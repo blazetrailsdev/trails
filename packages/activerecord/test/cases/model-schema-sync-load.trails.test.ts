@@ -1,9 +1,10 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect, onTestFinished } from "vitest";
+import { describe, it, expect } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import { Base } from "../../lib/base.js";
+import { restoreSeatOnFinish } from "../support/restore-seat-on-finish.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { resetColumnInformation } from "../../lib/model-schema.js";
 import { defaultValue } from "../../lib/type.js";
@@ -26,15 +27,6 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
     lookupCastTypeFromColumn(column: { sqlType: string }) {
       return column.sqlType === "uuid" ? new UuidType() : null;
     },
-  });
-}
-
-function restoreSeatOnFinish(name: string): void {
-  const wasSeated = Object.hasOwn(TopLevel, name);
-  const seated = (TopLevel as Record<string, unknown>)[name];
-  onTestFinished(() => {
-    if (wasSeated) constSet(TopLevel, name, seated);
-    else delete (TopLevel as Record<string, unknown>)[name];
   });
 }
 

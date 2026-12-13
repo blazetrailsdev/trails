@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
 import { aliasedRow } from "../../support/join-dependency-aliased-row.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Edge } from "../../models/edge.js";
 import { CpkBook } from "../../models/cpk.js";
@@ -42,10 +43,13 @@ describe("JoinDependency dedupes duplicate join rows", () => {
     for (const m of [Comment, Post, Reader]) {
       m._reflections = {};
     }
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
+    restoreSeatOnFinish("Reader");
     constSet(TopLevel, "Reader", Reader);
     DescendantsTracker.registerSubclass(Base, Reader);
     Associations.hasMany.call(Post, "comments", { className: "Comment" });

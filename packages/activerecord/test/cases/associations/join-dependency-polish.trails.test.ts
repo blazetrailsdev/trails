@@ -4,6 +4,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import { aliasTrackerFor } from "../../support/join-dependency-paths.js";
@@ -21,6 +22,7 @@ describe("JoinBase.table", () => {
 
   beforeEach(() => {
     (Post as any)._reflections = {};
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
   });
@@ -58,8 +60,10 @@ describe("joinType propagation in joinConstraints", () => {
     for (const m of [Post, Comment]) {
       (m as any)._reflections = {};
     }
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
     Associations.hasMany.call(Post, "comments", { className: "Comment" });

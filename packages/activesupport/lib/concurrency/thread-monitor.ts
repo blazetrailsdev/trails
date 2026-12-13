@@ -18,9 +18,13 @@ export class ThreadMonitor {
     this.mutex = new Mutex();
   }
 
-  /** @inventedArm then — PERMANENT */
+  /**
+   * @inventedArm then — PERMANENT
+   * @missingRailsArgs mon_exit — PERMANENT
+   */
   synchronize<T>(block: () => T | Promise<T>): T | Promise<T> {
     return Thread.handleInterrupt(EXCEPTION_NEVER, () => {
+      const fiber = Fiber.current();
       const held = (): T | Promise<T> => {
         let result: T | Promise<T>;
         try {
@@ -28,20 +32,20 @@ export class ThreadMonitor {
             (synchronize<T>).call(this, block),
           );
         } catch (error) {
-          this.monExit();
+          this.monExit(fiber);
           throw error;
         }
         if (typeof (result as PromiseLike<T> | null)?.then !== "function") {
-          this.monExit();
+          this.monExit(fiber);
           return result;
         }
         return Promise.resolve(result).then(
           (value) => {
-            this.monExit();
+            this.monExit(fiber);
             return value;
           },
           (error: unknown) => {
-            this.monExit();
+            this.monExit(fiber);
             throw error;
           },
         );
@@ -65,26 +69,30 @@ export class ThreadMonitor {
    * @inventedArm tryLock — PERMANENT
    */
   protected monEnter(): number | Promise<number> {
-    if (this.owner !== Fiber.current() && !this.mutex.tryLock()) {
+    const fiber = Fiber.current();
+    if (this.owner !== fiber && !this.mutex.tryLock()) {
       return this.mutex.lock().then(() => {
-        this.owner = Fiber.current();
+        this.owner = fiber;
         return (this.count += 1);
       });
     }
-    this.owner = Fiber.current();
+    this.owner = fiber;
     return (this.count += 1);
   }
 
-  /** @internal */
-  protected monExit(): void {
-    if (!(this.owner === Fiber.current())) {
+  /**
+   * @internal
+   * @missingRailsArgs unlock — PERMANENT
+   */
+  protected monExit(fiber: Fiber = Fiber.current()): void {
+    if (!(this.owner === fiber)) {
       throw new ThreadError("current thread not owner");
     }
 
     this.count -= 1;
     if (!(this.count === 0)) return;
     this.owner = null;
-    this.mutex.unlock();
+    this.mutex.unlock(fiber);
   }
 }
 

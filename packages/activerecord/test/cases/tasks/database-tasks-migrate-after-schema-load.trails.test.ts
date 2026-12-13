@@ -1,5 +1,5 @@
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtemp, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -14,14 +14,16 @@ describe("DatabaseTasksMigrateAfterSchemaLoadTest", () => {
   fixtures({}, { useTransactionalTests: false });
   const dirs: string[] = [];
 
+  let oldConfigurations: ReturnType<typeof Base.configurations>;
+
+  beforeEach(() => {
+    oldConfigurations = Base.configurations();
+  });
+
   afterEach(async () => {
     vi.restoreAllMocks();
-    Base.configurations({});
-    try {
-      await Base.removeConnection();
-    } catch {
-      void 0;
-    }
+    Base.configurations(oldConfigurations);
+    await Base.establishConnection(":arunit");
     for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
   });
 
