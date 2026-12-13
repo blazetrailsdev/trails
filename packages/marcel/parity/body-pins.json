@@ -13,7 +13,7 @@
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"hash","digest":"347c1313ee48ec60","ref":"v1.0.4"},
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"image?","digest":"83df89ba55b5ee5a","ref":"v1.0.4"},
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"initialize","digest":"f0a40f63a9c7aeb3","ref":"v1.0.4"},
-{"package":"marcel","rubyFile":"magic.rb","rubyName":"magic_match","digest":"0aab135d130a374f","ref":"v1.0.4"},
+{"package":"marcel","rubyFile":"magic.rb","rubyName":"magic_match","digest":"d0c1e91b3829036a","ref":"v1.1.1"},
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"magic_match_io","digest":"6e3e5b23bbf16e4f","ref":"v1.0.4"},
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"remove","digest":"b0ac36f3adcbe2d4","ref":"v1.0.4"},
 {"package":"marcel","rubyFile":"magic.rb","rubyName":"text?","digest":"0d26b604268c104a","ref":"v1.0.4"},

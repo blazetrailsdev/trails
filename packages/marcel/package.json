@@ -36,6 +36,10 @@
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*"
   },
+  "devDependencies": {
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
   "engines": {
     "node": ">=26"
   },

@@ -6,6 +6,7 @@ import {
   Tempfile,
   StringIO,
 } from "@blazetrails/ruby-compat";
+import { RewindableInput } from "@blazetrails/rack";
 import { MimeType } from "../lib/mime-type.js";
 import { files } from "./support/test-helper.js";
 import { beforeEach, expect, it, describe } from "vitest";
@@ -53,6 +54,14 @@ describe("Marcel::MimeTypeTest", () => {
     expect(contentType).toEqual("image/gif");
   });
 
-  // PERMANENT-SKIP: Rack::Lint::InputWrapper is rack 2 (marcel.gemspec:25 `rack ~> 2.0`); trails ports rack 3.2.8, where it is Rack::Lint::Wrapper::InputWrapper (vendor/rack/v3.2.8/lib/rack/lint.rb:71, :495)
-  it.skip("gets content type from sources that conform to Rack::Lint::InputWrapper", () => {});
+  it("gets content type from sources that conform to Rack RewindableInput", async () => {
+    const io = new StringIO(await File.read(path));
+    const wrapper = new RewindableInput(io);
+    const contentType = await MimeType.for(wrapper);
+
+    expect(contentType).toEqual("image/gif");
+  });
+
+  // PERMANENT-SKIP: Rack::Lint::InputWrapper is rack 2, behind `if Rack::Lint.const_defined?(:InputWrapper)` (vendor/marcel/v1.1.1/test/mime_type_test.rb:48); trails ports rack 3.2.8, where it is Rack::Lint::Wrapper::InputWrapper (vendor/rack/v3.2.8/lib/rack/lint.rb:71, :495)
+  it.skip("gets content type from sources that conform to Rack 2's Rack::Lint::InputWrapper", () => {});
 });
