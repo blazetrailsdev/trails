@@ -8,7 +8,7 @@ import {
   type DateParts,
 } from "../lib/date.js";
 import { Time } from "../lib/time.js";
-import { Rational } from "@blazetrails/ruby-compat";
+import { Rational, TypeError } from "@blazetrails/ruby-compat";
 
 function valuesAt(h: DateParts, ...keys: (keyof DateParts)[]): unknown[] {
   return keys.map((k) => h[k] ?? null);
@@ -1556,6 +1556,8 @@ describe("TestDateParse", () => {
 
     h = Date._parse("");
     expect(h).toEqual({});
+
+    expect(() => Date._parse(null as never)).toThrow(TypeError);
   });
 
   it("parse", () => {
@@ -2204,6 +2206,23 @@ describe("TestDateParse", () => {
     expect(() => DateTime.jisx0301("1".repeat(1000))).toThrow(ArgumentError);
 
     expect(() => Date._parse("Jan " + "9".repeat(1000000))).toThrow(ArgumentError);
+  });
+
+  it("string argument", () => {
+    const s = "2001-02-03T04:05:06Z";
+    const obj = {
+      count: 0,
+      toStr() {
+        this.count += 1;
+        return s;
+      },
+    };
+
+    for (const m of ["_parse", "_iso8601", "_rfc3339", "_xmlschema"] as const) {
+      obj.count = 0;
+      expect(Date[m](obj as never)).not.toEqual({});
+      expect(obj.count).toEqual(1);
+    }
   });
 });
 

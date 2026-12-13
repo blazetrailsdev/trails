@@ -16,6 +16,7 @@ type Result = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const POST_PARTIAL = `
     json.extractBang(post, "id", "body");
+    if (Object.hasOwn(localAssigns, "includeTitle") ? localAssigns.includeTitle : false) await json.title(post.title);
     await json.author(async () => {
       const [first_name, last_name] = post.authorName.split(/\\s+(.*)/s);
       await json.first_name(first_name);
@@ -43,7 +44,7 @@ const PARTIALS: Record<string, string> = {
 const AUTHOR_NAMES = ["David Heinemeier Hansson", "Pavel Pravosud"];
 const POSTS = Array.from(
   { length: 10 },
-  (_, i) => new Post(i + 1, `Post #${i + 1}`, AUTHOR_NAMES[i % 2]),
+  (_, i) => new Post(i + 1, `Title ${i + 1}`, `Post #${i + 1}`, AUTHOR_NAMES[i % 2]),
 );
 
 const buildView = async (options: {
@@ -93,6 +94,12 @@ describe("JbuilderTemplateTest", () => {
   it("basic template", async () => {
     const result = await render('await json.content("hello")');
     expect(result["content"]).toEqual("hello");
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `method_missing` is answered directly, so it never falls through to `set!`.
+  it.skip("method_missing can be used as a key", async () => {
+    const result = await render('await json.methodMissing("hello")');
+    expect(result).toEqual({ methodMissing: "hello" });
   });
 
   it("partial by name with top-level locals", async () => {
@@ -233,6 +240,23 @@ describe("JbuilderTemplateTest", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it("single partial under key", async () => {
+    const result = await render('await json.post(this.post, { partial: "post", as: "post" })', {
+      post: POSTS[0],
+    });
+    expect(result["post"]["body"]).toEqual("Post #1");
+    expect(result["post"]["author"]["last_name"]).toEqual("Heinemeier Hansson");
+    expect(result["post"]["author"]["first_name"]).toEqual("David");
+  });
+
+  it("single partial under key with local", async () => {
+    const result = await render(
+      'await json.post(this.post, { partial: "post", as: "post", includeTitle: true })',
+      { post: POSTS[0] },
+    );
+    expect(result["post"]["title"]).toEqual("Title 1");
+  });
+
   it("array of partials under key", async () => {
     const result = await render('await json.posts(this.posts, { partial: "post", as: "post" })', {
       posts: POSTS,
@@ -241,6 +265,15 @@ describe("JbuilderTemplateTest", () => {
     expect(result["posts"][4]["body"]).toEqual("Post #5");
     expect(result["posts"][2]["author"]["last_name"]).toEqual("Heinemeier Hansson");
     expect(result["posts"][5]["author"]["first_name"]).toEqual("Pavel");
+  });
+
+  it("array of partials under key with local", async () => {
+    const result = await render(
+      'await json.posts(this.posts, { partial: "post", as: "post", includeTitle: true })',
+      { posts: POSTS },
+    );
+    expect(result["posts"][0]["title"]).toEqual("Title 1");
+    expect(result["posts"][1]["title"]).toEqual("Title 2");
   });
 
   it("empty array of partials under key from nil collection", async () => {
@@ -252,7 +285,7 @@ describe("JbuilderTemplateTest", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("empty array of partials under key from an empy collection", async () => {
+  it("empty array of partials under key from an empty collection", async () => {
     const spy = expectsNeverNew();
     const result = await render('await json.posts(this.posts, { partial: "post", as: "post" })', {
       posts: [],

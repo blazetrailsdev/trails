@@ -179,7 +179,7 @@ export const VENDORED_RUBY_PAIRINGS: Readonly<Record<string, VendoredRubyEntity>
  * and the keys its `set_hash` calls write. `site` is relative to `vendor/`.
  */
 export const EXTENSION_IVARS: Readonly<Record<string, VendoredRubyEntity>> = {
-  "pg/connection.ts": { ivars: ["iopts_for_reset"], site: "pg/v1.6.2/ext/pg_connection.c:268" },
+  "pg/connection.ts": { ivars: ["iopts_for_reset"], site: "pg/v1.6.3/ext/pg_connection.c:269" },
   "date/date.ts": {
     methods: {
       _strptime: false,
@@ -193,7 +193,7 @@ export const EXTENSION_IVARS: Readonly<Record<string, VendoredRubyEntity>> = {
       _jisx0301: false,
     },
     hashKeys: ["_comp", "_bc", "_fail", "_cent", "_merid"],
-    site: "date/v3.4.1/ext/date/date_core.c:9694-9710",
+    site: "date/v3.5.1/ext/date/date_core.c:9695-9711",
   },
 };
 

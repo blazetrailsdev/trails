@@ -52,8 +52,8 @@
   "mirrors": [
     {
       "source": "solid_cache",
-      "ref": "v1.0.9",
-      "sha": "7e4bc0cbe2a5bc8f30546f27a8fc074ce8b484aa"
+      "ref": "v1.0.10",
+      "sha": "004e1011d4bef9f77a5701ce8a4051d14ecd7b8e"
     }
   ],
   "devDependencies": {

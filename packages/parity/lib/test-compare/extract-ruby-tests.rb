@@ -241,6 +241,7 @@ class TestExtractor
     @interpolated_names = {}.compare_by_identity
     @source_lines = source.lines
     @quote_styles = build_quote_styles(source)
+    @probatio = source.scrub.match?(/^group\s.+\sdo$/)
     @gate_stack = []
     @file_adapter_gate = dir_adapter_gate(rel_path)
     # Modules that define `def test_*` (e.g. an `ActiveSupport::Concern` mixed
@@ -2710,8 +2711,9 @@ class TestExtractor
           args = node[0] == :command ? node[2] : pending_args
           name = "assert_predicate" if name == "assert_operator" && predicate_operator?(positional_args(args))
           name = "assert_match" if name == "assert_contain" && positional_args(args)&.dig(0, 0) == :regexp_literal
-          results << (pending_never ? "#{name}_never" : name)
-          values << literal_token(expected_arg(args, name))
+          jack = probatio_jack(name, positional_args(args))
+          results << (pending_never ? "#{name}_never" : jack || name)
+          values << literal_token(jack ? positional_args(args)[1] : expected_arg(args, name))
         end
       elsif depth < MAX_HELPER_DEPTH && !visiting.include?(name)
         resolved = resolve_helper(name, scope)
@@ -2754,6 +2756,11 @@ class TestExtractor
 
   PREDICATE_FORMS = { "must_be" => "assert_predicate", "wont_be" => "refute_predicate" }.freeze
   NIL_PREDICATE_FORMS = { "must_be" => "assert_nil", "wont_be" => "refute_nil" }.freeze
+
+  def probatio_jack(name, list)
+    return nil unless @probatio && name == "assert" && list && list.length > 1
+    list.any? { |arg| arg.is_a?(Array) && arg[0] == :regexp_literal } ? "assert_match" : "assert_equal"
+  end
 
   def predicate_operator?(list)
     op = list&.[](1)

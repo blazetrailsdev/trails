@@ -248,6 +248,15 @@ describe("TestStatement", () => {
     await s.close();
   });
 
+  it("params", async () => {
+    const stmt = await SQLite3.Statement.new(
+      db,
+      "select  ?1, :foo, ?, $bar, @zed, ?250, @999, :123, $777",
+    );
+    expect(stmt.namedParams()).toEqual(["foo", "bar", "zed", "999", "123", "777"]);
+    await stmt.close();
+  });
+
   it("each", async () => {
     let r: unknown = null;
     await stmt.each((row) => {

@@ -210,3 +210,27 @@ describe("Ruby extractor spec titles", () => {
     ]);
   });
 });
+
+describe("Ruby extractor probatio forms", () => {
+  const body = `
+      test "compares" do
+        assert a
+        assert a, 1
+        assert a, /x/
+      end
+  `;
+
+  it("reads a bare assert with two arguments as a comparison", () => {
+    expect(rubyTestCases(`group Foo do${body}end`).compares.kinds).toEqual([
+      "assert",
+      "assert_equal",
+      "assert_match",
+    ]);
+  });
+
+  it("keeps Minitest's second argument a message", () => {
+    expect(
+      rubyTestCases(`class FooTest < ActiveSupport::TestCase${body}end`).compares.kinds,
+    ).toEqual(["assert", "assert", "assert"]);
+  });
+});

@@ -284,9 +284,9 @@ describe("rubyToConventionTs", () => {
     expect(rubyToConventionTs("sample_xel_spec.rb", "raabro")).toBe("sample-xel.test.ts");
   });
 
-  it("strips et-orbi's _spec suffix", () => {
-    expect(rubyToConventionTs("eo_time_spec.rb", "et-orbi")).toBe("eo-time.test.ts");
-    expect(rubyToConventionTs("module_spec.rb", "et-orbi")).toBe("module.test.ts");
+  it("strips et-orbi's _test suffix", () => {
+    expect(rubyToConventionTs("eo_time_test.rb", "et-orbi")).toBe("eo-time.test.ts");
+    expect(rubyToConventionTs("module_test.rb", "et-orbi")).toBe("module.test.ts");
   });
 
   it("strips thor's _spec suffix and keeps its lib-relative spec path", () => {
@@ -401,7 +401,7 @@ describe("rejectsSiblingClassCandidate", () => {
 });
 
 describe("normalize", () => {
-  // `def test__parse__2` (vendor/date/v3.4.1/test/date/test_date_parse.rb:477) and
+  // `def test__parse__2` (vendor/date/v3.5.1/test/date/test_date_parse.rb:477) and
   // `def test_parse__2` (:563) reach the comparer as " parse  2" and
   // "parse  2" — extract-ruby-tests.rb:648 maps each underscore to a space.
   it("keeps a leading space, so a test__x / test_x pair stays two paths", () => {

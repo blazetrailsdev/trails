@@ -2,14 +2,13 @@ import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Time } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
-import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { toF } from "@blazetrails/ruby-compat/numeric";
+import { toF, toI } from "@blazetrails/ruby-compat/numeric";
 import {
   rbInspect,
   rbObjClassname,
-  rbCNumeric,
   rbObjRespondTo,
   rbSetClassPathString,
 } from "@blazetrails/ruby-compat/object";
@@ -61,8 +60,6 @@ export class EoTime {
   private _time: Time | null = null;
   /** @internal */
   private _rday: number | null = null;
-  /** @internal */
-  private _rweek: number | null = null;
 
   get seconds(): number {
     return this._seconds;
@@ -97,7 +94,6 @@ export class EoTime {
   touch(): void {
     this._time = null;
     this._rday = null;
-    this._rweek = null;
   }
 
   set seconds(f: number) {
@@ -283,8 +279,8 @@ export class EoTime {
     return this.inc(t, 1) as EoTime;
   }
 
-  minus(t: number): EoTime;
   minus(t: Time | EoTime): number;
+  minus(t: number | { toF(): number } | { toI(): number } | null): EoTime;
   minus(t: unknown): EoTime | number {
     return this.inc(t, -1);
   }
@@ -344,23 +340,32 @@ export class EoTime {
   }
 
   inc(t: unknown, dir = 1): EoTime | number {
-    let r: EoTime | number;
-    if (rbObjIsKindOf(t, rbCNumeric)) {
-      const nt = rbObjDup(this);
-      nt.seconds += dir * toF(t);
-      r = nt;
-    } else if (t instanceof Time || t instanceof EoTime) {
-      if (dir > 0) throw new ArgumentError(`Cannot add ${rbObjClassname(t)} to EoTime`);
+    let r: EoTime | number | false;
+    if (t instanceof Time || t instanceof EoTime) {
+      if (dir > 0) {
+        throw new ArgumentError(`Cannot add ${rbObjClassname(t)} to EoTime instance`);
+      }
+
       r = this.seconds + dir * toF(t);
+    } else if (typeof t === "string") {
+      r = false;
     } else {
-      throw new ArgumentError(
-        `Cannot call add or subtract ${rbObjClassname(t)} to EoTime instance`,
-      );
+      if (rbObjRespondTo(t, "toF")) {
+        const nt = rbObjDup(this);
+        nt.seconds += dir * toF(t);
+        r = nt;
+      } else if (rbObjRespondTo(t, "toI")) {
+        const nt = rbObjDup(this);
+        nt.seconds += dir * Number(toI(t));
+        r = nt;
+      } else {
+        r = false;
+      }
     }
 
-    this.touch();
+    if (r !== false) return r;
 
-    return r;
+    throw new ArgumentError(`Cannot call add or subtract ${rbObjClassname(t)} on EoTime instance`);
   }
 
   localtime(zone: unknown = null): EoTime {
@@ -382,20 +387,18 @@ export class EoTime {
     ];
   }
 
-  get rweek(): number {
-    return (this._rweek ??= (() => {
-      const ref = makeTime("2019-01-01 12:00:00", this.zone);
-      const noon = makeTime(this.strftime("%F 12:00:00"), this.zone);
-      return Math.floor(noon.minus(ref) / EoTime.WEEK_S) + 1;
-    })());
+  get rday(): number {
+    return (this._rday ??= Math.floor(
+      makeTime(this.strftime("%F 12:00:00"), this.zone).minus(this.rref()) / EoTime.DAY_S,
+    ));
   }
 
-  get rday(): number {
-    return (this._rday ??= (() => {
-      const ref = makeTime("2019-01-01 12:00:00", this.zone);
-      const noon = makeTime(this.strftime("%F 12:00:00"), this.zone);
-      return Math.floor(noon.minus(ref) / EoTime.DAY_S) + 1;
-    })());
+  get rweek(): number {
+    return Math.floor(this.rday / 7);
+  }
+
+  rr(): [string, number, number] {
+    return [this.strftime("%F %a"), this.rweek, this.rday];
   }
 
   reach(points: Record<string, number | undefined>): EoTime {
@@ -493,6 +496,28 @@ export class EoTime {
 
     return toF(o);
   }
+
+  /** @internal */
+  protected rref(): EoTime {
+    return makeTime(`${EtOrbi.rweekRef} 12:00:00`, this.zone);
+  }
 }
+
+export const RWEEK_REF_DEFAULT = "2018-12-31";
+
+let _rweekRef: string | null = null;
+
+export const EtOrbi = {
+  get rweekRef(): string {
+    return _rweekRef ?? RWEEK_REF_DEFAULT;
+  },
+  set rweekRef(x: string) {
+    if (/^[21]\d{3}-(1[012]|0?\d)-(3[01]|[21]\d|0?\d)$/m.test(x)) _rweekRef = x;
+    else if (x === ":saturday") _rweekRef = "2019-01-05";
+    else if (x === ":sunday" || x === ":us") _rweekRef = "2018-12-30";
+    else if (x === ":monday" || x === ":default" || x === ":iso") _rweekRef = RWEEK_REF_DEFAULT;
+    else throw new ArgumentError(`not a valid rweek_ref ${rbInspect(x)}`);
+  },
+};
 
 rbSetClassPathString(EoTime, { name: "EtOrbi" }, "EoTime");

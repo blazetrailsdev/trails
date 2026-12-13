@@ -70,8 +70,8 @@
   "mirrors": [
     {
       "source": "sqlite3",
-      "ref": "v2.7.3",
-      "sha": "0cfccfc91c93afb11769dc7b830cb5d7ae2addcc"
+      "ref": "v2.9.4",
+      "sha": "ae58899a84b42696291d7c9db544b027e7b6c517"
     }
   ],
   "devDependencies": {

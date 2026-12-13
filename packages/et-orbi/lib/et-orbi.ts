@@ -1,6 +1,8 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { _makeInfo, platformInfo, renderNozoneTime } from "./info.js";
 import { isChronicEnabled, make, makeTime, now, parse, setChronicEnabled } from "./make.js";
+import { EtOrbi as TimeEtOrbi, RWEEK_REF_DEFAULT } from "./time.js";
+import { VERSION } from "./version.js";
 import { getTzone } from "./zone.js";
 import {
   EtOrbi as ZonesEtOrbi,
@@ -18,37 +20,46 @@ import {
   tweakZoneName,
   windowsZoneName,
   zone,
+  zoneAbbreviation,
 } from "./zones.js";
 
-export const VERSION = "1.2.11";
+export { VERSION };
 
-export const EtOrbi = Object.assign(ZonesEtOrbi, {
-  VERSION,
-  ZONE_ALIASES,
-  ZONES_ISO8601_REX,
-  ZONES_OLSON,
-  platformInfo,
-  _makeInfo,
-  renderNozoneTime,
-  isChronicEnabled,
-  setChronicEnabled,
-  now,
-  parse,
-  makeTime,
-  make,
-  getTzone,
-  listIso8601Zones,
-  extractZone,
-  determineLocalTzone,
-  zone,
-  osTz,
-  debianTz,
-  centosTz,
-  osxTz,
-  gatherTzs,
-  windowsZoneName,
-  tweakZoneName,
-});
+export const EtOrbi = Object.assign(
+  Object.defineProperties(
+    ZonesEtOrbi,
+    Object.getOwnPropertyDescriptors(TimeEtOrbi),
+  ) as typeof ZonesEtOrbi & typeof TimeEtOrbi,
+  {
+    VERSION,
+    RWEEK_REF_DEFAULT,
+    ZONE_ALIASES,
+    ZONES_ISO8601_REX,
+    ZONES_OLSON,
+    platformInfo,
+    _makeInfo,
+    renderNozoneTime,
+    isChronicEnabled,
+    setChronicEnabled,
+    now,
+    parse,
+    makeTime,
+    make,
+    getTzone,
+    listIso8601Zones,
+    extractZone,
+    determineLocalTzone,
+    zone,
+    osTz,
+    debianTz,
+    centosTz,
+    osxTz,
+    gatherTzs,
+    windowsZoneName,
+    zoneAbbreviation,
+    tweakZoneName,
+  },
+);
 
 export { EoTime } from "./time.js";
 

@@ -33,7 +33,7 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
     if (await this.<%= this.ormInstance(singular).save() %>) {
       await this.render("show", { status: ":created", location: this.<%= singular %> });
     } else {
-      await this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" });
+      await this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":<%= this.statusUnprocessableContent() %>" });
     }
   }
 
@@ -42,7 +42,7 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
     if (await this.<%= this.ormInstance(singular).update(params) %>) {
       await this.render("show", { status: ":ok", location: this.<%= singular %> });
     } else {
-      await this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" });
+      await this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":<%= this.statusUnprocessableContent() %>" });
     }
   }
 

@@ -64,7 +64,7 @@ export class JbuilderTemplate extends Jbuilder {
   }
 
   async partialBang(...args: unknown[]): Promise<unknown> {
-    if (args.length === 1 && this._isActiveModel(args[0])) {
+    if (this._isActiveModel(args[0])) {
       return await this._renderActiveModelPartial(args[0]);
     } else {
       const options = { ...extractOptionsBang(args) } as Options;
@@ -114,28 +114,28 @@ export class JbuilderTemplate extends Jbuilder {
   }
 
   override async arrayBang(...args: unknown[]): Promise<unknown> {
-    const collection = args.length > 0 && typeof args[0] !== "function" ? args[0] : [];
-    const rest = args.length > 0 && typeof args[0] !== "function" ? args.slice(1) : args;
-    let options = rest[0];
+    const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
+    const collection = args.length > 0 ? args.shift() : Jbuilder.EMPTY_ARRAY;
+    let options = args[0];
 
-    if (rest.length === 1 && this._isPartialOptions(options)) {
+    if (this._isPartialOptions(options)) {
       options = { ...(options as Options) };
       (options as Options).collection = collection;
       return await this._renderPartialWithOptions(options as Options);
     } else {
-      return await super.arrayBang(...args);
+      return await this._array(collection, args, block);
     }
   }
 
   override async setBang(name: unknown, ...args: unknown[]): Promise<unknown> {
-    const object = args.length > 0 && typeof args[0] !== "function" ? args[0] : Jbuilder.BLANK;
-    const rest = args.length > 0 && typeof args[0] !== "function" ? args.slice(1) : args;
-    const options = rest[0];
+    const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
+    const object = args.length > 0 ? args.shift() : Jbuilder.BLANK;
+    const options = args[0];
 
-    if (rest.length === 1 && this._isPartialOptions(options)) {
+    if (this._isPartialOptions(options)) {
       return await this._setInlinePartial(name, object, { ...(options as Options) });
     } else {
-      return await super.setBang(name, ...args);
+      return await this._set(name, object, args, block);
     }
   }
 
@@ -149,7 +149,7 @@ export class JbuilderTemplate extends Jbuilder {
     const as = options.as;
 
     if (as && "collection" in options) {
-      let collection = options.collection ?? [];
+      let collection = options.collection ?? Jbuilder.EMPTY_ARRAY;
       delete options.collection;
       const partial = options.partial;
       delete options.partial;
@@ -183,21 +183,16 @@ export class JbuilderTemplate extends Jbuilder {
         );
 
         if (rbObjRespondTo(results, "body") && (results as { body: unknown }).body == null) {
-          return await this.arrayBang();
+          return await this._array();
         }
         return results;
       } else {
-        return await this.arrayBang();
+        return await this._array();
       }
     } else {
-      return await this._renderPartial(options);
+      options.locals.json = this;
+      return await this._context.render(options);
     }
-  }
-
-  /** @internal */
-  protected async _renderPartial(options: Options): Promise<unknown> {
-    options.locals!.json = this;
-    return await this._context.render(options);
   }
 
   /** @internal */
@@ -287,7 +282,7 @@ export class JbuilderTemplate extends Jbuilder {
   ): Promise<unknown> {
     let value: unknown;
     if (object == null) {
-      value = [];
+      value = Jbuilder.EMPTY_ARRAY;
     } else if (this._isCollection(object)) {
       value = await this._scope(async () => {
         options.collection = object;
@@ -295,7 +290,7 @@ export class JbuilderTemplate extends Jbuilder {
       });
     } else {
       value = await this._scope(async () => {
-        options.locals = { [options.as!]: object };
+        options[options.as!] = object;
         await this._renderPartialWithOptions(options);
       });
     }

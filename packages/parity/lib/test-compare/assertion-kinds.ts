@@ -116,6 +116,10 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_raise: "raises",
   assert_raise_with_message: "raises",
   assert_nothing_raised: "nothingRaised",
+  assert_error: "raises",
+  assert_not_error: "nothingRaised",
+  assert_include: "includes",
+  assert_false: "equal",
   refute_raises: "nothingRaised",
   assert_same: "same",
   assert_not_same: "notSame",
@@ -139,11 +143,11 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   refute_respond_to: "notRespondTo",
   assert_operator: "operator",
   // `refute_operator` is `refute_predicate` without `o2`, else `refute
-  // o1.__send__(op, o2)` (minitest/lib/minitest/assertions.rb:771-775), and
+  // o1.__send__(op, o2)` (minitest/lib/minitest/assertions.rb:740-745), and
   // Rails aliases it `assert_not_operator` (active_support/test_case.rb:324).
   assert_not_operator: "falsy",
   refute_operator: "falsy",
-  // `assert_silent` is `assert_output "", ""` (minitest/lib/minitest/assertions.rb:491-495).
+  // `assert_silent` is `assert_output "", ""` (minitest/lib/minitest/assertions.rb:462-466).
   assert_silent: "equal",
   assert_in_delta: "inDelta",
   assert_in_epsilon: "inDelta",

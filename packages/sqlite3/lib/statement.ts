@@ -20,6 +20,7 @@ export interface EngineStatement {
   columnName(index: number): string | null | Promise<string | null>;
   columnDecltype(index: number): string | null | Promise<string | null>;
   bindParameterCount(): number;
+  bindParameterName(index: number): string | null;
   statFor?(key: string): number;
   statsAsHash?(): Record<string, number>;
 }
@@ -266,6 +267,22 @@ export class Statement {
   bindParameterCount(): number {
     this.mustBeOpenBang();
     return this.#st.bindParameterCount();
+  }
+
+  namedParams(): readonly string[] {
+    if (this.#connection._engine.isDiscarded()) {
+      throw new Exception("cannot use a statement associated with a discarded database");
+    }
+    this.mustBeOpenBang();
+
+    const paramCount = this.#st.bindParameterCount();
+    const params: string[] = [];
+
+    for (let i = 1; i <= paramCount; i++) {
+      const name = this.#st.bindParameterName(i);
+      if (name !== null && !name.startsWith("?")) params.push(name.slice(1));
+    }
+    return Object.freeze(params);
   }
 
   stat(key: string | null = null): number | Record<string, number> {

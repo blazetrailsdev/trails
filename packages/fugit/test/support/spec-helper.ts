@@ -11,13 +11,15 @@ import {
   TopLevel,
   constSet,
 } from "@blazetrails/ruby-compat";
-import type { EoTime } from "@blazetrails/et-orbi";
+import { EtOrbi, type EoTime } from "@blazetrails/et-orbi";
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import "../../lib/fugit.js";
 import { TimeCursor } from "../../lib/cron.js";
 
 constSet(TopLevel, "Khronic", constGet(Object, "Chronic"));
 rbModRemoveConst(Object, "Chronic");
+
+EtOrbi.rweekRef = "2018-12-25";
 
 export function isJruby(): boolean {
   return /java/.test(RUBY_PLATFORM());

@@ -33,6 +33,14 @@ const REDIRECT_SEND_METHODS: Record<string, [string, string]> = {
   pipelineSync: ["asyncPipelineSync", "syncPipelineSync"],
 };
 
+function _rbCheckFrozen(self: Connection): void {
+  if (Object.isFrozen(self)) {
+    throw new FrozenError(`can't modify frozen ${rbObjClassname(self)}: ${rbInspect(self)}`, {
+      receiver: self,
+    });
+  }
+}
+
 /** @noRailsEquivalent PERMANENT */
 async function _requireEngine(): Promise<typeof NodePg> {
   try {
@@ -483,6 +491,7 @@ export class Connection {
   declare exec: Connection["asyncExec"];
 
   async finish(): Promise<void> {
+    _rbCheckFrozen(this);
     if (this.isFinished()) throw new ConnectionBad("connection is closed", { connection: this });
     try {
       await this.client.end();
@@ -501,6 +510,7 @@ export class Connection {
   setNoticeReceiver(
     block: ((result: Result) => void) | null = null,
   ): ((result: Result) => void) | null {
+    _rbCheckFrozen(this);
     const oldProc = this.noticeReceiver;
     this.client.removeAllListeners("notice");
     if (block != null) {
@@ -608,6 +618,7 @@ export class Connection {
   declare asyncFlush: Connection["flush"];
 
   syncPutCopyData(value: unknown, encoder: Coder | null = null): boolean {
+    _rbCheckFrozen(this);
     let buffer: unknown = null;
     let pCoder: Coder | null = null;
     if (encoder == null) {
@@ -640,6 +651,7 @@ export class Connection {
   }
 
   syncPutCopyEnd(str?: string): boolean {
+    _rbCheckFrozen(this);
     const errorMessage = str === undefined ? null : stringValue(str);
     if (!this._copyIn) {
       throw new PgError("no COPY in progress\n", { connection: this });
@@ -682,11 +694,7 @@ export class Connection {
   declare asyncPutCopyEnd: Connection["putCopyEnd"];
 
   syncSetnonblocking(state: unknown): null {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     let arg: boolean;
     if (state === true) arg = true;
     else if (state === false) arg = false;
@@ -710,11 +718,7 @@ export class Connection {
   }
 
   set encoderForPutCopyData(encoder: Coder | null) {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     if (encoder != null && !(encoder instanceof Coder)) {
       throw new TypeError(`wrong argument type ${rbObjClassname(encoder)} (expected PG::Coder)`);
     }
@@ -726,11 +730,7 @@ export class Connection {
   }
 
   set decoderForGetCopyData(decoder: Coder | null) {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     if (decoder != null && !(decoder instanceof Coder)) {
       throw new TypeError(`wrong argument type ${rbObjClassname(decoder)} (expected PG::Coder)`);
     }
@@ -800,11 +800,7 @@ export class Connection {
   declare asyncPipelineSync: Connection["pipelineSync"];
 
   setChunkedRowsMode(chunkSize: unknown): this {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     const size = rbNum2Int(chunkSize);
     if (size <= 0 || this._cmdQueue.length === 0 || this._results.length > 0) {
       throw new PgError("PQsetChunkedRowsMode ", { connection: this });
@@ -933,20 +929,12 @@ export class Connection {
 
   /** @internal */
   set flushData(enabled: boolean) {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     this._flushData = enabled !== false && enabled != null;
   }
 
   setDefaultEncoding(): null {
-    if (Object.isFrozen(this)) {
-      throw new FrozenError(`can't modify frozen ${rbObjClassname(this)}: ${rbInspect(this)}`, {
-        receiver: this,
-      });
-    }
+    _rbCheckFrozen(this);
     return null;
   }
 
@@ -1090,7 +1078,8 @@ export class Connection {
     }
   }
 
-  prepare(stmtName: string, sql: string): Promise<Result> {
+  async prepare(stmtName: string, sql: string): Promise<Result> {
+    _rbCheckFrozen(this);
     return new Promise((resolve, reject) => {
       const submittable = {
         name: stmtName,
@@ -1158,7 +1147,11 @@ export class Connection {
   }
 
   /** @internal */
-  private _asyncDescribeClosePreparedPortal(name: string | null, type: "S" | "P"): Promise<Result> {
+  private async _asyncDescribeClosePreparedPortal(
+    name: string | null,
+    type: "S" | "P",
+  ): Promise<Result> {
+    _rbCheckFrozen(this);
     const stmt = name == null ? "" : stringValue(name);
     return new Promise((resolve, reject) => {
       const submittable = {
@@ -1181,7 +1174,8 @@ export class Connection {
   declare asyncClosePrepared: Connection["closePrepared"];
   declare asyncClosePortal: Connection["closePortal"];
 
-  execPrepared(stmtName: string, params: unknown[]): Promise<Result> {
+  async execPrepared(stmtName: string, params: unknown[]): Promise<Result> {
+    _rbCheckFrozen(this);
     return engine!.execute(this, this.prepared.get(stmtName), params, stmtName);
   }
 
@@ -1248,6 +1242,7 @@ export class Connection {
   }
 
   escapeIdentifier(string: unknown): string {
+    _rbCheckFrozen(this);
     if (this.client._ending === true) {
       throw new ConnectionBad("connection is closed", { connection: this });
     }
@@ -1275,6 +1270,7 @@ export class Connection {
     timeout: number | null = null,
     block?: (relname: string, bePid: number, extra: string | null) => unknown,
   ): Promise<string | null> {
+    _rbCheckFrozen(this);
     if (this.notifies.length === 0) {
       await new Promise<void>((resolve, reject) => {
         const timer = timeout == null ? undefined : setTimeout(() => done(), timeout * 1000);
@@ -1294,6 +1290,7 @@ export class Connection {
   }
 
   sendQuery(sql: string): void {
+    _rbCheckFrozen(this);
     if (this.client._ending === true) {
       throw new ConnectionBad("connection is closed", { connection: this });
     }
@@ -1315,6 +1312,7 @@ export class Connection {
     resultFormat: number | null = null,
     typeMap: TypeMap | null = null,
   ): null {
+    _rbCheckFrozen(this);
     if (this.client._ending === true) {
       throw new ConnectionBad("connection is closed", { connection: this });
     }
@@ -1344,6 +1342,7 @@ export class Connection {
   }
 
   syncGetCopyData(asyncIn: unknown = null, decoder: Coder | null = null): unknown {
+    _rbCheckFrozen(this);
     let pCoder: Coder | null = null;
     if (decoder == null) {
       if (this._decoderForGetCopyData != null) {
@@ -1425,7 +1424,8 @@ export class Connection {
     return prev;
   }
 
-  execParams(sql: string | null, params: unknown[]): Promise<Result> {
+  async execParams(sql: string | null, params: unknown[]): Promise<Result> {
+    _rbCheckFrozen(this);
     return engine!.execute(this, sql, params);
   }
 
@@ -1433,6 +1433,7 @@ export class Connection {
     reopen(path: string): void;
     wait(events: number, timeout?: number | null): Promise<unknown>;
   } | null {
+    _rbCheckFrozen(this);
     const stream = (
       this.client as unknown as {
         connection?: { stream?: { removeAllListeners?(): unknown; unref?(): unknown } };
