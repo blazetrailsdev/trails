@@ -82,6 +82,8 @@ const DOCS_RE = /^docs\/|^examples\/|^README\.md$|^(packages\/[^/]+\/)?CLAUDE\.m
 const THOR_ONLY_RE = /^(packages\/thor\/|vendor\/thor\/)/;
 const ACTIONCABLE_ONLY_RE = /^packages\/actioncable\//;
 const WEBSITE_ONLY_RE = /^packages\/website\//;
+const PACKAGE_ONLY_RE =
+  /^(packages\/(?!parity\/)[^/]+|examples|docs)\/(?!(.*\/)?(package\.json|parity\.config\.ts|tsconfig[^/]*\.json)$)/;
 /** A change to the scoping machinery itself un-scopes the SQL lanes. */
 const UNSCOPED_RE =
   /^(scripts\/ci\/(plan|unit-packages|sql-lanes)\.mjs$|(packages\/parity\/)?eslint\/|eslint\.config\.mjs$|vendor\/)/;
@@ -325,6 +327,7 @@ function scopedGates(files, additive, manifests, packageGates, deps = false) {
   out.thor_only = only(THOR_ONLY_RE);
   out.actioncable_only = only(ACTIONCABLE_ONLY_RE);
   out.website_only = only(WEBSITE_ONLY_RE);
+  out.package_only = only(PACKAGE_ONLY_RE);
   if (infraHit(infraAll)) {
     Object.assign(out, { activerecord_affected: true, ar_scope: "", sqlite_only: false });
     out.unit_packages = "";
@@ -385,6 +388,12 @@ export const LANES = {
   "repo-checks": {
     gate: "unit_tests_affected",
     run: (c) => !c.docs && c.is("unit_tests_affected"),
+    steps: {
+      build: (c) => !onePackage(c),
+      full: (c) => !onePackage(c) && !c.is("package_only"),
+      tree: (c) => !onePackage(c) && c.is("package_only"),
+      narrow: (c) => onePackage(c),
+    },
   },
   "unit-tests": {
     gate: "unit_tests_affected",
@@ -615,6 +624,10 @@ function arCore(c) {
 
 function arSuite(c, suite) {
   return arCore(c) || (c.ar && c.arScope.split(" ").includes(`packages/${suite}`));
+}
+
+function onePackage(c) {
+  return c.is("thor_only") || c.is("actioncable_only") || c.is("website_only");
 }
 
 /** trailties_affected, narrowed off a thor-only or actioncable-only diff. */

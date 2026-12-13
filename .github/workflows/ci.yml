@@ -103,6 +103,7 @@ jobs:
       unit_packages: ${{ steps.filter.outputs.unit_packages }}
       actioncable_only: ${{ steps.filter.outputs.actioncable_only }}
       website_only: ${{ steps.filter.outputs.website_only }}
+      package_only: ${{ steps.filter.outputs.package_only }}
       website_label: ${{ steps.filter.outputs.website_label }}
       release: ${{ steps.filter.outputs.release }}
       parity_sqlite: ${{ steps.filter.outputs.parity_sqlite == 'true' || steps.pr_lanes.outputs.parity_inputs == 'true' }}
@@ -745,7 +746,7 @@ jobs:
 
   repo-checks:
     name: Repo Checks
-    needs: [changes, plan]
+    needs: plan
     if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -768,12 +769,12 @@ jobs:
       # packages/parity/lib/pipeline/query/node spawns the dump runners as real subprocesses;
       # they resolve @blazetrails/* through package `main` entries, so the
       # dist/ trees have to exist before vitest starts.
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+      - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.build
         run: pnpm build
       # scripts/schema-compare is the one suite that belongs elsewhere: it
       # parses the REAL vendored test/schema/schema.rb, so it runs as a step of
       # rails-comparison, the job that fetches vendor/.
-      - if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+      - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.full
         env:
           OTHER_EXCLUDE: packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
         run: >
@@ -792,6 +793,7 @@ jobs:
           scripts/ci-suite-coverage.test.ts
           scripts/ci/bg-gates.test.mjs
           scripts/ci/plan.test.mjs
+          scripts/ci/prune-build-cache.test.mjs
           scripts/ci/sql-lanes.test.mjs
           scripts/ci/vitest-slice.test.mjs
           scripts/mixin-declaration-drift.test.ts
@@ -817,10 +819,14 @@ jobs:
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
           vendor/fetch.test.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
+        run: |
+          suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
+          pnpm vitest run $suites
       - name: API reference lists every published package
-        if: needs.changes.outputs.thor_only != 'true' && needs.changes.outputs.actioncable_only != 'true' && needs.changes.outputs.website_only != 'true'
+        if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.build
         run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts
-      - if: needs.changes.outputs.thor_only == 'true' || needs.changes.outputs.actioncable_only == 'true' || needs.changes.outputs.website_only == 'true'
+      - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.narrow
         run: >
           pnpm vitest run
           scripts/stale-story-references.test.ts
