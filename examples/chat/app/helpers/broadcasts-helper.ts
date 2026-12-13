@@ -2,13 +2,17 @@ import type { SafeBuffer } from "@blazetrails/activesupport";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 export const BroadcastsHelper = {
-  broadcastImageTag(this: ViewHost, image: unknown, options: Record<string, unknown>): SafeBuffer {
-    return this.imageTag(BroadcastsHelper.broadcastImagePath.call(this, image), options);
+  async broadcastImageTag(
+    this: ViewHost,
+    image: unknown,
+    options: Record<string, unknown>,
+  ): Promise<SafeBuffer> {
+    return this.imageTag(await BroadcastsHelper.broadcastImagePath.call(this, image), options);
   },
 
-  broadcastImagePath(this: ViewHost, image: unknown): string {
+  async broadcastImagePath(this: ViewHost, image: unknown): Promise<string> {
     if (typeof image === "string") {
-      return (this.imagePath as (s: string) => string)(image);
+      return await this.viteAssetPath(image);
     } else {
       return (this.polymorphicUrl as (r: unknown, o: object) => string)(image, { onlyPath: true });
     }

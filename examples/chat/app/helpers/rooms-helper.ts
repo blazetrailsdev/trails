@@ -84,9 +84,9 @@ export const RoomsHelper = {
             "Are you sure you want to delete this room and all messages in it? This can’t be undone.",
         },
       },
-      () =>
+      async () =>
         safeJoin([
-          this.imageTag("trash.svg", { aria: { hidden: "true" }, size: 20 }),
+          await this.viteImageTag("images/trash.svg", { aria: { hidden: "true" }, size: 20 }),
           this.tag().span(name, { class: "overflow-ellipsis" }),
         ]),
     );
@@ -99,20 +99,22 @@ export const RoomsHelper = {
         data: { action: "messages#returnToLatest", messagesTarget: "latest" },
         hidden: true,
       },
-      () =>
+      async () =>
         safeJoin([
-          this.imageTag("arrow-down.svg", { aria: { hidden: "true" }, size: 20 }),
+          await this.viteImageTag("images/arrow-down.svg", { aria: { hidden: "true" }, size: 20 }),
           this.tag().span("Jump to newest message", { class: "for-screen-reader" }),
         ]),
     );
   },
 
   submitRoomButtonTag(this: Host): SafeBuffer {
-    return this.buttonTag({ class: "btn btn--reversed txt-large center", type: "submit" }, () =>
-      safeJoin([
-        this.imageTag("check.svg", { aria: { hidden: "true" }, size: 20 }),
-        this.tag().span("Save", { class: "for-screen-reader" }),
-      ]),
+    return this.buttonTag(
+      { class: "btn btn--reversed txt-large center", type: "submit" },
+      async () =>
+        safeJoin([
+          await this.viteImageTag("images/check.svg", { aria: { hidden: "true" }, size: 20 }),
+          this.tag().span("Save", { class: "for-screen-reader" }),
+        ]),
     );
   },
 

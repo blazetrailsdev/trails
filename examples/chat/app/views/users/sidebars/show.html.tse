@@ -11,7 +11,7 @@
       <div class="directs gap overflow-x overflow-hide-scrollbar">
         <%= linkTo(newRoomsDirectPath(), { class: "direct direct__new", data: { turboFrame: "_self" } }, null, () => { %>
           <span class="avatar avatar--icon">
-            <%= imageTag("messages-add.svg", { size: 20, aria: { hidden: "true" }, class: "colorize--black" }) %>
+            <%= viteImageTag("images/messages-add.svg", { size: 20, aria: { hidden: "true" }, class: "colorize--black" }) %>
           </span>
 
           <span class="direct__author flex max-width min-width border-radius pad-inline-half">
@@ -39,13 +39,13 @@
 
       <% if (Current.user!.isAdministrator() || !currentAccount.restrictRoomCreationToAdministrators) { %>
         <%= linkTo(newRoomsOpenPath(), { class: "rooms__new-btn btn room align-center gap txt-reversed", aria: { label: "New Chat Room" } }, null, () => { %>
-          <%= imageTag("add.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: new-room" }) %>
+          <%= viteImageTag("images/add.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: new-room" }) %>
         <% }) %>
       <% } %>
     </div>
 
     <button class="btn sidebar__toggle" data-action="toggle-class#toggle">
-      <%= imageTag("menu.svg", { size: 20, aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/menu.svg", { size: 20, aria: { hidden: "true" } }) %>
       <span class="for-screen-reader">Open menu</span>
     </button>
   </div>
@@ -57,7 +57,7 @@
     <% }) %>
 
     <%= linkTo(editAccountPath(), { class: "btn align-center gap txt-reversed sidebar__tool" }, null, () => { %>
-      <%= imageTag("settings.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: account-settings" }) %>
+      <%= viteImageTag("images/settings.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: account-settings" }) %>
       <span class="for-screen-reader">Account Settings</span>
     <% }) %>
   </div>

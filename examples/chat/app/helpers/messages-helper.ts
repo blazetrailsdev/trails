@@ -35,7 +35,6 @@ type Host = ViewHost & {
   roomRefreshUrl(room: Room): string;
   localDatetimeTag(datetime: unknown, attributes?: Record<string, unknown>): SafeBuffer;
   autoLink(text: string, options: object): string;
-  assetPath(source: string): string;
   h(value: unknown): string;
 };
 
@@ -218,13 +217,15 @@ export const MessagesHelper = {
         data: {
           controller: "sound",
           action: "messages:play->sound#play",
-          soundUrlValue: this.assetPath(sound.assetPath),
+          soundUrlValue: await this.viteAssetPath(`sounds/${sound.assetPath}`),
         },
       },
-      () =>
+      async () =>
         safeJoin([
           MessagesHelper.playButton.call(this),
-          sound.image ? MessagesHelper.soundImageTag.call(this, sound.image) : (sound.text ?? ""),
+          sound.image
+            ? await MessagesHelper.soundImageTag.call(this, sound.image)
+            : (sound.text ?? ""),
         ]),
     );
   },
@@ -235,8 +236,8 @@ export const MessagesHelper = {
   },
 
   /** @internal */
-  soundImageTag(this: Host, image: NonNullable<Sound["image"]>): SafeBuffer {
-    return this.imageTag(image.assetPath, {
+  async soundImageTag(this: Host, image: NonNullable<Sound["image"]>): Promise<SafeBuffer> {
+    return await this.viteImageTag(`images/${image.assetPath}`, {
       width: image.width,
       height: image.height,
       class: "align--middle",

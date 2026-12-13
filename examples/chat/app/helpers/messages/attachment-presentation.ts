@@ -8,7 +8,7 @@ type Processable = { isProcessed(): Promise<boolean> };
 interface Context {
   tag(): Record<string, (...args: unknown[]) => SafeBuffer>;
   linkTo(...args: unknown[]): SafeBuffer;
-  broadcastImageTag(image: unknown, options: Record<string, unknown>): SafeBuffer;
+  broadcastImageTag(image: unknown, options: Record<string, unknown>): Promise<SafeBuffer>;
   trailsBlobPath(blob: unknown, options?: Record<string, unknown>): string;
   urlFor(options: unknown): string;
 }
@@ -136,9 +136,9 @@ export class AttachmentPresentation {
   }
 
   private renderLink(): SafeBuffer {
-    return this.tag().div({ class: "flex-inline align-center gap-half" }, () =>
+    return this.tag().div({ class: "flex-inline align-center gap-half" }, async () =>
       safeJoin([
-        this.context.broadcastImageTag("common-file-text.svg", {
+        await this.context.broadcastImageTag("images/common-file-text.svg", {
           size: 22,
           class: "colorize--black",
           aria: { hidden: "true" },
@@ -171,9 +171,12 @@ export class AttachmentPresentation {
       this.downloadUrl(),
       { class: "btn message__action-btn hide-in-ios-pwa", style: "--width: auto;" },
       null,
-      () =>
+      async () =>
         safeJoin([
-          this.context.broadcastImageTag("download.svg", { aria: { hidden: "true" }, size: 20 }),
+          await this.context.broadcastImageTag("images/download.svg", {
+            aria: { hidden: "true" },
+            size: 20,
+          }),
           this.tag().span(`Download ${this.filename()}`, { class: "for-screen-reader" }),
         ]),
     );
@@ -190,9 +193,12 @@ export class AttachmentPresentation {
           webShareFilesValue: this.downloadUrl(),
         },
       },
-      () =>
+      async () =>
         safeJoin([
-          this.context.broadcastImageTag("share.svg", { aria: { hidden: "true" }, size: 20 }),
+          await this.context.broadcastImageTag("images/share.svg", {
+            aria: { hidden: "true" },
+            size: 20,
+          }),
           this.tag().span(`Share ${this.filename()}`, { class: "for-screen-reader" }),
         ]),
     );

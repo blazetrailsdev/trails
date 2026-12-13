@@ -1,10 +1,14 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { Deprecation } from "@blazetrails/activesupport";
+import { Trails } from "@blazetrails/trailties";
 import { VERSION } from "./version.js";
 
-/** @missingRailsCall version — CONVERGEABLE geared-pagination-rails-7-1-reads-a-rails-compat-version */
 export function isTrails71(): boolean {
-  return true;
+  try {
+    return Trails.RAILS_VERSION.STRING >= "7.1.0";
+  } catch {
+    return false;
+  }
 }
 
 export function deprecator(): Deprecation {

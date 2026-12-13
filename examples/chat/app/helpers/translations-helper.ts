@@ -156,9 +156,9 @@ export const TranslationsHelper = {
       },
       () =>
         safeJoin([
-          this.tag().summary({ class: "btn", tabindex: -1 }, () => {
+          this.tag().summary({ class: "btn", tabindex: -1 }, async () => {
             this.concat(
-              this.imageTag("globe.svg", {
+              await this.viteImageTag("images/globe.svg", {
                 size: 20,
                 aria: { hidden: "true" },
                 class: "color-icon",

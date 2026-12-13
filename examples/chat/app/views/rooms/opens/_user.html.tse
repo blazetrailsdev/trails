@@ -10,6 +10,6 @@
   <hr class="separator" aria-hidden="true">
 
   <% if (Current.user!.isCanAdminister(room)) { %>
-    <%= imageTag("check.svg", { size: 20, class: "colorize--black flex-item-no-shrink", aria: { hidden: "true" } }) %>
+    <%= viteImageTag("images/check.svg", { size: 20, class: "colorize--black flex-item-no-shrink", aria: { hidden: "true" } }) %>
   <% } %>
 </li>

@@ -2,7 +2,7 @@
   <%= await userFilterMenuTag(async () => { %>
     <li class="flex align-center gap margin-none">
       <figure class="avatar flex-item-no-shrink" style="--avatar-border-radius: 0; --avatar-size: 4ch;">
-        <%= imageTag("everyone.svg", { aria: { hidden: "true" }, class: "colorize--black", style: "background-color: transparent" }) %>
+        <%= viteImageTag("images/everyone.svg", { aria: { hidden: "true" }, class: "colorize--black", style: "background-color: transparent" }) %>
         <span class="for-screen-reader">Everyone</span>
       </figure>
 

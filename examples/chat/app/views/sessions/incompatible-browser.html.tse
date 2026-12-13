@@ -16,7 +16,7 @@
       <% if (version === false) continue; %>
 
       <div class="browser flex flex-column">
-        <%= imageTag(`browsers/${browser}.svg`, { aria: { hidden: "true" }, class: "center" }) %>
+        <%= viteImageTag(`images/browsers/${browser}.svg`, { aria: { hidden: "true" }, class: "center" }) %>
         <div class="flex flex-column align-center margin-block-start-half">
           <strong><%= capitalize(browser, []) %></strong>
           <span> <%= version %>+</span>

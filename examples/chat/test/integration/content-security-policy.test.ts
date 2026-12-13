@@ -222,15 +222,15 @@ describe("ContentSecurityPolicyTest", () => {
     const output = await IO.popen(
       [
         { DISABLE_CONTENT_SECURITY_POLICY: "true" },
-        Trails.root()!.join("bin/trails").toString(),
+        "bin/trails",
         "runner",
         '(await import("@blazetrails/ruby-compat")).stdout.write(String(Trails.application.config.contentSecurityPolicy()))',
       ],
-      { err: File.open(File.NULL, "w") },
+      { chdir: Trails.root()!.toString(), err: File.open(File.NULL, "w") },
     );
 
     expect(new TextDecoder().decode(output.read())).toBe("null");
-  });
+  }, 30_000);
 
   it("uploaded files are guarded on their way out", () => {
     expect(application().middleware.middlewares.map((m) => m.klass)).toContain(

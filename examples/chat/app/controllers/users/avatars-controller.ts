@@ -49,10 +49,13 @@ export class AvatarsController extends ApplicationController {
   }
 
   private async renderDefaultBot(): Promise<void> {
-    await this.sendFile(String(Trails.root()!.join("app/assets/images/default-bot-avatar.svg")), {
-      contentType: "image/svg+xml",
-      disposition: ":inline",
-    });
+    await this.sendFile(
+      String(Trails.root()!.join("app/javascript/images/default-bot-avatar.svg")),
+      {
+        contentType: "image/svg+xml",
+        disposition: ":inline",
+      },
+    );
   }
 
   private async renderInitials(): Promise<void> {
