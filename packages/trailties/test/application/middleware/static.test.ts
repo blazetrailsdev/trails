@@ -4,6 +4,7 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Methods } from "@blazetrails/rack-test";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
@@ -39,7 +40,7 @@ describe("MiddlewareStaticTest", { timeout: 120_000 }, () => {
   it("doesn't set Cache-Control header when it is nil", async () => {
     await t.appFile("public/foo.html", "static");
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     await t.get("foo");
 
@@ -58,7 +59,7 @@ describe("MiddlewareStaticTest", { timeout: 120_000 }, () => {
         };
 `);
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     await t.get("/about.html");
 
@@ -69,7 +70,7 @@ describe("MiddlewareStaticTest", { timeout: 120_000 }, () => {
   it("public_file_server.index_name defaults to 'index'", async () => {
     await t.appFile("public/index.html", "/index.html");
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     await t.get("/");
 
@@ -80,7 +81,7 @@ describe("MiddlewareStaticTest", { timeout: 120_000 }, () => {
     await t.appFile("public/other-index.html", "/other-index.html");
     await t.addToConfig("this.config.publicFileServer.indexName = 'other-index';");
 
-    await import(`${await t.appPath()}/config/environment.ts`);
+    await rbFRequireFile(`${await t.appPath()}/config/environment.ts`);
 
     await t.get("/");
 

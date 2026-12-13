@@ -186,6 +186,7 @@ interface ConfigurationTest extends Generation {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ConfigurationTest extends TestCase {}
 include(ConfigurationTest, Isolation);
+registerSpecType(/^ConfigurationTest$/, ConfigurationTest);
 
 let appPath: string;
 
@@ -2607,10 +2608,11 @@ const POST_MODEL = `
   }
 `;
 
+const IMPORT_POST = `import { Post } from "../models/post.ts";`;
+
 const postsController = (body: string, parent = "ApplicationController", imports = ""): string => `
   import { ApplicationController } from "./application-controller.ts";
   import { ActionController } from "@blazetrails/actionpack";
-  import { Post } from "../models/post.ts";
   ${imports}
   export class PostsController extends ${parent} {
     ${body}
@@ -3087,11 +3089,15 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.appFile("app/models/post.ts", POST_MODEL);
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async index() {
           await this.render({ inline: "<%= await (async () => { try { return await formFor(new Post(), {}, (f) => f.textField('name')); } catch (e) { return e.toString(); } })() %>", locals: { Post } });
         }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 
@@ -3117,7 +3123,8 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async show() {
           await this.render({ inline: "<%= await (async () => { try { return await formFor(new Post(), {}, () => {}); } catch (e) { return e.toString(); } })() %>", locals: { Post } });
         }
@@ -3127,7 +3134,10 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
         }
 
         formAuthenticityToken() { return ${JSON.stringify(token)}; }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 
@@ -3192,11 +3202,15 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.appFile("app/models/post.ts", POST_MODEL);
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async index() {
           await this.render({ inline: "<%= formWith({ model: new Post() }, (f) => f.textField('name')) %>", locals: { Post } });
         }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 
@@ -3218,11 +3232,15 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.appFile("app/models/post.ts", POST_MODEL);
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async index() {
           await this.render({ inline: "<%= formWith({ model: new Post() }, (f) => f.textField('name')) %>", locals: { Post } });
         }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 
@@ -3244,11 +3262,15 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.appFile("app/models/post.ts", POST_MODEL);
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async index() {
           await this.render({ inline: "<%= formWith({ model: new Post() }, (f) => f.textField('name')) %>", locals: { Post } });
         }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 
@@ -3262,11 +3284,15 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.appFile("app/models/post.ts", POST_MODEL);
     await t.appFile(
       "app/controllers/posts-controller.ts",
-      postsController(`
+      postsController(
+        `
         async index() {
           await this.render({ inline: "<%= formWith({ model: new Post() }, (f) => f.textField('name')) %>", locals: { Post } });
         }
-`),
+`,
+        "ApplicationController",
+        IMPORT_POST,
+      ),
     );
     await t.addToConfig(POSTS_ROUTES);
 

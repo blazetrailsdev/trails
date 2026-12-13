@@ -2,7 +2,6 @@ import { defineConfig } from "vitest/config";
 import path from "path";
 import os from "os";
 import { DurationSequencer } from "./scripts/ci/duration-sequencer.js";
-import { isolationDistPath, isolationDistResolver } from "./scripts/ci/isolation-dist-resolver.js";
 import { autoloadPlugin } from "./packages/vite-plugin-trails/lib/autoload.js";
 import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-forks-default.js";
 
@@ -38,7 +37,7 @@ import { resolveForkCount } from "./packages/activerecord/test/support/ar-db-for
 // from the worker count (ar-db-slots.ts) gives every fork count that headroom,
 // so sub-8 fork counts are now viable too.
 
-const ISOLATION_DIST = process.env.ISOLATION_TEST != null && process.env.ISOLATION_DIST === "1";
+const ISOLATION_DIST = process.env.ISOLATION_DIST === "1";
 
 const SHARED_EXCLUDE = [
   "**/node_modules/**",
@@ -1030,13 +1029,21 @@ export default defineConfig({
       },
       {
         resolve: otherResolve,
-        plugins: ISOLATION_DIST ? [isolationDistResolver(), autoloadPlugin()] : [autoloadPlugin()],
+        plugins: [autoloadPlugin()],
         test: {
           name: "trailties",
           globals: true,
-          server: ISOLATION_DIST
-            ? { deps: { external: [/\/packages\/[^/]+\/dist\//] } }
-            : undefined,
+          env: ISOLATION_DIST
+            ? {
+                ISOLATION_SETUP_FILES: JSON.stringify(
+                  [
+                    ...otherSetupFiles.filter((file) => !file.endsWith("/class-paths.ts")),
+                    "./packages/trailties/test/abstract-unit.ts",
+                    "./packages/trailties/test/support/env-guard.ts",
+                  ].map((file) => path.resolve(__dirname, file)),
+                ),
+              }
+            : {},
           include: [
             "packages/trailties/test/**/*.test.ts",
             "packages/vite-plugin-trails/test/**/*.test.ts",
@@ -1057,11 +1064,12 @@ export default defineConfig({
             : SHARED_EXCLUDE,
           globalSetup: ["./packages/trailties/test/support/global-setup.ts"],
           setupFiles: [
-            ...(ISOLATION_DIST
-              ? otherSetupFiles.map((file) => isolationDistPath(path.resolve(__dirname, file)))
-              : otherSetupFiles),
+            ...otherSetupFiles,
             "./packages/trailties/test/abstract-unit.ts",
             "./packages/trailties/test/support/env-guard.ts",
+            ...(ISOLATION_DIST
+              ? ["./packages/trailties/test/support/isolation/plain-node-subprocess.ts"]
+              : []),
           ],
         },
       },
