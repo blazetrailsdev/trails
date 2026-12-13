@@ -28,6 +28,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   const sample = shareOrigin(crypto.randomUUID());
   if (!signaling || !sample || sample === location.origin) return;
   button.hidden = false;
+  document.getElementById("popout")!.title += ". For other computers, use Share app";
 
   let share: string | null = null;
   let token = "";

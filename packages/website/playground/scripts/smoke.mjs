@@ -350,6 +350,14 @@ try {
     await page.locator("#tab-console").click();
     console.log("the database tab lists the tables and their rows");
 
+    const popout = await page.locator("#popout").getAttribute("title");
+    const offersShare = await page.locator("#share-app").isVisible();
+    if (!popout.includes("this browser only") || popout.includes("Share app") !== offersShare)
+      throw new Error(`the new-tab button's title is ${popout}`);
+    console.log(
+      `the new-tab button's title ${offersShare ? "points" : "does not point"} to Share app`,
+    );
+
     if (signaling) {
       await page.locator("#share-app").click();
       await page.waitForFunction(() => document.querySelector("#share-link").value !== "");

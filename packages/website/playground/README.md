@@ -52,6 +52,10 @@ hand after changing one:
 - `SHARE_ALLOWED_ORIGINS` (optional): the playground's origins, `https://blazetrails.dev` by
   default; the deploy adds the share and preview origins
 
+Two repository secrets, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`, are a Cloudflare TURN key's id and
+API token. **Share signaling** stores them on the Worker, which then answers TURN servers as well as
+STUN. Without them a guest whose network blocks direct connections cannot connect.
+
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
 The app menu, the open app's name in the header, lists your apps and holds every per-app action:
