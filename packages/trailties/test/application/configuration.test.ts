@@ -2607,12 +2607,7 @@ type Host = Omit<IsolatedConfigurationTest, "get"> & {
   post(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   patch(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   put(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
-  lastResponse(): {
-    status: number;
-    body: string;
-    isOk: boolean;
-    headers: Record<string, unknown>;
-  };
+  lastResponse(): { status: number; body: string; isOk: boolean; headers: { link?: string } };
 };
 
 const POST_MODEL = `
@@ -2686,6 +2681,24 @@ const DISABLE_PRELOAD_LINKS = `
   Trails.application.config.actionView.preloadLinksHeader = false;
 `;
 
+const STYLESHEET_PAGES_CONTROLLER = `
+  import { ApplicationController } from "./application-controller.ts";
+  export class PagesController extends ApplicationController {
+    async index() {
+      await this.render({ inline: "<%= stylesheetLinkTag('/application.css') %>" });
+    }
+  }
+`;
+
+const JAVASCRIPT_PAGES_CONTROLLER = STYLESHEET_PAGES_CONTROLLER.replace(
+  "stylesheetLinkTag('/application.css')",
+  "javascriptIncludeTag('/application.js')",
+);
+
+const ROOT_TO_PAGES = `
+  this.routes().prepend(function () { this.root({ to: "pages#index" }); });
+`;
+
 describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120_000 }, () => {
   useInMemoryDatabaseUrl();
   const activeSupport = { ...ActiveSupportTrailtie.config.activeSupport };
@@ -2703,25 +2716,6 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
   const raiseOnMissingTranslations = TranslationHelper.raiseOnMissingTranslations();
   const i18nConfig = I18nTrailtie.config.i18n.toH();
   let t: Host;
-
-  const getPage = async (inline: string): Promise<void> => {
-    await t.appFile(
-      "app/controllers/pages-controller.ts",
-      `
-      import { ApplicationController } from "./application-controller.ts";
-      export class PagesController extends ApplicationController {
-        async index() {
-          await this.render({ inline: ${JSON.stringify(inline)} });
-        }
-      }
-`,
-    );
-    await t.addToConfig(`
-      this.routes().prepend(function () { this.root({ to: "pages#index" }); });
-`);
-    await app("development");
-    await t.get("/");
-  };
 
   async function app(env = "development"): Promise<Application> {
     return (await t.app(env)) as unknown as Application;
@@ -4081,35 +4075,47 @@ ${POSTS_ROUTES}
   });
 
   it("stylesheet_link_tag sets the link header by default", async () => {
-    await getPage("<%= stylesheetLinkTag('/application.css') %>");
+    await t.appFile("app/controllers/pages-controller.ts", STYLESHEET_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
     expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
-    expect(t.lastResponse().headers["link"]).toBe(
-      "</application.css>; rel=preload; as=style; nopush",
-    );
+    expect(t.lastResponse().headers.link).toBe("</application.css>; rel=preload; as=style; nopush");
   });
 
   it("stylesheet_link_tag doesn't set the link header when disabled", async () => {
     await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
 
-    await getPage("<%= stylesheetLinkTag('/application.css') %>");
+    await t.appFile("app/controllers/pages-controller.ts", STYLESHEET_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
     expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
-    assertNil(t.lastResponse().headers["link"]);
+    assertNil(t.lastResponse().headers.link);
   });
 
   it("javascript_include_tag sets the link header by default", async () => {
-    await getPage("<%= javascriptIncludeTag('/application.js') %>");
+    await t.appFile("app/controllers/pages-controller.ts", JAVASCRIPT_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
     expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
-    expect(t.lastResponse().headers["link"]).toBe(
-      "</application.js>; rel=preload; as=script; nopush",
-    );
+    expect(t.lastResponse().headers.link).toBe("</application.js>; rel=preload; as=script; nopush");
   });
 
   it("javascript_include_tag doesn't set the link header when disabled", async () => {
     await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
 
-    await getPage("<%= javascriptIncludeTag('/application.js') %>");
+    await t.appFile("app/controllers/pages-controller.ts", JAVASCRIPT_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
     expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
-    assertNil(t.lastResponse().headers["link"]);
+    assertNil(t.lastResponse().headers.link);
   });
 
   it("Rails.application.deprecators includes framework deprecators", async () => {

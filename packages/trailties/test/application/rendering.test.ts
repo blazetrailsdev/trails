@@ -80,9 +80,7 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
       `
         import { ApplicationController } from "./application-controller.ts";
         export class PagesController extends ApplicationController {
-          static {
-            this.layout(false);
-          }
+          static { this.layout(false); }
 
           async show() {
             await this.render("show", { formats: [":awesome"], handlers: [":rubby"] });
@@ -95,10 +93,8 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
       "app/views/pages/show.awesome.rubby",
       `
         const { rbInspect } = await import("@blazetrails/ruby-compat");
-        return rbInspect({
-          format: this.currentTemplate.format,
-          handler: this.currentTemplate.handler,
-        });
+        const { format, handler } = this.currentTemplate;
+        return rbInspect({ format, handler });
 `,
     );
 
@@ -116,15 +112,9 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
         import { onLoad } from "@blazetrails/activesupport";
         import { Template } from "@blazetrails/actionview";
         import { constSet, TopLevel } from "@blazetrails/ruby-compat";
-        const RubbyHandler = {
-          call(_: unknown, source: string) {
-            return source;
-          },
-        };
+        const RubbyHandler = { call: (_: unknown, source: string) => source };
         constSet(TopLevel, "RubbyHandler", RubbyHandler);
-        onLoad("action_view", () => {
-          Template.registerTemplateHandler("rubby", RubbyHandler);
-        });
+        onLoad("action_view", () => Template.registerTemplateHandler("rubby", RubbyHandler));
 `,
     );
 

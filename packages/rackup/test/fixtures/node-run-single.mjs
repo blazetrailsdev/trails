@@ -16,6 +16,13 @@ await Node.run(
       setTimeout(() => ProbePlugin.launcher.restart(), 0);
       return [200, {}, ["restarting"]];
     }
+    if (rackEnv.PATH_INFO === "/partial") {
+      const partial = async (io) => {
+        io.write("streaming");
+        await new Promise(() => {});
+      };
+      return [200, { "rack.hijack": partial }, []];
+    }
     const io = await rackEnv["rack.hijack"]();
     io.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n");
     return [-1, {}, []];

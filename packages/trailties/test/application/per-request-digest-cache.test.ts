@@ -41,9 +41,7 @@ describe("PerRequestDigestCacheTest", { timeout: 120_000 }, () => {
           include(this, Conversion);
         }
 
-        cacheKey() {
-          return [this.name, this.id].join("/");
-        }
+        cacheKey() { return [this.name, this.id].join("/"); }
       }
 `,
     );
@@ -65,9 +63,7 @@ describe("PerRequestDigestCacheTest", { timeout: 120_000 }, () => {
       import { Customer } from "../models/customer.ts";
 
       export class CustomersController extends ApplicationController {
-        static {
-          this.performCaching = true;
-        }
+        static { this.performCaching = true; }
 
         async index() {
           await this.render([new Customer("david", 1), new Customer("dingus", 2)]);

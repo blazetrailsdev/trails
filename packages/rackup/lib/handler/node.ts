@@ -80,7 +80,7 @@ const unhijacked = new Set<HttpSocket>();
 const hijackedSockets = new WeakSet<HttpSocket>();
 
 /** @noRailsEquivalent PERMANENT */
-let closing = false;
+let halting = false;
 
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
@@ -179,7 +179,7 @@ export class Node {
     let launcher: Launcher | null = null;
     const connections = new Set<HttpSocket>();
     const halt = (): Promise<void> => {
-      closing = true;
+      halting = true;
       for (const socket of connections) if (hijackedSockets.has(socket)) socket.destroy();
       return Node.shutdown();
     };
@@ -258,7 +258,7 @@ export class Node {
       });
     });
     Node.server = server;
-    closing = false;
+    halting = false;
     const stop = (): void => {
       halt()
         .then(() => launcher?.events.fireAfterStopped())
@@ -340,6 +340,8 @@ export class Node {
       let io: TCPSocket | undefined;
       const release = (): TCPSocket => {
         hijacked = true;
+        hijackedSockets.add(socket!);
+        if (halting) socket!.destroy();
         return (io ??= new TCPSocket(socket!));
       };
       env[RACK_IS_HIJACK] = socket != null;
@@ -400,9 +402,6 @@ export class Node {
         stderr.write(
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
-      } finally {
-        if (hijacked && closing) socket!.destroy();
-        else if (hijacked) hijackedSockets.add(socket!);
       }
     });
   }
@@ -418,6 +417,8 @@ export class Node {
       };
       const release = (): void => {
         hijacked = true;
+        hijackedSockets.add(socket);
+        if (halting) socket.destroy();
         unhijacked.delete(socket);
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);
@@ -519,9 +520,6 @@ export class Node {
         if (socket.writableEnded) return;
         if (started) socket.destroy();
         else socket.end(responseHead(500, { "content-length": "0" }));
-      } finally {
-        if (hijacked && closing) socket.destroy();
-        else if (hijacked) hijackedSockets.add(socket);
       }
     });
   }

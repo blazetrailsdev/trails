@@ -20,20 +20,24 @@ async function boot() {
   return { child, port, exited, listening, output: () => out };
 }
 
-async function upgrade(port: number): Promise<void> {
-  const socket = connect(port, "127.0.0.1");
-  socket.on("error", () => {});
-  socket.write("GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n");
-  await once(socket, "data");
+async function hijack(port: number): Promise<void> {
+  const upgrade = "Connection: Upgrade\r\nUpgrade: probe\r\n";
+  for (const path of ["/", "/partial"]) {
+    for (const headers of ["", upgrade]) {
+      const socket = connect(port, "127.0.0.1").on("error", () => {});
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: x\r\n${headers}\r\n`);
+      await once(socket, "data");
+    }
+  }
 }
 
 describe("Node.run without workers", () => {
   it.each(["SIGTERM", "SIGINT"] as const)(
-    "fires after_stopped and exits on %s with a hijacked socket open",
+    "fires after_stopped and exits on %s with hijacked sockets open",
     async (signal) => {
       const { child, port, exited, output } = await boot();
       try {
-        await upgrade(port);
+        await hijack(port);
         child.kill(signal);
         expect(await exited).toBe(0);
         expect(output()).toContain("after_stopped");
@@ -44,10 +48,10 @@ describe("Node.run without workers", () => {
     30_000,
   );
 
-  it("restarts with a hijacked socket open", async () => {
+  it("restarts with hijacked sockets open", async () => {
     const { child, port, listening } = await boot();
     try {
-      await upgrade(port);
+      await hijack(port);
       await (await fetch(`http://127.0.0.1:${port}/restart`)).text();
       await listening(2);
     } finally {
