@@ -53,8 +53,8 @@ hand after changing one:
   default; the deploy adds the share and preview origins
 
 Two repository secrets, `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`, are a Cloudflare TURN key's id and
-API token. **Share signaling** stores them on the Worker, which then answers TURN servers as well as
-STUN. Without them a guest whose network blocks direct connections cannot connect.
+API token. Run **Share signaling** by hand after setting them: it stores them on the Worker, which then
+answers TURN servers as well as STUN. Without them a guest whose network blocks direct connections cannot connect.
 
 ![The editor: file tree, source, the app in the preview, and its log in the console](docs/screenshots/index-editor-light.png)
 
