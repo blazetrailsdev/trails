@@ -73,7 +73,7 @@ export class Attack {
       RedisProxy._Redis = await import("@blazetrails/redis");
     },
     connection_pool: async () => {
-      DalliProxy._ConnectionPool = await import("generic-pool");
+      await import("@blazetrails/connection-pool");
     },
   };
 

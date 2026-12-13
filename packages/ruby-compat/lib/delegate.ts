@@ -133,6 +133,10 @@ export function DelegateClass<T extends MixinBase>(
     toString(): string {
       return String(this.__getobj__());
     }
+
+    get then(): undefined {
+      return undefined;
+    }
   };
 
   Object.defineProperty(klass.prototype, "marshalDump", {
@@ -273,6 +277,17 @@ export class Delegator {
       r = false;
     });
     return r && rbObjRespondTo(target, m);
+  }
+
+  /**
+   * `Kernel#then`, which `include kernel` (`vendor/ruby/v3.3.11/lib/delegate.rb:42-56`)
+   * keeps on `Delegator` itself, so it never reaches the delegate: a delegator
+   * over a thenable is not one, and `await` answers the delegator.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  get then(): undefined {
+    return undefined;
   }
 
   /** `Delegator#__getobj__` (`vendor/ruby/v3.3.11/lib/delegate.rb:190-192`). */
