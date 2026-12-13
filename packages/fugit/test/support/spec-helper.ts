@@ -68,8 +68,6 @@ export function requireChronic(): void {
 
 export function unrequireChronic(): void {
   rbModRemoveConst(Object, "Chronic");
-
-  EtOrbi.rweekRef = "2018-12-25";
 }
 
 export function monow(): number {

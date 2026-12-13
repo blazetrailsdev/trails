@@ -2757,10 +2757,6 @@ class TestExtractor
   PREDICATE_FORMS = { "must_be" => "assert_predicate", "wont_be" => "refute_predicate" }.freeze
   NIL_PREDICATE_FORMS = { "must_be" => "assert_nil", "wont_be" => "refute_nil" }.freeze
 
-  # Probatio's bare `assert` compares its arguments (`assert actual, expected`)
-  # where Minitest's second argument is a failure message: `Context#jack`
-  # (probatio/assertions.rb) sends two or more to `assert_match` when one is a
-  # Regexp, else to `assert_equal`. A probatio file opens with a bare `group`.
   def probatio_jack(name, list)
     return nil unless @probatio && name == "assert" && list && list.length > 1
     list.any? { |arg| arg.is_a?(Array) && arg[0] == :regexp_literal } ? "assert_match" : "assert_equal"
