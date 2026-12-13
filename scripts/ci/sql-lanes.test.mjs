@@ -14,6 +14,7 @@ import {
 } from "./sql-lanes.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "sql-lanes.mjs");
+const ROOT = path.resolve(path.dirname(SCRIPT), "../..");
 const DOWNSTREAM = SUITES.filter((s) => s !== "activerecord" && s !== "orm-adapter")
   .sort()
   .map((s) => `packages/${s}`)
@@ -109,17 +110,36 @@ describe("sqlLanes on the workspace graph", () => {
     );
   });
 
-  it("names every activerecord test that loads the web stack", () => {
-    const root = path.resolve(path.dirname(SCRIPT), "../..");
-    const loads = new RegExp(`"@blazetrails/(${WEB_STACK.join("|")})["/]`);
-    const files = readdirSync(path.join(root, "packages/activerecord/test"), {
-      recursive: true,
-      encoding: "utf8",
-    })
+  const sources = (dir) =>
+    readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".ts"))
-      .map((file) => path.posix.join("packages/activerecord/test", file))
-      .filter((file) => loads.test(readFileSync(path.join(root, file), "utf8")));
-    expect(files.sort()).toEqual(WEB_TESTS);
+      .map((file) => path.posix.join(dir, file));
+  const matching = (dir, re) =>
+    sources(dir).filter((file) => re.test(readFileSync(path.join(ROOT, file), "utf8")));
+  const WEB_SPECIFIER = `"@blazetrails/(${WEB_STACK.join("|")})["/]`;
+
+  it("names every activerecord test that loads the web stack", () => {
+    const loads = new RegExp(WEB_SPECIFIER);
+    expect(matching("packages/activerecord/test", loads).sort()).toEqual(WEB_TESTS);
+  });
+
+  it("keeps activerecord's own source to type imports of the web stack", () => {
+    const value = new RegExp(
+      `^(import|export)\\s+(?!type\\b)([^;"]*from\\s+)?${WEB_SPECIFIER}|\\bimport\\(\\s*${WEB_SPECIFIER}`,
+      "m",
+    );
+    for (const code of [
+      'import { Response } from "@blazetrails/rack";',
+      'import {\n  Response,\n} from "@blazetrails/rack/response";',
+      'import "@blazetrails/actionpack";',
+      'export * from "@blazetrails/actionview";',
+      'const rack = await import("@blazetrails/rack");',
+    ]) {
+      expect(code).toMatch(value);
+    }
+    expect('import type { RackApp } from "@blazetrails/rack";').not.toMatch(value);
+    expect('import { rackUp } from "@blazetrails/rackup";').not.toMatch(value);
+    expect(matching("packages/activerecord/lib", value)).toEqual([]);
   });
 
   it("keeps the foundation packages on SQLite", () => {

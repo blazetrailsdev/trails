@@ -20,8 +20,10 @@ description: Restores the per-package dist/ + tsc --build incremental state so p
 #   scripts/ci/prune-build-cache.mjs removes every restored file that no source
 #   on disk accounts for. Without it an import of a deleted module would still
 #   resolve, and type-check, against its stale `.js` / `.d.ts`.
-# The prune also removes the templates and data files copied into `dist/`;
-# `pnpm build` copies them again.
+# The prune also removes the templates and data files that `pnpm build` copies
+# into `dist/` after `tsc`, and that command copies them again. A
+# `restore-only` job runs only `tsc --build`, so there those files are absent,
+# as they always were on a cache miss: such a job must not read them.
 #
 # Place AFTER `pnpm install` and BEFORE `pnpm build`. No `needs:` edge is
 # introduced, so job parallelism is preserved.
