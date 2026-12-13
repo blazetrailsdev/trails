@@ -277,6 +277,7 @@ export class AppBuilder {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   async app(): Promise<void> {
     await this.directory("app");
 
@@ -284,6 +285,9 @@ export class AppBuilder {
 
     await this.keepFile("app/controllers/concerns");
     await this.keepFile("app/models/concerns");
+    if (this.options.javascript === "vite" && !this.options.skipJavascript) {
+      await this.keepFile("app/javascript");
+    }
   }
 
   /** @inventedArm if — PERMANENT */

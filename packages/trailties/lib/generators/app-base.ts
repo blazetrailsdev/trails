@@ -907,7 +907,6 @@ ${requireStatements.join("\n")}`;
 
     switch (this.options.javascript) {
       case "vite":
-        await this.emptyDirectory("app/javascript");
         await this.trailsCommand("vite:install");
         break;
       case "webpack":

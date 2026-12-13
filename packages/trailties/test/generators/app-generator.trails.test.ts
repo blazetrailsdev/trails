@@ -77,6 +77,21 @@ describe("AppGenerator (trails-only)", () => {
     expect(inProcess.readme).not.toContain("bin/dev");
   });
 
+  it("gives a Vite app its app/javascript before vite:install has run", async () => {
+    for (const [name, options, present] of [
+      ["vite", {}, true],
+      ["skipped", { skipJavascript: true }, false],
+    ] as const) {
+      const root = File.join(tmpDir, name);
+      await new AppGenerator(
+        ["my-app"],
+        { skipInstall: true, ...options },
+        { destinationRoot: root },
+      ).invokeAll();
+      expect(File.isExist(File.join(root, "my-app/app/javascript"))).toBe(present);
+    }
+  });
+
   it("leaves no Procfile.dev where vite:install wrote one into a one-process app", async () => {
     const generator = new AppGenerator(
       ["my-app"],
