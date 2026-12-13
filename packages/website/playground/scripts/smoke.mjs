@@ -83,12 +83,13 @@ if (bootOnly) {
 const failures = process.env.FAILURE_DIR;
 if (failures) await context.tracing.start({ screenshots: true, snapshots: true });
 const bounded = async (promise, what, ms = 30_000) => {
+  const error = new Error(`${what} did not settle in ${ms}ms`);
   let timer;
   try {
     return await Promise.race([
       promise,
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`${what} did not settle in ${ms}ms`)), ms);
+        timer = setTimeout(() => reject(error), ms);
       }),
     ]);
   } finally {
@@ -96,15 +97,22 @@ const bounded = async (promise, what, ms = 30_000) => {
   }
 };
 const page = await context.newPage();
-for (const [prototype, what] of [
-  [Object.getPrototypeOf(page), "page.evaluate"],
-  [Object.getPrototypeOf(page.locator("body")), "locator.evaluate"],
+for (const [target, what] of [
+  [page, "page"],
+  [page.locator("body"), "locator"],
+  [page.keyboard, "keyboard"],
+  [context, "context"],
 ]) {
-  for (const name of ["evaluate", "evaluateAll"]) {
-    const method = prototype[name];
-    if (!method) continue;
+  const prototype = Object.getPrototypeOf(target);
+  for (const [name, { value: method }] of Object.entries(
+    Object.getOwnPropertyDescriptors(prototype),
+  )) {
+    if (typeof method !== "function" || /^(_|constructor$)/.test(name)) continue;
     prototype[name] = function (...args) {
-      return bounded(method.apply(this, args), what.replace("evaluate", name));
+      const result = method.apply(this, args);
+      if (typeof result?.then !== "function") return result;
+      const ms = name.startsWith("evaluate") ? 30_000 : (args.at(-1)?.timeout ?? 30_000) + 5000;
+      return bounded(result, `${what}.${name}`, ms);
     };
   }
 }
@@ -173,6 +181,21 @@ const confirmAndReboot = async () => {
     { timeout: 120_000 },
   );
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 120_000 });
+};
+const debug = failures && engine === "chromium" ? await context.newCDPSession(page) : null;
+const scripts = new Map();
+debug?.on("Debugger.scriptParsed", (script) => scripts.set(script.scriptId, script.url));
+await debug?.send("Debugger.enable");
+const blockedStack = async () => {
+  const paused = new Promise((resolve) => debug.once("Debugger.paused", resolve));
+  await debug.send("Debugger.pause");
+  const { callFrames } = await paused;
+  return callFrames
+    .map(
+      ({ functionName, location }) =>
+        `    at ${functionName || "<anonymous>"} (${scripts.get(location.scriptId)}:${location.lineNumber + 1}:${location.columnNumber + 1})`,
+    )
+    .join("\n");
 };
 const see = (selector, hasText) =>
   frame.locator(selector, { hasText }).first().waitFor({ timeout: 30_000 });
@@ -1213,13 +1236,32 @@ try {
   console.log("no boot, request or socket overlapped another's async context scopes");
   failed = false;
 } finally {
-  console.log(
-    "--- console ---\n" +
-      (await page
-        .locator("#console")
-        .innerText({ timeout: 5000 })
-        .catch(() => "")),
-  );
+  const text = await page
+    .locator("#console")
+    .innerText({ timeout: 5000 })
+    .catch(() => null);
+  if (text !== null) console.log(`--- console ---\n${text}`);
+  else {
+    const silence = await bounded(page.evaluate("1"), "page.evaluate", 5000).then(
+      () => null,
+      (e) => e.message,
+    );
+    console.log(
+      silence === null
+        ? "--- the page answers but has no #console; its frames logged ---"
+        : `--- the page did not answer (${silence}); its frames logged ---`,
+    );
+    console.log(consoleMessages.slice(-40).join("\n"));
+    if (debug && silence !== null) {
+      const stack = await bounded(blockedStack(), "pausing the page", 10_000).catch(
+        (e) => `    no stack: ${e.message}`,
+      );
+      console.log(`--- its main thread was running ---\n${stack}`);
+      await bounded(debug.send("Debugger.disable"), "Debugger.disable", 5000).catch((e) =>
+        console.error(e.message),
+      );
+    }
+  }
   if (failures && failed) {
     await mkdir(failures, { recursive: true });
     await writeFile(`${failures}/console-${engine}.log`, consoleMessages.join("\n") + "\n");
