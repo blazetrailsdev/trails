@@ -1,5 +1,5 @@
+import type { ConnectionPool } from "@blazetrails/connection-pool";
 import type { Client } from "@blazetrails/dalli";
-import type { Pool } from "generic-pool";
 import { Rack } from "@blazetrails/rack";
 import { inherited } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -9,7 +9,7 @@ import { BaseProxy } from "../base-proxy.js";
 type Options = { expiresIn?: number };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
-export interface DalliProxy extends Pick<Pool<Client>, "use"> {}
+export interface DalliProxy extends Pick<ConnectionPool<Client>, "with"> {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DalliProxy extends BaseProxy {
@@ -27,7 +27,7 @@ export class DalliProxy extends BaseProxy {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  static _ConnectionPool?: typeof import("generic-pool");
+  static _ConnectionPool?: typeof import("@blazetrails/connection-pool").ConnectionPool;
 
   /**
    * @inventedArm if — PERMANENT
@@ -50,8 +50,8 @@ export class DalliProxy extends BaseProxy {
       });
     }
     const ConnectionPool = DalliProxy._ConnectionPool;
-    if (ConnectionPool !== undefined && store instanceof ConnectionPool.Pool) {
-      return await (store as Pool<unknown>).use(async (conn) => conn instanceof Dalli.Client);
+    if (ConnectionPool !== undefined && store instanceof ConnectionPool) {
+      return await store.with((conn) => conn instanceof Dalli.Client);
     } else {
       return store instanceof Dalli.Client;
     }
@@ -63,13 +63,13 @@ export class DalliProxy extends BaseProxy {
   }
 
   async read(key: string): Promise<unknown> {
-    return await this.rescuing(() => this.use((client) => client.get(key)));
+    return await this.rescuing(() => this.with((client) => client.get(key)));
   }
 
   /** @inventedArm String — CONVERGEABLE rack-attack-dalli-proxy-write-converges-on-dalli5-release */
   async write(key: string, value: unknown, options: Options = {}): Promise<number | false | null> {
     return await this.rescuing(() =>
-      this.use((client) =>
+      this.with((client) =>
         client.set(
           key,
           String(value),
@@ -88,7 +88,7 @@ export class DalliProxy extends BaseProxy {
     options: Options = {},
   ): Promise<number | bigint | false | null> {
     return await this.rescuing(() =>
-      this.use((client) =>
+      this.with((client) =>
         client.incr(
           key,
           amount,
@@ -100,13 +100,13 @@ export class DalliProxy extends BaseProxy {
   }
 
   async delete(key: string): Promise<boolean | null> {
-    return await this.rescuing(() => this.use((client) => client.delete(key)));
+    return await this.rescuing(() => this.with((client) => client.delete(key)));
   }
 
   /** @internal */
   private stubWithIfMissing(): void {
-    if (!rbObjRespondTo(this.__getobj__(), "use")) {
-      Object.defineProperty(this, "use", {
+    if (!rbObjRespondTo(this.__getobj__(), "with")) {
+      Object.defineProperty(this, "with", {
         configurable: true,
         writable: true,
         value: async <T>(block: (client: Client) => T | Promise<T>): Promise<T> =>
