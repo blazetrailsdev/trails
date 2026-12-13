@@ -11,11 +11,6 @@ export default {
       reason: "PERMANENT: `ErrorHighlight.spot` reads the Ruby AST node behind a frame; V8 exposes no such node, so a frame is spotted through actionpack's `SourceMapLocation#spot` instead.",
     },
     {
-      pattern: "i18n_railtie.rb",
-      package: "activesupport",
-      reason: "CONVERGEABLE activesupport-port-i18n-railtie",
-    },
-    {
       pattern: "xml_mini/jdom.rb",
       testFile: "jdom_engine_test.rb",
       package: "activesupport",
@@ -40,11 +35,6 @@ export default {
       pattern: "testing/parallelize_executor.rb",
       package: "activesupport",
       reason: 'PERMANENT: exists only to drive the `Parallelization` worker pool or a thread pool for Minitest; vitest owns worker scheduling — CLAUDE.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
-    },
-    {
-      pattern: "/railtie.rb",
-      package: "activesupport",
-      reason: "CONVERGEABLE activesupport-port-railtie",
     },
 
     {

@@ -968,7 +968,7 @@ describe("FixturesWithoutInstantiationTest", () => {
     expect(topics("first").title).toBe("The First Topic");
     const topic = Struct.new("title");
     await assertCalled(
-      self()._loadedFixtures["topics"].get("first")!,
+      self()._loadedFixtures.get("topics")!.get("first")!,
       "find",
       null,
       { returns: Promise.resolve(new topic("Fresh Topic!")) },
@@ -1510,7 +1510,7 @@ describe("FasterFixturesTest", () => {
   async function loadExtraFixture(name: string) {
     const fixture = (await self().createFixtures(name))[0];
     expect(fixture instanceof FixtureSet).toBeTruthy();
-    self()._loadedFixtures[fixture.tableName] = fixture;
+    self()._loadedFixtures.set(fixture.tableName, fixture);
   }
 
   it("cache", async () => {

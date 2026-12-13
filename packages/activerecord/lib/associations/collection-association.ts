@@ -1,6 +1,7 @@
 import { ActiveSupport } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbFSend, rbObjRespondTo, rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
@@ -109,15 +110,14 @@ export abstract class CollectionAssociation extends Association {
     ids = compactBlank(kernelArray(ids));
     ids = ids.map((id) => pkType.cast(id));
 
-    let indexed: Record<string, Base>;
+    let indexed: Hash<string, Base>;
     if (klass.isCompositePrimaryKey()) {
-      indexed = indexBy<Base, string>(await klass.where(new Map([[primaryKey, ids]])), (record) =>
+      indexed = indexBy(await klass.where(new Map([[primaryKey, ids]])), (record) =>
         String((primaryKey as string[]).map((primaryKey) => record._readAttribute(primaryKey))),
       );
     } else {
-      indexed = indexBy<Base, string>(
-        await klass.where({ [primaryKey as string]: ids }),
-        (record) => String(record._readAttribute(primaryKey as string)),
+      indexed = indexBy(await klass.where({ [primaryKey as string]: ids }), (record) =>
+        String(record._readAttribute(primaryKey as string)),
       );
     }
     const records = valuesAt(indexed, ...ids.map(String)).filter((x) => x != null);

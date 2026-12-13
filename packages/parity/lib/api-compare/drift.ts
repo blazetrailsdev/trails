@@ -15,7 +15,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { SOURCES, vendoredRoot, type UpstreamSource } from "../../../../vendor/sources.js";
+import {
+  libExtraPathsOf,
+  SOURCES,
+  vendoredRoot,
+  type UpstreamSource,
+} from "../../../../vendor/sources.js";
 import { diffGemList, gemNamesFromPaths } from "./gem-list.js";
 import type { ApiManifest } from "@blazetrails/parity/types";
 import { describeExtractorSkew, detectExtractorSkew } from "./extractor-skew.js";
@@ -101,16 +106,6 @@ function libEntryFilesFor(cloneRoot: string, source: UpstreamSource): Record<str
   return out;
 }
 
-/** Map of `source` package → absolute extra lib dirs inside the clone. */
-function libExtraPathsFor(cloneRoot: string, source: UpstreamSource): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const pkg of source.packages) {
-    if (pkg.compareApi === false || !pkg.extraLibPaths) continue;
-    out[pkg.name] = pkg.extraLibPaths.map((p) => `${cloneRoot}/${p}`);
-  }
-  return out;
-}
-
 /** Extract `source`'s Ruby API at `ref` from `cloneRoot` to output/<name>-api@<ref>.json
  *  (`rails-api@<ref>.json` for rails). `pnpm parity:bump:dry-run` reuses it. */
 export async function extractTargetApi(
@@ -125,7 +120,7 @@ export async function extractTargetApi(
       ...process.env,
       LIB_PATHS_JSON: JSON.stringify(libPathsFor(cloneRoot, source)),
       LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesFor(cloneRoot, source)),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsFor(cloneRoot, source)),
+      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsOf(source, cloneRoot)),
       LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
       PARITY_CONFIG_PATH: join(ROOT, "parity.config.ts"),
       RUBY_API_OUTPUT_PATH: outPath,

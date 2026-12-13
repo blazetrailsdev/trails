@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   apiComparePackages,
   libEntryFilesManifest,
+  libExtraPathsManifest,
   libPathsManifest,
   resolvePath,
   resolveSourcePath,
@@ -127,10 +128,18 @@ describe("vendor/sources.ts", () => {
       {
         name: "globalid",
         libPath: "lib/global_id",
+        railtiePaths: ["lib/./global_id/railtie.rb"],
         libEntryFile: "lib/global_id.rb",
         testPath: "test/cases",
       },
     ]);
+  });
+
+  it("records each framework's railtie file under trailties", () => {
+    const trailties = libExtraPathsManifest().trailties!;
+    for (const file of ["active_support/i18n_railtie.rb", "global_id/railtie.rb"])
+      expect(trailties.some((p) => p.endsWith(`/lib/./${file}`))).toBe(true);
+    expect(libExtraPathsManifest()).not.toHaveProperty("activesupport");
   });
 
   it("declares the date source, enrolled in api-compare and test-compare", () => {

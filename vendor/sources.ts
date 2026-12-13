@@ -46,6 +46,15 @@ export interface PackageEntry {
    * which ports to `packages/solid-queue/lib/active-job/batch-id.ts`.
    */
   extraLibPaths?: string[];
+  /**
+   * The gem's railtie files, relative to the source's vendored root, with the
+   * `/./` of `extraLibPaths`. trails ports each one in trailties
+   * (`packages/trailties/lib/trailties/<framework>.ts`), because the gem's own
+   * package cannot depend on it. So the Ruby extractor records the file under
+   * `trailties` and leaves it out of this package, and trailties'
+   * `parity.config.ts` names the TS file.
+   */
+  railtiePaths?: string[];
   /** Path relative to the source's vendored root; omitted = test-compare ignores. */
   testPath?: string;
   /**
@@ -124,6 +133,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "activerecord",
         libPath: "activerecord/lib/active_record",
+        railtiePaths: ["activerecord/lib/./active_record/railtie.rb"],
         // The `def self.` methods on the `ActiveRecord` module are ported in
         // `packages/activerecord/lib/active-record.ts`.
         libEntryFile: "activerecord/lib/active_record.rb",
@@ -141,11 +151,16 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "activemodel",
         libPath: "activemodel/lib/active_model",
+        railtiePaths: ["activemodel/lib/./active_model/railtie.rb"],
         testPath: "activemodel/test/cases",
       },
       {
         name: "activesupport",
         libPath: "activesupport/lib/active_support",
+        railtiePaths: [
+          "activesupport/lib/./active_support/i18n_railtie.rb",
+          "activesupport/lib/./active_support/railtie.rb",
+        ],
         // `ActiveSupport.test_order`, `cache_format_version` and
         // `to_time_preserves_timezone` are defined here and ported in
         // `packages/activesupport/lib/active-support.ts`.
@@ -160,11 +175,13 @@ export const SOURCES: readonly UpstreamSource[] = [
         // matching against TS-side test files.
         name: "actiondispatch",
         libPath: "actionpack/lib/action_dispatch",
+        railtiePaths: ["actionpack/lib/./action_dispatch/railtie.rb"],
         testPath: "actionpack/test",
       },
       {
         name: "actioncontroller",
         libPath: "actionpack/lib/action_controller",
+        railtiePaths: ["actionpack/lib/./action_controller/railtie.rb"],
         testPath: "actionpack/test",
       },
       {
@@ -179,6 +196,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "actionview",
         libPath: "actionview/lib/action_view",
+        railtiePaths: ["actionview/lib/./action_view/railtie.rb"],
         testPath: "actionview/test",
       },
       {
@@ -190,12 +208,14 @@ export const SOURCES: readonly UpstreamSource[] = [
       {
         name: "activejob",
         libPath: "activejob/lib/active_job",
+        railtiePaths: ["activejob/lib/./active_job/railtie.rb"],
         libEntryFile: "activejob/lib/active_job.rb",
         testPath: "activejob/test",
       },
       {
         name: "actionmailer",
         libPath: "actionmailer/lib/action_mailer",
+        railtiePaths: ["actionmailer/lib/./action_mailer/railtie.rb"],
         libEntryFile: "actionmailer/lib/action_mailer.rb",
         testPath: "actionmailer/test",
       },
@@ -504,6 +524,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         // global_id/*.rb together; pointing at `lib/global_id` matches the
         // pattern used for activerecord (lib/active_record/).
         libPath: "lib/global_id",
+        railtiePaths: ["lib/./global_id/railtie.rb"],
         libEntryFile: "lib/global_id.rb",
         // Globalid puts *_test.rb under test/cases/ (not test/ directly).
         testPath: "test/cases",
@@ -1980,9 +2001,31 @@ export function libPathsManifest(): Record<string, string> {
 }
 
 /**
- * Map of package name → absolute `extraLibPaths` directories, for every
- * package with `compareApi !== false` that declares any. Feeds
- * extract-ruby-api.rb via the `LIB_EXTRA_PATHS_JSON` env var.
+ * `source`'s {@link libExtraPathsManifest} entries under `root`: each
+ * package's `extraLibPaths`, and every `railtiePaths` file under `trailties`.
+ */
+export function libExtraPathsOf(source: UpstreamSource, root: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const add = (pkg: string, paths: readonly string[]): void => {
+    (out[pkg] ??= []).push(
+      ...paths.map((p) => {
+        const [dir, kept] = p.split("/./");
+        return kept === undefined ? resolve(root, p) : `${resolve(root, dir)}/./${kept}`;
+      }),
+    );
+  };
+  for (const pkg of source.packages) {
+    if (pkg.compareApi === false) continue;
+    if (pkg.extraLibPaths) add(pkg.name, pkg.extraLibPaths);
+    if (pkg.railtiePaths) add("trailties", pkg.railtiePaths);
+  }
+  return out;
+}
+
+/**
+ * Map of package name → absolute `extraLibPaths` directories and hosted
+ * `railtiePaths` files, for every package with `compareApi !== false` that has
+ * any. Feeds extract-ruby-api.rb via the `LIB_EXTRA_PATHS_JSON` env var.
  */
 export function libExtraPathsManifest(
   sources: readonly UpstreamSource[] = SOURCES,
@@ -1990,15 +2033,10 @@ export function libExtraPathsManifest(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const source of sources) {
-    for (const pkg of source.packages) {
-      if (pkg.compareApi === false) continue;
-      if (!pkg.extraLibPaths) continue;
-      out[pkg.name] = pkg.extraLibPaths.map((p) => {
-        const [root, kept] = p.split("/./");
-        return kept === undefined
-          ? resolve(sourceRoot(source, vendorDir), p)
-          : `${resolve(sourceRoot(source, vendorDir), root)}/./${kept}`;
-      });
+    for (const [pkg, paths] of Object.entries(
+      libExtraPathsOf(source, sourceRoot(source, vendorDir)),
+    )) {
+      (out[pkg] ??= []).push(...paths);
     }
   }
   return out;

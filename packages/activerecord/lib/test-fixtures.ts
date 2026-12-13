@@ -116,7 +116,7 @@ export type FixtureSetAccessor<T, L extends string = string> = {
   (...fixtureNames: string extends L ? unknown[] : (L | true | ":reload")[]): Array<T | Promise<T>>;
 };
 
-const alreadyLoadedFixtures = new Map<unknown[], Record<string, FixtureSet>>();
+const alreadyLoadedFixtures = new Map<unknown[], Hash<string, FixtureSet>>();
 
 export interface TestFixtures {
   fixtureTableNames: string[];
@@ -137,7 +137,7 @@ export interface TestFixtures {
   /** @internal */
   _savedPoolConfigs: Hash<string, Record<string, Record<string, PoolConfig>>>;
   /** @internal */
-  _loadedFixtures: Record<string, FixtureSet>;
+  _loadedFixtures: Hash<string, FixtureSet>;
   /** @internal */
   _asyncQueriesSession: unknown;
   /**
@@ -353,7 +353,7 @@ function teardownSharedConnectionPool(this: TestFixtures): void {
 async function loadFixtures(
   this: TestFixtures,
   config: typeof Base,
-): Promise<Record<string, FixtureSet>> {
+): Promise<Hash<string, FixtureSet>> {
   return indexBy(
     await FixtureSet.createFixtures(
       (this.constructor as TestCaseClass).fixturePaths,
@@ -374,7 +374,7 @@ async function instantiateFixtures(this: TestFixtures): Promise<void> {
   } else {
     if (this._loadedFixtures == null)
       throw new RuntimeError("Load fixtures before instantiating them.");
-    for (const fixtureSet of Object.values(this._loadedFixtures)) {
+    for (const fixtureSet of this._loadedFixtures.values()) {
       await FixtureSet.instantiateFixtures(this, fixtureSet, this.isLoadInstances());
     }
   }
@@ -433,7 +433,8 @@ function accessFixture(this: TestFixtures, fsName: string, ...fixtureNames: unkn
       : undefined;
   const returnSingleRecord = fixtureNames.length === 1;
 
-  if (fixtureNames.length === 0) fixtureNames = Object.keys(this._loadedFixtures[fsName].fixtures);
+  if (fixtureNames.length === 0)
+    fixtureNames = Object.keys(this._loadedFixtures.get(fsName)!.fixtures);
   this._fixtureCache[fsName] ??= {};
 
   const instances = fixtureNames.map((name) => {
@@ -441,7 +442,7 @@ function accessFixture(this: TestFixtures, fsName: string, ...fixtureNames: unkn
     if (isSymbol(fName)) fName = symbolToS(fName);
     if (forceReload) delete this._fixtureCache[fsName][fName];
 
-    const loaded = this._loadedFixtures[fsName].fixtures[fName];
+    const loaded = this._loadedFixtures.get(fsName)!.fixtures[fName];
     if (loaded) {
       return (this._fixtureCache[fsName][fName] ??= loaded
         .find()

@@ -133,7 +133,9 @@ if __FILE__ == $PROGRAM_NAME
 
   # A package's `extraLibPaths` (vendor/sources.ts): further lib roots whose
   # files map onto the same TS src as PACKAGE_DIRS' — an engine's
-  # `app/models/<gem>/`. Optional, like PACKAGE_ENTRY_FILES.
+  # `app/models/<gem>/`. An entry naming a `.rb` file is another package's
+  # (`railtiePaths`): its classes are recorded here and not in the package
+  # whose lib dir holds it. Optional, like PACKAGE_ENTRY_FILES.
   PACKAGE_EXTRA_DIRS =
     begin
       parsed = JSON.parse(ENV.fetch("LIB_EXTRA_PATHS_JSON", "{}"))
@@ -1130,6 +1132,12 @@ class ApiExtractor
     return true if names.empty?
     (@boot_mixins ||= []) << { target: target, context: current_fqn, statement: { kind: name, names: names } }
     true
+  end
+
+  public def drop_files!(filepaths, package_root)
+    files = filepaths.map { |f| f.delete_prefix("#{package_root.chomp("/")}/") }
+    [@classes, @modules].each { |table| table.reject! { |_fqn, info| files.include?(info[:file]) } }
+    [@file_constants, @file_hash_keys].each { |table| files.each { |f| table.delete(f) } }
   end
 
   public def resolve_boot_mixins!
@@ -6105,6 +6113,8 @@ def run
     packages: {},
   }
 
+  hosted_files = PACKAGE_EXTRA_DIRS.values.flatten.grep(/\.rb\z/).map { |f| f.sub("/./", "/") }
+
   extractors = {}
   PACKAGE_DIRS.each do |pkg_name, pkg_dir|
     next unless File.directory?(pkg_dir)
@@ -6118,11 +6128,15 @@ def run
     rb_files.each do |filepath|
       extractor.process_file(filepath, pkg_dir)
     end
+    # Walked above for the `on_load` mixins its railtie puts on this package's
+    # classes; its own classes are the hosting package's.
+    extractor.drop_files!(rb_files & hosted_files, pkg_dir)
 
     PACKAGE_EXTRA_DIRS.fetch(pkg_name, []).each do |extra_dir|
-      abort "Extra lib directory for #{pkg_name} not found at #{extra_dir}." unless File.directory?(extra_dir)
+      abort "Extra lib path for #{pkg_name} not found at #{extra_dir}." unless File.exist?(extra_dir)
       extra_root = extra_dir.include?("/./") ? extra_dir.split("/./").first : extra_dir
-      Dir.glob(File.join(extra_dir, "**", "*.rb")).sort.each do |filepath|
+      extra_files = File.file?(extra_dir) ? [extra_dir] : Dir.glob(File.join(extra_dir, "**", "*.rb")).sort
+      extra_files.each do |filepath|
         extractor.process_file(filepath.sub("/./", "/"), extra_root)
       end
     end
