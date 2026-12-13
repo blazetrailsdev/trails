@@ -25,7 +25,7 @@ export interface EncryptorOptions {
   purpose?: string | false | null;
 }
 
-export interface SerializableHost {
+interface SerializableHost {
   /** @internal */
   _options: Omit<Required<EncryptorOptions>, "mode">;
   /** @internal */
