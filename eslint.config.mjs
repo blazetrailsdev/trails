@@ -189,7 +189,7 @@ export default defineConfig(
       "examples/chat/app/javascript/**",
       "examples/chat/vendor/javascript/**",
       "examples/chat/public/**",
-      // Byte-for-byte copies of vendor/marcel/v1.0.4/test/fixtures.
+      // Byte-for-byte copies of vendor/marcel/v1.1.1/test/fixtures.
       "packages/marcel/test/fixtures/**",
       // Generator destination fixtures, mirroring vendor/solid_cache/v1.0.9/test/fixtures/generators.
       "packages/solid-cache/test/fixtures/generators/**",

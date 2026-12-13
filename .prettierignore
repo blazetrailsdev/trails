@@ -65,7 +65,7 @@ packages/actionpack/test/fixtures/
 # FIXTURE_LOAD_PATH by actionpack/controller/render.test.ts; render_test.rb
 # asserts rendered bodies exactly.
 packages/actionview/test/fixtures/actionpack/
-# Byte-for-byte copies of vendor/marcel/v1.0.4/test/fixtures, read by magic-byte detection.
+# Byte-for-byte copies of vendor/marcel/v1.1.1/test/fixtures, read by magic-byte detection.
 packages/marcel/test/fixtures/
 # Byte-for-byte copies of vendor/mini_magick/v5.3.1/spec/fixtures, read by ImageMagick.
 packages/mini-magick/test/fixtures/
