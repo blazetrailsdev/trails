@@ -154,7 +154,6 @@ export class Magic {
     return child === parent || (TYPE_PARENTS[child]?.some((p) => this.isChild(p, parent)) ?? null);
   }
 
-  /** @missingRailsArgs encode — PERMANENT */
   static magicMatch(io: unknown, method: "find" | "select"): unknown {
     if (!rbObjRespondTo(io, "read")) {
       return this.magicMatch(new StringIO(rbObjAsString(io)), method);

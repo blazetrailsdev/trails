@@ -3632,6 +3632,45 @@ describe("Ruby extractor call-argument capture", { timeout: RUBY_SUBPROCESS_TIME
     ]);
   });
 
+  it("reads an unfrozen string literal receiver as the literal, and an argument as a buffer", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          def m(a)
+            (+"").encode(a)
+            visit(+"")
+          end
+        end
+      `,
+    });
+    const encode = c["Foo#m"]!.find((site) => site.name === "encode");
+    expect(encode).toEqual({ name: "encode", args: ["id:a"], flags: ["weak"], recv: "str:" });
+    expect(argsOf(c["Foo#m"], "visit")).toEqual(["unarystr:"]);
+  });
+
+  it("records only the MRI arm of a RUBY_ENGINE == 'jruby' definition", () => {
+    const c = rubyCallArgs({
+      "foo.rb": `
+        class Foo
+          if RUBY_ENGINE == 'jruby'
+            def m(a)
+              visit(1)
+            end
+            def jruby_only(a)
+              visit(2)
+            end
+          else
+            def m(a)
+              visit(16)
+            end
+          end
+        end
+      `,
+    });
+    expect(argsOf(c["Foo#m"], "visit")).toEqual(["num:16"]);
+    expect(c["Foo#jruby_only"]).toBeUndefined();
+  });
+
   it("folds a negated numeric argument into its value", () => {
     const c = rubyCallArgs({
       "foo.rb": `

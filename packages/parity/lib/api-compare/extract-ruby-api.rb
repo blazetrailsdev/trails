@@ -821,6 +821,8 @@ class ApiExtractor
         break if stmt[0] == :if && stmt[1].is_a?(Array) && stmt[1][0] == :defined &&
                  stmt[2].is_a?(Array) && stmt[2].last == [:return0]
       end
+    when ->(type) { type == :if && jruby_engine_test?(node[1]) }
+      walk(node[3])
     when :bodystmt, :body_stmt, :stmts_add, :stmts_new,
          :begin, :else, :elsif, :if, :if_mod, :unless, :unless_mod,
          :rescue, :ensure, :while, :until, :case, :when
@@ -828,6 +830,14 @@ class ApiExtractor
     else
       node.each { |child| walk(child) if child.is_a?(Array) }
     end
+  end
+
+  # `RUBY_ENGINE == 'jruby'`, false on the MRI the port mirrors, so only the
+  # `else` arm's definitions exist (rack-session's encryptor.rb:331-344).
+  def jruby_engine_test?(node)
+    node.is_a?(Array) && node[0] == :binary && node[2] == :== &&
+      node[1].is_a?(Array) && node[1][0] == :var_ref && node[1][1][1] == "RUBY_ENGINE" &&
+      describe_arg(node[3], []) == "str:jruby"
   end
 
   def process_module(node)
@@ -3846,7 +3856,19 @@ class ApiExtractor
   # fixed by a core method's contract (chain_receiver_kind) — and everything
   # else is recorded by shape (`local`, `ivar`, `const`, `expr`), never guessed
   # at, so a row keyed `hash`/`array` can only ever match that class.
+  # `(+"lit").m` calls `m` on the literal, unfrozen (rb_str_uplus,
+  # vendor/ruby/v3.3.11/string.c:3027), so the receiver is the literal. An
+  # ARGUMENT `+""` is a buffer the callee writes into, and stays a unary.
+  def unfrozen_literal_receiver(recv)
+    return recv unless recv.is_a?(Array)
+
+    inner = recv[0] == :paren && recv[1].is_a?(Array) && recv[1].length == 1 ? recv[1][0] : recv
+    inner.is_a?(Array) && inner[0] == :unary && inner[1] == :+@ &&
+      inner[2].is_a?(Array) && inner[2][0] == :string_literal ? inner[2] : recv
+  end
+
   def receiver_kind(recv)
+    recv = unfrozen_literal_receiver(recv)
     return self_receiver_kind if recv.nil?
     return "expr" unless recv.is_a?(Array)
 
@@ -5021,6 +5043,7 @@ class ApiExtractor
   INERT_RECEIVER_LITERALS = %i[array hash string_literal symbol_literal dyna_symbol @int].freeze
 
   def inert_receiver?(recv)
+    recv = unfrozen_literal_receiver(recv)
     return false unless recv.is_a?(Array)
     return true if INERT_RECEIVER_LITERALS.include?(recv[0])
     return false unless recv[0] == :var_ref
@@ -5516,7 +5539,7 @@ class ApiExtractor
       descriptors = describe_args(args, site_flags)
       site = { name: name, args: descriptors, flags: site_flags.uniq }
       if callee[0] == :call || callee[0] == :command_call
-        recv = describe_arg(callee[1], site_flags)&.sub(/~[a-z]+\z/, "")
+        recv = describe_arg(unfrozen_literal_receiver(callee[1]), site_flags)&.sub(/~[a-z]+\z/, "")
         site[:recv] = recv if recv && recv != "?"
       end
       sites << site
