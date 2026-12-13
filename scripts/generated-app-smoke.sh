@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -65,19 +65,49 @@ describe("generated app", () => {
 EOF
 pnpm test
 
-cp vite.config.ts "$WORK/vite.config.ts"
-sed -i 's/trailsPlugin()/trailsPlugin({ server: true })/' vite.config.ts
-grep -q "server: true" vite.config.ts
+# Boots the app in development with "$2...", and loads a page and its client assets.
+check_development() {
+  local html=""
+  DEV_LOG="$WORK/$1.log"
+  shift
+  # A process group of its own, so that the signal reaches every process, as Ctrl-C does.
+  set -m
+  "$@" >"$DEV_LOG" 2>&1 &
+  DEV_SERVER=$!
+  set +m
+  trap 'cat "$DEV_LOG"; kill -- -$DEV_SERVER 2>/dev/null || true' EXIT
+  for _ in $(seq 240); do
+    html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
+    [[ "$html" == *"/vite-dev/entrypoints/application.js"* ]] && break
+    sleep 0.5
+  done
+  [[ "$html" == *"Pages#home"* ]]
+  [[ "$html" == *"/vite-dev/@vite/client"* ]]
+  curl -fsS "http://localhost:$DEV_PORT/vite-dev/entrypoints/application.js" | grep -q "Vite"
+  curl -fsS "http://localhost:$DEV_PORT/icon.svg" | grep -q "<svg"
+  kill -INT -- "-$DEV_SERVER"
+  DEV_STATUS=0
+  wait "$DEV_SERVER" || DEV_STATUS=$?
+  trap - EXIT
+}
 DEV_PORT=3916
-node bin/trails server -p "$DEV_PORT" >"$WORK/server-mode.log" 2>&1 &
-DEV_SERVER=$!
-trap 'cat "$WORK/server-mode.log"; kill $DEV_SERVER 2>/dev/null || true' EXIT
-for _ in $(seq 120); do curl -fs "http://localhost:$DEV_PORT/up" >/dev/null && break; sleep 0.5; done
-curl -fsS "http://localhost:$DEV_PORT/up" >/dev/null
-grep -q "Booting DevServer" "$WORK/server-mode.log"
-kill -INT "$DEV_SERVER"; wait "$DEV_SERVER"
-trap - EXIT
-mv "$WORK/vite.config.ts" vite.config.ts
+pnpm trails vite:install
+pnpm trails generate controller Pages home
+PORT="$DEV_PORT" check_development bin-dev bin/dev
+grep -q "Booting Node" "$WORK/bin-dev.log"
+
+cp -r vite.config.ts Procfile.dev bin/dev "$WORK/"
+(cd "$WORK" && node "$ROOT/packages/trailties/bin/trails.js" new in-process --dev-server=in-process \
+  --skip-install --skip-git --skip-docker --skip-system-test --skip-ci >/dev/null)
+[ ! -e "$WORK/in-process/bin/dev" ] && [ ! -e "$WORK/in-process/Procfile.dev" ]
+cp "$WORK/in-process/vite.config.ts" .
+pnpm trails vite:install
+rm Procfile.dev bin/dev
+check_development in-process bin/trails server -p "$DEV_PORT"
+grep -q "Booting DevServer" "$WORK/in-process.log"
+[ "$DEV_STATUS" = 0 ]
+mv "$WORK/vite.config.ts" "$WORK/Procfile.dev" .
+mv "$WORK/dev" bin/dev
 
 # RFC 0258: build, drop dev dependencies, boot from dist/ with type stripping off.
 pnpm trails solid-queue:install

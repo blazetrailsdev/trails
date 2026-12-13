@@ -84,7 +84,9 @@ pnpm trails server -p 4000
 
 The server serves the Rack app only and does not start Vite. In development,
 `bin/dev` runs both from `Procfile.dev`; requests for assets are proxied to the
-Vite dev server.
+Vite dev server. An app generated with `--dev-server=in-process` runs Vite inside
+`trails server` instead; see
+[Running the Dev Server](./working-with-javascript-in-rails.md#running-the-dev-server).
 
 ### `trails generate`
 

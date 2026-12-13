@@ -109,6 +109,7 @@ export class DevServer {
       loaded.api!.app = app;
       loaded.port = options.Port ?? loaded.port;
       loaded.host = options.Host ?? loaded.host;
+      await loaded.api!.watchViews(loaded.server!);
       const httpServer = await loaded.listen();
       return new Promise((resolve) => httpServer.on("close", resolve));
     }

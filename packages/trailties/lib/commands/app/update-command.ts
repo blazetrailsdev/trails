@@ -135,9 +135,20 @@ export class UpdateCommand extends Base {
           (config.generators() as unknown as { systemTests(): unknown }).systemTests() == null,
         skipAssetPipeline: this.assetPipeline() == null,
         skipBootsnap: !constDefined(TopLevel, "Bootsnap"),
+        devServer: (await this.isInProcess()) ? "in-process" : undefined,
       },
       ...Object.fromEntries(this.options.toHash()),
     };
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private async isInProcess(): Promise<boolean> {
+    const config = File.join(Trails.root()!, "vite.config.ts");
+    if (!(await File.isExistAsync(config))) return false;
+    return /\btrailsPlugin\(\{[^}]*\bserver: true\b/.test(await File.readAsync(config));
   }
 
   /** @internal */
