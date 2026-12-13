@@ -109,8 +109,8 @@
       "sha": "b6b6cb737d47a85ddc720fda0e6b991e99224848"
     },
     "marcel": {
-      "ref": "v1.0.4",
-      "sha": "cdf0e659c87f81e5d2b393cff3569f870bd71c47"
+      "ref": "v1.1.1",
+      "sha": "0a70010a2cf69b8a0d91cdcae9e93eb913a20285"
     },
     "mime-types": {
       "ref": "v3.5.1",
@@ -205,16 +205,16 @@
       "sha": "1ca3d3dc9a2aaf730ed25aa9685924d3d12450f3"
     },
     "rack-session": {
-      "ref": "v2.1.1",
-      "sha": "96663ece1596a3462704c30f98b85cd7e0337d6e"
+      "ref": "v2.1.2",
+      "sha": "504367b59caf7ec78127785cc6351f46be14f8ca"
     },
     "rack-test": {
       "ref": "v2.2.0",
       "sha": "8c0cfbac2b9874322d942428498a32c0489603f5"
     },
     "rackup": {
-      "ref": "v2.2.1",
-      "sha": "e9814d3b5a55fd0134369ddfdefd90f1a9a0e6b9"
+      "ref": "v2.3.1",
+      "sha": "f3fa1d6ada90e9e7aa1f712488ddde87ea2a2075"
     },
     "rails": {
       "ref": "v8.1.4.1",

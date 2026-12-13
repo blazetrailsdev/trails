@@ -20,6 +20,8 @@ export type MagicMatch = [number | Range<number>, string | Uint8Array | null, Ma
 interface MagicIO {
   read(length: number, buffer?: string | Uint8Array): string | Uint8Array | null;
   rewind(): unknown;
+  closeWrite(): unknown;
+  isClosedWrite(): boolean;
   binmode(): unknown;
   setEncoding(encoding: Encoding): unknown;
 }
@@ -156,6 +158,11 @@ export class Magic {
     if (!rbObjRespondTo(io, "read")) {
       return this.magicMatch(new StringIO(rbObjAsString(io)), method);
     }
+
+    if (rbObjRespondTo(io, "isClosedWrite") && !(io as MagicIO).isClosedWrite()) {
+      (io as MagicIO).closeWrite();
+    }
+
     if (rbObjRespondTo(io, "binmode")) {
       (io as MagicIO).binmode();
     }

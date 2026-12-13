@@ -69,7 +69,7 @@ describe("vendor/sources.ts", () => {
     expect(rackSession!.origin).toEqual({
       type: "git",
       url: "https://github.com/rack/rack-session.git",
-      ref: "v2.1.1",
+      ref: "v2.1.2",
     });
     expect(rackSession!.packages).toEqual([
       {
@@ -82,12 +82,12 @@ describe("vendor/sources.ts", () => {
     expect(Object.keys(libPathsManifest())).toContain("rack-session");
     expect(Object.keys(testPathsManifest())).toContain("rack-session");
     expect(
-      resolvePath("rack-session").endsWith("vendor/rack-session/v2.1.1/lib/rack/session"),
+      resolvePath("rack-session").endsWith("vendor/rack-session/v2.1.2/lib/rack/session"),
     ).toBe(true);
-    expect(resolvePath("rack-session", "test").endsWith("vendor/rack-session/v2.1.1/test")).toBe(
+    expect(resolvePath("rack-session", "test").endsWith("vendor/rack-session/v2.1.2/test")).toBe(
       true,
     );
-    expect(vendoredRoot("rack-session").endsWith("vendor/rack-session/v2.1.1")).toBe(true);
+    expect(vendoredRoot("rack-session").endsWith("vendor/rack-session/v2.1.2")).toBe(true);
   });
 
   it("declares the rack-test source, enrolled in both api-compare and test-compare", () => {

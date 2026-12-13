@@ -76,14 +76,8 @@ citations resolve against: `SessionId` at `abstract/id.rb:21`, `SessionHash`
 `:50`, `Persisted` `:239`, `PersistedSecure` `:460`, `ID` `:499`, `Pool`
 `pool.rb:26`, `Cookie` `cookie.rb:91`.
 
-`compareApi` / `compareTests` are off for now, and unlike `date` (a C surface)
-or `minitest` (no TS package the port could ever key onto) that is temporary:
-both extractors already run over this clone unmodified — `extract-ruby-api.rb`
-reports 19 classes, 3 modules, 78 public methods, and
-`extract-ruby-tests.rb` reports 7 files, 124 tests. They stay off only until
-`packages/rack-session/lib` exists, because both compares key a package onto a
-TS workspace dir. RFC 0133's `enroll-rack-session-in-compare-tooling` creates
-the package and flips both on.
+`packages/rack-session` ports the gem, and both `compareApi` and `compareTests`
+are on.
 
 ## `vendor/rack-test/` — the Rack::Test anchor
 

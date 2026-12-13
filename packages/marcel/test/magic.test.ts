@@ -1,7 +1,9 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { Magic } from "../lib/magic.js";
 import { MimeType } from "../lib/mime-type.js";
 import { eachContentTypeFixture } from "./support/test-helper.js";
-import { expect, it, describe } from "vitest";
+import { stderr, StringIO } from "@blazetrails/ruby-compat";
+import { expect, it, describe, vi } from "vitest";
 
 describe("Marcel::MimeType::MagicTest", () => {
   eachContentTypeFixture("magic", (file, name, contentType) => {
@@ -24,5 +26,29 @@ describe("Marcel::MimeType::MagicTest", () => {
   it(".child?", async () => {
     expect(await Magic.isChild("text/csv", "text/plain")).toBeTruthy();
     expect(await Magic.isChild("text/plain", "text/csv")).toBeFalsy();
+  });
+
+  it("no Ruby 3.4 frozen string warnings with StringIO", async () => {
+    const content = "Test content for mime detection";
+    const io = new StringIO(content);
+
+    const written: string[] = [];
+    const spy = vi.spyOn(stderr, "write").mockImplementation((m: string) => {
+      written.push(m);
+      return true;
+    });
+
+    let warnings: string[];
+    try {
+      await MimeType.for(io);
+      warnings = written
+        .join("")
+        .split("\n")
+        .filter((line) => /marcel.*magic\.ts.*frozen/.test(line));
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(warnings).toBeEmpty();
   });
 });

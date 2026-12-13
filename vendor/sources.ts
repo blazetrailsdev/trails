@@ -297,7 +297,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       // vendor/rails/v8.1.4.1/actionpack/actionpack.gemspec:40;
       // vendor/rails/v8.1.4.1/Gemfile.lock:566 requires rack-session (>= 2.0.0, < 3)
       // under sinatra).
-      ref: "v2.1.1",
+      ref: "v2.1.2",
     },
     // libPath points at `lib/rack/session/` (the Rack::Session module root)
     // for the same reason `rack` above points at `lib/rack`: bare `lib` would
@@ -486,7 +486,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/rack/rackup.git",
       // vendor/rails/v8.1.4.1/Gemfile.lock:431 resolves rackup (2.3.1), required by
       // vendor/rails/v8.1.4.1/Gemfile.lock:94 requires rackup (>= 1.0.0) under railties.
-      ref: "v2.2.1",
+      ref: "v2.3.1",
     },
     // `lib/rackup/` (the Rackup module root), the same shape as `rack`.
     packages: [{ name: "rackup", libPath: "lib/rackup", testPath: "test" }],
@@ -626,7 +626,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/rails/marcel.git",
       // vendor/rails/v8.1.4.1/Gemfile.lock:333 resolves marcel (1.1.1), which
       // Active Storage depends on.
-      ref: "v1.0.4",
+      ref: "v1.1.1",
     },
     packages: [
       {

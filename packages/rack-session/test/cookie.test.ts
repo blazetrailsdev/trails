@@ -369,14 +369,34 @@ describe("Rack::Session::Cookie", () => {
     const encodedCookie = (response.getHeader("Set-Cookie") as string)
       .split(/=(.*)/s)[1]
       .split(";")[0];
-    const decodedCookie = Base64.urlsafeDecode64(Utils.unescape(encodedCookie));
+    const decodedCookie = Base64.strictDecode64(Utils.unescape(encodedCookie));
 
     const m = decodedCookie;
-    const tamperedCookie = `rack.session=${Base64.urlsafeEncode64(
+    const tamperedCookie = `rack.session=${Base64.strictEncode64(
       Uint8Array.of(...m.slice(0, m.length - 1), m[m.length - 1] ^ 1),
     )}`;
 
     response = await responseFor({ app, cookie: tamperedCookie });
+    expect(response.body).toEqual(rbInspect({ counter: 1 }));
+  });
+
+  it("rejects a forged plain Base64::Marshal cookie when secrets: is configured", async () => {
+    const forgedPayload = { session_id: "attacker-fixed", counter: 999 };
+    const forgedCookie = `rack.session=${Base64.strictEncode64(Marshal.dump(forgedPayload))}`;
+
+    const app = [incrementor, { secrets: secret }];
+
+    const response = await responseFor({ app, cookie: forgedCookie });
+    expect(response.body).toEqual(rbInspect({ counter: 1 }));
+  });
+
+  it("rejects a forged plain Base64::Marshal cookie when secrets: and serialize_json: true are configured", async () => {
+    const forgedPayload = { session_id: "attacker-fixed", counter: 999 };
+    const forgedCookie = `rack.session=${Base64.strictEncode64(Marshal.dump(forgedPayload))}`;
+
+    const app = [incrementor, { secrets: secret, serializeJson: true }];
+
+    const response = await responseFor({ app, cookie: forgedCookie });
     expect(response.body).toEqual(rbInspect({ counter: 1 }));
   });
 
@@ -417,10 +437,12 @@ describe("Rack::Session::Cookie", () => {
     const decodedCookie = Base64.urlsafeDecode64(Utils.unescape(encodedCookie));
 
     const m = decodedCookie;
-    const tamperedCookie = `rack.session=${Base64.urlsafeEncode64(m.slice(0, m.length - 1) + "\0")}`;
+    const tamperedCookie = `rack.session=${Base64.urlsafeEncode64(
+      Uint8Array.of(...m.slice(0, m.length - 1), 0),
+    )}`;
 
     response = await responseFor({ app: errApp, cookie: tamperedCookie });
-    expect(response.body).toEqual("Session cookie encryptor error: HMAC is invalid\n");
+    expect(response.body).toEqual("Session cookie encryptor error: invalid message\n");
   });
 
   it("ignores tampered with legacy hmac cookie", async () => {

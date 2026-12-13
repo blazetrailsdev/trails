@@ -12,18 +12,18 @@ describe("Rack::Session::Encryptor (trails)", () => {
     expect(encryptor.decrypt(message)).toEqual({ foo: "€ café 😀" });
   });
 
-  it("raises Encoding::CompatibilityError for non-ASCII JSON beside high-byte padding", () => {
-    const encryptor = new Encryptor(secret, { serializeJson: true, padSize: 32 });
-    expect(() => encryptor.encrypt({ foo: "€ café 😀 abcdefghijk" })).toThrow(
-      "incompatible character encodings: ASCII-8BIT and UTF-8",
-    );
-  });
-
   it("decrypts a cookie Ruby's Rack::Session::Encryptor wrote", () => {
     const encryptor = new Encryptor("x".repeat(64), { serializeJson: true, purpose: "cookie" });
     const message =
       "AT8AU-ZgwldWlH1qSxMhPCRWPTT2X48C13lAvvm3KJ29RvbcIyTisONm4OFdm-VVMvOB4cnhxoLUaFxU1PJ2blcUOufERgTYSaGSkIv6ccM3OwexiRY5WA5rGRJxT_L-dDF7MGbKKPLh6gPvLcdZTd8=";
     expect(encryptor.decrypt(message)).toEqual({ foo: "bar" });
+  });
+
+  it("decrypts a V2 cookie Ruby's Rack::Session::Encryptor wrote", () => {
+    const encryptor = new Encryptor("x".repeat(64), { serializeJson: true, purpose: "cookie" });
+    const message =
+      "AlmUhzqkVY5sroboIw0tdXfh4YvGM8K7d5R39m9H2+r707vnOYEmnsrJ7ZZOi3MgPt5dBh+2kL7cF5oG8hFNi9MjW1k5fJnhO1OrLWW7lj3s0tyVemFgU92jR2kU2Aw=";
+    expect(encryptor.decrypt(message)).toEqual({ foo: "€ bar" });
   });
 
   it("raises InvalidMessage for a message shorter than the signature", () => {

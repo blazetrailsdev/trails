@@ -286,6 +286,14 @@ export class StringIO<S extends string | Uint8Array = string> {
   isClosed(): boolean {
     return !this.#_readable && !this.#_writable;
   }
+
+  /**
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `StringIO#closed_write?`
+   * (`vendor/ruby/v3.3.11/ext/stringio/stringio.c:587`).
+   */
+  isClosedWrite(): boolean {
+    return !this.#_writable;
+  }
 }
 
 rbDefineAllocFunc(StringIO, (klass) => new klass());

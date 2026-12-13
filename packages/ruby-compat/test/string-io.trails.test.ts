@@ -127,3 +127,14 @@ describe("StringIO#inspect", () => {
     expect(rbInspect(new StringIO("secret"))).toMatch(/^#<StringIO:0x[0-9a-f]+>$/);
   });
 });
+
+describe("StringIO#closed_write?", () => {
+  it("answers closed_write? once the write side is closed", () => {
+    const io = new StringIO("body");
+    expect(io.isClosedWrite()).toBe(false);
+    io.closeWrite();
+    expect(io.isClosedWrite()).toBe(true);
+    expect(io.isClosed()).toBe(false);
+    expect(io.read()).toBe("body");
+  });
+});

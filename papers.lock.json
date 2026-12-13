@@ -515,7 +515,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "marcel@v1.0.4"
+        "marcel@v1.1.1"
       ]
     },
     "@blazetrails/mini-magick": {
@@ -692,7 +692,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "rack-session@v2.1.1"
+        "rack-session@v2.1.2"
       ]
     },
     "@blazetrails/rack-test": {
@@ -713,7 +713,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "rackup@v2.2.1"
+        "rackup@v2.3.1"
       ]
     },
     "@blazetrails/rake": {

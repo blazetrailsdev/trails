@@ -34,8 +34,8 @@
   "mirrors": [
     {
       "source": "rack-session",
-      "ref": "v2.1.1",
-      "sha": "96663ece1596a3462704c30f98b85cd7e0337d6e"
+      "ref": "v2.1.2",
+      "sha": "504367b59caf7ec78127785cc6351f46be14f8ca"
     }
   ],
   "publishConfig": {

@@ -1,6 +1,15 @@
+import { Range } from "@blazetrails/ruby-compat/range";
 import { MimeType } from "../mime-type.js";
 
 MimeType.extend("text/plain", { extensions: ["txt", "asc"] });
+MimeType.extend("text/html", {
+  magic: [
+    [new Range(0, 64), "<!DOCTYPE HTML"],
+    [new Range(0, 64), "<!DOCTYPE html"],
+    [new Range(0, 64), "<!doctype HTML"],
+    [new Range(0, 64), "<!doctype html"],
+  ],
+});
 MimeType.extend("application/illustrator", { parents: "application/pdf" });
 MimeType.extend("image/vnd.adobe.photoshop", { magic: [[0, "8BPS"]], extensions: ["psd", "psb"] });
 MimeType.extend("application/vnd.ms-excel", { parents: "application/x-ole-storage" });
@@ -82,6 +91,8 @@ MimeType.extend("application/x-x509-ca-cert", {
 MimeType.extend("image/avif", { magic: [[4, "ftypavif"]], extensions: ["avif"] });
 MimeType.extend("image/heif", { magic: [[4, "ftypmif1"]], extensions: ["heif"] });
 MimeType.extend("image/heic", { magic: [[4, "ftypheic"]], extensions: ["heic"] });
+MimeType.extend("image/x-raw-sony", { extensions: ["arw"], parents: "image/tiff" });
+MimeType.extend("image/x-raw-canon", { extensions: ["cr2", "crw"], parents: "image/tiff" });
 MimeType.extend("video/mp4", {
   magic: [
     [4, "ftypisom"],
