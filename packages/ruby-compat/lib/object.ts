@@ -6,6 +6,7 @@ import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
 import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
+import { NilClass } from "./nil-class.js";
 import { rbPlus, toF, toI } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
@@ -936,6 +937,13 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
       Object.hasOwn(NUMERIC_ENTRIES, mid) &&
       (typeof recv === "bigint" || Number.isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
         ? NUMERIC_ENTRIES[mid]
+        : null,
+  ],
+  [
+    rbCNilClass,
+    (_recv, mid) =>
+      Object.hasOwn(NilClass, mid)
+        ? (_self: unknown, ...args: unknown[]) => NilClass[mid](...args)
         : null,
   ],
   [Date, (recv, mid) => temporalMethod(recv, mid) ?? null],

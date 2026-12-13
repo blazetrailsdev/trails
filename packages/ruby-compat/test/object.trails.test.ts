@@ -2183,6 +2183,13 @@ describe("rbFSend reaches what rbObjRespondTo answers", () => {
     expect(rbObjRespondTo(true, "toF")).toBe(false);
     expect(rbFSend(Object(Infinity), "isInfinite")).toBe(1);
   });
+
+  it("answers NilClass's own methods for nil", () => {
+    expect(rbObjRespondTo(null, "toF")).toBe(true);
+    expect(rbObjRespondTo(null, "toI")).toBe(true);
+    expect(rbFSend(null, "toF")).toBe(0);
+    expect(rbObjRespondTo(null, "upcase")).toBe(false);
+  });
 });
 
 describe("to_yaml and undef_method", () => {

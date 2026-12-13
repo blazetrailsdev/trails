@@ -280,7 +280,7 @@ export class EoTime {
   }
 
   minus(t: Time | EoTime): number;
-  minus(t: number | { toF(): number } | { toI(): number }): EoTime;
+  minus(t: number | { toF(): number } | { toI(): number } | null): EoTime;
   minus(t: unknown): EoTime | number {
     return this.inc(t, -1);
   }

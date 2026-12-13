@@ -1,6 +1,7 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import {
   backend,

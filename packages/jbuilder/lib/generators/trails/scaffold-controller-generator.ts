@@ -1,5 +1,4 @@
 import { File } from "@blazetrails/ruby-compat/file";
-import { Hash, update } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbModMethodDefined, TopLevel } from "@blazetrails/ruby-compat/object";
 import { ScaffoldControllerGenerator as TrailtiesScaffoldControllerGenerator } from "@blazetrails/trailties/generators";
@@ -21,12 +20,14 @@ export class ScaffoldControllerGenerator {
       .join(", ");
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall key — PERMANENT
+   */
   statusUnprocessableContent(): string | null {
     try {
-      return update(new Hash<string, number>(), TopLevel.Rack!.Utils.SYMBOL_TO_STATUS_CODE).key(
-        422,
-      );
+      const symbols = TopLevel.Rack!.Utils.SYMBOL_TO_STATUS_CODE;
+      return Object.keys(symbols).find((k) => symbols[k] === 422) ?? null;
     } catch {
       return "unprocessable_content";
     }
