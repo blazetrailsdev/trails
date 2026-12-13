@@ -65,7 +65,12 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
       : path.join(outDir, "views");
   const { PathParser, Template, TseHandler, UnboundTemplate, WrongEncodingError } =
     await import("@blazetrails/actionview");
-  for (const ext of ["ts", "js"]) {
+  const root = TopLevel.Trails?.application?.config.root;
+  const isLoaded =
+    root != null &&
+    (await exists(`${root}`)) &&
+    (await fs.realpath(cwd)) === (await fs.realpath(`${root}`));
+  for (const ext of isLoaded ? [] : ["ts", "js"]) {
     const application = path.join(cwd, `config/application.${ext}`);
     if (await exists(application)) {
       await import(getPath().pathToFileURL!(application).href);

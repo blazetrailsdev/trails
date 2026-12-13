@@ -13,10 +13,11 @@ vi.mock("@blazetrails/trails-tsc", () => ({ buildAutoload, watchAutoload, watchV
 vi.mock("@blazetrails/activerecord-cli/tsc", () => ({ typecheck }));
 const invoke = vi.hoisted(() => vi.fn(async (_namespace: string, _args: string[]) => {}));
 const exit = vi.hoisted(() => vi.fn());
+const trap = vi.hoisted(() => vi.fn((_signal: string, _handler: () => void) => {}));
 vi.mock("../../lib/command.js", async (original) => ({ ...(await original<object>()), invoke }));
 vi.mock("@blazetrails/ruby-compat/process-adapter", async (original) => ({
   ...(await original<object>()),
-  trap: vi.fn(),
+  trap,
   exit,
 }));
 
@@ -91,7 +92,9 @@ describe("BuildCommand", () => {
   });
 
   it("watches the views and re-checks each change in turn under --watch", async () => {
-    await perform({ check: true, watch: true });
+    let returned = false;
+    const performing = perform({ check: true, watch: true }).then(() => (returned = true));
+    await vi.waitFor(() => expect(typecheck).toHaveBeenCalledOnce());
     expect(watchViews).toHaveBeenCalledOnce();
     expect(buildAutoload).toHaveBeenCalledOnce();
     expect(watchAutoload).toHaveBeenCalledOnce();
@@ -105,5 +108,9 @@ describe("BuildCommand", () => {
     onRebuild({ kind: "change" });
     onRebuild({ kind: "change" });
     await vi.waitFor(() => expect(typecheck).toHaveBeenCalledTimes(3));
+
+    expect(returned).toBe(false);
+    trap.mock.calls[0][1]();
+    await performing;
   });
 });

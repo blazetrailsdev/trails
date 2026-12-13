@@ -71,6 +71,28 @@ are proxied on to Vite.
 bin/dev
 ```
 
+An app can also run Vite inside `trails server`, so that development is one
+process. Generate it that way with:
+
+```sh
+trails new my-app --dev-server=in-process
+```
+
+That app has no `bin/dev` and no `Procfile.dev`. `bin/trails server` serves the
+app, its assets and hot updates from one origin, and rebuilds a view when you
+change it. It does not type-check; run `bin/trails build --watch` in a second
+terminal, or rely on your editor.
+
+An existing app can switch at any time:
+
+- To one process, write `trailsPlugin({ server: true })` in `vite.config.ts` and
+  delete `bin/dev` and `Procfile.dev`. Start `bin/trails server` where
+  `bin/setup` starts `bin/dev`.
+- To two processes, write `trailsPlugin()` and restore the three files.
+  `trails app:update` writes them again once `server: true` is gone.
+
+Production is the same either way: `trails server` never starts Vite there.
+
 ### Adding a Package
 
 Add a package with pnpm and import it from an entrypoint, or from any module an

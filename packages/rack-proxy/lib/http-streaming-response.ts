@@ -124,6 +124,20 @@ export class HttpStreamingResponse {
     }
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  async *[Symbol.asyncIterator](): AsyncIterator<Uint8Array> {
+    const fiber = new Fiber(async () => {
+      await this.each((chunk) => Fiber.yield(chunk));
+      return null;
+    });
+    try {
+      let chunk: unknown;
+      while ((chunk = await fiber.resume()) != null) yield chunk as Uint8Array;
+    } finally {
+      await this.close();
+    }
+  }
+
   async toString(): Promise<string> {
     if (this._toS != null) return this._toS;
     const io = new StringIO();

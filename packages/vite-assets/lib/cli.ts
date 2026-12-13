@@ -108,5 +108,3 @@ CLI.Version = Version;
 CLI.Vite = Vite;
 
 ViteAssets.CLI = CLI;
-
-await CLI.requireFrameworkLibraries("cli");
