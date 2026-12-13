@@ -476,13 +476,13 @@ function gateRegex(name: string): RegExp {
  *  (packages/parity/ aside), examples/ or docs/ and is not a package.json,
  *  tsconfig*.json or parity.config.ts. repo-checks then runs the `tree` suites
  *  of scripts/ci/repo-checks-suites.json instead of its whole list:
- *  - `tree`: reads a package's sources, tests, dist/ or parity registers, so a
- *    package change can fail it. These run on every repo-checks run.
+ *  - `tree`: reads a package's sources, tests, dist/ or parity registers, or
+ *    checks that a path under packages/ exists, so a package change can fail it. These run on every repo-checks run.
  *  - `tool`: tests its own rule or script on fixtures. It may load every
  *    parity.config.ts, package.json or tsconfig by importing the tool, which
  *    is why a change to one of those runs the whole list.
- *  The split was taken from the files each suite opens (strace), not from its
- *  name. A suite in the job that is in neither list, or in both, fails the
+ *  The split was taken from the files each suite opens and stats (strace), not
+ *  from its name. A suite in the job that is in neither list, or in both, fails the
  *  guard below. thor_only, actioncable_only and website_only narrow further
  *  and win over package_only.
  *
