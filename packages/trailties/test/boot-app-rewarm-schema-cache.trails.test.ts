@@ -44,5 +44,5 @@ describe("a booted app whose boot schema warm failed", () => {
 
     await Trails.application!.executor.wrap(() => undefined);
     expect(loadAll).toHaveBeenCalledTimes(2);
-  }, 15_000);
+  });
 });
