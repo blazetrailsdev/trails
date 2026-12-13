@@ -91,6 +91,13 @@ export const SKIPPED_PATHS: readonly string[] = [
   path.join("scripts", "schema-compare", "output"),
 ];
 
+/**
+ * `write-json-manifest`'s staging files (`<outPath>.<n>.tmp.json`): a gate
+ * writing a manifest beside this scan renames one away between the listing and
+ * the read.
+ */
+const STAGING_FILE = /\.\d+\.tmp\.json$/;
+
 const TEXT_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
@@ -163,6 +170,8 @@ async function walk(dir: string, root: string, out: string[]): Promise<void> {
       if (SKIPPED_DIRS.includes(entry.name)) continue;
       if (SKIPPED_PATHS.includes(rel)) continue;
       await walk(full, root, out);
+    } else if (STAGING_FILE.test(entry.name)) {
+      continue;
     } else if (entry.isFile() && TEXT_EXTENSIONS.has(path.extname(entry.name))) {
       out.push(rel);
     }

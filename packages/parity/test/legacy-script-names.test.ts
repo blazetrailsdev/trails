@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
@@ -11,6 +11,11 @@ import {
   isAliasDefinition,
   scanText,
 } from "../lib/legacy-script-names.js";
+
+vi.mock("fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("fs/promises")>();
+  return { ...actual, readdir: vi.fn(actual.readdir) };
+});
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -77,6 +82,29 @@ describe("legacy compare-script name gate", () => {
       // ...and the same text IS a hit when it is genuinely in the population.
       expect((await findLegacyScriptNames(outside)).map((h) => h.file)).toEqual(["note.md"]);
       await fs.rm(outside, { recursive: true, force: true });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("skips write-json-manifest's staging files, and still raises on any other missing file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "trails-legacy-names-"));
+    try {
+      const text = `"${spell("api", "compare")}"\n`;
+      await fs.writeFile(path.join(root, "manifest.json.1.tmp.json"), text);
+      expect(await findLegacyScriptNames(root)).toEqual([]);
+
+      const gone = path.join(root, "manifest.json");
+      await fs.writeFile(gone, text);
+      expect((await findLegacyScriptNames(root)).map((h) => h.file)).toEqual(["manifest.json"]);
+
+      const { readdir } = await vi.importActual<typeof fs>("fs/promises");
+      vi.mocked(fs.readdir).mockImplementationOnce((async (...args: Parameters<typeof readdir>) => {
+        const entries = await readdir(...args);
+        await fs.rm(gone);
+        return entries;
+      }) as unknown as typeof fs.readdir);
+      await expect(findLegacyScriptNames(root)).rejects.toThrow(/ENOENT/);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
