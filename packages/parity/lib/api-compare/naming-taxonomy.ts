@@ -244,6 +244,7 @@ export const IVAR_METHOD_COLLISION_RUBY_REFS = new Set(["value_for_database", "v
  *   - `action/dasherize` — `filename_with_extensions(action)`, erb/{controller,mailer}
  *                         generators: a view file is kebab-case (CLAUDE.md, "Casing is translated")
  *   - `server/jsModName` — `server.to_s.demodulize`, commands/server/server_command.rb
+ *   - `name/symbolToS`  — `column.name` on a Symbol, arel/select_manager.rb:82
  */
 export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["count/length", new Set(["solid-cache store/entries.ts"])],
@@ -259,6 +260,7 @@ export const CITED_NO_JS_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new M
     ]),
   ],
   ["server/jsModName", new Set(["trailties commands/server.ts"])],
+  ["name/symbolToS", new Set(["arel select-manager.ts"])],
 ]);
 
 /**
@@ -611,7 +613,6 @@ export function classifyPair(
   if (
     tsRef === "toS" ||
     tsRef === "toString" ||
-    (tsRef === "symbolToS" && rubyRef === "name") ||
     (tsRef === "toF" && DURATION_TO_F_RUBY_REFS.has(rubyRef)) ||
     rubyRef === "toS" ||
     rubyRef === "to_s"

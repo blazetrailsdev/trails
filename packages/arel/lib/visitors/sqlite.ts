@@ -20,11 +20,10 @@ export class SQLite extends ToSql {
     collector.append("UPDATE ");
 
     if (this.hasJoinSources(o)) {
-      const relation = o.relation as Nodes.JoinSource;
-      collector = this.visit(relation.left, collector);
+      collector = this.visit((o.relation as Nodes.JoinSource).left, collector);
       this.collectNodesFor(o.values, collector, " SET ");
       collector.append(" FROM ");
-      collector = this.injectJoin(relation.right, collector, " ");
+      collector = this.injectJoin((o.relation as Nodes.JoinSource).right, collector, " ");
     } else {
       collector = this.visit(o.relation, collector);
       this.collectNodesFor(o.values, collector, " SET ");
@@ -46,13 +45,20 @@ export class SQLite extends ToSql {
       !this.hasLimitOrOffsetOrOrders(o)
     ) {
       const stmt = rbObjClone(o);
-      const relation = rbObjClone(o.relation as Nodes.JoinSource);
-      [stmt.relation, stmt.wheres] = [relation, rbObjClone(o.wheres)];
-      relation.right = [relation.left as ArelNode, ...relation.right];
-      const left = (relation.left as Table).alias("__active_record_update_alias");
-      relation.left = left;
-      wrap(o.key).forEach((key) => {
-        stmt.wheres.push((key as Attribute).eq(left.get((key as Attribute).name as string)));
+      [stmt.relation, stmt.wheres] = [rbObjClone(o.relation), rbObjClone(o.wheres)];
+      (stmt.relation as Nodes.JoinSource).right = [
+        (stmt.relation as Nodes.JoinSource).left as ArelNode,
+        ...(stmt.relation as Nodes.JoinSource).right,
+      ];
+      (stmt.relation as Nodes.JoinSource).left = (
+        (stmt.relation as Nodes.JoinSource).left as Table
+      ).alias("__active_record_update_alias");
+      (wrap(o.key) as Attribute[]).forEach((key) => {
+        stmt.wheres.push(
+          key.eq(
+            ((stmt.relation as Nodes.JoinSource).left as Nodes.TableAlias).get(key.name as string),
+          ),
+        );
       });
       return stmt;
     } else {
