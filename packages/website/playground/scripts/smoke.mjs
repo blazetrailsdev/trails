@@ -196,7 +196,6 @@ const confirmAndReboot = async () => {
 const debug = failures && engine === "chromium" ? await context.newCDPSession(page) : null;
 const scripts = new Map();
 debug?.on("Debugger.scriptParsed", (script) => scripts.set(script.scriptId, script.url));
-/** Chromium pauses a busy main thread only for a debugger enabled before it got busy. */
 await debug?.send("Debugger.enable");
 const blockedStack = async () => {
   const paused = new Promise((resolve) => debug.once("Debugger.paused", resolve));
