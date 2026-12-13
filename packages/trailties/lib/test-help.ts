@@ -42,6 +42,7 @@ await import("./testing/maintain-test-schema.js");
 await ActionMailer.loadPath["action_mailer/test_helper"]();
 await ActionMailer.loadPath["action_mailer/test_case"]();
 await ActiveJob.loadPath["active_job/test_helper"]();
+await ActiveJob.loadPath["active_job/test_case"]();
 
 const root = Trails.root();
 
