@@ -24,12 +24,13 @@ import * as m21 from "./multipart/uploaded-file.js";
 import * as m22 from "./query-parser.js";
 import * as m23 from "./request.js";
 import * as m24 from "./response.js";
-import * as m25 from "./runtime.js";
-import * as m26 from "./sendfile.js";
-import * as m27 from "./show-exceptions.js";
-import * as m28 from "./tempfile-reaper.js";
-import * as m29 from "./urlmap.js";
-import * as m30 from "./utils.js";
+import * as m25 from "./rewindable-input.js";
+import * as m26 from "./runtime.js";
+import * as m27 from "./sendfile.js";
+import * as m28 from "./show-exceptions.js";
+import * as m29 from "./tempfile-reaper.js";
+import * as m30 from "./urlmap.js";
+import * as m31 from "./utils.js";
 
 defineConstants([
   [() => m0, "BadRequest", "Rack::BadRequest"],
@@ -87,11 +88,13 @@ defineConstants([
   [() => m24, "Response", "Rack::Response"],
   [() => m24, "Helpers", "Rack::Response::Helpers"],
   [() => m24, "Raw", "Rack::Response::Raw"],
-  [() => m25, "Runtime", "Rack::Runtime"],
-  [() => m26, "Sendfile", "Rack::Sendfile"],
-  [() => m27, "ShowExceptions", "Rack::ShowExceptions"],
-  [() => m27, "Frame", "Rack::ShowExceptions::Frame"],
-  [() => m28, "TempfileReaper", "Rack::TempfileReaper"],
-  [() => m29, "URLMap", "Rack::URLMap"],
-  [() => m30, "Context", "Rack::Utils::Context"],
+  [() => m25, "RewindableInput", "Rack::RewindableInput"],
+  [() => m25, "Middleware", "Rack::RewindableInput::Middleware"],
+  [() => m26, "Runtime", "Rack::Runtime"],
+  [() => m27, "Sendfile", "Rack::Sendfile"],
+  [() => m28, "ShowExceptions", "Rack::ShowExceptions"],
+  [() => m28, "Frame", "Rack::ShowExceptions::Frame"],
+  [() => m29, "TempfileReaper", "Rack::TempfileReaper"],
+  [() => m30, "URLMap", "Rack::URLMap"],
+  [() => m31, "Context", "Rack::Utils::Context"],
 ]);

@@ -1482,7 +1482,7 @@
   },
   "raabro": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
   "rack": {
-    "rows": 62,
+    "rows": 64,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1564,7 +1564,7 @@
     "residue": {}
   },
   "rack-session": {
-    "rows": 17,
+    "rows": 20,
     "excluded": [],
     "unwalked": [
       "cookie.ts::Cookie.Base64",
@@ -1578,7 +1578,10 @@
     ],
     "residue": {
       "abstract/id.ts::SecureSessionHash": "Rack::Session::Abstract::PersistedSecure::SecureSessionHash",
-      "abstract/id.ts::SessionId": "Rack::Session::SessionId"
+      "abstract/id.ts::SessionId": "Rack::Session::SessionId",
+      "encryptor.ts::Serializable": "Rack::Session::Encryptor::Serializable",
+      "encryptor.ts::V1": "Rack::Session::Encryptor::V1",
+      "encryptor.ts::V2": "Rack::Session::Encryptor::V2"
     }
   },
   "rack-test": {

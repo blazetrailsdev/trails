@@ -961,6 +961,7 @@ export class Cipher {
   private mode: "encrypt" | "decrypt" | null = null;
   private currentKey: Uint8Array | null = null;
   private currentIv: Uint8Array | null = null;
+  #ivLength: number | null = null;
   private impl: CipherAdapter | DecipherAdapter | null = null;
 
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:139 */
@@ -975,7 +976,14 @@ export class Cipher {
 
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:868 */
   get ivLen(): number {
-    return this.cipherInfo().ivLength;
+    return this.#ivLength ?? this.cipherInfo().ivLength;
+  }
+
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:709 */
+  set ivLen(ivLength: number) {
+    if (!this.authenticated()) throw new CipherError("cipher does not support AEAD");
+    if (ivLength <= 0) throw new CipherError("unable to set IV length: invalid iv length");
+    this.#ivLength = ivLength;
   }
 
   /**
