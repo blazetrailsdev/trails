@@ -89,22 +89,22 @@ describe("HttpAuthenticationTest", () => {
 
   it("returns a custom response with www-authenticate header on failures", async () => {
     await signInAsNewUserWithHttp("unknown");
-    expect(t.response.status).toEqual(401);
-    expect(t.response.headers.get("WWW-Authenticate")).toEqual('Basic realm="Application"');
+    expect(t.status).toEqual(401);
+    expect(t.headers!.get("WWW-Authenticate")).toEqual('Basic realm="Application"');
   });
 
   it("uses the request format as response content type", async () => {
     await signInAsNewUserWithHttp("unknown");
-    expect(t.response.status).toEqual(401);
-    expect(t.response.headers.get("Content-Type")).toEqual("application/json; charset=utf-8");
+    expect(t.status).toEqual(401);
+    expect(t.headers!.get("Content-Type")).toEqual("application/json; charset=utf-8");
     expect(t.response.body).toMatch('"error":"Invalid email or password."');
   });
 
   it("returns a custom response with www-authenticate and chosen realm", async () => {
     await swap(Devise, { httpAuthenticationRealm: "MyApp" }, async () => {
       await signInAsNewUserWithHttp("unknown");
-      expect(t.response.status).toEqual(401);
-      expect(t.response.headers.get("WWW-Authenticate")).toEqual('Basic realm="MyApp"');
+      expect(t.status).toEqual(401);
+      expect(t.headers!.get("WWW-Authenticate")).toEqual('Basic realm="MyApp"');
     });
   });
 
@@ -127,20 +127,23 @@ describe("HttpAuthenticationTest", () => {
   });
 
   it("it uses the appropriate key when configured explicitly", async () => {
-    const authenticationKeys = { email: false, username: false };
-    await swap(Devise, { authenticationKeys, httpAuthenticationKey: "username" }, async () => {
-      await signInAsNewUserWithHttp("usertest");
-      t.assertResponse(":success");
-      expect(t.response.body).toMatch('"email":"user@test.com"');
-      expect(await isAuthenticated("user")).toBeTruthy();
-    });
+    await swap(
+      Devise,
+      { authenticationKeys: { email: false, username: false }, httpAuthenticationKey: "username" },
+      async () => {
+        await signInAsNewUserWithHttp("usertest");
+        t.assertResponse(":success");
+        expect(t.response.body).toMatch('"email":"user@test.com"');
+        expect(await isAuthenticated("user")).toBeTruthy();
+      },
+    );
   });
 
   it("test request with oauth2 header doesnt get mistaken for basic authentication", async () => {
     await swap(Devise, { httpAuthenticatable: true }, async () => {
       await addOauth2Header();
-      expect(t.response.status).toEqual(401);
-      expect(t.response.headers.get("WWW-Authenticate")).toEqual('Basic realm="Application"');
+      expect(t.status).toEqual(401);
+      expect(t.headers!.get("WWW-Authenticate")).toEqual('Basic realm="Application"');
     });
   });
 });

@@ -11,12 +11,11 @@ import type { RouteHelpers } from "../support/integration.js";
 import "../support/integration.js";
 
 const MyMountableEngine = { name: "MyMountableEngine" };
-const routes = Trails.application!.routes();
 constSet(TopLevel, "MyMountableEngine", MyMountableEngine);
 
 class Engine extends TrailsEngine {
-  declare static routes: () => typeof routes;
-  declare static call: typeof routes.call;
+  declare static routes: TrailsEngine["routes"];
+  declare static call: ReturnType<TrailsEngine["routes"]>["call"];
 
   static {
     constSet(MyMountableEngine, "Engine", this);
@@ -44,9 +43,9 @@ Engine.routes().draw(function () {
   this.root({ to: "tests#index" });
 });
 
-routes.disableClearAndFinalize = true;
+Trails.application!.routes().disableClearAndFinalize = true;
 
-routes.draw(function () {
+Trails.application!.routes().draw(function () {
   this.authenticate("user", () => {
     this.mount(Engine, { at: "/mountable_engine" });
   });
