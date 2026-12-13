@@ -169,6 +169,11 @@ describe("classifyPair", () => {
     expect(classifyPair("payload", "block")).toBe("burndown");
   });
 
+  it("names Symbol#name where TS spells symbolToS", () => {
+    expect(classifyPair("name", "symbolToS")).toBe("implicit-to-s");
+    expect(classifyPair("title", "symbolToS")).not.toBe("implicit-to-s");
+  });
+
   // to_sql.rb:874 `quote_table_name(name)` with a composite-PK Array vs
   // to-sql.ts `quoteTableName(toS(name))`; postgresql_adapter.rb's remove_index
   // `quote_table_name(index_to_remove)` vs `.toString()` on the Name.

@@ -1,3 +1,5 @@
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { ArelConnection } from "../../lib/visitors/connection.js";
 import type { ArelEngine } from "../../lib/nodes/node.js";
 import { ToSql } from "../../lib/visitors/to-sql.js";
@@ -66,7 +68,8 @@ export const fakeRecordConnection: ArelConnection = {
     if (thing instanceof Temporal.ZonedDateTime) {
       return `'${rubyTimeToS(thing)}'`;
     }
-    return `'${String(thing).replace(/'/g, "\\'")}'`;
+    if (thing instanceof BigDecimal) return rbObjAsString(thing);
+    return `'${rbObjAsString(thing).replace(/'/g, "\\'")}'`;
   },
 
   sanitizeAsSqlComment(value: string): string {

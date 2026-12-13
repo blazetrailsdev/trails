@@ -1,5 +1,8 @@
 import { Nodes, Visitors } from "../namespaces.js";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { wrap } from "@blazetrails/activesupport";
+import { rbObjClone, constSet } from "@blazetrails/ruby-compat/include";
+import type { Attribute } from "../attributes/attribute.js";
+import type { Table } from "../table.js";
 import "../nodes/index.js";
 import { Node } from "../nodes/node.js";
 import { SQLString } from "../collectors/sql-string.js";
@@ -7,6 +10,56 @@ import { ToSql } from "./to-sql.js";
 import type { ArelNode } from "../arel.js";
 
 export class SQLite extends ToSql {
+  protected override visitArelNodesUpdateStatement(
+    o: Nodes.UpdateStatement,
+    collector: SQLString,
+  ): SQLString {
+    collector.retryable = false;
+    o = this.prepareUpdateStatement(o);
+
+    collector.append("UPDATE ");
+
+    if (this.hasJoinSources(o)) {
+      const relation = o.relation as Nodes.JoinSource;
+      collector = this.visit(relation.left, collector);
+      this.collectNodesFor(o.values, collector, " SET ");
+      collector.append(" FROM ");
+      collector = this.injectJoin(relation.right, collector, " ");
+    } else {
+      collector = this.visit(o.relation, collector);
+      this.collectNodesFor(o.values, collector, " SET ");
+    }
+
+    this.collectNodesFor(o.wheres, collector, " WHERE ", " AND ");
+    this.collectNodesFor(o.orders, collector, " ORDER BY ");
+    this.maybeVisit(o.limit, collector);
+    return this.maybeVisit(o.comment, collector);
+  }
+
+  protected override prepareUpdateStatement<
+    T extends Nodes.UpdateStatement | Nodes.DeleteStatement,
+  >(o: T): T {
+    if (
+      o.key &&
+      this.hasJoinSources(o) &&
+      !this.hasGroupByAndHaving(o) &&
+      !this.hasLimitOrOffsetOrOrders(o)
+    ) {
+      const stmt = rbObjClone(o);
+      const relation = rbObjClone(o.relation as Nodes.JoinSource);
+      [stmt.relation, stmt.wheres] = [relation, rbObjClone(o.wheres)];
+      relation.right = [relation.left as ArelNode, ...relation.right];
+      const left = (relation.left as Table).alias("__active_record_update_alias");
+      relation.left = left;
+      wrap(o.key).forEach((key) => {
+        stmt.wheres.push((key as Attribute).eq(left.get((key as Attribute).name as string)));
+      });
+      return stmt;
+    } else {
+      return super.prepareUpdateStatement(o);
+    }
+  }
+
   protected override visitArelNodesTableAlias(
     o: Nodes.TableAlias,
     collector: SQLString,
