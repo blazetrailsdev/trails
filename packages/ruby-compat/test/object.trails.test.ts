@@ -2173,6 +2173,16 @@ describe("rbFSend reaches what rbObjRespondTo answers", () => {
     expect(rbFSend(3, "isOdd")).toBe(true);
     expect(rbObjRespondTo(1.5, "isOdd")).toBe(false);
   });
+
+  it("answers Numeric#to_f and #to_i, a boxed Float included", () => {
+    for (const num of [3, 1.5, 4n, Object(1.0) as number]) {
+      expect(rbObjRespondTo(num, "toF")).toBe(true);
+      expect(rbObjRespondTo(num, "toI")).toBe(true);
+    }
+    expect(rbFSend(1.5, "toI")).toBe(1);
+    expect(rbObjRespondTo(true, "toF")).toBe(false);
+    expect(rbFSend(Object(Infinity), "isInfinite")).toBe(1);
+  });
 });
 
 describe("to_yaml and undef_method", () => {

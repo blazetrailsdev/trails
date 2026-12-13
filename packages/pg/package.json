@@ -46,8 +46,8 @@
   "mirrors": [
     {
       "source": "pg",
-      "ref": "v1.6.2",
-      "sha": "c75ed8da19c356b52d83da2627295760780d3d36"
+      "ref": "v1.6.3",
+      "sha": "d4539c25dcc89d47088e1423f8d1915c041920f5"
     }
   ],
   "publishConfig": {

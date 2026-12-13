@@ -322,7 +322,7 @@
         "@js-temporal/polyfill@0.5.1"
       ],
       "upstreams": [
-        "date@v3.4.1"
+        "date@v3.5.1"
       ]
     },
     "@blazetrails/devise": {
@@ -363,7 +363,7 @@
         "@blazetrails/tzinfo"
       ],
       "upstreams": [
-        "et-orbi@v1.2.11"
+        "et-orbi@v1.4.0"
       ]
     },
     "@blazetrails/fugit": {
@@ -447,7 +447,7 @@
         "@blazetrails/trailties"
       ],
       "upstreams": [
-        "jbuilder@v2.14.1"
+        "jbuilder@v2.15.0"
       ]
     },
     "@blazetrails/jwt": {
@@ -485,7 +485,7 @@
         "libxml2-wasm@0.7.2"
       ],
       "upstreams": [
-        "libxml-ruby@5.0.5"
+        "libxml-ruby@6.0.0"
       ]
     },
     "@blazetrails/listen": {
@@ -494,7 +494,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "listen@v3.9.0"
+        "listen@v3.10.0"
       ]
     },
     "@blazetrails/mail": {
@@ -610,7 +610,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "pg@v1.6.2"
+        "pg@v1.6.3"
       ]
     },
     "@blazetrails/raabro": {
@@ -812,7 +812,7 @@
         "@blazetrails/trailties"
       ],
       "upstreams": [
-        "solid_cache@v1.0.9"
+        "solid_cache@v1.0.10"
       ]
     },
     "@blazetrails/solid-queue": {
@@ -842,7 +842,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "sqlite3@v2.7.3"
+        "sqlite3@v2.9.4"
       ]
     },
     "@blazetrails/stimulus": {

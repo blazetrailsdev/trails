@@ -49,7 +49,7 @@ export function buildGemfileContent(): string {
     "",
     `gem "activerecord", "${arVersion}"     # tracks rails ref in vendor/sources.ts`,
     `gem "sqlite3", "~> 2.1"         # matches AR ${arVersion} declared dependency range`,
-    'gem "minitest", "~> 5.25"       # canonicalize_test.rb',
+    'gem "minitest", "~> 6.0"        # canonicalize_test.rb',
     "",
   ].join("\n");
 }

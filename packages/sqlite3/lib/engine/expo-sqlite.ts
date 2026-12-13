@@ -79,7 +79,7 @@ function prepareStatement(
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
   let names: string[] | null = null;
-  const bindCount = bindParameterNames(sql).length;
+  const bindNames = bindParameterNames(sql);
   let rows: AsyncIterator<unknown[]> | null = null;
   let done = false;
   let closed = false;
@@ -156,7 +156,8 @@ function prepareStatement(
       );
     },
     isDone: () => done,
-    bindParameterCount: () => bindCount,
+    bindParameterCount: () => bindNames.length,
+    bindParameterName: (index) => bindNames[index - 1] ?? null,
     columnCount: () => (names !== null ? names.length : metadata().then((n) => n.length)),
     columnName: (index) =>
       names !== null ? (names[index] ?? null) : metadata().then((n) => n[index] ?? null),

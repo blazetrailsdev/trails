@@ -1,6 +1,7 @@
 import { assertMatch } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { Dir, File } from "@blazetrails/ruby-compat";
+import { Dir, File, Gem } from "@blazetrails/ruby-compat";
+import { RELEASE } from "@blazetrails/rack";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { beforeEach, describe, expect, it } from "vitest";
 import "./test-helper.js";
@@ -58,14 +59,25 @@ describe("ScaffoldControllerGeneratorTest", () => {
           /format\.json\(\(\) => this\.render\("show", \{ status: ":created", location: this\.post \}\)\)/,
           m,
         );
-        assertMatch(
-          /format\.html\(\(\) => this\.render\("new", \{ status: ":unprocessable_entity" \}\)\)/,
-          m,
-        );
-        assertMatch(
-          /format\.json\(\(\) => this\.render\(\{ json: this\.post\.errors, status: ":unprocessable_entity" \}\)\)/,
-          m,
-        );
+        if (new Gem.Version(RELEASE).compare(new Gem.Version("3.1"))! < 0) {
+          assertMatch(
+            /format\.html\(\(\) => this\.render\("new", \{ status: ":unprocessable_entity" \}\)\)/,
+            m,
+          );
+          assertMatch(
+            /format\.json\(\(\) => this\.render\(\{ json: this\.post\.errors, status: ":unprocessable_entity" \}\)\)/,
+            m,
+          );
+        } else {
+          assertMatch(
+            /format\.html\(\(\) => this\.render\("new", \{ status: ":unprocessable_content" \}\)\)/,
+            m,
+          );
+          assertMatch(
+            /format\.json\(\(\) => this\.render\(\{ json: this\.post\.errors, status: ":unprocessable_content" \}\)\)/,
+            m,
+          );
+        }
       });
 
       await t.assertInstanceMethod("update", content, (m) => {
@@ -77,14 +89,25 @@ describe("ScaffoldControllerGeneratorTest", () => {
           /format\.json\(\(\) => this\.render\("show", \{ status: ":ok", location: this\.post \}\)\)/,
           m,
         );
-        assertMatch(
-          /format\.html\(\(\) => this\.render\("edit", \{ status: ":unprocessable_entity" \}\)\)/,
-          m,
-        );
-        assertMatch(
-          /format\.json\(\(\) => this\.render\(\{ json: this\.post.errors, status: ":unprocessable_entity" \}\)\)/,
-          m,
-        );
+        if (new Gem.Version(RELEASE).compare(new Gem.Version("3.1"))! < 0) {
+          assertMatch(
+            /format\.html\(\(\) => this\.render\("edit", \{ status: ":unprocessable_entity" \}\)\)/,
+            m,
+          );
+          assertMatch(
+            /format\.json\(\(\) => this\.render\(\{ json: this\.post.errors, status: ":unprocessable_entity" \}\)\)/,
+            m,
+          );
+        } else {
+          assertMatch(
+            /format\.html\(\(\) => this\.render\("edit", \{ status: ":unprocessable_content" \}\)\)/,
+            m,
+          );
+          assertMatch(
+            /format\.json\(\(\) => this\.render\(\{ json: this\.post.errors, status: ":unprocessable_content" \}\)\)/,
+            m,
+          );
+        }
       });
 
       await t.assertInstanceMethod("destroy", content, (m) => {

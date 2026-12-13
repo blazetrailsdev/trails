@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Jbuilder's `method_missing` (jbuilder.rb's `alias_method :method_missing, :set!`); the interface's index signature is how the prototype-chain Proxy surfaces on the type side. */
 import { deepMerge, isPlainObject } from "@blazetrails/activesupport/hash-utils";
-import { ToJsonWithActiveSupportEncoder } from "@blazetrails/activesupport";
-import { toA } from "@blazetrails/ruby-compat/array";
+import { isPresent, ToJsonWithActiveSupportEncoder } from "@blazetrails/activesupport";
+import { aryDelete, toA } from "@blazetrails/ruby-compat/array";
 import { constSet, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -27,7 +27,8 @@ export interface JbuilderOptions {
   deepFormatKeys?: boolean;
 }
 
-const BLANK = new Blank();
+const BLANK = Object.freeze(new Blank());
+const EMPTY_ARRAY = Object.freeze([]) as unknown as unknown[];
 
 export class Jbuilder {
   static readonly VERSION = VERSION;
@@ -36,7 +37,10 @@ export class Jbuilder {
   static readonly NullError = NullError;
   static readonly ArrayError = ArrayError;
   static readonly MergeError = MergeError;
-  static readonly BLANK = BLANK;
+  /** @internal */
+  protected static readonly BLANK = BLANK;
+  /** @internal */
+  protected static readonly EMPTY_ARRAY = EMPTY_ARRAY;
 
   /** @internal */
   static _keyFormatter: KeyFormatter | null = null;
@@ -82,26 +86,7 @@ export class Jbuilder {
   async setBang(key: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const value = args.length > 0 ? args.shift() : BLANK;
-    let result: unknown;
-    if (block) {
-      if (!this._isBlank(value)) {
-        result = await this._scope(() => this.arrayBang(value, block));
-      } else {
-        result = await this._mergeBlock(key, () => block(this as never));
-      }
-    } else if (args.length === 0) {
-      if (value instanceof Jbuilder) {
-        result = this._formatKeys(value.attributesBang());
-      } else {
-        result = this._formatKeys(value);
-      }
-    } else if (this._isCollection(value)) {
-      result = await this._scope(() => this.arrayBang(value, ...args));
-    } else {
-      result = await this._mergeBlock(key, () => this._extract(value, args));
-    }
-
-    return this._setValue(key, result);
+    return await this._set(key, value, args, block);
   }
 
   keyFormatBang(...args: unknown[]): KeyFormatter {
@@ -137,22 +122,8 @@ export class Jbuilder {
 
   async arrayBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
-    const collection = args.length > 0 ? args.shift() : [];
-    const attributes = args;
-    let array: unknown;
-    if (collection == null) {
-      array = [];
-    } else if (block) {
-      array = await this._mapCollection(collection, block);
-    } else if (attributes.length > 0) {
-      array = await this._mapCollection(collection, (element: unknown) =>
-        this._extract(element, attributes),
-      );
-    } else {
-      array = this._formatKeys(toA(collection as unknown[]));
-    }
-
-    return (this._attributes = this._mergeValues(this._attributes, array) as Attributes);
+    const collection = args.length > 0 ? args.shift() : EMPTY_ARRAY;
+    return await this._array(collection, args, block);
   }
 
   extractBang(object: unknown, ...attributes: unknown[]): void {
@@ -162,7 +133,7 @@ export class Jbuilder {
   async call(object: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     if (block) {
-      return await this.arrayBang(object, block);
+      return await this._array(object, null, block);
     } else {
       return this._extract(object, args);
     }
@@ -198,6 +169,57 @@ export class Jbuilder {
   }
 
   /** @internal */
+  protected async _set(
+    key: unknown,
+    value: unknown = BLANK,
+    attributes: unknown[] | null = null,
+    block?: Block,
+  ): Promise<unknown> {
+    let result: unknown;
+    if (block) {
+      if (this._isBlank(value)) {
+        result = await this._mergeBlock(key, block);
+      } else {
+        result = await this._scope(() => this._array(value, null, block));
+      }
+    } else if (attributes!.length === 0) {
+      if (value instanceof Jbuilder) {
+        result = this._formatKeys(value.attributesBang());
+      } else {
+        result = this._formatKeys(value);
+      }
+    } else if (this._isCollection(value)) {
+      result = await this._scope(() => this._array(value, attributes));
+    } else {
+      result = await this._mergeBlock(key, () => this._extract(value, attributes!));
+    }
+
+    return this._setValue(key, result);
+  }
+
+  /** @internal */
+  protected async _array(
+    collection: unknown = EMPTY_ARRAY,
+    attributes: unknown[] | null = null,
+    block?: Block,
+  ): Promise<unknown> {
+    let array: unknown;
+    if (collection == null) {
+      array = EMPTY_ARRAY;
+    } else if (block) {
+      array = await this._mapCollection(collection, block);
+    } else if (isPresent(attributes)) {
+      array = await this._mapCollection(collection, (element: unknown) =>
+        this._extract(element, attributes!),
+      );
+    } else {
+      array = this._formatKeys(toA(collection as unknown[]));
+    }
+
+    return (this._attributes = this._mergeValues(this._attributes, array) as Attributes);
+  }
+
+  /** @internal */
   protected _extract(object: unknown, attributes: unknown[]): void {
     if (isPlainObject(object)) {
       this._extractHashValues(object, attributes);
@@ -219,14 +241,14 @@ export class Jbuilder {
   }
 
   /** @internal */
-  protected async _mergeBlock(key: unknown, block: () => unknown): Promise<unknown> {
+  protected async _mergeBlock(key: unknown, block: Block): Promise<unknown> {
     const currentValue = this._isBlank()
       ? BLANK
       : Object.hasOwn(this._attributes as object, this._key(key))
         ? (this._attributes as Record<string, unknown>)[this._key(key)]
         : BLANK;
     if (currentValue == null) throw NullError.build(key);
-    const newValue = await this._scope(block);
+    const newValue = await this._scope(() => block(this as never));
     return this._mergeValues(currentValue, newValue);
   }
 
@@ -289,7 +311,8 @@ export class Jbuilder {
     ) as (() => Promise<Attributes>)[];
     const results: unknown[] = [];
     for (const scope of scopes) results.push(await scope());
-    return results.filter((element) => element !== BLANK);
+    aryDelete(results, BLANK);
+    return results;
   }
 
   /** @internal */

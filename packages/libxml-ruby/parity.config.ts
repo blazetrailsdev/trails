@@ -3,7 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const NOT_CALLED = "not called by activesupport";
 
 export default {
-  sources: [{ name: "libxml-ruby", version: "5.0.5" }],
+  sources: [{ name: "libxml-ruby", version: "6.0.0" }],
   marks: ["unexported"],
   units: [{ name: "libxml-ruby", tsRoot: "packages/libxml-ruby/lib", testRoot: "packages/libxml-ruby/test/", privates: true }],
   unportedFiles: [
@@ -18,7 +18,7 @@ export default {
     { testFile: "/test_attributes.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_attr.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_canonicalize.rb", package: "libxml-ruby", reason: NOT_CALLED },
-    { testFile: "/test_deprecated_require.rb", package: "libxml-ruby", reason: NOT_CALLED },
+    { testFile: "/test_input_callbacks.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_document.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_document_write.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_dtd.rb", package: "libxml-ruby", reason: NOT_CALLED },

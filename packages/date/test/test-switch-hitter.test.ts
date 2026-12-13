@@ -186,6 +186,13 @@ describe("TestSH", () => {
     );
   });
 
+  it("ajd", () => {
+    expect(new RubyDate(2008, 1, 16).ajd).toEqual(new Rational(4908963, 2));
+    expect(new RubyDate(-11082381539297990n, 2, 19).ajd).toEqual(
+      new Rational(-8095679714453739481n, 2),
+    );
+  });
+
   it("ordinal", () => {
     let d = RubyDate.ordinal();
     expect([d.year, d.dayOfYear]).toEqual([-4712, 1]);

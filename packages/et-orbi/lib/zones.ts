@@ -1,9 +1,10 @@
-import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
+import { TZInfo, type Timezone, type TimezonePeriod } from "@blazetrails/tzinfo";
 import { Time } from "@blazetrails/date";
 import { File } from "@blazetrails/ruby-compat/file";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { getTzone, windowsZoneCodeX } from "./zone.js";
 
@@ -172,6 +173,27 @@ export function windowsZoneName(zoneName: string, time: Time): string {
       .map((x) => (x == null ? "" : String(x)))
       .join("");
   }
+}
+
+export function zoneAbbreviation(zoneName: string, time: Time): string {
+  const tz = TZInfo.Timezone.get(zoneName);
+
+  let ts: TimezonePeriod | -1;
+  try {
+    ts = tz.periodForLocal(time, true);
+  } catch {
+    ts = -1;
+  }
+  let tw: TimezonePeriod | -2;
+  try {
+    tw = tz.periodForLocal(time, false);
+  } catch {
+    tw = -2;
+  }
+
+  if (rbEqual(ts, tw)) return String((ts as TimezonePeriod).abbreviation);
+
+  return String(tz.periodForLocal(time.plus(2 * 3600)).abbreviation);
 }
 
 export function tweakZoneName(name: string): string {

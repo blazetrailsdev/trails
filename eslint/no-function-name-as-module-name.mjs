@@ -13,7 +13,7 @@
  * on a class (`typeof X`), an `AnyClass`-style `new (...) => T`, `this` in a
  * static member, or `x.constructor`. A type declaring its own `name` is not
  * reported: Minitest's spec classes override `name`
- * (`vendor/minitest/v6.0.0/lib/minitest/spec.rb:267-269`), which is not
+ * (`vendor/minitest/v6.0.6/lib/minitest/spec.rb:267-269`), which is not
  * `Module#name`. Write `rbModName(klass)` from `@blazetrails/ruby-compat`.
  * Runs in the packages listed in `no-function-name-as-module-name.json`
  * (only-grow).

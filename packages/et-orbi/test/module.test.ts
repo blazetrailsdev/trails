@@ -7,27 +7,25 @@ import {
   rbInspect,
   rbObjClass,
   rbObjRespondTo,
-  constGet,
   setEnv,
 } from "@blazetrails/ruby-compat";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EoTime, EtOrbi } from "../lib/et-orbi.js";
 import {
-  SpecTime,
+  TestTime,
   inZone,
-  isOneOf,
   isWindows,
   requireChronic,
   selectZones,
   unrequireChronic,
-} from "./support/spec-helper.js";
+} from "./support/test-helper.js";
 
 describe("EtOrbi", () => {
-  afterEach(() => {
+  beforeEach(() => {
     setEnv("TZ", env["_TZ"]);
-    SpecTime._zone = null;
+    TestTime._zone = null;
     EtOrbi._osZone = null;
-    SpecTime.activeSupportZone = null;
+    TestTime.activeSupportZone = null;
   });
 
   describe(".list_iso8601_zones", () => {
@@ -73,6 +71,9 @@ describe("EtOrbi", () => {
       ["2016-11-01 12:30:09-25:00", ["2016-11-01 12:30:09-25:00", null]],
 
       ["11/09/2002 2utopiaNada?3Nada", ["11/09/2002 2utopiaNada?3Nada", null]],
+
+      ["2012-10-28 03:00:00 EET", ["2012-10-28 03:00:00", "EET"]],
+      ["2012-10-28 03:00:00 Europe/Tallinn", ["2012-10-28 03:00:00", "Europe/Tallinn"]],
     ] as [string, [string, string | null]][]) {
       it(`returns ${rbInspect([str1, zone])} for ${rbInspect(str0)}`, () => {
         const [s1, z] = EtOrbi.extractZone(str0);
@@ -138,7 +139,7 @@ describe("EtOrbi", () => {
       expect(u.toDebugS()).toEqual("t 2015-12-13 14:30:00 +00:00 dst:false");
     });
 
-    it("takes the local TZ when it does not know the timezone", () => {
+    it("takes the local TZ when test does not know the timezone", () => {
       inZone("Europe/Moscow", () => {
         const ot = EtOrbi.parse("2015/03/08 01:59:59 Nada/Nada");
 
@@ -157,7 +158,7 @@ describe("EtOrbi", () => {
     });
 
     it("parses in the Rails-provided Time.zone (UTC)", () => {
-      SpecTime.activeSupportZone = "UTC";
+      TestTime.activeSupportZone = "UTC";
 
       const t = EtOrbi.parse("2019-01-01 12:10");
 
@@ -168,7 +169,7 @@ describe("EtOrbi", () => {
     });
 
     it("parses in the Rails-provided Time.zone (Asia/Shanghai)", () => {
-      SpecTime.activeSupportZone = "Asia/Shanghai";
+      TestTime.activeSupportZone = "Asia/Shanghai";
 
       const t = EtOrbi.parse("2019-01-01 12:10");
 
@@ -194,7 +195,7 @@ describe("EtOrbi", () => {
         expect(t.strftime("%F %T")).toEqual(t1.strftime("%F 13:00:00"));
       });
 
-      it("leverages it in a specified time zone", () => {
+      it("leverages test in a specified time zone", () => {
         const t = EtOrbi.parse("tomorrow at 22:00 America/New_York");
         const t1 = Time.now().plus(24 * 3600);
 
@@ -203,7 +204,7 @@ describe("EtOrbi", () => {
       });
 
       it("picks the Rails Time.zone (UTC) if available", () => {
-        SpecTime.activeSupportZone = "UTC";
+        TestTime.activeSupportZone = "UTC";
 
         const t = EtOrbi.parse("tomorrow");
         const t1 = Time.now().plus(24 * 3600);
@@ -215,7 +216,7 @@ describe("EtOrbi", () => {
       });
 
       it("picks the Rails Time.zone (Asia/Shanghai) if available", () => {
-        SpecTime.activeSupportZone = "Asia/Shanghai";
+        TestTime.activeSupportZone = "Asia/Shanghai";
 
         const t = EtOrbi.parse("tomorrow");
         const t1 = Time.now().plus(24 * 3600);
@@ -228,7 +229,7 @@ describe("EtOrbi", () => {
 
       describe("when parse(x, enable_chronic: false)", () => {
         it("does not pre-parse with Chronic", () => {
-          SpecTime.activeSupportZone = "America/Chicago";
+          TestTime.activeSupportZone = "America/Chicago";
 
           expect(rbObjClass(EtOrbi.parse("tomorrow"))).toEqual(EoTime);
 
@@ -259,18 +260,13 @@ describe("EtOrbi", () => {
       });
 
       it("filters options given to Chronic", () => {
-        SpecTime.activeSupportZone = "UTC";
-
-        const khronic = constGet(Object, "Khronic") as { parse(...args: unknown[]): unknown };
-        const parse = vi.spyOn(khronic, "parse");
+        TestTime.activeSupportZone = "UTC";
 
         const t = EtOrbi.parse("tomorrow", {
           zone: TZInfo.Timezone.get("UTC"),
           context: "future",
         });
         const t1 = Time.now().plus(24 * 3600);
-
-        expect(parse).toHaveBeenCalledWith("tomorrow", { context: "future" });
 
         expect(rbObjClass(t)).toEqual(EoTime);
         expect(t.zone.name).toEqual("UTC");
@@ -326,35 +322,32 @@ describe("EtOrbi", () => {
       it(`returns ${JSON.stringify(b)} for ${JSON.stringify(a)}`, () => {
         const z = EtOrbi.getTzone(a);
 
-        expect(z).not.toEqual(null);
+        expect(z).not.toBeNull();
         expect(z!.name).toEqual(b);
       });
     }
 
     for (const s of ["Asia/Paris", "Nada/Nada", "7", "06", "sun#3", "Mazda Zoom Zoom Stadium"]) {
       it(`returns nil for ${JSON.stringify(s)}`, () => {
-        expect(EtOrbi.getTzone(s)).toEqual(null);
+        expect(EtOrbi.getTzone(s)).toBeNull();
       });
     }
 
-    it("falls back to ENV['TZ'] if it doesn't know Time.now.zone", () => {
+    it("falls back to ENV['TZ'] if test doesn't know Time.now.zone", () => {
       let current: Timezone | null;
 
       try {
         current = EtOrbi.getTzone(":local");
 
-        SpecTime._zone = "中国标准时间";
+        TestTime._zone = "中国标准时间";
 
         inZone("Asia/Shanghai", () => {
-          expect(
-            isOneOf(
-              [EtOrbi.getTzone("Asia/Shanghai"), EtOrbi.getTzone("Asia/Chongqing")],
-              EtOrbi.getTzone(":local"),
-            ),
-          ).toBe(true);
+          expect([EtOrbi.getTzone("Asia/Shanghai"), EtOrbi.getTzone("Asia/Chongqing")]).toInclude(
+            EtOrbi.getTzone(":local"),
+          );
         });
       } finally {
-        SpecTime._zone = null;
+        TestTime._zone = null;
       }
 
       expect(EtOrbi.getTzone(":local")).toEqualRuby(current);
@@ -368,7 +361,7 @@ describe("EtOrbi", () => {
     ] as [string, string[]][]) {
       it(`returns the current timezone for :current in ${zone}`, () => {
         inZone(zone, () => {
-          expect(isOneOf(selectZones(targets), EtOrbi.getTzone(":local"))).toBeTruthy();
+          expect(selectZones(targets)).toInclude(EtOrbi.getTzone(":local"));
         });
       });
     }
@@ -388,7 +381,7 @@ describe("EtOrbi", () => {
   describe(".determine_local_tzone", () => {
     it("favours the local timezone", () => {
       inZone(":no_env_tz", () => {
-        SpecTime._zone = "Cape Verde Standard Time";
+        TestTime._zone = "Cape Verde Standard Time";
         EtOrbi._osZone = "";
 
         expect(EtOrbi.determineLocalTzone()!.name).toEqual("Atlantic/Cape_Verde");
@@ -397,18 +390,15 @@ describe("EtOrbi", () => {
 
     it("favours the local timezone", () => {
       inZone("Europe/Berlin", () => {
-        expect(
-          isOneOf(
-            selectZones(["Europe/Berlin", "Africa/Ceuta", "windows:CET"]),
-            EtOrbi.determineLocalTzone(),
-          ),
-        ).toBeTruthy();
+        expect(selectZones(["Europe/Berlin", "Africa/Ceuta", "windows:CET"])).toInclude(
+          EtOrbi.determineLocalTzone(),
+        );
       });
     });
 
     it("favours the local timezone (Mitteleuropaeische Sommerzeit)", () => {
       inZone(":no_env_tz", () => {
-        SpecTime._zone = "Mitteleurop\xE4ische Sommerzeit";
+        TestTime._zone = "Mitteleurop\xE4ische Sommerzeit";
         EtOrbi._osZone = "";
 
         expect(() => EtOrbi.determineLocalTzone()).not.toThrow();
@@ -417,14 +407,14 @@ describe("EtOrbi", () => {
 
     it("returns the local timezone", () => {
       inZone("America/Jamaica", () => {
-        expect(EtOrbi.determineLocalTzone()!.name).toEqual(
-          expect.toBeOneOf(["America/Jamaica", "America/Atikokan", "EST"]),
+        expect(["America/Jamaica", "America/Atikokan", "EST"]).toContain(
+          EtOrbi.determineLocalTzone()!.name,
         );
       });
     });
 
     it("returns the Rails-provided Time.zone.tzinfo if available", () => {
-      SpecTime.activeSupportZone = "Europe/Vilnius";
+      TestTime.activeSupportZone = "Europe/Vilnius";
 
       inZone(":no_env_tz", () => {
         expect(rbObjClass(EtOrbi.determineLocalTzone())).toEqual(TZInfo.DataTimezone);
@@ -433,7 +423,7 @@ describe("EtOrbi", () => {
     });
 
     it("gives precedence to ENV['TZ'] over Rails Time.zone.tzinfo", () => {
-      SpecTime.activeSupportZone = "Europe/Vilnius";
+      TestTime.activeSupportZone = "Europe/Vilnius";
 
       inZone("Asia/Tehran", () => {
         expect(rbObjClass(EtOrbi.determineLocalTzone())).toEqual(TZInfo.DataTimezone);
@@ -445,7 +435,7 @@ describe("EtOrbi", () => {
   describe(".zone", () => {
     it("is an alias to .determine_local_tzone", () => {
       inZone(":no_env_tz", () => {
-        SpecTime._zone = "Cape Verde Standard Time";
+        TestTime._zone = "Cape Verde Standard Time";
         EtOrbi._osZone = "";
 
         expect(EtOrbi.zone()!.name).toEqual("Atlantic/Cape_Verde");
@@ -459,9 +449,10 @@ describe("EtOrbi", () => {
         const t = EtOrbi.now();
         const n = Time.now();
 
-        expect(t.seconds).toBeBetween((n.minus(1) as Time).toF(), n.plus(1).toF());
+        expect(t.seconds > (n.minus(1) as Time).toF()).toBeTruthy();
+        expect(t.seconds < n.plus(1).toF()).toBeTruthy();
 
-        expect(t.zone.name).toEqual(expect.toBeOneOf(["Asia/Shanghai", "Asia/Chongqing"]));
+        expect(["Asia/Shanghai", "Asia/Chongqing"]).toContain(t.zone.name);
       });
     });
   });
@@ -642,20 +633,22 @@ describe("EtOrbi", () => {
           return [t, x];
         });
 
-        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors module_spec.rb:844
+        // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors module_test.rb:814
         if (typeof exp === "string") {
-          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_spec.rb:846
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_test.rb:815
           expect(rbObjRespondTo(eot, "toDebugS") ? (eot as EoTime).toDebugS() : eot).toEqual(exp);
         } else if (Array.isArray(exp)) {
           if (exp.every((e) => typeof e === "string")) {
-            // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_spec.rb:850
+            // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_test.rb:818
             expect((exp as unknown[]).includes(eot)).toEqual(true);
           } else {
-            // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_spec.rb:852
-            expect(eot).toBeBetween(exp[0], exp[1]);
+            // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_test.rb:820
+            expect((eot as EoTime).gt(exp[0])).toEqual(true);
+            // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_test.rb:821
+            expect((eot as EoTime).lt(exp[1])).toEqual(true);
           }
         } else {
-          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_spec.rb:855
+          // eslint-disable-next-line vitest/no-conditional-expect -- mirrors module_test.rb:824
           expect(eot).toEqualRuby(exp);
         }
       });
@@ -680,14 +673,11 @@ describe("EtOrbi", () => {
       Object.defineProperty(t, "zone", { get: () => "ECT" });
 
       inZone("Asia/Tbilisi", () => {
-        expect(() => {
-          console.log(rbInspect(EtOrbi.makeTime(t)));
-          EtOrbi.makeTime(t);
-        }).toThrow(/^Cannot determine timezone from "ECT"/);
+        expect(() => EtOrbi.makeTime(t)).toThrow(/^Cannot determine timezone from "ECT"/);
       });
     });
 
-    it("rejects unparseable input", () => {
+    it("rejects unparsable input", () => {
       expect(() => EtOrbi.makeTime("xxx")).toThrow(
         new ArgumentError('No time information in "xxx"'),
       );
@@ -710,9 +700,34 @@ describe("EtOrbi", () => {
       ["America/New_York", "2018-07-01", "EST4EDT"],
       ["America/Los_Angeles", "2017-10-30", "PST7PDT"],
       ["America/Los_Angeles", "2019-01-01", "PST8PDT"],
+
+      ["Europe/Tallinn", "2012-07-28", "EET-3EEST"],
+      ["Europe/Tallinn", "2012-10-28", "EET-3EEST"],
+      ["Europe/Tallinn", "2012-12-28", "EET-2EEST"],
     ] as [string, string, string][]) {
       it(`returns ${JSON.stringify(v)} for ${JSON.stringify(zone)} at ${time}`, () => {
         expect(EtOrbi.windowsZoneName(zone, Time.parse(time))).toEqual(v);
+      });
+    }
+  });
+
+  describe(".zone_abbreviation", () => {
+    for (const [zone, time, v] of [
+      ["Europe/Tallinn", "2012-07-28", "EEST"],
+      ["Europe/Tallinn", "2012-10-28", "EEST"],
+      ["Europe/Tallinn", "2012-12-28", "EET"],
+      ["Europe/Tallinn", "2012-03-25 02:00", "EET"],
+      ["Europe/Tallinn", "2012-03-25 03:00", "EEST"],
+      ["Europe/Tallinn", "2012-03-25 04:00", "EEST"],
+      ["Europe/Tallinn", "2012-03-25 05:00", "EEST"],
+      ["Europe/Tallinn", "2012-10-28 00:00", "EEST"],
+      ["Europe/Tallinn", "2012-10-28 02:59", "EEST"],
+      ["Europe/Tallinn", "2012-10-28 03:00", "EET"],
+      ["Europe/Tallinn", "2012-10-28 03:30", "EET"],
+      ["Europe/Tallinn", "2012-10-28 04:30", "EET"],
+    ] as [string, string, string][]) {
+      it(`returns ${JSON.stringify(v)} for ${JSON.stringify(zone)} at ${time}`, () => {
+        expect(EtOrbi.zoneAbbreviation(zone, Time.parse(time))).toEqual(v);
       });
     }
   });
@@ -731,7 +746,7 @@ describe("EtOrbi", () => {
 
   describe(".chronic_enabled?", () => {
     it("returns true by default", () => {
-      expect(EtOrbi.isChronicEnabled()).toEqual(true);
+      expect(EtOrbi.isChronicEnabled()).toBeTruthy();
     });
   });
 
@@ -743,7 +758,7 @@ describe("EtOrbi", () => {
     it("lets disable chronic parsing", () => {
       EtOrbi.setChronicEnabled(false);
 
-      expect(EtOrbi.isChronicEnabled()).toEqual(false);
+      expect(EtOrbi.isChronicEnabled()).toBe(false);
     });
   });
 });

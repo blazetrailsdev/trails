@@ -8,4 +8,4 @@ source "https://rubygems.org"
 
 gem "activerecord", "8.1.4.1"     # tracks rails ref in vendor/sources.ts
 gem "sqlite3", "~> 2.1"         # matches AR 8.1.4.1 declared dependency range
-gem "minitest", "~> 5.25"       # canonicalize_test.rb
+gem "minitest", "~> 6.0"        # canonicalize_test.rb

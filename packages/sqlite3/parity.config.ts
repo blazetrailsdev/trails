@@ -3,7 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const NOT_CALLED = "not called by activerecord";
 
 export default {
-  sources: [{ name: "sqlite3", version: "v2.7.3" }],
+  sources: [{ name: "sqlite3", version: "v2.9.4" }],
   marks: ["arm-throw"],
   units: [{ name: "sqlite3", tsRoot: "packages/sqlite3/lib", testGlobs: ["packages/sqlite3/test/**/*.test.ts", "packages/sqlite3/test/**/behaviors/*-behavior.ts"], privates: true }],
   unportedFiles: [
