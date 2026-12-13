@@ -122,8 +122,8 @@ export class Job extends Record {
       const jobs = await this.createAllFromActiveJobs(activeJobs);
       const enqueuedJobs = await this.prepareAllForExecution(jobs as Job[]);
       for (const enqueuedJob of enqueuedJobs as Job[]) {
-        activeJobsByJobId[enqueuedJob.active_job_id!].providerJobId = enqueuedJob.id;
-        activeJobsByJobId[enqueuedJob.active_job_id!].successfullyEnqueued = true;
+        activeJobsByJobId.get(enqueuedJob.active_job_id!)!.providerJobId = enqueuedJob.id;
+        activeJobsByJobId.get(enqueuedJob.active_job_id!)!.successfullyEnqueued = true;
       }
       return enqueuedJobs;
     });

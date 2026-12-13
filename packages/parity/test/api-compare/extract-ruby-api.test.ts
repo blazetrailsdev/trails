@@ -393,6 +393,19 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
         ],
         targets: { action_controller: ["ActionController::Base"] },
       });
+      const dropped = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = ApiExtractor.new
+        %w[railtie.rb base.rb].each { |rel| ex.process_file(File.join(${JSON.stringify(dir)}, rel), ${JSON.stringify(dir)}) }
+        ex.drop_files!([File.join(${JSON.stringify(dir)}, "railtie.rb")], ${JSON.stringify(dir)})
+        puts JSON.generate(classes: ex.classes.keys, modules: ex.modules.keys, mixins: ex.hook_mixins.length)
+      `;
+      expect(JSON.parse(execFileSync("ruby", ["-e", dropped], { encoding: "utf-8" }))).toEqual({
+        classes: ["ActionController::Base"],
+        modules: ["ActionController"],
+        mixins: 1,
+      });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

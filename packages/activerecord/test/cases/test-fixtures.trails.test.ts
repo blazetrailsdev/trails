@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -129,7 +130,7 @@ describe("TestFixtures::ClassMethods", () => {
 
 describe("TestFixtures#method_missing", () => {
   type Instance = {
-    _loadedFixtures: Record<string, { fixtures: Record<string, unknown> }>;
+    _loadedFixtures: Hash<string, { fixtures: Record<string, unknown> }>;
     _fixtureCache: Record<string, Record<string, unknown>>;
     topics(...names: unknown[]): unknown;
     developers?: unknown;
@@ -141,7 +142,8 @@ describe("TestFixtures#method_missing", () => {
     include(k, TestFixtures);
     (k as unknown as Host).fixtures("topics");
     instance = new k("a test") as unknown as Instance;
-    instance._loadedFixtures = { topics: { fixtures: { first: { find: async () => "first" } } } };
+    instance._loadedFixtures = new Hash();
+    instance._loadedFixtures.set("topics", { fixtures: { first: { find: async () => "first" } } });
     instance._fixtureCache = {};
   });
 

@@ -110,7 +110,7 @@ export function rootTestCase(): TestCaseClass {
         await resolveFixtureClassNames(testKlass);
         await super.beforeSetup();
 
-        for (const [fsName, fixtureSet] of Object.entries(this._loadedFixtures)) {
+        for (const [fsName, fixtureSet] of this._loadedFixtures) {
           const cache = (this._fixtureCache[fsName] ??= {});
           for (const [label, fixture] of Object.entries(fixtureSet.fixtures)) {
             cache[label] = fixtureSet.modelClass ? await fixture.find() : fixture.toHash();

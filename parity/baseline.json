@@ -1,10 +1,5 @@
 [
   {
-    "pattern": "i18n_railtie.rb",
-    "package": "activesupport",
-    "reason": "CONVERGEABLE activesupport-port-i18n-railtie"
-  },
-  {
     "pattern": "adapters/trilogy",
     "testFile": "adapters/trilogy/",
     "reason": "Trilogy is a C extension for Ruby with no Node.js equivalent, and wrapping the mysql2 npm driver under Rails' TrilogyAdapter name would invent a second Mysql2Adapter. MySQL connections go through Mysql2Adapter instead. PERMANENT: CLAUDE.md \u00a7 \"Trilogy is out of scope\"."

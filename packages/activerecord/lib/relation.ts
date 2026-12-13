@@ -733,9 +733,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return groupBy(await this.toArray(), fn);
   }
 
-  async indexBy<K extends string>(fn: (record: T) => K): Promise<Record<K, T>>;
-  async indexBy<K>(fn: (record: T) => K): Promise<Hash<K, T>>;
-  async indexBy<K>(fn: (record: T) => K): Promise<Record<string, T> | Hash<K, T>> {
+  async indexBy<K>(fn: (record: T) => K): Promise<Hash<K, T>> {
     return ENUMERABLE_DELEGATES.indexBy(await this.toArray(), fn);
   }
 

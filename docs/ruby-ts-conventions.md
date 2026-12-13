@@ -190,6 +190,26 @@ flattens both segments onto one file, so
 `commands/unused-routes.ts`). The directory and the file's stem must agree;
 anything else takes the plain kebab-case rule.
 
+### Framework railties
+
+A framework's railtie is ported in `@blazetrails/trailties`, because the
+framework's own package cannot depend on it. The Ruby extractor records the
+file under `trailties` with its framework directory (`railtiePaths` in
+vendor/sources.ts), and it maps to `trailties/<framework>.ts`:
+
+| Ruby file                                  | TS file                          |
+| ------------------------------------------ | -------------------------------- |
+| `trailties:action_controller/railtie.rb`   | `trailties/action-controller.ts` |
+| `trailties:action_dispatch/railtie.rb`     | `trailties/action-dispatch.ts`   |
+| `trailties:action_mailer/railtie.rb`       | `trailties/action-mailer.ts`     |
+| `trailties:action_view/railtie.rb`         | `trailties/action-view.ts`       |
+| `trailties:active_job/railtie.rb`          | `trailties/active-job.ts`        |
+| `trailties:active_model/railtie.rb`        | `trailties/active-model.ts`      |
+| `trailties:active_record/railtie.rb`       | `trailties/active-record.ts`     |
+| `trailties:active_support/railtie.rb`      | `trailties/active-support.ts`    |
+| `trailties:global_id/railtie.rb`           | `trailties/global-id.ts`         |
+| `trailties:active_support/i18n_railtie.rb` | `trailties/i18n.ts`              |
+
 ## Skipped methods
 
 parity:api never expects a TS counterpart for these Ruby methods:
