@@ -820,10 +820,7 @@ export class FileUtils {
   }
 
   /**
-   * `fu_clean_components` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2527-2542`). MRI's
-   * `path.chomp!(regexp, "")` at `:2535` is an `ArgumentError`, since `chomp!`
-   * takes one argument; this is the `sub!` that line means.
-   *
+   * `fu_clean_components` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2527-2542`), as {@link fuCleanComponentsAsync}.
    * @missingRailsCall chomp! — PERMANENT
    * @noRailsEquivalent PERMANENT
    */

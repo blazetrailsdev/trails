@@ -1,4 +1,5 @@
 import { syncBuiltinLoader } from "./builtin-module.js";
+import { NotImplementedError } from "./not-implemented-error.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface WorkerAdapter {
@@ -32,17 +33,6 @@ interface WebWorker {
   onerror: ((event: { message?: string }) => void) | null;
   postMessage(message: unknown, transfer: ArrayBufferLike[]): void;
   terminate(): void;
-}
-
-const registry = new Map<string, WorkerAdapter>();
-let currentAdapterName: string | null = null;
-
-/**
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function registerWorkerAdapter(name: string, adapter: WorkerAdapter): void {
-  registry.set(name, adapter);
 }
 
 const CALL = `const call = async (data, post) => {
@@ -134,26 +124,7 @@ function hostAdapter(): WorkerAdapter | null {
  * @noRailsEquivalent PERMANENT
  */
 export async function getWorkerAsync(): Promise<WorkerAdapter> {
-  if (currentAdapterName !== null) {
-    const adapter = registry.get(currentAdapterName);
-    if (!adapter) throw new Error(`Worker adapter "${currentAdapterName}" is not registered.`);
-    return adapter;
-  }
   const adapter = hostAdapter();
   if (adapter) return adapter;
-  throw new Error(
-    "No worker adapter configured. Call registerWorkerAdapter(name, adapter) and set workerAdapterConfig.adapter to that name.",
-  );
+  throw new NotImplementedError("getWorkerAsync needs worker_threads or Web Workers");
 }
-
-/** @noRailsEquivalent PERMANENT */
-export const workerAdapterConfig = {
-  /** @noRailsEquivalent PERMANENT */
-  get adapter(): string | null {
-    return currentAdapterName;
-  },
-  /** @noRailsEquivalent PERMANENT */
-  set adapter(name: string | null) {
-    currentAdapterName = name;
-  },
-};

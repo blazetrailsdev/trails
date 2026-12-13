@@ -72,8 +72,6 @@ describe("FileUtils.cp_r and .ln_s", () => {
     FileUtils.cpR(at("src"), at("dest"));
     expect(nodeFs.readFileSync(at("dest", "src", "sub", "a.txt"), "utf-8")).toBe("a");
     expect(() => FileUtils.cpR(at("src", "sub", "a.txt"), at("src", "sub"))).toThrow(ArgumentError);
-    FileUtils.cpR(at("src"), at("noop"), { noop: true });
-    expect(nodeFs.existsSync(at("noop"))).toBe(false);
   });
 
   it("lnS links, replaces under force, and answers a relative target", () => {

@@ -1,11 +1,7 @@
 import { resolveObjectURL } from "node:buffer";
 import { Worker as NodeWorker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  getWorkerAsync,
-  registerWorkerAdapter,
-  workerAdapterConfig,
-} from "../lib/worker-adapter.js";
+import { getWorkerAsync } from "../lib/worker-adapter.js";
 
 const calls = new URL("./fixtures/worker/calls.mjs", import.meta.url);
 
@@ -78,12 +74,4 @@ describe.each(["node", "web"])("the %s worker adapter", (host) => {
     clearInterval(timer);
     expect(ticks).toBeGreaterThan(5);
   });
-});
-
-it("getWorkerAsync answers the adapter registerWorkerAdapter was given", async () => {
-  const adapter = { run: async () => "host" };
-  registerWorkerAdapter("host", adapter);
-  workerAdapterConfig.adapter = "host";
-  expect(await getWorkerAsync()).toBe(adapter);
-  workerAdapterConfig.adapter = null;
 });
