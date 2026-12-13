@@ -10,16 +10,15 @@ import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { Trails } from "../../lib/trails.js";
 
-const RUNNER = process.env.ISOLATION_RUNNER;
+const PLAIN_NODE = process.env.ISOLATION_DIST === "1";
 
 class PlainNodeChildTest extends TestCase {}
 include(PlainNodeChildTest, Isolation);
 registerSpecType(/^PlainNodeChildTest$/, PlainNodeChildTest);
 
-describe.skipIf(RUNNER === undefined)("PlainNodeChildTest", { timeout: 120_000 }, () => {
+describe.skipIf(!PLAIN_NODE)("PlainNodeChildTest", { timeout: 120_000 }, () => {
   it("runs the test file without Vitest's worker", () => {
     expect(process.argv[1]).toMatch(/isolation\/child\/runner\.mjs$/);
   });
@@ -46,8 +45,9 @@ describe.skipIf(RUNNER === undefined)("PlainNodeChildTest", { timeout: 120_000 }
   });
 });
 
-describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, () => {
-  function run(source: string, testOpts: string) {
+describe.skipIf(!PLAIN_NODE)("PlainNodeRunner", { timeout: 120_000 }, () => {
+  async function run(source: string, testOpts: string) {
+    const { RUNNER } = await import("../support/isolation/plain-node-subprocess.js");
     const dir = mkdtempSync(join(tmpdir(), "plain-node-child-"));
     onTestFinished(() => rmSync(dir, { recursive: true }));
     const file = join(dir, "child.ts");
@@ -55,24 +55,24 @@ describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, (
       file,
       `import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";\n${source}`,
     );
-    const [command, ...args] = Shellwords.shellwords(RUNNER!);
+    const [command, ...args] = RUNNER;
     return spawnSync(command, [...args, file, testOpts], { encoding: "utf8" });
   }
 
-  it("exits with an error when no test has the name", () => {
-    const { status, stderr } = run(`it("runs", () => {});`, "-t=^no such test$");
+  it("exits with an error when no test has the name", async () => {
+    const { status, stderr } = await run(`it("runs", () => {});`, "-t=^no such test$");
     expect(status).toBe(1);
     expect(stderr).toMatch(/No test in .*child\.ts matches -t=\^no such test\$/);
   });
 
-  it("exits cleanly when the test and its hooks pass", () => {
-    expect(run(`afterEach(() => {}); it("runs", () => {});`, "-t=^runs$").status).toBe(0);
+  it("exits cleanly when the test and its hooks pass", async () => {
+    expect((await run(`afterEach(() => {}); it("runs", () => {});`, "-t=^runs$")).status).toBe(0);
   });
 
   it.each(["beforeAll", "beforeEach", "afterEach", "afterAll"])(
     "exits with an error and prints it when %s raises",
-    (hook) => {
-      const { status, stderr } = run(
+    async (hook) => {
+      const { status, stderr } = await run(
         `${hook}(() => { throw new Error("raised in ${hook}"); }); it("runs", () => {});`,
         "-t=^runs$",
       );
@@ -83,15 +83,15 @@ describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, (
 
   it.each(["expect.assertions(1)", "expect.hasAssertions()"])(
     "exits with an error when %s is not met",
-    (call) => {
-      const { status, stderr } = run(`it("runs", () => { ${call}; });`, "-t=^runs$");
+    async (call) => {
+      const { status, stderr } = await run(`it("runs", () => { ${call}; });`, "-t=^runs$");
       expect(status).toBe(1);
       expect(stderr).toMatch(/expected (number of assertions to be 1|any number of assertion)/);
     },
   );
 
-  it("exits cleanly when the expected number of assertions ran", () => {
+  it("exits cleanly when the expected number of assertions ran", async () => {
     const source = `it("runs", () => { expect.assertions(1); expect(1).toBe(1); });`;
-    expect(run(source, "-t=^runs$").status).toBe(0);
+    expect((await run(source, "-t=^runs$")).status).toBe(0);
   });
 });
