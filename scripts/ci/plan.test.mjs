@@ -473,12 +473,18 @@ describe("plan: ci-plan-remaining-lanes", () => {
     expect(off).toEqual(["build-and-typecheck", "lint", "promise-counts"]);
   });
 
-  it("runs quickstart on a sweep or a release only", () => {
+  it("runs quickstart on a sweep, a release or a ready PR that touches the generators", () => {
     const expected = Object.fromEntries(
       Object.keys(UNDEFERRED).map((k) => [k, ["schedule", "dispatch", "release"].includes(k)]),
     );
     expect(matrixFor("quickstart", ALL_OFF)).toEqual({ ...expected, release: false });
     expect(runs("quickstart", { ...ALL_OFF, release: "true" }, DRAFT_PR)).toBe(true);
+    const generators = { ...ALL_OFF, generators_affected: "true" };
+    expect(runs("quickstart", generators)).toBe(true);
+    expect(runs("quickstart", generators, DRAFT_PR)).toBe(false);
+    expect(runs("quickstart", generators, EVENTS.push)).toBe(false);
+    expect(runs("quickstart", { ...generators, docs_only: "true" })).toBe(false);
+    expect(runs("quickstart", { ...ALL_ON, generators_affected: "false" })).toBe(false);
   });
 
   it("splits the comparison on comparison_scope", () => {

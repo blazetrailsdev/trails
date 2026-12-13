@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -869,6 +870,15 @@ describe("all/ fixture sets — explicit enumeration", () => {
 });
 
 describe("useFixtures type contract", () => {
+  const seats = TopLevel as Record<string, unknown>;
+  const seated = ["Topic", "Post"].map((name) => [name, Object.hasOwn(seats, name), seats[name]]);
+  afterAll(() => {
+    for (const [name, wasSeated, klass] of seated as [string, boolean, unknown][]) {
+      if (wasSeated) seats[name] = klass;
+      else delete seats[name];
+    }
+  });
+
   class Topic extends Base {
     declare title: string;
     static {

@@ -7,6 +7,7 @@ import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
 import { loadSingularTarget } from "../../support/load-singular-target.js";
 import { AssociationScope, ReflectionProxy } from "../../../lib/associations/association-scope.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -522,6 +523,7 @@ describe("AssociationScope", () => {
     }
     constSet(TopLevel, "UuidTarget", UuidTarget);
     DescendantsTracker.registerSubclass(Base, UuidTarget);
+    restoreSeatOnFinish("UuidComment");
     constSet(TopLevel, "UuidComment", UuidComment);
     DescendantsTracker.registerSubclass(Base, UuidComment);
     const comment = new UuidComment({

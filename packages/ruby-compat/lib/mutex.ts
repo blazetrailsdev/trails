@@ -81,6 +81,7 @@ export class Mutex {
    */
   async lock(): Promise<this> {
     const data = mutexData(this);
+    const fiber = Fiber.current();
 
     const predecessor = data.chain;
     let unlock!: () => void;
@@ -96,7 +97,7 @@ export class Mutex {
     }
 
     data.fiber = Symbol("mutex");
-    data.owner = Fiber.current();
+    data.owner = fiber;
     data.release = () => {
       data.fiber = null;
       data.release = null;
@@ -108,16 +109,19 @@ export class Mutex {
   }
 
   /**
-   * `vendor/ruby/v3.3.11/thread_sync.c:548` `rb_mutex_unlock`.
+   * `vendor/ruby/v3.3.11/thread_sync.c:548` `rb_mutex_unlock`. `fiber` is
+   * `rb_mutex_unlock_th`'s (`:496`): a caller unlocking after an await passes
+   * the Fiber that locked, which `Fiber.current()` no longer answers without
+   * `AsyncLocalStorage`.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#unlock`
    * (`vendor/ruby/v3.3.11/thread_sync.c:548`).
    */
-  unlock(): this {
+  unlock(fiber: Fiber = Fiber.current()): this {
     const data = mutexData(this);
     if (data.release === null) {
       throw new ThreadError("Attempt to unlock a mutex which is not locked");
-    } else if (data.owner !== Fiber.current()) {
+    } else if (data.owner !== fiber) {
       throw new ThreadError("Attempt to unlock a mutex which is locked by another thread/fiber");
     }
     data.release();

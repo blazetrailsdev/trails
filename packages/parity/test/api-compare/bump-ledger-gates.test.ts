@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
+import { promisify } from "util";
 import { serializeBaseline } from "../../lib/api-compare/baseline-json.js";
 
 const root = vi.hoisted(() => ({ dir: "" }));
@@ -290,4 +292,73 @@ describe("receipt-audit main", () => {
       }
     });
   }
+});
+
+describe("lint-bump-ledger main", () => {
+  const LEDGER = "vendor/rails/bump-ledger/rails.json";
+  const ledgerRow = (rubyName: string) => ({
+    package: "activerecord",
+    rubyFile: RUBY_FILE,
+    rubyName,
+    kind: "drift",
+    from: "v8.0.2",
+    to: "v8.0.5",
+  });
+  const git = async (...args: string[]) =>
+    await promisify(execFile)(
+      "git",
+      [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: root.dir },
+    );
+  const commit = async (message: string) => {
+    await git("add", "-A");
+    await git("commit", "-q", "--allow-empty", "-m", message);
+  };
+
+  async function mergeCheckout(prRows: string[]): Promise<void> {
+    await writeJson("vendor/sources.lock.json", { sources: { rails: { ref: "v8.0.5" } } });
+    await writeJson(
+      "packages/activerecord/parity/body-pins.json",
+      [LEDGERED, UNLEDGERED].map((rubyName) => ({
+        package: "activerecord",
+        rubyFile: RUBY_FILE,
+        rubyName,
+        digest: "old",
+      })),
+    );
+    await writeJson(LEDGER, [ledgerRow(LEDGERED)]);
+    await git("init", "-q", "-b", "main");
+    await commit("fork");
+    await git("checkout", "-q", "-b", "pr");
+    await writeJson(LEDGER, prRows.map(ledgerRow));
+    await commit("pr");
+    await git("checkout", "-q", "main");
+    await writeJson(LEDGER, []);
+    await commit("burndown");
+    await git("merge", "-q", "--no-ff", "-s", "ours", "-m", "merge", "pr");
+    await writeJson(LEDGER, prRows.filter((name) => name !== LEDGERED).map(ledgerRow));
+    await git("add", "-A");
+    await git("commit", "-q", "--amend", "--allow-empty", "--no-edit");
+  }
+
+  it("does not blame the PR for a row main deleted after the fork", async () => {
+    const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
+    await mergeCheckout([LEDGERED]);
+    expect(await main([])).toBe(0);
+  });
+
+  it("reds a row the PR adds without moving the source's ref", async () => {
+    const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
+    await mergeCheckout([LEDGERED, UNLEDGERED]);
+    expect(await main([])).toBe(1);
+    expect(vi.mocked(console.error).mock.calls.join()).toMatch(/1 problem row[^]*added .*:order/);
+  });
 });

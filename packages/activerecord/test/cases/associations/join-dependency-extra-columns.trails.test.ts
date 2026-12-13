@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
 import { aliasedRow } from "../../support/join-dependency-aliased-row.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import { Nodes } from "@blazetrails/arel";
@@ -33,8 +34,10 @@ describe("JoinDependency extra columns in instantiate", () => {
     for (const m of [Post, Comment]) {
       m._reflections = {};
     }
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
     Associations.hasMany.call(Post, "comments", { className: "Comment" });
