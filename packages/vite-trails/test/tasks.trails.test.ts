@@ -17,6 +17,29 @@ describe("vite.rake", () => {
     );
   });
 
+  function stubRun() {
+    return vi
+      .spyOn(
+        CLI.Install.prototype as unknown as {
+          runWithCapture(command: string, options: object): unknown;
+        },
+        "runWithCapture",
+      )
+      .mockResolvedValue(undefined);
+  }
+
+  async function install(times = 1): Promise<void> {
+    await Dir.chdir(rootDir.toString(), async () => {
+      await ViteAssets.reloadWith({
+        root: rootDir.toString(),
+        mode: "development",
+      }).prewarmConfig();
+      await import("../lib/tasks/vite.rake.js");
+      const task = await Task.get("vite:install");
+      for (let i = 0; i < times; i++) await task.execute();
+    });
+  }
+
   afterEach(async () => {
     vi.restoreAllMocks();
     await FileUtils.rmRfAsync(rootDir.toString());
@@ -28,16 +51,11 @@ describe("vite.rake", () => {
   });
 
   it("vite:install adds vite-plugin-ruby to the generated vite.config.ts, once", async () => {
-    const installJsPackages = vi
-      .spyOn(
-        CLI.Install.prototype as unknown as { installJsPackages(deps: string): unknown },
-        "installJsPackages",
-      )
-      .mockResolvedValue(undefined);
+    const run = stubRun();
     const config = rootDir.join("vite.config.ts").toString();
     await File.writeAsync(
       config,
-      `import { trailsPlugin } from "@blazetrails/vite-plugin-trails";\nexport default { plugins: [trailsPlugin({ server: true })] };\n`,
+      `import { other } from "./other.ts";\nexport default { plugins: [other({ server: true })] };\n`,
     );
     await File.writeAsync(
       rootDir.join("package.json").toString(),
@@ -45,29 +63,22 @@ describe("vite.rake", () => {
     );
     const application = rootDir.join("config/application.ts").toString();
     await FileUtils.mkdirPAsync(rootDir.join("config").toString());
+    await FileUtils.mkdirPAsync(rootDir.join("app/javascript").toString());
     await File.writeAsync(
       application,
       `import "./boot.ts";\n\nimport "@blazetrails/trailties/all";\n\nawait 0;\n`,
     );
-    await Dir.chdir(rootDir.toString(), async () => {
-      await ViteAssets.reloadWith({
-        root: rootDir.toString(),
-        mode: "development",
-      }).prewarmConfig();
-      await import("../lib/tasks/vite.rake.js");
-      const task = await Task.get("vite:install");
-      await task.execute();
-      await task.execute();
-    });
+    await install(2);
 
     expect(await File.readAsync(application)).toBe(
-      `import "./boot.ts";\n\nimport "@blazetrails/trailties/all";\nimport type {} from "@blazetrails/vite-trails";\n\nawait 0;\n`,
+      `import type {} from "@blazetrails/vite-trails";\nimport "./boot.ts";\n\nimport "@blazetrails/trailties/all";\n\nawait 0;\n`,
     );
-    expect(installJsPackages).toHaveBeenCalledWith(
-      `vite-plugin-ruby@${ViteAssets.DEFAULT_PLUGIN_VERSION}`,
+    expect(run).toHaveBeenCalledWith(
+      `npm add -D vite-plugin-ruby@${ViteAssets.DEFAULT_PLUGIN_VERSION}`,
+      { stdinData: "\n" },
     );
     expect(await File.readAsync(config)).toBe(
-      `import RubyPlugin from "vite-plugin-ruby";\nimport { trailsPlugin } from "@blazetrails/vite-plugin-trails";\nexport default { plugins: [RubyPlugin(), trailsPlugin({ server: true })] };\n`,
+      `import RubyPlugin from "vite-plugin-ruby";\nimport { other } from "./other.ts";\nexport default { plugins: [RubyPlugin(), other({ server: true })] };\n`,
     );
     expect(await File.readAsync(rootDir.join("config/vite.json").toString())).toContain(
       `"sourceCodeDir": "app/javascript"`,
@@ -75,5 +86,37 @@ describe("vite.rake", () => {
     expect(await File.readAsync(rootDir.join("Procfile.dev").toString())).toContain(
       "vite: bin/vite dev",
     );
+  });
+
+  it("vite:install runs in an app with no package.json", async () => {
+    const run = stubRun();
+
+    await install();
+
+    expect(run).toHaveBeenCalledOnce();
+    expect(await File.readAsync(rootDir.join("vite.config.ts").toString())).toContain(
+      "RubyPlugin()",
+    );
+  });
+
+  it("vite:install runs in an app that is not an ES module", async () => {
+    stubRun();
+    await File.writeAsync(rootDir.join("package.json").toString(), "{}");
+
+    await install();
+
+    expect(await File.readAsync(rootDir.join("vite.config.mts").toString())).toContain(
+      "RubyPlugin()",
+    );
+  });
+
+  it("vite:install leaves a vite.config.ts whose plugins it cannot find", async () => {
+    stubRun();
+    const config = rootDir.join("vite.config.ts").toString();
+    await File.writeAsync(config, "export default { plugins: list() };\n");
+
+    await install();
+
+    expect(await File.readAsync(config)).toBe("export default { plugins: list() };\n");
   });
 });

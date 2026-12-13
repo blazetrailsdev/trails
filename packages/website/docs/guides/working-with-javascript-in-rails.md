@@ -88,8 +88,9 @@ An existing app can switch at any time:
 - To one process, write `trailsPlugin({ server: true })` in `vite.config.ts` and
   delete `bin/dev` and `Procfile.dev`. Start `bin/trails server` where
   `bin/setup` starts `bin/dev`.
-- To two processes, write `trailsPlugin()` and restore the three files.
-  `trails app:update` writes them again once `server: true` is gone.
+- To two processes, write `trailsPlugin()` and run `bin/trails app:update`, which
+  writes `bin/dev`, `Procfile.dev` and the `bin/setup` that starts `bin/dev`.
+  Then add the line `vite: bin/vite dev` to `Procfile.dev`.
 
 Production is the same either way: `trails server` never starts Vite there.
 

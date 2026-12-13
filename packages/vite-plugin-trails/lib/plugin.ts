@@ -557,7 +557,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
 
     hotUpdate({ file }) {
       if (!api.server || this.environment.name !== "ssr") return;
-      if (!file.startsWith(`${root}${VIEWS}`) || !file.endsWith(".tse")) notify(file);
+      if (!file.startsWith(`${root}${VIEWS}`)) notify(file);
       return [];
     },
 

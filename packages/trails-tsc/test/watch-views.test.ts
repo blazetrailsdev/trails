@@ -66,18 +66,23 @@ describe("watchViews", () => {
     }
   }, 30_000);
 
-  it("settles when two watchers share the views", async () => {
+  it("settles when two watchers share the views and the output", async () => {
     const cwd = mkScratch();
     fs.mkdirSync(path.join(cwd, "app/views"), { recursive: true });
     const events: number[] = [];
+    const errors: Error[] = [];
     const watch = (watcher: number) =>
       watchViews({
         cwd,
-        outDir: `.trails-${watcher}`,
         debounceMs: 5,
         onRebuild: ({ kind }) => kind === "change" && events.push(watcher),
+        onError: (error) => errors.push(error),
       });
+    fs.writeFileSync(path.join(cwd, "app/views/kept.html.tse"), "kept");
     const handles = [await watch(1), await watch(2)];
+    const kept = path.join(cwd, ".trails/views/kept.html.tse.js");
+    let missing = 0;
+    const served = setInterval(() => !fs.existsSync(kept) && missing++, 1);
     try {
       fs.writeFileSync(path.join(cwd, "app/views/home.html.tse"), "<%= name %>");
       await waitFor(() => events.includes(1) && events.includes(2));
@@ -85,8 +90,31 @@ describe("watchViews", () => {
       const settled = events.length;
       await new Promise((resolve) => setTimeout(resolve, 1500));
       expect(events).toHaveLength(settled);
+      expect(errors).toEqual([]);
+      expect(missing).toBe(0);
+      expect(fs.existsSync(path.join(cwd, ".trails/views/home.html.tse.js"))).toBe(true);
+      expect(
+        fs.readdirSync(path.join(cwd, ".trails")).filter((f) => f.startsWith(".views")),
+      ).toEqual([]);
     } finally {
+      clearInterval(served);
       for (const handle of handles) handle.close();
+    }
+  }, 30_000);
+
+  it("rebuilds a template of any registered handler", async () => {
+    const cwd = mkScratch();
+    fs.mkdirSync(path.join(cwd, "app/views"), { recursive: true });
+    const source = path.join(cwd, "app/views/feed.html.raw");
+    fs.writeFileSync(source, "one");
+    const handle = await watchViews({ cwd, debounceMs: 5 });
+    const emitted = path.join(cwd, ".trails/views/feed.html.raw.js");
+    try {
+      expect(fs.readFileSync(emitted, "utf8")).toContain("one");
+      fs.writeFileSync(source, "two");
+      await waitFor(() => fs.readFileSync(emitted, "utf8").includes("two"));
+    } finally {
+      handle.close();
     }
   }, 30_000);
 

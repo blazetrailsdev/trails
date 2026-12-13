@@ -9,6 +9,7 @@ import type { ThorClass } from "@blazetrails/thor";
 import * as ThorActions from "@blazetrails/thor/actions";
 import { Base } from "../../command/base.js";
 import { Trails } from "../../trails.js";
+import { viteHandler } from "../../vite-handler.js";
 import { AppGenerator } from "../../generators/trails/app/app-generator.js";
 
 export class UpdateCommand extends Base {
@@ -135,20 +136,10 @@ export class UpdateCommand extends Base {
           (config.generators() as unknown as { systemTests(): unknown }).systemTests() == null,
         skipAssetPipeline: this.assetPipeline() == null,
         skipBootsnap: !constDefined(TopLevel, "Bootsnap"),
-        devServer: (await this.isInProcess()) ? "in-process" : undefined,
+        devServer: (await viteHandler(Trails.root()!.toString())) && "in-process",
       },
       ...Object.fromEntries(this.options.toHash()),
     };
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private async isInProcess(): Promise<boolean> {
-    const config = File.join(Trails.root()!, "vite.config.ts");
-    if (!(await File.isExistAsync(config))) return false;
-    return /\btrailsPlugin\(\{[^}]*\bserver: true\b/.test(await File.readAsync(config));
   }
 
   /** @internal */

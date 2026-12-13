@@ -59,6 +59,7 @@ export async function watchViews(opts: WatchViewsOptions = {}): Promise<WatchHan
     }
   };
 
+  const { Template } = await import("@blazetrails/actionview");
   let building = runBuild(undefined, "initial");
   await building;
   await fs.promises.mkdir(viewsDir, { recursive: true });
@@ -78,7 +79,8 @@ export async function watchViews(opts: WatchViewsOptions = {}): Promise<WatchHan
       lastTrigger = undefined;
     } else {
       const name = typeof filename === "string" ? filename : String(filename);
-      if (!name.endsWith(".tse")) return;
+      const extension = path.extname(name).slice(1);
+      if (!Template.templateHandlerExtensions().includes(extension)) return;
       const trigger = name.split(path.sep).join("/");
       if (built.has(trigger) && (await read(trigger)) === built.get(trigger)) return;
       lastTrigger = trigger;
