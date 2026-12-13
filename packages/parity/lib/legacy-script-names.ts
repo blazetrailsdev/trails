@@ -91,11 +91,6 @@ export const SKIPPED_PATHS: readonly string[] = [
   path.join("scripts", "schema-compare", "output"),
 ];
 
-/**
- * `write-json-manifest`'s staging files (`<outPath>.<n>.tmp.json`): a gate
- * writing a manifest beside this scan renames one away between the listing and
- * the read.
- */
 const STAGING_FILE = /\.\d+\.tmp\.json$/;
 
 const TEXT_EXTENSIONS = new Set([

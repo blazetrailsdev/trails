@@ -323,7 +323,6 @@ describe("lint-bump-ledger main", () => {
     await git("commit", "-q", "--allow-empty", "-m", message);
   };
 
-  /** A GitHub merge checkout: main deletes the `where` row after the fork, the PR writes `prRows`. */
   async function mergeCheckout(prRows: string[]): Promise<void> {
     await writeJson("vendor/sources.lock.json", { sources: { rails: { ref: "v8.0.5" } } });
     await writeJson(

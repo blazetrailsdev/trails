@@ -135,7 +135,6 @@ export async function main(argv: string[]): Promise<number> {
     );
     const bump = bumpOf(s.name, forkLock, baseLock, headLock);
     if (bump.kind === "none") {
-      // A row main deleted since the fork is still in the PR's tip: not the PR's.
       for (const row of addedRows([...fork, ...base], head))
         problems.push({ row, problem: "unbumped" });
       continue;
