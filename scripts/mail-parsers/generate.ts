@@ -259,7 +259,6 @@ function localType(x: string): string {
   return "any";
 }
 
-/** `tsc`'s source-map emit of one 1.1M-character table line took two minutes. */
 const MAX_TABLE_LINE = 4000;
 
 function tableRows(values: string[]): string {
