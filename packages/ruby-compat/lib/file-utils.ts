@@ -819,6 +819,36 @@ export class FileUtils {
     return clean;
   }
 
+  /**
+   * `fu_clean_components` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2527-2542`). MRI's
+   * `path.chomp!(regexp, "")` at `:2535` is an `ArgumentError`, since `chomp!`
+   * takes one argument; this is the `sub!` that line means.
+   *
+   * @missingRailsCall chomp! — PERMANENT
+   * @noRailsEquivalent PERMANENT
+   */
+  static fuCleanComponents(...comp: string[]): string[] {
+    while (comp[0] === ".") comp.shift();
+    if (comp.length === 0) return comp;
+    const clean = [comp.shift()!];
+    let path = File.join(...clean, "");
+    while (comp.length > 0) {
+      const c = comp.shift()!;
+      if (
+        c === ".." &&
+        clean.at(-1) !== ".." &&
+        !(getFs().symlinkSync != null && File.isSymlink(path))
+      ) {
+        clean.pop();
+        path = path.replace(/(?<=^|\/)[^/]+\/$/, "");
+      } else {
+        clean.push(c);
+        path += `${c}/`;
+      }
+    }
+    return clean;
+  }
+
   /** `fu_starting_path?` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2550-2552`).
    * @noRailsEquivalent PERMANENT
    */
@@ -1253,8 +1283,16 @@ export class FileUtils {
   static lnS(
     src: string | string[],
     dest: string,
-    { force, noop, verbose }: { force?: unknown; noop?: boolean; verbose?: boolean } = {},
+    {
+      force,
+      relative = false,
+      noop,
+      verbose,
+    }: { force?: unknown; relative?: unknown; noop?: boolean; verbose?: boolean } = {},
   ): void {
+    if (rtest(relative)) {
+      return FileUtils.lnSr(src, dest, { force, noop, verbose });
+    }
     if (rtest(verbose))
       fuOutputMessage(`ln -s${rtest(force) ? "f" : ""} ${[src, dest].flat().join(" ")}`);
     if (rtest(noop)) return;
@@ -1324,6 +1362,62 @@ export class FileUtils {
       await link(srcs[0], rtest(targetDirectory) && (await File.isDirectoryAsync(dest)));
     } else {
       for (const s of srcs) await link(s);
+    }
+  }
+
+  /** `FileUtils.ln_sr` (`vendor/ruby/v3.3.11/lib/fileutils.rb:731-768`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static lnSr(
+    src: string | string[],
+    dest: string,
+    {
+      targetDirectory = true,
+      force,
+      noop,
+      verbose,
+    }: { targetDirectory?: unknown; force?: unknown; noop?: boolean; verbose?: boolean } = {},
+  ): void {
+    const options = `${rtest(force) ? "f" : ""}${rtest(targetDirectory) ? "" : "T"}`;
+    const srcs = fuList(src);
+    const link = (s: string, targetDirP: unknown = true): void => {
+      const d = rtest(targetDirP) ? File.join(dest, File.basename(s)) : dest;
+      const destdirs = FileUtils.fuSplitPath(
+        File.realpath(rtest(targetDirP) ? dest : File.dirname(dest)),
+      );
+      if (FileUtils.isFuStartingPath(s)) {
+        let realdirpath: string;
+        try {
+          realdirpath = File.realdirpath(s);
+        } catch {
+          realdirpath = File.expandPath(s);
+        }
+        const srcdirs = FileUtils.fuSplitPath(realdirpath);
+        const base = FileUtils.fuRelativeComponentsFrom(srcdirs, destdirs);
+        s = File.join(...base);
+      } else {
+        const srcdirs = FileUtils.fuCleanComponents(...FileUtils.fuSplitPath(s));
+        const base = FileUtils.fuRelativeComponentsFrom(FileUtils.fuSplitPath(Dir.pwd()), destdirs);
+        while (
+          srcdirs[0] === ".." &&
+          base.length > 0 &&
+          base.at(-1) !== ".." &&
+          !FileUtils.isFuStartingPath(base.at(-1))
+        ) {
+          srcdirs.shift();
+          base.pop();
+        }
+        s = File.join(...base, ...srcdirs);
+      }
+      if (rtest(verbose)) fuOutputMessage(`ln -s${options} ${s} ${d}`);
+      if (rtest(noop)) return;
+      if (rtest(force)) FileUtils.removeFile(d, true);
+      fileSymlink(s, d);
+    };
+    if (srcs.length === 1) {
+      link(srcs[0], rtest(targetDirectory) && isDirectory(dest));
+    } else {
+      for (const s of srcs) link(s);
     }
   }
 

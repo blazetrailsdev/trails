@@ -76,12 +76,14 @@ describe("FileUtils.cp_r and .ln_s", () => {
     expect(nodeFs.existsSync(at("noop"))).toBe(false);
   });
 
-  it("lnS links, and replaces under force", () => {
+  it("lnS links, replaces under force, and answers a relative target", () => {
     FileUtils.lnS("invalid_reference", at("link"));
     expect(nodeFs.readlinkSync(at("link"))).toBe("invalid_reference");
     expect(() => FileUtils.lnS("other", at("link"))).toThrow();
     FileUtils.lnS("other", at("link"), { force: true });
     expect(nodeFs.readlinkSync(at("link"))).toBe("other");
+    FileUtils.lnS(at("src", "sub", "a.txt"), root, { relative: true });
+    expect(nodeFs.readlinkSync(at("a.txt"))).toBe("src/sub/a.txt");
   });
 });
 
