@@ -37,8 +37,8 @@
       "sha": "bbecddddd6519ea6435fce6a680cbcb6434414e8"
     },
     "date": {
-      "ref": "v3.4.1",
-      "sha": "a3295ad262773a80ad61526beb500b29e770b817"
+      "ref": "v3.5.1",
+      "sha": "2b5442d85a97859a680eb4be20c6e1a28f3af282"
     },
     "devise": {
       "ref": "v5.0.4",
@@ -53,8 +53,8 @@
       "sha": "f1a0fb5bfb2a2604c0cf850d3c960bfc458421b6"
     },
     "et-orbi": {
-      "ref": "v1.2.11",
-      "sha": "037e2074b009186d2da43e0e948069d874abe10c"
+      "ref": "v1.4.0",
+      "sha": "307de7519defff5b8a674201d3c4a99998022351"
     },
     "fugit": {
       "ref": "v1.11.1",
@@ -81,24 +81,24 @@
       "sha": "8185ea61518d8cf477594505cd4b5ab478b28aea"
     },
     "jbuilder": {
-      "ref": "v2.14.1",
-      "sha": "38339adaa9d44ba89c0dde2a795338a886941e6f"
+      "ref": "v2.15.0",
+      "sha": "018083d55f933c2a1d58929600799724462476e6"
     },
     "lexxy": {
       "ref": "v0.9.24",
       "sha": "116d138a7f800d3114198d39cf437a2c5760b09a"
     },
     "libxml-ruby": {
-      "ref": "5.0.5",
-      "sha": "daa51c5174196516be6cd3cb05d4e1c8f9e11ea0"
+      "ref": "6.0.0",
+      "sha": "ef4b8eb4bce2306a817a6a7685f9e9a268bc1443"
     },
     "libyaml": {
       "ref": "0.2.5",
       "sha": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6"
     },
     "listen": {
-      "ref": "v3.9.0",
-      "sha": "7b7a2f586d4363ec6e2e82c72732df92a1476d6e"
+      "ref": "v3.10.0",
+      "sha": "2fa1a742d8c20cd3394d60f1c54dcbcd27b39ded"
     },
     "loofah": {
       "ref": "v2.25.3",
@@ -129,8 +129,8 @@
       "sha": "ad29352bf7b8fa547ea3058f2e97f3e8496f034a"
     },
     "minitest": {
-      "ref": "v6.0.0",
-      "sha": "2f3d88eeed8a55ed504e362c42e150eaa623ecd5"
+      "ref": "v6.0.6",
+      "sha": "f6180b07ea6e8504a71d220246da0875f392c51c"
     },
     "msgpack": {
       "ref": "v1.8.0",
@@ -165,8 +165,8 @@
       "sha": "17f05f65a80d8de0748c63c4b2d3190d9e7bcf01"
     },
     "pg": {
-      "ref": "v1.6.2",
-      "sha": "c75ed8da19c356b52d83da2627295760780d3d36"
+      "ref": "v1.6.3",
+      "sha": "d4539c25dcc89d47088e1423f8d1915c041920f5"
     },
     "platform_agent": {
       "ref": "v1.0.1",
@@ -265,16 +265,16 @@
       "sha": "c6c10aa8aea136e849e9e80fc8af47e5bf39409e"
     },
     "solid_cache": {
-      "ref": "v1.0.9",
-      "sha": "7e4bc0cbe2a5bc8f30546f27a8fc074ce8b484aa"
+      "ref": "v1.0.10",
+      "sha": "004e1011d4bef9f77a5701ce8a4051d14ecd7b8e"
     },
     "solid_queue": {
       "ref": "v1.7.2",
       "sha": "b9c646a8486ef3e76f70919568cac070276da0e1"
     },
     "sqlite3": {
-      "ref": "v2.7.3",
-      "sha": "0cfccfc91c93afb11769dc7b830cb5d7ae2addcc"
+      "ref": "v2.9.4",
+      "sha": "ae58899a84b42696291d7c9db544b027e7b6c517"
     },
     "stimulus-rails": {
       "ref": "v1.3.4",

@@ -567,7 +567,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ged/ruby-pg.git",
-      ref: "v1.6.2",
+      ref: "v1.6.3",
     },
     packages: [
       {
@@ -584,7 +584,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/sparklemotion/sqlite3-ruby.git",
       // vendor/rails/v8.1.4.1/Gemfile.lock:600 resolves sqlite3 (2.9.4).
-      ref: "v2.7.3",
+      ref: "v2.9.4",
     },
     packages: [
       {
@@ -731,7 +731,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ruby/date.git",
-      ref: "v3.4.1",
+      ref: "v3.5.1",
     },
     packages: [
       {
@@ -776,7 +776,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       // The version packages/parity/lib/pipeline/schema/ruby/Gemfile.lock:32 pins.
       // Move this ref when that pin moves, so the `gem/path.rb:LINE` citations
       // in activesupport/lib/testing/assertions.ts stay checkable.
-      ref: "v6.0.0",
+      ref: "v6.0.6",
     },
     packages: [
       {
@@ -844,7 +844,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/xml4r/libxml-ruby.git",
       // vendor/rails/v8.1.4.1/Gemfile.lock:317 resolves libxml-ruby (6.0.0),
       // which ActiveSupport's XmlMini LibXML engines require.
-      ref: "5.0.5",
+      ref: "6.0.0",
     },
     packages: [
       {
@@ -1142,7 +1142,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/solid_cache.git",
-      ref: "v1.0.9",
+      ref: "v1.0.10",
     },
     packages: [
       {
@@ -1258,14 +1258,14 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/floraison/et-orbi.git",
-      ref: "v1.2.11",
+      ref: "v1.4.0",
     },
     packages: [
       {
         name: "et-orbi",
         libPath: "lib/et-orbi",
         libEntryFile: "lib/et-orbi.rb",
-        testPath: "spec",
+        testPath: "test",
         compareApi: true,
         compareTests: true,
       },
@@ -1420,7 +1420,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       url: "https://github.com/guard/listen.git",
       // @blazetrails/listen wraps @parcel/watcher rather than porting the
       // gem line for line (operator ruling 2026-11-22).
-      ref: "v3.9.0",
+      ref: "v3.10.0",
     },
     packages: [
       {
@@ -1626,7 +1626,7 @@ export const SOURCES: readonly UpstreamSource[] = [
       type: "git",
       url: "https://github.com/rails/jbuilder.git",
       // Campfire's Gemfile.lock resolves jbuilder (2.14.1).
-      ref: "v2.14.1",
+      ref: "v2.15.0",
     },
     packages: [
       {

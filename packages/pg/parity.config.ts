@@ -3,7 +3,7 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 const NOT_CALLED = "not called by activerecord";
 
 export default {
-  sources: [{ name: "pg", version: "v1.6.2" }],
+  sources: [{ name: "pg", version: "v1.6.3" }],
   marks: ["arm-throw", "extra-surface", "extra-surface-internal"],
   units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true }],
   unportedFiles: [
