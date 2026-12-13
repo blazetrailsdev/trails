@@ -50,8 +50,8 @@
   "mirrors": [
     {
       "source": "listen",
-      "ref": "v3.9.0",
-      "sha": "7b7a2f586d4363ec6e2e82c72732df92a1476d6e"
+      "ref": "v3.10.0",
+      "sha": "2fa1a742d8c20cd3394d60f1c54dcbcd27b39ded"
     }
   ],
   "dependencies": {

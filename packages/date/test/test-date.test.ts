@@ -54,6 +54,10 @@ class RubyHash {
     return this.#buckets.get(key.hash())?.find(([k]) => k.eql(key))?.[1];
   }
 
+  has(key: RubyDate): boolean {
+    return this.#buckets.get(key.hash())?.some(([k]) => k.eql(key)) ?? false;
+  }
+
   get size(): number {
     let n = 0;
     for (const bucket of this.#buckets.values()) n += bucket.length;
@@ -196,6 +200,10 @@ describe("TestDate", () => {
     expect(h.size).toEqual(3);
     expect(h.get(new RubyDate(1999, 5, 25))).toEqual(9);
     expect(h.get(new RubyDateTime(1999, 5, 25))).toEqual(9);
+
+    h = new RubyHash();
+    h.set(new RubyDate(3171505571716611468830131104691n, 2, 19), 0);
+    expect(h.has(new RubyDate(3171505571716611468830131104691n, 2, 19))).toEqual(true);
 
     h = new RubyHash();
     h.set(new RubyDateTime(1999, 5, 23), 0);

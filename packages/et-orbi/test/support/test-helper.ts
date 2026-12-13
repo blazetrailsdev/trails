@@ -6,7 +6,6 @@ import {
   RUBY_PLATFORM,
   env,
   format,
-  rbEqual,
   rbModRemoveConst,
   constGet,
   setEnv,
@@ -105,10 +104,6 @@ export function unrequireChronic(): void {
   rbModRemoveConst(Object, "Chronic");
 }
 
-export function isOneOf(arr: unknown[], actual: unknown): boolean {
-  return arr.some((e) => rbEqual(e, actual));
-}
-
 Time.prototype.toDebugS = function (this: Time): string {
   let uo = this.utcOffset;
   const uos = uo < 0 ? "-" : "+";
@@ -123,7 +118,7 @@ Time.prototype.toDebugS = function (this: Time): string {
   ].join(" ");
 };
 
-export class SpecActiveSupportTimeZone {
+export class TestActiveSupportTimeZone {
   readonly z: Timezone;
 
   constructor(z: Timezone) {
@@ -134,12 +129,24 @@ export class SpecActiveSupportTimeZone {
     return this.z;
   }
 
-  static make(s: string): SpecActiveSupportTimeZone {
+  static make(s: string): TestActiveSupportTimeZone {
     return new this(TZInfo.Timezone.get(s));
   }
 }
 
-export const SpecTime = Time as typeof Time & {
+export class TestActiveSupportDuration {
+  private readonly i: number;
+
+  constructor(i: number) {
+    this.i = i;
+  }
+
+  toI(): number {
+    return this.i;
+  }
+}
+
+export const TestTime = Time as typeof Time & {
   _zone: string | null;
   activeSupportZone: string | Timezone | null;
 };
@@ -147,12 +154,12 @@ export const SpecTime = Time as typeof Time & {
 const originalZone = Object.getOwnPropertyDescriptor(Time.prototype, "zone")!.get!;
 
 let _zone: string | null = null;
-let _asZone: SpecActiveSupportTimeZone | null = null;
+let _asZone: TestActiveSupportTimeZone | null = null;
 
 Object.defineProperty(Time.prototype, "zone", {
   configurable: true,
   get(this: Time) {
-    return SpecTime._zone || originalZone.call(this);
+    return TestTime._zone || originalZone.call(this);
   },
 });
 
@@ -173,7 +180,7 @@ Object.defineProperties(Time, {
       if (typeof z === "string") z = TZInfo.Timezone.get(z);
 
       if (z) {
-        _asZone = new SpecActiveSupportTimeZone(z);
+        _asZone = new TestActiveSupportTimeZone(z);
         Object.defineProperty(Time, "zone", {
           configurable: true,
           writable: true,

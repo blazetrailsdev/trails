@@ -49,8 +49,8 @@
   "mirrors": [
     {
       "source": "et-orbi",
-      "ref": "v1.2.11",
-      "sha": "037e2074b009186d2da43e0e948069d874abe10c"
+      "ref": "v1.4.0",
+      "sha": "307de7519defff5b8a674201d3c4a99998022351"
     }
   ],
   "publishConfig": {

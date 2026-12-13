@@ -107,7 +107,6 @@ function expectedCacheConfig(): string {
   return `import { Trails } from "@blazetrails/trailties";
 
 const defaults = {
-  database: "cache",
   storeOptions: {
     // Cap age of oldest cache entry to fulfill retention policies
     // maxAge: 60 * 24 * 60 * 60,
@@ -126,6 +125,7 @@ export default {
   },
 
   production: {
+    database: "cache",
     ...defaults,
   },
 };

@@ -191,7 +191,7 @@ export default defineConfig(
       "examples/chat/public/**",
       // Byte-for-byte copies of vendor/marcel/v1.0.4/test/fixtures.
       "packages/marcel/test/fixtures/**",
-      // Generator destination fixtures, mirroring vendor/solid_cache/v1.0.9/test/fixtures/generators.
+      // Generator destination fixtures, mirroring vendor/solid_cache/v1.0.10/test/fixtures/generators.
       "packages/solid-cache/test/fixtures/generators/**",
       // A declare-free app trails-tsc checks only through the models plugin.
       "packages/trails-tsc/test/plugins/fixtures/declare-free/**",

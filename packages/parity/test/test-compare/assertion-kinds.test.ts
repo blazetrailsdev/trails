@@ -10,6 +10,8 @@ describe("normalizeRailsKind", () => {
   it("maps core assert_* names to canonical kinds", () => {
     expect(normalizeRailsKind("assert_equal")).toBe("equal");
     expect(normalizeRailsKind("assert_nil")).toBe("nil");
+    expect(normalizeRailsKind("assert_error")).toBe("raises");
+    expect(normalizeRailsKind("assert_false")).toBe("equal");
     expect(normalizeRailsKind("assert")).toBe("truthy");
     expect(normalizeRailsKind("assert_not")).toBe("falsy");
   });

@@ -11,7 +11,7 @@ Trails.cache = new MemoryStore();
 
 setCollectionCache(Trails.cache);
 
-export class Post extends Struct.new("id", "body", "authorName") {
+export class Post extends Struct.new("id", "title", "body", "authorName") {
   cacheKey(): string {
     return `post-${this.id}`;
   }

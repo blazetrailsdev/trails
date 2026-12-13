@@ -6,7 +6,8 @@ import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
 import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
-import { rbPlus } from "./numeric.js";
+import { NilClass } from "./nil-class.js";
+import { rbPlus, toF, toI } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import { cmp, rbCmpint } from "./comparable.js";
@@ -692,7 +693,7 @@ export const CLASS_METHOD_TABLE: Record<string, (self: never, ...args: never[]) 
  * (`vendor/ruby/v3.3.11/time.c:4340,4425,4374`) there and on
  * `Temporal.Instant`. An instance of {@link rbCDate} (the date package's
  * `Date` and its subclasses) is keyed `"rbCDate"`, for the private methods
- * `Date` defines (`hour` and the rest, `date_core.c:9773-9777`): they answer
+ * `Date` defines (`hour` and the rest, `date_core.c:9758-9762`): they answer
  * `send` but not a JS `name in object`, and a subclass's own member, such as
  * `DateTime#hour`, is found first.
  *
@@ -874,10 +875,15 @@ const SET_ENTRIES: Record<string, AnyFunction> = {
 };
 
 const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
-  isInfinite: (self) => (self === Infinity ? 1 : self === -Infinity ? -1 : null),
-  isFinite: (self) => typeof self === "bigint" || Number.isFinite(self),
+  isInfinite: (self) => {
+    const value = (self as number | bigint).valueOf();
+    return value === Infinity ? 1 : value === -Infinity ? -1 : null;
+  },
+  isFinite: (self) => typeof self === "bigint" || Number.isFinite((self as number).valueOf()),
   isOdd: (self) => BigInt(self as number | bigint) % 2n !== 0n,
   isEven: (self) => BigInt(self as number | bigint) % 2n === 0n,
+  toF: (self) => toF(self),
+  toI: (self) => toI(self),
 };
 
 /**
@@ -927,10 +933,17 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
   [
     rbCNumeric,
     (recv, mid) =>
-      (typeof recv === "number" || typeof recv === "bigint") &&
+      (typeof recv === "number" || typeof recv === "bigint" || recv instanceof Number) &&
       Object.hasOwn(NUMERIC_ENTRIES, mid) &&
       (typeof recv === "bigint" || Number.isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
         ? NUMERIC_ENTRIES[mid]
+        : null,
+  ],
+  [
+    rbCNilClass,
+    (_recv, mid) =>
+      Object.hasOwn(NilClass, mid)
+        ? (_self: unknown, ...args: unknown[]) => NilClass[mid](...args)
         : null,
   ],
   [Date, (recv, mid) => temporalMethod(recv, mid) ?? null],
