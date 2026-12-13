@@ -16,17 +16,8 @@ export type UpdateValues =
 export interface Crud {
   compileInsert(values: [ArelNode, unknown][] | Map<ArelNode, unknown>): InsertManager;
   createInsert(): InsertManager;
-  compileUpdate(
-    values: UpdateValues,
-    key?: ArelNode | ArelNode[] | null,
-    havingClause?: ArelNode | null,
-    groupValuesColumns?: ArelNode[],
-  ): UpdateManager;
-  compileDelete(
-    key?: ArelNode | ArelNode[] | null,
-    havingClause?: ArelNode | null,
-    groupValuesColumns?: ArelNode[],
-  ): DeleteManager;
+  compileUpdate(values: UpdateValues, key?: ArelNode | ArelNode[] | null): UpdateManager;
+  compileDelete(key?: ArelNode | ArelNode[] | null): DeleteManager;
 }
 
 export const Crud: Crud = {
@@ -47,8 +38,6 @@ export const Crud: Crud = {
     this: SelectManager,
     values: UpdateValues,
     key: ArelNode | ArelNode[] | null = null,
-    havingClause: ArelNode | null = null,
-    groupValuesColumns: ArelNode[] = [],
   ): UpdateManager {
     const um = new UpdateManager(this.source);
     um.set(values);
@@ -59,17 +48,12 @@ export const Crud: Crud = {
     um.comment(this.comment());
     um.key = key;
 
-    if (groupValuesColumns.length > 0) um.group(groupValuesColumns);
-    if (havingClause !== null) um.having(havingClause);
+    um.ast.groups = this["ctx"].groups;
+    this["ctx"].havings.forEach((h) => um.having(h));
     return um;
   },
 
-  compileDelete(
-    this: SelectManager,
-    key: ArelNode | ArelNode[] | null = null,
-    havingClause: ArelNode | null = null,
-    groupValuesColumns: ArelNode[] = [],
-  ): DeleteManager {
+  compileDelete(this: SelectManager, key: ArelNode | ArelNode[] | null = null): DeleteManager {
     const dm = new DeleteManager(this.source);
     dm.take(this.limit);
     dm.offset(this.offset);
@@ -77,8 +61,8 @@ export const Crud: Crud = {
     dm.wheres = this.constraints;
     dm.comment(this.comment());
     dm.key = key;
-    if (groupValuesColumns.length > 0) dm.group(groupValuesColumns);
-    if (havingClause !== null) dm.having(havingClause);
+    dm.ast.groups = this["ctx"].groups;
+    this["ctx"].havings.forEach((h) => dm.having(h));
     return dm;
   },
 };

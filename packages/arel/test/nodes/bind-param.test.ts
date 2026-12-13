@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Nodes } from "../../lib/index.js";
 
-describe("BindParam", () => {
+describe("BindParamTest", () => {
   it("is equal to other bind params with the same value", () => {
     expect(new Nodes.BindParam(1)).toEqual(new Nodes.BindParam(1));
     expect(new Nodes.BindParam("foo")).toEqual(new Nodes.BindParam("foo"));

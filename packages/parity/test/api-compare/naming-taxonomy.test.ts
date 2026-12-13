@@ -169,6 +169,13 @@ describe("classifyPair", () => {
     expect(classifyPair("payload", "block")).toBe("burndown");
   });
 
+  it("names Symbol#name as symbolToS at its cited site only", () => {
+    const at = (site?: string) => classifyPair("name", "symbolToS", undefined, undefined, site);
+    expect(at("arel select-manager.ts")).toBe("no-js-equivalent");
+    expect(at("arel table.ts")).toBe("burndown");
+    expect(at()).toBe("burndown");
+  });
+
   // to_sql.rb:874 `quote_table_name(name)` with a composite-PK Array vs
   // to-sql.ts `quoteTableName(toS(name))`; postgresql_adapter.rb's remove_index
   // `quote_table_name(index_to_remove)` vs `.toString()` on the Name.

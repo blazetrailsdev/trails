@@ -107,8 +107,27 @@ describe("UpdateAllTest", () => {
     expect((nonUpdated as any)?.title).not.toBe("ig");
   });
 
-  it("update all with joins", async () => {
-    const petsScope = Pet.joins(":toys").where({ toys: { name: "Bone" } });
+  it("update all with group by and having without joins", async () => {
+    const posts = [
+      await Post.createBang({ title: "low", body: "x", legacy_comments_count: 0 }),
+      await Post.createBang({ title: "mid", body: "x", legacy_comments_count: 3 }),
+      await Post.createBang({ title: "high", body: "x", legacy_comments_count: 9 }),
+    ];
+    const relation = Post.where({ id: posts })
+      .group("posts.id")
+      .having("MAX(legacy_comments_count) >= 3");
+
+    expect(await relation.updateAll({ title: "updated" })).toBe(2);
+
+    expect((await posts[0].reload()).title).toBe("low");
+    expect((await posts[1].reload()).title).toBe("updated");
+    expect((await posts[2].reload()).title).toBe("updated");
+  });
+
+  it("update all with joins and limit", async () => {
+    const petsScope = Pet.joins(":toys")
+      .where({ toys: { name: "Bone" } })
+      .limit(2);
 
     expect(await petsScope.isExists()).toBe(true);
     const sqls = await self().captureSql({}, async () => {
