@@ -57,10 +57,10 @@ export class MailersController extends ApplicationController {
       if (this._preview.isEmailExists(this.emailAction)) {
         this.pageTitle = `Mailer Preview for ${this._preview.previewName()}#${this.emailAction}`;
         this.email = await this._preview.call(this.emailAction, this.params);
-        this.attachments = this.attachmentsFor(this.email).deleteIf((_filename, attachment) =>
+        this.attachments = this.attachmentsFor(this.email).reject((_filename, attachment) =>
           attachment.isInline(),
         );
-        this.inlineAttachments = this.attachmentsFor(this.email).keepIf((_filename, attachment) =>
+        this.inlineAttachments = this.attachmentsFor(this.email).select((_filename, attachment) =>
           attachment.isInline(),
         );
 

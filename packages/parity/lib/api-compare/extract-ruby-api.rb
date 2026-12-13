@@ -133,9 +133,7 @@ if __FILE__ == $PROGRAM_NAME
 
   # A package's `extraLibPaths` (vendor/sources.ts): further lib roots whose
   # files map onto the same TS src as PACKAGE_DIRS' — an engine's
-  # `app/models/<gem>/`. An entry naming a `.rb` file is another package's
-  # (`railtiePaths`): its classes are recorded here and not in the package
-  # whose lib dir holds it. Optional, like PACKAGE_ENTRY_FILES.
+  # `app/models/<gem>/`. Optional, like PACKAGE_ENTRY_FILES.
   PACKAGE_EXTRA_DIRS =
     begin
       parsed = JSON.parse(ENV.fetch("LIB_EXTRA_PATHS_JSON", "{}"))
@@ -6128,8 +6126,6 @@ def run
     rb_files.each do |filepath|
       extractor.process_file(filepath, pkg_dir)
     end
-    # Walked above for the `on_load` mixins its railtie puts on this package's
-    # classes; its own classes are the hosting package's.
     extractor.drop_files!(rb_files & hosted_files, pkg_dir)
 
     PACKAGE_EXTRA_DIRS.fetch(pkg_name, []).each do |extra_dir|

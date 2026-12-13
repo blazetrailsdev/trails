@@ -1728,6 +1728,16 @@ export class Hash<K, V> extends Map<K, V> {
   }
 
   /**
+   * `Hash#reject` (`vendor/ruby/v3.3.11/hash.c:2626` `rb_hash_reject`): a new
+   * Hash of the pairs the block answers falsily for.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  reject(block: (key: K, value: V) => unknown): Hash<K, V> {
+    return (hashDupWithCompareById(this) as Hash<K, V>).deleteIf(block);
+  }
+
+  /**
    * `Hash#reject!` (`vendor/ruby/v3.3.11/hash.c:2594` `rb_hash_reject_bang`):
    * `delete_if`, answering `nil` when nothing was deleted.
    *
@@ -1755,6 +1765,16 @@ export class Hash<K, V> extends Map<K, V> {
       if (ret == null || ret === false) this.deleteEntry(key);
     }
     return this;
+  }
+
+  /**
+   * `Hash#select` (`vendor/ruby/v3.3.11/hash.c:2782` `rb_hash_select`): a new
+   * Hash of the pairs the block answers truthily for.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  select(block: (key: K, value: V) => unknown): Hash<K, V> {
+    return (hashDupWithCompareById(this) as Hash<K, V>).keepIf(block);
   }
 
   /**

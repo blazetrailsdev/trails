@@ -34,8 +34,6 @@ mixin_keys=$(
 LIB_PATHS_JSON=$(echo "$ALL_LIB_PATHS_JSON" | jq -c --arg pkg "$pkg" --argjson mixins "$mixin_keys" \
   'with_entries(select(.key == $pkg or (.key as $k | $mixins | index($k))))')
 LIB_ENTRY_FILES_JSON=$(pnpm --silent vendor:fetch --print-lib-entry-files | jq -c "$only")
-# Unfiltered: trailties' entries name the railtie files the extractor leaves out
-# of the package whose lib dir holds them.
 LIB_EXTRA_PATHS_JSON=$(pnpm --silent vendor:fetch --print-lib-extra-paths)
 TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths | jq -c "$only")
 LOCKFILE_PATH="$PWD/vendor/sources.lock.json"
