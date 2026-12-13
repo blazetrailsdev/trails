@@ -1,7 +1,9 @@
 import initSqlJs, { type Database, type SqlValue, type Statement } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 
-const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+const SQL = await initSqlJs({ locateFile: () => wasmUrl } as unknown as Parameters<
+  typeof initSqlJs
+>[0]);
 
 const databases = new Map<string, Database>();
 

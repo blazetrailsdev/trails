@@ -40,7 +40,7 @@ export async function handleExceptions<T>(
 export const Rescuable = { handleExceptions };
 extend(Rescuable, Concern);
 include(Rescuable, ASRescuable);
-Concern.classMethods.call(Rescuable, (mod) => {
+Concern.classMethods.call(Rescuable as never, (mod) => {
   mod.handleException = handleException;
 });
 

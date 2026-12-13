@@ -197,7 +197,7 @@ extend(SerializerWithFallback, {
       throw new LoadError("cannot load such file -- active_support/message_pack");
     }
 
-    return fetch<Serializer>(SERIALIZERS, format);
+    return fetch(SERIALIZERS, format) as Serializer;
   },
 });
 

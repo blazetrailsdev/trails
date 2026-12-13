@@ -31,7 +31,7 @@ export class Redis extends Base {
   }
 
   override async broadcast(channel: string, payload: unknown): Promise<unknown> {
-    return (await this.redisConnectionForBroadcasts()).publish(channel, payload);
+    return (await this.redisConnectionForBroadcasts()).publish(channel, payload as string);
   }
 
   override async subscribe(

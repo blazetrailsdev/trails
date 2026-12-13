@@ -41,7 +41,7 @@ export function caseEquals<T>(this: Range<T>, value: Range<T> | T): boolean {
     const valueMax = !this.excludeEnd && value.excludeEnd ? value.max() : value.last();
     return (
       (rbCallSuper(this, caseEquals, value.first()) as boolean) &&
-      (this.end === null || operator(toNum(valueMax as T), toNum(this.last())))
+      (this.end === null || operator(toNum(valueMax as T), toNum(this.last() as T)))
     );
   } else {
     return rbCallSuper(this, caseEquals, value) as boolean;
@@ -67,7 +67,7 @@ export function isInclude<T>(this: Range<T>, value: Range<T> | T): boolean {
     const valueMax = !this.excludeEnd && value.excludeEnd ? value.max() : value.last();
     return (
       (rbCallSuper(this, isInclude, value.first()) as boolean) &&
-      (this.end === null || operator(toNum(valueMax as T), toNum(this.last())))
+      (this.end === null || operator(toNum(valueMax as T), toNum(this.last() as T)))
     );
   } else {
     return rbCallSuper(this, isInclude, value) as boolean;
