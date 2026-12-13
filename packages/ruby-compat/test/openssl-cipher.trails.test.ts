@@ -11,12 +11,15 @@ describe("OpenSSL::Cipher#iv_len=", () => {
     expect(() => (cipher.iv = new Uint8Array(12))).toThrow("iv must be 16 bytes");
   });
 
-  it("refuses a cipher without AEAD and a length of zero", () => {
+  it("refuses a cipher without AEAD and a length below one", () => {
     expect(() => (new OpenSSL.Cipher("aes-256-ctr").ivLen = 12)).toThrow(
       "cipher does not support AEAD",
     );
     expect(() => (new OpenSSL.Cipher("aes-256-gcm").ivLen = 0)).toThrow(
-      "unable to set IV length: invalid iv length",
+      /^unable to set IV length: invalid iv length$/,
+    );
+    expect(() => (new OpenSSL.Cipher("aes-256-gcm").ivLen = -1)).toThrow(
+      /^unable to set IV length$/,
     );
   });
 });

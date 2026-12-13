@@ -1574,14 +1574,14 @@
       "cookie.ts::Cookie.SessionId",
       "encryptor.ts::Encryptor.Error",
       "encryptor.ts::Encryptor.InvalidMessage",
-      "encryptor.ts::Encryptor.InvalidSignature"
+      "encryptor.ts::Encryptor.InvalidSignature",
+      "encryptor.ts::Encryptor.Serializable",
+      "encryptor.ts::Encryptor.V1",
+      "encryptor.ts::Encryptor.V2"
     ],
     "residue": {
       "abstract/id.ts::SecureSessionHash": "Rack::Session::Abstract::PersistedSecure::SecureSessionHash",
-      "abstract/id.ts::SessionId": "Rack::Session::SessionId",
-      "encryptor.ts::Serializable": "Rack::Session::Encryptor::Serializable",
-      "encryptor.ts::V1": "Rack::Session::Encryptor::V1",
-      "encryptor.ts::V2": "Rack::Session::Encryptor::V2"
+      "abstract/id.ts::SessionId": "Rack::Session::SessionId"
     }
   },
   "rack-test": {

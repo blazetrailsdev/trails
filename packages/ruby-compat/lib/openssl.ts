@@ -982,7 +982,8 @@ export class Cipher {
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_cipher.c:709 */
   set ivLen(ivLength: number) {
     if (!this.authenticated()) throw new CipherError("cipher does not support AEAD");
-    if (ivLength <= 0) throw new CipherError("unable to set IV length: invalid iv length");
+    if (ivLength === 0) throw new CipherError("unable to set IV length: invalid iv length");
+    if (ivLength < 0) throw new CipherError("unable to set IV length");
     this.#ivLength = ivLength;
   }
 
