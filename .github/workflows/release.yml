@@ -154,7 +154,6 @@ jobs:
     permissions:
       id-token: write
     steps:
-      # npm 11.21 is the first 11.x whose `dist-tag` authenticates through OIDC.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.0
@@ -171,7 +170,6 @@ jobs:
           failed=0
           for f in *.tgz; do
             name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
-            # A rerun of an older tag must not move latest back.
             for _ in $(seq 1 30); do
               alpha="$(npm view "$name" dist-tags.alpha 2>/dev/null || true)"
               [ "$alpha" = "$version" ] && break

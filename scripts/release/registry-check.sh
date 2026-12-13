@@ -2,8 +2,6 @@
 # Checks a version just published to npm from a clean directory: the README's
 # `npm-new` block generates and installs an app, and a fresh project installing
 # activerecord and actionpack holds one copy of each runtime-shared singleton.
-# Then every public package is installed and run (registry-smoke.mjs), and every
-# one's dist-tags must name this version.
 # Usage: scripts/release/registry-check.sh <version>
 set -euo pipefail
 

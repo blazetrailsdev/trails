@@ -1,10 +1,3 @@
-// Runs the packages installed in the current directory, as an application
-// would. registry-check.sh copies this file beside the node_modules it
-// installed, so every import here resolves to what npm served.
-//
-// Each package's main entry must load, and web-push must deliver an encrypted
-// payload to a local stand-in for a push service, whose certificate and key
-// are cert.pem and key.pem (NODE_EXTRA_CA_CERTS must name the certificate).
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:https";
@@ -14,13 +7,11 @@ const failures = [];
 for (const dir of readdirSync("node_modules/@blazetrails")) {
   const manifest = JSON.parse(readFileSync(`node_modules/@blazetrails/${dir}/package.json`));
   if (!(manifest.exports?.["."] ?? manifest.main)) continue;
-  // A process each, so one package cannot load what another forgot to import.
   const script = `import(${JSON.stringify(manifest.name)}).then(() => process.exit(0))`;
   try {
     execFileSync(process.execPath, ["-e", script], { stdio: "pipe", timeout: 60_000 });
   } catch (error) {
     const output = String(error.stderr).trim() || error.message;
-    // A driver the application installs for itself, such as mysql2.
     const missing = /Cannot find package '([^']+)'/.exec(output)?.[1];
     if (missing && manifest.peerDependenciesMeta?.[missing]?.optional) continue;
     failures.push(`${manifest.name} does not load: ${output}`);

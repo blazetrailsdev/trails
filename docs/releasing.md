@@ -43,12 +43,18 @@ runs `npm dist-tag add <pkg>@<version> latest` for every package. npm allows
 that only where the package's Trusted Publisher has **Allow npm dist-tag**
 turned on. It is off by default and `npm trust` has no flag for it: an owner
 turns it on under the package's settings on npmjs.com. A package without it
-fails the job, which names it, and the packages stay published.
+fails the job, which names it, and the packages stay published. The job uses a
+newer Node than `.node-version` because `npm dist-tag` authenticates through
+OIDC only from npm 11.21. It moves `latest` only to the version `alpha` names,
+so rerunning an older tag cannot move it back.
 
 The Registry check job then runs `scripts/release/registry-check.sh`. Besides
 installing the README's app, it installs every public package from npm, loads
 each one, sends a web push to a local stand-in, and fails if any package's
-`alpha` or `latest` is not the released version.
+`alpha` or `latest` is not the released version. `registry-smoke.mjs` does the
+loading, in one process per package so that one cannot supply what another
+forgot to import. A package whose optional peer dependency is not installed
+(`mysql2`, `@parcel/watcher`) is skipped.
 
 ## Authentication: npm trusted publishing
 
