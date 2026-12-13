@@ -214,7 +214,7 @@ describe("ScaffoldGenerator (type-check)", () => {
     } finally {
       fs.rmSync(tmpApps, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });
 
 describe("ScaffoldGenerator (JavaScript project)", () => {

@@ -20,7 +20,7 @@ describe("a generated app routes /up to Trails::HealthController", () => {
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
     await Trails.initialize();
-  }, 15_000);
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();

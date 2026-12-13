@@ -53,5 +53,5 @@ describe("a generated app reloads its views in development", () => {
     File.write(view, "<h1>After edit</h1>");
     expect(app.reloader.check()).toBe(true);
     expect(await show()).toContain("<h1>After edit</h1>");
-  }, 15_000);
+  });
 });

@@ -25,7 +25,7 @@ describe("a generated app's models resolve string association targets", () => {
     expect(Comment).toBeDefined();
     expect(Post.reflectOnAssociation("comments")!.klass).toBe(Comment);
     expect(Comment.reflectOnAssociation("post")!.klass).toBe(Post);
-  }, 15_000);
+  });
 
   it("resolves a namespaced app class by its directory under app/<root>", async () => {
     const { BootApp } = await import("./fixtures/boot-app/config/application.js");
@@ -49,5 +49,5 @@ describe("a generated app's models resolve string association targets", () => {
     }) as Promise<RackResponse>);
     expect(status).toBe(200);
     expect(JSON.parse([...(body as Iterable<string>)].join(""))).toEqual({ users: [] });
-  }, 15_000);
+  });
 });
