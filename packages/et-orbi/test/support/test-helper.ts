@@ -6,7 +6,6 @@ import {
   RUBY_PLATFORM,
   env,
   format,
-  rbEqual,
   rbModRemoveConst,
   constGet,
   setEnv,
@@ -103,10 +102,6 @@ export function requireChronic(): void {
 
 export function unrequireChronic(): void {
   rbModRemoveConst(Object, "Chronic");
-}
-
-export function isOneOf(arr: unknown[], actual: unknown): boolean {
-  return arr.some((e) => rbEqual(e, actual));
 }
 
 Time.prototype.toDebugS = function (this: Time): string {

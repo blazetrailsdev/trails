@@ -116,6 +116,11 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_raise: "raises",
   assert_raise_with_message: "raises",
   assert_nothing_raised: "nothingRaised",
+  // Probatio's spellings (probatio/assertions.rb), which et-orbi's tests use.
+  assert_error: "raises",
+  assert_not_error: "nothingRaised",
+  assert_include: "includes",
+  assert_false: "equal",
   refute_raises: "nothingRaised",
   assert_same: "same",
   assert_not_same: "notSame",

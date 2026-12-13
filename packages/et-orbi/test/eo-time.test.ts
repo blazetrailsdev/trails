@@ -8,7 +8,6 @@ import {
   TestActiveSupportDuration,
   TestActiveSupportTimeZone,
   inZone,
-  isOneOf,
   selectZones,
 } from "./support/test-helper.js";
 
@@ -118,7 +117,7 @@ describe("EtOrbi::EoTime", () => {
           const ot = EoTime.local(...a);
 
           expect(rbObjClass(ot)).toEqual(EoTime);
-          expect(isOneOf(selectZones(zs), ot.zone)).toBeTruthy();
+          expect(selectZones(zs)).toInclude(ot.zone);
           expect(ot.iso8601()).toEqual(s);
         });
       });
@@ -207,10 +206,10 @@ describe("EtOrbi::EoTime", () => {
 
   describe("#utc?", () => {
     it("returns true if the EoTime zone is UTC", () => {
-      expect(new EoTime(1193898300, "Z").isUtc()).toEqual(true);
-      expect(new EoTime(1193898300, "UTC").isUtc()).toEqual(true);
-      expect(new EoTime(1193898300, "GMT").isUtc()).toEqual(true);
-      expect(new EoTime(1193898300, "Zulu").isUtc()).toEqual(true);
+      expect(new EoTime(1193898300, "Z").isUtc()).toBeTruthy();
+      expect(new EoTime(1193898300, "UTC").isUtc()).toBeTruthy();
+      expect(new EoTime(1193898300, "GMT").isUtc()).toBeTruthy();
+      expect(new EoTime(1193898300, "Zulu").isUtc()).toBeTruthy();
     });
 
     it("returns false else", () => {
@@ -387,7 +386,7 @@ describe("EtOrbi::EoTime", () => {
 
       expect(rbObjClass(ot1)).toEqual(EoTime);
       expect(ot1.seconds).toEqual(1193898300 + 111);
-      expect(ot1).not.toBe(ot);
+      expect(ot1 !== ot).toBeTruthy();
     });
 
     it("rejects Time instances", () => {
@@ -414,7 +413,7 @@ describe("EtOrbi::EoTime", () => {
 
       expect(rbObjClass(ot1)).toEqual(EoTime);
       expect(ot1.seconds).toEqual(1193898300 - 111);
-      expect(ot1).not.toBe(ot);
+      expect(ot1 !== ot).toBeTruthy();
     });
 
     it("subtracts Time instances", () => {
@@ -527,7 +526,7 @@ describe("EtOrbi::EoTime", () => {
       const t1 = inZone("Europe/Moscow", () => t.localtime());
 
       expect(t1.toString()).toEqual("2007-11-01 09:25:00 +0300");
-      expect(t1).not.toBe(t);
+      expect(t1 !== t).toBeTruthy();
     });
   });
 
@@ -540,7 +539,7 @@ describe("EtOrbi::EoTime", () => {
       const t1 = t.localtime("Europe/Paris");
 
       expect(t1.toString()).toEqual("2007-11-01 07:25:00 +0100");
-      expect(t1).not.toBe(t);
+      expect(t1 !== t).toBeTruthy();
     });
 
     it("returns a new EoTime instance event if target zone is the same", () => {
@@ -551,7 +550,7 @@ describe("EtOrbi::EoTime", () => {
       const t1 = t.localtime("Pacific/Apia");
 
       expect(t1.toString()).toEqual("2007-10-31 19:25:00 -1100");
-      expect(t1).not.toBe(t);
+      expect(t1 !== t).toBeTruthy();
     });
   });
 
@@ -564,7 +563,7 @@ describe("EtOrbi::EoTime", () => {
       const t1 = t.translate("Europe/Paris");
 
       expect(t1.toString()).toEqual("2007-11-01 07:25:00 +0100");
-      expect(t1).not.toBe(t);
+      expect(t1 !== t).toBeTruthy();
     });
   });
 
@@ -577,7 +576,7 @@ describe("EtOrbi::EoTime", () => {
       const t1 = t.inTimeZone("Europe/Moscow");
 
       expect(t1.toString()).toEqual("2007-11-01 09:25:00 +0300");
-      expect(t1).not.toBe(t);
+      expect(t1 !== t).toBeTruthy();
     });
   });
 
@@ -652,14 +651,14 @@ describe("EtOrbi::EoTime", () => {
         const eo0 = EtOrbi.parse("2018-11-04 01:30:00 -0400");
         const eo1 = EtOrbi.parse("2018-11-04 01:30:00 -0400");
 
-        expect(eo0.equals(eo1)).toEqual(true);
+        expect(eo0.equals(eo1)).toBeTruthy();
       });
 
       it("returns false if not in the same timezone", () => {
         const eo0 = EtOrbi.parse("2018-11-04 02:30:00 Europe/Berlin");
         const eo1 = EtOrbi.parse("2018-11-04 01:30:00 Europe/London");
 
-        expect(eo0.toI() === eo1.toI()).toEqual(true);
+        expect(eo0.toI() === eo1.toI()).toBeTruthy();
         expect(eo0.equals(eo1)).toEqual(false);
       });
     });
@@ -669,8 +668,8 @@ describe("EtOrbi::EoTime", () => {
         const eo = EtOrbi.parse("2018-11-04 02:30:00 Europe/Berlin");
         const t = Time.at(eo.toI());
 
-        expect(eo.equals(t)).toEqual(true);
-        expect(rbEqual(eo, t)).toBe(true);
+        expect(eo.equals(t)).toBeTruthy();
+        expect(eo).toEqualRuby(t);
       });
 
       it("returns false else", () => {
@@ -678,7 +677,7 @@ describe("EtOrbi::EoTime", () => {
         const t = Time.at(eo.toI() + 1);
 
         expect(eo.equals(t)).toEqual(false);
-        expect(rbEqual(eo, t)).not.toBe(true);
+        expect(!eo.equals(t)).toBeTruthy();
       });
     });
 
@@ -688,7 +687,7 @@ describe("EtOrbi::EoTime", () => {
         const t = Time.at(eo.toI());
 
         expect(rbEqual(t, eo)).toEqual(true);
-        expect(rbEqual(t, eo)).toBe(true);
+        expect(t).toEqualRuby(eo);
       });
 
       it("returns false else", () => {
@@ -696,7 +695,7 @@ describe("EtOrbi::EoTime", () => {
         const t = Time.at(eo.toI() + 1);
 
         expect(rbEqual(t, eo)).toEqual(false);
-        expect(rbEqual(t, eo)).not.toBe(true);
+        expect(!rbEqual(t, eo)).toBeTruthy();
       });
     });
   });

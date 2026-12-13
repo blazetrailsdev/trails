@@ -14,7 +14,6 @@ import { EoTime, EtOrbi } from "../lib/et-orbi.js";
 import {
   TestTime,
   inZone,
-  isOneOf,
   isWindows,
   requireChronic,
   selectZones,
@@ -323,14 +322,14 @@ describe("EtOrbi", () => {
       it(`returns ${JSON.stringify(b)} for ${JSON.stringify(a)}`, () => {
         const z = EtOrbi.getTzone(a);
 
-        expect(z).not.toEqual(null);
+        expect(z).not.toBeNull();
         expect(z!.name).toEqual(b);
       });
     }
 
     for (const s of ["Asia/Paris", "Nada/Nada", "7", "06", "sun#3", "Mazda Zoom Zoom Stadium"]) {
       it(`returns nil for ${JSON.stringify(s)}`, () => {
-        expect(EtOrbi.getTzone(s)).toEqual(null);
+        expect(EtOrbi.getTzone(s)).toBeNull();
       });
     }
 
@@ -343,12 +342,9 @@ describe("EtOrbi", () => {
         TestTime._zone = "中国标准时间";
 
         inZone("Asia/Shanghai", () => {
-          expect(
-            isOneOf(
-              [EtOrbi.getTzone("Asia/Shanghai"), EtOrbi.getTzone("Asia/Chongqing")],
-              EtOrbi.getTzone(":local"),
-            ),
-          ).toBe(true);
+          expect([EtOrbi.getTzone("Asia/Shanghai"), EtOrbi.getTzone("Asia/Chongqing")]).toInclude(
+            EtOrbi.getTzone(":local"),
+          );
         });
       } finally {
         TestTime._zone = null;
@@ -365,7 +361,7 @@ describe("EtOrbi", () => {
     ] as [string, string[]][]) {
       it(`returns the current timezone for :current in ${zone}`, () => {
         inZone(zone, () => {
-          expect(isOneOf(selectZones(targets), EtOrbi.getTzone(":local"))).toBeTruthy();
+          expect(selectZones(targets)).toInclude(EtOrbi.getTzone(":local"));
         });
       });
     }
@@ -394,12 +390,9 @@ describe("EtOrbi", () => {
 
     it("favours the local timezone", () => {
       inZone("Europe/Berlin", () => {
-        expect(
-          isOneOf(
-            selectZones(["Europe/Berlin", "Africa/Ceuta", "windows:CET"]),
-            EtOrbi.determineLocalTzone(),
-          ),
-        ).toBeTruthy();
+        expect(selectZones(["Europe/Berlin", "Africa/Ceuta", "windows:CET"])).toInclude(
+          EtOrbi.determineLocalTzone(),
+        );
       });
     });
 
@@ -414,8 +407,8 @@ describe("EtOrbi", () => {
 
     it("returns the local timezone", () => {
       inZone("America/Jamaica", () => {
-        expect(EtOrbi.determineLocalTzone()!.name).toEqual(
-          expect.toBeOneOf(["America/Jamaica", "America/Atikokan", "EST"]),
+        expect(["America/Jamaica", "America/Atikokan", "EST"]).toContain(
+          EtOrbi.determineLocalTzone()!.name,
         );
       });
     });
@@ -456,10 +449,10 @@ describe("EtOrbi", () => {
         const t = EtOrbi.now();
         const n = Time.now();
 
-        expect(t.seconds).toBeGreaterThan((n.minus(1) as Time).toF());
-        expect(t.seconds).toBeLessThan(n.plus(1).toF());
+        expect(t.seconds > (n.minus(1) as Time).toF()).toBeTruthy();
+        expect(t.seconds < n.plus(1).toF()).toBeTruthy();
 
-        expect(t.zone.name).toEqual(expect.toBeOneOf(["Asia/Shanghai", "Asia/Chongqing"]));
+        expect(["Asia/Shanghai", "Asia/Chongqing"]).toContain(t.zone.name);
       });
     });
   });
@@ -753,7 +746,7 @@ describe("EtOrbi", () => {
 
   describe(".chronic_enabled?", () => {
     it("returns true by default", () => {
-      expect(EtOrbi.isChronicEnabled()).toEqual(true);
+      expect(EtOrbi.isChronicEnabled()).toBeTruthy();
     });
   });
 
@@ -765,7 +758,7 @@ describe("EtOrbi", () => {
     it("lets disable chronic parsing", () => {
       EtOrbi.setChronicEnabled(false);
 
-      expect(EtOrbi.isChronicEnabled()).toEqual(false);
+      expect(EtOrbi.isChronicEnabled()).toBe(false);
     });
   });
 });

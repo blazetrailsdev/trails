@@ -367,7 +367,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return (
       path
         .basename(rubyFile, ".rb")
-        .replace(/_spec$/, "")
+        .replace(/_(spec|test)$/, "")
         .replace(/_/g, "-") + ".test.ts"
     );
   }
