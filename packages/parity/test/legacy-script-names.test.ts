@@ -99,11 +99,11 @@ describe("legacy compare-script name gate", () => {
       expect((await findLegacyScriptNames(root)).map((h) => h.file)).toEqual(["manifest.json"]);
 
       const { readdir } = await vi.importActual<typeof fs>("fs/promises");
-      vi.mocked(fs.readdir).mockImplementationOnce((async (...args: Parameters<typeof readdir>) => {
+      vi.mocked(fs.readdir).mockImplementationOnce(async (...args: Parameters<typeof readdir>) => {
         const entries = await readdir(...args);
         await fs.rm(gone);
         return entries;
-      }) as unknown as typeof fs.readdir);
+      });
       await expect(findLegacyScriptNames(root)).rejects.toThrow(/ENOENT/);
     } finally {
       await fs.rm(root, { recursive: true, force: true });

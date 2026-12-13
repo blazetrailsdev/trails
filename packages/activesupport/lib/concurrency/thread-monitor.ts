@@ -18,7 +18,10 @@ export class ThreadMonitor {
     this.mutex = new Mutex();
   }
 
-  /** @inventedArm then — PERMANENT */
+  /**
+   * @inventedArm then — PERMANENT
+   * @missingRailsArgs mon_exit — PERMANENT
+   */
   synchronize<T>(block: () => T | Promise<T>): T | Promise<T> {
     return Thread.handleInterrupt(EXCEPTION_NEVER, () => {
       const fiber = Fiber.current();
@@ -77,7 +80,10 @@ export class ThreadMonitor {
     return (this.count += 1);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs unlock — PERMANENT
+   */
   protected monExit(fiber: Fiber = Fiber.current()): void {
     if (!(this.owner === fiber)) {
       throw new ThreadError("current thread not owner");
