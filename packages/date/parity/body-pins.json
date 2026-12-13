@@ -1,0 +1,11 @@
+[
+{"package":"date","rubyFile":"date.rb","rubyName":"-@","digest":"e7ceda874ba540fb","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"abs","digest":"49f0ee19915b3c77","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"coerce","digest":"8c32ebdf90a0b6d5","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"d","digest":"33c3c108217669db","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"finite?","digest":"9583c381d896cc8b","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"infinite?","digest":"9583c381d896cc8b","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"initialize","digest":"799869136abf028a","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"nan?","digest":"3d48bbf679ee366d","ref":"v3.4.1"},
+{"package":"date","rubyFile":"date.rb","rubyName":"zero?","digest":"9583c381d896cc8b","ref":"v3.4.1"}
+]
