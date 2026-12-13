@@ -34,5 +34,5 @@ describe("a booted app in the test env", () => {
     await Trails.initialize();
 
     expect(loadAllBang).not.toHaveBeenCalled();
-  }, 15_000);
+  });
 });

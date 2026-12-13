@@ -319,7 +319,7 @@ export default { development: env("development"), test: env("test"), production:
     const app = (await fs.readFile(File.join(appPath, "config/application.ts"), "utf-8")).split(
       "\n",
     );
-    app.splice(4, 0, `import ${rbInspect(File.join(dir, "lib", `${name}.ts`))};`);
+    app.splice(4, 0, `await import(${rbInspect(File.join(dir, "lib", `${name}.ts`))});`);
 
     await fs.writeFile!(File.join(appPath, "config/application.ts"), app.join("\n"));
 

@@ -40,7 +40,7 @@ describe("a generated app's config files configure the application", () => {
     expect(ActionController.Base.allowForgeryProtection).toBe(false);
     expect(Trails.logger).not.toBeNull();
     expect(ActionController.Base.logger).toBe(Trails.logger);
-  }, 15_000);
+  });
 
   it("runs action_controller.set_configs after load_environment_config and bootstrap_hook", () => {
     class OrderApp extends Application {}
