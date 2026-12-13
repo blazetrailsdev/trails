@@ -4,7 +4,6 @@ import { foreignFindLoad, vips } from "@blazetrails/image-processing/vips";
 import { Tempfile } from "@blazetrails/ruby-compat";
 import { useTestCase } from "../test-helper.ts";
 
-/** wasm-vips raises `Vips::Error` as the C++ exception itself. */
 const VipsError = (WebAssembly as unknown as { Exception: new () => Error }).Exception;
 
 const b = (bytes: string): Uint8Array => Buffer.from(bytes, "latin1");
