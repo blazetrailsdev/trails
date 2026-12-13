@@ -1,4 +1,4 @@
-import { camelize, dasherize, underscore } from "@blazetrails/activesupport";
+import { camelize } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
@@ -9,7 +9,13 @@ import { Service } from "../service.js";
 type ServiceClass = { build(config: { configurator: Configurator; name: string }): Service };
 
 const loadErrors = new Map<string, unknown>();
-const services = ["Disk", "Mirror", "S3", "GCS", "AzureStorage"];
+const services: Record<string, () => Promise<unknown>> = {
+  Disk: () => import("./disk-service.js"),
+  Mirror: () => import("./mirror-service.js"),
+  S3: () => import("./s3-service.js"),
+  GCS: () => import("./gcs-service.js"),
+  AzureStorage: () => import("./azure-storage-service.js"),
+};
 
 /** @internal */
 export class Configurator {
@@ -17,12 +23,11 @@ export class Configurator {
 
   /** @noRailsEquivalent PERMANENT */
   static async load(): Promise<void> {
-    for (const className of services) {
+    for (const [className, load] of Object.entries(services)) {
       loadErrors.delete(className);
       if (constDefined(Service, `${camelize(className)}Service`)) continue;
       try {
-        const path = `./${dasherize(underscore(className))}-service.js`;
-        await import(path);
+        await load();
       } catch (error) {
         if ((error as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw error;
         loadErrors.set(className, error);

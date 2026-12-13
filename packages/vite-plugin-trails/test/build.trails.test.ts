@@ -222,14 +222,41 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     async (target, entry, output) => {
       await mkdir(join(root, entry, ".."), { recursive: true });
       const application = join(root, "config/application.ts");
-      const railties = ["active-record", "action-controller", "action-view"];
-      const imports = railties.map((name) => `import "@blazetrails/trailties/trailties/${name}";`);
-      const config = await readFile(application, "utf8");
-      await writeFile(application, config.replace(/import ".*\/all";/, imports.join("\n")));
+      const setting = 'this.config.x.boot.setting = "set at boot";';
+      await writeFile(
+        application,
+        `import "guest";\n${await readFile(application, "utf8")}`.replace(
+          setting,
+          `${setting}
+    this.config.activeStorage.service = "local";
+    this.config.actionMailbox.ingress = "mandrill";`,
+        ),
+      );
+      const guest = join(root, "node_modules/guest");
+      await mkdir(join(guest, "config/initializers"), { recursive: true });
+      await writeFile(
+        join(guest, "package.json"),
+        '{ "name": "guest", "type": "module", "main": "index.js" }',
+      );
+      await writeFile(
+        join(guest, "index.js"),
+        `import { Engine } from "@blazetrails/trailties/engine";
+export class Guest extends Engine {
+  static {
+    Engine.register(this, import.meta.dirname);
+  }
+}
+`,
+      );
+      await writeFile(
+        join(guest, "config/initializers/guest.js"),
+        'globalThis.guestInitializer = "guest initialized";\n',
+      );
       await writeFile(
         join(root, entry),
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-plugin-trails/runtime";
 import { Trails } from "@blazetrails/trailties";
+import { StringIO, TopLevel, rbModName } from "@blazetrails/ruby-compat";
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 process.env.DATABASE_URL = "postgres://localhost/none";
 let booted;
@@ -237,6 +264,17 @@ const boot = async () => (await import("../.trails/entry.generated.js")).default
 export default {
   async fetch(request) {
     await (booted ??= boot());
+    const { pathname } = new URL(request.url);
+    if (pathname === "/railties")
+      return new Response([...Trails.application.railties()].map((r) => rbModName(r.constructor)).join());
+    if (pathname === "/guest") return new Response(String(globalThis.guestInitializer));
+    if (pathname === "/stored") {
+      const { ActiveStorage } = TopLevel;
+      await ActiveStorage.Blob.service.upload("storedkey", new StringIO("stored on disk"));
+      const key = { key: "storedkey", disposition: "inline", content_type: "text/plain", service_name: "local" };
+      const signed = ActiveStorage.verifier.generate(key, { purpose: "blob_key" });
+      request = new Request(new URL("/trails/active_storage/disk/" + signed + "/a.txt", request.url));
+    }
     return rackResponseToFetchResponse(await Trails.application.call(await requestToRackEnvWithBody(request)));
   },
 };
@@ -256,9 +294,11 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.length === 1).toBe(target === "cloudflare-worker");
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const path of ["/setting", "/posts/show"]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
-  console.log("served", response.status, (await response.text()).includes(path === "/setting" ? "set at boot" : "<h1>Posts</h1>"));
+  const text = await response.text();
+  console.log("served", response.status, text.includes(body));
+  if (path === "/railties") console.log("railties", text);
 }
 process.exit();`;
         const { stdout } = await promisify(execFile)(
@@ -266,7 +306,23 @@ process.exit();`;
           ["--input-type=module", "-e", script],
           { cwd: bare, env },
         );
-        expect(stdout.match(/^served .*$/gm)).toEqual(["served 200 true", "served 200 true"]);
+        expect(stdout.match(/^served .*$/gm)).toEqual([
+          "served 200 true",
+          "served 200 true",
+          "served 200 true",
+          "served 200 true",
+          "served 200 true",
+          "served 200 true",
+        ]);
+        const railties = /^railties (.*)$/m.exec(stdout)![1].split(",");
+        expect(railties).toEqual(
+          expect.arrayContaining([
+            "ActiveStorage::Engine",
+            "ActionCable::Engine",
+            "ActionMailbox::Engine",
+            "ActionText::Engine",
+          ]),
+        );
       } finally {
         await rm(bare, { recursive: true, force: true });
       }

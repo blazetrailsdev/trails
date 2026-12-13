@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseAst } from "vite";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -50,6 +54,90 @@ describe("trailsPlugin", () => {
     expect(() => trailsPlugin({ target: "deno" as "node" })).toThrow(
       new ArgumentError(`Unknown trailsPlugin target "deno": expected one of ${known}`),
     );
+  });
+
+  it("rejects an import whose file or static dependency is not installed", async () => {
+    const trailties = join(import.meta.dirname, "../../trailties");
+    const plugin = trailsPlugin({ target: "cloudflare-worker" }) as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+      transform(code: string, id: string): Promise<{ code: string }>;
+    };
+    await plugin.config(
+      { root: join(trailties, "test/fixtures/boot-app") },
+      { command: "build", mode: "production" },
+    );
+    const warn = vi.fn();
+    const dir = await mkdtemp(join(tmpdir(), "trails-plugin-"));
+    const service = join(dir, "s3-service.js");
+    await writeFile(service, 'import "./present.js";\nimport "@aws-sdk/client-s3";\n');
+    const context = {
+      environment: { name: "ssr" },
+      warn,
+      parse: (code: string) => parseAst(code),
+      resolve: async (source: string) => {
+        if (/actiontext|aws-sdk/.test(source)) return { id: `__vite-optional-peer-dep:${source}` };
+        return { id: source === "./s3-service.js" ? service : "/x" };
+      },
+    };
+    const storage = "@blazetrails/activestorage/engine";
+    const code = `const storage = ${JSON.stringify(storage)};
+const text = "@blazetrails/actiontext/engine";
+const load = [() => import(storage), () => import(text), () => import("./s3-service.js")];`;
+
+    let result;
+    try {
+      result = await plugin.transform.call(context, code, join(trailties, "dist/all.js"));
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+
+    expect(result.code).toContain(`() => import(${JSON.stringify(storage)})`);
+    const table = new Function(`${result.code
+      .split("\n")
+      .at(-1)!
+      .replace(/import\(.*?\)/, "0")}
+return load;`) as () => (() => Promise<unknown>)[];
+    for (const [i, missing] of [
+      [1, "@blazetrails/actiontext/engine"],
+      [2, "@aws-sdk/client-s3"],
+    ] as const) {
+      const message = `Cannot find package '${missing}' imported from @blazetrails/trailties`;
+      await expect(table()[i]()).rejects.toMatchObject({ code: "ERR_MODULE_NOT_FOUND", message });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
+    }
+  });
+
+  it.each([
+    ["cloudflare-worker", true],
+    ["serverless-lambda", false],
+  ] as const)("leaves mini-magick out of %s: %s", async (target, isLeftOut) => {
+    const packages = join(import.meta.dirname, "../..");
+    const plugin = trailsPlugin({ target }) as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+      transform(code: string, id: string): Promise<{ code: string } | null>;
+    };
+    await plugin.config(
+      { root: join(packages, "trailties/test/fixtures/boot-app") },
+      { command: "build", mode: "production" },
+    );
+    const context = {
+      environment: { name: "ssr" },
+      warn: vi.fn(),
+      parse: (code: string) => parseAst(code),
+      resolve: async (source: string) =>
+        source === "mini_magick"
+          ? { id: join(packages, "mini-magick/dist/mini-magick.js") }
+          : { id: "/x" },
+    };
+
+    const result = await plugin.transform.call(
+      context,
+      'export const load = () => import("mini_magick");',
+      join(packages, "activestorage/dist/image-magick.js"),
+    );
+
+    expect(result?.code.includes("ERR_MODULE_NOT_FOUND") ?? false).toBe(isLeftOut);
+    expect(context.warn).toHaveBeenCalledTimes(isLeftOut ? 1 : 0);
   });
 
   it("hands an absent request body to Rack as bytes", async () => {

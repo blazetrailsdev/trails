@@ -17,9 +17,11 @@ const SKIPPED = [
 
 const ROOT = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
 
+type AutoloadConfig = UserConfig & { test?: { root?: string; env?: Record<string, string> } };
+
 /** @noRailsEquivalent PERMANENT */
 export interface AutoloadPlugin extends Plugin {
-  config(config: UserConfig): UserConfig;
+  config(config: UserConfig): AutoloadConfig;
   resolveId(source: string, importer: string | undefined): string | null;
   load(id: string): string | null;
   transform(code: string, id: string): { code: string; map: null } | null;
@@ -36,8 +38,8 @@ export function autoloadPlugin(
 
     config(config) {
       if (resolveRoot === undefined) return {};
-      const appRoot = (config as { test?: { root?: string } }).test?.root ?? config.root ?? ".";
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } } as UserConfig;
+      const appRoot = (config as AutoloadConfig).test?.root ?? config.root ?? ".";
+      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } };
     },
 
     async configResolved(config) {

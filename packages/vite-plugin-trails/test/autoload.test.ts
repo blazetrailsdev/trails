@@ -140,7 +140,7 @@ describe("virtual:trails/autoload", () => {
     const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const root = await app();
     const plugin = autoloadPlugin();
-    expect(plugin.config({ test: { root } } as object)).toEqual({});
+    expect(plugin.config({ test: { root } })).toEqual({});
     server = await createServer({
       root,
       configFile: false,
