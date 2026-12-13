@@ -27,5 +27,5 @@ describe("trails-tsc build views inside a booted app", () => {
 
     const augmentation = fs.readFileSync(path.join(outDir, "routes-augmentation.d.ts"), "utf8");
     expect(augmentation).toContain("postsPath(...args: unknown[]): string;");
-  }, 30_000);
+  });
 });

@@ -50,5 +50,5 @@ describe("trails-tsc build views with an uninitialized app", () => {
     } finally {
       FileUtils.rmRf(root);
     }
-  }, 30_000);
+  });
 });

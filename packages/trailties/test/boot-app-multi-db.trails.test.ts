@@ -75,5 +75,5 @@ describe("a booted multi-database app's pools are warm before user code runs", (
       '{"title":"y"}',
     ]);
     expect(await answer(post("/dogs", { dog: { name: "rex" } }))).toEqual([201, '{"name":"rex"}']);
-  }, 30_000);
+  });
 });
