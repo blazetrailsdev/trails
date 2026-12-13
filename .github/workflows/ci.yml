@@ -1068,9 +1068,11 @@ jobs:
         run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.slice
         run: |
+          status=0
           for file in ${{ matrix.files }}; do
-            node scripts/ci/vitest-slice.mjs ${{ matrix.slice }} "$file"
+            node scripts/ci/vitest-slice.mjs ${{ matrix.slice }} "$file" || status=1
           done
+          exit $status
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
         run: >
           pnpm vitest related --run --passWithNoTests --project trailties
