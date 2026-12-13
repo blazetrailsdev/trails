@@ -198,7 +198,7 @@ export class Cookie extends PersistedSecure {
           if (!this.isLegacyDigestMatch(sessionData as string, digest)) sessionData = null;
 
           sessionData = this.legacyHmacCoder!.decode(sessionData);
-        } else if (!isTruthy(sessionData) && isTruthy(this.coder)) {
+        } else if (!isTruthy(sessionData) && this.encryptors.length === 0 && isTruthy(this.coder)) {
           sessionData = this.coder.decode(cookieData);
         }
       }

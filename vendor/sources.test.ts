@@ -67,7 +67,7 @@ describe("vendor/sources.ts", () => {
     expect(rackSession!.origin).toEqual({
       type: "git",
       url: "https://github.com/rack/rack-session.git",
-      ref: "v2.1.1",
+      ref: "v2.1.2",
     });
     expect(rackSession!.packages).toEqual([
       {

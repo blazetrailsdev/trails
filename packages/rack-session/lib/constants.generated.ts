@@ -20,6 +20,9 @@ defineConstants([
   [() => m2, "Encryptor.Error", "Rack::Session::Encryptor::Error"],
   [() => m2, "Encryptor.InvalidMessage", "Rack::Session::Encryptor::InvalidMessage"],
   [() => m2, "Encryptor.InvalidSignature", "Rack::Session::Encryptor::InvalidSignature"],
+  [() => m2, "Serializable", "Rack::Session::Encryptor::Serializable"],
+  [() => m2, "V1", "Rack::Session::Encryptor::V1"],
+  [() => m2, "V2", "Rack::Session::Encryptor::V2"],
   [() => m3, "Pool", "Rack::Session::Pool"],
   [() => m0, "SessionId", "Rack::Session::SessionId"],
 ]);
