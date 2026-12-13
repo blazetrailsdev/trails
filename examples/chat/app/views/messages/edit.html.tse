@@ -7,7 +7,7 @@
         <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
           <%= buttonTag({ class: "btn btn--negative center margin-block-end", type: "submit",
                 form: domId(this.message, "delete_form"), data: { turboConfirm: "Are you sure you want to delete this message?" } }, () => { %>
-            <%= imageTag("trash.svg", { aria: { hidden: "true" } }) %>
+            <%= viteImageTag("images/trash.svg", { aria: { hidden: "true" } }) %>
             <span class="for-screen-reader">Delete message</span>
           <% }) %>
         </div>
@@ -32,13 +32,13 @@
 
             <div class="message__edit-btns flex align-center justify-space-between gap full-width pad-block-start-half">
               <%= buttonTag({ type: "submit", class: "btn btn--reversed" }, () => { %>
-                <%= imageTag("check.svg", { aria: { hidden: "true" } }) %>
+                <%= viteImageTag("images/check.svg", { aria: { hidden: "true" } }) %>
                 <span class="for-screen-reader">Save changes</span>
               <% }) %>
 
               <%= buttonTag({ class: "btn btn--negative", type: "submit", form: domId(this.message, "delete_form"),
                       data: { turboConfirm: "Are you sure you want to delete this message?" } }, () => { %>
-                <%= imageTag("trash.svg", { aria: { hidden: "true" } }) %>
+                <%= viteImageTag("images/trash.svg", { aria: { hidden: "true" } }) %>
                 <span class="for-screen-reader">Delete message</span>
               <% }) %>
             </div>
@@ -49,7 +49,7 @@
 
     <div class="message__actions flex flex-wrap">
       <%= linkTo(roomMessagePath(this.room, this.message), { class: "message__action-btn message__edit-close-btn txt-small btn btn--borderless" }, null, () => { %>
-        <%= imageTag("remove.svg", { class: "colorize--black", aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/remove.svg", { class: "colorize--black", aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Close editor and discard changes</span>
       <% }) %>
     </div>

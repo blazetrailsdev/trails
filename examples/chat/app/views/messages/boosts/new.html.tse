@@ -13,12 +13,12 @@
       </label>
 
       <%= await form.button({ class: "btn btn--reversed", type: "submit" }, () => { %>
-        <%= imageTag("check.svg", { aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/check.svg", { aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Submit</span>
       <% }) %>
 
       <%= linkTo(messageBoostsPath(this.message), { data: { turboFrame: domId(this.message, "boosts"), formTarget: "cancel" }, class: "btn btn--negative" }, null, () => { %>
-        <%= imageTag("minus.svg", { aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/minus.svg", { aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Cancel</span>
       <% }) %>
     <% }) %>

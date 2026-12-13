@@ -4,7 +4,7 @@ import { Current } from "../models/current.ts";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 export const ApplicationHelper = {
-  /** @noRailsEquivalent PERMANENT */
+  /** @noRailsEquivalent CONVERGEABLE electron-writebook-serves-assets-through-vite */
   computeAssetPath(source: string): string {
     return `/assets/${source}`;
   },

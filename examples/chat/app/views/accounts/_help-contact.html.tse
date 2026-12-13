@@ -2,7 +2,7 @@
 <% if (owner != null) { %>
   <div class="txt-align-center margin-block-double full-width">
     <%= linkTo(`mailto:"${owner.name}" <${owner.email_address}>`, { class: "btn center", title: `Email ${owner.name}` }, null, () => { %>
-      <%= imageTag("lifebuoy.svg", { aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/lifebuoy.svg", { aria: { hidden: "true" } }) %>
       <span><%= owner.email_address %></span>
     <% }) %>
 

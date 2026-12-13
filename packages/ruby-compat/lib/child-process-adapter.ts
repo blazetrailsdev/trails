@@ -146,7 +146,8 @@ export interface ChildProcessAdapter {
    * an Array command (`rb_io_popen`, `vendor/ruby/v3.3.11/io.c:7968-7983`),
    * with stdin inherited, stdout on a pipe and stderr on the `err` descriptor
    * (inherited when `null`, stdout when `"out"`), writes any `stdinData` to
-   * a stdin pipe, and resolves with what it wrote to stdout.
+   * a stdin pipe, and resolves with what it wrote to stdout. `chdir` is as
+   * {@link capture3} takes it.
    */
   popen?(
     command: string,
@@ -154,6 +155,7 @@ export interface ChildProcessAdapter {
     env: Record<string, string | undefined>,
     err: number | "out" | null,
     stdinData?: string | Uint8Array,
+    chdir?: string,
   ): Promise<[stdout: Uint8Array, status: WaitStatus]>;
   /**
    * Spawns `command` as {@link popen} does, with stdout written to `outW` as it
@@ -170,6 +172,7 @@ export interface ChildProcessAdapter {
     env: Record<string, string | undefined>,
     err: number | "out" | null,
     outW: PipeIO,
+    chdir?: string,
   ): Promise<{ pid: number | null; error?: Error; wait: Promise<WaitStatus> }>;
 }
 
@@ -510,7 +513,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
         child.on("error", (error) => resolve({ error, wait }));
       });
     },
-    popenStream(command, args, env, err, outW) {
+    popenStream(command, args, env, err, outW, chdir) {
       const child = cp.spawn(command, args, {
         env,
         stdio: [
@@ -518,6 +521,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
           "pipe",
           err === "out" ? "pipe" : (err ?? (STDERR.isClosed() ? "inherit" : STDERR.fileno())),
         ],
+        cwd: chdir,
       });
       const pump = (chunk: Uint8Array) => {
         try {
@@ -545,7 +549,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
         child.on("error", (error) => resolve({ pid: child.pid ?? null, error, wait }));
       });
     },
-    async popen(command, args, env, err, stdinData) {
+    async popen(command, args, env, err, stdinData, chdir) {
       const chunks: Uint8Array[] = [];
       const sink = { bytes: (chunk: Uint8Array) => chunks.push(chunk) };
       const status = await spawnChild(
@@ -561,6 +565,7 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
         sink,
         stdinData,
         err === "out" ? sink : undefined,
+        chdir,
       );
       const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
       let offset = 0;

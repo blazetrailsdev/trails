@@ -22,10 +22,12 @@ export const ProfilesHelper = {
   },
 
   profileFormSubmitButton(this: ViewHost): SafeBuffer {
-    return this.tag().button({ class: "btn btn--reversed center txt-large", type: "submit" }, () =>
-      this.imageTag("check.svg", { aria: { hidden: "true" }, size: 20 }).plus(
-        this.tag().span("Save changes", { class: "for-screen-reader" }),
-      ),
+    return this.tag().button(
+      { class: "btn btn--reversed center txt-large", type: "submit" },
+      async () =>
+        (await this.viteImageTag("images/check.svg", { aria: { hidden: "true" }, size: 20 })).plus(
+          this.tag().span("Save changes", { class: "for-screen-reader" }),
+        ),
     );
   },
 

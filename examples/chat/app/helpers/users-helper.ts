@@ -6,7 +6,7 @@ export const UsersHelper = {
     return await this.buttonTo(
       (this.roomsDirectsPath as (o: object) => string)({ userIds: [user.id] }),
       { class: "btn btn--primary full-width txt--large" },
-      () => this.imageTag("messages.svg"),
+      () => this.viteImageTag("images/messages.svg"),
     );
   },
 };

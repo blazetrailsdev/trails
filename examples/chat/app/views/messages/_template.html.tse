@@ -23,7 +23,7 @@
           <div class="message__actions">
             <div class="position-relative">
               <span class="btn message__action-btn message__options-btn">
-                <%= imageTag("menu-dots-horizontal.svg", { class: "colorize--black", aria: { hidden: "true" } }) %>
+                <%= viteImageTag("images/menu-dots-horizontal.svg", { class: "colorize--black", aria: { hidden: "true" } }) %>
                 <span class="for-screen-reader">Message options</span>
               </span>
             </div class="position-relative">
