@@ -1,6 +1,6 @@
 import "../../spec-helper.js";
 import { itWorksForCacheBackedFeatures } from "../../support/cache-store-helper.js";
-import { createPool, type Pool } from "generic-pool";
+import { ConnectionPool } from "@blazetrails/connection-pool";
 import { Client } from "@blazetrails/dalli";
 import { afterEach, beforeEach, describe } from "vitest";
 
@@ -9,25 +9,18 @@ const MEMCACHE_SERVERS = process.env.MEMCACHE_SERVERS;
 
 describe.runIf(MEMCACHE_SERVERS)("ConnectionPool with Dalli::Client as a cache backend", () => {
   beforeEach(async () => {
-    await (
-      await Attack.cache()
-    ).setStore(
-      createPool<Client>({
-        create: async () => new Client(),
-        destroy: async (client) => await client.close(),
-      }),
-    );
+    await (await Attack.cache()).setStore(new ConnectionPool(() => new Client()));
   });
 
   afterEach(async () => {
-    const pool = (await Attack.cache()).store as unknown as Pool<Client>;
-    await pool.use((client) => client.flush());
-    await pool.drain().then(() => pool.clear());
+    const pool = (await Attack.cache()).store as unknown as ConnectionPool<Client>;
+    await pool.with((client) => client.flush());
+    await pool.shutdown((client) => client.close());
   });
 
   itWorksForCacheBackedFeatures({
     fetchFromStore: async (key) =>
-      await ((await Attack.cache()).store as unknown as Pool<Client>).use(
+      await ((await Attack.cache()).store as unknown as ConnectionPool<Client>).with(
         async (client) => await client.get(key),
       ),
   });

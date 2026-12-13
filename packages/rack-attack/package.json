@@ -39,12 +39,15 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "peerDependencies": {
+    "@blazetrails/connection-pool": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
-    "@blazetrails/trailties": "workspace:*",
-    "generic-pool": ">=3.9.0"
+    "@blazetrails/trailties": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@blazetrails/connection-pool": {
+      "optional": true
+    },
     "@blazetrails/redis": {
       "optional": true
     },
@@ -52,9 +55,6 @@
       "optional": true
     },
     "@blazetrails/trailties": {
-      "optional": true
-    },
-    "generic-pool": {
       "optional": true
     }
   },
@@ -70,8 +70,7 @@
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11",
-    "generic-pool": "^3.9.0"
+    "@types/node": "26.6.11"
   },
   "mirrors": [
     {
