@@ -72,8 +72,7 @@ describe("Base.establishConnection", () => {
     vi.stubGlobal("process", undefined);
     try {
       await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
-      const connection = await Base.leaseConnection();
-      expect(await connection.selectValue("SELECT 40 + 2")).toBe(42);
+      expect(await (await Base.leaseConnection()).selectValue("SELECT 40 + 2")).toBe(42);
     } finally {
       vi.unstubAllGlobals();
       __INTERNAL_resetProcessAdapter_TEST_ONLY();

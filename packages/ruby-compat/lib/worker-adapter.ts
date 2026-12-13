@@ -45,11 +45,9 @@ const CALL = `const call = async (data, post) => {
     }
   }
 };`;
-
 const NODE_WORKER = `${CALL}
 const { parentPort, workerData } = process.getBuiltinModule("node:worker_threads");
 call(workerData, (reply) => parentPort.postMessage(reply));`;
-
 const WEB_WORKER = `${CALL}
 self.onmessage = (event) => call(event.data, (reply) => self.postMessage(reply));`;
 

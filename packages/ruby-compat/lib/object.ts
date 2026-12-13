@@ -5,7 +5,7 @@ import { ARRAY_METHOD_TABLE, aryIncludes, arySlice, each as aryEach } from "./ar
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
-import { checkArity, rbCheckStringType, rbErrorArity } from "./string/support.js";
+import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
 import { rbPlus } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
@@ -602,8 +602,8 @@ OBJECT_METHOD_TABLE.to_s = (self: unknown, ...args: unknown[]): unknown => {
   const isInteger = typeof self === "bigint" || Number.isInteger(self);
   checkArity(args.length, 0, isInteger ? 1 : 0);
   if (args.length === 0) return toS(self);
-  const base = Number(args[0]);
-  if (!(base >= 2 && base <= 36)) throw new ArgumentError(`invalid radix ${base}`);
+  const base = num2int(args[0]);
+  if (base < 2 || base > 36) throw new ArgumentError(`invalid radix ${base}`);
   return (self as number | bigint).toString(base);
 };
 

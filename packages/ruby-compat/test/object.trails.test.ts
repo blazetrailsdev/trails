@@ -868,6 +868,7 @@ describe("rbFSend to_s", () => {
     expect([rbFSend(255, "to_s", 16), rbFSend(255n, "to_s", 2)]).toEqual(["ff", "11111111"]);
     expect(() => rbFSend(255, "to_s", 37)).toThrow(new ArgumentError("invalid radix 37"));
     expect(() => rbFSend("a", "to_s", 16)).toThrow(ArgumentError);
+    for (const base of ["16", null]) expect(() => rbFSend(255, "to_s", base)).toThrow(TypeError);
   });
 });
 

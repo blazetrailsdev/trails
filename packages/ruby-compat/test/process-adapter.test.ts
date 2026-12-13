@@ -599,9 +599,10 @@ describe("processAdapter", () => {
       vi.stubGlobal("process", undefined);
       try {
         expect(Process.pid).toBe(1);
+        expect(getProcessAdapter().argvSnapshot()).toEqual([]);
+        expect(getProcessAdapter().envSnapshot()).toEqual({});
         expect(processAdapterConfig.adapter).toBeNull();
-        stdout.write("one\ntw");
-        stdout.write("o\n");
+        for (const chunk of ["one\ntw", "o\n"]) stdout.write(chunk);
         expect(log.mock.calls).toEqual([["one"], ["two"]]);
         stdout.write("done");
         expect(await stdin.gets()).toBeNull();

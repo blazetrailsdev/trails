@@ -851,7 +851,8 @@ describe("Enumerable#include?", () => {
   it("finds an element of a plain Array, by == where the element defines it", () => {
     expect(isInclude(["a"], "a")).toBe(true);
     expect(isInclude(["a"], "b")).toBe(false);
-    expect(isInclude([{ equals: (other: unknown) => other === 1 }], 1)).toBe(true);
+    const one = { equals: (other: unknown) => other === 1 };
+    expect([isInclude([one], 1), isInclude([one], 2)]).toEqual([true, false]);
   });
 
   it("stops an each receiver at the first hit", () => {
