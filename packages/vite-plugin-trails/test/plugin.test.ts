@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { join } from "node:path";
+import { parseAst } from "vite";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -50,6 +52,40 @@ describe("trailsPlugin", () => {
     expect(() => trailsPlugin({ target: "deno" as "node" })).toThrow(
       new ArgumentError(`Unknown trailsPlugin target "deno": expected one of ${known}`),
     );
+  });
+
+  it("bundles an installed optional engine and rejects an uninstalled one", async () => {
+    const trailties = join(import.meta.dirname, "../../trailties");
+    const plugin = trailsPlugin({ target: "cloudflare-worker" }) as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+      transform(code: string, id: string): Promise<{ code: string }>;
+    };
+    await plugin.config(
+      { root: join(trailties, "test/fixtures/boot-app") },
+      { command: "build", mode: "production" },
+    );
+    const context = {
+      environment: { name: "ssr" },
+      parse: (code: string) => parseAst(code),
+      resolve: async (source: string) =>
+        source.includes("actiontext") ? { id: `__vite-optional-peer-dep:${source}` } : { id: "/x" },
+    };
+    const code = `const storage = "@blazetrails/activestorage/engine";
+const text = "@blazetrails/actiontext/engine";
+const load = [() => import(storage), () => import(text)];`;
+
+    const result = await plugin.transform.call(context, code, join(trailties, "dist/all.js"));
+
+    expect(result.code).toContain('() => import("@blazetrails/activestorage/engine")');
+    const table = new Function(`${result.code
+      .split("\n")
+      .at(-1)!
+      .replace(/import\(.*?\)/, "0")}
+return load;`) as () => (() => Promise<unknown>)[];
+    await expect(table()[1]()).rejects.toMatchObject({
+      code: "ERR_MODULE_NOT_FOUND",
+      message: expect.stringContaining("@blazetrails/actiontext/engine"),
+    });
   });
 
   it("hands an absent request body to Rack as bytes", async () => {

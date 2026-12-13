@@ -222,10 +222,16 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
     async (target, entry, output) => {
       await mkdir(join(root, entry, ".."), { recursive: true });
       const application = join(root, "config/application.ts");
-      const railties = ["active-record", "action-controller", "action-view"];
-      const imports = railties.map((name) => `import "@blazetrails/trailties/trailties/${name}";`);
-      const config = await readFile(application, "utf8");
-      await writeFile(application, config.replace(/import ".*\/all";/, imports.join("\n")));
+      const setting = 'this.config.x.boot.setting = "set at boot";';
+      await writeFile(
+        application,
+        (await readFile(application, "utf8")).replace(
+          setting,
+          `${setting}
+    this.config.activeStorage.service = "local";
+    this.config.actionMailbox.ingress = "mandrill";`,
+        ),
+      );
       await writeFile(
         join(root, entry),
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-plugin-trails/runtime";
@@ -256,9 +262,9 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.length === 1).toBe(target === "cloudflare-worker");
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const path of ["/setting", "/posts/show"]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/trails/active_storage/disk/key/file", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
-  console.log("served", response.status, (await response.text()).includes(path === "/setting" ? "set at boot" : "<h1>Posts</h1>"));
+  console.log("served", response.status, (await response.text()).includes(body));
 }
 process.exit();`;
         const { stdout } = await promisify(execFile)(
@@ -266,7 +272,12 @@ process.exit();`;
           ["--input-type=module", "-e", script],
           { cwd: bare, env },
         );
-        expect(stdout.match(/^served .*$/gm)).toEqual(["served 200 true", "served 200 true"]);
+        expect(stdout.match(/^served .*$/gm)).toEqual([
+          "served 200 true",
+          "served 200 true",
+          "served 200 true",
+          "served 404 true",
+        ]);
       } finally {
         await rm(bare, { recursive: true, force: true });
       }

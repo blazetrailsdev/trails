@@ -281,9 +281,22 @@ The bundle's `.trails/boot.generated.js` mounts the application's file list
 digest get their answers without the files, and each package's
 `import.meta.dirname` names a directory of its own. Those helpers and the
 fetch-to-Rack bridge are `@blazetrails/vite-plugin-trails/runtime`, which
-imports no `vite`. The application requires the railties it uses by name:
-`trailties/all` names its optional engines by computed specifiers, which no
-bundler follows (`trailties-all-engines-reach-a-one-bundle-target`).
+imports no `vite`.
+
+- `trailties/all` names its optional engines by computed specifiers, which no
+  bundler follows. The plugin writes each one as a literal `import()` where the
+  engine is installed. Where a package's dynamic import, or a static import of
+  the file it names, does not resolve, the plugin writes a promise rejected
+  with `ERR_MODULE_NOT_FOUND`, the failure Node gives, so `rails/all`'s
+  `rescue LoadError` and Active Storage's optional services behave as they do
+  unbundled.
+- `wasm-vips` counts as not installed. Its browser build starts a `Worker` as it
+  loads and its Node build reads `.wasm` files from disk, so
+  `ActiveStorage.VIPS_AVAILABLE` is false in a one-bundle target.
+- A package above the application root, such as one in a monorepo's hoisted
+  `node_modules`, resolves to a path clamped at `/` when the bundle is mounted
+  less deep. The mounted `path` adapter answers `relative` for it with the
+  build-time path, which the manifest digest covers.
 
 ## A package-shipped engine's root is its package root (`Engine.find_root`)
 

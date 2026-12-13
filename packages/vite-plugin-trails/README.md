@@ -24,6 +24,13 @@ The package also exports `DevServer`, the Rackup handler named `vite`. Its
 `/runtime` entry holds the fetch-to-Rack bridge the one-bundle targets use, and
 imports no `vite`.
 
+## Replacing `trailsEsbuildPreset`
+
+`@blazetrails/trailties/esbuild` and its `trailsEsbuildPreset` are removed.
+Build with `vite build` and `trailsPlugin({ target })` instead:
+`trailsEsbuildPreset("workerd")` is `target: "cloudflare-worker"`, and
+`trailsEsbuildPreset("node")` is `target: "serverless-lambda"`.
+
 ## Why this is a Vite-only plugin
 
 Vite's [plugin conventions](https://vite.dev/guide/api-plugin) reserve the

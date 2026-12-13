@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/ruby-compat/fs-adapter";
 
 const entries = new Map<string, Set<string> | null>();
+const packages = new Map<string, { base: string; root: string }>();
 
 /** @noRailsEquivalent PERMANENT */
 export function mountApplication(dir: string | undefined, files: readonly string[]): void {
@@ -29,9 +30,16 @@ export function mountApplication(dir: string | undefined, files: readonly string
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function packageDirname(dir: string | undefined, root: string, rel: string): string {
-  mountApplication(dir, [`${root}/package.json`, `${rel}/`]);
-  return getPath().join(dir ?? getFs().cwd(), rel);
+export function packageDirname(
+  dir: string | undefined,
+  root: string,
+  rel: string,
+  hasApp = false,
+): string {
+  mountApplication(dir, [`${root}/package.json`, hasApp ? `${rel}/app/` : `${rel}/`]);
+  const base = dir ?? getFs().cwd();
+  packages.set(getPath().join(base, root), { base, root });
+  return getPath().join(base, rel);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -88,6 +96,12 @@ function mountAdapter(): void {
     realpath: async (file) => realpathSync(file),
     readdir: async (file) => readdirSync(file),
   };
-  registerFsAdapter("trails-bundle", fs, path);
+  const relative = (from: string, to: string) => {
+    for (const [full, { base, root }] of packages) {
+      if (from === base && `${to}/`.startsWith(`${full}/`)) return root + to.slice(full.length);
+    }
+    return path.relative!(from, to);
+  };
+  registerFsAdapter("trails-bundle", fs, { ...path, relative });
   fsAdapterConfig.adapter = "trails-bundle";
 }
