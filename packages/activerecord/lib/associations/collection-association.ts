@@ -2,18 +2,11 @@ import { ActiveSupport } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
-import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbFSend, rbObjRespondTo, rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 import type { Base } from "../base.js";
-import {
-  compactBlank,
-  indexBy,
-  isBlank,
-  kernelArray,
-  pluck,
-  valuesAt,
-} from "@blazetrails/activesupport";
+import { compactBlank, isBlank, kernelArray, pluck, valuesAt } from "@blazetrails/activesupport";
 import { ArgumentError, type PermittedAttributes } from "@blazetrails/activemodel";
 import { Association } from "./association.js";
 import type { AssociationProxy } from "./collection-proxy.js";
@@ -106,25 +99,31 @@ export abstract class CollectionAssociation extends Association {
   async idsWriter(ids: unknown[]): Promise<void> {
     const primaryKey = this.reflection.associationPrimaryKey();
     const klass = this.klass;
-    const pkType = klass.typeForAttribute(primaryKey);
     ids = compactBlank(kernelArray(ids));
-    ids = ids.map((id) => pkType.cast(id));
 
-    let indexed: Hash<string, Base>;
+    let indexed: Hash<unknown, Base>;
     if (klass.isCompositePrimaryKey()) {
-      indexed = indexBy(await klass.where(new Map([[primaryKey, ids]])), (record) =>
-        String((primaryKey as string[]).map((primaryKey) => record._readAttribute(primaryKey))),
-      );
+      const pkTypes = (primaryKey as string[]).map((column) => klass.typeForAttribute(column));
+      ids = ids.map((id) => pkTypes.map((type, i) => type.cast((id as unknown[])[i])));
+
+      indexed = await klass
+        .where(new Map([[primaryKey, ids]]))
+        .indexBy((record) =>
+          (primaryKey as string[]).map((primaryKey) => record._readAttribute(primaryKey)),
+        );
     } else {
-      indexed = indexBy(await klass.where({ [primaryKey as string]: ids }), (record) =>
-        String(record._readAttribute(primaryKey as string)),
-      );
+      const pkType = klass.typeForAttribute(primaryKey);
+      ids = ids.map((id) => pkType.cast(id));
+
+      indexed = await klass
+        .where({ [primaryKey as string]: ids })
+        .indexBy((record) => record._readAttribute(primaryKey as string));
     }
-    const records = valuesAt(indexed, ...ids.map(String)).filter((x) => x != null);
+    const records = valuesAt(indexed, ...ids).filter((x) => x != null);
 
     if (records.length !== ids.length) {
-      const foundIds = records.map((record) => String(record._readAttribute(primaryKey as string)));
-      const notFoundIds = ids.filter((id) => !foundIds.includes(String(id)));
+      const foundIds = records.map((record) => record._readAttribute(primaryKey as string));
+      const notFoundIds = ids.filter((id) => !foundIds.some((foundId) => rbEql(foundId, id)));
       klass
         .all()
         .raiseRecordNotFoundExceptionBang(ids, records.length, ids.length, primaryKey, notFoundIds);

@@ -2001,23 +2001,29 @@ export function libPathsManifest(): Record<string, string> {
 }
 
 /**
- * `source`'s {@link libExtraPathsManifest} entries under `root`: each
- * package's `extraLibPaths`, and every `railtiePaths` file under `trailties`.
+ * Each package's `extraLibPaths`, and every `railtiePaths` file under
+ * `trailties`, read from the root `rootOf` gives its source.
  */
-export function libExtraPathsOf(source: UpstreamSource, root: string): Record<string, string[]> {
+function libExtraPathsUnder(
+  sources: readonly UpstreamSource[],
+  rootOf: (source: UpstreamSource) => string,
+): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  const add = (pkg: string, paths: readonly string[]): void => {
-    (out[pkg] ??= []).push(
-      ...paths.map((p) => {
-        const [dir, kept] = p.split("/./");
-        return kept === undefined ? resolve(root, p) : `${resolve(root, dir)}/./${kept}`;
-      }),
-    );
-  };
-  for (const pkg of source.packages) {
-    if (pkg.compareApi === false) continue;
-    if (pkg.extraLibPaths) add(pkg.name, pkg.extraLibPaths);
-    if (pkg.railtiePaths) add("trailties", pkg.railtiePaths);
+  for (const source of sources) {
+    const root = rootOf(source);
+    const add = (pkg: string, paths: readonly string[]): void => {
+      (out[pkg] ??= []).push(
+        ...paths.map((p) => {
+          const [dir, kept] = p.split("/./");
+          return kept === undefined ? resolve(root, p) : `${resolve(root, dir)}/./${kept}`;
+        }),
+      );
+    };
+    for (const pkg of source.packages) {
+      if (pkg.compareApi === false) continue;
+      if (pkg.extraLibPaths) add(pkg.name, pkg.extraLibPaths);
+      if (pkg.railtiePaths) add("trailties", pkg.railtiePaths);
+    }
   }
   return out;
 }
@@ -2031,15 +2037,44 @@ export function libExtraPathsManifest(
   sources: readonly UpstreamSource[] = SOURCES,
   vendorDir: string = VENDOR_DIR,
 ): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const source of sources) {
-    for (const [pkg, paths] of Object.entries(
-      libExtraPathsOf(source, sourceRoot(source, vendorDir)),
-    )) {
-      (out[pkg] ??= []).push(...paths);
+  return libExtraPathsUnder(sources, (source) => sourceRoot(source, vendorDir));
+}
+
+/**
+ * The lib dirs, entry files and extra paths that extract `source` alone, read from
+ * `cloneRoot`. A source that has railtie files, or is trailties' own, also
+ * extracts trailties with every other source's railtie file, read from its
+ * vendored root, so trailties is never compared with a part of itself.
+ */
+export function targetLibPaths(
+  source: UpstreamSource,
+  cloneRoot: string,
+  sources: readonly UpstreamSource[] = SOURCES,
+  vendorDir: string = VENDOR_DIR,
+): {
+  libPaths: Record<string, string>;
+  entryFiles: Record<string, string>;
+  extraPaths: Record<string, string[]>;
+} {
+  const rootOf = (s: UpstreamSource): string =>
+    s.name === source.name ? cloneRoot : sourceRoot(s, vendorDir);
+  const libPaths: Record<string, string> = {};
+  const entryFiles: Record<string, string> = {};
+  const add = (pkg: PackageEntry, root: string): void => {
+    if (pkg.compareApi === false) return;
+    libPaths[pkg.name] = join(root, pkg.libPath);
+    if (pkg.libEntryFile) entryFiles[pkg.name] = join(root, pkg.libEntryFile);
+  };
+  for (const pkg of source.packages) add(pkg, cloneRoot);
+  const extraPaths = libExtraPathsUnder([source], rootOf);
+  if (libPaths.trailties || extraPaths.trailties) {
+    for (const s of sources) {
+      for (const pkg of s.packages) if (pkg.name === "trailties") add(pkg, rootOf(s));
     }
+    const hosted = libExtraPathsUnder(sources, rootOf).trailties;
+    if (hosted) extraPaths.trailties = hosted;
   }
-  return out;
+  return { libPaths, entryFiles, extraPaths };
 }
 
 /**

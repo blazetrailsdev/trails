@@ -16,8 +16,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import {
-  libExtraPathsOf,
   SOURCES,
+  targetLibPaths,
   vendoredRoot,
   type UpstreamSource,
 } from "../../../../vendor/sources.js";
@@ -85,27 +85,6 @@ async function fetchRef(ref: string): Promise<{ dest: string; sha: string }> {
   return { dest, sha: sha! };
 }
 
-/** Map of `source` package → absolute lib dir inside the target clone. */
-function libPathsFor(cloneRoot: string, source: UpstreamSource): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const pkg of source.packages) {
-    if (pkg.compareApi === false) continue;
-    out[pkg.name] = join(cloneRoot, pkg.libPath);
-  }
-  return out;
-}
-
-/** Map of `source` package → absolute top-level entry file inside the clone. */
-function libEntryFilesFor(cloneRoot: string, source: UpstreamSource): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const pkg of source.packages) {
-    if (pkg.compareApi === false) continue;
-    if (!pkg.libEntryFile) continue;
-    out[pkg.name] = join(cloneRoot, pkg.libEntryFile);
-  }
-  return out;
-}
-
 /** Extract `source`'s Ruby API at `ref` from `cloneRoot` to output/<name>-api@<ref>.json
  *  (`rails-api@<ref>.json` for rails). `pnpm parity:bump:dry-run` reuses it. */
 export async function extractTargetApi(
@@ -114,13 +93,14 @@ export async function extractTargetApi(
   source: UpstreamSource = RAILS!,
 ): Promise<string> {
   const outPath = join(OUTPUT_DIR, `${source.name}-api@${ref}.json`);
+  const { libPaths, entryFiles, extraPaths } = targetLibPaths(source, cloneRoot);
   console.log(`[drift] extracting ${source.name} Ruby API @ ${ref}...`);
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
     env: {
       ...process.env,
-      LIB_PATHS_JSON: JSON.stringify(libPathsFor(cloneRoot, source)),
-      LIB_ENTRY_FILES_JSON: JSON.stringify(libEntryFilesFor(cloneRoot, source)),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsOf(source, cloneRoot)),
+      LIB_PATHS_JSON: JSON.stringify(libPaths),
+      LIB_ENTRY_FILES_JSON: JSON.stringify(entryFiles),
+      LIB_EXTRA_PATHS_JSON: JSON.stringify(extraPaths),
       LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
       PARITY_CONFIG_PATH: join(ROOT, "parity.config.ts"),
       RUBY_API_OUTPUT_PATH: outPath,
