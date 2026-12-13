@@ -1027,11 +1027,8 @@ export class File extends IO {
   }
 
   /**
-   * `vendor/ruby/v3.3.11/file.c:4580` `rb_file_s_realdirpath`, the sync half of
-   * {@link File.realdirpathAsync}.
-   *
-   * @noRailsEquivalent PERMANENT — Ruby core `File.realdirpath`
-   * (`vendor/ruby/v3.3.11/file.c:4580`).
+   * `rb_file_s_realdirpath` (`vendor/ruby/v3.3.11/file.c:4580`).
+   * @noRailsEquivalent PERMANENT
    */
   static realdirpath(pathname: string): string {
     const fs = getFs();

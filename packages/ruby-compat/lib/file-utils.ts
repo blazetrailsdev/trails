@@ -822,8 +822,7 @@ export class FileUtils {
   /**
    * `fu_clean_components` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2527-2542`), as {@link fuCleanComponentsAsync}.
    * @missingRailsCall chomp! — PERMANENT
-   * @noRailsEquivalent PERMANENT
-   */
+   * @noRailsEquivalent PERMANENT */
   static fuCleanComponents(...comp: string[]): string[] {
     while (comp[0] === ".") comp.shift();
     if (comp.length === 0) return comp;
@@ -1257,7 +1256,13 @@ export class FileUtils {
       relative = false,
       noop,
       verbose,
-    }: { force?: unknown; relative?: unknown; noop?: boolean; verbose?: boolean } = {},
+    }: {
+      force?: unknown;
+      relative?: unknown;
+      targetDirectory?: unknown;
+      noop?: boolean;
+      verbose?: boolean;
+    } = {},
   ): Promise<void> {
     if (rtest(relative)) {
       return FileUtils.lnSrAsync(src, dest, { force, noop, verbose });
@@ -1280,12 +1285,7 @@ export class FileUtils {
   static lnS(
     src: string | string[],
     dest: string,
-    {
-      force,
-      relative = false,
-      noop,
-      verbose,
-    }: { force?: unknown; relative?: unknown; noop?: boolean; verbose?: boolean } = {},
+    { force, relative = false, noop, verbose }: Parameters<typeof FileUtils.lnSAsync>[2] = {},
   ): void {
     if (rtest(relative)) {
       return FileUtils.lnSr(src, dest, { force, noop, verbose });
@@ -1298,6 +1298,9 @@ export class FileUtils {
       fileSymlink(s, d);
     });
   }
+
+  /** @noRailsEquivalent PERMANENT */
+  static symlink = FileUtils.lnS;
 
   /** `FileUtils.ln_sf` (`vendor/ruby/v3.3.11/lib/fileutils.rb:724-726`).
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
@@ -1373,7 +1376,7 @@ export class FileUtils {
       force,
       noop,
       verbose,
-    }: { targetDirectory?: unknown; force?: unknown; noop?: boolean; verbose?: boolean } = {},
+    }: Parameters<typeof FileUtils.lnSrAsync>[2] = {},
   ): void {
     const options = `${rtest(force) ? "f" : ""}${rtest(targetDirectory) ? "" : "T"}`;
     const srcs = fuList(src);
@@ -1477,13 +1480,7 @@ export class FileUtils {
       verbose,
       dereferenceRoot = true,
       removeDestination,
-    }: {
-      preserve?: boolean;
-      noop?: boolean;
-      verbose?: boolean;
-      dereferenceRoot?: boolean;
-      removeDestination?: boolean;
-    } = {},
+    }: Parameters<typeof FileUtils.cpRAsync>[2] = {},
   ): void {
     if (rtest(verbose))
       fuOutputMessage(
@@ -1491,7 +1488,7 @@ export class FileUtils {
       );
     if (rtest(noop)) return;
     fuEachSrcDest(src, dest, (s, d) => {
-      FileUtils.copyEntry(s, d, preserve, dereferenceRoot, removeDestination);
+      FileUtils.copyEntry(s, d, rtest(preserve), dereferenceRoot, removeDestination);
     });
   }
 

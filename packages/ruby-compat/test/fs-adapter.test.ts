@@ -5,13 +5,12 @@ import { tmpdir } from "node:os";
 import { getFs, getPath, type FsAdapter } from "../lib/fs-adapter.js";
 
 const fsAdapterPath = fileURLToPath(new URL("../lib/fs-adapter.ts", import.meta.url));
-const fsAdapterDist = fileURLToPath(new URL("../dist/fs-adapter.js", import.meta.url));
 
 describe("fs-adapter auto-registration", () => {
   test("sync getFs resolves the node adapter under pure ESM", () => {
     const script = `
       if (typeof require !== "undefined") { console.error("not pure ESM"); process.exit(2); }
-      const { getFs, getPath } = await import(${JSON.stringify(fsAdapterDist)});
+      const { getFs, getPath } = await import(${JSON.stringify(fsAdapterPath)});
       console.log(typeof getFs().readFileSync, typeof getPath().join);
     `;
     const out = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {

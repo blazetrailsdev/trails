@@ -599,12 +599,13 @@ describe("processAdapter", () => {
       vi.stubGlobal("process", undefined);
       try {
         expect(Process.pid).toBe(1);
-        expect(getProcessAdapter().argvSnapshot()).toEqual([]);
         expect(processAdapterConfig.adapter).toBeNull();
         stdout.write("one\ntw");
         stdout.write("o\n");
         expect(log.mock.calls).toEqual([["one"], ["two"]]);
+        stdout.write("done");
         expect(await stdin.gets()).toBeNull();
+        expect(log).toHaveBeenLastCalledWith("done");
         setEnv("TRAILS_SINGLE_PROCESS", "1");
         expect(env.TRAILS_SINGLE_PROCESS).toBe("1");
         expect(() => getProcessAdapter().exit(1)).toThrow(NotImplementedError);

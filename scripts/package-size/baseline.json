@@ -127,8 +127,8 @@
       "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "gzip": {
-      "value": 1355108,
-      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888); Rack bodies and responses wait for an async close and a reloaded application replaces its compiled-file table, about 273 bytes (trails#11380)"
+      "value": 1369000,
+      "reason": "Drift already on main (1368611 at dacef3922d); the single-process adapter and Integer#to_s bases add about 100 bytes"
     }
   }
 }

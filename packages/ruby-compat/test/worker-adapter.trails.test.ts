@@ -47,17 +47,20 @@ describe.each(["node", "web"])("the %s worker adapter", (host) => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("runs a module's function and answers its result", async () => {
-    const bytes = Uint8Array.of(1, 2, 3);
-    expect(await (await getWorker()).run(calls, "sum", [bytes])).toBe(6);
-    expect(bytes.length).toBe(3);
-  });
-
-  it("transfers a Uint8Array rather than copying it", async () => {
+  it("runs a module's function, copying a Uint8Array unless it is transferred", async () => {
     const bytes = Uint8Array.of(1, 2, 3);
     const worker = await getWorker();
+    expect(await worker.run(calls, "sum", [bytes])).toBe(6);
+    expect(bytes.length).toBe(3);
     expect(await worker.run(calls, "sum", [bytes], { transfer: [bytes] })).toBe(6);
     expect(bytes.length).toBe(0);
+  });
+
+  it("copies a transferred Uint8Array whose buffer cannot be transferred", async () => {
+    const bytes = Buffer.from("ab");
+    const worker = await getWorkerAsync();
+    expect(await worker.run(calls, "sum", [bytes], { transfer: [bytes] })).toBe(195);
+    expect(bytes.toString()).toBe("ab");
   });
 
   it("rejects with what the function raises", async () => {

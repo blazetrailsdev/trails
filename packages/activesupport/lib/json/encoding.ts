@@ -62,8 +62,6 @@ export class JSONGemEncoder {
 
   /**
    * `generate_json_float` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1014`).
-   * Without `JSON.rawJSON`, `JSON.stringify` drops the point.
-   *
    * @internal
    * @noRailsEquivalent PERMANENT
    */

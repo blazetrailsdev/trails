@@ -21,7 +21,7 @@ import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { max } from "@blazetrails/ruby-compat/comparable";
 import { excToS } from "@blazetrails/ruby-compat/exc-to-s";
 import { block as rbBlock, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { puts } from "@blazetrails/ruby-compat/io";
+import { binaryBytes, binaryString, puts } from "@blazetrails/ruby-compat/io";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { toI } from "@blazetrails/ruby-compat/numeric";
@@ -1131,10 +1131,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
         .migrations;
 
       for (const migration of sourceMigrations) {
-        let source: string | Uint8Array = Buffer.from(File.binread(migration.filename)).toString(
-          "latin1",
-        );
-        let insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
+        let source: string | Uint8Array = binaryString(File.binread(migration.filename));
+        const insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
         let magicComments = "";
         let substituted: unknown;
         for (;;) {
@@ -1155,8 +1153,9 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
           source = source.slice(1);
         }
 
-        insertedComment = Buffer.from(insertedComment).toString("latin1");
-        source = Buffer.from(`${magicComments}${insertedComment}${source}`, "latin1");
+        source = binaryBytes(
+          `${magicComments}${binaryString(new TextEncoder().encode(insertedComment))}${source}`,
+        );
 
         const duplicate = destinationMigrations.find((m) => m.name === migration.name);
         if (duplicate) {

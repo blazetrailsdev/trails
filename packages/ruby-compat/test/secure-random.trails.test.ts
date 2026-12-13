@@ -8,11 +8,8 @@ describe("SecureRandom", () => {
   it("draws from the source a host registers as its crypto adapter", () => {
     registerCryptoAdapter("host", { randomBytes: (size) => new Uint8Array(size).fill(0xab) });
     cryptoAdapterConfig.adapter = "host";
-    try {
-      expect(SecureRandom.hex(4)).toBe("abababab");
-    } finally {
-      cryptoAdapterConfig.adapter = null;
-    }
+    expect(SecureRandom.hex(4)).toBe("abababab");
+    cryptoAdapterConfig.adapter = null;
   });
 
   it("hex returns twice as many hex characters as bytes asked for", () => {

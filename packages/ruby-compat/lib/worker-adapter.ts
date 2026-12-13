@@ -14,13 +14,12 @@ export interface WorkerAdapter {
 type WorkerReply = { result: unknown } | { error: unknown };
 
 interface NodeWorker {
-  on(event: "message", listener: (reply: WorkerReply) => void): unknown;
-  on(event: "error" | "messageerror", listener: (error: unknown) => void): unknown;
-  on(event: "exit", listener: (code: number) => void): unknown;
+  on(event: string, listener: (value: never) => void): unknown;
   terminate(): Promise<number>;
 }
 
 interface NodeWorkerThreads {
+  isMarkedAsUntransferable(value: unknown): boolean;
   Worker: new (
     source: string,
     options: { eval: true; workerData: unknown; transferList: ArrayBufferLike[] },
@@ -79,13 +78,14 @@ function buildAdapter(spawn: Spawn): WorkerAdapter {
   };
 }
 
-function nodeSpawn({ Worker }: NodeWorkerThreads): Spawn {
-  return (call, transferList, resolve, reject) => {
+function nodeSpawn({ Worker, isMarkedAsUntransferable }: NodeWorkerThreads): Spawn {
+  return (call, transfer, resolve, reject) => {
+    const transferList = transfer.filter((buffer) => !isMarkedAsUntransferable(buffer));
     const worker = new Worker(NODE_WORKER, { eval: true, workerData: call, transferList });
     worker.on("message", resolve);
     worker.on("messageerror", reject);
     worker.on("error", reject);
-    worker.on("exit", (code) => reject(new Error(`Worker exited with code ${code}`)));
+    worker.on("exit", (code: number) => reject(new Error(`Worker exited with code ${code}`)));
     return () => worker.terminate();
   };
 }

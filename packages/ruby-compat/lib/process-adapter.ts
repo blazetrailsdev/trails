@@ -183,30 +183,35 @@ function requireAdapter(): ProcessAdapter {
 
 function consoleStream(log: (line: string) => void): WriteStream {
   let wbuf = "";
+  const flush = () => {
+    if (wbuf !== "") log(wbuf);
+    wbuf = "";
+  };
   return {
     isTTY: false,
     write(chunk) {
       const lines = (wbuf + chunk).split("\n");
       wbuf = lines.pop()!;
       if (lines.length > 0) log(lines.join("\n"));
+      if (wbuf !== "") queueMicrotask(flush);
       return true;
     },
   };
+}
+
+function unimplemented(name: string): never {
+  throw new NotImplementedError(`${name}() function is unimplemented on this machine`);
 }
 
 const singleProcess: ProcessAdapter = {
   envSnapshot: () => ({}),
   argvSnapshot: () => [],
   cwd: () => "/",
-  chdir: () => {
-    throw new NotImplementedError("chdir() function is unimplemented on this machine");
-  },
+  chdir: () => unimplemented("chdir"),
   platform: () => "unknown",
   pid: () => 1,
   setEnv: () => {},
-  exit: () => {
-    throw new NotImplementedError("exit() function is unimplemented on this machine");
-  },
+  exit: () => unimplemented("exit"),
   setExitCode: () => {},
   onSignal: () => () => {},
   stdout: consoleStream((line) => console.log(line)),

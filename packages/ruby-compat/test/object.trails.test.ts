@@ -857,16 +857,17 @@ describe("rbFSend to an accessor reader", () => {
 
 describe("rbFSend to_s", () => {
   it("answers each receiver's own to_s", () => {
-    class Tag {
-      toS() {
-        return "tag";
-      }
-    }
     expect(
-      [1, 1.5, new Number(1), 10n, true, false, null, "a", [1, "b"], new Tag()].map((x) =>
-        rbFSend(x, "to_s"),
+      [1, 1.5, new Number(1), 10n, true, false, null, "a", [1, "b"], { toS: () => "tag" }].map(
+        (x) => rbFSend(x, "to_s"),
       ),
     ).toEqual(["1", "1.5", "1.0", "10", "true", "false", "", "a", '[1, "b"]', "tag"]);
+  });
+
+  it("takes a base for an Integer alone", () => {
+    expect([rbFSend(255, "to_s", 16), rbFSend(255n, "to_s", 2)]).toEqual(["ff", "11111111"]);
+    expect(() => rbFSend(255, "to_s", 37)).toThrow(new ArgumentError("invalid radix 37"));
+    expect(() => rbFSend("a", "to_s", 16)).toThrow(ArgumentError);
   });
 });
 
