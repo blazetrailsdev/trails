@@ -30,30 +30,30 @@
       "name": "New chat room",
       "description": "Open Chat and start a new chat room",
       "url": "rooms/opens/new",
-      "icons": [{ "src": "<%= imageUrl("add.svg") %>", "sizes": "any" }]
+      "icons": [{ "src": "<%= viteAssetUrl("images/add.svg") %>", "sizes": "any" }]
     },
     {
       "name": "My profile",
       "description": "Open Chat and view your profile",
       "url": "/users/me/profile",
-      "icons": [{ "src": "<%= imageUrl("person.svg") %>", "sizes": "any" }]
+      "icons": [{ "src": "<%= viteAssetUrl("images/person.svg") %>", "sizes": "any" }]
     }
   ],
   "screenshots": [
     {
-      "src": "<%= imageUrl("screenshots/android-chat.png") %>",
+      "src": "<%= viteAssetUrl("images/screenshots/android-chat.png") %>",
       "sizes": "1080x2400",
       "form_factor": "narrow",
       "label": "Chat is an installable, self-hosted group chat system."
     },
     {
-      "src": "<%= imageUrl("screenshots/android-sidebar.png") %>",
+      "src": "<%= viteAssetUrl("images/screenshots/android-sidebar.png") %>",
       "sizes": "1080x2400",
       "form_factor": "narrow",
       "label": "Easily invite people. Make rooms. @mentions, DMs, and mobile support."
     },
     {
-      "src": "<%= imageUrl("screenshots/android-dark-mode.png") %>",
+      "src": "<%= viteAssetUrl("images/screenshots/android-dark-mode.png") %>",
       "sizes": "1080x2400",
       "form_factor": "narrow",
       "label": "Full support for dark mode, customizable to your brand."

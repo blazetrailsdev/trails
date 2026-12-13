@@ -22,7 +22,7 @@
     <% if (recentSearches.length > 0) { %>
       <%= await buttonTo(clearSearchesUrl(), { method: "delete", class: "btn searches__btn",
               data: { turboConfirm: "Are you sure you want to clear your recent searches?" } }, null, () => { %>
-        <%= imageTag("broom.svg", { aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/broom.svg", { aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Clear recent searches</span>
       <% }) %>
     <% } %>
@@ -40,7 +40,7 @@
     <% if (recentSearches.length > 0) { %>
       <%= await buttonTo(clearSearchesUrl(), { method: "delete", class: "btn searches__btn",
               data: { turboConfirm: "Are you sure you want to clear your recent searches?" } }, null, () => { %>
-        <%= imageTag("broom.svg", { aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/broom.svg", { aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Clear recent searches</span>
       <% }) %>
     <% } %>
@@ -50,7 +50,7 @@
 <div id="message-area" class="message-area">
   <div class="message-area--empty min-width center">
     <figure class="center pad">
-      <%= imageTag("search.svg", { aria: { hidden: "true" }, class: "colorize--black translucent" }) %>
+      <%= viteImageTag("images/search.svg", { aria: { hidden: "true" }, class: "colorize--black translucent" }) %>
     </figure>
   </div>
 
@@ -63,24 +63,24 @@
   <div class="composer flex align-end gap">
     <%= linkTo(roomPath(this.returnToRoom), {
             class: "btn flex-item-no-shrink margin-block-end", style: "view-transition-name: input-switcher; --btn-border-radius: 0.5em" }, null, () => { %>
-      <%= imageTag("arrow-left.svg", { aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: "true" } }) %>
       <span class="for-screen-reader">Exit search </span>
     <% }) %>
 
     <%= await formWith({ url: searchesPath(), class: "margin-block flex-item-grow contain flex align-center gap",
           data: { controller: "form", action: "keydown.esc->form#cancel" } }, async (form) => { %>
       <div class="composer__input flex align-center flex-item-grow gap full-width input input--actor min-width">
-        <%= imageTag("search.svg", { size: 20, aria: { hidden: "true" }, class: "composer__input-hint colorize--black", style: "view-transition-name: input-btn;" }) %>
+        <%= viteImageTag("images/search.svg", { size: 20, aria: { hidden: "true" }, class: "composer__input-hint colorize--black", style: "view-transition-name: input-btn;" }) %>
 
         <%= form.textField("q", { value: params.get("q"), class: "searches__input input flex-item-grow", role: "searchbox", aria: { label: "search" }, autofocus: true, required: true }) %>
 
         <%= linkTo(searchesPath(), { data: { formTarget: "cancel" }, role: "button", class: "searches__reset" }, null, () => { %>
-          <%= imageTag("remove.svg", { aria: { hidden: "true" }, size: 14, class: "colorize--black" }) %>
+          <%= viteImageTag("images/remove.svg", { aria: { hidden: "true" }, size: 14, class: "colorize--black" }) %>
           <span class="for-screen-reader">Clear search field</span>
         <% }) %>
 
         <%= await form.button({ type: "submit", class: "btn btn--reversed flex-item-no-shrink txt-small", style: "--btn-border-radius: 0.5em" }, () => { %>
-          <%= imageTag("arrow-up.svg", { aria: { hidden: "true" } }) %>
+          <%= viteImageTag("images/arrow-up.svg", { aria: { hidden: "true" } }) %>
           <span class="for-screen-reader">Search</span>
         <% }) %>
       </div>

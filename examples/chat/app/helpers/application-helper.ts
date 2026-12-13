@@ -13,11 +13,6 @@ type Host = ViewHost & {
 };
 
 export const ApplicationHelper = {
-  /** @noRailsEquivalent CONVERGEABLE example-apps-override-compute-asset-path-for-propshaft */
-  computeAssetPath(source: string): string {
-    return `/assets/${source}`;
-  },
-
   /** @noRailsEquivalent PERMANENT — `String#all_emoji?` (lib/rails_ext/string.rb), a core extension a template reaches through its helpers, by operator ruling (2026-11-29). */
   isAllEmoji,
 
@@ -75,10 +70,10 @@ export const ApplicationHelper = {
   },
 
   linkBackTo(this: Host, destination: string): SafeBuffer {
-    return this.linkTo(destination, { class: "btn" }, null, () =>
-      this.imageTag("arrow-left.svg", { aria: { hidden: "true" }, size: 20 }).plus(
-        this.tag().span("Go Back", { class: "for-screen-reader" }),
-      ),
+    return this.linkTo(destination, { class: "btn" }, null, async () =>
+      (
+        await this.viteImageTag("images/arrow-left.svg", { aria: { hidden: "true" }, size: 20 })
+      ).plus(this.tag().span("Go Back", { class: "for-screen-reader" })),
     );
   },
 

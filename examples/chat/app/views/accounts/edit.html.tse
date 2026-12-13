@@ -10,12 +10,12 @@
   <% if (Current.user!.isAdministrator()) { %>
     <div class="flex align-center gap flex-item-justify-end">
       <%= linkTo(accountBotsPath(), { class: "btn", style: "view-transition-name: chat-bots" }, null, () => { %>
-        <%= imageTag("bot.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <%= viteImageTag("images/bot.svg", { aria: { hidden: "true" }, size: 20 }) %>
         <span class="for-screen-reader">Set up chat bots</span>
       <% }) %>
 
       <%= linkTo(editAccountCustomStylesPath(), { class: "btn", style: "view-transition-name: custom-styles" }, null, () => { %>
-        <%= imageTag("art.svg", { size: 20, aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/art.svg", { size: 20, aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Custom styles</span>
       <% }) %>
     </div>
@@ -27,7 +27,7 @@
     <div class="align-center center avatar__form gap" data-controller="upload-preview">
       <%= await formWith({ model: this.account, method: "patch", class: "txt--medium", data: { controller: "form" } }, (form) => { %>
         <label class="btn input--file">
-          <%= imageTag("camera.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <%= viteImageTag("images/camera.svg", { aria: { hidden: "true" }, size: 20 }) %>
           <%= form.fileField("logo", { class: "input", accept: "image/*",
                 data: { action: "upload-preview#previewImage change->form#submit" } }) %>
           <span class="for-screen-reader">Upload logo</span>
@@ -46,7 +46,7 @@
       <% await this.account.logo.load(); %>
       <% if (this.account.logo.isAttached()) { %>
         <%= await buttonTo(freshAccountLogoPath(), { method: "delete", class: "btn btn--negative txt-small avatar__delete-btn" }, null, () => { %>
-          <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <%= viteImageTag("images/minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
           <span class="for-screen-reader">Delete logo</span>
         <% }) %>
       <% } %>
@@ -62,7 +62,7 @@
         </label>
 
         <%= await form.button({ class: "btn btn--reversed center", type: "submit" }, () => { %>
-          <%= imageTag("check.svg", { aria: { hidden: "true" }, size: 20 }) %>
+          <%= viteImageTag("images/check.svg", { aria: { hidden: "true" }, size: 20 }) %>
           <span class="for-screen-reader">Save changes</span>
         <% }) %>
       </div>
@@ -71,7 +71,7 @@
     <div class="margin-block-start pad-block pad-inline-double fill-shade border-radius">
       <%= await formWith({ model: this.account, method: "put", data: { controller: "form" }, class: "flex align-center gap center" }, (form) => { %>
         <div class="flex-item-grow flex align-center gap txt-align-start">
-          <%= imageTag("crown.svg", { class: "colorize--black", aria: { hidden: "true" }, size: 18 }) %> Must be admin to create new rooms
+          <%= viteImageTag("images/crown.svg", { class: "colorize--black", aria: { hidden: "true" }, size: 18 }) %> Must be admin to create new rooms
         </div>
         <%= await form.fieldsFor("settings", this.account.settings, {}, (settingsForm) => { %>
           <%= settingsForm.hiddenField("restrict_room_creation_to_administrators",

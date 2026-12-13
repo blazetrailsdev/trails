@@ -10,5 +10,6 @@ const defaults = {
 export default {
   development: { ...defaults, database: "cache" },
   test: defaults,
+  performance: { ...defaults, database: "cache" },
   production: { ...defaults, database: "cache" },
 };

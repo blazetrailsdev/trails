@@ -12,7 +12,7 @@
   <% if (Current.user!.isCanAdminister(room)) { %>
     <% if (user.id === Current.user!.id && room.isNewRecord()) { %>
       <%= hiddenFieldTag("user_ids[]", user.id, { id: null }) %>
-      <%= imageTag("check.svg", { size: 20, class: "colorize--black flex-item-no-shrink", aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/check.svg", { size: 20, class: "colorize--black flex-item-no-shrink", aria: { hidden: "true" } }) %>
     <% } else { %>
       <label class="switch flex-item-no-shrink">
         <%= checkBoxTag("user_ids[]", user.id, selected, { class: "switch__input", id: null }) %>

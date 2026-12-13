@@ -23,6 +23,12 @@ import type { Configuration } from "./server/configuration.js";
 
 type Options = OrderedOptions & Record<string, unknown>;
 
+declare module "@blazetrails/trailties/trailtie/configuration" {
+  interface Configuration {
+    actionCable: Options;
+  }
+}
+
 export class Engine extends BaseEngine {
   static {
     BaseEngine.register(this, import.meta.dirname);

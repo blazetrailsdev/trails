@@ -2,7 +2,7 @@
   <div class="composer flex align-end gap position-relative"
       data-controller="typing-notifications" data-typing-notifications-active-class="typing-indicator--active">
     <%= linkTo(searchesPath(), { class: "btn flex-item-no-shrink margin-block-end composer__context-btn", style: "view-transition-name: input-switcher" }, null, () => { %>
-      <%= imageTag("search.svg", { size: 20, aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/search.svg", { size: 20, aria: { hidden: "true" } }) %>
       <span class="for-screen-reader">Search</span>
     <% }) %>
 
@@ -14,7 +14,7 @@
 
             <div class="flex composer__input input input--actor fill-white min-width" style="--input-border-radius: 1.3rem">
               <div class="flex align-end gap full-width">
-                <%= imageTag("messages-outlined.svg", { size: 22, aria: { hidden: "true" }, class: "composer__input-hint colorize--black", style: "view-transition-name: input-btn;" }) %>
+                <%= viteImageTag("images/messages-outlined.svg", { size: 22, aria: { hidden: "true" }, class: "composer__input-hint colorize--black", style: "view-transition-name: input-btn;" }) %>
 
                 <div class="flex flex-column flex-item-grow min-width gap">
                   <%= await form.richTextArea("body", {
@@ -32,19 +32,19 @@
                 </div>
 
                 <label class="btn btn--borderless txt-small flex-item-no-shrink composer__attachment-btn input--file">
-                  <%= imageTag("attachment.svg", { size: 22, class: "colorize--black", aria: { hidden: "true" } }) %>
+                  <%= viteImageTag("images/attachment.svg", { size: 22, class: "colorize--black", aria: { hidden: "true" } }) %>
                   <input type="file" data-action="composer#filePicked" multiple />
                   <span class="for-screen-reader">Attach a file</span>
                 </label>
 
                 <button class="btn btn--borderless txt-small flex-item-no-shrink composer__rich-text-btn" type="button" data-action="composer#toggleToolbar">
-                  <%= imageTag("text-options.svg", { size: 20, class: "colorize--black", aria: { hidden: "true" } }) %>
+                  <%= viteImageTag("images/text-options.svg", { size: 20, class: "colorize--black", aria: { hidden: "true" } }) %>
                   <span class="for-screen-reader">Rich text</span>
                 </button>
 
                 <%= await form.button({ name: "send", type: "submit", data: { action: "composer#submit" },
                       class: "btn btn--reversed flex-item-no-shrink txt-small" }, () => { %>
-                  <%= imageTag("arrow-up.svg", { size: 20, aria: { hidden: "true" } }) %>
+                  <%= viteImageTag("images/arrow-up.svg", { size: 20, aria: { hidden: "true" } }) %>
                   <span class="for-screen-reader">Send Message</span>
                 <% }) %>
               </div>

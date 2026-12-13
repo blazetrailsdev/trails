@@ -8,5 +8,6 @@ const defaults = {
 export default {
   development: defaults,
   test: { adapter: "test" },
+  performance: defaults,
   production: defaults,
 };
