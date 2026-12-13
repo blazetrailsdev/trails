@@ -289,10 +289,16 @@ imports no `vite`.
   the file it names, does not resolve, the plugin writes a promise rejected
   with `ERR_MODULE_NOT_FOUND`, the failure Node gives, so `rails/all`'s
   `rescue LoadError` and Active Storage's optional services behave as they do
-  unbundled.
+  unbundled. The build warns for each, naming the package that is missing.
 - `wasm-vips` counts as not installed. Its browser build starts a `Worker` as it
   loads and its Node build reads `.wasm` files from disk, so
-  `ActiveStorage.VIPS_AVAILABLE` is false in a one-bundle target.
+  `ActiveStorage.VIPS_AVAILABLE` is false in a one-bundle target
+  (`wasm-vips-loads-in-a-one-bundle-target`).
+- `mini-magick` counts as not installed in the Worker target: it looks for a
+  temporary directory as it loads, finds none it accepts in workerd, and could
+  not run ImageMagick there (`mini-magick-fails-to-load-in-workerd`).
+- No `config/locales` file is in the bundle
+  (`one-bundle-targets-carry-locale-files`).
 - A package above the application root, such as one in a monorepo's hoisted
   `node_modules`, resolves to a path clamped at `/` when the bundle is mounted
   less deep. The mounted `path` adapter answers `relative` for it with the

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseAst } from "vite";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
@@ -54,7 +56,7 @@ describe("trailsPlugin", () => {
     );
   });
 
-  it("bundles an installed optional engine and rejects an uninstalled one", async () => {
+  it("rejects an import whose file or static dependency is not installed", async () => {
     const trailties = join(import.meta.dirname, "../../trailties");
     const plugin = trailsPlugin({ target: "cloudflare-worker" }) as unknown as {
       config(config: object, env: object): Promise<unknown>;
@@ -64,28 +66,45 @@ describe("trailsPlugin", () => {
       { root: join(trailties, "test/fixtures/boot-app") },
       { command: "build", mode: "production" },
     );
+    const warn = vi.fn();
+    const dir = await mkdtemp(join(tmpdir(), "trails-plugin-"));
+    const service = join(dir, "s3-service.js");
+    await writeFile(service, 'import "./present.js";\nimport "@aws-sdk/client-s3";\n');
     const context = {
       environment: { name: "ssr" },
+      warn,
       parse: (code: string) => parseAst(code),
-      resolve: async (source: string) =>
-        source.includes("actiontext") ? { id: `__vite-optional-peer-dep:${source}` } : { id: "/x" },
+      resolve: async (source: string) => {
+        if (/actiontext|aws-sdk/.test(source)) return { id: `__vite-optional-peer-dep:${source}` };
+        return { id: source === "./s3-service.js" ? service : "/x" };
+      },
     };
-    const code = `const storage = "@blazetrails/activestorage/engine";
+    const storage = "@blazetrails/activestorage/engine";
+    const code = `const storage = ${JSON.stringify(storage)};
 const text = "@blazetrails/actiontext/engine";
-const load = [() => import(storage), () => import(text)];`;
+const load = [() => import(storage), () => import(text), () => import("./s3-service.js")];`;
 
-    const result = await plugin.transform.call(context, code, join(trailties, "dist/all.js"));
+    let result;
+    try {
+      result = await plugin.transform.call(context, code, join(trailties, "dist/all.js"));
+    } finally {
+      await rm(dir, { recursive: true });
+    }
 
-    expect(result.code).toContain('() => import("@blazetrails/activestorage/engine")');
+    expect(result.code).toContain(`() => import(${JSON.stringify(storage)})`);
     const table = new Function(`${result.code
       .split("\n")
       .at(-1)!
       .replace(/import\(.*?\)/, "0")}
 return load;`) as () => (() => Promise<unknown>)[];
-    await expect(table()[1]()).rejects.toMatchObject({
-      code: "ERR_MODULE_NOT_FOUND",
-      message: expect.stringContaining("@blazetrails/actiontext/engine"),
-    });
+    for (const [i, missing] of [
+      [1, "@blazetrails/actiontext/engine"],
+      [2, "@aws-sdk/client-s3"],
+    ] as const) {
+      const message = `Cannot find package '${missing}' imported from @blazetrails/trailties`;
+      await expect(table()[i]()).rejects.toMatchObject({ code: "ERR_MODULE_NOT_FOUND", message });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
+    }
   });
 
   it("hands an absent request body to Rack as bytes", async () => {

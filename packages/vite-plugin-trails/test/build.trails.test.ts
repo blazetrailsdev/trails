@@ -236,6 +236,7 @@ console.log(JSON.stringify([String(Trails.application.config.root), TopLevel.Pos
         join(root, entry),
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-plugin-trails/runtime";
 import { Trails } from "@blazetrails/trailties";
+import { StringIO, TopLevel, rbModName } from "@blazetrails/ruby-compat";
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 process.env.DATABASE_URL = "postgres://localhost/none";
 let booted;
@@ -243,6 +244,16 @@ const boot = async () => (await import("../.trails/entry.generated.js")).default
 export default {
   async fetch(request) {
     await (booted ??= boot());
+    const { pathname } = new URL(request.url);
+    if (pathname === "/railties")
+      return new Response([...Trails.application.railties()].map((r) => rbModName(r.constructor)).join());
+    if (pathname === "/stored") {
+      const { ActiveStorage } = TopLevel;
+      await ActiveStorage.Blob.service.upload("storedkey", new StringIO("stored on disk"));
+      const key = { key: "storedkey", disposition: "inline", content_type: "text/plain", service_name: "local" };
+      const signed = ActiveStorage.verifier.generate(key, { purpose: "blob_key" });
+      request = new Request(new URL("/trails/active_storage/disk/" + signed + "/a.txt", request.url));
+    }
     return rackResponseToFetchResponse(await Trails.application.call(await requestToRackEnvWithBody(request)));
   },
 };
@@ -262,9 +273,11 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.length === 1).toBe(target === "cloudflare-worker");
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/trails/active_storage/disk/key/file", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
-  console.log("served", response.status, (await response.text()).includes(body));
+  const text = await response.text();
+  console.log("served", response.status, text.includes(body));
+  if (path === "/railties") console.log("railties", text);
 }
 process.exit();`;
         const { stdout } = await promisify(execFile)(
@@ -276,8 +289,18 @@ process.exit();`;
           "served 200 true",
           "served 200 true",
           "served 200 true",
-          "served 404 true",
+          "served 200 true",
+          "served 200 true",
         ]);
+        const railties = /^railties (.*)$/m.exec(stdout)![1].split(",");
+        expect(railties).toEqual(
+          expect.arrayContaining([
+            "ActiveStorage::Engine",
+            "ActionCable::Engine",
+            "ActionMailbox::Engine",
+            "ActionText::Engine",
+          ]),
+        );
       } finally {
         await rm(bare, { recursive: true, force: true });
       }

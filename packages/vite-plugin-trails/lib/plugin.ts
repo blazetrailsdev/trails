@@ -57,10 +57,20 @@ const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
 /** @noRailsEquivalent CONVERGEABLE nokogiri-extension-fails-in-workerd-runtime-wasm-compile */
 const NOKOGIRI_EXTENSION = /\/nokogiri\/dist\/extension\.js$/;
+/** @noRailsEquivalent CONVERGEABLE wasm-vips-loads-in-a-one-bundle-target */
+const WASM_VIPS = /\/node_modules\/wasm-vips\//;
+/** @noRailsEquivalent CONVERGEABLE mini-magick-fails-to-load-in-workerd */
+const MINI_MAGICK = /\/mini-magick\/dist\//;
 const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
 const WORKER_FILE = "/bundle/worker.js";
 const WORKER_URL = `file://${WORKER_FILE}`;
-const ENGINE_PATHS = ["config/routes.ts", "config/routes", "app/helpers", "app/views"];
+const ENGINE_PATHS = [
+  "config/initializers",
+  "config/routes.ts",
+  "config/routes",
+  "app/helpers",
+  "app/views",
+];
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
@@ -124,32 +134,34 @@ async function resolveBundled(
   context: Rollup.PluginContext,
   source: string,
   importer: string,
+  isWorker: boolean,
 ): Promise<string | undefined> {
   const resolved = await context.resolve(source, importer, { skipSelf: true });
-  if (resolved === null || /^__vite-optional-peer-dep:|\/wasm-vips\//.test(resolved.id)) {
-    return undefined;
-  }
+  if (resolved === null || resolved.id.startsWith("__vite-optional-peer-dep:")) return undefined;
+  if (WASM_VIPS.test(resolved.id) || (isWorker && MINI_MAGICK.test(resolved.id))) return undefined;
   return resolved.id.replace(/\?.*$/, "");
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function isBundleable(
+async function missingPackage(
   context: Rollup.PluginContext,
   source: string,
   importer: string,
-): Promise<boolean> {
-  const file = await resolveBundled(context, source, importer);
-  if (file === undefined) return false;
-  if (!getPath().isAbsolute!(file) || !/\.m?js$/.test(file)) return true;
+  isWorker: boolean,
+): Promise<string | undefined> {
+  const file = await resolveBundled(context, source, importer, isWorker);
+  if (file === undefined) return source;
+  if (!getPath().isAbsolute!(file) || !/\.m?js$/.test(file)) return undefined;
   const { body } = context.parse(await getFs().readFile(file, "utf8")) as unknown as {
     body: Node[];
   };
   for (const statement of body) {
     const dependency = literal(statement.source);
     if (dependency === undefined) continue;
-    if ((await resolveBundled(context, dependency, file)) === undefined) return false;
+    if ((await resolveBundled(context, dependency, file, isWorker)) === undefined)
+      return dependency;
   }
-  return true;
+  return undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -158,6 +170,7 @@ async function rewritePackageModule(
   root: string,
   code: string,
   file: string,
+  isWorker: boolean,
 ): Promise<{ code: string; map: null } | null> {
   const nodes = nodesOf(context.parse(code));
   const edits: [number, number, string][] = [];
@@ -172,13 +185,15 @@ async function rewritePackageModule(
     if (type === "ImportExpression") {
       const value = literal(source) ?? constants.get((source as Node).name);
       if (value === undefined) continue;
-      if (await isBundleable(context, value, file)) {
+      const missing = await missingPackage(context, value, file, isWorker);
+      if (missing === undefined) {
         if (literal(source) === undefined) {
           edits.push([start, end, `import(${JSON.stringify(value)})`]);
         }
         continue;
       }
-      const message = `Cannot find package '${value}' imported from ${owner?.name ?? "the bundle"}`;
+      const message = `Cannot find package '${missing}' imported from ${owner?.name ?? "the bundle"}`;
+      context.warn(`${message}: the bundle leaves out import("${value}") of ${file}`);
       const error = `Object.assign(new Error(${JSON.stringify(message)}), { code: "ERR_MODULE_NOT_FOUND" })`;
       edits.push([start, end, `Promise.reject(${error})`]);
     } else if (
@@ -453,7 +468,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const file = id.replace(/\?.*$/, "");
       if (!file.startsWith(`${root}/`) || file.includes("/node_modules/")) {
         if (!isOneBundle || !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()/.test(code)) return null;
-        return rewritePackageModule(this, root, code, file);
+        return rewritePackageModule(this, root, code, file, isWorker);
       }
       const path = file.slice(root.length);
       if (isOneBundle && path === BOOT_FILE) {
