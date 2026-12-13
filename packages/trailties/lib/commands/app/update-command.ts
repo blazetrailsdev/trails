@@ -9,6 +9,7 @@ import type { ThorClass } from "@blazetrails/thor";
 import * as ThorActions from "@blazetrails/thor/actions";
 import { Base } from "../../command/base.js";
 import { Trails } from "../../trails.js";
+import { viteHandler } from "../../vite-handler.js";
 import { AppGenerator } from "../../generators/trails/app/app-generator.js";
 
 export class UpdateCommand extends Base {
@@ -135,6 +136,7 @@ export class UpdateCommand extends Base {
           (config.generators() as unknown as { systemTests(): unknown }).systemTests() == null,
         skipAssetPipeline: this.assetPipeline() == null,
         skipBootsnap: !constDefined(TopLevel, "Bootsnap"),
+        devServer: (await viteHandler(Trails.root()!.toString())) && "in-process",
       },
       ...Object.fromEntries(this.options.toHash()),
     };

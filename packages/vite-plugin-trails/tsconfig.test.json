@@ -9,6 +9,7 @@
     { "path": "./tsconfig.json" },
     { "path": "../activerecord" },
     { "path": "../trailties" },
+    { "path": "../trailties/tsconfig.test.json" },
     { "path": "../zeitwerk" }
   ]
 }

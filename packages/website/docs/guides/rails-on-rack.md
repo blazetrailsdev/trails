@@ -70,8 +70,10 @@ stack and then to the router. Why the server blocks are awaited is ruled in
 ### `trails server`
 
 `trails server` reads `config.ts` and serves it through rackup's Node
-handler. It never starts a Vite dev server; in development `bin/dev` runs
-both, as ruled in
+handler. By default it does not start Vite, and in development `bin/dev` runs
+both; an app may opt in to
+[running Vite inside the server](./working-with-javascript-in-rails.md#running-the-dev-server).
+See
 [`CLAUDE.md` § "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 
 <!-- typecheck:skip -->

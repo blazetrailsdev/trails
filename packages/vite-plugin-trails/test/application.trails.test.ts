@@ -497,3 +497,58 @@ Trails.application.configure(function () {
     120_000,
   );
 });
+
+describe("views in server mode", () => {
+  it("precompiles the views in process and serves a changed one", async () => {
+    await app("{ server: true }", {
+      "app/models/post.ts": `import { Base } from "@blazetrails/activerecord";
+export class Post extends Base {}
+`,
+      "app/helpers/pages-helper.ts": `export const PagesHelper = { shout(text: string) { return text.toUpperCase(); } };
+`,
+      "app/controllers/pages-controller.ts": `import { Post } from "../models/post.ts";
+import { ApplicationController } from "./application-controller.ts";
+export class PagesController extends ApplicationController {
+  post = null as Post | null;
+  home() { this.post = null; }
+}
+`,
+      "app/views/pages/home.html.tse": `first <%= shout("edition") %> <%= this.post?.id %> <%= await render("note") %>`,
+      "app/views/pages/_note.html.tse": "a note",
+      "config/routes.ts": `import { Trails } from "@blazetrails/trailties";
+Trails.application.routes().draw(function () { this.get("/pages/home", { to: "pages#home" }); });
+`,
+    });
+    const { server, origin } = await serve();
+    const home = async () => {
+      const response = await fetch(`${origin}/pages/home`);
+      const body = await response.text();
+      expect(response.status, body + server.output).toBe(200);
+      return body;
+    };
+
+    expect(await home(), server.output).toMatch(/first EDITION +a note/);
+
+    const compiled = join(root, ".trails/views");
+    const modules = (await readdir(compiled, { recursive: true })).filter((f) => f.endsWith(".js"));
+    expect(modules.sort()).toEqual(
+      expect.arrayContaining(["pages/_note.html.tse.js", "pages/home.html.tse.js"]),
+    );
+    for (const module of modules) {
+      const code = await readFile(join(compiled, module), "utf8");
+      const imports = [...code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)];
+      expect(
+        imports.map(([, specifier]) => specifier).filter((s) => !/^@blazetrails\//.test(s)),
+      ).toEqual([]);
+    }
+
+    await writeFile(join(root, "app/views/pages/_note.html.tse"), "a second note");
+    let html = "";
+    for (const deadline = Date.now() + 30_000; Date.now() < deadline; ) {
+      html = await home();
+      if (html.includes("second note")) break;
+    }
+    expect(html, server.output).toMatch(/first EDITION +a second note/);
+    expect(server.output).not.toMatch(/LoadError|were not rebuilt/);
+  }, 120_000);
+});

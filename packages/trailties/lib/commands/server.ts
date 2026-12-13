@@ -5,7 +5,6 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { block, fetch, Hash } from "@blazetrails/ruby-compat/hash";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
@@ -30,15 +29,7 @@ import { Base } from "../command/base.js";
 import { EnvironmentArgument } from "../command/environment-argument.js";
 import { DevCaching } from "../dev-caching.js";
 import { Trails } from "../trails.js";
-
-/** @noRailsEquivalent PERMANENT */
-const VITE_PLUGIN_TRAILS = "@blazetrails/vite-plugin-trails";
-
-/** @noRailsEquivalent PERMANENT */
-interface ViteHandler {
-  isServerMode(root: string): Promise<boolean>;
-  load(path: string, options: ServerOptions): Promise<void>;
-}
+import { viteHandler, type ViteHandler } from "../vite-handler.js";
 
 export interface ServerOptions extends RackupServerOptions {
   userSuppliedOptions?: string[];
@@ -286,10 +277,10 @@ export class ServerCommand extends Base {
     this.prepareRestart();
 
     const server = await Server.new(this.serverOptions());
-    const viteHandler = await this._viteHandler();
-    if (viteHandler !== null) {
+    const handler = await this._viteHandler();
+    if (handler !== null) {
       server.setOptions({ ...server.options, server: "vite" });
-      await viteHandler.load(APP_PATH!, server.options);
+      await handler.load(APP_PATH!, server.options);
     } else {
       await requireApplicationBang();
     }
@@ -437,25 +428,7 @@ export class ServerCommand extends Base {
       "vite";
     if (using !== "vite") return null;
 
-    const root = File.expandPath("../..", APP_PATH);
-    const config = resolveTsThenJs(File.join(root, "vite.config.ts"));
-    if (!(await File.isExistAsync(config))) return null;
-
-    for (let dir = root; ; dir = File.dirname(dir)) {
-      const gem = File.join(dir, "node_modules", VITE_PLUGIN_TRAILS);
-      const manifest = File.join(gem, "package.json");
-      if (await File.isExistAsync(manifest)) {
-        const { exports } = JSON.parse(await File.readAsync(manifest)) as {
-          exports: { ".": { default: string } };
-        };
-        const entry = File.join(gem, exports["."].default);
-        const { DevServer } = (await import(getPath().pathToFileURL!(entry).href)) as {
-          DevServer: ViteHandler;
-        };
-        return (await DevServer.isServerMode(root)) ? DevServer : null;
-      }
-      if (File.dirname(dir) === dir) return null;
-    }
+    return viteHandler(File.expandPath("../..", APP_PATH));
   }
 
   /** @internal */

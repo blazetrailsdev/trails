@@ -63,9 +63,13 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
           viewsRoot.slice(appViewsAt + appViews.length),
         )
       : path.join(outDir, "views");
-  const { PathParser, Template, TseHandler, UnboundTemplate, WrongEncodingError } =
-    await import("@blazetrails/actionview");
-  for (const ext of ["ts", "js"]) {
+  const { Template } = await import("@blazetrails/actionview");
+  const root = TopLevel.Trails?.application?.config.root;
+  const isLoaded =
+    root != null &&
+    (await exists(`${root}`)) &&
+    (await fs.realpath(cwd)) === (await fs.realpath(`${root}`));
+  for (const ext of isLoaded ? [] : ["ts", "js"]) {
     const application = path.join(cwd, `config/application.${ext}`);
     if (await exists(application)) {
       await import(getPath().pathToFileURL!(application).href);
@@ -83,9 +87,46 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
       }
     }
   }
-  const pathParser = new PathParser();
   const { files, skipped } = await walkTemplates(viewsDir, Template.templateHandlerExtensions());
-  if (!besideTemplates) await clearOutViews(cwd, outDir, outViews);
+  const build: Build = { opts, cwd, viewsDir, outDir, besideTemplates, files, skipped };
+  const sources = new Map<string, string>();
+  if (besideTemplates) return compileViews(build, outViews, sources);
+  await prepareOutViews(cwd, outDir, outViews);
+  const stage = await fs.mkdtemp(path.join(path.dirname(outViews), ".views-"));
+  try {
+    const result = await compileViews(build, stage, sources);
+    await publishViews(viewsDir, stage, outViews, sources);
+    return result;
+  } catch (error) {
+    if ((await changedSince(viewsDir, sources)).size === 0) {
+      for (const file of await emittedFiles(outViews)) {
+        await fs.rm(path.join(outViews, file), { force: true });
+      }
+    }
+    throw error;
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
+  }
+}
+
+interface Build {
+  opts: BuildViewsOptions;
+  cwd: string;
+  viewsDir: string;
+  outDir: string;
+  besideTemplates: boolean | undefined;
+  files: string[];
+  skipped: string[];
+}
+
+async function compileViews(
+  { opts, cwd, viewsDir, outDir, besideTemplates, files, skipped }: Build,
+  outViews: string,
+  sources: Map<string, string>,
+): Promise<BuildViewsResult> {
+  const { PathParser, TseHandler, UnboundTemplate, WrongEncodingError } =
+    await import("@blazetrails/actionview");
+  const pathParser = new PathParser();
   const registryMap = new Map<string, string[]>();
   const appDir = path.dirname(viewsDir);
   const helpers = await allHelpersFromPath(path.join(appDir, "helpers"));
@@ -95,6 +136,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
   const handled: HandlerShim[] = [];
   for (const rel of files) {
     const source = await fs.readFile(path.join(viewsDir, rel), "utf8");
+    sources.set(rel, source);
     const outBase = path.join(outViews, rel);
     const parsed = pathParser.parse(rel);
     const template = new UnboundTemplate(source, path.join(viewsDir, rel), {
@@ -224,7 +266,53 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
   return { count: files.length, files, skipped };
 }
 
-async function clearOutViews(cwd: string, outDir: string, outViews: string): Promise<void> {
+async function changedSince(
+  viewsDir: string,
+  sources: ReadonlyMap<string, string>,
+): Promise<Set<string>> {
+  const changed = new Set<string>();
+  for (const [rel, source] of sources) {
+    const current = await fs.readFile(path.join(viewsDir, rel), "utf8").catch(() => null);
+    if (current !== source) changed.add(rel);
+  }
+  return changed;
+}
+
+async function emittedFiles(dir: string): Promise<string[]> {
+  const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)));
+}
+
+async function publishViews(
+  viewsDir: string,
+  stage: string,
+  outViews: string,
+  sources: ReadonlyMap<string, string>,
+): Promise<void> {
+  const changed = await changedSince(viewsDir, sources);
+  const templateOf = (file: string): string =>
+    file
+      .replace(/(?:\.d)?\.[jt]s(?:\.map)?$/u, "")
+      .split(path.sep)
+      .join("/");
+  const emitted = new Set(await emittedFiles(stage));
+  for (const file of emitted) {
+    const target = path.join(outViews, file);
+    if (changed.has(templateOf(file)) && (await exists(target))) continue;
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.rename(path.join(stage, file), target);
+  }
+  for (const file of await emittedFiles(outViews)) {
+    const template = templateOf(file);
+    if (emitted.has(file) || changed.has(template)) continue;
+    if (sources.has(template) || !(await exists(path.join(viewsDir, template))))
+      await fs.rm(path.join(outViews, file), { force: true });
+  }
+}
+
+async function prepareOutViews(cwd: string, outDir: string, outViews: string): Promise<void> {
   const lexicalRel = path.relative(cwd, outViews);
   if (lexicalRel === "" || lexicalRel.startsWith("..") || path.isAbsolute(lexicalRel)) {
     throw new Error(
@@ -239,7 +327,6 @@ async function clearOutViews(cwd: string, outDir: string, outViews: string): Pro
       `refusing to build into ${JSON.stringify(outViews)} — resolved path ${JSON.stringify(realOutAncestor)} is outside cwd ${JSON.stringify(realCwd)} (symlink escape)`,
     );
   }
-  await fs.rm(outViews, { recursive: true, force: true });
   await fs.rm(path.join(outDir, "views-manifest.ts"), { force: true });
   await fs.mkdir(outViews, { recursive: true });
 }

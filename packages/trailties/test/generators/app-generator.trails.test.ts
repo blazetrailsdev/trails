@@ -45,6 +45,68 @@ describe("AppGenerator (trails-only)", () => {
     );
   });
 
+  it("writes a one-process app with --dev-server=in-process, and the two-process one without", async () => {
+    const generate = async (name: string, options: object) => {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      const read = (file: string) => File.readAsync(File.join(tmpDir, name, file));
+      return {
+        dev: ["bin/dev", "Procfile.dev"].map((file) => File.isExist(File.join(tmpDir, name, file))),
+        vite: await read("vite.config.ts"),
+        setup: await read("bin/setup"),
+        readme: await read("README.md"),
+      };
+    };
+
+    const standard = await generate("standard", {});
+    expect(standard.dev).toEqual([true, true]);
+    expect(standard.vite).toContain("plugins: [trailsPlugin()],");
+    expect(standard.setup).toContain('process.execve("bin/dev", ["bin/dev"]');
+    expect(standard.readme).toContain("    bin/setup\n    bin/dev\n");
+
+    const inProcess = await generate("in-process", { devServer: "in-process" });
+    expect(inProcess.dev).toEqual([false, false]);
+    expect(inProcess.vite).toContain("plugins: [trailsPlugin({ server: true })],");
+    expect(inProcess.setup).toContain('process.execve("bin/trails", ["bin/trails", "server"]');
+    expect(inProcess.readme).toContain("    bin/setup\n    bin/trails server\n");
+    expect(inProcess.readme).toContain("| `bin/trails server`                   | Start the");
+    expect(inProcess.readme).toContain("Run `bin/trails build --watch` beside it");
+    expect(inProcess.readme).not.toContain("bin/dev");
+  });
+
+  it("gives a Vite app its app/javascript before vite:install has run", async () => {
+    for (const [name, options, present] of [
+      ["vite", {}, true],
+      ["skipped", { skipJavascript: true }, false],
+    ] as const) {
+      const root = File.join(tmpDir, name);
+      await new AppGenerator(
+        ["my-app"],
+        { skipInstall: true, ...options },
+        { destinationRoot: root },
+      ).invokeAll();
+      expect(File.isExist(File.join(root, "my-app/app/javascript"))).toBe(present);
+    }
+  });
+
+  it("leaves no Procfile.dev where vite:install wrote one into a one-process app", async () => {
+    const generator = new AppGenerator(
+      ["my-app"],
+      { skipInstall: true, devServer: "in-process" },
+      { destinationRoot: tmpDir },
+    );
+    const proto = generator as unknown as { runJavascript(): Promise<void> };
+    proto.runJavascript = () =>
+      File.writeAsync(File.join(tmpDir, "my-app/Procfile.dev"), "vite: bin/vite dev\n").then(
+        () => undefined,
+      );
+    await generator.invokeAll();
+    expect(File.isExist(File.join(tmpDir, "my-app/Procfile.dev"))).toBe(false);
+  });
+
   it("installs pnpm in the Dockerfile through corepack or npm by the pnpm version", async () => {
     for (const [version, install] of [
       [

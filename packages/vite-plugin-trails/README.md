@@ -16,7 +16,8 @@ With no options, `trailsPlugin()` supplies the application's autoload import
 graph, which is what vitest needs to boot the application. Two options do more:
 
 - `server: true` makes `trails server` load the application through Vite's
-  module runner and serve it, the client assets and HMR from one origin.
+  module runner and serve it, the client assets and HMR from one origin. It also
+  rebuilds a changed view. `trails new --dev-server=in-process` generates this.
 - `target` makes `vite build` build the application, for `"node"`,
   `"cloudflare-worker"` or `"serverless-lambda"`.
 
