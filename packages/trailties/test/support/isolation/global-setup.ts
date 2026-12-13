@@ -13,6 +13,8 @@ export default async function setup(): Promise<void> {
   await FileUtils.rmRfAsync(appTemplatePath);
   await FileUtils.mkdirPAsync(appTemplatePath);
 
+  await FileUtils.rmRfAsync(File.join(TRAILS_FRAMEWORK_ROOT, "tmp/isolation-resolve-cache.json"));
+
   const pwd = Dir.pwd();
   try {
     await new AppGenerator(
