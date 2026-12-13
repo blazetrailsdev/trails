@@ -183,7 +183,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
     await expect
       .element(
         page
-          .locator(".lexxy-prompt-menu__item", { hasText: name })
+          .locator(".lexxy-prompt-menu__item", { hasText: new RegExp(RegExp.escape(name)) })
           .filter({ visible: true })
           .first(),
       )

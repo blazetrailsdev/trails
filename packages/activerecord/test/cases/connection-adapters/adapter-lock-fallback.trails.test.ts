@@ -49,20 +49,3 @@ it("a thread-locked adapter releases its lock after an awaited block on the fall
   await start("later");
   expect(ran).toEqual(["first", "queued", "later"]);
 });
-
-for (const [name, lockThread] of [
-  ["fiber", () => Fiber.current()],
-  ["thread", () => Thread.current()],
-] as const) {
-  it(`a ${name}-locked adapter serves overlapping flows that end out of order on the fallback context`, async () => {
-    const adapter = Object.create(AbstractAdapter.prototype) as AbstractAdapter;
-    adapter.setLockThread(lockThread());
-    const flow = (ms: number) =>
-      adapter.lock.synchronize(async () => {
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        return await adapter.lock.synchronize(() => ms);
-      });
-    await expect(Promise.all([flow(1), flow(20), flow(10)])).resolves.toEqual([1, 20, 10]);
-    await expect(flow(0)).resolves.toBe(0);
-  });
-}

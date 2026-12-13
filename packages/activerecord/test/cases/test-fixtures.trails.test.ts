@@ -871,10 +871,12 @@ describe("all/ fixture sets — explicit enumeration", () => {
 
 describe("useFixtures type contract", () => {
   const seats = TopLevel as Record<string, unknown>;
-  const { Topic: seatedTopic, Post: seatedPost } = seats;
+  const seated = ["Topic", "Post"].map((name) => [name, Object.hasOwn(seats, name), seats[name]]);
   afterAll(() => {
-    seats.Topic = seatedTopic;
-    seats.Post = seatedPost;
+    for (const [name, wasSeated, klass] of seated as [string, boolean, unknown][]) {
+      if (wasSeated) seats[name] = klass;
+      else delete seats[name];
+    }
   });
 
   class Topic extends Base {

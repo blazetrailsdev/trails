@@ -39,7 +39,7 @@ function monData(self: object): MonData {
   }
   const adapter = getAsyncContext();
   if (!data.storage || data.adapter !== adapter) {
-    data.storage = adapter.create<symbol>(true);
+    data.storage = adapter.create<symbol>();
     data.adapter = adapter;
   }
   return data;

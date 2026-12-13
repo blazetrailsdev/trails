@@ -4,7 +4,7 @@ export interface AsyncContext<T> {
 }
 
 export interface AsyncContextAdapter {
-  create<T>(overlapping?: boolean): AsyncContext<T>;
+  create<T>(): AsyncContext<T>;
   /** @noRailsEquivalent PERMANENT */
   snapshot?(): unknown;
   /** @noRailsEquivalent PERMANENT */
@@ -55,38 +55,6 @@ function createFallbackAdapter(): AsyncContextAdapter {
     if (seat) for (const [cell, store] of seat) cell.current = store;
   };
   const snapshot = () => new Map([...seated].map((cell) => [cell, cell.current]));
-  const createOverlapping = <T>(cell: Cell): AsyncContext<T> => {
-    type Scope = { store: T; outer: Scope | undefined; ended: boolean };
-    const innermost = (): Scope | undefined => {
-      let scope = cell.current as Scope | undefined;
-      while (scope?.ended) scope = scope.outer;
-      if (scope !== cell.current) cell.current = scope;
-      return scope;
-    };
-    return {
-      getStore: () => innermost()?.store,
-      run<R>(store: T, fn: () => R): R {
-        const scope: Scope = { store, outer: innermost(), ended: false };
-        cell.current = scope;
-        const end = () => {
-          scope.ended = true;
-          innermost();
-        };
-        let result: R;
-        try {
-          result = fn();
-        } catch (e) {
-          end();
-          throw e;
-        }
-        if (typeof (result as PromiseLike<unknown> | null)?.then !== "function") {
-          end();
-          return result;
-        }
-        return Promise.resolve(result).finally(end) as unknown as R;
-      },
-    };
-  };
   let forking = false;
   let turns: Promise<unknown> = Promise.resolve();
   const turnCell = newCell();
@@ -156,7 +124,7 @@ function createFallbackAdapter(): AsyncContextAdapter {
         seatAll(seat);
       }
     },
-    create<T>(overlapping = false): AsyncContext<T> {
+    create<T>(): AsyncContext<T> {
       const tc39 = tc39AsyncContext();
       if (tc39) {
         const variable = new tc39.Variable<T>();
@@ -165,7 +133,6 @@ function createFallbackAdapter(): AsyncContextAdapter {
           run: (store, fn) => variable.run(store, fn),
         };
       }
-      if (overlapping) return createOverlapping<T>(newCell());
       const cell = newCell() as { current: T | undefined };
       const restore = (store: T, prev: T | undefined) => {
         const interleaved = cell.current !== store;
