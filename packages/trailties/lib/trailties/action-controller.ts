@@ -64,6 +64,9 @@ export class Trailtie extends BaseTrailtie {
       includeAllHelpers: true,
     } satisfies ActionControllerConfig);
 
+    this.config.eagerLoadNamespaces.push(TopLevel.AbstractController);
+    this.config.eagerLoadNamespaces.push(TopLevel.ActionController);
+
     this.initializer(
       "action_controller.deprecator",
       { before: "load_environment_config" },

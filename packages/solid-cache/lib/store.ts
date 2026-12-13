@@ -206,7 +206,7 @@ export class Store extends CacheStore {
       : Failsafe.DEFAULT_ERROR_HANDLER;
   }
 
-  static isSupportsCacheVersioning(): boolean {
+  static supportsCacheVersioning(): boolean {
     return true;
   }
 

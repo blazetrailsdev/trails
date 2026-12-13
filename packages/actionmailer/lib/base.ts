@@ -654,6 +654,7 @@ Object.setPrototypeOf(
       if (
         value !== undefined ||
         typeof prop === "symbol" ||
+        PROTOCOL_PROBES.has(prop) ||
         Reflect.has(target, prop) ||
         !(receiver === Base || Object.prototype.isPrototypeOf.call(Base, receiver))
       ) {
