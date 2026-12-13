@@ -70,14 +70,11 @@ export class BuildCommand extends Base {
     });
     await buildAutoload({ cwd });
     const autoload = await watchAutoload(report);
-    trap("INT", () => {
-      handle.close();
-      new Thread(async () => {
-        await autoload.close();
-        exit();
-      });
-    });
+    const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
     if (check) await this.typecheck(cwd);
+    await interrupted;
+    handle.close();
+    await autoload.close();
   }
 
   private async typecheck(cwd: string): Promise<number> {

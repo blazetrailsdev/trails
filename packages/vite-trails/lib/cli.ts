@@ -19,7 +19,10 @@ interface InstallHost {
   injectLineAfter(path: Path, target: string, contents: string): Promise<void>;
   injectLineBefore(path: Path, target: string, contents: string): Promise<void>;
   replaceFirstLine(path: Path, target: string, replacement: string): Promise<void>;
+  say(...args: unknown[]): void;
   setupContentSecurityPolicy(cspFile: Pathname): Promise<void>;
+  setupTypes(application: string): Promise<void>;
+  setupViteConfig(viteConfig: string): Promise<void>;
 }
 
 async function call(this: object, options: Record<string, unknown>): Promise<unknown> {
@@ -48,6 +51,8 @@ async function setupAppFiles(this: InstallHost): Promise<void> {
   const config = this.config();
   const root = await this.root();
   await this.cp(Install.TRAILS_TEMPLATES.join("config/trails-vite.json"), config.configPath);
+  await this.setupTypes(root.join("config/application.ts").toString());
+  await this.setupViteConfig(root.join("vite.config.ts").toString());
   let dir: string | undefined;
   for (const path of ["app/javascript", "app/packs"]) {
     if (await File.isExistAsync(root.join(path).toString())) {
@@ -107,6 +112,56 @@ async function setupContentSecurityPolicy(this: InstallHost, cspFile: Pathname):
   );
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function setupTypes(this: InstallHost, application: string): Promise<void> {
+  if (!(await File.isExistAsync(application))) return;
+
+  const source = await File.readAsync(application);
+  if (source.includes(`"@blazetrails/vite-trails"`)) return;
+  await File.writeAsync(application, `import type {} from "@blazetrails/vite-trails";\n${source}`);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function setupViteConfig(this: InstallHost, viteConfig: string): Promise<void> {
+  const source = await File.readAsync(viteConfig);
+  if (source.includes("vite-plugin-ruby")) return;
+
+  const added = source.replace(
+    /(\bplugins:\s*\[)(\s*)/,
+    (_match, open: string, space: string) => `${open}${space}RubyPlugin(),${space || " "}`,
+  );
+  if (added === source) {
+    this.say(`Add RubyPlugin() from "vite-plugin-ruby" to the plugins in ${viteConfig}`);
+    return;
+  }
+  const at = Math.max(added.search(/^import /m), 0);
+  await File.writeAsync(
+    viteConfig,
+    `${added.slice(0, at)}import RubyPlugin from "vite-plugin-ruby";\n${added.slice(at)}`,
+  );
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+async function installJsPackages(this: InstallHost, deps: string): Promise<void> {
+  const { dependencies, devDependencies } = JSON.parse(
+    await (await this.root()).join("package.json").read(),
+  );
+  const declared = { ...dependencies, ...devDependencies };
+  const missing = deps
+    .split(" ")
+    .filter((dep) => !Object.hasOwn(declared, dep.slice(0, dep.lastIndexOf("@"))));
+  if (missing.length > 0) await rbCallSuper(this, installJsPackages, missing.join(" "));
+}
+
 /** @missingRailsArgs inject_line_before — PERMANENT */
 async function installSampleFiles(this: InstallHost): Promise<void> {
   const config = this.config();
@@ -143,7 +198,7 @@ async function installSampleFiles(this: InstallHost): Promise<void> {
 const Install = defineModule(
   { TRAILS_TEMPLATES, setupAppFiles, installSampleFiles },
   {},
-  { setupContentSecurityPolicy },
+  { setupContentSecurityPolicy, setupTypes, setupViteConfig, installJsPackages },
 );
 
 export const CLI = { Build, Install };

@@ -37,7 +37,7 @@ That leaves two dimensions you control:
   bounded by what they wait on, most often database connections.
 
 Assets are not served by the application server in development either: Vite
-serves them, and `bin/dev` starts both; see the
+serves them, and `bin/dev` starts both (or `trails server` alone, in its in-process mode); see the
 [Working with JavaScript](./working-with-javascript-in-rails.md) guide.
 
 ## What to Optimize for?

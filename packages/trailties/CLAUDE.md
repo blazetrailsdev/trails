@@ -231,6 +231,13 @@ where `@blazetrails/vite-plugin-trails` is installed; `-u node` and
   table is imported again, so an added file is in it
   ([packages/zeitwerk/CLAUDE.md](../zeitwerk/CLAUDE.md)). An installed
   engine's models are external to the runner and are not invalidated.
+- Views are precompiled by the server process. The plugin calls trails-tsc's
+  `watchViews`, which `trails build --watch` also calls, and reports a changed
+  `app/views` template to `config.fileWatcher` only after its module is written.
+  The host's `import` loads the module under a fresh URL, outside the runner, so
+  a view module must not import an application file. The plugin runs no `tsc`.
+- `trails new --dev-server=in-process` generates server mode: no `bin/dev`, no
+  `Procfile.dev`. `app:update` reads the mode back from `vite.config.ts`.
 - `trails console`, `runner` and rake tasks load the application through Node.
 - `DevServer` owns the HTTP server and Vite runs on it in middleware mode, with
   the HMR socket on the same server. A server Vite owns answers every path

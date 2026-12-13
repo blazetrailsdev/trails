@@ -41,4 +41,18 @@ describe("Rack::Proxy (trails)", () => {
     const proxy = new Proxy({ backend, streaming: false });
     expect((await proxy.call(MockRequest.envFor("/")))[0]).toBe(502);
   });
+
+  it("streams a backend response to a caller that iterates the body", async () => {
+    const reply = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\nhello world";
+    const call = async () =>
+      (await new Proxy({ backend: await rawBackend(reply) }).call(MockRequest.envFor("/")))[2];
+
+    let text = "";
+    for await (const chunk of await call()) text += new TextDecoder().decode(chunk as Uint8Array);
+    expect(text).toBe("hello world");
+
+    const body = await call();
+    for await (const _chunk of body) break;
+    expect((body as unknown as { connectionClosed: boolean }).connectionClosed).toBe(true);
+  });
 });

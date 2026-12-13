@@ -31,5 +31,9 @@ systemBang("bin/trails log:clear tmp:clear");
 
 if (!process.argv.slice(2).includes("--skip-server")) {
   console.log("\n== Starting development server ==");
+<% if (this.options.devServer === "in-process") { -%>
+  process.execve("bin/trails", ["bin/trails", "server"], process.env);
+<% } else { -%>
   process.execve("bin/dev", ["bin/dev"], process.env);
+<% } -%>
 }

@@ -44,6 +44,7 @@ export interface AppGeneratorOptions extends Omit<AppBaseOptions, "database" | "
   database?: AppDatabase;
   packageManager?: PackageManager;
   sqliteDriver?: SqliteDriver;
+  devServer?: "in-process";
 }
 
 const TRAILS = "trails";
@@ -197,8 +198,23 @@ export class AppBuilder {
   /** @internal */
   private _configTargetVersion: string | null = null;
 
+  /** @inventedArm if — PERMANENT */
   async readme(): Promise<void> {
     await this.copyFile("README.md", "README.md");
+    if (this.options.devServer === "in-process") {
+      await this.generator["gsubFile"](
+        "README.md",
+        /`bin\/dev` runs `bin\/trails build --watch`[^]*?next render\.\n/,
+        "`bin/trails server` runs Vite in process: it rebuilds a changed view\nand re-imports it on the next render. Run `bin/trails build --watch` beside it to\nre-check the app as you edit.\n",
+        { verbose: false },
+      );
+      await this.generator["gsubFile"](
+        "README.md",
+        /bin\/dev(?:` {10})?/,
+        { verbose: false },
+        (match: string) => match.trimEnd().replace("bin/dev", "bin/trails server"),
+      );
+    }
   }
 
   async nodeVersion(): Promise<void> {
@@ -261,6 +277,7 @@ export class AppBuilder {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   async app(): Promise<void> {
     await this.directory("app");
 
@@ -268,14 +285,20 @@ export class AppBuilder {
 
     await this.keepFile("app/controllers/concerns");
     await this.keepFile("app/models/concerns");
+    if (this.options.javascript === "vite" && !this.options.skipJavascript) {
+      await this.keepFile("app/javascript");
+    }
   }
 
+  /** @inventedArm if — PERMANENT */
   async bin(): Promise<void> {
+    const isInProcess = this.options.devServer === "in-process";
     const excludePattern = rbRegSUnion(
       [
         this.skipThruster() ? /thrust/ : null,
         this.skipEslint() ? /eslint/ : null,
         this.skipBrakeman() ? /brakeman/ : null,
+        isInProcess ? /\/bin\/dev\.tt$/ : null,
       ].filter((p) => p != null),
     );
     await this.directory(
@@ -284,7 +307,11 @@ export class AppBuilder {
       (content: string) => `${this.shebang()}\n` + content,
     );
     await this.chmod("bin", 0o755 & ~File.umask(), { verbose: false });
-    await this.template("Procfile.dev");
+    if (!isInProcess) {
+      await this.template("Procfile.dev");
+    } else if (!this.options.update) {
+      this.generator["afterBundle"](() => this.removeFile("Procfile.dev"));
+    }
   }
   async binWhenUpdating(): Promise<void> {
     await this.bin();
@@ -543,6 +570,11 @@ export class AppGenerator extends AppBase {
       type: "string",
       enum: [...VALID_SQLITE_DRIVERS],
       desc: "SQLite driver",
+    });
+    this.classOption("devServer", {
+      type: "string",
+      enum: ["in-process"],
+      desc: "Run Vite inside `trails server` in development, with no bin/dev",
     });
     this.classOption("skipDecryptedDiffs", {
       type: "boolean",

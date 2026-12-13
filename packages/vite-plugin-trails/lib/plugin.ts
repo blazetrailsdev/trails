@@ -42,6 +42,7 @@ export interface TrailsPluginApi {
   server: boolean;
   app: RackApp | RackMiddleware | undefined;
   load(server: ViteDevServer, path: string): Promise<void>;
+  watchViews(server: ViteDevServer): Promise<{ close(): void }>;
 }
 
 const FRAMEWORK = "virtual:trails/framework";
@@ -71,6 +72,7 @@ const ENGINE_PATHS = [
   "app/helpers",
   "app/views",
 ];
+const VIEWS = "/app/views/";
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
 const UNSERVED = ["config", "db", "log", "storage", "tmp", ".trails"];
@@ -286,6 +288,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
   let entry = "";
   let ownBuild: BuildEnvironmentOptions = {};
   const watchers = new Set<(file: string) => void>();
+  const notify = (file: string) => {
+    for (const watcher of watchers) watcher(file);
+  };
 
   const api: TrailsPluginApi = {
     server: options.server ?? false,
@@ -329,6 +334,19 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         type Middleware = Parameters<typeof middleware.delete>[0];
         const { ViteAssets } = TopLevel as { ViteAssets?: { DevServerProxy: Middleware } };
         if (ViteAssets !== undefined) middleware.delete(ViteAssets.DevServerProxy);
+      });
+    },
+
+    async watchViews(server) {
+      const { watchViews } = await import("@blazetrails/trails-tsc");
+      const { logger } = server.config;
+      return watchViews({
+        cwd: root,
+        onRebuild: ({ trigger = "" }) => notify(`${root}${VIEWS}${trigger}`),
+        onError: (error, trigger = "") => {
+          logger.error(`trails: the views were not rebuilt: ${error.message}`, { error });
+          notify(`${root}${VIEWS}${trigger}`);
+        },
       });
     },
   };
@@ -539,7 +557,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
 
     hotUpdate({ file }) {
       if (!api.server || this.environment.name !== "ssr") return;
-      for (const watcher of watchers) watcher(file);
+      if (!file.startsWith(`${root}${VIEWS}`)) notify(file);
       return [];
     },
 
