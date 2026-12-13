@@ -134,7 +134,6 @@ export default [
     ignores: [
       "**/*.test.ts",
       "packages/ruby-compat/lib/async-context-adapter.ts",
-      "packages/ruby-compat/lib/builtin-module.ts",
       "packages/ruby-compat/lib/child-process-adapter.ts",
       "packages/ruby-compat/lib/crypto-adapter.ts",
       "packages/ruby-compat/lib/fs-adapter.ts",

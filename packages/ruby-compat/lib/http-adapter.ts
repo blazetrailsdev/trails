@@ -1,5 +1,5 @@
 import { IOError } from "./io-error.js";
-import { syncBuiltinLoader } from "./builtin-module.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 export interface HttpRequest {
   method?: string | undefined;

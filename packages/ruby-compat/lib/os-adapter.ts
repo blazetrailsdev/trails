@@ -1,4 +1,4 @@
-import { syncBuiltinLoader } from "./builtin-module.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 export interface OsAdapter {
   tmpdir(): string;

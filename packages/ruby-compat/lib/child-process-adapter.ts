@@ -3,7 +3,7 @@ import { Errno } from "./errno.js";
 import { File } from "./file.js";
 import { IOError } from "./io-error.js";
 import { PipeIO, STDERR, STDOUT, type IO } from "./io.js";
-import { syncBuiltinLoader } from "./builtin-module.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 export interface SpawnSyncOptions {
   input?: string | Uint8Array;

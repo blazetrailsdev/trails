@@ -1,5 +1,5 @@
 import { Zlib } from "./zlib.js";
-import { syncBuiltinLoader } from "./builtin-module.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 /**
  * The compression seam. `zlib` is a C extension in MRI and a builtin in Node,

@@ -1,5 +1,5 @@
 import type { Bytes } from "./fs-adapter.js";
-import { syncBuiltinLoader } from "./builtin-module.js";
+import { syncBuiltinLoader } from "./fs-adapter.js";
 
 export interface CipherAdapter {
   update(data: string, inputEncoding: string, outputEncoding: string): string;

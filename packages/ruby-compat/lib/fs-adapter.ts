@@ -1,5 +1,3 @@
-import { syncBuiltinLoader } from "./builtin-module.js";
-
 /**
  * The byte string a backend answers when no encoding is asked for — Ruby's
  * `File.binread` (`vendor/ruby/v3.3.11/file.c:6222` `rb_io_s_binread`), which is an
@@ -301,6 +299,18 @@ interface NodeProcess {
 
 function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
+}
+
+/**
+ * @internal
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function syncBuiltinLoader(): ((id: string) => unknown) | null {
+  const proc = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
+  const getBuiltinModule = proc?.getBuiltinModule;
+  if (typeof getBuiltinModule !== "function") return null;
+  return (id) => getBuiltinModule.call(proc, id);
 }
 
 const NODE_SYNC_VERBS = [
