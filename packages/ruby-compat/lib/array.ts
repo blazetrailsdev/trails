@@ -1599,7 +1599,7 @@ export function zip<T>(ary: readonly T[], ...others: unknown[]): [T, ...unknown[
   const items = others.map((other) => {
     const result = rbCheckArrayType(other);
     if (result !== null) return result;
-    if (!rbObjRespondTo(other, "each"))
+    if (n !== 0 && !rbObjRespondTo(other, "each"))
       throw new TypeError(`wrong argument type ${rbObjClassname(other)} (must respond to :each)`);
     return enumTake(other as Iterable<unknown>, n) as unknown[];
   });

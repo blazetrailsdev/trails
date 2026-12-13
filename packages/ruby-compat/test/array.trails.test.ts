@@ -989,7 +989,8 @@ describe("Array#zip", () => {
     ]);
   });
 
-  it("raises TypeError for an argument without each", () => {
+  it("raises TypeError for an argument without each, unless the receiver is empty", () => {
+    expect(zip([], "12", null)).toEqual([]);
     expect(() => zip([1, 2], "12")).toThrow(
       new TypeError("wrong argument type String (must respond to :each)"),
     );
