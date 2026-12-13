@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import type { Base } from "../../../lib/index.js";
 import { RecordNotFound } from "../../../lib/errors.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -27,6 +28,16 @@ describe("CollectionAssociation#ids_writer", () => {
     const target = author.association("books").target.map((book) => book.id);
     expect(target).toHaveLength(2);
     expect(target).toEqual(expect.arrayContaining(ids));
+  });
+
+  it("raises TypeError for a composite id that is not an Array", async () => {
+    const author = (await CpkAuthor.find(
+      cpkAuthors("cpk_great_author").id,
+    )) as unknown as IdsWriter;
+
+    await expect(author.association("books").idsWriter(["12"])).rejects.toThrow(
+      new TypeError("wrong argument type String (must respond to :each)"),
+    );
   });
 
   it("names only the ids that were not found", async () => {

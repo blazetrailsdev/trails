@@ -35,6 +35,7 @@ import {
   unpack,
   unpack1,
   sortByBang,
+  zip,
 } from "../lib/array.js";
 import { Range } from "../lib/range.js";
 import { Enumerable } from "../lib/enumerable.js";
@@ -977,5 +978,20 @@ describe("selectBang / rejectBang", () => {
 
   it("answers nil when reject! removes nothing", () => {
     expect(rejectBang([1, 2], () => false)).toBeNull();
+  });
+});
+
+describe("Array#zip", () => {
+  it("pads a short argument with nil and drops the surplus of a long one", () => {
+    expect(zip([1, 2], [3], [4, 5, 6])).toEqual([
+      [1, 3, 4],
+      [2, null, 5],
+    ]);
+  });
+
+  it("raises TypeError for an argument without each", () => {
+    expect(() => zip([1, 2], "12")).toThrow(
+      new TypeError("wrong argument type String (must respond to :each)"),
+    );
   });
 });

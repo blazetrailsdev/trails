@@ -1,5 +1,5 @@
 import { ActiveSupport } from "@blazetrails/activesupport";
-import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { aryDelete, zip } from "@blazetrails/ruby-compat/array";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -104,7 +104,7 @@ export abstract class CollectionAssociation extends Association {
     let indexed: Hash<unknown, Base>;
     if (klass.isCompositePrimaryKey()) {
       const pkTypes = (primaryKey as string[]).map((column) => klass.typeForAttribute(column));
-      ids = ids.map((id) => pkTypes.map((type, i) => type.cast((id as unknown[])[i])));
+      ids = ids.map((id) => zip(pkTypes, id).map(([type, value]) => type.cast(value)));
 
       indexed = await klass
         .where(new Map([[primaryKey, ids]]))
