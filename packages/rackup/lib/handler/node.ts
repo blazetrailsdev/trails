@@ -7,11 +7,13 @@ import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-for
 import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import {
+  ARGV,
   exec,
   exit,
   stderr,
   stdout,
   rbExecArgv,
+  rbProgname,
   trap,
 } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
@@ -49,6 +51,7 @@ import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrail
 import { Handler } from "../handler.js";
 import { Cluster } from "../cluster.js";
 import { DEFAULTS, DSL } from "../dsl.js";
+import { Events, type Launcher, LogWriter, PluginLoader, Plugins } from "../plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -66,6 +69,8 @@ export interface Options {
   environment?: string;
   /** @noRailsEquivalent PERMANENT */
   pid?: string | null;
+  /** @noRailsEquivalent PERMANENT */
+  restartCmd?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -165,6 +170,7 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     let persistentTimeout = options.persistentTimeout;
+    let launcher: Launcher | null = null;
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       const dsl = new DSL();
@@ -185,6 +191,27 @@ export class Node {
         );
       }
       persistentTimeout ??= dsl.options.persistentTimeout;
+
+      const events = new Events();
+      launcher = {
+        options: dsl.options,
+        events,
+        logWriter: new LogWriter(),
+        restart: async () => {
+          await events.fireBeforeRestart();
+          await Node.shutdown();
+          const argv = options.restartCmd?.split(/\s+/) ?? [
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            rbProgname(),
+            ...ARGV,
+          ];
+          exec(...(argv as [string, ...string[]]));
+        },
+      };
+      const plugins = new PluginLoader();
+      for (const name of dsl.options.plugins ?? []) await plugins.create(name);
+      await plugins.fireStarts(launcher);
     }
     const handler = new Node(app);
     const http = await getHttpAsync();
@@ -227,7 +254,7 @@ export class Node {
       });
     }
     const host = options.Host ?? "localhost";
-    return new Promise<HttpServer>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(options.Port ?? 8080, host, () => {
         server.off("error", reject);
@@ -258,9 +285,14 @@ export class Node {
             while (ping()) await rbFSleep(workerCheckInterval);
           });
         }
-        resolve(server);
+        resolve();
       });
     });
+    if (launcher !== null) {
+      Plugins.fireBackground();
+      await launcher.events.fireAfterBooted();
+    }
+    return server;
   }
 
   /** @noRailsEquivalent PERMANENT */

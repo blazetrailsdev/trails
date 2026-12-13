@@ -1,6 +1,9 @@
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { BroadcastLogger, Logger } from "@blazetrails/activesupport";
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -9,6 +12,14 @@ import { Builder } from "@blazetrails/rack";
 import { Trails } from "../../lib/trails.js";
 import { Application } from "../../lib/application.js";
 import { assertOutput } from "../support/console-helpers.js";
+
+import type { Generation } from "../support/isolation/abstract-unit.js";
+import "../support/isolation/abstract-unit.js";
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+interface ServerTest extends Generation {}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class ServerTest extends TestCase {}
 
 await Handler.get("node");
 
@@ -35,6 +46,34 @@ describe("ServerTest", () => {
     setEnv("TRAILS_ENV", savedTrailsEnv);
     Trails.application = null;
     Application.appClass = null;
+  });
+
+  it("restart trails server with custom pid file path", { timeout: 120_000 }, async () => {
+    const t = new ServerTest("test");
+    await t.buildApp();
+    try {
+      const command = `cd ${await t.appPath()}; exec bin/trails server -b localhost -P tmp/dummy.pid 2>&1`;
+      await IO.popen([{ PORT: "0" }, "sh", "-c", command], async (primary) => {
+        const assertOutput = async (expected: string): Promise<void> => {
+          let output = "";
+          for (let line; !output.includes(expected) && (line = await primary.getsAsync()) != null; )
+            output += line;
+          expect(output).toContain(expected);
+        };
+        try {
+          await assertOutput("Listening");
+
+          await t.trails("restart");
+
+          await assertOutput("Restarting");
+          await assertOutput("Listening");
+        } finally {
+          Process.kill("TERM", primary.pid()!);
+        }
+      });
+    } finally {
+      await t.teardownApp();
+    }
   });
 
   it("run +server+ blocks after the server starts", async () => {
