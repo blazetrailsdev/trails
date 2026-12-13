@@ -3,8 +3,7 @@ import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { TopLevel } from "@blazetrails/activesupport";
 import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 type MethodMissingModule = {
   methodMissing(this: object, name: string, ...args: unknown[]): unknown;
@@ -138,7 +137,8 @@ export class LazyRouteSet extends RouteSet {
 
   /** @internal */
   private methodMissingModule(): MethodMissingModule {
-    return (this._methodMissingModule ??= {
+    if (this._methodMissingModule) return this._methodMissingModule;
+    const mod: MethodMissingModule = {
       methodMissing(this: object, name: string, ...args: unknown[]): unknown {
         if (
           (name.endsWith("Path") || name.endsWith("Url")) &&
@@ -146,20 +146,21 @@ export class LazyRouteSet extends RouteSet {
         ) {
           return rbFSend(this, name, ...args);
         } else {
-          throw new NoMethodError(`undefined method '${name}' for ${rbInspect(this)}`, name);
+          return rbCallSuper(this, mod.methodMissing, name, ...args);
         }
       },
 
-      respondToMissing(this: object, name: string, _includeAll: boolean = false): boolean {
+      respondToMissing(this: object, name: string, includeAll: boolean = false): boolean {
         if (
           (name.endsWith("Path") || name.endsWith("Url")) &&
           TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()
         ) {
           return rbObjRespondTo(this, name);
         } else {
-          return false;
+          return rbCallSuper(this, mod.respondToMissing, name, includeAll) as boolean;
         }
       },
-    });
+    };
+    return (this._methodMissingModule = mod);
   }
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { LazyRouteSet } from "../../lib/engine/lazy-route-set.js";
 import { Trails } from "../../lib/trails.js";
 
@@ -101,6 +102,28 @@ describe("LazyRouteSet url helper modules", () => {
     expect(view.customPath(1)).toBe("customPath/1");
     expect(view.otherPath).toBeUndefined();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("falls through to the method_missing pair beneath the helpers", () => {
+    class Parent {
+      respondToMissing(name: string): boolean {
+        return name === "customPath";
+      }
+      methodMissing(name: string, id: number): string {
+        return `${name}/${id}`;
+      }
+    }
+    class View extends Parent {}
+    include(View, new LazyRouteSet().urlHelpers(true));
+    reload.mockReset().mockReturnValue(false);
+    const view = new View() as unknown as Record<string, (id: number) => string>;
+
+    expect(view.customPath(1)).toBe("customPath/1");
+    expect(view.otherPath).toBeUndefined();
+    const helpers = new LazyRouteSet().urlHelpers(true) as unknown as {
+      methodMissing(name: string): unknown;
+    };
+    expect(() => helpers.methodMissing("otherPath")).toThrow(NoMethodError);
   });
 
   it("prepends respond_to_missing? onto the named route helper modules", () => {
