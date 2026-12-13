@@ -1,7 +1,7 @@
 import { cp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
-import { trailsPlugin } from "@blazetrails/vite-server-trails";
+import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 import { defineConfig, type Plugin } from "vite";
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));

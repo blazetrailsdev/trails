@@ -78,7 +78,7 @@ describe("the virtual:trails/autoload table", () => {
   });
 
   it("reads the root a Vite dev server resolved when no worker env is set", async () => {
-    const key = Symbol.for("@blazetrails/vite-server-trails:autoload-root");
+    const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const seat = globalThis as Record<symbol, string | undefined>;
     const files: [string, string][] = [
       ["app/config/environment.ts", "export {};"],

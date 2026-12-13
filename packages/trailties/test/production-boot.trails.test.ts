@@ -11,7 +11,7 @@ const FORBIDDEN_PACKAGES = new Set([
   "typescript",
   "typescript-5",
 ]);
-const FORBIDDEN_MODULES = /\/action-dispatch\/system-t|\/vite-server-trails\//;
+const FORBIDDEN_MODULES = /\/action-dispatch\/system-t|\/vite-plugin-trails\//;
 const SPECIFIER =
   /^\s*(?:import|export)\b(?!\s+type\b)[^;]*?from\s+"([^"]+)"|^\s*import\s+"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/gm;
 
