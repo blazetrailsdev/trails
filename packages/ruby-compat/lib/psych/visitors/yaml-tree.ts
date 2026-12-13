@@ -187,7 +187,7 @@ export class YAMLTree {
       return this.visitTime(target as RubyTime | ZonedDateTime | Instant);
     }
     if (tag === "Temporal.PlainDate") {
-      return this.register(target as object, this.visitInteger(target as PlainDate));
+      return this.register(target, this.visitInteger(target as PlainDate));
     }
     if (target instanceof Encoding) return this.visitEncoding(target);
     if (target instanceof NameError) return this.visitNameError(target);
@@ -209,7 +209,7 @@ export class YAMLTree {
     }
     if (target == null) return this.visitNilClass();
     if (typeof target === "number" && !Number.isSafeInteger(target)) return this.visitFloat(target);
-    return this.visitInteger(target as number | boolean | bigint);
+    return this.visitInteger(target);
   }
 
   private visitFloat(o: number): Node {
@@ -239,8 +239,7 @@ export class YAMLTree {
   private visitObject(o: object): Node {
     let tag = Psych.dumpTags.get(o.constructor);
     if (tag === undefined) {
-      const klass =
-        o.constructor === Object ? undefined : rbModName(o.constructor as new () => unknown);
+      const klass = o.constructor === Object ? undefined : rbModName(o.constructor);
       tag = ["!ruby/object", klass].filter((part) => part != null).join(":");
     }
     const map = this.emitter.startMapping(null, tag, false, Mapping.BLOCK);
@@ -290,7 +289,7 @@ export class YAMLTree {
    * @noRailsEquivalent PERMANENT
    */
   dumpException(o: Error, msg: string | null): Node {
-    const tag = ["!ruby/exception", rbModName(o.constructor as new () => unknown)].join(":");
+    const tag = ["!ruby/exception", rbModName(o.constructor)].join(":");
 
     this.emitter.startMapping(null, tag, false, Mapping.BLOCK);
 
@@ -316,7 +315,7 @@ export class YAMLTree {
   }
 
   private visitClass(o: { name?: string }): Node {
-    const name = rbModName(o as new () => unknown);
+    const name = rbModName(o);
     if (!name) throw new TypeError(`can't dump anonymous class: ${String(o)}`);
     return this.register(
       o,
@@ -444,7 +443,7 @@ export class YAMLTree {
       typeof o !== "object"
         ? String(o)
         : temporalTag(o) === "Temporal.PlainDate"
-          ? (o as PlainDate).toString()
+          ? o.toString()
           : (o as { toS(): string }).toS(),
       null,
       null,
@@ -545,14 +544,13 @@ export class YAMLTree {
       time = (time as Instant).toZonedDateTimeISO("UTC");
     }
     if (temporalTag(time) === "Temporal.ZonedDateTime") {
-      time = time as ZonedDateTime;
-      const clock = time.toPlainTime().toString({ fractionalSecondDigits: 9 });
-      return `${time.toPlainDate().toString()} ${clock} ${utc ? "Z" : time.offset}`;
+      const zoned = time as ZonedDateTime;
+      const clock = zoned.toPlainTime().toString({ fractionalSecondDigits: 9 });
+      return `${zoned.toPlainDate().toString()} ${clock} ${utc ? "Z" : zoned.offset}`;
     }
-    time = time as RubyTime;
     return utc
-      ? time.strftime("%Y-%m-%d %H:%M:%S.%9N Z")
-      : time.strftime("%Y-%m-%d %H:%M:%S.%9N %:z");
+      ? (time as RubyTime).strftime("%Y-%m-%d %H:%M:%S.%9N Z")
+      : (time as RubyTime).strftime("%Y-%m-%d %H:%M:%S.%9N %:z");
   }
 
   private register(target: unknown, yamlObj: Node): Node {
@@ -563,8 +561,7 @@ export class YAMLTree {
   private dumpCoder(o: { encodeWith(coder: Coder): void }): Node {
     let tag = Psych.dumpTags.get(o.constructor);
     if (tag === undefined) {
-      const klass =
-        o.constructor === Object ? undefined : rbModName(o.constructor as new () => unknown);
+      const klass = o.constructor === Object ? undefined : rbModName(o.constructor);
       tag = ["!ruby/object", klass].filter((part) => part != null).join(":");
     }
     const c = new Coder(tag);

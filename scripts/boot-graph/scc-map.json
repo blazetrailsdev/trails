@@ -646,6 +646,10 @@
       "module": "repl-adapter.js",
       "scc": null
     },
+    "getWorkerAsync": {
+      "module": "worker-adapter.js",
+      "scc": null
+    },
     "getZlib": {
       "module": "zlib-adapter.js",
       "scc": 4
@@ -1994,6 +1998,10 @@
       "module": "repl-adapter.js",
       "scc": null
     },
+    "registerWorkerAdapter": {
+      "module": "worker-adapter.js",
+      "scc": null
+    },
     "registerZlibAdapter": {
       "module": "zlib-adapter.js",
       "scc": 4
@@ -2473,6 +2481,10 @@
     "warn": {
       "module": "kernel-warn.js",
       "scc": 0
+    },
+    "workerAdapterConfig": {
+      "module": "worker-adapter.js",
+      "scc": null
     },
     "writerSpelling": {
       "module": "object.js",

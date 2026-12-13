@@ -356,7 +356,8 @@ describe("processAdapter", () => {
         new TypeError("no implicit conversion of true into Integer"),
       );
       await expect(stdin.gets(NaN)).rejects.toThrow("float NaN out of range of integer");
-      await expect(stdin.gets(1, 2)).rejects.toThrow(
+      const sep = 1 as never;
+      await expect(stdin.gets(sep, 2)).rejects.toThrow(
         new TypeError("no implicit conversion of Integer into String"),
       );
       await expect(stdin.gets(1e100)).rejects.toThrow(
