@@ -21,6 +21,16 @@ an intermediate it created deletes that intermediate, carrying
 A handle the caller passed in is never deleted. Ruled by the operator on
 2026-11-04.
 
+## A loader wasm-vips lacks is skipped at run time (`assert_loader_blocked`)
+
+wasm-vips ships no openslide, FITS, MAT, NIfTI or dcraw loader. The five
+Campfire tests that assert those are blocked
+(`vendor/campfire/v1.5.13/test/lib/vips_loader_policy_test.rb`) keep
+upstream's own run-time skip, "libvips does not support … on this system", in
+`examples/chat/test/lib/vips-loader-policy.test.ts`. They are not parked as
+`it.skip`, so they run if wasm-vips gains the loader. Ruled by the operator on
+2026-12-13.
+
 ## `method_missing` definers in this package
 
 Class-specific rules under root § "Ruby protocol methods with a different JS

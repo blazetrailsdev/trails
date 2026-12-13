@@ -17,6 +17,7 @@ import {
   rbClassSuperclass,
   rbObjClass,
   rbModSingletonP,
+  rbModName,
   rbModToS,
   basicObjRespondTo,
   rbFSend,
@@ -617,7 +618,7 @@ export function isPreventingWrites(className?: string): boolean {
       return hash.preventWrites;
     if (
       hash.preventWrites !== undefined &&
-      hash.klasses.some((klass) => typeof klass === "function" && klass.name === className)
+      hash.klasses.some((klass) => typeof klass === "function" && rbModName(klass) === className)
     )
       return hash.preventWrites;
   }

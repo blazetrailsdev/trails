@@ -1,0 +1,2 @@
+web: bin/trails server
+workers: bin/jobs

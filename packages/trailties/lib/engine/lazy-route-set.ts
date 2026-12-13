@@ -3,8 +3,7 @@ import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { TopLevel } from "@blazetrails/activesupport";
 import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 type MethodMissingModule = {
   methodMissing(this: object, name: string, ...args: unknown[]): unknown;
@@ -65,24 +64,36 @@ export class LazyRouteSet extends RouteSet {
   override generateUrlHelpers(supportsPath: boolean): ReturnType<RouteSet["generateUrlHelpers"]> {
     const mod = super.generateUrlHelpers(supportsPath);
     prepend({ prototype: mod }, LazyRouteSet.ProxyUrlHelpers);
-    const parent = Object.getPrototypeOf(mod) as object;
-    Object.setPrototypeOf(
-      mod,
-      new Proxy(Object.create(parent) as object, {
-        get(target, name, receiver: MethodMissingModule) {
-          if (
-            typeof name === "symbol" ||
-            Reflect.has(target, name) ||
-            PROTOCOL_PROBES.has(name) ||
-            KERNEL_METHODS.has(name)
-          ) {
-            return Reflect.get(target, name, receiver);
-          }
-          if (!receiver.respondToMissing(name)) return undefined;
-          return (receiver as Record<string, unknown>)[name];
-        },
-      }),
-    );
+    const missed: ProxyHandler<object> = {
+      get(target, name, receiver: MethodMissingModule) {
+        if (
+          typeof name === "symbol" ||
+          Reflect.has(target, name) ||
+          PROTOCOL_PROBES.has(name) ||
+          KERNEL_METHODS.has(name)
+        ) {
+          return Reflect.get(target, name, receiver);
+        }
+        if (!receiver.respondToMissing(name)) return undefined;
+        if (Reflect.has(receiver, name)) return Reflect.get(receiver, name);
+        return (...args: unknown[]) => receiver.methodMissing(name, ...args);
+      },
+    };
+    const spliced = new WeakSet<object>();
+    const splice = (object: object): void => {
+      for (let proto: object | null = object; proto; proto = Object.getPrototypeOf(proto)) {
+        if (spliced.has(proto)) return;
+      }
+      const parent = Object.getPrototypeOf(object) as object;
+      Object.setPrototypeOf(object, new Proxy(Object.create(parent) as object, missed));
+      spliced.add(object);
+    };
+    splice(mod);
+    const { included } = mod;
+    mod.included = function (this: typeof mod, base: unknown): void {
+      included.call(this, base);
+      if (typeof base === "function") splice((base as { prototype: object }).prototype);
+    };
     return mod;
   }
 
@@ -126,22 +137,30 @@ export class LazyRouteSet extends RouteSet {
 
   /** @internal */
   private methodMissingModule(): MethodMissingModule {
-    return (this._methodMissingModule ??= {
+    if (this._methodMissingModule) return this._methodMissingModule;
+    const mod: MethodMissingModule = {
       methodMissing(this: object, name: string, ...args: unknown[]): unknown {
-        if (TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()) {
+        if (
+          (name.endsWith("Path") || name.endsWith("Url")) &&
+          TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()
+        ) {
           return rbFSend(this, name, ...args);
         } else {
-          throw new NoMethodError(`undefined method '${name}' for ${rbInspect(this)}`, name);
+          return rbCallSuper(this, mod.methodMissing, name, ...args);
         }
       },
 
-      respondToMissing(this: object, name: string, _includeAll: boolean = false): boolean {
-        if (TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()) {
+      respondToMissing(this: object, name: string, includeAll: boolean = false): boolean {
+        if (
+          (name.endsWith("Path") || name.endsWith("Url")) &&
+          TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()
+        ) {
           return rbObjRespondTo(this, name);
         } else {
-          return false;
+          return rbCallSuper(this, mod.respondToMissing, name, includeAll) as boolean;
         }
       },
-    });
+    };
+    return (this._methodMissingModule = mod);
   }
 }

@@ -35,7 +35,7 @@ describe("SolidCable::Engine", () => {
   it("connects Record to the configured connects_to", async () => {
     const connectsTo = vi.spyOn(Record, "connectsTo").mockResolvedValue([]);
     await runConfigInitializer({ connectsTo: { database: { writing: "cable" } } });
-    expect(connectsTo).toHaveBeenCalledWith({ database: { writing: "cable" } });
+    expect(connectsTo).toHaveBeenCalledWith({ database: { writing: ":cable" } });
   });
 
   it("does not connect Record without connects_to", async () => {

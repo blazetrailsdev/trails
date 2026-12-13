@@ -30,5 +30,6 @@ Trails.application.configure(function () {
   this.config.forceSsl = isBlank(process.env.DISABLE_SSL);
   this.config.activeRecord.dumpSchemaAfterMigration = false;
   this.config.activeRecord.attributesForInspect = ["id"];
-  this.config.activeJob.queueAdapter = ":solid_queue";
+  this.config.activeJob.queueAdapter = "solid_queue";
+  this.config.solidQueue.connectsTo = { database: { writing: ":queue" } };
 });

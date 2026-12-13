@@ -1,6 +1,7 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
+import { toSym } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import {
   TopLevel,
@@ -33,10 +34,7 @@ export const SolidCable = {
   name: "SolidCable",
 
   connectsTo(): Record<string, unknown> {
-    return deepTransformValues({ ...cableConfig().connectsTo }, (value) => {
-      if (value == null) throw new NoMethodError("undefined method 'to_sym' for nil");
-      return String(value);
-    }) as Record<string, unknown>;
+    return deepTransformValues({ ...cableConfig().connectsTo }, toSym) as Record<string, unknown>;
   },
 
   isSilencePolling(): boolean {

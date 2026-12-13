@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { constSet, TopLevel } from "@blazetrails/ruby-compat";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
 import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
@@ -35,6 +36,19 @@ describe("PoolConfig", () => {
     it("sets connectionDescriptor from constructor arg", () => {
       expect(config.connectionDescriptor).toBeInstanceOf(ConnectionDescriptor);
       expect(config.connectionDescriptor.name).toBe("primary");
+    });
+
+    it("names a ConnectionOwner by its Ruby path, so two gems' Record classes keep their own pools", () => {
+      const owner = class Record {
+        static isPrimaryClass() {
+          return false;
+        }
+      };
+      constSet(constSet(TopLevel, "PoolConfigOwner", {}), "Record", owner);
+
+      const named = new PoolConfig(owner, makeDbConfig());
+
+      expect(named.connectionDescriptor.name).toBe("PoolConfigOwner::Record");
     });
 
     it("accepts a ConnectionOwner as first arg", () => {

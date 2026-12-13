@@ -1,9 +1,12 @@
+const defaults = {
+  adapter: "solid_cable",
+  connectsTo: { database: { writing: "cable" } },
+  pollingInterval: "0.1.seconds",
+  messageRetention: "1.day",
+};
+
 export default {
-  development: {
-    adapter: "solid_cable",
-    pollingInterval: "0.1.seconds",
-    messageRetention: "1.day",
-  },
+  development: defaults,
   test: { adapter: "test" },
-  production: { adapter: "solid_cable", pollingInterval: "0.1.seconds", messageRetention: "1.day" },
+  production: defaults,
 };

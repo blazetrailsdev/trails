@@ -1,3 +1,4 @@
+import { constSet, rbModRemoveConst, TopLevel } from "@blazetrails/ruby-compat";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { stripThenable } from "@blazetrails/activesupport";
@@ -667,6 +668,44 @@ describe("resolveConfigForConnection / connectsTo with unset configurations", ()
     expect(() => resolveConfigForConnection.call(Untouched, ":missing_env")).toThrow(
       /Available database configurations are:/,
     );
+  });
+
+  it("connects_to gives two namespaces' Record classes their own pools", async () => {
+    const firstRecord = class Record extends Base {
+      static {
+        this.abstractClass = true;
+      }
+    };
+    const secondRecord = class Record extends Base {
+      static {
+        this.abstractClass = true;
+      }
+    };
+    constSet(constSet(TopLevel, "FirstGem", {}), "Record", firstRecord);
+    constSet(constSet(TopLevel, "SecondGem", {}), "Record", secondRecord);
+    const priorConfigs = Base.configurations();
+    try {
+      Base.configurations({
+        [DEFAULT_ENV()]: {
+          first: { adapter: "sqlite3", database: "db/first.sqlite3" },
+          second: { adapter: "sqlite3", database: "db/second.sqlite3" },
+        },
+      });
+
+      await firstRecord.connectsTo({ database: { writing: ":first" } });
+      await secondRecord.connectsTo({ database: { writing: ":second" } });
+
+      expect(firstRecord.connectionSpecificationName).toBe("FirstGem::Record");
+      expect(firstRecord.connectionPool().dbConfig.name).toBe("first");
+      expect(secondRecord.connectionPool().dbConfig.name).toBe("second");
+    } finally {
+      await firstRecord.removeConnection();
+      await secondRecord.removeConnection();
+      Base.configurations(priorConfigs);
+      rbModRemoveConst(TopLevel, "FirstGem");
+      rbModRemoveConst(TopLevel, "SecondGem");
+      await restoreWorkerConnection();
+    }
   });
 
   it("connectsTo plants _connectionSpecificationName (primary class normalizes to 'Base')", async () => {

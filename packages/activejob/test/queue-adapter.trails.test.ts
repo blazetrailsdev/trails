@@ -13,4 +13,11 @@ describe("QueueAdapter", () => {
     expect(new childJob().queueAdapter).toBe(childJob.queueAdapter);
     expect(Base.queueAdapter).toBe(baseAdapter);
   });
+
+  it("takes the adapter name as a Symbol", () => {
+    const childJob = class extends Base {};
+    childJob.queueAdapter = ":test";
+    expect(childJob.queueAdapter).toBeInstanceOf(TestAdapter);
+    expect(childJob.queueAdapterName).toBe("test");
+  });
 });
