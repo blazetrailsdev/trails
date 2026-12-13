@@ -1,7 +1,6 @@
 <% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
-<% const namespace = namespaceDirs.length > 0 ? this.namespace().name : ""; -%>
 <% const testClassName = `${this.controllerClassName().split("::").pop()}ControllerTest`; -%>
-<% const modulePath = [namespace, ...this.controllerClassName().split("::").slice(0, -1)].filter((m) => m !== "").join("::"); -%>
+<% const owner = [...(this.isNamespaced() ? [this.namespace().name] : []), ...this.controllerClassName().split("::").slice(0, -1)].join("::"); -%>
 <% const modelClassName = this.className().split("::").pop(); -%>
 <% const record = `t["@${this.singularTableName()}"]`; -%>
 <% const root = "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1); -%>
@@ -14,17 +13,17 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 <% if (this.isMountableEngine()) { -%>
 import { include } from "@blazetrails/activesupport";
-import { <%= namespace.split("::")[0] %> } from "../<%= root %>lib/<%= namespaceDirs.join("/") %>/engine.js";
 <% } -%>
 import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
 
+<% this.moduleNamespacing(() => { -%>
 export class <%= testClassName %> extends IntegrationTest {
   declare "@<%= this.singularTableName() %>": <%= modelClassName %>;
 
   static {
-    constSet(<%= modulePath === "" ? "TopLevel" : `constGet(Object, "${modulePath}") as object` %>, "<%= testClassName %>", this);
+    constSet(<%= owner === "" ? "TopLevel" : `constGet(Object, "${owner}") as object` %>, "<%= testClassName %>", this);
     <%- if (this.isMountableEngine()) { -%>
-    include(this, <%= namespace.replaceAll("::", ".") %>.Engine.routes().urlHelpers());
+    include(this, (constGet(Object, "<%= this.namespace().name %>::Engine") as { routes(): { urlHelpers(): object } }).routes().urlHelpers());
 
     <%- } -%>
     this.setup(async function (this: <%= testClassName %>) {
@@ -33,7 +32,7 @@ export class <%= testClassName %> extends IntegrationTest {
   }
 }
 
-describe("<%= [modulePath, testClassName].filter((m) => m !== "").join("::") %>", () => {
+describe("<%= owner === "" ? "" : `${owner}::` %><%= testClassName %>", () => {
   it<{ testCase: <%= testClassName %> }>("should get index", async ({ testCase: t }) => {
     await t.get(t.<%= this.indexHelper({ type: "url" }) %>());
     t.assertResponse(":success");
@@ -75,3 +74,4 @@ describe("<%= [modulePath, testClassName].filter((m) => m !== "").join("::") %>"
     t.assertRedirectedTo(t.<%= this.indexHelper({ type: "url" }) %>());
   });
 });
+<% }) -%>

@@ -2,6 +2,7 @@ import {
   Autoload,
   TopLevel,
   camelize,
+  descendants,
   extend,
   onLoad,
   type Deprecation,
@@ -13,6 +14,8 @@ import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Base, DetailsKey, Template } from "@blazetrails/actionview";
+import { Base as AbstractBase } from "./abstract-controller/base.js";
+import { Caching as AbstractCaching } from "./abstract-controller/caching.js";
 import { Mime, MimeType } from "./action-dispatch/http/mime-type.js";
 import * as Journey from "./action-dispatch/journey/index.js";
 import * as Cache from "./action-dispatch/http/cache.js";
@@ -215,7 +218,21 @@ Session.resolveStore = function (sessionStore: string): unknown {
 };
 ActionDispatch.Session = Session;
 
-export const AbstractController = { name: "AbstractController" };
+export const AbstractController = { name: "AbstractController" } as AutoloadModule;
+extend(AbstractController, Autoload);
+Object.defineProperty(AbstractController, "eagerLoadBang", {
+  value: async function (this: AutoloadModule) {
+    await Autoload.eagerLoadBang.call(this);
+    await (AbstractCaching as typeof AbstractCaching & AutoloadModule).eagerLoadBang();
+    for (const controller of descendants(AbstractBase) as (typeof AbstractBase)[]) {
+      if (!controller.isAbstract()) {
+        controller.eagerLoadBang();
+      }
+    }
+  },
+  writable: true,
+  configurable: true,
+});
 constSet(TopLevel, "AbstractController", AbstractController);
 
 export const ActionController = { name: "ActionController", loadPath } as AutoloadModule & {
@@ -281,6 +298,7 @@ onLoad("action_view", () => {
 
 declare module "@blazetrails/ruby-compat/object" {
   interface TopLevelConstants {
+    AbstractController?: typeof AbstractController;
     ActionPack?: typeof ActionPack;
     Mime?: typeof Mime;
   }

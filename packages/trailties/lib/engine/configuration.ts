@@ -19,7 +19,7 @@ export class Configuration extends RailtieConfiguration {
   tableNamePrefix: string | null = null;
 
   autoloadPaths: string[] = [];
-  autoloadOncePaths: string[] = [];
+  autoloadOncePaths: (string | Pathname)[] = [];
   eagerLoadPaths: string[] = [];
 
   constructor(root: Pathname | null = null) {
@@ -80,7 +80,7 @@ export class Configuration extends RailtieConfiguration {
   async allAutoloadPaths(): Promise<string[]> {
     return [...this.autoloadPaths, ...this.paths().autoloadPaths()];
   }
-  async allAutoloadOncePaths(): Promise<string[]> {
+  async allAutoloadOncePaths(): Promise<(string | Pathname)[]> {
     return [...this.autoloadOncePaths, ...this.paths().autoloadOnce()];
   }
   async allEagerLoadPaths(): Promise<string[]> {

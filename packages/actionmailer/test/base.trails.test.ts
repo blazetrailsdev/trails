@@ -207,3 +207,11 @@ describe("Base#mail", () => {
     expect((mailer.message as Message).body().encoded()).toBe("Body (implied)");
   });
 });
+
+it("reaches an action named like a Ruby predicate through method_missing", () => {
+  class ProbeNamedMailer extends Base {
+    empty() {}
+  }
+
+  expect((ProbeNamedMailer as unknown as { empty: unknown }).empty).toBeTypeOf("function");
+});

@@ -2134,6 +2134,15 @@ Trails.application!.config.actionView.applyStylesheetMediaDefault = false;
     expect(ActiveJobBase.retryJitter).toBe(0.0);
   });
 
+  // PERMANENT-SKIP: CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveJob::Base.retry_jitter can be set by config", async () => {
+    await (await app("development")).initializeBang();
+
+    Trails.application!.config.activeJob.retryJitter = 0.22;
+
+    expect(ActiveJobBase.retryJitter).toBe(0.22);
+  });
+
   it("Rails.application.config.action_dispatch.cookies_same_site_protection is :lax by default", async () => {
     const application = await app("production");
     application.config.loadDefaults(LOAD_DEFAULTS_VERSION);
@@ -2598,7 +2607,7 @@ type Host = Omit<IsolatedConfigurationTest, "get"> & {
   post(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   patch(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   put(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
-  lastResponse(): { status: number; body: string; isOk: boolean };
+  lastResponse(): { status: number; body: string; isOk: boolean; headers: { link?: string } };
 };
 
 const POST_MODEL = `
@@ -2623,6 +2632,71 @@ const POSTS_ROUTES = `
   this.routes().prepend(function () {
     this.resources("posts");
   });
+`;
+
+const appConst = (name: string) =>
+  constGet(Object, name) as Record<string, unknown> & { prototype: object };
+
+const STATEFUL_POSTS_CONTROLLER = `
+  import { ActionController } from "@blazetrails/actionpack";
+  export class PostsController extends ActionController.Base {
+    index() {}
+    show() {}
+  }
+`;
+
+const POSTS_MAILER = `
+  import { Base } from "@blazetrails/actionmailer";
+  export class PostsMailer extends Base {
+    noopEmail() {}
+  }
+`;
+
+const POST_RECORD = `
+  import { Base } from "@blazetrails/activerecord";
+  export class Post extends Base {}
+`;
+
+const CREATE_POSTS = `
+  import { Base, Migration, Schema } from "@blazetrails/activerecord";
+  await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
+  Migration.verbose = false;
+  await Schema.define({ version: 1 }, async (schema) => {
+    await schema.createTable("posts", (t) => t.string("title"));
+  });
+`;
+
+const EAGER_LOAD = `
+  this.config.enableReloading = false;
+  this.config.eagerLoad = true;
+`;
+
+const POPULATE_SCHEMA_CACHE = `
+  import { Base } from "@blazetrails/activerecord";
+  await Base.schemaCache().add("posts");
+`;
+
+const DISABLE_PRELOAD_LINKS = `
+  import { Trails } from "@blazetrails/trailties";
+  Trails.application.config.actionView.preloadLinksHeader = false;
+`;
+
+const STYLESHEET_PAGES_CONTROLLER = `
+  import { ApplicationController } from "./application-controller.ts";
+  export class PagesController extends ApplicationController {
+    async index() {
+      await this.render({ inline: "<%= stylesheetLinkTag('/application.css') %>" });
+    }
+  }
+`;
+
+const JAVASCRIPT_PAGES_CONTROLLER = STYLESHEET_PAGES_CONTROLLER.replace(
+  "stylesheetLinkTag('/application.css')",
+  "javascriptIncludeTag('/application.js')",
+);
+
+const ROOT_TO_PAGES = `
+  this.routes().prepend(function () { this.root({ to: "pages#index" }); });
 `;
 
 describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120_000 }, () => {
@@ -2730,6 +2804,150 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(Encoding.defaultExternal).toBe(Encoding.UTF_8);
     expect(Encoding.defaultInternal).toBe(Encoding.UTF_8);
   }
+
+  it("By default logs are tagged with :request_id in production", async () => {
+    await restoreDefaultConfig();
+
+    await t.withTrailsEnv("production", async () => {
+      await app("production");
+      expect(Trails.application!.config.logTags).toEqual([":requestId"]);
+    });
+  });
+
+  it("lib dir is on LOAD_PATH during config", async () => {
+    await t.appFile(
+      "lib/my-logger.ts",
+      `
+      import { Logger } from "@blazetrails/activesupport";
+      import { constSet, TopLevel } from "@blazetrails/ruby-compat";
+      export class MyLogger extends Logger {}
+      constSet(TopLevel, "MyLogger", MyLogger);
+`,
+    );
+    await t.addToConfig(`
+      const { Kernel, STDOUT } = await import("@blazetrails/ruby-compat");
+      await Kernel.require("my-logger");
+      Application.config.logger = new TopLevel.MyLogger(STDOUT);
+`);
+
+    await app("development");
+
+    expect((Trails.application!.config.logger as Logger).constructor.name).toBe("MyLogger");
+  });
+
+  it("raises an error if cache does not support recyclable cache keys", async () => {
+    await t.buildApp({ initializers: true });
+    await t.addToEnvConfig("production", "this.config.cacheStore = new (class {})();");
+    await t.addToEnvConfig("production", "this.config.activeRecord.cacheVersioning = true;");
+
+    const error = await assertRaises([RuntimeError], {}, () => app("production"));
+
+    expect(error.message).toMatch(/You're using a cache/);
+  });
+
+  it("does not eager load controllers state actions in development", async () => {
+    await t.appFile("app/controllers/posts-controller.ts", STATEFUL_POSTS_CONTROLLER);
+
+    await app("development");
+
+    const PostsController = appConst("PostsController");
+    assertNil(Object.getOwnPropertyDescriptor(PostsController, "_actionMethodCache")?.value);
+    assertNil(Object.getOwnPropertyDescriptor(PostsController, "_viewContextClass")?.value);
+  });
+
+  it("eager loads controllers state in production", async () => {
+    await t.appFile("app/controllers/posts-controller.ts", STATEFUL_POSTS_CONTROLLER);
+    await t.addToConfig(EAGER_LOAD);
+
+    await app("production");
+
+    const PostsController = appConst("PostsController");
+    expect(PostsController._actionMethodCache).toEqual(new Set(["index", "show"]));
+    assertNotNil(PostsController._viewContextClass);
+  });
+
+  it("does not eager load mailer actions in development", async () => {
+    await t.appFile("app/mailers/posts-mailer.ts", POSTS_MAILER);
+
+    await app("development");
+
+    assertNil(
+      Object.getOwnPropertyDescriptor(appConst("PostsMailer"), "_actionMethodCache")?.value,
+    );
+  });
+
+  it("eager loads mailer actions in production", async () => {
+    await t.appFile("app/mailers/posts-mailer.ts", POSTS_MAILER);
+    await t.addToConfig(EAGER_LOAD);
+
+    await app("production");
+
+    expect(appConst("PostsMailer")._actionMethodCache).toEqual(new Set(["noopEmail"]));
+  });
+
+  it("does not eager load attribute methods in development", async () => {
+    await t.appFile("app/models/post.ts", POST_RECORD);
+    await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
+
+    await app("development");
+
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
+  });
+
+  it("does not eager load attribute methods in production when the schema cache is empty and check_schema_cache_dump_version=false", async () => {
+    await t.appFile("app/models/post.ts", POST_RECORD);
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = false;`,
+    );
+
+    await app("production");
+
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
+  });
+
+  it("eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=false", async () => {
+    await t.appFile("app/models/post.ts", POST_RECORD);
+    await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = false;`,
+    );
+
+    await t.appFile("config/initializers/schema-cache.ts", POPULATE_SCHEMA_CACHE);
+
+    await app("production");
+
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).toContain("title");
+  });
+
+  it("does not eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=true", async () => {
+    await t.appFile("app/models/post.ts", POST_RECORD);
+    await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = true;`,
+    );
+
+    await t.appFile("config/initializers/schema-cache.ts", POPULATE_SCHEMA_CACHE);
+
+    await app("production");
+
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
+  });
+
+  it("the application can be eager loaded even when there are no frameworks", async () => {
+    for (const path of [
+      "app/jobs/application-job.ts",
+      "app/models/application-record.ts",
+      "app/mailers/application-mailer.ts",
+      "config/environments",
+    ]) {
+      await FileUtils.rmRfAsync(`${await t.appPath()}/${path}`);
+    }
+    await t.addToConfig(EAGER_LOAD);
+
+    await t.useFrameworks([]);
+
+    await assertNothingRaised(() => app("development"));
+  });
 
   it("skipping config.encoding still results in 'utf-8' as the default", async () => {
     await app("development");
@@ -3854,6 +4072,50 @@ ${POSTS_ROUTES}
     await app("development");
 
     expect(dumpSchemaAfterMigration()).toBeTruthy();
+  });
+
+  it("stylesheet_link_tag sets the link header by default", async () => {
+    await t.appFile("app/controllers/pages-controller.ts", STYLESHEET_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
+    expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
+    expect(t.lastResponse().headers.link).toBe("</application.css>; rel=preload; as=style; nopush");
+  });
+
+  it("stylesheet_link_tag doesn't set the link header when disabled", async () => {
+    await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
+
+    await t.appFile("app/controllers/pages-controller.ts", STYLESHEET_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
+    expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
+    assertNil(t.lastResponse().headers.link);
+  });
+
+  it("javascript_include_tag sets the link header by default", async () => {
+    await t.appFile("app/controllers/pages-controller.ts", JAVASCRIPT_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
+    expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
+    expect(t.lastResponse().headers.link).toBe("</application.js>; rel=preload; as=script; nopush");
+  });
+
+  it("javascript_include_tag doesn't set the link header when disabled", async () => {
+    await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
+
+    await t.appFile("app/controllers/pages-controller.ts", JAVASCRIPT_PAGES_CONTROLLER);
+    await t.addToConfig(ROOT_TO_PAGES);
+    await app("development");
+
+    await t.get("/");
+    expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
+    assertNil(t.lastResponse().headers.link);
   });
 
   it("Rails.application.deprecators includes framework deprecators", async () => {

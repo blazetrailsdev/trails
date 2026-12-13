@@ -158,8 +158,8 @@ Bootstrap.initializer<BootstrapHost & { credentials(): Promise<unknown> }>(
 
     Object.freeze(Dependencies.autoloadOncePaths);
     for (const path of new Set(Dependencies.autoloadOncePaths)) {
-      if (!(await File.isDirectoryAsync(path))) continue;
-      if (alreadyConfiguredDirs.has(path)) continue;
+      if (!(await File.isDirectoryAsync(path.toString()))) continue;
+      if (alreadyConfiguredDirs.has(path.toString())) continue;
 
       await autoloader.pushDir(path);
       if (!Dependencies.isEagerLoad(path)) autoloader.doNotEagerLoad(path);

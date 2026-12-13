@@ -57,6 +57,7 @@ export interface HttpServer {
   keepAliveTimeout: number;
   headersTimeout: number;
   on(event: "upgrade", listener: HttpUpgradeListener): unknown;
+  on(event: "connection", listener: (socket: HttpSocket) => void): unknown;
   on(event: "close", listener: () => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
   once(event: "error", listener: (error: Error) => void): unknown;

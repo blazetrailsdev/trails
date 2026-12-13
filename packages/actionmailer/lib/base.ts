@@ -654,6 +654,7 @@ Object.setPrototypeOf(
       if (
         value !== undefined ||
         typeof prop === "symbol" ||
+        ["then", "catch", "finally", "toJSON"].includes(prop) ||
         Reflect.has(target, prop) ||
         !(receiver === Base || Object.prototype.isPrototypeOf.call(Base, receiver))
       ) {

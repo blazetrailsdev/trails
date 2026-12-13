@@ -1,13 +1,15 @@
 <% const className = ActiveSupport.Inflector.pluralize(this.className()); -%>
 <% const testClassName = `${className.split("::").pop()}Test`; -%>
 <% const modelClassName = this.className().split("::").pop(); -%>
-<% const root = "../".repeat(this.classPath().length + 1); -%>
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
+<% const root = "../".repeat(namespaceDirs.length + this.classPath().length + 1); -%>
 <% const indexUrl = ActiveSupport.Inflector.camelize(`${this.pluralTableName()}_url`, "lower"); -%>
 <% const showUrl = ActiveSupport.Inflector.camelize(`${this.singularTableName()}_url`, "lower"); -%>
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApplicationSystemTestCase } from "<%= root %>application-system-test-case<%= this.ext() %>";
-import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...(this.isNamespaced() ? this.namespaceDirs() : []), ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
+import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
 
+<% this.moduleNamespacing(() => { -%>
 export class <%= testClassName %> extends ApplicationSystemTestCase {
   declare "@<%= this.singularTableName() %>": <%= modelClassName %>;
 
@@ -18,7 +20,7 @@ export class <%= testClassName %> extends ApplicationSystemTestCase {
   }
 }
 
-describe("<%= className %>Test", () => {
+describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= className %>Test", () => {
   let t: <%= testClassName %>;
 
   beforeEach(() => {
@@ -81,3 +83,4 @@ describe("<%= className %>Test", () => {
     await expect.element(page.getByText("<%= this.humanName() %> was successfully destroyed")).toBeInTheDocument();
   });
 });
+<% }) -%>

@@ -33,8 +33,8 @@ export const ClassMethods = {
     return ownState(this, "_instance", () => new (this as unknown as new () => Trailtie)());
   },
 
-  configure(this: typeof Trailtie, block: (this: typeof Trailtie) => void): void {
-    block.call(this);
+  configure<T>(this: typeof Trailtie, block: (this: typeof Trailtie) => T): T {
+    return block.call(this);
   },
 };
 

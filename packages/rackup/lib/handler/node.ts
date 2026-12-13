@@ -7,11 +7,13 @@ import { rbForkPayload, rbForkedPipe } from "@blazetrails/ruby-compat/kernel-for
 import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import {
+  ARGV,
   exec,
   exit,
   stderr,
   stdout,
   rbExecArgv,
+  rbProgname,
   trap,
 } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
@@ -49,6 +51,7 @@ import type { RackApp, RackEnv, RackMiddleware, RackResponse } from "@blazetrail
 import { Handler } from "../handler.js";
 import { Cluster } from "../cluster.js";
 import { DEFAULTS, DSL } from "../dsl.js";
+import { Events, type Launcher, LogWriter, PluginLoader, Plugins } from "../plugin.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Options {
@@ -66,10 +69,18 @@ export interface Options {
   environment?: string;
   /** @noRailsEquivalent PERMANENT */
   pid?: string | null;
+  /** @noRailsEquivalent PERMANENT */
+  restartCmd?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
 const unhijacked = new Set<HttpSocket>();
+
+/** @noRailsEquivalent PERMANENT */
+const hijackedSockets = new WeakSet<HttpSocket>();
+
+/** @noRailsEquivalent PERMANENT */
+let halting = false;
 
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
@@ -165,6 +176,13 @@ export class Node {
   /** @noRailsEquivalent PERMANENT */
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     let persistentTimeout = options.persistentTimeout;
+    let launcher: Launcher | null = null;
+    const connections = new Set<HttpSocket>();
+    const halt = (): Promise<void> => {
+      halting = true;
+      for (const socket of connections) if (hijackedSockets.has(socket)) socket.destroy();
+      return Node.shutdown();
+    };
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       const dsl = new DSL();
@@ -185,6 +203,27 @@ export class Node {
         );
       }
       persistentTimeout ??= dsl.options.persistentTimeout;
+
+      const events = new Events();
+      launcher = {
+        options: dsl.options,
+        events,
+        logWriter: new LogWriter(),
+        restart: async () => {
+          await events.fireBeforeRestart();
+          await halt();
+          const argv = options.restartCmd?.split(/\s+/) ?? [
+            RbConfig.ruby(),
+            ...rbExecArgv(),
+            rbProgname(),
+            ...ARGV,
+          ];
+          exec(...(argv as [string, ...string[]]));
+        },
+      };
+      const plugins = new PluginLoader();
+      for (const name of dsl.options.plugins ?? []) await plugins.create(name);
+      await plugins.fireStarts(launcher);
     }
     const handler = new Node(app);
     const http = await getHttpAsync();
@@ -204,6 +243,12 @@ export class Node {
     });
     server.keepAliveTimeout = (persistentTimeout ?? DEFAULTS.persistentTimeout) * 1000;
     server.headersTimeout = server.keepAliveTimeout + 1000;
+    server.on("connection", (socket) => {
+      connections.add(socket);
+      socket.on("close", () => {
+        connections.delete(socket);
+      });
+    });
     server.on("upgrade", (req, socket, head) => {
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(
@@ -213,9 +258,11 @@ export class Node {
       });
     });
     Node.server = server;
-    if (Cluster.workerIndex() !== null) {
-      trap("TERM", () => {
-        Node.shutdown().then(
+    halting = false;
+    const stop = (): void => {
+      halt()
+        .then(() => launcher?.events.fireAfterStopped())
+        .then(
           () => exit(),
           (error: unknown) => {
             stderr.write(
@@ -224,10 +271,12 @@ export class Node {
             exit(false);
           },
         );
-      });
-    }
+    };
+    const isPlugged = launcher?.options.plugins != null;
+    if (isPlugged || Cluster.workerIndex() !== null) trap("TERM", stop);
+    if (isPlugged) trap("INT", stop);
     const host = options.Host ?? "localhost";
-    return new Promise<HttpServer>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(options.Port ?? 8080, host, () => {
         server.off("error", reject);
@@ -258,9 +307,14 @@ export class Node {
             while (ping()) await rbFSleep(workerCheckInterval);
           });
         }
-        resolve(server);
+        resolve();
       });
     });
+    if (launcher !== null) {
+      Plugins.fireBackground();
+      await launcher.events.fireAfterBooted();
+    }
+    return server;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -286,6 +340,8 @@ export class Node {
       let io: TCPSocket | undefined;
       const release = (): TCPSocket => {
         hijacked = true;
+        hijackedSockets.add(socket!);
+        if (halting) socket!.destroy();
         return (io ??= new TCPSocket(socket!));
       };
       env[RACK_IS_HIJACK] = socket != null;
@@ -361,6 +417,8 @@ export class Node {
       };
       const release = (): void => {
         hijacked = true;
+        hijackedSockets.add(socket);
+        if (halting) socket.destroy();
         unhijacked.delete(socket);
         socket.removeListener("error", discard);
         io ??= new TCPSocket(socket);

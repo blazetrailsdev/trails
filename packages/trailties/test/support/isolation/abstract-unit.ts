@@ -408,7 +408,13 @@ export default { development: env("development"), test: env("test"), production:
 
   async addToEnvConfig(env: string, str: string): Promise<void> {
     const file = File.join(await this.appPath(), "config/environments", `${env}.ts`);
-    const environment = await getFs().readFile(file, "utf-8");
+    let environment = await getFs().readFile(file, "utf-8");
+    if (/^\s*await\b/m.test(str)) {
+      environment = environment.replace(
+        /^Trails\.application\.configure\(function \(\)/m,
+        "await Trails.application.configure(async function ()",
+      );
+    }
     const match = /(\n\s*\}\);\s*)$/.exec(environment);
     if (match) {
       await puts(file, environment.slice(0, match.index) + `\n${str}\n` + match[1]);

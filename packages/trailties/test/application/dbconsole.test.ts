@@ -72,7 +72,7 @@ Trails.application.configure(function () {
     );
 
     const primary = await spawnDbconsole(".exit\\n");
-    assertOutput("sqlite>", primary, 100);
+    await assertOutput("sqlite>", primary, 100);
   });
 
   it("respect environment option", async () => {
@@ -93,8 +93,8 @@ export default {
     );
 
     const primary = await spawnDbconsole("pragma database_list;\\n.exit\\n", "-e production");
-    assertOutput("sqlite>", primary, 100);
+    await assertOutput("sqlite>", primary, 100);
 
-    assertOutput("production.sqlite3", primary);
+    await assertOutput("production.sqlite3", primary);
   });
 });

@@ -1,9 +1,9 @@
 /** @internal */
 
 import { expandCacheKey, lookupStore } from "@blazetrails/activesupport/cache";
-import { classAttribute, Concern, extend, include } from "@blazetrails/activesupport";
+import { Autoload, classAttribute, Concern, extend, include } from "@blazetrails/activesupport";
 import { Fragments } from "./caching/fragments.js";
-import type { CacheOptions, CacheStore, Configuration } from "@blazetrails/activesupport";
+import type { CacheOptions, CacheStore, Configuration, Extended } from "@blazetrails/activesupport";
 
 export type ViewCacheDependency = (this: CachingHost) => unknown;
 
@@ -56,8 +56,12 @@ export function viewCacheDependency(
 
 export const ClassMethods = { viewCacheDependency };
 
-export const Caching = { ClassMethods, viewCacheDependencies, cache };
+export const Caching = { ClassMethods, viewCacheDependencies, cache, Fragments };
 extend(Caching, Concern);
+extend(Caching, Autoload);
+(Caching as typeof Caching & Extended<typeof Autoload>).eagerAutoload(() => {
+  (Caching as typeof Caching & Extended<typeof Autoload>).autoload("Fragments");
+});
 include(Caching, ConfigMethods);
 include(Caching, Fragments);
 Concern.included.call(

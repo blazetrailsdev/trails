@@ -88,8 +88,8 @@ export class Trailtie {
     return this.instance().config;
   }
 
-  static configure(block: (this: Trailtie) => void): void {
-    this.instance().configure(block);
+  static configure<T>(block: (this: Trailtie) => T): T {
+    return this.instance().configure(block);
   }
 
   /** @internal */
@@ -149,8 +149,8 @@ export class Trailtie {
     return (this.constructor as typeof Trailtie).railtieName();
   }
 
-  configure(block: (this: this) => void): void {
-    block.call(this);
+  configure<T>(block: (this: this) => T): T {
+    return block.call(this);
   }
 
   railtieNamespace(): { readonly name: string } | undefined {
