@@ -2,7 +2,7 @@ import type { ConnectionPool } from "@blazetrails/connection-pool";
 import type { Client } from "@blazetrails/dalli";
 import { Rack } from "@blazetrails/rack";
 import { inherited } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 
 import { BaseProxy } from "../base-proxy.js";
 
@@ -24,12 +24,6 @@ export class DalliProxy extends BaseProxy {
   static _Dalli?: typeof import("@blazetrails/dalli");
 
   /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  static _ConnectionPool?: typeof import("@blazetrails/connection-pool").ConnectionPool;
-
-  /**
    * @inventedArm if — PERMANENT
    * @inventedArm throw — PERMANENT
    */
@@ -43,13 +37,13 @@ export class DalliProxy extends BaseProxy {
     const Dalli = DalliProxy._Dalli;
     if (Dalli === undefined) return false;
 
-    if (DalliProxy._ConnectionPool === undefined) {
+    if (TopLevel.ConnectionPool === undefined) {
       await Rack.Attack!.loadPath.connection_pool().catch((error: { code?: string }) => {
         if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
         return null;
       });
     }
-    const ConnectionPool = DalliProxy._ConnectionPool;
+    const ConnectionPool = TopLevel.ConnectionPool;
     if (ConnectionPool !== undefined && store instanceof ConnectionPool) {
       return await store.with((conn) => conn instanceof Dalli.Client);
     } else {

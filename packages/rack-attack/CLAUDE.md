@@ -25,7 +25,9 @@ The store proxies ask whether an optional gem is loaded
 `@blazetrails/connection-pool` are optional peers, and ESM has no synchronous load, so this is
 root CLAUDE.md § "An adapter file is loaded by an awaited step":
 `Rack::Attack.loadPath` holds one entry per gem (`dalli`, `redis`,
-`connection_pool`), each of which imports the peer and seats it on its proxy.
+`connection_pool`), each of which imports the peer. The first two seat it on
+their proxy; `ConnectionPool` seats itself on `TopLevel`, where `DalliProxy`
+reads it.
 The trailtie's `rack-attack.require_store_clients` initializer awaits each one
 that is installed, before `config/initializers` run; code outside a booted
 application awaits the entries it needs before it sets a store, as
