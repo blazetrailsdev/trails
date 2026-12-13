@@ -1,4 +1,5 @@
 import { minutes } from "@blazetrails/activesupport";
+import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { ApplicationController } from "./application-controller.js";
@@ -20,14 +21,15 @@ export class UsersController extends ApplicationController {
 
   async index(): Promise<void> {
     const self = this as unknown as Helpers;
-    (await self.userSession())["cart"] = "Cart";
+    hashAset(await self.userSession(), "cart", "Cart");
     await self.respondWith(await self.currentUser());
   }
 
   async editForm(): Promise<void> {
-    (await (this as unknown as Helpers).userSession())["last_request_at"] = this.params.fetch(
+    hashAset(
+      await (this as unknown as Helpers).userSession(),
       "last_request_at",
-      minutes(31).ago().utc(),
+      this.params.fetch("last_request_at", minutes(31).ago().utc()),
     );
   }
 
@@ -50,7 +52,11 @@ export class UsersController extends ApplicationController {
   }
 
   async expire(): Promise<void> {
-    (await (this as unknown as Helpers).userSession())["last_request_at"] = minutes(31).ago().utc();
+    hashAset(
+      await (this as unknown as Helpers).userSession(),
+      "last_request_at",
+      minutes(31).ago().utc(),
+    );
     await this.render({ body: "User will be expired on next request" });
   }
 }

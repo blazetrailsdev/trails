@@ -22,7 +22,6 @@ interface Host extends IntegrationTest {
   _user?: User;
   _admin?: Admin;
   _doc?: { response: TestResponse; document: Document };
-  _recordedUrl?: string;
 }
 
 export type RouteHelpers = Record<`${string}Path` | `${string}Url`, (...args: unknown[]) => string>;
@@ -42,6 +41,7 @@ declare module "@blazetrails/actionpack/testing" {
     /** @internal */
     prependHost(url: string): string;
     readonly doc: Document;
+    _recordedUrl?: string;
     customHeaders?: Record<string, unknown>;
     requestHeaders(): Record<string, unknown>;
     findField(name: string): Field;

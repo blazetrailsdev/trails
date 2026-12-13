@@ -13,7 +13,7 @@ export interface Admin extends DeviseModel {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Admin extends Base {
   declare static reconfirmable: boolean;
-  declare static toAdapter: () => { findFirst(options: object): Promise<unknown> };
+  declare static toAdapter: () => { findFirst(options?: object): Promise<Admin | null> };
   declare static confirmByToken: (confirmationToken: string | null) => Promise<Admin>;
   declare static sendConfirmationInstructions: (attributes?: object) => Promise<Admin>;
   declare static findByUnconfirmedEmailWithErrors: (attributes?: object) => Promise<Admin>;
