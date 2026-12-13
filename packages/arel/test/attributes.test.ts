@@ -8,7 +8,7 @@ const attribute = (relation: string, name: string): Attribute =>
     name,
   );
 
-describe("Attributes", () => {
+describe("AttributesTest", () => {
   it("responds to lower", () => {
     const relation = new Table("users");
     const attribute = relation.get("foo");

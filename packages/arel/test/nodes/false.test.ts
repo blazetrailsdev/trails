@@ -3,7 +3,7 @@ import { Nodes } from "../../lib/index.js";
 import type { Node } from "../../lib/nodes/node.js";
 import { uniq } from "../support/uniq.js";
 
-describe("False", () => {
+describe("FalseTest", () => {
   describe("equality", () => {
     it("is equal to other false nodes", () => {
       const array = [new Nodes.False(), new Nodes.False()];

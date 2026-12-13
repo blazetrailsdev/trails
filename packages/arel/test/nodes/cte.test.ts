@@ -3,7 +3,7 @@ import { uniq } from "../support/uniq.js";
 import { Table, Nodes } from "../../lib/index.js";
 import type { Node } from "../../lib/nodes/node.js";
 
-describe("Cte", () => {
+describe("CteTest", () => {
   describe("equality", () => {
     it("is equal with equal ivars", () => {
       const array = [

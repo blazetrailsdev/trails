@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import {
   Table,
@@ -751,7 +753,7 @@ describe("ToSQLTest", () => {
     });
 
     it("should visit_BigDecimal", () => {
-      compile(buildQuoted({ toString: () => "2.14" }));
+      expect(compile(buildQuoted(new BigDecimal("2.14")))).toBe("2.14");
     });
 
     it("should visit_Class", () => {
@@ -779,11 +781,11 @@ describe("ToSQLTest", () => {
     });
 
     it("should visit_Hash", () => {
-      compile(buildQuoted({ a: 1 }));
+      expect(compile(buildQuoted({ a: 1 }))).toBe(`'${rbInspect({ a: 1 })}'`);
     });
 
     it("should visit_Integer", () => {
-      compile(8787878092);
+      expect(compile(8787878092)).toBe("8787878092");
     });
 
     it("should visit_NilClass", () => {
@@ -795,7 +797,7 @@ describe("ToSQLTest", () => {
     });
 
     it("should visit_Set", () => {
-      compile(buildQuoted(new Set([1, 2])));
+      expect(compile(new Set([1, 2]))).toBe("1, 2");
     });
 
     it("should visit_TrueClass", () => {

@@ -1,8 +1,4 @@
 [
-{"package":"arel","rubyFile":"visitors/to_sql_test.rb","path":"the to_sql visitor > should visit_BigDecimal","kind":"moved","toPath":"ToSQLTest > the to_sql visitor > should visit_BigDecimal","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-arel"},
-{"package":"arel","rubyFile":"visitors/to_sql_test.rb","path":"the to_sql visitor > should visit_Hash","kind":"moved","toPath":"ToSQLTest > the to_sql visitor > should visit_Hash","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-arel"},
-{"package":"arel","rubyFile":"visitors/to_sql_test.rb","path":"the to_sql visitor > should visit_Integer","kind":"moved","toPath":"ToSQLTest > the to_sql visitor > should visit_Integer","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-arel"},
-{"package":"arel","rubyFile":"visitors/to_sql_test.rb","path":"the to_sql visitor > should visit_Set","kind":"moved","toPath":"ToSQLTest > the to_sql visitor > should visit_Set","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-arel"},
 {"package":"activerecord","rubyFile":"../activejob/job_runtime_test.rb","path":"JobRuntimeTest > db_runtime tracks database runtime for job only","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other"},
 {"package":"activerecord","rubyFile":"../activejob/job_runtime_test.rb","path":"JobRuntimeTest > job notification payload includes db_runtime","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other"},
 {"package":"activerecord","rubyFile":"adapter_test.rb","path":"AdapterConnectionTest > #execute is retryable","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
