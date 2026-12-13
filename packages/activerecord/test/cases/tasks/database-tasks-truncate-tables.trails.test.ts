@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -14,13 +14,15 @@ describe("DatabaseTasksTruncateTablesTest", () => {
   fixtures({}, { useTransactionalTests: false });
   const created: string[] = [];
 
+  let oldConfigurations: ReturnType<typeof Base.configurations>;
+
+  beforeEach(() => {
+    oldConfigurations = Base.configurations();
+  });
+
   afterEach(async () => {
-    Base.configurations({});
-    try {
-      await Base.removeConnection();
-    } catch {
-      void 0;
-    }
+    Base.configurations(oldConfigurations);
+    await Base.establishConnection(":arunit");
     for (const file of created.splice(0)) fs.rmSync(file, { force: true });
   });
 

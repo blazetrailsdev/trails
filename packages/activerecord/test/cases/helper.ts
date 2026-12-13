@@ -1,7 +1,7 @@
 import "../../lib/associations/collection-proxy.js";
 import "../../lib/association-relation.js";
 import "../../lib/associations/disable-joins-association-scope.js";
-import { afterAll, afterEach, expect } from "vitest";
+import { afterAll, afterEach, beforeAll, expect } from "vitest";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Base } from "../../lib/base.js";
 import "./test-case.js";
@@ -119,7 +119,21 @@ afterEach(() => {
   travelBack();
 });
 
+let configurationsAtFileStart: ReturnType<typeof Base.configurations>;
+
+beforeAll(() => {
+  configurationsAtFileStart = Base.configurations();
+});
+
 afterAll(() => {
+  const { configurations } = Base.configurations();
+  Base.configurations(configurationsAtFileStart);
+  expect(
+    configurations.length === configurationsAtFileStart.configurations.length &&
+      configurations.every((c, i) => c === configurationsAtFileStart.configurations[i]),
+    "This file left Base.configurations replaced. Restore the old configurations in teardown: " +
+      "the next file to run in this worker establishes :arunit from them.",
+  ).toBe(true);
   expect(
     writingPoolsLeakedSinceBaseline(),
     "This file left connection pool(s) in the writing list. Remove them in " +

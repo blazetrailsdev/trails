@@ -17,6 +17,7 @@ import {
 import { ensureCanonicalTables } from "./canonical-table-rebuild.js";
 export type { FixtureName } from "./fixtures-registry.js";
 import { Base } from "../../lib/base.js";
+import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import type { TestCase as ActiveRecordTestCase } from "../cases/test-case.js";
 import { ActiveRecord } from "../../lib/namespaces.js";
 import type { WithTransactionalFixturesOptions } from "../../lib/test-fixtures/with-transactional-fixtures.js";
@@ -118,9 +119,16 @@ export function rootTestCase(): TestCaseClass {
       }
 
       override async afterTeardown(): Promise<void> {
+        const pinnedPools = [...(this._fixtureConnectionPools ?? [])];
         try {
           await super.afterTeardown();
         } finally {
+          const established = Base.connectionHandler.connectionPoolList("all");
+          for (const pool of pinnedPools) {
+            if (pool instanceof ConnectionPool && !established.includes(pool)) {
+              await pool.disconnectBang();
+            }
+          }
           if (currentTestCase === this) currentTestCase = null;
         }
       }

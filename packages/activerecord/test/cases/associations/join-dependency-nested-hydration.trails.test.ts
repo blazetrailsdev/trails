@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { Associations } from "../../../lib/associations.js";
 import { aliasedRow } from "../../support/join-dependency-aliased-row.js";
+import { restoreSeatOnFinish } from "../../support/restore-seat-on-finish.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { JoinDependency } from "../../../lib/associations/join-dependency.js";
 import { Nodes } from "@blazetrails/arel";
@@ -33,10 +34,13 @@ describe("JoinDependency nested hydration", () => {
     for (const m of [Author, Comment, Post]) {
       m._reflections = {};
     }
+    restoreSeatOnFinish("Author");
     constSet(TopLevel, "Author", Author);
     DescendantsTracker.registerSubclass(Base, Author);
+    restoreSeatOnFinish("Comment");
     constSet(TopLevel, "Comment", Comment);
     DescendantsTracker.registerSubclass(Base, Comment);
+    restoreSeatOnFinish("Post");
     constSet(TopLevel, "Post", Post);
     DescendantsTracker.registerSubclass(Base, Post);
     Associations.hasMany.call(Post, "comments", { className: "Comment" });

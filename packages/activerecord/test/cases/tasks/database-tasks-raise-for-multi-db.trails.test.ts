@@ -1,10 +1,16 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { DatabaseTasks } from "../../../lib/tasks/database-tasks.js";
 import { Base } from "../../../lib/base.js";
 
 describe("DatabaseTasksRaiseForMultiDbTest", () => {
+  let oldConfigurations: ReturnType<typeof Base.configurations>;
+
+  beforeEach(() => {
+    oldConfigurations = Base.configurations();
+  });
+
   afterEach(() => {
-    Base.configurations({});
+    Base.configurations(oldConfigurations);
   });
 
   it("lists every namespaced task as a sentence", () => {
