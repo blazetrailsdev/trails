@@ -14,6 +14,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbObjIsKindOf, rbDefineAllocFunc } from "@blazetrails/ruby-compat/include";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbWarning } from "./rb-warning.js";
 import { Time, nowTimeZoneId } from "./time.js";
 
@@ -2853,34 +2854,30 @@ function completeFrags(klass: typeof Date | typeof DateTime, parts: DateParts): 
     [null, ["year", "wnum1", "cwday", "hour", "min", "sec"]],
   ];
 
-  let g: boolean;
-  let e = 0;
+  let e: number;
   let k: string | null = null;
   let a: DateFrag[] = [];
   {
     let eno = 0;
-    let idx = 0;
+    let t: [string | null, DateFrag[]] | null = null;
 
-    for (let i = 0; i < tab.length; i++) {
-      const x = tab[i];
+    for (const x of tab) {
       let n = 0;
 
       for (const j of x[1]) if (parts[j] !== undefined) n++;
       if (n > eno) {
         eno = n;
-        idx = i;
+        t = x;
       }
     }
-    if (eno === 0) g = false;
-    else {
-      g = true;
-      k = tab[idx][0];
-      a = tab[idx][1];
-      e = eno;
+    if (eno > 0) {
+      k = t![0];
+      a = t![1];
     }
+    e = eno;
   }
 
-  if (g && k !== null && a.length - e) {
+  if (k !== null && a.length > e) {
     const d = Date.today();
     const today: Partial<Record<DateFrag, number>> = {
       year: d.year,
@@ -2931,7 +2928,7 @@ function completeFrags(klass: typeof Date | typeof DateTime, parts: DateParts): 
     }
   }
 
-  if (g && k === "time") {
+  if (k === "time") {
     if (klass === DateTime || klass.prototype instanceof DateTime) {
       const d = Date.today();
       parts.jd ??= cCivilToJd(d.year, d.month, d.day);
@@ -4093,18 +4090,14 @@ function getLimit(opt: ParseOpt | undefined): number {
 }
 
 /** @internal */
-function checkLimit(str: string | null | undefined, opt: ParseOpt | undefined): void {
-  if (str == null) return;
-  if (typeof str !== "string") {
-    throw new TypeError(
-      `no implicit conversion of ${(str as object)?.constructor?.name ?? String(str)} into String`,
-    );
-  }
-  const slen = new TextEncoder().encode(str).length;
+function checkLimit(str: unknown, opt: ParseOpt | undefined): string {
+  str = stringValue(str);
+  const slen = new TextEncoder().encode(str as string).length;
   const limit = getLimit(opt);
   if (slen > limit) {
     throw new ArgumentError(`string length (${slen}) exceeds the limit ${limit}`);
   }
+  return str as string;
 }
 
 /** @internal */
@@ -4819,7 +4812,7 @@ export class Date extends rbCDate {
   }
 
   static _parse(str: string, comp = true, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    str = checkLimit(str, opt);
     str = str.replace(/[^-+',./:@\p{Alphabetic}\p{Nd}[\]]+/gu, " ");
     const hash: DateParts = {};
     str = parseDay(str, hash) ?? str;
@@ -4874,7 +4867,7 @@ export class Date extends rbCDate {
   }
 
   static _iso8601(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateIso8601(str);
   }
 
@@ -4883,7 +4876,7 @@ export class Date extends rbCDate {
   }
 
   static _rfc3339(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateRfc3339(str);
   }
 
@@ -4896,7 +4889,7 @@ export class Date extends rbCDate {
   }
 
   static _xmlschema(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateXmlschema(str);
   }
 
@@ -4909,7 +4902,7 @@ export class Date extends rbCDate {
   }
 
   static _rfc2822(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateRfc2822(str);
   }
 
@@ -4934,7 +4927,7 @@ export class Date extends rbCDate {
   }
 
   static _httpdate(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateHttpdate(str);
   }
 
@@ -4947,7 +4940,7 @@ export class Date extends rbCDate {
   }
 
   static _jisx0301(str: string, opt?: ParseOpt): DateParts {
-    checkLimit(str, opt);
+    if (str != null) str = checkLimit(str, opt);
     return dateJisx0301(str);
   }
 

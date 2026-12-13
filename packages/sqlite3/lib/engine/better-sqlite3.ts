@@ -177,6 +177,7 @@ function prepareStatement(
       }, lock),
     isDone: () => done,
     bindParameterCount: () => names.length,
+    bindParameterName: (index) => names[index - 1] ?? null,
     columnCount: () => (reader ? columns().length : 0),
     columnName: (index) => (reader ? (columns()[index]?.name ?? null) : null),
     columnDecltype: (index) => (reader ? (columns()[index]?.type ?? null) : null),

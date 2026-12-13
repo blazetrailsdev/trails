@@ -207,7 +207,7 @@ describe("logger.rb", () => {
       });
 
       for (const behavior of ["false", "nil"]) {
-        describe("when the message matches a #{behavior} pattern", () => {
+        describe(`when the message matches a ${behavior} pattern`, () => {
           it("respects :silent", () => {
             message = `USE ${behavior}`;
 
