@@ -10,16 +10,16 @@ const RAILS_7_PARAMS = (at: string): AssertionReceipt => ({
 export const jbuilder: Record<string, AssertionReceipt[]> = {
   "jbuilder:scaffold_api_controller_generator_test.rb › ScaffoldApiControllerGeneratorTest › controller content":
     [
-      RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:43"),
-      RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:50"),
+      RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:51"),
+      RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:58"),
     ],
   "jbuilder:scaffold_api_controller_generator_test.rb › ScaffoldApiControllerGeneratorTest › handles virtual attributes":
-    [RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:71")],
+    [RAILS_7_PARAMS("scaffold_api_controller_generator_test.rb:79")],
   "jbuilder:scaffold_controller_generator_test.rb › ScaffoldControllerGeneratorTest › controller content":
     [
-      RAILS_7_PARAMS("scaffold_controller_generator_test.rb:57"),
-      RAILS_7_PARAMS("scaffold_controller_generator_test.rb:64"),
+      RAILS_7_PARAMS("scaffold_controller_generator_test.rb:67"),
+      RAILS_7_PARAMS("scaffold_controller_generator_test.rb:74"),
     ],
   "jbuilder:scaffold_controller_generator_test.rb › ScaffoldControllerGeneratorTest › handles virtual attributes":
-    [RAILS_7_PARAMS("scaffold_controller_generator_test.rb:102")],
+    [RAILS_7_PARAMS("scaffold_controller_generator_test.rb:112")],
 };

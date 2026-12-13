@@ -1853,6 +1853,9 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../date
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc

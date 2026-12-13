@@ -45,6 +45,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*"
   },
   "engines": {

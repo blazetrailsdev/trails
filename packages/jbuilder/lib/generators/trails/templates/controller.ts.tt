@@ -44,8 +44,8 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
         format.html(() => this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully created." }));
         format.json(() => this.render("show", { status: ":created", location: this.<%= singular %> }));
       } else {
-        format.html(() => this.render("new", { status: ":unprocessable_entity" }));
-        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" }));
+        format.html(() => this.render("new", { status: ":<%= this.statusUnprocessableContent() %>" }));
+        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":<%= this.statusUnprocessableContent() %>" }));
       }
     });
   }
@@ -58,8 +58,8 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
         format.html(() => this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully updated.", status: ":see_other" }));
         format.json(() => this.render("show", { status: ":ok", location: this.<%= singular %> }));
       } else {
-        format.html(() => this.render("edit", { status: ":unprocessable_entity" }));
-        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":unprocessable_entity" }));
+        format.html(() => this.render("edit", { status: ":<%= this.statusUnprocessableContent() %>" }));
+        format.json(() => this.render({ json: this.<%= this.ormInstance(singular).errors() %>, status: ":<%= this.statusUnprocessableContent() %>" }));
       }
     });
   }

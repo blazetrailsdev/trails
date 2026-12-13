@@ -75,6 +75,14 @@ describe("JbuilderTest", () => {
     expect(result["content"]).toEqual("hello");
   });
 
+  it("method_missing key", async () => {
+    const result = await jbuild(async (json: Json) => {
+      await json.method_missing("hello");
+    });
+
+    expect(result["method_missing"]).toEqual("hello");
+  });
+
   it("single key with false value", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.content(false);
