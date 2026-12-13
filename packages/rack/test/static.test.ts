@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Dir, File, FileUtils, getZlib } from "@blazetrails/ruby-compat";
+import { binaryBytes, Dir, File, FileUtils, StringIO, Zlib } from "@blazetrails/ruby-compat";
 import { Static, type StaticOptions } from "../lib/static.js";
 import { Lint } from "../lib/lint.js";
 import { MockRequest } from "../lib/mock-request.js";
@@ -137,9 +137,7 @@ it("serves gzipped files if client accepts gzip encoding and gzip files are pres
   expect(res.headers["content-encoding"]).toBe("gzip");
   expect(res.headers["content-type"]).toBe("text/plain");
   expect(
-    getZlib()
-      .gunzip(Uint8Array.from(res.body, (c) => c.charCodeAt(0)))
-      .toString(),
+    await Zlib.GzipReader.wrap(new StringIO(binaryBytes(res.body)), (gz) => gz.read()),
   ).toMatch(/ruby/);
 });
 

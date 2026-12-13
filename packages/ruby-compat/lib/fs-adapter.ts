@@ -1,3 +1,5 @@
+import { syncBuiltinLoader } from "./builtin-module.js";
+
 /**
  * The byte string a backend answers when no encoding is asked for — Ruby's
  * `File.binread` (`vendor/ruby/v3.3.11/file.c:6222` `rb_io_s_binread`), which is an
@@ -126,6 +128,7 @@ export interface FsAdapter {
     content: string | Uint8Array,
     options?: { mode?: number; flag?: string },
   ): Promise<void>;
+  appendFile(path: string, content: string): Promise<void>;
   unlink?(path: string): Promise<void>;
   rm?(path: string, options?: { recursive?: boolean; force?: boolean }): Promise<void>;
   rename?(src: string, dest: string): Promise<void>;
@@ -290,7 +293,6 @@ function withFlock<T extends FlockableFs>(
 interface NodeProcess {
   versions?: { node?: string };
   cwd(): string;
-  getBuiltinModule?(id: string): unknown;
   geteuid?(): number;
   getgid?(): number;
   getegid?(): number;
@@ -299,20 +301,6 @@ interface NodeProcess {
 
 function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
-}
-
-/** @noRailsEquivalent PERMANENT */
-declare const require: ((id: string) => unknown) | undefined;
-
-function syncBuiltinLoader(): ((id: string) => unknown) | null {
-  const proc = nodeProcess();
-  const getBuiltinModule = proc?.getBuiltinModule;
-  if (typeof getBuiltinModule === "function") return (id) => getBuiltinModule.call(proc, id);
-  if (typeof require === "undefined") return null;
-  const nodeModule = require("node:module") as {
-    createRequire(p: string): (id: string) => unknown;
-  };
-  return nodeModule.createRequire("file:///ruby-compat");
 }
 
 const NODE_SYNC_VERBS = [
@@ -370,6 +358,7 @@ function tryAutoRegisterNode(): boolean {
       lstat(p: string): Promise<FsStatResult>;
       readFile(p: string, enc?: string): Promise<Bytes | string>;
       writeFile(p: string, c: string | Uint8Array, opts?: unknown): Promise<void>;
+      appendFile(p: string, c: string): Promise<void>;
       unlink(p: string): Promise<void>;
       rm(p: string, opts?: { recursive?: boolean; force?: boolean }): Promise<void>;
       rename(src: string, dest: string): Promise<void>;
@@ -485,6 +474,7 @@ function tryAutoRegisterNode(): boolean {
         enc ? fsPromises.readFile(p, enc) : fsPromises.readFile(p),
       writeFile: (p: string, c: string | Uint8Array, opts?: { mode?: number; flag?: string }) =>
         fsPromises.writeFile(p, c, opts),
+      appendFile: (p: string, c: string) => fsPromises.appendFile(p, c),
       unlink: (p: string) => fsPromises.unlink(p),
       rm: (p: string, opts?: { recursive?: boolean; force?: boolean }) => fsPromises.rm(p, opts),
       rename: (src: string, dest: string) => fsPromises.rename(src, dest),

@@ -45,4 +45,22 @@ describe("the Node HTTP adapter", () => {
     expect(server.address()).not.toBeNull();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
+
+  it("closes a server that has an unanswered request with closeAllConnections", async () => {
+    const http = await getHttpAsync();
+    let received!: () => void;
+    const request = new Promise<void>((resolve) => (received = resolve));
+    const server = http.createServer(() => received());
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const { port } = server.address() as { port: number };
+    const client = connect(port, "127.0.0.1", () =>
+      client.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"),
+    );
+    client.on("error", () => {});
+    await request;
+
+    const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+    server.closeAllConnections();
+    await closed;
+  });
 });

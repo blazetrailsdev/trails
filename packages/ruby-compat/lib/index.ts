@@ -276,6 +276,8 @@ export { TSREPL } from "./repl-adapter.js";
 export { registerReplAdapter, getReplAsync, replAdapterConfig } from "./repl-adapter.js";
 export type { ReplAdapter, ReplServerLike } from "./repl-adapter.js";
 export { FrozenError } from "./frozen-error.js";
+export { registerWorkerAdapter, getWorkerAsync, workerAdapterConfig } from "./worker-adapter.js";
+export type { WorkerAdapter } from "./worker-adapter.js";
 export { fsAdapterConfig, getFs, getPath, registerFsAdapter } from "./fs-adapter.js";
 export type { Bytes, FsAdapter, FsDirent, FsStatResult, PathAdapter } from "./fs-adapter.js";
 export {

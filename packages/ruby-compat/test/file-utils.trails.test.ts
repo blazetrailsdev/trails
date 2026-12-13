@@ -54,6 +54,39 @@ function registerSpecialLstatFs(predicate: string): void {
   fsAdapterConfig.adapter = "special";
 }
 
+describe("FileUtils.cp_r and .ln_s", () => {
+  let root: string;
+  const at = (...parts: string[]) => nodePath.join(root, ...parts);
+
+  beforeEach(() => {
+    root = nodeFs.realpathSync(nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trails-fu-")));
+    nodeFs.mkdirSync(at("src", "sub"), { recursive: true });
+    nodeFs.writeFileSync(at("src", "sub", "a.txt"), "a");
+  });
+
+  afterEach(() => nodeFs.rmSync(root, { recursive: true, force: true }));
+
+  it("cpR copies to a new dest, and under an existing one", () => {
+    FileUtils.cpR(at("src"), at("dest"));
+    expect(nodeFs.readFileSync(at("dest", "sub", "a.txt"), "utf-8")).toBe("a");
+    FileUtils.cpR(at("src"), at("dest"));
+    expect(nodeFs.readFileSync(at("dest", "src", "sub", "a.txt"), "utf-8")).toBe("a");
+    expect(() => FileUtils.cpR(at("src", "sub", "a.txt"), at("src", "sub"))).toThrow(ArgumentError);
+    FileUtils.cpR(at("src"), at("noop"), { noop: true });
+    expect(nodeFs.existsSync(at("noop"))).toBe(false);
+  });
+
+  it("lnS links, replaces under force, and answers a relative target", () => {
+    FileUtils.lnS("invalid_reference", at("link"));
+    expect(nodeFs.readlinkSync(at("link"))).toBe("invalid_reference");
+    expect(() => FileUtils.lnS("other", at("link"))).toThrow();
+    FileUtils.lnS("other", at("link"), { force: true });
+    expect(nodeFs.readlinkSync(at("link"))).toBe("other");
+    FileUtils.lnS(at("src", "sub", "a.txt"), root, { relative: true });
+    expect(nodeFs.readlinkSync(at("a.txt"))).toBe("src/sub/a.txt");
+  });
+});
+
 describe("FileUtils", () => {
   let root: string;
 

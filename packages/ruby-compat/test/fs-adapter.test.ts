@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { getFs, getPath, type FsAdapter } from "../lib/fs-adapter.js";
 
 const fsAdapterPath = fileURLToPath(new URL("../lib/fs-adapter.ts", import.meta.url));
+const fsAdapterDist = fileURLToPath(new URL("../dist/fs-adapter.js", import.meta.url));
 
 describe("fs-adapter auto-registration", () => {
   test("sync getFs resolves the node adapter under pure ESM", () => {
     const script = `
       if (typeof require !== "undefined") { console.error("not pure ESM"); process.exit(2); }
-      const { getFs, getPath } = await import(${JSON.stringify(fsAdapterPath)});
+      const { getFs, getPath } = await import(${JSON.stringify(fsAdapterDist)});
       console.log(typeof getFs().readFileSync, typeof getPath().join);
     `;
     const out = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
@@ -37,6 +38,18 @@ describe("FsAdapter#readFile", () => {
   test("rejects for a path that does not exist", async () => {
     const fs = getFs();
     await expect(fs.readFile(`${fsAdapterPath}.missing`, "utf8")).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe("FsAdapter#appendFile", () => {
+  test("creates the file, then appends to it", async () => {
+    const fs = getFs();
+    const dir = fs.mkdtempSync!(getPath().join(tmpdir(), "trails-append-"));
+    const path = getPath().join(dir, "a.log");
+    await fs.appendFile(path, "one\n");
+    await fs.appendFile(path, "two\n");
+    expect(await fs.readFile(path, "utf-8")).toBe("one\ntwo\n");
+    await fs.rm!(dir, { recursive: true });
   });
 });
 
@@ -101,6 +114,7 @@ describe("the node adapter", () => {
     lstat: true,
     mkdtempSync: true,
     readFile: true,
+    appendFile: true,
     writeFile: true,
     unlink: true,
     rm: true,
@@ -126,7 +140,7 @@ describe("the node adapter", () => {
 
   test("exposes no callback-style node:fs function", () => {
     const fs = getFs() as unknown as Record<string, unknown>;
-    for (const verb of ["copyFile", "appendFile", "access", "open", "cp"]) {
+    for (const verb of ["copyFile", "access", "open", "cp"]) {
       expect(fs[verb]).toBeUndefined();
     }
   });

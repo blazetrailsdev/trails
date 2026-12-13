@@ -1,3 +1,5 @@
+import { syncBuiltinLoader } from "./builtin-module.js";
+
 export interface AsyncContext<T> {
   getStore(): T | undefined;
   run<R>(store: T, fn: () => R): R;
@@ -201,25 +203,10 @@ let nodeAttempted = false;
 /** @noRailsEquivalent PERMANENT */
 interface NodeProcess {
   versions?: { node?: string };
-  getBuiltinModule?(id: string): unknown;
 }
 
 function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
-}
-
-/** @noRailsEquivalent PERMANENT */
-declare const require: ((id: string) => unknown) | undefined;
-
-function syncBuiltinLoader(): ((id: string) => unknown) | null {
-  const proc = nodeProcess();
-  const getBuiltinModule = proc?.getBuiltinModule;
-  if (typeof getBuiltinModule === "function") return (id) => getBuiltinModule.call(proc, id);
-  if (typeof require === "undefined") return null;
-  const nodeModule = require("node:module") as {
-    createRequire(p: string): (id: string) => unknown;
-  };
-  return nodeModule.createRequire("file:///ruby-compat");
 }
 
 function tryAutoRegisterNode(): boolean {

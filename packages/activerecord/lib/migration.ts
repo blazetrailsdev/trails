@@ -1153,7 +1153,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
           source = source.slice(1);
         }
 
-        source = `${magicComments}${insertedComment}${source}`;
+        source = `${magicComments}${Buffer.from(insertedComment).toString("latin1")}${source}`;
 
         const duplicate = destinationMigrations.find((m) => m.name === migration.name);
         if (duplicate) {
@@ -1172,7 +1172,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
         migration.filename = newPath;
         last = migration;
 
-        File.binwrite(migration.filename, source);
+        File.binwrite(migration.filename, Buffer.from(source, "latin1"));
         copied.push(migration);
         if (options.onCopy) options.onCopy(scope, migration, oldPath);
         destinationMigrations.push(migration);

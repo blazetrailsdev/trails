@@ -32,6 +32,38 @@ setEnv("TRAILS_ENV", "test"); // ENV["TRAILS_ENV"] = "test", through the process
 env.TRAILS_ENV; // "test"
 ```
 
+### Hosts other than Node
+
+A host with Web Crypto needs no crypto adapter. One without it (Hermes, the React
+Native engine) supplies a random source, and `SecureRandom` raises Ruby's
+`NotImplementedError` "No random device" until it does:
+
+```ts
+import { cryptoAdapterConfig, registerCryptoAdapter } from "@blazetrails/ruby-compat";
+import { getRandomBytes } from "expo-crypto";
+
+registerCryptoAdapter("react-native", { randomBytes: getRandomBytes });
+cryptoAdapterConfig.adapter = "react-native";
+```
+
+A process adapter is optional there too. Without one the program is a single
+process: `Process.pid` is 1, `ENV` and `ARGV` are empty, `$stdout` and `$stderr`
+write to `console`, and `exit` and `Dir.chdir` raise `NotImplementedError`.
+
+### CPU-bound work
+
+`getWorkerAsync()` runs a module's exported function on a worker thread, over
+`worker_threads` in Node and a Web Worker elsewhere, so synchronous work does not
+hold the event loop:
+
+```ts
+import { getWorkerAsync } from "@blazetrails/ruby-compat";
+
+const worker = await getWorkerAsync();
+const url = new URL("./render-log.js", import.meta.url);
+await worker.run(url, "renderLog", [bytes], { transfer: [bytes] });
+```
+
 The subpath exports `./include`, `./method-missing-proxy`, `./name-error` and
 `./range` exist for the packages that need those modules without loading the
 barrel.
@@ -40,17 +72,17 @@ barrel.
 
 About 110 modules, grouped by the MRI area they port:
 
-| area                        | modules                                                                                                                                                                                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Object model                | `include` / `extend` / `prepend` (`Module#include` and friends, `included` / `extended` hooks), `Method`, `rbObjRespondTo` / `basicObjRespondTo`, `rbFSend`, `rbModPrivate` / `rbModProtected` visibility, `rbObjSingletonClass`, `methodMissingPrototype`, `ObjectSpace`               |
-| Equality, hashing, ordering | `rbEqual` / `rbEql` / `rbEqq`, `rbHash`, `Comparable` (`cmp`, `isBetween`, …), `Enumerable`, `Enumerator` / `toEnum`                                                                                                                                                                    |
-| Core values                 | `Range`, `Rational`, `BigDecimal`, `NilClass`, numeric helpers (`round`, `toI`, `anybits`), `Kernel#Integer` / `Float` / `format` / `rand` / `catch`                                                                                                                                    |
-| String, Symbol, Regexp      | `succ`, `chomp`, `scrub`, `byteslice`, `split`, `inspect`, `force_encoding`, `Encoding`, `StringScanner`, `StringIO`, `MatchData`, `regexpEscape`, Symbol helpers                                                                                                                       |
-| Array, Hash                 | Ruby `Array` methods (`pack`, `unpack1`, `slice`, `uniq`, …) and `Hash` methods with Ruby semantics (`fetch`, `merge`, `except`, default procs, …)                                                                                                                                      |
-| Exceptions                  | `Exception`, `StandardError`, `ArgumentError`, `NameError`, `NoMethodError`, `TypeError`, `KeyError`, `FrozenError`, `ZeroDivisionError`, …, and `Location` / `excBacktraceLocations` for backtraces                                                                                    |
-| Concurrency                 | `Monitor` / `synchronize` / `MonitorMixin`, `Mutex`, `Thread`, `Fiber`, `ThreadPoolExecutor`                                                                                                                                                                                            |
-| Stdlib                      | `Marshal`, `Psych`, `PP` / `PrettyPrint`, `Open3`, `File`, `Dir`, `FileUtils`, `IO`, `Tempfile`, `JSON`, `Base64`, `Digest`, `OpenSSL` (`Cipher`, `HMAC`), `SecureRandom`, `Zlib`, `URI`, `IPAddr`, `Gem`, `RbConfig`, `Process`                                                        |
-| Host adapters               | Pluggable backends for the host runtime: `registerFsAdapter`, `registerCryptoAdapter`, `registerProcessAdapter`, `registerZlibAdapter`, `registerHttpAdapter`, `registerOsAdapter`, `registerChildProcessAdapter`, `registerAsyncContextAdapter`. Node implementations are the default. |
+| area                        | modules                                                                                                                                                                                                                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Object model                | `include` / `extend` / `prepend` (`Module#include` and friends, `included` / `extended` hooks), `Method`, `rbObjRespondTo` / `basicObjRespondTo`, `rbFSend`, `rbModPrivate` / `rbModProtected` visibility, `rbObjSingletonClass`, `methodMissingPrototype`, `ObjectSpace`                                        |
+| Equality, hashing, ordering | `rbEqual` / `rbEql` / `rbEqq`, `rbHash`, `Comparable` (`cmp`, `isBetween`, …), `Enumerable`, `Enumerator` / `toEnum`                                                                                                                                                                                             |
+| Core values                 | `Range`, `Rational`, `BigDecimal`, `NilClass`, numeric helpers (`round`, `toI`, `anybits`), `Kernel#Integer` / `Float` / `format` / `rand` / `catch`                                                                                                                                                             |
+| String, Symbol, Regexp      | `succ`, `chomp`, `scrub`, `byteslice`, `split`, `inspect`, `force_encoding`, `Encoding`, `StringScanner`, `StringIO`, `MatchData`, `regexpEscape`, Symbol helpers                                                                                                                                                |
+| Array, Hash                 | Ruby `Array` methods (`pack`, `unpack1`, `slice`, `uniq`, …) and `Hash` methods with Ruby semantics (`fetch`, `merge`, `except`, default procs, …)                                                                                                                                                               |
+| Exceptions                  | `Exception`, `StandardError`, `ArgumentError`, `NameError`, `NoMethodError`, `TypeError`, `KeyError`, `FrozenError`, `ZeroDivisionError`, …, and `Location` / `excBacktraceLocations` for backtraces                                                                                                             |
+| Concurrency                 | `Monitor` / `synchronize` / `MonitorMixin`, `Mutex`, `Thread`, `Fiber`, `ThreadPoolExecutor`                                                                                                                                                                                                                     |
+| Stdlib                      | `Marshal`, `Psych`, `PP` / `PrettyPrint`, `Open3`, `File`, `Dir`, `FileUtils`, `IO`, `Tempfile`, `JSON`, `Base64`, `Digest`, `OpenSSL` (`Cipher`, `HMAC`), `SecureRandom`, `Zlib`, `URI`, `IPAddr`, `Gem`, `RbConfig`, `Process`                                                                                 |
+| Host adapters               | Pluggable backends for the host runtime: `registerFsAdapter`, `registerCryptoAdapter`, `registerProcessAdapter`, `registerZlibAdapter`, `registerHttpAdapter`, `registerOsAdapter`, `registerChildProcessAdapter`, `registerWorkerAdapter`, `registerAsyncContextAdapter`. Node implementations are the default. |
 
 `src/index.ts` is the complete list.
 

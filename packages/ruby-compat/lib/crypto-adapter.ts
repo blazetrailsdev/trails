@@ -1,4 +1,5 @@
 import type { Bytes } from "./fs-adapter.js";
+import { syncBuiltinLoader } from "./builtin-module.js";
 
 export interface CipherAdapter {
   update(data: string, inputEncoding: string, outputEncoding: string): string;
@@ -223,8 +224,11 @@ let resolved: CryptoAdapter | null = null;
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function registerCryptoAdapter(name: string, adapter: CryptoAdapter): void {
-  registry.set(name, adapter);
+export function registerCryptoAdapter(
+  name: string,
+  adapter: { [K in keyof CryptoAdapter]?: CryptoAdapter[K] },
+): void {
+  registry.set(name, adapter as CryptoAdapter);
   if (name === currentAdapterName) resolved = null;
 }
 
@@ -233,25 +237,10 @@ let nodeAttempted = false;
 /** @noRailsEquivalent PERMANENT */
 interface NodeProcess {
   versions?: { node?: string };
-  getBuiltinModule?(id: string): unknown;
 }
 
 function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
-}
-
-/** @noRailsEquivalent PERMANENT */
-declare const require: ((id: string) => unknown) | undefined;
-
-function syncBuiltinLoader(): ((id: string) => unknown) | null {
-  const proc = nodeProcess();
-  const getBuiltinModule = proc?.getBuiltinModule;
-  if (typeof getBuiltinModule === "function") return (id) => getBuiltinModule.call(proc, id);
-  if (typeof require === "undefined") return null;
-  const nodeModule = require("node:module") as {
-    createRequire(p: string): (id: string) => unknown;
-  };
-  return nodeModule.createRequire("file:///ruby-compat");
 }
 
 function tryAutoRegisterNode(): boolean {
@@ -538,6 +527,12 @@ function completeAdapter(name: string, adapter: CryptoAdapter): CryptoAdapter {
   if (missing.length === 0) return adapter;
 
   const completed = { ...adapter } as unknown as Record<string, unknown>;
+  if (!missing.includes("randomBytes")) {
+    completed.randomBytes = (size: number): Bytes => {
+      const bytes = adapter.randomBytes(size);
+      return bytes.toString === Uint8Array.prototype.toString ? toBytes(bytes) : bytes;
+    };
+  }
   for (const member of missing) {
     completed[member] = (): never => {
       throw new Error(`Crypto adapter "${name}" does not implement ${member}.`);

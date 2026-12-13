@@ -2,6 +2,8 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
 
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { NumericData } from "../models/numeric-data.js";
 import { Author } from "../models/author.js";
 import { Post } from "../models/post.js";
 import { Comment } from "../models/comment.js";
@@ -61,5 +63,18 @@ describe("JSON serialization with an include: is sync or awaited", () => {
     const children = greetings.children as Array<Record<string, unknown>>;
     expect(children[0].body).toBe("Thank you again for the welcome");
     expect(typeof JSON.stringify(json)).toBe("string");
+  });
+});
+
+describe("JSON serialization of a float attribute", () => {
+  fixtures({});
+
+  it("keeps the point of a whole value", async () => {
+    const record = await NumericData.createBang({ temperature: 70, temperature_with_limit: 1.5 });
+    await record.reload();
+    const json = ActiveSupportJSON.encode(record, {
+      only: ["temperature", "temperature_with_limit"],
+    });
+    expect(json).toBe('{"temperature":70.0,"temperature_with_limit":1.5}');
   });
 });

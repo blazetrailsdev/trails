@@ -1,6 +1,6 @@
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
 
 export interface EncodeOptions {
@@ -42,7 +42,7 @@ export class JSONGemEncoder {
     if (typeof value === "string" || value == null || value === true || value === false) {
       return value;
     } else if (typeof value === "number" || value instanceof Number) {
-      return Float.asJson(value as number);
+      return this._jsonifyFloat(Float.asJson(value as number));
     } else if (typeof value === "bigint") {
       return Numeric.asJson(value);
     } else if (value instanceof Map) {
@@ -58,6 +58,21 @@ export class JSONGemEncoder {
     } else {
       return this.jsonify(asJson(value));
     }
+  }
+
+  /**
+   * A Float in the text `JSON.generate` gives it (`generate_json_float`,
+   * `vendor/ruby/v3.3.11/ext/json/generator/generator.c:1014`), which
+   * `JSON.stringify` would unbox to an Integer's. An engine with no
+   * `JSON.rawJSON` still renders it without its point.
+   *
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _jsonifyFloat(value: unknown): unknown {
+    if (!(value instanceof Number)) return value;
+    const rawJSON = (JSON as { rawJSON?(text: string): unknown }).rawJSON;
+    return rawJSON === undefined ? value : rawJSON(rbObjAsString(value));
   }
 
   /** @perf 72% — PERMANENT */
