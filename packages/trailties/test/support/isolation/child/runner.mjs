@@ -45,7 +45,25 @@ const [suite] = await startTests([file], {
     worker.current = test.suite || test.file;
   },
   onBeforeTryTask(test) {
-    expect.setState({ assertionCalls: 0, currentTestName: test.name, testPath: file });
+    expect.setState({
+      assertionCalls: 0,
+      isExpectingAssertions: false,
+      isExpectingAssertionsError: null,
+      expectedAssertionsNumber: null,
+      expectedAssertionsNumberErrorGen: null,
+      currentTestName: test.name,
+      testPath: file,
+    });
+  },
+  onAfterTryTask() {
+    const state = expect.getState();
+    if (
+      state.expectedAssertionsNumber !== null &&
+      state.assertionCalls !== state.expectedAssertionsNumber
+    )
+      throw state.expectedAssertionsNumberErrorGen();
+    if (state.isExpectingAssertions && state.assertionCalls === 0)
+      throw state.isExpectingAssertionsError;
   },
 });
 

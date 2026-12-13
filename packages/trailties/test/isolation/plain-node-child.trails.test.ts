@@ -53,7 +53,7 @@ describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, (
     const file = join(dir, "child.ts");
     writeFileSync(
       file,
-      `import { afterAll, afterEach, beforeAll, beforeEach, it } from "vitest";\n${source}`,
+      `import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";\n${source}`,
     );
     const [command, ...args] = Shellwords.shellwords(RUNNER!);
     return spawnSync(command, [...args, file, testOpts], { encoding: "utf8" });
@@ -80,4 +80,18 @@ describe.skipIf(RUNNER === undefined)("PlainNodeRunner", { timeout: 120_000 }, (
       expect(stderr).toContain(`raised in ${hook}`);
     },
   );
+
+  it.each(["expect.assertions(1)", "expect.hasAssertions()"])(
+    "exits with an error when %s is not met",
+    (call) => {
+      const { status, stderr } = run(`it("runs", () => { ${call}; });`, "-t=^runs$");
+      expect(status).toBe(1);
+      expect(stderr).toMatch(/expected (number of assertions to be 1|any number of assertion)/);
+    },
+  );
+
+  it("exits cleanly when the expected number of assertions ran", () => {
+    const source = `it("runs", () => { expect.assertions(1); expect(1).toBe(1); });`;
+    expect(run(source, "-t=^runs$").status).toBe(0);
+  });
 });
