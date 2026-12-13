@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { ExceptionWrapper, RouteSet } from "@blazetrails/actionpack";
+import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { ActiveJob } from "@blazetrails/activejob";
 import { ActionCable } from "@blazetrails/actioncable";
 import { Base as Connection } from "@blazetrails/actioncable/connection/base";
@@ -12,7 +13,13 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import type { FixtureSetAccessor } from "@blazetrails/activerecord/test-fixtures";
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
-import { include, includedModules, rbCallSuper, constSet } from "@blazetrails/ruby-compat/include";
+import {
+  classModule,
+  include,
+  includedModules,
+  rbCallSuper,
+  constSet,
+} from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application } from "../lib/application.js";
@@ -20,6 +27,15 @@ import { Trails } from "../lib/trails.js";
 
 const previousEnv = env.TRAILS_ENV;
 await import("./fixtures/boot-app/config/application.js");
+
+class EngineTestHelper {
+  static readonly [classModule] = true;
+
+  beforeSetup(): unknown {
+    return rbCallSuper(this, EngineTestHelper.prototype.beforeSetup);
+  }
+}
+include(TestCase, EngineTestHelper);
 await import("./fixtures/boot-app/test/test-helper.js");
 const { TestCase: ControllerTestCase, IntegrationTest } =
   await import("@blazetrails/actionpack/testing");
@@ -61,6 +77,27 @@ describe("test_help wires a booted app into the test case classes", () => {
       "function",
     );
   });
+
+  it.each(["ActiveJob", "ActionMailer"] as const)(
+    "loads the app's fixtures from %s::TestCase's before_setup (test_help.rb:18)",
+    async (framework) => {
+      class FixtureTest extends ({ ActiveJob, ActionMailer }[framework]
+        .TestCase as typeof TestCase) {
+        test(): void {}
+      }
+      const testCase = new FixtureTest("test") as unknown as {
+        _loadedFixtures?: Record<string, unknown>;
+        beforeSetup(): Promise<void>;
+        afterTeardown(): Promise<void>;
+      };
+      await testCase.beforeSetup();
+      try {
+        expect(Object.keys(testCase._loadedFixtures ?? {})).toContain("posts");
+      } finally {
+        await testCase.afterTeardown();
+      }
+    },
+  );
 
   it("shares ActiveSupport::TestCase's fixture paths with IntegrationTest", () => {
     const integrationTest = IntegrationTest as unknown as FixtureHost;

@@ -39,10 +39,6 @@ if (Trails.env.isProduction()) {
 }
 
 await import("./testing/maintain-test-schema.js");
-await ActionMailer.loadPath["action_mailer/test_helper"]();
-await ActionMailer.loadPath["action_mailer/test_case"]();
-await ActiveJob.loadPath["active_job/test_helper"]();
-await ActiveJob.loadPath["active_job/test_case"]();
 
 const root = Trails.root();
 
@@ -54,6 +50,11 @@ onLoad("active_support_test_case", function (this: typeof TestCase & FixtureHost
   this.fixturePaths.push(`${root}/test/fixtures/`);
   this.fileFixturePath = `${root}/test/fixtures/files`;
 });
+
+await ActionMailer.loadPath["action_mailer/test_helper"]();
+await ActionMailer.loadPath["action_mailer/test_case"]();
+await ActiveJob.loadPath["active_job/test_helper"]();
+await ActiveJob.loadPath["active_job/test_case"]();
 
 onLoad("action_dispatch_integration_test", function (this: FixtureHost) {
   this.fixturePaths = [...this.fixturePaths, ...TestCase.fixturePaths];
