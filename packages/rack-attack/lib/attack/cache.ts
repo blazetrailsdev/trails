@@ -50,9 +50,9 @@ export class Cache {
     return this._store;
   }
 
-  async setStore(store: object | null): Promise<Store | null> {
+  async setStore(store: object | null): Promise<void> {
     const proxy = await BaseProxy.lookup(store);
-    return (this._store = proxy != null ? (new proxy(store) as Store) : store);
+    this._store = proxy != null ? (new proxy(store) as Store) : store;
   }
 
   async count(unprefixedKey: string, period: number): Promise<number> {

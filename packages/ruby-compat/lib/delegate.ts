@@ -275,6 +275,15 @@ export class Delegator {
     return r && rbObjRespondTo(target, m);
   }
 
+  /**
+   * `Kernel#then`, which `include kernel` (`vendor/ruby/v3.3.11/lib/delegate.rb:42-56`)
+   * keeps on `Delegator` itself, so it never reaches the delegate: a delegator
+   * over a thenable is not one, and `await` answers the delegator.
+   */
+  get then(): undefined {
+    return undefined;
+  }
+
   /** `Delegator#__getobj__` (`vendor/ruby/v3.3.11/lib/delegate.rb:190-192`). */
   // eslint-disable-next-line unused-imports/no-unused-vars -- Ruby's implicit block, which the overrides yield to.
   __getobj__(block?: () => unknown): unknown {
