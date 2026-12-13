@@ -589,6 +589,14 @@ OBJECT_METHOD_TABLE.instanceExec = (self: unknown, ...args: unknown[]): unknown 
 };
 
 /**
+ * `Kernel#to_s` (`vendor/ruby/v3.3.11/object.c:4387`), which every
+ * receiver answers, each by its own class's `to_s`. It is keyed by the Ruby
+ * name, as an entry keyed `toS` would make {@link rbObjAsString} find a `to_s`
+ * on every receiver.
+ */
+OBJECT_METHOD_TABLE.to_s = (self: unknown): string => toS(self);
+
+/**
  * The methods a package defines on `Enumerable`, keyed by the camelCased Ruby
  * name, which {@link rbFSend} dispatches and {@link basicObjRespondTo} answers
  * for on the receivers `each` is bound for: a JS array, a `Set`, and a `Map`

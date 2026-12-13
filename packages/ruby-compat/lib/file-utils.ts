@@ -819,6 +819,33 @@ export class FileUtils {
     return clean;
   }
 
+  /**
+   * `fu_clean_components` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2527-2542`), as {@link fuCleanComponentsAsync}.
+   * @missingRailsCall chomp! — PERMANENT
+   * @noRailsEquivalent PERMANENT
+   */
+  static fuCleanComponents(...comp: string[]): string[] {
+    while (comp[0] === ".") comp.shift();
+    if (comp.length === 0) return comp;
+    const clean = [comp.shift()!];
+    let path = File.join(...clean, "");
+    while (comp.length > 0) {
+      const c = comp.shift()!;
+      if (
+        c === ".." &&
+        clean.at(-1) !== ".." &&
+        !(getFs().symlinkSync != null && File.isSymlink(path))
+      ) {
+        clean.pop();
+        path = path.replace(/(?<=^|\/)[^/]+\/$/, "");
+      } else {
+        clean.push(c);
+        path += `${c}/`;
+      }
+    }
+    return clean;
+  }
+
   /** `fu_starting_path?` (`vendor/ruby/v3.3.11/lib/fileutils.rb:2550-2552`).
    * @noRailsEquivalent PERMANENT
    */
@@ -1247,6 +1274,31 @@ export class FileUtils {
   /** @noRailsEquivalent PERMANENT */
   static symlinkAsync = FileUtils.lnSAsync;
 
+  /** `FileUtils.ln_s` (`vendor/ruby/v3.3.11/lib/fileutils.rb:706-716`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static lnS(
+    src: string | string[],
+    dest: string,
+    {
+      force,
+      relative = false,
+      noop,
+      verbose,
+    }: { force?: unknown; relative?: unknown; noop?: boolean; verbose?: boolean } = {},
+  ): void {
+    if (rtest(relative)) {
+      return FileUtils.lnSr(src, dest, { force, noop, verbose });
+    }
+    if (rtest(verbose))
+      fuOutputMessage(`ln -s${rtest(force) ? "f" : ""} ${[src, dest].flat().join(" ")}`);
+    if (rtest(noop)) return;
+    fuEachSrcDest0(src, dest, (s, d) => {
+      if (rtest(force)) FileUtils.removeFile(d, true);
+      fileSymlink(s, d);
+    });
+  }
+
   /** `FileUtils.ln_sf` (`vendor/ruby/v3.3.11/lib/fileutils.rb:724-726`).
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
    */
@@ -1310,6 +1362,62 @@ export class FileUtils {
     }
   }
 
+  /** `FileUtils.ln_sr` (`vendor/ruby/v3.3.11/lib/fileutils.rb:731-768`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static lnSr(
+    src: string | string[],
+    dest: string,
+    {
+      targetDirectory = true,
+      force,
+      noop,
+      verbose,
+    }: { targetDirectory?: unknown; force?: unknown; noop?: boolean; verbose?: boolean } = {},
+  ): void {
+    const options = `${rtest(force) ? "f" : ""}${rtest(targetDirectory) ? "" : "T"}`;
+    const srcs = fuList(src);
+    const link = (s: string, targetDirP: unknown = true): void => {
+      const d = rtest(targetDirP) ? File.join(dest, File.basename(s)) : dest;
+      const destdirs = FileUtils.fuSplitPath(
+        File.realpath(rtest(targetDirP) ? dest : File.dirname(dest)),
+      );
+      if (FileUtils.isFuStartingPath(s)) {
+        let realdirpath: string;
+        try {
+          realdirpath = File.realdirpath(s);
+        } catch {
+          realdirpath = File.expandPath(s);
+        }
+        const srcdirs = FileUtils.fuSplitPath(realdirpath);
+        const base = FileUtils.fuRelativeComponentsFrom(srcdirs, destdirs);
+        s = File.join(...base);
+      } else {
+        const srcdirs = FileUtils.fuCleanComponents(...FileUtils.fuSplitPath(s));
+        const base = FileUtils.fuRelativeComponentsFrom(FileUtils.fuSplitPath(Dir.pwd()), destdirs);
+        while (
+          srcdirs[0] === ".." &&
+          base.length > 0 &&
+          base.at(-1) !== ".." &&
+          !FileUtils.isFuStartingPath(base.at(-1))
+        ) {
+          srcdirs.shift();
+          base.pop();
+        }
+        s = File.join(...base, ...srcdirs);
+      }
+      if (rtest(verbose)) fuOutputMessage(`ln -s${options} ${s} ${d}`);
+      if (rtest(noop)) return;
+      if (rtest(force)) FileUtils.removeFile(d, true);
+      fileSymlink(s, d);
+    };
+    if (srcs.length === 1) {
+      link(srcs[0], rtest(targetDirectory) && isDirectory(dest));
+    } else {
+      for (const s of srcs) link(s);
+    }
+  }
+
   /** @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils.cp` (`vendor/ruby/v3.3.11/lib/fileutils.rb:873-879`), over async `readFile` / `writeFile`. */
   static async cpAsync(
     src: string | string[],
@@ -1355,6 +1463,36 @@ export class FileUtils {
     await FileUtils.fuEachSrcDestAsync(src, dest, (s, d) =>
       FileUtils.copyEntryAsync(s, d, preserve, dereferenceRoot, removeDestination),
     );
+  }
+
+  /** `FileUtils.cp_r` (`vendor/ruby/v3.3.11/lib/fileutils.rb:985-992`).
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
+   */
+  static cpR(
+    src: string | string[],
+    dest: string,
+    {
+      preserve,
+      noop,
+      verbose,
+      dereferenceRoot = true,
+      removeDestination,
+    }: {
+      preserve?: boolean;
+      noop?: boolean;
+      verbose?: boolean;
+      dereferenceRoot?: boolean;
+      removeDestination?: boolean;
+    } = {},
+  ): void {
+    if (rtest(verbose))
+      fuOutputMessage(
+        `cp -r${rtest(preserve) ? "p" : ""}${removeDestination ? " --remove-destination" : ""} ${[src, dest].flat().join(" ")}`,
+      );
+    if (rtest(noop)) return;
+    fuEachSrcDest(src, dest, (s, d) => {
+      FileUtils.copyEntry(s, d, preserve, dereferenceRoot, removeDestination);
+    });
   }
 
   /** `FileUtils.cp_lr` (`vendor/ruby/v3.3.11/lib/fileutils.rb:627-634`).

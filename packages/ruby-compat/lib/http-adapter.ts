@@ -1,4 +1,5 @@
 import { IOError } from "./io-error.js";
+import { syncBuiltinLoader } from "./builtin-module.js";
 
 export interface HttpRequest {
   method?: string | undefined;
@@ -53,6 +54,7 @@ export type HttpUpgradeListener = (req: HttpRequest, socket: HttpSocket, head: U
 export interface HttpServer {
   listen(port: number, host: string, listener?: () => void): unknown;
   close(callback?: (error?: Error) => void): unknown;
+  closeAllConnections(): void;
   address(): string | { port: number } | null;
   keepAliveTimeout: number;
   headersTimeout: number;
@@ -139,25 +141,10 @@ let nodeAttempted = false;
 /** @noRailsEquivalent PERMANENT */
 interface NodeProcess {
   versions?: { node?: string };
-  getBuiltinModule?(id: string): unknown;
 }
 
 function nodeProcess(): NodeProcess | undefined {
   return (globalThis as { process?: NodeProcess }).process;
-}
-
-/** @noRailsEquivalent PERMANENT */
-declare const require: ((id: string) => unknown) | undefined;
-
-function syncBuiltinLoader(): ((id: string) => unknown) | null {
-  const proc = nodeProcess();
-  const getBuiltinModule = proc?.getBuiltinModule;
-  if (typeof getBuiltinModule === "function") return (id) => getBuiltinModule.call(proc, id);
-  if (typeof require === "undefined") return null;
-  const nodeModule = require("node:module") as {
-    createRequire(p: string): (id: string) => unknown;
-  };
-  return nodeModule.createRequire("file:///ruby-compat");
 }
 
 type NodeSocket = {

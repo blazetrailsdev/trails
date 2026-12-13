@@ -19,9 +19,10 @@ export function withOptions<T extends object, R>(
   const optionMerger = new OptionMerger(object, options) as unknown as T;
 
   if (block) {
+    const yieldTo: (optionMerger: T) => R = block;
     return block.length === 0
       ? (block as (this: T) => R).call(optionMerger)
-      : (block as (optionMerger: T) => R)(optionMerger);
+      : yieldTo(optionMerger);
   } else {
     return optionMerger;
   }

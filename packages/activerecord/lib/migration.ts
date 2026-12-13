@@ -1131,8 +1131,10 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
         .migrations;
 
       for (const migration of sourceMigrations) {
-        let source = Buffer.from(File.binread(migration.filename)).toString("latin1");
-        const insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
+        let source: string | Uint8Array = Buffer.from(File.binread(migration.filename)).toString(
+          "latin1",
+        );
+        let insertedComment = `// This migration comes from ${scope} (originally ${migration.version})\n`;
         let magicComments = "";
         let substituted: unknown;
         for (;;) {
@@ -1153,7 +1155,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
           source = source.slice(1);
         }
 
-        source = `${magicComments}${insertedComment}${source}`;
+        insertedComment = Buffer.from(insertedComment).toString("latin1");
+        source = Buffer.from(`${magicComments}${insertedComment}${source}`, "latin1");
 
         const duplicate = destinationMigrations.find((m) => m.name === migration.name);
         if (duplicate) {

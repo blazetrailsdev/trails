@@ -1027,6 +1027,31 @@ export class File extends IO {
   }
 
   /**
+   * `vendor/ruby/v3.3.11/file.c:4580` `rb_file_s_realdirpath`, the sync half of
+   * {@link File.realdirpathAsync}.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `File.realdirpath`
+   * (`vendor/ruby/v3.3.11/file.c:4580`).
+   */
+  static realdirpath(pathname: string): string {
+    const fs = getFs();
+    try {
+      return fs.realpathSync!(pathname);
+    } catch (error) {
+      if ((error as { code?: string }).code !== "ENOENT") throw error;
+    }
+    const [dir, base] = File.split(File.expandPath(pathname));
+    let link: string | null;
+    try {
+      link = fs.readlinkSync!(pathname);
+    } catch {
+      link = null;
+    }
+    if (link != null) return File.realdirpath(File.expandPath(link, dir));
+    return File.join(fs.realpathSync!(dir), base);
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/file.c:4580` `rb_file_s_realdirpath`, {@link File.realpath}
    * with the last component allowed to be missing, following a broken symlink
    * to its target.

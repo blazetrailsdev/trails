@@ -359,6 +359,7 @@ export default defineConfig(
       "packages/ruby-compat/lib/os-adapter.ts",
       "packages/ruby-compat/lib/process-adapter.ts",
       "packages/ruby-compat/lib/repl-adapter.ts",
+      "packages/ruby-compat/lib/worker-adapter.ts",
       "packages/ruby-compat/lib/zlib-adapter.ts",
       "packages/activesupport/lib/http-adapter.ts",
       // Node-only modules exposed via subpath imports (no browser equivalent)
@@ -942,6 +943,7 @@ export default defineConfig(
     ignores: [
       "**/*.test.ts",
       "packages/ruby-compat/lib/async-context-adapter.ts",
+      "packages/ruby-compat/lib/builtin-module.ts",
       "packages/ruby-compat/lib/child-process-adapter.ts",
       "packages/ruby-compat/lib/crypto-adapter.ts",
       "packages/ruby-compat/lib/fs-adapter.ts",
@@ -950,6 +952,7 @@ export default defineConfig(
       "packages/ruby-compat/lib/process-adapter.ts",
       "packages/ruby-compat/lib/racc/**",
       "packages/ruby-compat/lib/repl-adapter.ts",
+      "packages/ruby-compat/lib/worker-adapter.ts",
       "packages/ruby-compat/lib/zlib-adapter.ts",
     ],
     rules: {

@@ -177,13 +177,42 @@ export function setArg0(val: string): void {
 let currentAdapter: ProcessAdapter | null = null;
 
 function requireAdapter(): ProcessAdapter {
-  if (!currentAdapter && !tryAutoRegisterNode()) {
-    throw new Error(
-      "No process adapter configured. Call registerProcessAdapter() or run in a Node host.",
-    );
-  }
+  if (!currentAdapter && !tryAutoRegisterNode()) return singleProcess;
   return currentAdapter!;
 }
+
+function consoleStream(log: (line: string) => void): WriteStream {
+  let wbuf = "";
+  return {
+    isTTY: false,
+    write(chunk) {
+      const lines = (wbuf + chunk).split("\n");
+      wbuf = lines.pop()!;
+      if (lines.length > 0) log(lines.join("\n"));
+      return true;
+    },
+  };
+}
+
+const singleProcess: ProcessAdapter = {
+  envSnapshot: () => ({}),
+  argvSnapshot: () => [],
+  cwd: () => "/",
+  chdir: () => {
+    throw new NotImplementedError("chdir() function is unimplemented on this machine");
+  },
+  platform: () => "unknown",
+  pid: () => 1,
+  setEnv: () => {},
+  exit: () => {
+    throw new NotImplementedError("exit() function is unimplemented on this machine");
+  },
+  setExitCode: () => {},
+  onSignal: () => () => {},
+  stdout: consoleStream((line) => console.log(line)),
+  stderr: consoleStream((line) => console.error(line)),
+  stdin: { isTTY: false, read: async () => null },
+};
 
 /** @noRailsEquivalent PERMANENT */
 export const stdout: StdStream = {

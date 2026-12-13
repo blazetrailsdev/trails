@@ -134,6 +134,7 @@ export default [
     ignores: [
       "**/*.test.ts",
       "packages/ruby-compat/lib/async-context-adapter.ts",
+      "packages/ruby-compat/lib/builtin-module.ts",
       "packages/ruby-compat/lib/child-process-adapter.ts",
       "packages/ruby-compat/lib/crypto-adapter.ts",
       "packages/ruby-compat/lib/fs-adapter.ts",
@@ -142,6 +143,7 @@ export default [
       "packages/ruby-compat/lib/process-adapter.ts",
       "packages/ruby-compat/lib/racc/**",
       "packages/ruby-compat/lib/repl-adapter.ts",
+      "packages/ruby-compat/lib/worker-adapter.ts",
       "packages/ruby-compat/lib/zlib-adapter.ts",
     ],
     languageOptions: {
