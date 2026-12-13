@@ -40,6 +40,18 @@ describe("FsAdapter#readFile", () => {
   });
 });
 
+describe("FsAdapter#appendFile", () => {
+  test("creates the file, then appends to it", async () => {
+    const fs = getFs();
+    const dir = fs.mkdtempSync!(getPath().join(tmpdir(), "trails-append-"));
+    const path = getPath().join(dir, "a.log");
+    await fs.appendFile(path, "one\n");
+    await fs.appendFile(path, "two\n");
+    expect(await fs.readFile(path, "utf-8")).toBe("one\ntwo\n");
+    await fs.rm!(dir, { recursive: true });
+  });
+});
+
 describe("FsAdapter#rm", () => {
   test("removes a tree", async () => {
     const fs = getFs();
@@ -101,6 +113,7 @@ describe("the node adapter", () => {
     lstat: true,
     mkdtempSync: true,
     readFile: true,
+    appendFile: true,
     writeFile: true,
     unlink: true,
     rm: true,
@@ -126,7 +139,7 @@ describe("the node adapter", () => {
 
   test("exposes no callback-style node:fs function", () => {
     const fs = getFs() as unknown as Record<string, unknown>;
-    for (const verb of ["copyFile", "appendFile", "access", "open", "cp"]) {
+    for (const verb of ["copyFile", "access", "open", "cp"]) {
       expect(fs[verb]).toBeUndefined();
     }
   });

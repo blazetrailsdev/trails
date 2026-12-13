@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -37,6 +40,21 @@ describe("MigrationTest", () => {
     await m.migrate("up");
     await m.migrate("down");
     expect(m.directions).toEqual(["up", "down"]);
+  });
+
+  it("copy writes a migration holding non-ASCII text byte for byte", async () => {
+    const root = Dir.mktmpdir();
+    try {
+      FileUtils.mkdirP(`${root}/from`);
+      const source = '// なまえ\nexport class AddNames { static label = "é"; }\n';
+      File.write(`${root}/from/1_add_names.ts`, source);
+      const [copied] = await Migration.copy(`${root}/to`, { büro: `${root}/from` });
+      expect(File.read(copied.filename)).toBe(
+        `// This migration comes from büro (originally 1)\n${source}`,
+      );
+    } finally {
+      FileUtils.rmRf(root);
+    }
   });
 
   it("reversible runs a dir.up / dir.down block in line, before the statements after it", async () => {

@@ -53,7 +53,7 @@ describe("ActionText::ControllerRenderTest", () => {
     t.hostBang("loocalhoost");
     await t.get(urlHelpers().messagePath(message, { format: "json" }));
     const content = ActionText.htmlDocumentFragmentClass().parse(
-      t.response.parsedBody.get("content") as string,
+      t.response.parsedBody.get("content"),
     );
     t.assertSelect(content, "img:match('src', ?)", /\/\/loocalhoost\/.+\/racecar/);
   });

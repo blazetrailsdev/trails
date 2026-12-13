@@ -142,6 +142,7 @@ export default [
       "packages/ruby-compat/lib/process-adapter.ts",
       "packages/ruby-compat/lib/racc/**",
       "packages/ruby-compat/lib/repl-adapter.ts",
+      "packages/ruby-compat/lib/worker-adapter.ts",
       "packages/ruby-compat/lib/zlib-adapter.ts",
     ],
     languageOptions: {

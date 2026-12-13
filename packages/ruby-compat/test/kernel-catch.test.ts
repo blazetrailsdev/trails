@@ -169,7 +169,7 @@ describe("Kernel.throw", () => {
   });
 
   it("raises ArgumentError if 3 or more arguments provided", () => {
-    const throw3 = kernelThrow as (...args: unknown[]) => never;
+    const throw3: (...args: unknown[]) => never = kernelThrow;
     expect(() => kernelCatch(":blah", () => throw3(":blah", ":return_value", 2))).toThrow(
       ArgumentError,
     );

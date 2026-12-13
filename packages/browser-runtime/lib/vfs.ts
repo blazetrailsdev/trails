@@ -181,6 +181,7 @@ export class VirtualFs {
         vfs.mkdirp(p);
       },
       appendFileSync: (p, content) => append(p, content),
+      appendFile: async (p, content) => append(p, content),
       unlinkSync: (p) => vfs.remove(p),
       readdirSync,
       rmSync(p, options) {

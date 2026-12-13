@@ -109,16 +109,16 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1129459,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 1142000,
+      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
     },
     "unpacked": {
-      "value": 5539760,
-      "reason": "Thread::ConditionVariable, Thread status in blocking regions, ObjectSpace::WeakMap#each_value and the respond_to? promise guard, ported for the connection_pool gem (trails#11327)"
+      "value": 5602000,
+      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
     },
     "entries": {
-      "value": 684,
-      "reason": "Ruby's stdlib TSort ported for Rails::Initializable::Collection and AppBase#deduce_implied_options (trails#11326, about 3 packed files); mostly drift already on main"
+      "value": 690,
+      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
     }
   },
   "bundle:Base": {
@@ -127,8 +127,8 @@
       "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
     },
     "gzip": {
-      "value": 1355108,
-      "reason": "Mostly drift already on main (about 13.4k); LibXML::XML::Attr's attr.rb members, ported as written via activesupport's xml-mini/libxml, add about 232 bytes (trails#11254), and Resolv, Socket and Net::HTTP additions for Campfire's web push and opengraph fetch (trails#10888); Rack bodies and responses wait for an async close and a reloaded application replaces its compiled-file table, about 273 bytes (trails#11380)"
+      "value": 1369000,
+      "reason": "Drift already on main (1368611 at dacef3922d); the single-process adapter and Integer#to_s bases add about 100 bytes"
     }
   }
 }
