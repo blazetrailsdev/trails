@@ -2640,11 +2640,7 @@ const POSTS_ROUTES = `
 `;
 
 const appConst = (name: string) =>
-  constGet(Object, name) as {
-    prototype: object;
-    _actionMethodCache?: Set<string>;
-    _viewContextClass?: unknown;
-  };
+  constGet(Object, name) as Record<string, unknown> & { prototype: object };
 
 const STATEFUL_POSTS_CONTROLLER = `
   import { ActionController } from "@blazetrails/actionpack";
@@ -2671,30 +2667,23 @@ const CREATE_POSTS = `
   await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
   Migration.verbose = false;
   await Schema.define({ version: 1 }, async (schema) => {
-    await schema.createTable("posts", (t) => {
-      t.string("title");
-    });
+    await schema.createTable("posts", (t) => t.string("title"));
   });
+`;
+
+const EAGER_LOAD = `
+  this.config.enableReloading = false;
+  this.config.eagerLoad = true;
+`;
+
+const POPULATE_SCHEMA_CACHE = `
+  import { Base } from "@blazetrails/activerecord";
+  await Base.schemaCache().add("posts");
 `;
 
 const DISABLE_PRELOAD_LINKS = `
   import { Trails } from "@blazetrails/trailties";
   Trails.application.config.actionView.preloadLinksHeader = false;
-`;
-
-const pagesController = (inline: string): string => `
-  import { ApplicationController } from "./application-controller.ts";
-  export class PagesController extends ApplicationController {
-    async index() {
-      await this.render({ inline: ${JSON.stringify(inline)} });
-    }
-  }
-`;
-
-const ROOT_TO_PAGES = `
-  this.routes().prepend(function () {
-    this.root({ to: "pages#index" });
-  });
 `;
 
 describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120_000 }, () => {
@@ -2714,6 +2703,25 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
   const raiseOnMissingTranslations = TranslationHelper.raiseOnMissingTranslations();
   const i18nConfig = I18nTrailtie.config.i18n.toH();
   let t: Host;
+
+  const getPage = async (inline: string): Promise<void> => {
+    await t.appFile(
+      "app/controllers/pages-controller.ts",
+      `
+      import { ApplicationController } from "./application-controller.ts";
+      export class PagesController extends ApplicationController {
+        async index() {
+          await this.render({ inline: ${JSON.stringify(inline)} });
+        }
+      }
+`,
+    );
+    await t.addToConfig(`
+      this.routes().prepend(function () { this.root({ to: "pages#index" }); });
+`);
+    await app("development");
+    await t.get("/");
+  };
 
   async function app(env = "development"): Promise<Application> {
     return (await t.app(env)) as unknown as Application;
@@ -2855,11 +2863,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("eager loads controllers state in production", async () => {
     await t.appFile("app/controllers/posts-controller.ts", STATEFUL_POSTS_CONTROLLER);
-
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-`);
+    await t.addToConfig(EAGER_LOAD);
 
     await app("production");
 
@@ -2880,11 +2884,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("eager loads mailer actions in production", async () => {
     await t.appFile("app/mailers/posts-mailer.ts", POSTS_MAILER);
-
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-`);
+    await t.addToConfig(EAGER_LOAD);
 
     await app("production");
 
@@ -2893,7 +2893,6 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("does not eager load attribute methods in development", async () => {
     await t.appFile("app/models/post.ts", POST_RECORD);
-
     await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
 
     await app("development");
@@ -2903,12 +2902,9 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("does not eager load attribute methods in production when the schema cache is empty and check_schema_cache_dump_version=false", async () => {
     await t.appFile("app/models/post.ts", POST_RECORD);
-
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-      this.config.activeRecord.checkSchemaCacheDumpVersion = false;
-`);
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = false;`,
+    );
 
     await app("production");
 
@@ -2917,22 +2913,12 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=false", async () => {
     await t.appFile("app/models/post.ts", POST_RECORD);
-
     await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
-
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-      this.config.activeRecord.checkSchemaCacheDumpVersion = false;
-`);
-
-    await t.appFile(
-      "config/initializers/schema-cache.ts",
-      `
-      import { Base } from "@blazetrails/activerecord";
-      await Base.schemaCache().add("posts");
-`,
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = false;`,
     );
+
+    await t.appFile("config/initializers/schema-cache.ts", POPULATE_SCHEMA_CACHE);
 
     await app("production");
 
@@ -2941,22 +2927,12 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
   it("does not eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=true", async () => {
     await t.appFile("app/models/post.ts", POST_RECORD);
-
     await t.appFile("config/initializers/active-record.ts", CREATE_POSTS);
-
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-      this.config.activeRecord.checkSchemaCacheDumpVersion = true;
-`);
-
-    await t.appFile(
-      "config/initializers/schema-cache.ts",
-      `
-      import { Base } from "@blazetrails/activerecord";
-      await Base.schemaCache().add("posts");
-`,
+    await t.addToConfig(
+      `${EAGER_LOAD}this.config.activeRecord.checkSchemaCacheDumpVersion = true;`,
     );
+
+    await t.appFile("config/initializers/schema-cache.ts", POPULATE_SCHEMA_CACHE);
 
     await app("production");
 
@@ -2972,10 +2948,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     ]) {
       await FileUtils.rmRfAsync(`${await t.appPath()}/${path}`);
     }
-    await t.addToConfig(`
-      this.config.enableReloading = false;
-      this.config.eagerLoad = true;
-`);
+    await t.addToConfig(EAGER_LOAD);
 
     await t.useFrameworks([]);
 
@@ -4108,15 +4081,7 @@ ${POSTS_ROUTES}
   });
 
   it("stylesheet_link_tag sets the link header by default", async () => {
-    await t.appFile(
-      "app/controllers/pages-controller.ts",
-      pagesController("<%= stylesheetLinkTag('/application.css') %>"),
-    );
-    await t.addToConfig(ROOT_TO_PAGES);
-
-    await app("development");
-
-    await t.get("/");
+    await getPage("<%= stylesheetLinkTag('/application.css') %>");
     expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
     expect(t.lastResponse().headers["link"]).toBe(
       "</application.css>; rel=preload; as=style; nopush",
@@ -4126,29 +4091,13 @@ ${POSTS_ROUTES}
   it("stylesheet_link_tag doesn't set the link header when disabled", async () => {
     await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
 
-    await t.appFile(
-      "app/controllers/pages-controller.ts",
-      pagesController("<%= stylesheetLinkTag('/application.css') %>"),
-    );
-    await t.addToConfig(ROOT_TO_PAGES);
-
-    await app("development");
-
-    await t.get("/");
+    await getPage("<%= stylesheetLinkTag('/application.css') %>");
     expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
     assertNil(t.lastResponse().headers["link"]);
   });
 
   it("javascript_include_tag sets the link header by default", async () => {
-    await t.appFile(
-      "app/controllers/pages-controller.ts",
-      pagesController("<%= javascriptIncludeTag('/application.js') %>"),
-    );
-    await t.addToConfig(ROOT_TO_PAGES);
-
-    await app("development");
-
-    await t.get("/");
+    await getPage("<%= javascriptIncludeTag('/application.js') %>");
     expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
     expect(t.lastResponse().headers["link"]).toBe(
       "</application.js>; rel=preload; as=script; nopush",
@@ -4158,15 +4107,7 @@ ${POSTS_ROUTES}
   it("javascript_include_tag doesn't set the link header when disabled", async () => {
     await t.appFile("config/initializers/action-view.ts", DISABLE_PRELOAD_LINKS);
 
-    await t.appFile(
-      "app/controllers/pages-controller.ts",
-      pagesController("<%= javascriptIncludeTag('/application.js') %>"),
-    );
-    await t.addToConfig(ROOT_TO_PAGES);
-
-    await app("development");
-
-    await t.get("/");
+    await getPage("<%= javascriptIncludeTag('/application.js') %>");
     expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
     assertNil(t.lastResponse().headers["link"]);
   });

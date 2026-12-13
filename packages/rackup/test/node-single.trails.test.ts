@@ -1,17 +1,13 @@
 import { spawn } from "node:child_process";
-import { request } from "node:http";
-import { createServer } from "node:net";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { describe, expect, it } from "vitest";
 
 async function boot() {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const { port } = probe.address() as { port: number };
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
   const child = spawn(
     process.execPath,
     ["--no-warnings", `${import.meta.dirname}/fixtures/node-run-single.mjs`],
-    { env: { ...process.env, PORT: String(port) } },
+    { env: { ...process.env, PORT: "0" } },
   );
   let out = "";
   child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
@@ -20,23 +16,15 @@ async function boot() {
   const listening = (times: number) =>
     expect.poll(() => out.split("Listening on").length - 1, { timeout: 15_000 }).toBe(times);
   await listening(1);
+  const port = Number(/Listening on http:\/\/[^:]+:(\d+)/.exec(out)![1]);
   return { child, port, exited, listening, output: () => out };
 }
 
 async function upgrade(port: number): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const req = request({
-      host: "127.0.0.1",
-      port,
-      headers: { Connection: "Upgrade", Upgrade: "probe" },
-    });
-    req.on("upgrade", (_res, socket) => {
-      socket.on("error", () => {});
-      resolve();
-    });
-    req.on("error", reject);
-    req.end();
-  });
+  const socket = connect(port, "127.0.0.1");
+  socket.on("error", () => {});
+  socket.write("GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: probe\r\n\r\n");
+  await once(socket, "data");
 }
 
 describe("Node.run without workers", () => {

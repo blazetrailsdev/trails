@@ -123,13 +123,9 @@ ${testCase("RailsConfigSystemTest", "SystemTestCase", "system")}
     );
   }
 
-  async function assertSuccessfulTestRun(name: string): Promise<string> {
-    const result = await runTestFile(name);
+  async function assertSuccessfulTestRun(name: string): Promise<void> {
+    const path = `${await t.appPath()}/test/${name}`;
+    const result = await t.trails("test", path, { allowFailure: true });
     expect(Process.lastStatus!.exitstatus(), result).toBe(0);
-    return result;
-  }
-
-  async function runTestFile(name: string): Promise<string> {
-    return t.trails("test", `${await t.appPath()}/test/${name}`, { allowFailure: true });
   }
 });

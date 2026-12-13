@@ -77,22 +77,10 @@ export interface Options {
 const unhijacked = new Set<HttpSocket>();
 
 /** @noRailsEquivalent PERMANENT */
-const hijackedSockets = new Set<HttpSocket>();
+const hijackedSockets = new WeakSet<HttpSocket>();
 
 /** @noRailsEquivalent PERMANENT */
 let closing = false;
-
-/** @noRailsEquivalent PERMANENT */
-function trackHijacked(socket: HttpSocket): void {
-  if (closing) {
-    socket.destroy();
-    return;
-  }
-  hijackedSockets.add(socket);
-  socket.on("close", () => {
-    hijackedSockets.delete(socket);
-  });
-}
 
 /** @perf 7us — PERMANENT */
 class _ThreadPool {
@@ -189,6 +177,12 @@ export class Node {
   static async run(app: RackApp | RackMiddleware, options: Options = {}): Promise<HttpServer> {
     let persistentTimeout = options.persistentTimeout;
     let launcher: Launcher | null = null;
+    const connections = new Set<HttpSocket>();
+    const halt = (): Promise<void> => {
+      closing = true;
+      for (const socket of connections) if (hijackedSockets.has(socket)) socket.destroy();
+      return Node.shutdown();
+    };
     if (Cluster.workerIndex() === null) {
       const configFiles = await DSL.configFiles(options);
       const dsl = new DSL();
@@ -217,7 +211,7 @@ export class Node {
         logWriter: new LogWriter(),
         restart: async () => {
           await events.fireBeforeRestart();
-          await Node.stop();
+          await halt();
           const argv = options.restartCmd?.split(/\s+/) ?? [
             RbConfig.ruby(),
             ...rbExecArgv(),
@@ -249,6 +243,12 @@ export class Node {
     });
     server.keepAliveTimeout = (persistentTimeout ?? DEFAULTS.persistentTimeout) * 1000;
     server.headersTimeout = server.keepAliveTimeout + 1000;
+    server.on("connection", (socket) => {
+      connections.add(socket);
+      socket.on("close", () => {
+        connections.delete(socket);
+      });
+    });
     server.on("upgrade", (req, socket, head) => {
       handler.upgrade(req, socket, head).catch((error: unknown) => {
         stderr.write(
@@ -260,7 +260,7 @@ export class Node {
     Node.server = server;
     closing = false;
     const stop = (): void => {
-      Node.stop()
+      halt()
         .then(() => launcher?.events.fireAfterStopped())
         .then(
           () => exit(),
@@ -315,13 +315,6 @@ export class Node {
       await launcher.events.fireAfterBooted();
     }
     return server;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  private static async stop(): Promise<void> {
-    closing = true;
-    for (const socket of hijackedSockets) socket.destroy();
-    await Node.shutdown();
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -408,7 +401,8 @@ export class Node {
           `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
         );
       } finally {
-        if (hijacked) trackHijacked(socket!);
+        if (hijacked && closing) socket!.destroy();
+        else if (hijacked) hijackedSockets.add(socket!);
       }
     });
   }
@@ -526,7 +520,8 @@ export class Node {
         if (started) socket.destroy();
         else socket.end(responseHead(500, { "content-length": "0" }));
       } finally {
-        if (hijacked) trackHijacked(socket);
+        if (hijacked && closing) socket.destroy();
+        else if (hijacked) hijackedSockets.add(socket);
       }
     });
   }

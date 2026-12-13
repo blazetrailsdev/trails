@@ -15,10 +15,8 @@ export class ZeitwerkChecker {
     let unchecked = autoloaded.filter((dir) => !eagerLoaded.includes(dir));
     const selected: (string | Pathname)[] = [];
     for (const dir of unchecked) {
-      if (
-        (await File.isDirectoryAsync(dir.toString())) &&
-        (await Dir.childrenAsync(dir.toString())).length > 0
-      ) {
+      const path = dir.toString();
+      if ((await File.isDirectoryAsync(path)) && (await Dir.childrenAsync(path)).length > 0) {
         selected.push(dir);
       }
     }

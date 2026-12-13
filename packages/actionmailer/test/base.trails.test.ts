@@ -208,19 +208,10 @@ describe("Base#mail", () => {
   });
 });
 
-describe("an action named like a Ruby predicate probe", () => {
+it("reaches an action named like a Ruby predicate through method_missing", () => {
   class ProbeNamedMailer extends Base {
-    empty() {
-      return this.mail({
-        to: "a@example.com",
-        from: "b@example.com",
-        body: "",
-        contentType: "text/plain",
-      });
-    }
+    empty() {}
   }
 
-  it("is still reached through method_missing", () => {
-    expect((ProbeNamedMailer as unknown as { empty: unknown }).empty).toBeTypeOf("function");
-  });
+  expect((ProbeNamedMailer as unknown as { empty: unknown }).empty).toBeTypeOf("function");
 });
