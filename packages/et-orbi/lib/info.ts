@@ -6,8 +6,8 @@ import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RUBY_PLATFORM, RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import { VERSION } from "./et-orbi.js";
 import { EoTime } from "./time.js";
+import { VERSION } from "./version.js";
 import { determineLocalTzone, gatherTzs, type ZonedTimeClass } from "./zones.js";
 
 export function platformInfo(): string {
@@ -34,6 +34,13 @@ export function platformInfo(): string {
           rbObjClass((Time as unknown as ZonedTimeClass).zone()),
           (Time as unknown as ZonedTimeClass).zone().tzinfo.name,
         ];
+      } catch {
+        return null;
+      }
+    })(),
+    chronic: (() => {
+      try {
+        return (constGet(Object, "Chronic") as { VERSION: string }).VERSION;
       } catch {
         return null;
       }

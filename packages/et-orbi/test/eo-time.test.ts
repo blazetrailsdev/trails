@@ -4,7 +4,13 @@ import { Time } from "@blazetrails/date";
 import { ArgumentError, rbEqual, rbInspect, rbObjClass, rbObjDup } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
 import { EoTime, EtOrbi } from "../lib/et-orbi.js";
-import { SpecActiveSupportTimeZone, inZone, isOneOf, selectZones } from "./support/spec-helper.js";
+import {
+  TestActiveSupportDuration,
+  TestActiveSupportTimeZone,
+  inZone,
+  isOneOf,
+  selectZones,
+} from "./support/test-helper.js";
 
 function toTime(ot: EoTime): Time {
   return (ot as unknown as { toTime(): Time }).toTime();
@@ -70,7 +76,7 @@ describe("EtOrbi::EoTime", () => {
 
     describe("zone ActiveSupport::TimeZone instance 'America/New_York'", () => {
       it("accepts an integer", () => {
-        const ot = new EoTime(1234567890, SpecActiveSupportTimeZone.make("America/New_York"));
+        const ot = new EoTime(1234567890, TestActiveSupportTimeZone.make("America/New_York"));
 
         expect(Math.trunc(ot.seconds)).toEqual(1234567890);
         expect(ot.zone.name).toEqual("America/New_York");
@@ -121,7 +127,7 @@ describe("EtOrbi::EoTime", () => {
 
   describe("#to_time (protected)", () => {
     if (TZInfo.Timezone.get("America/Los_Angeles").utcToLocal(Time.at(1193898300)).isUtc()) {
-      // eslint-disable-next-line vitest/no-conditional-tests -- mirrors eo_time_spec.rb:177
+      // eslint-disable-next-line vitest/no-conditional-tests -- mirrors eo_time_test.rb:175
       it("returns a local Time instance, although with a UTC zone", () => {
         const ot = new EoTime(1193898300, "America/Los_Angeles");
         const t = toTime(ot);
@@ -134,7 +140,7 @@ describe("EtOrbi::EoTime", () => {
         expect(t.toDebugS()).toEqual("t 2007-10-31 23:25:00 +00:00 dst:false");
       });
     } else {
-      // eslint-disable-next-line vitest/no-conditional-tests -- mirrors eo_time_spec.rb:194
+      // eslint-disable-next-line vitest/no-conditional-tests -- mirrors eo_time_test.rb:192
       it("returns a local Time instance", () => {
         const ot = new EoTime(1193898300, "America/Los_Angeles");
         const t = toTime(ot);
@@ -222,6 +228,14 @@ describe("EtOrbi::EoTime", () => {
       expect(ot.seconds).toEqual(1193898300 + 111);
     });
 
+    it("adds anything that has a #to_i and is not a String, gh-40", () => {
+      const ot = new EoTime(1193898300, "Asia/Vladivostok").plus(
+        new TestActiveSupportDuration(3600),
+      );
+
+      expect(ot.seconds).toEqual(1193898300 + 3600);
+    });
+
     it("goes into DST", () => {
       const ot = new EoTime(Time.utc(2015, 3, 8, 9, 59, 59), "America/Los_Angeles");
 
@@ -283,6 +297,14 @@ describe("EtOrbi::EoTime", () => {
       ot.subtract(111);
 
       expect(ot.seconds).toEqual(1193898300 - 111);
+    });
+
+    it("subtracts anything that has a #to_i and is not a String, gh-40", () => {
+      const ot = new EoTime(1193898300, "Asia/Vladivostok").minus(
+        new TestActiveSupportDuration(3600),
+      );
+
+      expect(ot.seconds).toEqual(1193898300 - 3600);
     });
 
     it("returns self", () => {
@@ -372,14 +394,16 @@ describe("EtOrbi::EoTime", () => {
       const ot = EtOrbi.makeTime("2017-10-31 22:00:10 Europe/Paris");
       const t = inZone("America/Los_Angeles", () => Time.local(2017, 10, 30, 22, 0, 10));
 
-      expect(() => ot.plus(t)).toThrow(new ArgumentError("Cannot add Time to EoTime"));
+      expect(() => ot.plus(t)).toThrow(new ArgumentError("Cannot add Time to EoTime instance"));
     });
 
     it("rejects EoTime instances", () => {
       const ot = new EoTime(1193898300, "Europe/Paris");
       const ot1 = new EoTime(1193898300, "America/Los_Angeles");
 
-      expect(() => ot.plus(ot1)).toThrow(new ArgumentError("Cannot add EtOrbi::EoTime to EoTime"));
+      expect(() => ot.plus(ot1)).toThrow(
+        new ArgumentError("Cannot add EtOrbi::EoTime to EoTime instance"),
+      );
     });
   });
 
@@ -436,20 +460,60 @@ describe("EtOrbi::EoTime", () => {
 
   describe("#rweek, #rday", () => {
     for (const [t, [wday, yday, rweek, rday]] of [
-      ["2008-12-31 12:00 Europe/Lisbon", ["wed", 366, -521, -3652]],
+      ["2008-12-31 12:00 Europe/Lisbon", ["wed", 366, -522, -3652]],
       ["2018-12-31 12:00 Europe/London", ["mon", 365, 0, 0]],
-      ["2019-01-01 12:00 Europe/Paris", ["tue", 1, 1, 1]],
+      ["2019-01-01 12:00 Europe/Paris", ["tue", 1, 0, 1]],
       ["2019-04-02 12:00 Europe/Berlin", ["tue", 92, 13, 91]],
-      ["2020-01-01 America/Sao_Paulo", ["wed", 1, 53, 366]],
-      ["2020-01-01 America/Santarem", ["wed", 1, 53, 366]],
+      ["2020-01-01 America/Sao_Paulo", ["wed", 1, 52, 366]],
+      ["2020-01-01 America/Santarem", ["wed", 1, 52, 366]],
 
-      ["2024-03-12 12:59:59 Etc/UTC", ["tue", 72, 272, 1898]],
-      ["2024-03-12 11:59:59 Etc/UTC", ["tue", 72, 272, 1898]],
+      ["2024-03-12 12:59:59 Etc/UTC", ["tue", 72, 271, 1898]],
+      ["2024-03-12 11:59:59 Etc/UTC", ["tue", 72, 271, 1898]],
+
+      ["2018-12-29 12:00 America/New_York", ["sat", 363, -1, -2]],
+      ["2018-12-30 12:00 America/New_York", ["sun", 364, -1, -1]],
+      ["2018-12-31 12:00 America/New_York", ["mon", 365, 0, 0]],
+      ["2019-01-01 12:00 America/New_York", ["tue", 1, 0, 1]],
+      ["2019-01-05 12:00 America/New_York", ["sat", 5, 0, 5]],
+      ["2019-01-06 12:00 America/New_York", ["sun", 6, 0, 6]],
+      ["2019-01-07 12:00 America/New_York", ["mon", 7, 1, 7]],
     ] as [string, [string, number, number, number]][]) {
       it(`for ${t}, returns rweek:${rweek}/rday:${rday}`, () => {
         const et = EtOrbi.makeTime(t);
 
         expect([WDAYS[et.wday], et.yday, et.rweek, et.rday]).toEqual([wday, yday, rweek, rday]);
+      });
+    }
+  });
+
+  describe("#rweek, #rday with EtOrbi.rweek_ref = :sunday", () => {
+    for (const [t, [wday, yday, rweek, rday]] of [
+      ["2008-12-31 12:00 Europe/Lisbon", ["wed", 366, -522, -3651]],
+      ["2018-12-31 12:00 Europe/London", ["mon", 365, 0, 1]],
+      ["2019-01-01 12:00 Europe/Paris", ["tue", 1, 0, 2]],
+      ["2019-04-02 12:00 Europe/Berlin", ["tue", 92, 13, 92]],
+      ["2020-01-01 America/Sao_Paulo", ["wed", 1, 52, 367]],
+      ["2020-01-01 America/Santarem", ["wed", 1, 52, 367]],
+
+      ["2024-03-12 12:59:59 Etc/UTC", ["tue", 72, 271, 1899]],
+      ["2024-03-12 11:59:59 Etc/UTC", ["tue", 72, 271, 1899]],
+
+      ["2018-12-29 12:00 America/New_York", ["sat", 363, -1, -1]],
+      ["2018-12-30 12:00 America/New_York", ["sun", 364, 0, 0]],
+      ["2018-12-31 12:00 America/New_York", ["mon", 365, 0, 1]],
+      ["2019-01-01 12:00 America/New_York", ["tue", 1, 0, 2]],
+      ["2019-01-05 12:00 America/New_York", ["sat", 5, 0, 6]],
+      ["2019-01-06 12:00 America/New_York", ["sun", 6, 1, 7]],
+      ["2019-01-07 12:00 America/New_York", ["mon", 7, 1, 8]],
+    ] as [string, [string, number, number, number]][]) {
+      it(`for ${t}, returns rweek:${rweek}/rday:${rday}`, () => {
+        EtOrbi.rweekRef = ":sunday";
+
+        const et = EtOrbi.makeTime(t);
+
+        expect([WDAYS[et.wday], et.yday, et.rweek, et.rday]).toEqual([wday, yday, rweek, rday]);
+
+        EtOrbi.rweekRef = ":default";
       });
     }
   });
@@ -537,13 +601,13 @@ describe("EtOrbi::EoTime", () => {
   });
 
   describe("#ambiguous?", () => {
-    it("returns false if it has a unique corresponding UTC time", () => {
+    it("returns false if test has a unique corresponding UTC time", () => {
       const t = new EoTime(EtOrbi.parse("2018-11-04 00:00:00 -0400").toF(), "America/New_York");
 
       expect(t.isAmbiguous()).toEqual(false);
     });
 
-    it("returns true if it has two corresponding UTC times (DST to non-DST)", () => {
+    it("returns true if test has two corresponding UTC times (DST to non-DST)", () => {
       const t = new EoTime(EtOrbi.parse("2018-11-04 01:30:00 -0400").toF(), "America/New_York");
 
       expect(t.isAmbiguous()).toEqual(true);

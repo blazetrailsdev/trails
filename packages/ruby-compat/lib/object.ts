@@ -6,7 +6,7 @@ import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
 import { rbCheckStringType, rbErrorArity } from "./string/support.js";
-import { rbPlus } from "./numeric.js";
+import { rbPlus, toF, toI } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import { cmp, rbCmpint } from "./comparable.js";
@@ -855,10 +855,15 @@ const SET_ENTRIES: Record<string, AnyFunction> = {
 };
 
 const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
-  isInfinite: (self) => (self === Infinity ? 1 : self === -Infinity ? -1 : null),
-  isFinite: (self) => typeof self === "bigint" || Number.isFinite(self),
+  isInfinite: (self) => {
+    const value = (self as number | bigint).valueOf();
+    return value === Infinity ? 1 : value === -Infinity ? -1 : null;
+  },
+  isFinite: (self) => typeof self === "bigint" || Number.isFinite((self as number).valueOf()),
   isOdd: (self) => BigInt(self as number | bigint) % 2n !== 0n,
   isEven: (self) => BigInt(self as number | bigint) % 2n === 0n,
+  toF: (self) => toF(self),
+  toI: (self) => toI(self),
 };
 
 /**
@@ -908,7 +913,7 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
   [
     rbCNumeric,
     (recv, mid) =>
-      (typeof recv === "number" || typeof recv === "bigint") &&
+      (typeof recv === "number" || typeof recv === "bigint" || recv instanceof Number) &&
       Object.hasOwn(NUMERIC_ENTRIES, mid) &&
       (typeof recv === "bigint" || Number.isInteger(recv) || (mid !== "isOdd" && mid !== "isEven"))
         ? NUMERIC_ENTRIES[mid]
