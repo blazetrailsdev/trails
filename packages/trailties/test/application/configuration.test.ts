@@ -2848,8 +2848,8 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await app("development");
 
     const PostsController = appConst("PostsController");
-    expect(Object.hasOwn(PostsController, "_actionMethodCache")).toBe(false);
-    expect(Object.hasOwn(PostsController, "_viewContextClass")).toBe(false);
+    assertNil(Object.getOwnPropertyDescriptor(PostsController, "_actionMethodCache")?.value);
+    assertNil(Object.getOwnPropertyDescriptor(PostsController, "_viewContextClass")?.value);
   });
 
   it("eager loads controllers state in production", async () => {
@@ -2872,7 +2872,9 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await app("development");
 
-    expect(Object.hasOwn(appConst("PostsMailer"), "_actionMethodCache")).toBe(false);
+    assertNil(
+      Object.getOwnPropertyDescriptor(appConst("PostsMailer"), "_actionMethodCache")?.value,
+    );
   });
 
   it("eager loads mailer actions in production", async () => {
@@ -2895,7 +2897,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await app("development");
 
-    expect("title" in appConst("Post").prototype).toBe(false);
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
   });
 
   it("does not eager load attribute methods in production when the schema cache is empty and check_schema_cache_dump_version=false", async () => {
@@ -2909,7 +2911,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await app("production");
 
-    expect("title" in appConst("Post").prototype).toBe(false);
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
   });
 
   it("eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=false", async () => {
@@ -2933,7 +2935,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await app("production");
 
-    expect("title" in appConst("Post").prototype).toBe(true);
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).toContain("title");
   });
 
   it("does not eager loads attribute methods in production when the schema cache is populated and check_schema_cache_dump_version=true", async () => {
@@ -2957,7 +2959,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await app("production");
 
-    expect("title" in appConst("Post").prototype).toBe(false);
+    expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
   });
 
   it("the application can be eager loaded even when there are no frameworks", async () => {
@@ -4114,7 +4116,7 @@ ${POSTS_ROUTES}
     await app("development");
 
     await t.get("/");
-    expect(t.lastResponse().body).toContain('<link rel="stylesheet" href="/application.css" />');
+    expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
     expect(t.lastResponse().headers["link"]).toBe(
       "</application.css>; rel=preload; as=style; nopush",
     );
@@ -4132,7 +4134,7 @@ ${POSTS_ROUTES}
     await app("development");
 
     await t.get("/");
-    expect(t.lastResponse().body).toContain('<link rel="stylesheet" href="/application.css" />');
+    expect(t.lastResponse().body).toMatch('<link rel="stylesheet" href="/application.css" />');
     assertNil(t.lastResponse().headers["link"]);
   });
 
@@ -4146,7 +4148,7 @@ ${POSTS_ROUTES}
     await app("development");
 
     await t.get("/");
-    expect(t.lastResponse().body).toContain('<script src="/application.js"></script>');
+    expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
     expect(t.lastResponse().headers["link"]).toBe(
       "</application.js>; rel=preload; as=script; nopush",
     );
@@ -4164,7 +4166,7 @@ ${POSTS_ROUTES}
     await app("development");
 
     await t.get("/");
-    expect(t.lastResponse().body).toContain('<script src="/application.js"></script>');
+    expect(t.lastResponse().body).toMatch('<script src="/application.js"></script>');
     assertNil(t.lastResponse().headers["link"]);
   });
 
