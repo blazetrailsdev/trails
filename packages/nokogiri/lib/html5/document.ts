@@ -47,7 +47,7 @@ export class Document extends Node {
     if (doc === null) {
       doc = htmlNewDoc(uri ?? null, externalId ?? null);
     }
-    super(doc);
+    super(doc as never);
     this.document = this;
   }
 

@@ -48,7 +48,7 @@ export class Queue {
   }
 
   pop(): Promise<QueueEvent | null> {
-    return this._eventQueue.pop();
+    return this._eventQueue.pop() as Promise<QueueEvent | null>;
   }
 
   close(): ThreadQueue<QueueEvent> {

@@ -22,7 +22,7 @@ import {
 let root: string;
 const marks = parityConfig.marks as Record<string, readonly string[]>;
 const AR_REGISTER_DIR = "packages/activerecord/parity";
-const arMarks = marks[AR_REGISTER_DIR];
+const arMarks = marks[AR_REGISTER_DIR]!;
 
 async function write(rel: string, text: string): Promise<void> {
   const p = path.join(root, rel);

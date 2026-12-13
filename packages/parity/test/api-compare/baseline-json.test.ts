@@ -174,8 +174,8 @@ describe("readPackageMarks / writePackageMarks", () => {
     ...parityConfig,
     marks: {
       ...parityConfig.marks,
-      "packages/arel/parity": [...parityConfig.marks["packages/arel/parity"], "probe"],
-      "packages/rack/parity": [...parityConfig.marks["packages/rack/parity"], "probe"],
+      "packages/arel/parity": [...parityConfig.marks["packages/arel/parity"]!, "probe"],
+      "packages/rack/parity": [...parityConfig.marks["packages/rack/parity"]!, "probe"],
     },
   };
 

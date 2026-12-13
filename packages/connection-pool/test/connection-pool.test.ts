@@ -28,8 +28,8 @@ class NetworkConnection {
 
   async doSomething(...args: unknown[]): Promise<number> {
     const last = args.at(-1);
-    const { increment = 1 }: { increment?: number } =
-      typeof last === "object" && last !== null ? last : {};
+    const { increment = 1 } =
+      typeof last === "object" && last !== null ? (last as { increment?: number }) : {};
     this.x += increment;
     await rbFSleep(0.02);
     return this.x;
