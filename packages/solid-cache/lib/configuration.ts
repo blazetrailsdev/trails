@@ -3,6 +3,8 @@ import { MessagePackMessageSerializer } from "@blazetrails/activerecord/encrypti
 import { isPresent } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { toSym } from "@blazetrails/ruby-compat/object";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 type ConnectsTo = { shards?: Record<string, Record<string, string>> } & Record<string, unknown>;
 
@@ -71,11 +73,13 @@ export class Configuration {
     }
 
     if (database) {
-      this.connectsTo = { shards: { [database]: { writing: database } } };
+      this.connectsTo = { shards: { [symbolToS(toSym(database))]: { writing: toSym(database) } } };
     } else if (databases) {
       this.connectsTo = {
         shards: Object.fromEntries(
-          (rbFArray(databases) as string[]).map((database) => [database, { writing: database }]),
+          (rbFArray(databases) as string[])
+            .map(toSym)
+            .map((database) => [symbolToS(database), { writing: database }]),
         ),
       };
     } else if (connectsTo) {

@@ -1,3 +1,4 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { DatabaseConfig } from "../database-configurations/database-config.js";
 import { ActiveRecord } from "../namespaces.js";
@@ -13,7 +14,7 @@ export class PendingMigrationConnection {
     try {
       return await block(pool);
     } finally {
-      await ActiveRecord.Base.connectionHandler.removeConnectionPool(this.name);
+      await ActiveRecord.Base.connectionHandler.removeConnectionPool(rbModName(this));
     }
   }
 

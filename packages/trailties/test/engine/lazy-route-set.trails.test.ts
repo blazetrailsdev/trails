@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { include } from "@blazetrails/ruby-compat/include";
 import { LazyRouteSet } from "../../lib/engine/lazy-route-set.js";
 import { Trails } from "../../lib/trails.js";
 
@@ -48,6 +49,21 @@ describe("LazyRouteSet url helper modules", () => {
 
     expect(mod.rootUrl).toBeUndefined();
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads routes for a path helper an including class misses", () => {
+    const routes = new LazyRouteSet();
+    class View {}
+    include(View, routes.urlHelpers(true));
+    reload.mockReset().mockImplementationOnce(() => {
+      (View.prototype as Record<string, unknown>).userPath = () => "/users/1";
+      return true;
+    });
+    const view = new View() as unknown as Record<string, () => string>;
+
+    expect(view.title).toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+    expect(view.userPath()).toBe("/users/1");
   });
 
   it("prepends respond_to_missing? onto the named route helper modules", () => {

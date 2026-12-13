@@ -8,6 +8,7 @@ import { DatabaseConfig } from "./database-configurations/database-config.js";
 import { NotImplementedError, ActiveRecordError } from "./errors.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import {
   connectedToStack,
@@ -439,8 +440,9 @@ export function resolveConfigForConnection(
   this: typeof Base,
   configOrEnv: unknown,
 ): HashConfig | null {
-  if (!this.name) throw new RuntimeError("Anonymous class is not allowed.");
-  this._connectionSpecificationName = isPrimaryClass.call(this) ? "ActiveRecord::Base" : this.name;
+  const name = rbModName(this);
+  if (name == null) throw new RuntimeError("Anonymous class is not allowed.");
+  this._connectionSpecificationName = isPrimaryClass.call(this) ? "ActiveRecord::Base" : name;
   return baseConfigurations().resolve(configOrEnv);
 }
 

@@ -83,6 +83,25 @@ export class LazyRouteSet extends RouteSet {
         },
       }),
     );
+    const { included } = mod;
+    const { respondToMissing } = this.methodMissingModule();
+    mod.included = function (this: typeof mod, base: unknown): void {
+      included.call(this, base);
+      if (typeof base !== "function") return;
+      const { prototype } = base as { prototype: object };
+      Object.setPrototypeOf(
+        prototype,
+        new Proxy(Object.create(Object.getPrototypeOf(prototype) as object) as object, {
+          get(target, name, receiver: object) {
+            if (typeof name === "symbol" || Reflect.has(target, name)) {
+              return Reflect.get(target, name, receiver);
+            }
+            if (!respondToMissing.call(receiver, name)) return undefined;
+            return (receiver as Record<string, unknown>)[name];
+          },
+        }),
+      );
+    };
     return mod;
   }
 
@@ -128,7 +147,10 @@ export class LazyRouteSet extends RouteSet {
   private methodMissingModule(): MethodMissingModule {
     return (this._methodMissingModule ??= {
       methodMissing(this: object, name: string, ...args: unknown[]): unknown {
-        if (TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()) {
+        if (
+          (name.endsWith("Path") || name.endsWith("Url")) &&
+          TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()
+        ) {
           return rbFSend(this, name, ...args);
         } else {
           throw new NoMethodError(`undefined method '${name}' for ${rbInspect(this)}`, name);
@@ -136,7 +158,10 @@ export class LazyRouteSet extends RouteSet {
       },
 
       respondToMissing(this: object, name: string, _includeAll: boolean = false): boolean {
-        if (TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()) {
+        if (
+          (name.endsWith("Path") || name.endsWith("Url")) &&
+          TopLevel.Trails!.application?.reloadRoutesUnlessLoaded()
+        ) {
           return rbObjRespondTo(this, name);
         } else {
           return false;

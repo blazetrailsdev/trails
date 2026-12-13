@@ -1,12 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Task } from "@blazetrails/rake";
 import "@blazetrails/trailties";
 import { Engine } from "../lib/engine.js";
+import { Record } from "../lib/record.js";
+import { SolidCache } from "../lib/solid-cache.js";
 
 describe("SolidCache::Engine", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("loads lib/tasks/solid_cache_tasks.rake from its tasks path", async () => {
     await Engine.instance().runTasksBlocks({});
 
     expect(Task.isTaskDefined("solid-cache:install")).toBe(true);
+  });
+
+  it("leaves connects_to until the databases are configured", async () => {
+    const configuration = SolidCache.configuration;
+    const connectsTo = vi.spyOn(Record, "connectsTo").mockResolvedValue([]);
+    const paths = { add: vi.fn(), get: () => ({ first: () => "config/missing.ts" }) };
+    Engine.instance().config.solidCache.connectsTo = { database: { writing: ":cache" } };
+    try {
+      const initializer = Engine.initializers.find(({ name }) => name === "solid_cache.config")!;
+      await initializer.bind(Engine).run({ paths: () => paths, config: { paths: () => paths } });
+
+      expect(SolidCache.configuration.connectsTo).toEqual({ database: { writing: ":cache" } });
+      expect(connectsTo).not.toHaveBeenCalled();
+    } finally {
+      Engine.instance().config.solidCache.connectsTo = undefined;
+      SolidCache.configuration = configuration;
+    }
   });
 });

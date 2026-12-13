@@ -28,6 +28,8 @@ Trails.application.configure(function () {
   this.config.activeRecord.verboseQueryLogs = true;
   this.config.activeRecord.queryLogTagsEnabled = true;
   this.config.hosts = [];
+  this.config.activeJob.queueAdapter = "solid_queue";
+  this.config.solidQueue.connectsTo = { database: { writing: ":queue" } };
   this.config.activeJob.verboseEnqueueLogs = true;
   this.config.actionView.annotateRenderedViewWithFilenames = true;
   this.config.actionController.raiseOnMissingCallbackActions = true;

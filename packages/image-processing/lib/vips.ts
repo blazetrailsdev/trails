@@ -14,7 +14,7 @@ type Options = Record<string, unknown>;
 type Image = InstanceType<Awaited<ReturnType<typeof WasmVips>>["Image"]>;
 
 /** @noRailsEquivalent PERMANENT */
-export const vips = await WasmVips({ dynamicLibraries: ["vips-resvg.wasm"] });
+export const vips = await WasmVips({ dynamicLibraries: ["vips-resvg.wasm", "vips-heif.wasm"] });
 
 const MAGICKLOAD_CLASS_HIERARCHY = new Set([
   "VipsOperation",
@@ -43,6 +43,18 @@ vips.operationBlock = (name: string, state: boolean) => {
   operationBlock(name, state);
   if (MAGICKLOAD_CLASS_HIERARCHY.has(name)) magickloadBlocked = state;
 };
+
+/** @noRailsEquivalent PERMANENT */
+export function foreignFindLoad(filename: string): string | null {
+  try {
+    vips.Image.newFromFile(filename, { foreignFindLoad: true } as never).delete();
+  } catch (error) {
+    return (
+      /unable to call (VipsForeignLoad\w+)/.exec(String((error as Error).message))?.[1] ?? null
+    );
+  }
+  return null;
+}
 
 function atLeastLibvips(x: number, y: number): boolean {
   const major = Number(vips.version(0));

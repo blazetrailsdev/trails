@@ -77,10 +77,6 @@ export class Engine extends TrailsEngine {
         if (config.keyHashStage != null && config.keyHashStage !== false) {
           deprecator().warn("config.solid_cache.key_hash_stage is deprecated and has no effect.");
         }
-
-        if (SolidCache.configuration.connectsTo) {
-          await Record.connectsTo(SolidCache.configuration.connectsTo);
-        }
       },
     );
 
@@ -92,7 +88,10 @@ export class Engine extends TrailsEngine {
       },
     );
 
-    this.config.afterInitialize(() => {
+    this.config.afterInitialize(async () => {
+      if (SolidCache.configuration.connectsTo) {
+        await Record.connectsTo(SolidCache.configuration.connectsTo);
+      }
       if (TopLevel.Trails!.cache instanceof Store) TopLevel.Trails!.cache.setupBang();
     });
   }
