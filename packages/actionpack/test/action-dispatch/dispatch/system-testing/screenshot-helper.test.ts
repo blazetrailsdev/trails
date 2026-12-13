@@ -219,7 +219,7 @@ describe("ScreenshotHelperTest", () => {
     const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47]);
     const dir = File.join(mkdtempSync(join(tmpdir(), "trails-screenshot-")), "tmp", "screenshots");
     FileUtils.mkdirP(dir);
-    File.binwrite(File.join(dir, `${imageName.call(host)}.png`), "\u0089PNG");
+    File.binwrite(File.join(dir, `${imageName.call(host)}.png`), bytes);
     const originalSavePath = ScreenshotHelper.screenshotDirectory;
     ScreenshotHelper.screenshotDirectory = dir;
     vi.spyOn(globalThis.process, "cwd").mockReturnValue("");

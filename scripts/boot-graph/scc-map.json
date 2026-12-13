@@ -646,6 +646,10 @@
       "module": "repl-adapter.js",
       "scc": null
     },
+    "getWorkerAsync": {
+      "module": "worker-adapter.js",
+      "scc": null
+    },
     "getZlib": {
       "module": "zlib-adapter.js",
       "scc": 4
