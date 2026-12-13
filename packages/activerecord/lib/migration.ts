@@ -1155,10 +1155,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
           source = source.slice(1);
         }
 
-        source = Buffer.from(
-          `${magicComments}${Buffer.from(insertedComment).toString("latin1")}${source}`,
-          "latin1",
-        );
+        insertedComment = Buffer.from(insertedComment).toString("latin1");
+        source = Buffer.from(`${magicComments}${insertedComment}${source}`, "latin1");
 
         const duplicate = destinationMigrations.find((m) => m.name === migration.name);
         if (duplicate) {

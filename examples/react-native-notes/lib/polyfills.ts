@@ -1,5 +1,6 @@
-import { getRandomBytes } from "expo-crypto";
-import { cryptoAdapterConfig, registerCryptoAdapter } from "@blazetrails/ruby-compat";
+import { getRandomValues } from "expo-crypto";
 
-registerCryptoAdapter("react-native", { randomBytes: getRandomBytes });
-cryptoAdapterConfig.adapter = "react-native";
+const g = globalThis as { crypto?: { getRandomValues?: unknown } };
+if (typeof g.crypto?.getRandomValues !== "function") {
+  g.crypto = { ...g.crypto, getRandomValues };
+}
