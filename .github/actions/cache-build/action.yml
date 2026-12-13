@@ -1,37 +1,38 @@
 name: Cache workspace build
 description: Restores the per-package dist/ + tsc --build incremental state so pnpm build no-ops on a warm cache.
 
-# `pnpm build` (the full `tsc --build` workspace compile) runs in
-# up to eleven jobs on every full run, each recompiling from scratch. This step
-# restores the per-package `dist/` outputs and the `tsconfig.tsbuildinfo`
-# incremental state so `tsc --build` short-circuits to a ~9-17s up-to-date
-# check on a cache hit.
-# NOTE: with `rootDir: "src"` set per package, tsc writes the buildinfo to the
-# package ROOT (`packages/*/tsconfig.tsbuildinfo`), NOT inside `outDir`/dist —
-# verified empirically — so that path is load-bearing, not redundant with dist.
+# `pnpm build` (the full `tsc --build` workspace compile) runs in most jobs of
+# a full run. This step restores the per-package `dist/` and `dist-test/`
+# outputs and the `.tsbuildinfo` incremental state, so `tsc --build` recompiles
+# only what differs from the saved build.
+# tsc writes the buildinfo of a `tsconfig.json` build to the package ROOT
+# (`packages/*/tsconfig.tsbuildinfo`), NOT inside `dist/`, so that path is
+# load-bearing, not redundant with dist.
 #
-# Key on a content hash of every package src/, the root + per-package tsconfigs,
-# and the lockfile.
-# Exact-match only (no restore-keys): any source change misses and rebuilds, so
-# a stale dist can never be restored onto changed source and mask a failure.
-# The miss on a source-changing PR is therefore expected and structural, not a
-# bug: do NOT "fix" it with restore-keys. Only a sibling job that starts after
-# the first save, or a re-run of an unchanged commit, hits. The remedy is a
-# cheaper compile (TypeScript 7, RFC 0125), not a staler cache.
-# tsc treats the restored tsconfig.tsbuildinfo as authoritative — if dist and
-# the buildinfo agree with the source hashes it records, it skips compilation;
-# otherwise it rebuilds the affected references.
+# The key hashes the root + per-package tsconfigs and the lockfile, and NOT the
+# sources: a hit restores the build of an OLDER commit, saved by the first job
+# to miss on that key. Keying on the sources as well would miss on nearly every
+# pull request and compile from scratch in each job. Two things make an older
+# build safe to restore:
+# - tsc compares each source's hash with the one in the restored buildinfo and
+#   recompiles the ones that changed, with their dependents.
+# - tsc never deletes the output of a source that was deleted or renamed, so
+#   scripts/ci/prune-build-cache.mjs removes every restored file that no source
+#   on disk accounts for. Without it an import of a deleted module would still
+#   resolve, and type-check, against its stale `.js` / `.d.ts`.
+# The prune also removes the templates and data files that `pnpm build` copies
+# into `dist/` after `tsc`, and that command copies them again. A
+# `restore-only` job runs only `tsc --build`, so there those files are absent,
+# as they always were on a cache miss: such a job must not read them.
 #
-# Place AFTER `pnpm install` and BEFORE `pnpm build`. The build step becomes
-# near-instant on a hit. The first of the
-# parallel jobs to finish populates the cache; the rest restore it. No
-# `needs:` edge is introduced, so job parallelism is preserved.
+# Place AFTER `pnpm install` and BEFORE `pnpm build`. No `needs:` edge is
+# introduced, so job parallelism is preserved.
 #
 # USE ONLY IN JOBS THAT RUN A FULL-WORKSPACE `pnpm build` (`tsc --build`).
 # `actions/cache` saves only on a key miss, so the first job to finish wins
 # the save. A job that builds just a SUBSET of packages (e.g. a `--filter`
 # parity dump) would save an incomplete `dist/` under this shared key and
-# poison it for every full-build consumer until the source hash changes —
+# poison it for every full-build consumer until the key changes —
 # so the partial-build parity jobs intentionally do NOT use this action.
 # The exception is `restore-only: true`, which never saves: the website docs
 # jobs restore a full build and run only `tsc --build` on top of it.
@@ -46,7 +47,7 @@ runs:
   steps:
     - id: key
       shell: bash
-      run: echo "key=build-v2-${{ runner.os }}-${{ hashFiles('packages/**/src/**', 'tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+      run: echo "key=build-v3-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
     - if: inputs.restore-only != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -65,6 +66,8 @@ runs:
           packages/*/dist-test
           packages/*/tsconfig.test.tsbuildinfo
         key: ${{ steps.key.outputs.key }}
+    - shell: bash
+      run: node scripts/ci/prune-build-cache.mjs
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: vendor/tzinfo-data

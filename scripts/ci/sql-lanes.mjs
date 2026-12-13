@@ -27,6 +27,21 @@ export const SUITES = [
   "activerecord-cli",
 ];
 
+/**
+ * The packages CORE's tests load only in WEB_TESTS. They are not upstream of
+ * CORE: a change to one runs WEB_TESTS beside the suites downstream of it.
+ */
+export const WEB_STACK = ["actionpack", "actionview", "rack"];
+
+/** The activerecord test files that load WEB_STACK, run as a suite of their own. */
+export const WEB_TESTS = [
+  "packages/activerecord/test/cases/collection-renderer-integration.trails.test.ts",
+  "packages/activerecord/test/cases/connection-management.test.ts",
+  "packages/activerecord/test/cases/date-helper-integration.trails.test.ts",
+  "packages/activerecord/test/cases/forbidden-attributes-protection.trails.test.ts",
+  "packages/activerecord/test/serialization-types.trails.test.ts",
+];
+
 /** A diff whose SQL-affecting packages are all here runs SQLite only. */
 export const FOUNDATION = [
   "ruby-compat",
@@ -59,14 +74,24 @@ function deps(manifest, fields) {
  * devDependency serves its own package's tests and is not installed for its
  * dependents, so following them past the first hop would put the dev-only
  * edge actionpack -> trails-tsc -> activerecord-cli -> trailties under every
- * suite and close the graph into one cycle.
+ * suite and close the graph into one cycle. CORE leaves WEB_STACK out, which
+ * webUpstream() adds back.
  */
 export function upstream(suite, manifests) {
+  return closure(suite, manifests, suite === CORE ? WEB_STACK : []);
+}
+
+/** Every package whose source WEB_TESTS can load: upstream(CORE) and WEB_STACK's own. */
+export function webUpstream(manifests) {
+  return closure(CORE, manifests, []);
+}
+
+function closure(suite, manifests, excluded) {
   const seen = new Set([suite]);
   const queue = deps(manifests.get(suite), OWN);
   while (queue.length > 0) {
     const name = queue.pop();
-    if (seen.has(name)) continue;
+    if (seen.has(name) || excluded.includes(name)) continue;
     seen.add(name);
     queue.push(...deps(manifests.get(name), RUNTIME));
   }
@@ -81,17 +106,17 @@ export function sqlLanes(files, manifests = readManifests()) {
   const changed = new Set(
     files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter((p) => p !== undefined),
   );
-  const reach = SUITES.map((suite) => [suite, upstream(suite, manifests)]);
-  const suites = reach.filter(([, up]) => [...changed].some((p) => up.has(p))).map(([s]) => s);
+  const reach = [
+    ...SUITES.map((suite) => [[`packages/${suite}`], upstream(suite, manifests)]),
+    [WEB_TESTS, webUpstream(manifests)],
+  ];
+  const paths = reach
+    .filter(([, up]) => [...changed].some((p) => up.has(p)))
+    .flatMap(([suite]) => suite);
   const relevant = [...changed].filter((p) => reach.some(([, up]) => up.has(p)));
   return {
-    activerecord_affected: suites.length > 0,
-    ar_scope: suites.includes(CORE)
-      ? ""
-      : suites
-          .sort()
-          .map((s) => `packages/${s}`)
-          .join(" "),
+    activerecord_affected: paths.length > 0,
+    ar_scope: paths.includes(`packages/${CORE}`) ? "" : paths.sort().join(" "),
     sqlite_only: relevant.length > 0 && relevant.every((p) => FOUNDATION.includes(p)),
   };
 }

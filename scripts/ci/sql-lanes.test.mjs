@@ -1,10 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SUITES, readManifests, sqlLanes, upstream } from "./sql-lanes.mjs";
+import {
+  SUITES,
+  WEB_STACK,
+  WEB_TESTS,
+  readManifests,
+  sqlLanes,
+  upstream,
+  webUpstream,
+} from "./sql-lanes.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "sql-lanes.mjs");
+const ROOT = path.resolve(path.dirname(SCRIPT), "../..");
 const DOWNSTREAM = SUITES.filter((s) => s !== "activerecord" && s !== "orm-adapter")
   .sort()
   .map((s) => `packages/${s}`)
@@ -17,22 +27,28 @@ const dep = (...names) =>
   Object.fromEntries(names.map((n) => [`@blazetrails/${n}`, "workspace:*"]));
 
 describe("upstream", () => {
+  const manifests = graph({
+    activerecord: { dependencies: dep("arel"), devDependencies: dep("actionpack") },
+    devise: { dependencies: dep("arel"), devDependencies: dep("actionpack") },
+    arel: { dependencies: dep("activesupport") },
+    activesupport: { peerDependencies: dep("nokogiri", "rack") },
+    actionpack: { dependencies: dep("rack", "useragent"), devDependencies: dep("trails-tsc") },
+    "trails-tsc": { dependencies: dep("activerecord-cli") },
+  });
+  const all = ["actionpack", "activesupport", "arel", "nokogiri", "rack", "useragent"];
+
   it("follows a suite's own devDependencies one hop and runtime edges transitively", () => {
-    const manifests = graph({
-      activerecord: { dependencies: dep("arel"), devDependencies: dep("actionpack") },
-      arel: { dependencies: dep("activesupport") },
-      activesupport: { peerDependencies: dep("nokogiri") },
-      actionpack: { dependencies: dep("rack"), devDependencies: dep("trails-tsc") },
-      "trails-tsc": { dependencies: dep("activerecord-cli") },
-    });
+    expect([...upstream("devise", manifests)].sort()).toEqual([...all, "devise"].sort());
+  });
+
+  it("leaves the web stack, and what only it reaches, to the core's web suite", () => {
     expect([...upstream("activerecord", manifests)].sort()).toEqual([
-      "actionpack",
       "activerecord",
       "activesupport",
       "arel",
       "nokogiri",
-      "rack",
     ]);
+    expect([...webUpstream(manifests)].sort()).toEqual([...all, "activerecord"].sort());
   });
 });
 
@@ -74,21 +90,61 @@ describe("sqlLanes on the workspace graph", () => {
   const lanes = (...files) => sqlLanes(files, manifests);
 
   it("runs everything for activerecord and its upstreams", () => {
-    for (const pkg of [
-      "activerecord",
-      "arel",
-      "activemodel",
-      "activesupport",
-      "pg",
-      "actionpack",
-    ]) {
+    for (const pkg of ["activerecord", "arel", "activemodel", "activesupport", "pg"]) {
       expect(lanes(`packages/${pkg}/lib/a.ts`).ar_scope, pkg).toBe("");
       expect(lanes(`packages/${pkg}/lib/a.ts`).activerecord_affected, pkg).toBe(true);
     }
   });
 
+  it("runs the web suite, not the core, for a change confined to the web stack", () => {
+    for (const pkg of WEB_STACK) {
+      expect(upstream("activerecord", manifests).has(pkg), pkg).toBe(false);
+      const { activerecord_affected, ar_scope } = lanes(`packages/${pkg}/lib/a.ts`);
+      expect(activerecord_affected, pkg).toBe(true);
+      const scope = ar_scope.split(" ");
+      expect(scope, pkg).toEqual(expect.arrayContaining(WEB_TESTS));
+      expect(scope, pkg).not.toContain("packages/activerecord");
+    }
+    expect(lanes("packages/actionpack/lib/a.ts").ar_scope).toBe(
+      [...WEB_TESTS, ...DOWNSTREAM.split(" ")].sort().join(" "),
+    );
+  });
+
+  const sources = (dir) =>
+    readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => path.posix.join(dir, file));
+  const matching = (dir, re) =>
+    sources(dir).filter((file) => re.test(readFileSync(path.join(ROOT, file), "utf8")));
+  const WEB_SPECIFIER = `"@blazetrails/(${WEB_STACK.join("|")})["/]`;
+
+  it("names every activerecord test that loads the web stack", () => {
+    const loads = new RegExp(WEB_SPECIFIER);
+    expect(matching("packages/activerecord/test", loads).sort()).toEqual(WEB_TESTS);
+  });
+
+  it("keeps activerecord's own source to type imports of the web stack", () => {
+    const value = new RegExp(
+      `^(import|export)\\s+(?!type\\b)([^;"]*from\\s+)?${WEB_SPECIFIER}|\\bimport\\(\\s*${WEB_SPECIFIER}`,
+      "m",
+    );
+    for (const code of [
+      'import { Response } from "@blazetrails/rack";',
+      'import {\n  Response,\n} from "@blazetrails/rack/response";',
+      'import "@blazetrails/actionpack";',
+      'export * from "@blazetrails/actionview";',
+      'const rack = await import("@blazetrails/rack");',
+    ]) {
+      expect(code).toMatch(value);
+    }
+    expect('import type { RackApp } from "@blazetrails/rack";').not.toMatch(value);
+    expect('import { rackUp } from "@blazetrails/rackup";').not.toMatch(value);
+    expect(matching("packages/activerecord/lib", value)).toEqual([]);
+  });
+
   it("keeps the foundation packages on SQLite", () => {
-    for (const pkg of ["ruby-compat", "i18n", "msgpack", "tzinfo", "nokogiri", "html-sanitizer"]) {
+    expect(lanes("packages/html-sanitizer/lib/a.ts").sqlite_only).toBe(true);
+    for (const pkg of ["ruby-compat", "i18n", "msgpack", "tzinfo", "nokogiri"]) {
       expect(lanes(`packages/${pkg}/lib/a.ts`), pkg).toEqual({
         activerecord_affected: true,
         ar_scope: "",

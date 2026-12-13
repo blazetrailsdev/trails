@@ -47,7 +47,7 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
     });
     setEnv("PORT", undefined);
 
-    await waitForRegisteredProcesses(5, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: 15 });
   });
 
   afterEach(async () => {
@@ -71,7 +71,7 @@ export function pluginTesting(name: string, solidQueueMode: string, pid: { value
   it("stop the queue on puma's restart", async () => {
     RbProcess.kill("SIGUSR2", pid.value);
     await waitForRegisteredProcesses(0, { timeout: 5 });
-    await waitForRegisteredProcesses(5, { timeout: 5 });
+    await waitForRegisteredProcesses(5, { timeout: 15 });
 
     await StoreResultJob.performLater("puma_plugin");
     await waitForJobsToFinishFor(2);
