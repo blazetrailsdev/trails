@@ -17,6 +17,8 @@ describe("IO", () => {
     const path = join(mkdtempSync(join(tmpdir(), "trails-io-")), "secret.enc");
     expect(IO.binwrite(path, "abc def")).toBe(7);
     expect(readFileSync(path, "utf-8")).toBe("abc def");
+    expect(IO.binwrite(path, "なまえ")).toBe(9);
+    expect(readFileSync(path, "utf-8")).toBe("なまえ");
   });
 
   it("binread answers one character per byte, and binwrite writes them back", () => {

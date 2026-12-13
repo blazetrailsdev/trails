@@ -355,7 +355,7 @@ describe("Thor::Actions", () => {
   describe("when changing existent files", () => {
     beforeEach(() => {
       FileUtils.rmRf(destinationRoot());
-      FileUtils.copyEntry(sourceRoot(), destinationRoot());
+      FileUtils.cpR(sourceRoot(), destinationRoot());
     });
 
     const file = () => File.join(destinationRoot(), "doc", "README");
@@ -368,7 +368,7 @@ describe("Thor::Actions", () => {
 
       it("removes broken symlinks too", async () => {
         const linkPath = File.join(destinationRoot(), "broken_symlink");
-        await File.symlinkAsync("invalid_reference", linkPath);
+        FileUtils.lnS("invalid_reference", linkPath);
         await action("removeFile", "broken_symlink");
         expect(File.isSymlink(linkPath) || File.isExist(linkPath)).toBe(false);
       });
@@ -777,7 +777,7 @@ describe("Thor::Actions", () => {
   describe("when adjusting comments", () => {
     beforeEach(() => {
       FileUtils.rmRf(destinationRoot());
-      FileUtils.copyEntry(sourceRoot(), destinationRoot());
+      FileUtils.cpR(sourceRoot(), destinationRoot());
     });
 
     const file = () => File.join(destinationRoot(), "doc", "COMMENTER");

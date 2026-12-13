@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Base } from "../../lib/base.js";
 import { PostgreSQLAdapter } from "../../lib/connection-adapters/postgresql-adapter.js";
 import { SQLite3Adapter } from "../../lib/connection-adapters/sqlite3-adapter.js";
@@ -7,6 +7,7 @@ import { ConnectionHandler } from "../../lib/connection-adapters/abstract/connec
 import { join } from "path";
 import { tmpdir } from "os";
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
+import { __INTERNAL_resetProcessAdapter_TEST_ONLY } from "@blazetrails/ruby-compat/process-adapter";
 import { fixtures } from "../support/use-fixtures.js";
 
 let originalHandler: ConnectionHandler | undefined;
@@ -64,6 +65,18 @@ describe("Base.establishConnection", () => {
     await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
     const pool = Base.connectionHandler.retrieveConnectionPool("ActiveRecord::Base");
     expect(await pool!.checkout()).toBeInstanceOf(SQLite3Adapter);
+  });
+
+  it("connects and queries with no host process and no process adapter", async () => {
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    vi.stubGlobal("process", undefined);
+    try {
+      await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
+      expect(await (await Base.leaseConnection()).selectValue("SELECT 40 + 2")).toBe(42);
+    } finally {
+      vi.unstubAllGlobals();
+      __INTERNAL_resetProcessAdapter_TEST_ONLY();
+    }
   });
 
   it("throws for an unrecognized URL scheme", async () => {

@@ -5,13 +5,14 @@ import { ARRAY_METHOD_TABLE, aryIncludes, arySlice, each as aryEach } from "./ar
 import { Enumerable } from "./enumerable.js";
 import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash.js";
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
-import { rbCheckStringType, rbErrorArity } from "./string/support.js";
+import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
 import { rbPlus, toF, toI } from "./numeric.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import { cmp, rbCmpint } from "./comparable.js";
 import { rbEql, rbEqual } from "./rb-equal.js";
 import { Thread } from "./thread.js";
+import { ArgumentError } from "./argument-error.js";
 import { TypeError } from "./type-error.js";
 import { NameError } from "./name-error.js";
 import { FrozenError } from "./frozen-error.js";
@@ -586,6 +587,24 @@ OBJECT_METHOD_TABLE.instanceExec = (self: unknown, ...args: unknown[]): unknown 
   const blk = args.at(-1);
   if (typeof blk !== "function") throw new LocalJumpError("no block given (yield)");
   return (blk as (...a: unknown[]) => unknown).apply(self, args.slice(0, -1));
+};
+
+/**
+ * `Kernel#to_s` (`vendor/ruby/v3.3.11/object.c:4387`), which every
+ * receiver answers, each by its own class's `to_s`; an Integer's takes a base
+ * (`rb_int_to_s`, `vendor/ruby/v3.3.11/numeric.c:3917`). It is keyed by the Ruby
+ * name, as an entry keyed `toS` would make {@link rbObjAsString} find a `to_s`
+ * on every receiver.
+ */
+OBJECT_METHOD_TABLE.to_s = (self: unknown, ...args: unknown[]): unknown => {
+  const own = (self as { toS?: unknown } | null | undefined)?.toS;
+  if (typeof own === "function") return own.apply(self, args);
+  const isInteger = typeof self === "bigint" || Number.isInteger(self);
+  checkArity(args.length, 0, isInteger ? 1 : 0);
+  if (args.length === 0) return toS(self);
+  const base = num2int(args[0]);
+  if (base < 2 || base > 36) throw new ArgumentError(`invalid radix ${base}`);
+  return (self as number | bigint).toString(base);
 };
 
 /**

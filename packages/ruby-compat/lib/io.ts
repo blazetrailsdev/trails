@@ -982,16 +982,15 @@ export class IO {
 
   /**
    * `vendor/ruby/v3.3.11/io.c:12396` `rb_io_s_binwrite`, which is `IO.write`
-   * (`io.c:12377`) with the stream opened in binary mode: `string` is an
-   * ASCII-8BIT String and its characters go to the file as bytes, so
-   * {@link IO.binread} answers it back unchanged. The byte count is the return
-   * value either way (`io_s_write`, `io.c:12285`).
+   * (`io.c:12377`) with the stream opened in binary mode, which transcodes
+   * nothing: a string is written as its own UTF-8 bytes and a `Uint8Array`, an
+   * ASCII-8BIT String, as it is. The byte count is the return value (`io_s_write`, `io.c:12285`).
    *
    * @noRailsEquivalent PERMANENT — Ruby core `IO.binwrite`
    * (`vendor/ruby/v3.3.11/io.c:12396`).
    */
   static binwrite(name: string | PathLike, string: string | Uint8Array): number {
-    const buffer = typeof string === "string" ? binaryBytes(string) : string;
+    const buffer = typeof string === "string" ? new TextEncoder().encode(string) : string;
     getFs().writeFileSync(rbGetPath(name), buffer);
     return buffer.length;
   }

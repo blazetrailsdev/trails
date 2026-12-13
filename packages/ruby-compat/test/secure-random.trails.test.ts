@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
-import { cryptoAdapterConfig } from "../lib/crypto-adapter.js";
+import { cryptoAdapterConfig, registerCryptoAdapter } from "../lib/crypto-adapter.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
 import { SecureRandom } from "../lib/secure-random.js";
 
 describe("SecureRandom", () => {
+  it("draws from the source a host registers as its crypto adapter", () => {
+    registerCryptoAdapter("host", { randomBytes: (size) => new Uint8Array(size).fill(0xab) });
+    onTestFinished(() => void (cryptoAdapterConfig.adapter = null));
+    cryptoAdapterConfig.adapter = "host";
+    expect(SecureRandom.hex(4)).toBe("abababab");
+  });
+
   it("hex returns twice as many hex characters as bytes asked for", () => {
     expect(SecureRandom.hex(8)).toMatch(/^[0-9a-f]{16}$/);
   });
