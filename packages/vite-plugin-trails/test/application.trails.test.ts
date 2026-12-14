@@ -273,6 +273,7 @@ describe("trails server with vite-plugin-ruby", () => {
       "/vite-dev/entrypoints/application.js",
       "/vite-dev/entrypoints/application.css",
     ]);
+    await until(() => /^stack .*\n/m.test(server.output));
     expect(server.output).toMatch(/^stack /m);
     expect(server.output).not.toContain("DevServerProxy");
 
@@ -299,6 +300,7 @@ describe("trails server with vite-plugin-ruby", () => {
     }
     const signal = AbortSignal.timeout(10_000);
     expect((await fetch(`${origin}/vite-dev/missing?a=1`, { signal })).status).toBe(404);
+    await until(() => server.output.includes('"/vite-dev/missing?a=1"'));
     expect(server.output).toContain('"/vite-dev/missing?a=1"');
 
     const { messages, socket } = await hmr(origin, /const wsToken = "([^"]+)"/.exec(client)![1]);
@@ -326,6 +328,7 @@ describe("trails server with vite-plugin-ruby", () => {
     const { server, origin } = await serve();
 
     await fetch(`${origin}/dashboard`);
+    await until(() => /^stack .*\n/m.test(server.output));
     expect(server.output).toMatch(/^stack \S*DevServerProxy/m);
   }, 120_000);
 });
@@ -376,6 +379,7 @@ await Trails.application.initializeBang();
 
     expect(await (await fetch(`${origin}/query?import&a=1`)).text()).toBe("import&a=1");
     expect((await fetch(`${origin}/raise`)).status).toBe(500);
+    await until(() => server.output.includes("raised in rack"));
     expect(server.output).toContain("raised in rack");
 
     expect(await upgrade(port)).toContain("set at boot");
@@ -417,6 +421,7 @@ await Trails.application.initializeBang();
     const reloaded = { ...booted, generation: 2, edits: 1 };
     expect([await state(), await state()], server.output).toEqual([reloaded, reloaded]);
 
+    await until(() => /^load Post 1\n/m.test(server.output.slice(log)));
     const callbacks = server.output.slice(log).match(/^(?:unload|load) .*$/gm);
     const unloads = ["unload ApplicationRecord 0", "unload Post 0"];
     expect(callbacks).toEqual([...unloads, "load ApplicationRecord 1", "load Post 1"]);
@@ -549,6 +554,9 @@ Trails.application.routes().draw(function () { this.get("/pages/home", { to: "pa
       if (html.includes("second note")) break;
     }
     expect(html, server.output).toMatch(/first EDITION +a second note/);
+
+    child!.kill("SIGINT");
+    expect(await server.code).toBe(0);
     expect(server.output).not.toMatch(/LoadError|were not rebuilt/);
   }, 120_000);
 });
