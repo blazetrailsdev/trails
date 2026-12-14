@@ -10,10 +10,10 @@ alternatives tried for each decision are in
 ## Thor commands register through an explicit `methodAdded`
 
 Thor registers a command whenever the VM fires `method_added` for a public
-`def` (`vendor/thor/v1.5.0/lib/thor/base.rb:729-745`). `Thor.create_command`
+`def` (`vendor/thor/v1.5.0/lib/thor/base.rb:730-746`). `Thor.create_command`
 (`vendor/thor/v1.5.0/lib/thor.rb:560-583`) consumes the pending `@usage` /
 `@desc` / `@method_options` the preceding `desc` / `method_option` calls set,
-and clears them. `inherited` (`base.rb:721-725`) registers every subclass in
+and clears them. `inherited` (`base.rb:722-726`) registers every subclass in
 `Thor::Base.subclasses` the moment it is defined.
 
 JS has no hook when a method is defined, and none when a class is. A class's
@@ -40,9 +40,9 @@ Three consequences follow, and they are ratified here:
   run-time visibility to read (root § "Method visibility is compile-time
   only"), so `rbModPublicMethodDefined` answers "defined" and the registration
   itself is the mechanism: a TS-`private` / `protected` method is not passed to
-  `methodAdded`. `public_command` (`base.rb:606-611`) re-exposes the parent's
+  `methodAdded`. `public_command` (`base.rb:607-612`) re-exposes the parent's
   method on the subclass prototype and calls `methodAdded`.
-- **`no_commands` is ported verbatim** over `NestedContext` (`base.rb:530-542`).
+- **`no_commands` is ported verbatim** over `NestedContext` (`base.rb:531-543`).
   The `blazetrails/thor-command-registration` lint rule enforces the public
   half: every public method of a Thor class is either passed to `methodAdded`
   or declared inside `noCommands`, so a forgotten command cannot pass as a
@@ -50,7 +50,7 @@ Three consequences follow, and they are ratified here:
 - **`inherited` is deferred.** Its `@no_commands = 0` is the own-property memo
   guard (root § "`inherited` is deferred to own-property memo guards").
   `register_klass_file` runs from `methodAdded`, where Thor also calls it
-  (`base.rb:744`), and from `namespace(name)` when a namespace is set
+  (`base.rb:745`), and from `namespace(name)` when a namespace is set
   explicitly — a call Thor's `namespace` does not make, carrying an
   `@inventedArm registerKlassFile — PERMANENT` receipt. The one observable
   difference from Ruby is that a Thor subclass with no command and no explicit
@@ -66,7 +66,7 @@ class is not a new decision to argue.
 ## Thor dispatch is async
 
 Thor runs synchronously end to end: `Thor::Base.start`
-(`vendor/thor/v1.5.0/lib/thor/base.rb:582-594`) → `dispatch` → `invoke_command`
+(`vendor/thor/v1.5.0/lib/thor/base.rb:583-595`) → `dispatch` → `invoke_command`
 (`vendor/thor/v1.5.0/lib/thor/invocation.rb:122-129`) → `Command#run`
 (`vendor/thor/v1.5.0/lib/thor/command.rb:21-38`) → the command method, each
 returning its value in line.
@@ -94,7 +94,7 @@ Three rules bound it:
   `with_padding`, `mute`, `indent`, `with_output_buffer` and `FileUtils.cd` are
   `set; yield; ensure restore` in Ruby. Their ports go through `rbEnsure`, which
   defers the restore to the promise's settle.
-- **Constructors stay synchronous.** `Thor::Base#initialize` (`base.rb:53-113`)
+- **Constructors stay synchronous.** `Thor::Base#initialize` (`base.rb:54-114`)
   and the `Invocation`, `Shell` and `Actions` initializers do no I/O, and a JS
   constructor cannot await.
 
