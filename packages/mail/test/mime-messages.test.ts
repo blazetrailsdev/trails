@@ -24,6 +24,11 @@ const testAttachments = await Dir.globAsync(fixturePath("attachments", "test.*")
 describe("MIME Emails", () => {
   describe("general helper methods", () => {
     it("should read a mime version from an email", () => {
+      const mail = Mail.new("MIME-Version: 1.0");
+      expect(mail.mimeVersion()).toEqual("1.0");
+    });
+
+    it("should read a case incorrect mime version from an email", () => {
       const mail = Mail.new("Mime-Version: 1.0");
       expect(mail.mimeVersion()).toEqual("1.0");
     });

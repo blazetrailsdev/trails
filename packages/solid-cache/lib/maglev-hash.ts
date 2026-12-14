@@ -60,10 +60,7 @@ export class MaglevHash {
     return new MaglevHash.Preferences(offset, skip);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs unpack1 — PERMANENT
-   */
+  /** @internal */
   private md5(...args: string[]): number {
     return unpack1(Digest.MD5.digest(args.join("")), "L>") as number;
   }

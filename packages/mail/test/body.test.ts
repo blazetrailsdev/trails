@@ -186,7 +186,7 @@ describe("Mail::Body", () => {
 
     it("should split if boundary is not set", () => {
       const multipartBody =
-        '\n\n--\nDate: Thu, 01 Aug 2013 15:14:20 +0100\nMime-Version: 1.0\nContent-Type: text/plain\nContent-Transfer-Encoding: 7bit\nContent-Disposition: attachment;\n filename=""\nContent-ID: <51fa6d3cac796_d84e3fe5a58349e025683@local.mail>\n\n\n\n----';
+        '\n\n--\nDate: Thu, 01 Aug 2013 15:14:20 +0100\nMIME-Version: 1.0\nContent-Type: text/plain\nContent-Transfer-Encoding: 7bit\nContent-Disposition: attachment;\n filename=""\nContent-ID: <51fa6d3cac796_d84e3fe5a58349e025683@local.mail>\n\n\n\n----';
       const body = new Body(multipartBody);
       expect(() => body.splitBang(null)).not.toThrow();
     });

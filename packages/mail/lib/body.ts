@@ -44,9 +44,9 @@ export class Body {
       this._rawSource = "";
     } else {
       if (rbObjRespondTo(string, "join")) {
-        this._rawSource = Utilities.toCrlf((string as string[]).join(""));
+        this._rawSource = (string as string[]).join("");
       } else if (rbObjRespondTo(string, "toString")) {
-        this._rawSource = Utilities.toCrlf(rbObjAsString(string));
+        this._rawSource = rbObjAsString(string);
       } else {
         throw new RuntimeError(
           "You can only assign a string or an object that responds_to? :join or :to_s to a body.",
@@ -219,7 +219,7 @@ export class Body {
   /** @internal */
   private extractParts(): (string | Uint8Array)[] {
     const partsRegex = new RegExp(
-      `(?:(?<![\\s\\S])|\\r\\n)(--${regexpEscape(this.boundary ?? "")}(?:--)?)(?=\\s*$)`,
+      `(?:(?<![\\s\\S])|\\r?\\n)(--${regexpEscape(this.boundary ?? "")}(?:--)?)(?=\\s*$)`,
       "m",
     );
     const rawSource = this.rawSource;

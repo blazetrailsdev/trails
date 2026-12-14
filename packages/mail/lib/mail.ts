@@ -39,7 +39,6 @@ export interface MailConstants {
   Parsers?: typeof import("./parsers.js");
   YAML: typeof import("./yaml.js").YAML;
   VERSION: typeof import("./version.js").VERSION;
-  CheckDeliveryParams: typeof import("./check-delivery-params.js").CheckDeliveryParams;
   Matchers?: typeof import("./matchers/attachment-matchers.js").Matchers;
   BccField: typeof import("./fields/bcc-field.js").BccField;
   CcField: typeof import("./fields/cc-field.js").CcField;
@@ -71,6 +70,15 @@ export interface MailConstants {
   SenderField: typeof import("./fields/sender-field.js").SenderField;
   SubjectField: typeof import("./fields/subject-field.js").SubjectField;
   ToField: typeof import("./fields/to-field.js").ToField;
+  CommonField: typeof import("./fields/common-field.js").CommonField;
+  CommonAddressField: typeof import("./fields/common-address-field.js").CommonAddressField;
+  CommonMessageIdField: typeof import("./fields/common-message-id-field.js").CommonMessageIdField;
+  CommonDateField: typeof import("./fields/common-date-field.js").CommonDateField;
+  NamedUnstructuredField: typeof import("./fields/named-unstructured-field.js").NamedUnstructuredField;
+  StructuredField: typeof import("./fields/structured-field.js").StructuredField;
+  NamedStructuredField: typeof import("./fields/named-structured-field.js").NamedStructuredField;
+  Envelope: typeof import("./envelope.js").Envelope;
+  ParameterHash: typeof import("./fields/parameter-hash.js").ParameterHash;
   UnstructuredField: typeof import("./fields/unstructured-field.js").UnstructuredField;
   "new"(...args: unknown[]): Message;
   read(filename: string): Promise<Message>;
@@ -96,6 +104,7 @@ export interface MailConstants {
   unregisterInterceptor(interceptor: DeliveryInterceptor): void;
   informObservers(mail: Message): void;
   informInterceptors(mail: Message): void;
+  deliveryInterceptors(): DeliveryInterceptor[];
   /** @internal */
   _deliveryNotificationObservers: DeliveryObserver[];
   /** @internal */
@@ -230,6 +239,10 @@ export const Mail: MailConstants = {
 
   informInterceptors(mail: Message) {
     for (const interceptor of Mail._deliveryInterceptors) interceptor.deliveringEmail(mail);
+  },
+
+  deliveryInterceptors() {
+    return Mail._deliveryInterceptors;
   },
 
   randomTag(): string {

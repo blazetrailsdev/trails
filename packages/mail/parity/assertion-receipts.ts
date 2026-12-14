@@ -118,7 +118,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
       value: "x:nil",
       as: "expect_to_be_falsey",
       reason:
-        "field_spec.rb:195-197 is `field == nil`; JS has no `==` dispatch, so the port calls `Field#equals(null)` and asserts its boolean result is falsy.",
+        "field_spec.rb:225-227 is `field == nil`; JS has no `==` dispatch, so the port calls `Field#equals(null)` and asserts its boolean result is falsy.",
     },
   ],
   "mail:mail/field_spec.rb › initialization › should return an unstuctured field if the structured field parsing raises an error":
@@ -137,7 +137,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'field_spec.rb:16 asserts `field.value.encoding`; a JS string has no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+        'field_spec.rb:17 asserts `field.value.encoding`; a JS string has no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
     },
   ],
   "mail:mail/header_spec.rb › encoding › should output a parsed version of itself to US-ASCII on encoded and tidy up and sort correctly":

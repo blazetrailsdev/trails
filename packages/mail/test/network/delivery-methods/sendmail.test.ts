@@ -141,20 +141,4 @@ describe("Mail::Sendmail", () => {
       "SMTP To address may not be blank: []",
     );
   });
-
-  it("allows for legacy callers with :arguments strings", async () => {
-    const warn = vi.fn();
-    vi.spyOn(
-      Sendmail.prototype as unknown as { deprecationWarn(): unknown },
-      "deprecationWarn",
-    ).mockReturnValue(warn);
-    const dm = new Sendmail({ arguments: "-i -t" });
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringMatching(/:arguments of type String is deprecated/),
-    );
-    expect(await deliverWith(dm)).toHaveBeenCalledWith(
-      '/usr/sbin/sendmail -i -t -f "roger@test.lindsaar.net" -- "marcel@test.lindsaar.net" "bob@test.lindsaar.net"',
-      expect.any(Function),
-    );
-  });
 });

@@ -1,7 +1,6 @@
 import { Mail } from "../../mail.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block } from "@blazetrails/ruby-compat/hash";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SMTP as NetSMTP } from "@blazetrails/net-smtp";
 import { SMTPConnection } from "./smtp-connection.js";
@@ -18,7 +17,7 @@ export class SMTP {
     password: null,
     authentication: null,
     enableStarttls: null,
-    enableStarttlsAuto: true,
+    enableStarttlsAuto: null,
     opensslVerifyMode: null,
     ssl: null,
     tls: null,
@@ -41,6 +40,41 @@ export class SMTP {
   }
 
   /** @internal */
+  private isSettingProvided(k: string): boolean {
+    return this.settings[k] != null;
+  }
+
+  /** @internal */
+  private smtpStarttls(): "auto" | "always" | false {
+    if (this.isSmtpTls()) return false;
+
+    if (this.isSettingProvided("enableStarttls") && this.settings.enableStarttls !== false) {
+      switch (this.settings.enableStarttls) {
+        case "auto":
+          return "auto";
+        case "always":
+          return "always";
+        default:
+          return "always";
+      }
+    } else {
+      if (this.isSettingProvided("enableStarttlsAuto")) {
+        return this.settings.enableStarttlsAuto !== false ? "auto" : false;
+      } else {
+        return this.isSettingProvided("enableStarttls") ? false : "auto";
+      }
+    }
+  }
+
+  /** @internal */
+  private isSmtpTls(): boolean {
+    return (
+      (this.isSettingProvided("tls") && this.settings.tls !== false) ||
+      (this.isSettingProvided("ssl") && this.settings.ssl !== false)
+    );
+  }
+
+  /** @internal */
   private startSmtpSession(block: (smtp: NetSMTP) => unknown): Promise<unknown> {
     return this.buildSmtpSession().start(
       this.settings.domain,
@@ -51,51 +85,34 @@ export class SMTP {
     );
   }
 
-  /**
-   * @internal
-   * @missingRailsCall include? — PERMANENT
-   */
+  /** @internal */
   private buildSmtpSession(): NetSMTP {
+    if (
+      this.isSmtpTls() &&
+      ((this.settings.enableStarttls != null && this.settings.enableStarttls !== false) ||
+        (this.settings.enableStarttlsAuto != null && this.settings.enableStarttlsAuto !== false))
+    ) {
+      throw new ArgumentError(
+        ":enable_starttls and :tls are mutually exclusive. Set :tls if you're on an SMTPS connection. Set :enable_starttls if you're on an SMTP connection and using STARTTLS for secure TLS upgrade.",
+      );
+    }
+
     const smtp = new NetSMTP(this.settings.address as string, this.settings.port as number);
-    const tls = this.settings.tls || this.settings.ssl;
-    if (tls != null) {
-      switch (tls) {
-        case true:
-          smtp.enableTls(this.sslContext());
-          break;
-        case false:
-          smtp.disableTls();
-          break;
-        default:
-          throw new ArgumentError(
-            `Unrecognized :tls value ${rbInspect(this.settings.tls)}; expected true, false, or nil`,
-          );
-      }
-    } else if ("enableStarttls" in this.settings && this.settings.enableStarttls != null) {
-      switch (this.settings.enableStarttls) {
-        case true:
+    if (this.isSmtpTls()) {
+      smtp.disableStarttls();
+      smtp.enableTls(this.sslContext());
+    } else {
+      smtp.disableTls();
+
+      switch (this.smtpStarttls()) {
+        case "always":
           smtp.enableStarttls(this.sslContext());
           break;
-        case false:
-          smtp.disableStarttls();
-          break;
-        default:
-          throw new ArgumentError(
-            `Unrecognized :enable_starttls value ${rbInspect(this.settings.enableStarttls)}; expected true, false, or nil`,
-          );
-      }
-    } else if ("enableStarttlsAuto" in this.settings && this.settings.enableStarttlsAuto != null) {
-      switch (this.settings.enableStarttlsAuto) {
-        case true:
+        case "auto":
           smtp.enableStarttlsAuto(this.sslContext());
           break;
-        case false:
-          smtp.disableStarttls();
-          break;
         default:
-          throw new ArgumentError(
-            `Unrecognized :enable_starttls_auto value ${rbInspect(this.settings.enableStarttlsAuto)}; expected true, false, or nil`,
-          );
+          smtp.disableStarttls();
       }
     }
 

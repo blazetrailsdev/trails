@@ -968,7 +968,7 @@ export function compareFileResults(
 export function main(
   args: string[] = process.argv.slice(2),
   outputDir: string = OUTPUT_DIR,
-  testLedger: readonly TestLedgerRow[] = [],
+  testLedger: readonly TestLedgerRow[],
 ) {
   const ledgerKeys = new Set(testLedger.map(testRowKey));
   const ledgerMatched = new Set<string>();

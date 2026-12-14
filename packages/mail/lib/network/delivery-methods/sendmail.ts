@@ -1,6 +1,7 @@
 import { Mail } from "../../mail.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { IO } from "@blazetrails/ruby-compat/io";
-import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -21,13 +22,10 @@ export class Sendmail {
   settings: Record<string, unknown>;
 
   constructor(values: Record<string, unknown>) {
-    if (typeof values.arguments === "string") {
-      this.deprecationWarn()(
-        "Initializing Mail::Sendmail with :arguments of type String is deprecated." +
-          ' Instead ensure :arguments is an array of strings, e.g. ["-i", "-t"]',
-      );
-    }
     this.settings = { ...(this.constructor as typeof Sendmail).DEFAULTS, ...values };
+    if (typeof this.settings.arguments === "string") {
+      throw new ArgumentError(":arguments expected to be an Array of individual string args");
+    }
   }
 
   destinationsFor(envelope: SmtpEnvelope): string[] | null {
@@ -37,15 +35,8 @@ export class Sendmail {
   async deliverBang(mail: Message): Promise<unknown> {
     const envelope = new SmtpEnvelope(mail);
 
-    const arguments_ = this.settings.arguments;
-    if (typeof arguments_ === "string") {
-      return this.oldDeliver(envelope);
-    }
-
     const command: string[] = [this.settings.location as string];
-    command.push(
-      ...(arguments_ == null ? [] : Array.isArray(arguments_) ? arguments_ : [arguments_]),
-    );
+    command.push(...(rbFArray(this.settings.arguments) as string[]));
     if (envelope.from) command.push("-f", envelope.from);
 
     const destinations = this.destinationsFor(envelope);
@@ -62,7 +53,7 @@ export class Sendmail {
 
   /** @internal */
   private async popen(
-    command: string[] | string,
+    command: string[],
     block: (io: StringIO<Uint8Array>) => unknown,
   ): Promise<unknown> {
     const result = await IO.popen(command, "w+", { err: "out" }, block);
@@ -72,33 +63,6 @@ export class Sendmail {
       );
     }
     return result;
-  }
-
-  /** @internal */
-  private async oldDeliver(envelope: SmtpEnvelope): Promise<unknown> {
-    const smtpFrom = envelope.from;
-    const smtpTo = this.destinationsFor(envelope)!;
-
-    const from = smtpFrom ? `-f ${this.shellquote(smtpFrom)}` : "";
-    const destination = smtpTo.map((to) => this.shellquote(to)).join(" ");
-
-    const arguments_ = `${this.settings.arguments as string} ${from} --`;
-    const command = `${this.settings.location as string} ${arguments_} ${destination}`;
-    return this.popen(command, (io) => {
-      io.puts(Utilities.binaryUnsafeToLf(envelope.message));
-      io.flush();
-    });
-  }
-
-  /** @internal */
-  private shellquote(address: string): string {
-    const escaped = address.replace(/([^A-Za-z0-9_\s+\-.,:/@~])/g, "\\$1").replaceAll("\n", "");
-    return `"${escaped}"`;
-  }
-
-  /** @internal */
-  private deprecationWarn(): (message: string) => unknown {
-    return warn;
   }
 }
 

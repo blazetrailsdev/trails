@@ -1,3 +1,4 @@
+import { sort, toA } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -16,7 +17,7 @@ interface NetIMAPSession {
   authenticate(mechanism: unknown, ...args: unknown[]): unknown;
   select(mailbox: unknown): unknown;
   examine(mailbox: unknown): unknown;
-  uidSearch(keys: unknown, charset?: unknown): number[];
+  uidSearch(keys: unknown, charset?: unknown): number[] | null;
   uidFetch(set: unknown, attr: unknown): NetIMAPFetchData[];
   uidStore(set: unknown, attr: unknown, flags: unknown): unknown;
   expunge(): unknown;
@@ -70,7 +71,7 @@ export class IMAP extends Retriever {
     return this.start(undefined, (imap) => {
       if (opts.readOnly) imap.examine(opts.mailbox);
       else imap.select(opts.mailbox);
-      let uids = imap.uidSearch(opts.keys, opts.searchCharset);
+      let uids = sort(toA(imap.uidSearch(opts.keys, opts.searchCharset) ?? []));
       if (String(opts.what) === "last") uids.reverse();
       if (Number.isInteger(opts.count)) {
         if ((opts.count as number) < 0) throw new ArgumentError("negative array size");
@@ -125,7 +126,7 @@ export class IMAP extends Retriever {
 
     return this.start(undefined, (imap) => {
       imap.select(mailbox);
-      for (const uid of imap.uidSearch(["ALL"])) {
+      for (const uid of imap.uidSearch(["ALL"])!) {
         imap.uidStore(uid, "+FLAGS", [TopLevel.Net!.IMAP!.DELETED]);
       }
       return imap.expunge();

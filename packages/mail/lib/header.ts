@@ -170,7 +170,7 @@ export class Header {
   }
 
   hasMimeVersion(): boolean {
-    return this.fields.isHasField("Mime-Version");
+    return this.fields.isHasField("MIME-Version");
   }
 
   /** @internal */
