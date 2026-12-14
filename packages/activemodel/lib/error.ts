@@ -3,6 +3,7 @@ import {
   humanize,
   deepDup,
   isPlainObject,
+  runLoadHooks,
   underscore,
 } from "@blazetrails/activesupport";
 import { except } from "@blazetrails/ruby-compat/hash";
@@ -313,3 +314,5 @@ export class Error {
 Error.prototype.eql = Error.prototype.equals;
 
 ActiveModel.Error = Error;
+
+runLoadHooks("active_model_error", Error);

@@ -1,4 +1,4 @@
-import { deepDup, indexWith, reverseMergeBang } from "@blazetrails/activesupport";
+import { indexWith, reverseMergeBang } from "@blazetrails/activesupport";
 import { Attribute } from "./attribute.js";
 import type { LazyAttributeHash } from "./attribute-set/builder.js";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
@@ -102,7 +102,7 @@ export class AttributeSet {
   }
 
   deepDup(): AttributeSet {
-    return new AttributeSet(transformValues(this.attributes(), (attr) => deepDup(attr)));
+    return new AttributeSet(transformValues(this.attributes(), (attr) => attr.dupOrShare()));
   }
 
   initializeDup(_: AttributeSet): void {

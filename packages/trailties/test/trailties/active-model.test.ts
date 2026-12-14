@@ -4,14 +4,14 @@ import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { Trailtie, type ActiveModelConfig } from "../../lib/trailties/active-model.js";
 import { Deprecators } from "@blazetrails/activesupport";
 let deprecators: Deprecators;
-let app: { deprecators: Deprecators };
+let app: { deprecators: Deprecators; config: typeof Trailtie.config };
 import { SecurePassword } from "@blazetrails/activemodel";
 import { Error as ActiveModelError } from "@blazetrails/activemodel";
 
 describe("RailtieTest", () => {
   beforeEach(() => {
     deprecators = new Deprecators();
-    app = { deprecators };
+    app = { deprecators, config: Trailtie.config };
     Trailtie.config.set("activeModel", {});
   });
 

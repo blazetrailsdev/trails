@@ -157,6 +157,14 @@ export abstract class Attribute {
     return new Ctor(this.name, this.valueBeforeTypeCast, type, this.originalAttribute);
   }
 
+  dupOrShare(): Attribute {
+    if (this.type!.isMutable()) {
+      return this.dup();
+    } else {
+      return this;
+    }
+  }
+
   abstract typeCast(value: unknown): unknown;
 
   isInitialized(): boolean {

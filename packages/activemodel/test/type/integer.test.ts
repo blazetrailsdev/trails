@@ -4,6 +4,13 @@ import { assertNil } from "@blazetrails/activesupport/testing/assertions";
 import * as Types from "../../lib/index.js";
 import { IntegerType as Integer } from "../../lib/type/integer.js";
 import { RangeError } from "../../lib/errors.js";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import {
+  rbFSend,
+  rbObjIvarSet,
+  rbObjRemoveInstanceVariable,
+} from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 
 describe("IntegerTest", () => {
@@ -127,5 +134,45 @@ describe("IntegerTest", () => {
     expect(() => type.serializeCastValue(-2147483649)).toThrow(RangeError);
 
     expect(() => type.serializeCastValue(2147483648)).toThrow(RangeError);
+  });
+
+  it("deserialising type without @max/@min", () => {
+    const type = new Integer();
+
+    rbObjRemoveInstanceVariable(type, "@max");
+    rbObjRemoveInstanceVariable(type, "@min");
+    rbObjIvarSet(
+      type,
+      "@range",
+      new Range(rbFSend(type, "minValue") as number, rbFSend(type, "maxValue") as number, true),
+    );
+
+    expect(type.serialize(42)).toEqual(42);
+    expect(type.serialize(-1)).toEqual(-1);
+    assertNil(type.serialize(null));
+
+    expect(() => type.serialize(2 ** 31)).toThrow(RangeError);
+  });
+
+  it("long strings are truncated before being cast", () => {
+    const type = new Types.IntegerType();
+    expect(type.cast("1".repeat(17))).toEqual(toI("1".repeat(16)));
+  });
+
+  it("strings within the byte cap are cast normally", () => {
+    const type = new Types.IntegerType();
+    expect(type.cast("1234567890123456")).toEqual(1234567890123456);
+    expect(type.cast("42-some-slug")).toEqual(42);
+  });
+
+  it("Marshal round-trip preserves behaviour", () => {
+    const type = new Integer();
+    const restored = Marshal.load(Marshal.dump(type)) as Integer;
+
+    expect(restored.serialize(42)).toEqual(42);
+    expect(restored.serialize(-1)).toEqual(-1);
+    assertNil(restored.serialize(null));
+
+    expect(() => restored.serialize(2 ** 31)).toThrow(RangeError);
   });
 });

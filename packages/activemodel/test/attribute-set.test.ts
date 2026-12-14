@@ -8,6 +8,7 @@ import { IntegerType } from "../lib/type/integer.js";
 import { StringType } from "../lib/type/string.js";
 import { assertNil } from "@blazetrails/activesupport/testing/assertions";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 describe("AttributeSetTest", () => {
   it("building a new set from raw attributes", () => {
@@ -285,6 +286,33 @@ describe("AttributeSetTest", () => {
     expect(attributeSet.equals(null)).toEqual(false);
     expect(attributeSet.equals(1)).toEqual(false);
     expect(attributeSet.equals(attributeSet)).toEqual(true);
+  });
+
+  class CustomMutableType extends ValueType {
+    serialize(value: unknown): unknown {
+      if (value == null) return null;
+      return JSON.stringify(value);
+    }
+
+    deserialize(value: unknown): unknown {
+      if (value == null) return null;
+      return JSON.parse(value as string);
+    }
+
+    isChangedInPlace(oldValue: unknown, newValue: unknown): boolean {
+      return !rbEqual(this.deserialize(oldValue), newValue);
+    }
+  }
+
+  it("custom type is mutable", () => {
+    const type = new CustomMutableType();
+    const attributeSet = new Builder({ foo: type }).buildFromDatabase({ foo: "[]" });
+
+    attributeSet.getAttribute("foo").value();
+
+    const dup = attributeSet.deepDup();
+    (dup.getAttribute("foo").value() as string[]).push("2");
+    expect(attributeSet.getAttribute("foo").value()).not.toEqual(dup.getAttribute("foo").value());
   });
 
   function attributesWithUninitializedKey(): AttributeSet {

@@ -1,4 +1,13 @@
-import { camelize, include, isPresent, TopLevel } from "@blazetrails/activesupport";
+import {
+  camelize,
+  type Duration,
+  include,
+  isPlainObject,
+  isPresent,
+  minutes,
+  runLoadHooks,
+  TopLevel,
+} from "@blazetrails/activesupport";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -6,7 +15,12 @@ import { Validations } from "./validations.js";
 import { Model } from "./model.js";
 
 const MAX_PASSWORD_LENGTH_ALLOWED = 72;
+
+const DEFAULT_RESET_TOKEN_EXPIRES_IN = minutes(15);
+
 const textEncoder = new TextEncoder();
+
+type ResetToken = boolean | { expiresIn?: number | Duration };
 
 export class SecurePassword {
   static minCost: boolean = false;
@@ -17,7 +31,7 @@ export namespace SecurePassword {
   export interface ClassMethods {
     hasSecurePassword(
       attribute?: string,
-      options?: { validations?: boolean; resetToken?: boolean },
+      options?: { validations?: boolean; resetToken?: ResetToken },
     ): void;
   }
 
@@ -32,7 +46,10 @@ export namespace SecurePassword {
 export function hasSecurePassword(
   this: object,
   attribute: string = "password",
-  options: { validations?: boolean; resetToken?: boolean } = {},
+  {
+    validations = true,
+    resetToken = true,
+  }: { validations?: boolean; resetToken?: ResetToken } = {},
 ) {
   try {
     if (TopLevel.BCrypt === undefined) throw new LoadError("cannot load such file -- bcrypt");
@@ -44,8 +61,6 @@ export function hasSecurePassword(
     throw error;
   }
 
-  const validations = options.validations !== false;
-  const resetToken = options.resetToken !== false;
   const digestAttr = `${attribute}_digest`;
   const challengeAttr = `${attribute}Challenge`;
 
@@ -91,10 +106,25 @@ export function hasSecurePassword(
 
   const tokenHost = this as TokenHost;
   if (resetToken && typeof tokenHost.generatesTokenFor === "function") {
-    tokenHost.generatesTokenFor(`${attribute}_reset`, { expiresIn: 15 * 60 }, (record: Model) => {
-      const salt = publicSend(record, `${attribute}Salt`) as string | null;
-      return salt?.slice(-10) ?? null;
+    const resetTokenExpiresIn = isPlainObject(resetToken)
+      ? resetToken.expiresIn
+      : DEFAULT_RESET_TOKEN_EXPIRES_IN;
+
+    Object.defineProperty(tokenHost.prototype, `${attribute}ResetTokenExpiresIn`, {
+      get() {
+        return resetTokenExpiresIn;
+      },
+      configurable: true,
     });
+
+    tokenHost.generatesTokenFor(
+      `${attribute}_reset`,
+      { expiresIn: resetTokenExpiresIn },
+      (record: Model) => {
+        const salt = publicSend(record, `${attribute}Salt`) as string | null;
+        return salt?.slice(-10) ?? null;
+      },
+    );
 
     const findByMethod = `findBy${camelize(attribute)}ResetToken`;
     Object.defineProperty(this, findByMethod, {
@@ -115,9 +145,10 @@ export function hasSecurePassword(
 }
 
 interface TokenHost {
+  prototype: object;
   generatesTokenFor?: (
     purpose: string,
-    options: { expiresIn?: number },
+    options: { expiresIn?: number | Duration },
     block: (record: Model) => unknown,
   ) => void;
   findByTokenFor?: (purpose: string, token: string) => unknown;
@@ -129,7 +160,7 @@ function publicSend(record: object, name: string): unknown {
 }
 
 export class InstanceMethodsOnActivation {
-  constructor(attribute: string, options: { resetToken: boolean }) {
+  constructor(attribute: string, options: { resetToken: ResetToken }) {
     const digestAttr = `${attribute}_digest`;
     const passwordIvar = `_${attribute}`;
     const confirmationIvar = `_${attribute}Confirmation`;
@@ -219,3 +250,5 @@ export class InstanceMethodsOnActivation {
 function publicSendWriter(record: object, name: string, value: unknown): void {
   Reflect.set(record, name, value);
 }
+
+runLoadHooks("active_model_secure_password", SecurePassword);

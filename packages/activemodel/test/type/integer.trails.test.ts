@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { BigDecimal } from "@blazetrails/activesupport";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import * as Types from "../../lib/index.js";
 
@@ -27,7 +28,7 @@ describe("IntegerType", () => {
 
   it("deserialize on booleans bypasses Numeric helper (Rails to_i path)", () => {
     expect(type.deserialize(false)).toBeNull();
-    expect(type.deserialize(true)).toBeNull();
+    expect(() => type.deserialize(true)).toThrow(NoMethodError);
   });
 
   it("casts a BigDecimal through its to_i", () => {
@@ -106,7 +107,7 @@ describe("IntegerType", () => {
     );
   });
 
-  it("holds exact 64-bit endpoints in its @range", () => {
+  it("holds exact 64-bit endpoints in its @max and @min", () => {
     const bigint = new Types.IntegerType({ limit: 8 });
     expect(bigint.serialize(-9223372036854775808n)).toBe(-9223372036854775808n);
     expect(() => bigint.serialize(-9223372036854775809n)).toThrow(
@@ -114,11 +115,27 @@ describe("IntegerType", () => {
     );
   });
 
-  it("dumps and loads its @range through YAML", () => {
+  it("dumps and loads its @max and @min through YAML", () => {
     const yaml = Psych.dump(new Types.IntegerType());
-    expect(yaml).toContain("range: !ruby/range");
+    expect(yaml).toContain("max: 2147483648");
+    expect(yaml).toContain("min: -2147483648");
     const loaded = Psych.unsafeLoad(yaml) as InstanceType<typeof Types.IntegerType>;
     expect(loaded.serialize(2147483647)).toBe(2147483647);
     expect(() => loaded.serialize(2147483648)).toThrow("out of range");
   });
+
+  it.each([new Types.IntegerType(), new Types.BigIntegerType()])(
+    "reads a binary String as Ruby's String arm does",
+    (integer) => {
+      const binary = (str: string) => new TextEncoder().encode(str);
+
+      expect(integer.deserialize(binary("12"))).toBe(12);
+      expect(integer.deserialize(binary(""))).toBeNull();
+      expect(integer.cast(binary("12"))).toBe(12);
+      expect(integer.cast(binary("1".repeat(17)))).toBe(1111111111111111);
+      expect(integer.serialize(binary("12"))).toBe(12);
+      expect(integer.serialize(binary("0"))).toBe(0);
+      expect(integer.serialize(binary("abc"))).toBeNull();
+    },
+  );
 });

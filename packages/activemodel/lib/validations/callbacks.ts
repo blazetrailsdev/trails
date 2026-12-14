@@ -71,11 +71,12 @@ type Conditional = ((record: unknown) => boolean) | string;
 
 interface CallbackOptions {
   on?: string | string[] | null;
+  exceptOn?: string | string[] | null;
   if?: Conditional | Conditional[];
+  unless?: Conditional | Conditional[];
 }
 
 export type ValidationCallbackOptions = CallbackOptions & {
-  unless?: Conditional | Conditional[];
   prepend?: boolean;
 };
 
@@ -106,6 +107,18 @@ export function setOptionsForCallback(options: CallbackOptions): void {
       (o: unknown) =>
         isIntersect(options.on as string[], array((o as CallbackHostRecord).validationContext)),
       ...array(options.if),
+    ];
+  }
+
+  if ("exceptOn" in options) {
+    options.exceptOn = array(options.exceptOn);
+    options.unless = [
+      (o: unknown) =>
+        isIntersect(
+          options.exceptOn as string[],
+          array((o as CallbackHostRecord).validationContext),
+        ),
+      ...array(options.unless),
     ];
   }
 }

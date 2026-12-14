@@ -1,4 +1,6 @@
+import { include } from "@blazetrails/activesupport";
 import { ValueType } from "./value.js";
+import { Immutable } from "./helpers/immutable.js";
 
 export class BooleanType extends ValueType<boolean> {
   static readonly FALSE_VALUES: ReadonlySet<unknown> = new Set([
@@ -39,3 +41,5 @@ export class BooleanType extends ValueType<boolean> {
     return !BooleanType.FALSE_VALUES.has(value);
   }
 }
+
+include(BooleanType, Immutable);

@@ -1,7 +1,8 @@
-import { BigDecimal, Duration } from "@blazetrails/activesupport";
+import { BigDecimal, Duration, include } from "@blazetrails/activesupport";
 import { rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { ValueType } from "./value.js";
+import { Immutable } from "./helpers/immutable.js";
 
 export interface ImmutableStringTypeOptions {
   precision?: number | null;
@@ -52,3 +53,5 @@ export class ImmutableStringType extends ValueType<string> {
     else return Object.freeze(toS(value));
   }
 }
+
+include(ImmutableStringType, Immutable);

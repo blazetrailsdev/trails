@@ -98,11 +98,15 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   override set(key: string, value: V): this {
-    return this.regularWriter(this.convertKey(key), this.convertValue(value, "assignment"));
+    return this.regularWriter(
+      this.convertKey(key),
+      this.convertValue(value, { conversion: "assignment" }),
+    );
   }
 
-  store(key: string, value: V): this {
-    return this.set(key, value);
+  store(key: string, value: V, { convertValue = true }: { convertValue?: boolean } = {}): this {
+    if (convertValue) value = this.convertValue(value, { conversion: "assignment" });
+    return this.regularWriter(this.convertKey(key), value);
   }
 
   regularWriter(key: string, value: V): this {
@@ -609,7 +613,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return typeof key === "string" && key.startsWith(":") ? key.slice(1) : (key as string);
   }
 
-  private convertValue(value: V, conversion?: string): V {
+  private convertValue(value: V, { conversion = null }: { conversion?: string | null } = {}): V {
     if (value instanceof Hash && rbObjRespondTo(value, "nestedUnderIndifferentAccess")) {
       return (
         value as unknown as { nestedUnderIndifferentAccess(): V }
@@ -624,7 +628,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
         array = [...array];
       }
       for (let i = 0; i < array.length; i++) {
-        array[i] = this.convertValue(array[i] as V, conversion);
+        array[i] = this.convertValue(array[i] as V, { conversion });
       }
       return array as V;
     } else {
