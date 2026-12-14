@@ -50,6 +50,7 @@ describe("Dalli::Client", () => {
     expect(client.ttlOrDefault(" 300\n")).toBe(300);
     expect(() => client.ttlOrDefault("abc")).toThrow('ttl must be an Integer, got "abc"');
     expect(client.validateUint64Bang("amt", " 300\n")).toBe(300n);
+    expect(() => client.validateUint64Bang("amt", "abc")).toThrow(ArgumentError);
   });
 
   it("raises Integer's ArgumentError for a max_response_bytes that is not a number", () => {

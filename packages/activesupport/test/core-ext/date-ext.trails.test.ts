@@ -145,6 +145,7 @@ describe("Date#plus and #minus with a Duration", () => {
   it("accepts a Duration at the type level and dispatches to its since and ago", () => {
     const today = new RubyDate(2005, 2, 21);
     expect(today.plus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 22));
+    expect(RubyDate.current().plus(Duration.days(1))).toEqualRuby(RubyDate.current().plus(1));
     expect(today.minus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 20));
   });
 });

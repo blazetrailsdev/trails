@@ -101,6 +101,13 @@ describe("DeprecationProxy#method_missing ==", () => {
     expect(await assertDeprecated("@count.==", deprecator, () => rbEqual(proxy, 1))).toBe(true);
   });
 
+  it("sends new to a Class target", async () => {
+    const proxy = new DeprecatedObjectProxy(Owner, ":bomb:", deprecator) as unknown as {
+      new: () => unknown;
+    };
+    expect(await assertDeprecated(/:bomb:/, deprecator, () => proxy.new())).toBeInstanceOf(Owner);
+  });
+
   it("is not reached from String#== on the target side, as rb_str_equal's to_str probe misses", () => {
     const proxy = new DeprecatedObjectProxy("foo", ":bomb:", deprecator);
     expect(rbEqual("foo", proxy)).toBe(false);
