@@ -79,9 +79,9 @@ const NEXT_TIMES: [string, string, string?, string?][] = [
   ["0 0 29 2 0,6", "2022-02-05 00:00:00", "2021-12-27 09:47:00", "UTC"],
   ["0 0 11 * 3-6", "2021-12-29 00:00:00", "2021-12-27 09:47:00"],
 
-  ["0 9 * * sat%2", "2019-01-12 09:00:00", "2019-01-01 09:00:00"],
-  ["0 10 * * sun%2", "2019-04-21 10:00:00", "2019-04-11 09:00:00", "Europe/Berlin"],
-  ["0 10 * * sun%2+1", "2019-04-14 10:00:00", "2019-04-11 09:00:00", "Europe/Berlin"],
+  ["0 9 * * sat%2", "2019-01-05 09:00:00", "2019-01-01 09:00:00"],
+  ["0 10 * * sun%2", "2019-04-14 10:00:00", "2019-04-11 09:00:00", "Europe/Berlin"],
+  ["0 10 * * sun%2+1", "2019-04-21 10:00:00", "2019-04-11 09:00:00", "Europe/Berlin"],
 
   ["59 23 * * 2", "2021-02-02 23:59:00", "2021-02-02 00:00:00"],
   ["59 23 * * 2", "2021-02-02 23:59:00", "2021-02-02 00:00:00", "UTC"],
@@ -106,6 +106,11 @@ const NEXT_TIMES: [string, string, string?, string?][] = [
   ["59 6 1-7 * 2&", "2020-04-07 06:59", "2020-03-15", "UTC"],
   ["59 6 1-7& * 2", "2020-04-07 06:59", "2020-03-15", "UTC"],
   ["59 6 1-7& * 2&", "2020-04-07 06:59", "2020-03-15", "UTC"],
+
+  ["0 0 1 jan *", "2026-01-01 00:00", "2025-02-26", "Australia/Melbourne"],
+  ["0 0 1 jan *", "2026-01-01 00:00", "2025-02-27", "Australia/Melbourne"],
+
+  ["0 0 1 jan *", "2026-01-01 00:00", "2025-02-27", "Europe/Zurich"],
 ];
 
 const pointsOf = (n: number, block: () => string): string =>
@@ -671,10 +676,10 @@ describe("Fugit::Cron", () => {
         const t0 = Time.utc(2022, 9, 12, 12, 1, 1, 0);
         const nt = Cron.doParse("30 14 * * 4%4+3 Australia/Melbourne").nextTime(t0);
 
-        expect(nt.toString()).toMatch(/^2022-09-22 04:30:00 (Z|\+0000)$/);
+        expect(nt.toString()).toMatch(/^2022-09-29 04:30:00 (Z|\+0000)$/);
 
         inZone("Australia/Melbourne", () => {
-          expect(nt.toT().toS()).toEqual("2022-09-22 14:30:00 +1000");
+          expect(nt.toT().toS()).toEqual("2022-09-29 14:30:00 +1000");
         });
       });
     });
@@ -753,10 +758,10 @@ describe("Fugit::Cron", () => {
     ["21 0 * * 1%2 America/Sao_Paulo", "2024-03-04 04:21:00", "2024-03-13 12:00", "Europe/Paris"],
     ["21 0 * * 1%2 America/Santarem", "2024-03-04 04:21:00", "2024-03-13 12:00", "Europe/Paris"],
 
-    ["20 0 * * 2%4 Europe/London", "2024-03-12 01:20:00", "2024-03-21 12:00", "Europe/Paris"],
-    ["20 0 * * 2%4 Etc/UTC", "2024-03-12 01:20:00", "2024-03-21 12:00", "Europe/Paris"],
-    ["20 9 * * 2%4 Australia/Melbourne", "2024-03-11 23:20:00", "2024-03-21 12:00", "Europe/Paris"],
-    ["0 7 * * 2%2 America/Bogota", "2024-03-12 13:00:00", "2024-03-21 12:00", "Europe/Paris"],
+    ["20 0 * * 2%4 Europe/London", "2024-03-19 01:20:00", "2024-03-21 12:00", "Europe/Paris"],
+    ["20 0 * * 2%4 Etc/UTC", "2024-03-19 01:20:00", "2024-03-21 12:00", "Europe/Paris"],
+    ["20 9 * * 2%4 Australia/Melbourne", "2024-03-18 23:20:00", "2024-03-21 12:00", "Europe/Paris"],
+    ["0 7 * * 2%2 America/Bogota", "2024-03-19 13:00:00", "2024-03-21 12:00", "Europe/Paris"],
   ];
 
   describe("#previous_time", () => {
@@ -955,6 +960,8 @@ describe("Fugit::Cron", () => {
         ["@midnight", "0 0 * * *"],
         ["@noon", "0 12 * * *"],
         ["@hourly", "0 * * * *"],
+        ["@yearly Asia/Kuala_Lumpur", "0 0 1 1 * Asia/Kuala_Lumpur"],
+        ["@noon Asia/Jakarta", "0 12 * * * Asia/Jakarta"],
         ["5 0 * * *", "5 0 * * *"],
         ["15 14 1 * *", "15 14 1 * *"],
         ["0 22 * * 1-5", "0 22 * * 1,2,3,4,5"],
@@ -1275,6 +1282,9 @@ describe("Fugit::Cron", () => {
       ["0 0 L * *", "0 0 -1 * *"],
       ["23 1-15/2 * * *", "23 1,3,5,7,9,11,13,15 * * *"],
       ["* * * * sun#L", "* * * * 0#-1"],
+      ["0 0 12,13 * 1-5&", "0 0 12,13 * 1,2,3,4,5&"],
+      ["0 0 12,13& * 1-5", "0 0 12,13 * 1,2,3,4,5&"],
+      ["0 0 12,13& * 1-5&", "0 0 12,13 * 1,2,3,4,5&"],
     ];
 
     for (const [source, target] of cronS) {
@@ -1429,7 +1439,7 @@ describe("Fugit::Cron", () => {
   });
 
   describe("#within", () => {
-    it("returns all the occurences within a given time period", () => {
+    it("returns all the occurrences within a given time period", () => {
       const c = Fugit.parseCron("0 12 * * mon#2")!;
 
       inZone("UTC", () => {
@@ -1447,7 +1457,7 @@ describe("Fugit::Cron", () => {
       });
     });
 
-    it("returns all the occurences within a start time and an end time", () => {
+    it("returns all the occurrences within a start time and an end time", () => {
       const c = Fugit.parseCron("0 12 * * mon#2")!;
 
       inZone("UTC", () => {
@@ -1461,6 +1471,137 @@ describe("Fugit::Cron", () => {
           "2024-06-10 12:00:00 Z",
         ]);
       });
+    });
+  });
+
+  describe("the module % extension", () => {
+    describe("EtOrbi.rweek_ref = :iso / :monday", () => {
+      it('runs "0 12 * * sun%2+1,wed%3+1" as Wed+Sun then 1w pause', () => {
+        EtOrbi.rweekRef = ":monday";
+
+        expect(EtOrbi.rweekRef).toEqual("2018-12-31");
+
+        const r = Fugit.parseCron("0 12 * * 0%2+1,3%2+1")!
+          .next("2025-09-25")
+          .take(7)
+          .map((t) => `${t.strftime("%F %a")} ${t.rweek}`);
+
+        expect(r).toEqual([
+          "2025-09-28 Sun 351",
+          "2025-10-08 Wed 353",
+          "2025-10-12 Sun 353",
+          "2025-10-22 Wed 355",
+          "2025-10-26 Sun 355",
+          "2025-11-05 Wed 357",
+          "2025-11-09 Sun 357",
+        ]);
+      });
+    });
+
+    describe("EtOrbi.rweek_ref = :us / :sunday", () => {
+      it('runs "0 12 * * sun%2+1,wed%3+1" as Sun+Wed then 1w pause', () => {
+        try {
+          EtOrbi.rweekRef = ":sunday";
+
+          expect(EtOrbi.rweekRef).toEqual("2018-12-30");
+
+          const r = Fugit.parseCron("0 12 * * 0%2+1,3%2+1")!
+            .next("2025-09-25")
+            .take(7)
+            .map((t) => `${t.strftime("%F %a")} ${t.rweek}`);
+
+          expect(r).toEqual([
+            "2025-10-05 Sun 353",
+            "2025-10-08 Wed 353",
+            "2025-10-19 Sun 355",
+            "2025-10-22 Wed 355",
+            "2025-11-02 Sun 357",
+            "2025-11-05 Wed 357",
+            "2025-11-16 Sun 359",
+          ]);
+        } finally {
+          EtOrbi.rweekRef = ":iso";
+        }
+      });
+    });
+
+    it("runs every fourth week on Tuesday", () => {
+      const ts = Fugit.parseCron("20 0 * * 2%4")!.next("2025-09-25").take(14);
+
+      const tts = ts.map((t, i) => {
+        const tt = i > 0 ? ts[i - 1] : null;
+        const d = tt ? t.rday - tt.rday : 0;
+        return `${t.strftime("%F %a")} ${t.rweek} +${d}`;
+      });
+
+      expect(tts).toEqual([
+        "2025-09-30 Tue 352 +0",
+        "2025-10-28 Tue 356 +28",
+        "2025-11-25 Tue 360 +28",
+        "2025-12-23 Tue 364 +28",
+        "2026-01-20 Tue 368 +28",
+        "2026-02-17 Tue 372 +28",
+        "2026-03-17 Tue 376 +28",
+        "2026-04-14 Tue 380 +28",
+        "2026-05-12 Tue 384 +28",
+        "2026-06-09 Tue 388 +28",
+        "2026-07-07 Tue 392 +28",
+        "2026-08-04 Tue 396 +28",
+        "2026-09-01 Tue 400 +28",
+        "2026-09-29 Tue 404 +28",
+      ]);
+    });
+
+    it("runs every fourth week and fourth week + 1 on Wednesday", () => {
+      let ts = Fugit.parseCron("12 0 * * wed%4,wed%4+1")!.next("2025-09-25").take(14);
+
+      let tts = ts.map((t, i) => {
+        const tt = i > 0 ? ts[i - 1] : null;
+        const d = tt ? t.rday - tt.rday : 0;
+        return `${t.strftime("%F %a")} ${t.rweek} +${d}`;
+      });
+
+      expect(tts).toEqual([
+        "2025-10-01 Wed 352 +0",
+        "2025-10-08 Wed 353 +7",
+        "2025-10-29 Wed 356 +21",
+        "2025-11-05 Wed 357 +7",
+        "2025-11-26 Wed 360 +21",
+        "2025-12-03 Wed 361 +7",
+        "2025-12-24 Wed 364 +21",
+        "2025-12-31 Wed 365 +7",
+        "2026-01-21 Wed 368 +21",
+        "2026-01-28 Wed 369 +7",
+        "2026-02-18 Wed 372 +21",
+        "2026-02-25 Wed 373 +7",
+        "2026-03-18 Wed 376 +21",
+        "2026-03-25 Wed 377 +7",
+      ]);
+
+      ts = Fugit.parseCron("12 0 * * wed%4+1,wed%4")!.next("2025-09-25").take(14);
+
+      tts = ts.map((t, i) => {
+        const tt = i > 0 ? ts[i - 1] : null;
+        const d = tt ? t.rday - tt.rday : 0;
+        return `${t.strftime("%F %a")} ${t.rweek} +${d}`;
+      });
+
+      expect(tts).toEqual([
+        "2025-10-01 Wed 352 +0",
+        "2025-10-08 Wed 353 +7",
+        "2025-10-29 Wed 356 +21",
+        "2025-11-05 Wed 357 +7",
+        "2025-11-26 Wed 360 +21",
+        "2025-12-03 Wed 361 +7",
+        "2025-12-24 Wed 364 +21",
+        "2025-12-31 Wed 365 +7",
+        "2026-01-21 Wed 368 +21",
+        "2026-01-28 Wed 369 +7",
+        "2026-02-18 Wed 372 +21",
+        "2026-02-25 Wed 373 +7",
+        "2026-03-18 Wed 376 +21",
+        "2026-03-25 Wed 377 +7",
+      ]);
     });
   });
 });

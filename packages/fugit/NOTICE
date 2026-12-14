@@ -3,19 +3,19 @@
 
 This package is a TypeScript port of:
 
-  fugit v1.11.1 (https://github.com/floraison/fugit), licensed under MIT
+  fugit v1.12.1 (https://github.com/floraison/fugit), licensed under MIT
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 
 Original copyrights:
 
-  fugit — Copyright (c) 2017-2024, John Mettraux, jmettraux+flor@gmail.com
+  fugit — Copyright (c) 2017-2025, John Mettraux, jmettraux+flor@gmail.com
 
 LICENSE.txt (fugit)
 -------------------
 
 
-Copyright (c) 2017-2024, John Mettraux, jmettraux+flor@gmail.com
+Copyright (c) 2017-2025, John Mettraux, jmettraux+flor@gmail.com
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

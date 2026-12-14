@@ -1,11 +1,11 @@
 import { File } from "@blazetrails/ruby-compat/file";
 import { RUBY_VERSION } from "@blazetrails/ruby-compat/ruby-platform";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { block } from "@blazetrails/ruby-compat/hash";
-import { env as ENV, stdout as $stdout, rbArgv } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { puts } from "@blazetrails/ruby-compat/io";
 import { flatten, rbFArray } from "@blazetrails/ruby-compat/array";
 import type { main } from "./dsl-definition.js";
 import { FileList } from "./file-list.js";
@@ -62,14 +62,12 @@ export class TestTask extends TaskLib {
     self.desc(this.description);
     self.task(
       { [this.name as string]: rbFArray(this.deps) },
-      block(() =>
-        FileUtilsExt.verbose(this.verbose, async () => {
-          if (rbArgv().includes("--verbose")) {
-            puts.call($stdout, 'Use TESTOPTS="--verbose" to pass --verbose, etc. to runners.');
-          }
+      block(() => {
+        const effectiveVerbose = this.verbose || FileUtilsExt.verboseFlag === true;
+        return FileUtilsExt.verbose(effectiveVerbose, async () => {
           const args =
             `${this.rubyOptsString()} ${this.runCode()} ` +
-            `${await this.fileListString()} ${this.optionList()}`;
+            `${await this.fileListString()} ${this.optionList({ verbose: effectiveVerbose })}`;
           await self.ruby(
             args,
             block((ok: unknown, status: RunStatus) => {
@@ -87,16 +85,24 @@ export class TestTask extends TaskLib {
               }
             }),
           );
-        }),
-      ),
+        });
+      }),
     );
     return this;
   }
 
-  optionList(): string {
-    return (
-      ENV["TESTOPTS"] || ENV["TESTOPT"] || ENV["TEST_OPTS"] || ENV["TEST_OPT"] || this.options || ""
-    );
+  optionList({ verbose = this.verbose }: { verbose?: boolean } = {}): string {
+    let opts =
+      ENV["TESTOPTS"] ??
+      ENV["TESTOPT"] ??
+      ENV["TEST_OPTS"] ??
+      ENV["TEST_OPT"] ??
+      this.options ??
+      "";
+    if (verbose && !stringSplit(opts).includes("-v")) {
+      opts = opts === "" ? "-v" : `${opts} -v`;
+    }
+    return opts;
   }
 
   rubyOptsString(): string {
@@ -114,8 +120,8 @@ export class TestTask extends TaskLib {
   }
 
   async fileList(): Promise<string[]> {
-    if (ENV["TEST"]) {
-      return (await FileList.get(ENV["TEST"]).toA()) as string[];
+    if (ENV["TEST"] != null) {
+      return (await FileList.get(stringSplit(ENV["TEST"], ",")).toA()) as string[];
     } else {
       let result: string[] = [];
       if (this._testFiles != null) {

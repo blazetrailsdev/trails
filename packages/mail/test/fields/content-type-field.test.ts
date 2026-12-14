@@ -120,7 +120,7 @@ describe("Mail::ContentTypeField", () => {
   });
 
   describe("class methods", () => {
-    // PERMANENT-SKIP: red under MRI 3.3 too, `Mail.something_random` (vendor/mail/2.8.1/lib/mail/mail.rb:252-254) seeds `Mail.uniq` negative, so the boundary holds a "-".
+    // PERMANENT-SKIP: red under MRI 3.3 too, `Mail.something_random` (vendor/mail/2.9.0/lib/mail/mail.rb:257-259) seeds `Mail.uniq` negative, so the boundary holds a "-".
     it.skip("should give back an initialized instance with a unique boundary", () => {
       const boundary = ContentTypeField.withBoundary("multipart/mixed");
       expect(boundary.encoded()).toMatch(
@@ -128,7 +128,7 @@ describe("Mail::ContentTypeField", () => {
       );
     });
 
-    // PERMANENT-SKIP: red under MRI 3.3 too, `Mail.something_random` (vendor/mail/2.8.1/lib/mail/mail.rb:252-254) seeds `Mail.uniq` negative, so the boundary holds a "-".
+    // PERMANENT-SKIP: red under MRI 3.3 too, `Mail.something_random` (vendor/mail/2.9.0/lib/mail/mail.rb:257-259) seeds `Mail.uniq` negative, so the boundary holds a "-".
     it.skip("should give back an initialized instance with different type with a unique boundary", () => {
       const boundary = ContentTypeField.withBoundary("multipart/alternative");
       expect(boundary.encoded()).toMatch(

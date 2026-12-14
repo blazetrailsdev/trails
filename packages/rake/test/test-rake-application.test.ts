@@ -192,6 +192,32 @@ describe("TestRakeApplication", () => {
     expect(app.systemDir()).toBe("__STD_SYS_DIR__");
   });
 
+  it("load from calculated system rakefile on windows", async () => {
+    await rakefileDefault();
+    vi.spyOn(app, "isWindows").mockReturnValue(true);
+
+    await app.handleOptions([]);
+    app.options.silent = true;
+    app.options.loadSystem = true;
+    app.options.rakelib = [];
+    await app.loadRakefile();
+
+    expect(app.systemDir()).toBe(File.join(Dir.home(), "Rake"));
+  });
+
+  it("load from calculated system rakefile on unix", async () => {
+    await rakefileDefault();
+    vi.spyOn(app, "isWindows").mockReturnValue(false);
+
+    await app.handleOptions([]);
+    app.options.silent = true;
+    app.options.loadSystem = true;
+    app.options.rakelib = [];
+    await app.loadRakefile();
+
+    expect(app.systemDir()).toBe(File.join(Dir.home(), ".rake"));
+  });
+
   it("terminal columns", () => {
     const oldRakeColumns = ENV["RAKE_COLUMNS"];
 
