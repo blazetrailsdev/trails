@@ -5446,26 +5446,68 @@ describe("countTsInternalNames — Rails-backed privates", () => {
     expect(countTsInternalNames("backend/memoize.ts", [memoize()], [], undefined, [])).toBe(2);
   });
 
-  it("does not count an @internal generator standing in for a public Rails method's block", () => {
-    const c = memoize();
-    const walkUp = { name: "walkUp", visibility: "public", internal: true, params: [] };
-    c.instanceMethods = [{ ...walkUp, generator: true }] as unknown as ClassInfo["instanceMethods"];
-    const count = (cls: ClassInfo, railsPublic?: Set<string>) =>
-      countTsInternalNames(
-        "backend/memoize.ts",
+  it("does not count an @internal generator standing in for the block of its owner's public Rails method", () => {
+    const entity = (short: string, name: string, takesBlock: boolean) =>
+      ({
+        name: short,
+        fqn: short,
+        info: {
+          name: short,
+          file: "file_system.rb",
+          instanceMethods: [{ name, visibility: "public", params: [], takesBlock }],
+          classMethods: [],
+        },
+      }) as never;
+    const count = (railsMethod: [string, string, boolean], generator = true): number => {
+      const keyed = new Set<string>();
+      const entities = [entity("FileSystem", "other", false), entity(...railsMethod)];
+      const blocks = collectAllowedNames(
+        entities,
+        "zeitwerk",
+        {},
+        new Map(),
+        {},
+        {},
+        {},
+        {},
+        [],
+        "file_system.rb",
+        [],
+        undefined,
+        "block",
+        keyed,
+      );
+      const walkUp = {
+        name: "walkUp",
+        visibility: "public",
+        internal: true,
+        params: [],
+        generator,
+      };
+      const cls = {
+        name: "FileSystem",
+        file: "file-system.ts",
+        instanceMethods: [walkUp],
+        classMethods: [],
+      } as unknown as ClassInfo;
+      const none = new Set<string>();
+      return countTsInternalNames(
+        "file-system.ts",
         [cls],
         [],
         undefined,
         [],
-        new Set(),
+        none,
         [],
-        undefined,
-        railsPublic,
+        none,
+        blocks,
+        keyed,
       );
-    expect(count(c, new Set(["walkUp"]))).toBe(0);
-    expect(count(c)).toBe(1);
-    c.instanceMethods = [walkUp] as unknown as ClassInfo["instanceMethods"];
-    expect(count(c, new Set(["walkUp"]))).toBe(1);
+    };
+    expect(count(["FileSystem", "walk_up", true])).toBe(0);
+    expect(count(["FileSystem", "walk_up", false])).toBe(1);
+    expect(count(["Walker", "walk_up", true])).toBe(1);
+    expect(count(["FileSystem", "walk_up", true], false)).toBe(1);
   });
 
   it("does not count a #-private field", () => {
