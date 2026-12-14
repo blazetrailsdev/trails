@@ -708,6 +708,16 @@ describe("ErrorsTest", () => {
     });
   });
 
+  it("import does not mutate the override options passed in", () => {
+    const person = new Person();
+    const originalError = new ModelError(new Person(), "name", ":invalid");
+
+    const options = { attribute: "age", type: "blank" };
+    person.errors.import(originalError, options);
+
+    expect(options).toEqual({ attribute: "age", type: "blank" });
+  });
+
   it("merge errors", () => {
     const errors = new Errors(new Person());
     errors.add("name", ":invalid");

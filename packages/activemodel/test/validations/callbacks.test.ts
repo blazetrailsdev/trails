@@ -91,8 +91,10 @@ class DogValidatorWithOnMultipleCondition extends Dog {
   static {
     this.beforeValidation(":setBeforeValidationMarkerOnContextA", { on: "context_a" });
     this.beforeValidation(":setBeforeValidationMarkerOnContextB", { on: "context_b" });
+    this.beforeValidation(":setBeforeValidationMarkerExceptOnContextA", { exceptOn: "context_a" });
     this.afterValidation(":setAfterValidationMarkerOnContextA", { on: "context_a" });
     this.afterValidation(":setAfterValidationMarkerOnContextB", { on: "context_b" });
+    this.afterValidation(":setAfterValidationMarkerExceptOnContextA", { exceptOn: "context_a" });
   }
 
   setBeforeValidationMarkerOnContextA(): void {
@@ -101,11 +103,17 @@ class DogValidatorWithOnMultipleCondition extends Dog {
   setBeforeValidationMarkerOnContextB(): void {
     this.history.push("before_validation_marker on context_b");
   }
+  setBeforeValidationMarkerExceptOnContextA(): void {
+    this.history.push("before_validation_marker except on context_a");
+  }
   setAfterValidationMarkerOnContextA(): void {
     this.history.push("after_validation_marker on context_a");
   }
   setAfterValidationMarkerOnContextB(): void {
     this.history.push("after_validation_marker on context_b");
+  }
+  setAfterValidationMarkerExceptOnContextA(): void {
+    this.history.push("after_validation_marker except on context_a");
   }
 }
 
@@ -170,7 +178,9 @@ describe("CallbacksWithMethodNamesShouldBeCalled", () => {
     await d.isValid("context_b");
     expect(d.history).toEqual([
       "before_validation_marker on context_b",
+      "before_validation_marker except on context_a",
       "after_validation_marker on context_b",
+      "after_validation_marker except on context_a",
     ]);
 
     d = new DogValidatorWithOnMultipleCondition();
@@ -186,13 +196,19 @@ describe("CallbacksWithMethodNamesShouldBeCalled", () => {
   it("on multiple condition is respected for validation without matching context", async () => {
     const d = new DogValidatorWithOnMultipleCondition();
     await d.isValid("save");
-    expect(d.history).toEqual([]);
+    expect(d.history).toEqual([
+      "before_validation_marker except on context_a",
+      "after_validation_marker except on context_a",
+    ]);
   });
 
   it("on multiple condition is respected for validation without context", async () => {
     const d = new DogValidatorWithOnMultipleCondition();
     await d.isValid();
-    expect(d.history).toEqual([]);
+    expect(d.history).toEqual([
+      "before_validation_marker except on context_a",
+      "after_validation_marker except on context_a",
+    ]);
   });
 
   it("before validation and after validation callbacks should be called", async () => {

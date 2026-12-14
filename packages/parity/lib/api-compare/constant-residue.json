@@ -339,7 +339,7 @@
     }
   },
   "activemodel": {
-    "rows": 104,
+    "rows": 105,
     "excluded": [],
     "unwalked": [
       "gem-version.ts::VERSION",

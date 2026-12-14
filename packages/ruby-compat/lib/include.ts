@@ -1474,8 +1474,8 @@ type ExtendedAll<M> = (M extends object ? (host: Extended<M>) => void : never) e
  * then `initialize_clone(orig)` dispatched on the copy, which is frozen after
  * that hook runs when the receiver is. The singleton class is copied, not
  * shared, so the clone's `extend()` registries are its own. A JS primitive is
- * MRI's `special_object_p` (:380-393) and is returned as is (:539), as is a
- * Temporal value; an array is allocated as one (`rb_obj_alloc`), so its
+ * MRI's `special_object_p` (:380-393) and is returned as is (:539), as are a
+ * boxed Float and a Temporal value; an array is allocated as one (`rb_obj_alloc`), so its
  * elements, which Ruby copies in `Array#initialize_copy` (`array.c:8613`,
  * `rb_ary_replace`), land on a real array, and so are a JS `Date`, `Map`, `Set`,
  * `RegExp` and typed array. A typed array is copied through the constructor
@@ -1497,7 +1497,7 @@ type ExtendedAll<M> = (M extends object ? (host: Extended<M>) => void : never) e
  */
 export function rbObjClone<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null) return obj;
+  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
   const frozen = Object.isFrozen(obj);
   if (!frozen && !isClassConstructor(obj)) {
     const clone = _plainDataClone(obj);
@@ -1543,7 +1543,7 @@ export function rbObjClone<T>(obj: T): T {
  */
 export function rbObjDup<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null) return obj;
+  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
   if (!isClassConstructor(obj)) {
     const proto = Object.getPrototypeOf(obj) as object | null;
     if (

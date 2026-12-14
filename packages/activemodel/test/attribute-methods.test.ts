@@ -288,6 +288,22 @@ describe("AttributeMethodsTest", () => {
     expect(klass.attributeAliases).toEqual({ bar: "foo" });
   });
 
+  it("#alias_attribute is idempotent when called multiple times with the same arguments", () => {
+    class klass extends ModelWithAttributes {
+      declare static aliasesByAttributeName: AttributeMethodsClassHalf["aliasesByAttributeName"];
+
+      static {
+        this.defineAttributeMethods("foo");
+        this.aliasAttribute("bar", "foo");
+        this.aliasAttribute("bar", "foo");
+        this.aliasAttribute("bar", "foo");
+      }
+    }
+
+    expect(klass.attributeAliases).toEqual({ bar: "foo" });
+    expect(klass.aliasesByAttributeName().get("foo")).toEqual(["bar"]);
+  });
+
   it("#define_attribute_methods generates attribute methods with spaces in their names", () => {
     try {
       ModelWithAttributesWithSpaces.defineAttributeMethods("foo bar");

@@ -37,6 +37,10 @@ export class DateTimeType extends ValueType<DateTimeCastResult> {
     return "datetime";
   }
 
+  isMutable(): boolean {
+    return true;
+  }
+
   /** @internal */
   protected castValue(value: unknown): DateTimeCastResult | null {
     if (typeof value !== "string")

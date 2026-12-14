@@ -1,3 +1,4 @@
+import { b } from "../lib/string/b.js";
 import { describe, it, expect } from "vitest";
 import { Complex } from "../lib/complex.js";
 import { FloatDomainError } from "../lib/float-domain-error.js";
@@ -188,6 +189,9 @@ describe("#to_f", () => {
     expect(toF(1.5)).toBe(1.5);
     expect(toF("12.5abc")).toBe(12.5);
     expect(toF("abc").valueOf()).toBe(0);
+    expect(toF(b("12.5abc"))).toBe(12.5);
+    expect(toI(b("12abc"))).toBe(12);
+    expect(toI(new Uint8Array([0xff]))).toBe(0);
     expect(toF({ toF: () => 2.5 })).toBe(2.5);
   });
 

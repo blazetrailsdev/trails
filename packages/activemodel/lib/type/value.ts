@@ -115,7 +115,7 @@ export class ValueType<T = unknown> {
   }
 
   isMutable(): boolean {
-    return false;
+    return true;
   }
 
   asJson(): never {

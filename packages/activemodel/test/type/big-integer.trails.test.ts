@@ -34,7 +34,8 @@ describe("BigIntegerType cast and serialize coverage", () => {
   it("BigInteger large values", () => {
     const type = Types.Type.lookup("big_integer");
     const large = "9999999999999999999999";
-    expect(type.cast(large)).toBe(BigInt(large));
+    expect(type.deserialize(large)).toBe(BigInt(large));
+    expect(type.serialize(large)).toBe(BigInt(large));
   });
 
   it("inherits from IntegerType", () => {
@@ -46,20 +47,21 @@ describe("BigIntegerType cast and serialize coverage", () => {
     expect(type.cast({})).toBeNull();
   });
 
-  it("large numeric string beyond MAX_SAFE_INTEGER casts to bigint with precision", () => {
+  it("a string past the 16-byte cap is truncated before it is cast", () => {
     const type = new BigIntegerType();
     const large = "99999999999999999999";
-    expect(type.cast(large)).toBe(BigInt(large));
+    expect(type.cast(large)).toBe(9999999999999999n);
+    expect(new BigIntegerType({ limit: 8 }).cast(large)).toBe(BigInt(large));
   });
 
   it("leading + in numeric string casts to bigint (Rails to_i accepts leading +)", () => {
-    const type = new BigIntegerType();
+    const type = new BigIntegerType({ limit: 8 });
     expect(type.cast("+42")).toBe(42);
     expect(type.cast("+99999999999999999999")).toBe(BigInt("99999999999999999999"));
   });
 
   it("numeric string with trailing characters extracts leading digits (Rails to_i)", () => {
-    const type = new BigIntegerType();
+    const type = new BigIntegerType({ limit: 8 });
     expect(type.cast("123abc")).toBe(123);
     expect(type.cast("99999999999999999999trailing")).toBe(BigInt("99999999999999999999"));
   });

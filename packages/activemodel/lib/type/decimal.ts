@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { ValueType } from "./value.js";
+import { Immutable } from "./helpers/immutable.js";
 import { Numeric } from "./helpers/numeric.js";
 
 const BIGDECIMAL_PRECISION = 18;
@@ -84,5 +85,7 @@ export class DecimalType extends ValueType<BigDecimal | number> {
     }
   }
 }
+
+include(DecimalType, Immutable);
 
 include(DecimalType, Numeric);
