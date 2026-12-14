@@ -1,7 +1,8 @@
 import { readFile } from "fs/promises";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
-import { PAPERS_RE, plan, toStage, type StagedFile } from "../lib/staged.js";
+import { activeVersion, SOURCES, sourceRoot } from "../../../vendor/sources.js";
+import { missingClones, PAPERS_RE, plan, toStage, type StagedFile } from "../lib/staged.js";
 
 const COMPARED = new Set(["rake", "thor"]);
 
@@ -23,7 +24,7 @@ describe("staged plan", () => {
         ],
         COMPARED,
       ),
-    ).toEqual({ conventions: false, papers: false, tables: [], records: [] });
+    ).toEqual({ conventions: false, papers: false, tables: [], records: [], staleTables: false });
   });
 
   it("rewrites the record for a class, constant or file that comes or goes", () => {
@@ -53,6 +54,20 @@ describe("staged plan", () => {
     });
   });
 
+  it.each([
+    "packages/parity/lib/conventions.ts",
+    "parity/conventions.ts",
+    "parity.config.ts",
+    "packages/rake/parity.config.ts",
+    "vendor/sources.ts",
+  ])("says %s may stale every package's tables, and rewrites none", (file) => {
+    expect(plan([edited(file)], COMPARED)).toMatchObject({
+      tables: [],
+      records: [],
+      staleTables: true,
+    });
+  });
+
   it("reads the papers inputs ci.yml gates", async () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const yml = await readFile(path.join(root, ".github/workflows/ci.yml"), "utf8");
@@ -60,8 +75,18 @@ describe("staged plan", () => {
   });
 });
 
+describe("missingClones", () => {
+  it("names a version directory a bump added and this worktree lacks", () => {
+    const [bumped, linked] = SOURCES;
+    expect(missingClones([bumped, linked], (file) => file === sourceRoot(linked))).toEqual([
+      `${bumped.name}/${activeVersion(bumped)}`,
+    ]);
+    expect(missingClones([bumped, linked], () => true)).toEqual([]);
+  });
+});
+
 describe("toStage", () => {
-  const none = { conventions: false, papers: false, tables: [], records: [] };
+  const none = { conventions: false, papers: false, tables: [], records: [], staleTables: false };
   const after = new Map([
     ["LICENSES.md", "1"],
     ["packages/rake/lib/constants.generated.ts", "2"],

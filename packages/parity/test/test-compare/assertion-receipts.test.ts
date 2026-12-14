@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
+import { testPathsManifest } from "../../../../vendor/sources.js";
 import {
   ASSERTION_RECEIPTS,
   ASSERTION_RECEIPTS_BY_PACKAGE,
@@ -64,17 +64,11 @@ describe("applyAssertionReceipts", () => {
     }
   });
 
-  it("merges every record a package's parity/assertion-receipts.ts exports", () => {
-    const root = new URL("../../../../", import.meta.url);
-    const dirs = ["packages", "examples"].flatMap((parent) =>
-      readdirSync(new URL(parent, root)).map((name) => `${parent}/${name}`),
-    );
-    const records = dirs.flatMap((dir) => {
-      const file = new URL(`${dir}/parity/assertion-receipts.ts`, root);
-      if (!existsSync(file)) return [];
-      return [...readFileSync(file, "utf8").matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
-    });
-    expect(Object.values(ASSERTION_RECEIPTS_BY_PACKAGE).length).toEqual(records.length);
+  it("keys each record by the test-compare package its export is named for", () => {
+    const compared = testPathsManifest();
+    const keys = Object.keys(ASSERTION_RECEIPTS_BY_PACKAGE);
+    expect(keys).toEqual(expect.arrayContaining(["chat", "did-you-mean", "rails-dom-testing"]));
+    for (const pkg of keys) expect(compared).toHaveProperty([pkg]);
   });
 
   it("keeps each package file's keys sorted", () => {

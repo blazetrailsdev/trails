@@ -12,7 +12,6 @@ const LCS_DIFF_REASON = "`LCSDiff`: needs the `diff-lcs` gem, which is not vendo
 
 export default {
   sources: [{ name: "thor", version: "v1.5.0" }],
-  marks: ["arm-throw", "extra-surface-internal"],
   units: [{ name: "thor", tsRoot: "packages/thor/lib", testRoot: "packages/thor/test/", privates: true }],
   unportedFiles: [
     {

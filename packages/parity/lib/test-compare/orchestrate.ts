@@ -102,21 +102,39 @@ async function railsCacheKey(): Promise<string | null> {
 }
 
 /**
- * True when `output/rails-tests.json` is already newer than every input — this
- * worktree is warm, so re-running Ruby would reproduce it byte for byte. Cheap
- * stats, checked before the shared cache so the common warm path never pays a
- * multi-MB read+rewrite. Unlike api-compare's extractor the Ruby side has no
+ * True when `output/rails-tests.json` is already newer than every input and holds
+ * every package: this worktree is warm, so re-running Ruby would reproduce it byte
+ * for byte. Checked before the shared cache so the common warm path never pays a
+ * multi-MB rewrite. Unlike api-compare's extractor the Ruby side has no
  * mtime gate of its own, so this is the only thing standing between a warm run
  * and the ~25s subprocess.
  */
-async function railsOutputFresh(railsOut: string): Promise<boolean> {
+export async function railsOutputFresh(
+  railsOut: string,
+  inputs: readonly string[] = RAILS_INPUTS,
+  packages: readonly string[] = Object.keys(testPathsManifest()),
+): Promise<boolean> {
   try {
     const outMtime = (await stat(railsOut)).mtimeMs;
-    const inMtimes = await Promise.all(RAILS_INPUTS.map((p) => stat(p).then((s) => s.mtimeMs)));
-    return inMtimes.every((m) => outMtime >= m);
+    const inMtimes = await Promise.all(inputs.map((p) => stat(p).then((s) => s.mtimeMs)));
+    return inMtimes.every((m) => outMtime >= m) && (await isWhole(railsOut, packages));
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether the manifest at `railsOut` holds every package of `packages`. A scoped
+ * `pnpm parity:changed` leaves one that holds only the units it compared.
+ */
+async function isWhole(
+  railsOut: string,
+  packages: readonly string[] = Object.keys(testPathsManifest()),
+): Promise<boolean> {
+  const body = await readFile(railsOut, "utf-8").catch(() => null);
+  if (body === null) return false;
+  const manifest = JSON.parse(body) as { packages: Record<string, unknown> };
+  return packages.every((pkg) => Object.hasOwn(manifest.packages, pkg));
 }
 
 /**
@@ -156,19 +174,21 @@ async function runRubyExtractShared(): Promise<void> {
 
 /**
  * Whether extraction can be skipped: `--cached` asked for it AND both
- * manifests are already on disk. A missing manifest falls back to a full run,
- * with the same two messages run.sh's bash version printed.
+ * manifests are already on disk, whole. A missing or scoped manifest falls back to
+ * a full run, with the same two messages run.sh's bash version printed.
  */
 async function cacheHit(cached: boolean): Promise<boolean> {
   if (!cached) return false;
   const present =
-    (await exists(join(OUTPUT_DIR, "rails-tests.json"))) &&
+    (await isWhole(join(OUTPUT_DIR, "rails-tests.json"))) &&
     (await exists(join(OUTPUT_DIR, "ts-tests.json")));
   if (present) {
     process.stdout.write("==> Using cached rails-tests.json + ts-tests.json (--cached)\n");
     return true;
   }
-  process.stderr.write("==> --cached requested but cache missing; running full extract\n");
+  process.stderr.write(
+    "==> --cached requested but cache missing or scoped; running full extract\n",
+  );
   return false;
 }
 

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiManifest, ClassInfo, InlinedFrom, MethodInfo } from "@blazetrails/parity/types";
 import type { InlinedFromPair } from "../../lib/api-compare/inlined-bodies.js";
-import {
-  MISSING_TAG_PACKAGES,
-  fixCitations,
-  inlinedFromFindings,
-} from "../../lib/api-compare/lint-inlined-from.js";
+import { fixCitations, inlinedFromFindings } from "../../lib/api-compare/lint-inlined-from.js";
 import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
@@ -412,29 +408,6 @@ describe("inlinedFromFindings", () => {
 
   it("leaves the missing-tag arm off for a package that is not enrolled", () => {
     expect(messages([])).toEqual([]);
-    expect(MISSING_TAG_PACKAGES).toEqual([
-      "actioncable",
-      "actioncontroller",
-      "actiondispatch",
-      "actionview",
-      "activerecord",
-      "activejob",
-      "activesupport",
-      "i18n",
-      "rack",
-      "rack-test",
-      "thor",
-      "trailties",
-      "warden",
-      "rack-attack",
-      "redis",
-      "dalli",
-      "controller-testing",
-      "responders",
-      "devise",
-      "useragent",
-      "connection-pool",
-    ]);
   });
 
   it("pairs a class by its name under a file-qualified key, and once when an index re-exports it", () => {

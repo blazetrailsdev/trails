@@ -188,12 +188,8 @@ link_source() {
       echo "      rm -rf $(printf %q "$src") && cp -r $(printf %q "$donor") $(printf %q "$src")" >&2
     else
       echo "      No sibling worktree has $rel either." >&2
-      if [[ "$rel" == vendor/* ]]; then
-        echo "      Re-run \`pnpm vendor:fetch\` from the main worktree." >&2
-      else
-        echo "      Restore $rel in the main worktree (from git, a backup, or" >&2
-        echo "      whatever process originally produced it) and re-run." >&2
-      fi
+      echo "      Restore $rel in the main worktree (from git, a backup, or" >&2
+      echo "      whatever process originally produced it) and re-run." >&2
     fi
     exit 1
   fi
@@ -230,36 +226,9 @@ echo "==> Linking upstream Ruby sources from main worktree"
 # that drives the symlink targets). Must run AFTER `pnpm install` since
 # tsx lives in node_modules/.bin.
 #
-# Per-source fallback: when origin/main adds a new source that local main
-# hasn't fetched yet, the symlink target doesn't exist in $MAIN_REPO. Fall
-# back to fetching that source directly in the new worktree (slower; only
-# this worktree, not future ones). When local main catches up, future
-# worktrees will symlink as usual.
-VENDOR_PATHS="$(cd "$TARGET" && pnpm --silent tsx vendor/fetch.ts --print-paths)"
-LOCK_JSON="$TARGET/vendor/sources.lock.json"
-while IFS= read -r src; do
-  name="$(basename "$(dirname "$src")")"
-  rel="vendor/$name/$(basename "$src")"
-  main_clone="$MAIN_REPO/$rel"
-  if [[ -e "$main_clone/.git" ]]; then
-    # Validate main's clone HEAD against the new worktree's lockfile.
-    # When local main lags origin/main on a ref bump, the clone exists but
-    # at the old SHA; symlinking it would just defer the failure to fetch.ts.
-    main_sha="$(git -C "$main_clone" rev-parse HEAD)"
-    # Read lockfile via env vars, not shell interpolation — worktree names
-    # can contain characters that would break a single-quoted JS literal.
-    want_sha="$(LOCKFILE="$LOCK_JSON" SOURCE_NAME="$name" node -e 'const fs=require("fs"); const lock=JSON.parse(fs.readFileSync(process.env.LOCKFILE,"utf8")); process.stdout.write(lock.sources[process.env.SOURCE_NAME]?.sha ?? "")')"
-    if [[ -n "$want_sha" && "$main_sha" != "$want_sha" ]]; then
-      echo "    $rel: main's clone HEAD ($main_sha) differs from target lockfile ($want_sha) — fetching into $TARGET"
-      ( cd "$TARGET" && pnpm --silent vendor:fetch --source "$name" )
-    else
-      link_source "$rel"
-    fi
-  else
-    echo "    $rel missing from main worktree — fetching into $TARGET (local main is behind)"
-    ( cd "$TARGET" && pnpm --silent vendor:fetch --source "$name" )
-  fi
-done <<< "$VENDOR_PATHS"
+# link-vendor.sh fetches a source into the new worktree when local main lacks
+# it or holds another sha; `pnpm vendor:link` runs it again after a bump.
+bash "$SCRIPT_DIR/link-vendor.sh" "$TARGET"
 
 WORKTREE_CREATED=0  # success — disable EXIT-trap cleanup
 

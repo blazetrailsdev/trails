@@ -2,7 +2,6 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
   sources: [{ name: "date", version: "v3.5.1" }],
-  marks: ["unexported"],
   units: [{ name: "date", tsRoot: "packages/date/lib", testRoot: "packages/date/test/" }],
   unportedFiles: [
     {

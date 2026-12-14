@@ -151,6 +151,7 @@
     "test:stubs": "pnpm parity:test:stubs",
     "papers": "tsx scripts/papers/cli.ts",
     "vendor:fetch": "parity vendor:fetch",
+    "vendor:link": "bash scripts/link-vendor.sh",
     "vendor:mirrors": "parity vendor:mirrors",
     "vendor:recite": "parity vendor:recite"
   },
