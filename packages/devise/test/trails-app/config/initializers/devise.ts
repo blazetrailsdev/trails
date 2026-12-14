@@ -1,7 +1,7 @@
 import { hours, include, onLoad } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
-import { Devise } from "../../../../lib/index.js";
-import "../../../../lib/orm/active-record.js";
+import { Devise } from "@blazetrails/devise";
+import "@blazetrails/devise/orm/active-record";
 import { LazyLoadTestModule } from "../../lib/lazy-load-test-module.js";
 
 Devise.setup((config) => {

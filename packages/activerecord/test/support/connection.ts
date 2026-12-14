@@ -15,16 +15,10 @@ import { stampCanonicalSchema } from "./canonical-schema-stamp.js";
 import {
   CONNECTION_LANES,
   DEFAULT_CONNECTION,
-  driverConfig,
-  mysqlPreparedStatements,
-  mysqlSettings,
-  postgresSettings,
-  SQLITE_FIXTURE_DATABASE,
-  SQLITE_FIXTURE_DATABASE_2,
+  arunitConfiguration,
   sqliteSiblingDatabase,
   type ConnectionName,
   type EnvReader,
-  type ServerSettings,
   type TestAdapterName,
 } from "./config.js";
 
@@ -54,10 +48,6 @@ interface NamedConnection {
 const ARUNIT_ENTRY_NAMES = ["arunit", "arunit2", "arunit_without_prepared_statements"] as const;
 type ArunitEntryName = (typeof ARUNIT_ENTRY_NAMES)[number];
 
-function serverHash(adapter: string, settings: ServerSettings): Record<string, unknown> {
-  return { adapter, ...driverConfig(settings) };
-}
-
 const CONNECTIONS: Record<ConnectionName, NamedConnection> = {
   sqlite3: {
     adapter: "sqlite3",
@@ -68,23 +58,19 @@ const CONNECTIONS: Record<ConnectionName, NamedConnection> = {
     adapter: "sqlite3",
     lane: "sqlite",
     build: async () => ({
-      arunit: { adapter: "sqlite3", database: ":memory:" },
-      arunit2: { adapter: "sqlite3", database: ":memory:" },
+      arunit: arunitConfiguration("sqlite3_mem"),
+      arunit2: arunitConfiguration("sqlite3_mem"),
     }),
   },
   postgresql: {
     adapter: "postgresql",
     lane: "postgres",
     build: async () => {
-      const shared = serverHash("postgresql", postgresSettings());
+      const arunit = arunitConfiguration("postgresql");
       return {
-        arunit: { ...shared, minMessages: "warning" },
-        arunit2: { ...shared, database: undefined, minMessages: "warning" },
-        arunit_without_prepared_statements: {
-          ...shared,
-          minMessages: "warning",
-          preparedStatements: false,
-        },
+        arunit,
+        arunit2: { ...arunit, database: undefined },
+        arunit_without_prepared_statements: { ...arunit, preparedStatements: false },
       };
     },
   },
@@ -92,23 +78,10 @@ const CONNECTIONS: Record<ConnectionName, NamedConnection> = {
     adapter: "mysql2",
     lane: "mysql",
     build: async () => {
-      const shared = serverHash("mysql2", mysqlSettings());
-      const preparedStatements = mysqlPreparedStatements();
+      const { variables: _variables, ...shared } = arunitConfiguration("mysql2");
       return {
-        arunit: {
-          ...shared,
-          encoding: "utf8mb4",
-          collation: "utf8mb4_unicode_ci",
-          preparedStatements,
-          variables: { time_zone: "+00:00" },
-        },
-        arunit2: {
-          ...shared,
-          database: undefined,
-          encoding: "utf8mb4",
-          collation: "utf8mb4_general_ci",
-          preparedStatements,
-        },
+        arunit: arunitConfiguration("mysql2"),
+        arunit2: { ...shared, database: undefined, collation: "utf8mb4_general_ci" },
       };
     },
   },
@@ -156,19 +129,10 @@ export async function testConfigurationHashes(): Promise<{
 }
 
 async function sqliteEntries(): Promise<Record<"arunit" | "arunit2", Record<string, unknown>>> {
-  const options = { adapter: "sqlite3", timeout: 5000, strict: true };
-  const workerDb = getEnv("AR_TEST_WORKER_DB");
-  if (workerDb) {
-    return {
-      arunit: { ...options, database: workerDb },
-      arunit2: { ...options, database: sqliteSiblingDatabase(workerDb) },
-    };
-  }
-  FileUtils.mkdirP(File.dirname(SQLITE_FIXTURE_DATABASE));
-  return {
-    arunit: { ...options, database: SQLITE_FIXTURE_DATABASE },
-    arunit2: { ...options, database: SQLITE_FIXTURE_DATABASE_2 },
-  };
+  const arunit = arunitConfiguration("sqlite3");
+  const database = String(arunit.database);
+  if (!getEnv("AR_TEST_WORKER_DB")) FileUtils.mkdirP(File.dirname(database));
+  return { arunit, arunit2: { ...arunit, database: sqliteSiblingDatabase(database) } };
 }
 
 export async function connect(): Promise<TestDatabaseConfig> {

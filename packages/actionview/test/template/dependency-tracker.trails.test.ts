@@ -120,3 +120,13 @@ describe("TSETracker render call parsing", () => {
     ).toEqual(["messages/message"]);
   });
 });
+
+describe("PrismRenderParser partial directories", () => {
+  it("keeps a directory's leading underscore and dasherizes the rest", () => {
+    const parser = new PrismRenderParser(
+      "test/show",
+      `render({ partial: "admin_posts/_shared_files/partial" })`,
+    );
+    expect(parser.renderCalls()).toEqual(["admin-posts/_shared-files/_partial"]);
+  });
+});

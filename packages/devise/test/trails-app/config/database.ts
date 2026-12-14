@@ -1,7 +1,11 @@
-import { ActiveRecord, Base } from "@blazetrails/activerecord";
 import { getEnv } from "@blazetrails/activesupport";
+import {
+  DEFAULT_CONNECTION,
+  arunitConfiguration,
+  type ConnectionName,
+} from "../../../../activerecord/test/support/config.js";
 
-const arunit = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
+const arunit = arunitConfiguration((getEnv("ARCONN") ?? DEFAULT_CONNECTION) as ConnectionName);
 
 function databaseName(): string {
   const database = String(arunit.database);
@@ -17,14 +21,27 @@ function databaseName(): string {
 }
 
 const primary = {
-  ...arunit.configurationHash,
+  ...arunit,
   database: databaseName(),
-  ...(arunit.adapter === "sqlite3" ? {} : { schemaDump: false }),
   ...(arunit.adapter === "mysql2" ? { collation: "utf8mb4_bin" } : {}),
 };
 
 export default {
-  [String(ActiveRecord.ConnectionHandling.DEFAULT_ENV())]: {
+  development: {
+    primary: {
+      adapter: "sqlite3",
+      database: "db/development.sqlite3",
+      pool: 5,
+      timeout: 5000,
+    },
+  },
+  test: {
     primary,
+  },
+  production: {
+    primary: {
+      adapter: "sqlite3",
+      database: ":memory:",
+    },
   },
 };

@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import { register } from "tsx/esm/api";
+import { setAppPath } from "@blazetrails/trailties/app-path";
+
+register();
+
+const APP_PATH = `${import.meta.dirname}/../config/application.ts`;
+setAppPath(APP_PATH);
+await import("../config/boot.ts");
+await import("@blazetrails/trailties/commands");

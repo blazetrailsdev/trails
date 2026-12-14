@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { I18n, constantize } from "@blazetrails/activesupport";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFSystem } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
@@ -24,6 +26,25 @@ describe("trails app boot", () => {
     expect(await names(User.tableName)).toContain("unlock_token");
     expect(await names(Admin.tableName)).toContain("unconfirmed_email");
   });
+
+  it("loads db/schema.ts into the worker's database through bin/trails db:test:prepare", async () => {
+    await Base.leaseConnection().then((connection) =>
+      connection.dropTable("admins", "users", "ar_internal_metadata"),
+    );
+    await Base.connectionHandler.clearAllConnectionsBang("all");
+    const succeeded = await FileUtils.cd(Trails.root()!.toString(), () =>
+      rbFSystem("bin/trails db:test:prepare"),
+    );
+    expect(succeeded).toBe(true);
+
+    const connection = await Base.leaseConnection();
+    expect((await connection.tables()).sort()).toEqual([
+      "admins",
+      "ar_internal_metadata",
+      "schema_migrations",
+      "users",
+    ]);
+  }, 60_000);
 
   it("loads the support locales", async () => {
     await I18n.reloadBang();
