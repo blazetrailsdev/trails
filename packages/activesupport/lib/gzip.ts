@@ -3,8 +3,8 @@ import { b } from "@blazetrails/ruby-compat/string/b";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { getZlib } from "@blazetrails/ruby-compat/zlib-adapter";
 
-export class Stream extends StringIO {
-  constructor(string = "") {
+export class Stream extends StringIO<Uint8Array> {
+  constructor(string: Uint8Array = new Uint8Array(0)) {
     super(string);
     this.setEncoding("BINARY");
   }
@@ -27,7 +27,7 @@ export namespace Gzip {
     level: number = Zlib.DEFAULT_COMPRESSION,
     strategy: number = Zlib.DEFAULT_STRATEGY,
   ): string {
-    const output = new Stream() as StringIO as unknown as StringIO<Uint8Array>;
+    const output = new Stream();
     const gz = new Zlib.GzipWriter(output, level, strategy);
     gz.mtime = 0;
     gz.write(source);
