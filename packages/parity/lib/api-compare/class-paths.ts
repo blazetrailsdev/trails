@@ -1645,14 +1645,16 @@ async function requireRailsManifest(): Promise<void> {
   );
 }
 
-/** The compare units a run over `only`, a unit or a package directory, reads. */
+/** The compare units a run over `only` reads: every one in the directory it is or sits in. */
 export function neededUnits(only?: string): readonly string[] {
-  if (only === undefined || PACKAGES.includes(only)) return only ? [only] : PACKAGES;
-  return (DIR_TO_PACKAGES[only] ?? []).filter((unit) => PACKAGES.includes(unit));
+  if (only === undefined) return PACKAGES;
+  const units = DIR_TO_PACKAGES[PACKAGE_DIR_OVERRIDES[only] ?? only] ?? [];
+  return units.filter((unit) => PACKAGES.includes(unit));
 }
 
 async function requireHeld(name: string, only?: string): Promise<void> {
-  const held = (await readJson<Manifest>(name)).packages;
+  const manifest = await readJson<Manifest>(name);
+  const held = { ...manifest.depPackages, ...manifest.packages };
   const missing = neededUnits(only).filter((pkg) => held[pkg] === undefined);
   if (missing.length === 0) return;
   throw new globalThis.Error(
