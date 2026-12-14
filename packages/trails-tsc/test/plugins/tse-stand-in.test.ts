@@ -260,7 +260,7 @@ const ACTIONPACK_SCENARIOS: Record<string, (view: Base) => unknown> = {
     collection: [customer("david"), customer("mary")],
     as: "customer",
   }),
-  "test/-directory/_partial_with_locales": template("test/render_partial_inside_directory"),
+  "test/_directory/_partial_with_locales": template("test/render_partial_inside_directory"),
   "test/dot.directory/render_template_with_ivar": (view) =>
     assigns(
       view,
