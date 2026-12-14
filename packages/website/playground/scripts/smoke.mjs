@@ -21,13 +21,15 @@ if (signaling) {
 }
 const port = Number(process.env.PORT ?? 4179);
 let virtualizerFailures = 0;
+let virtualizerHeld = null;
 const failVirtualizer = {
   name: "smoke-fail-virtualizer",
   configureServer: ({ middlewares }) => {
-    middlewares.use((request, response, next) => {
+    middlewares.use(async (request, response, next) => {
       if (!virtualizerFailures || !/\/model-types\/virtualizer\.ts/.test(request.url))
         return next();
       virtualizerFailures--;
+      await virtualizerHeld;
       response.statusCode = 503;
       response.end();
     });
@@ -582,6 +584,10 @@ try {
       );
       await page.locator("#problems button.warning", { hasText: "Line 4" }).waitFor();
       const viewport = page.viewportSize();
+      let release;
+      virtualizerHeld = new Promise((resolve) => {
+        release = resolve;
+      });
       virtualizerFailures = 1;
       await type(model);
       for (const deadline = Date.now() + 30_000; virtualizerFailures; ) {
@@ -589,7 +595,11 @@ try {
         await page.waitForTimeout(20);
       }
       await page.setViewportSize({ width: 390, height: 844 });
+      release();
       await page.waitForTimeout(2000);
+      if (await page.locator("#problems").evaluate((problems) => problems.hidden)) {
+        throw new Error("a type check ran again on a narrow window");
+      }
       await page.setViewportSize(viewport);
       await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
       console.log("a type check dropped on a narrow window runs again when the window widens");

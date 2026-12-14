@@ -134,13 +134,14 @@ const CHECK_ATTEMPTS = 3;
 
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(attempt = 1): void {
-  typeChecking = wide.matches;
-  if (!typeChecking) return;
   clearTimeout(checkTimer);
   checker?.terminate();
   checker = null;
+  typeChecking = wide.matches;
+  if (!typeChecking) return;
   checkTimer = setTimeout(
     () => {
+      if (!wide.matches) return checkTypes();
       checker = startChecker(attempt);
       checker.postMessage({ checker: typeCheckUrl, files, helperNames });
     },
