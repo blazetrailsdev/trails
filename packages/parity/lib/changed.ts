@@ -7,9 +7,15 @@
  * with a note. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
- * CI's full job stays the backstop.
+ * The receipt audit runs after the packages it covers, and the naming-shape
+ * gate last, over a whole Ruby manifest. CI's full job stays the backstop.
+ *
+ * Each run records its result and the tree it measured, which the pre-push hook
+ * reads (`pre-push.ts`).
  */
 import { execFileSync, spawnSync } from "child_process";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
@@ -44,6 +50,8 @@ export function plan(files: string[], enrolled: Set<string>): Plan {
   };
 }
 
+const AUDITED = ["activerecord", "activemodel"];
+
 export interface Step {
   label: string;
   cmd: string;
@@ -66,6 +74,19 @@ export function steps(p: Plan, full: boolean): Step[] {
   }
   for (const pkg of p.run) {
     out.push({ label: pkg, cmd: "bash", args: ["scripts/ci/scoped-comparison.sh", pkg] });
+    if (AUDITED.includes(pkg)) {
+      out.push({
+        label: `${pkg} receipts`,
+        cmd: "pnpm",
+        args: ["exec", "parity", "api:receipts", "--package", pkg, "--gate"],
+      });
+    }
+  }
+  if (p.run.length + p.skipped.length > 0) {
+    out.push(
+      { label: "whole Ruby manifest", cmd: "pnpm", args: ["exec", "parity", "api:ruby-extract"] },
+      { label: "naming-shape", cmd: "pnpm", args: ["exec", "parity", "api:naming-shape"] },
+    );
   }
   return out;
 }
@@ -81,7 +102,35 @@ function changedFiles(): string[] {
   return [...tracked, ...untracked].filter(Boolean);
 }
 
-function enrolledPackages(): Set<string> {
+export interface Result {
+  /** The tree object of the working tree the run measured, untracked files included. */
+  tree: string;
+  failed: string[];
+}
+
+/** Per worktree, since it sits in the worktree's own git directory. */
+export function resultFile(): string {
+  return path.resolve(ROOT_DIR, git("rev-parse", "--git-path", "parity-changed.json").trim());
+}
+
+function workingTree(): string {
+  const dir = mkdtempSync(path.join(tmpdir(), "parity-changed-"));
+  try {
+    const index = path.join(dir, "index");
+    copyFileSync(path.resolve(ROOT_DIR, git("rev-parse", "--git-path", "index").trim()), index);
+    const opts = {
+      cwd: ROOT_DIR,
+      encoding: "utf8",
+      env: { ...process.env, GIT_INDEX_FILE: index },
+    } as const;
+    execFileSync("git", ["add", "-A"], opts);
+    return execFileSync("git", ["write-tree"], opts).trim();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function enrolledPackages(): Set<string> {
   const out = execFileSync("pnpm", ["--silent", "vendor:fetch", "--print-lib-paths"], {
     cwd: ROOT_DIR,
     encoding: "utf8",
@@ -115,10 +164,13 @@ export function main(argv: string[]): number {
     failed.push(`${p.shared.join(", ")} (needs --full)`);
   }
 
+  const tree = workingTree();
   for (const step of steps(p, full)) {
     console.log(`\nparity:changed: ${step.label}`);
     if (sh(step.cmd, step.args) !== 0) failed.push(step.label);
   }
+
+  writeFileSync(resultFile(), JSON.stringify({ tree, failed } satisfies Result));
 
   console.log("");
   if (failed.length > 0) {

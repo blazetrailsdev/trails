@@ -113,6 +113,19 @@ describe("rerunForLabel", () => {
     expect(posts).toEqual([]);
   });
 
+  it("fails at once on an ended run whose first job never started", async () => {
+    for (const jobs of [[detect("completed")], []]) {
+      let polls = 0;
+      const { posts, error } = await drive({
+        runs: () => (polls++, [run()]),
+        jobs: () => jobs,
+      });
+      expect(error).toContain("its workflow version cannot be read; push to this branch");
+      expect(posts).toEqual([]);
+      expect(polls).toBe(1);
+    }
+  });
+
   it("leaves a run alone until its first job has started", async () => {
     const { posts, error } = await drive({
       runs: (t) => [run({ status: t < 20_000 ? "in_progress" : "completed" })],

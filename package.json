@@ -15,6 +15,8 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "typecheck": "node scripts/typecheck.mjs",
+    "examples:typecheck": "scripts/examples-typecheck.sh",
+    "guards": "parity guards",
     "guides:typecheck": "tsx scripts/guides-typecheck/check.ts",
     "check:closing-story-refs": "pnpm tsx scripts/closing-story-references.ts",
     "prelint": "pnpm tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --allow-missing && pnpm tsx scripts/build-rails-error-manifest.ts && pnpm tsx scripts/build-rails-tosql-manifest.ts && pnpm tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts --allow-missing && pnpm tsx scripts/test-deps/rails-test-deps.ts >/dev/null",

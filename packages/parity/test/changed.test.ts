@@ -41,7 +41,31 @@ describe("steps", () => {
       "env API_COMPARE_FORCE=1 pnpm parity:api",
       "bash scripts/ci/scoped-comparison.sh ruby-compat",
       "bash scripts/ci/scoped-comparison.sh thor",
+      "pnpm exec parity api:ruby-extract",
+      "pnpm exec parity api:naming-shape",
     ]);
-    expect(steps(p, false).map((s) => s.label)).toEqual(["ruby-compat", "thor"]);
+    expect(steps(p, false).map((s) => s.label)).toEqual([
+      "ruby-compat",
+      "thor",
+      "whole Ruby manifest",
+      "naming-shape",
+    ]);
+  });
+
+  it("audits receipts on the manifest the scoped run of an audited package wrote", () => {
+    const p = plan(
+      ["packages/activemodel/lib/a.ts", "packages/thor/lib/b.ts"],
+      new Set(["activemodel", "thor"]),
+    );
+    expect(
+      steps(p, false)
+        .slice(0, 3)
+        .map((s) => s.label),
+    ).toEqual(["activemodel", "activemodel receipts", "thor"]);
+  });
+
+  it("runs the naming-shape gate for a package the scoped driver cannot compare", () => {
+    const p = plan(["packages/actionpack/lib/a.ts"], new Set(["thor"]));
+    expect(steps(p, false).map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
   });
 });

@@ -1,3 +1,4 @@
+import { resolve } from "path";
 import { describe, expect, it } from "vitest";
 import {
   apiComparePackages,
@@ -15,6 +16,9 @@ import {
   vendoredRoot,
   versionDir,
 } from "./sources.js";
+import { loadPackageParityConfigs } from "../packages/parity/lib/config.js";
+
+const ROOT = resolve(import.meta.dirname, "..");
 
 describe("vendor/sources.ts", () => {
   it("loads without throwing (wave 1 invariant holds)", () => {
@@ -440,104 +444,10 @@ describe("vendor/sources.ts", () => {
     expect(pkgs).toContain("abstractcontroller");
   });
 
-  it("apiComparePackages returns exactly the current api-compare set", () => {
-    // Bulletproofs against a future PR that accidentally toggles compareApi
-    // on a package, or adds/drops a source from SOURCES without updating
-    // extract-ruby-api.rb. extract-ruby-api.rb's PACKAGE_DIRS is now derived
-    // from libPathsManifest() — same SOURCES list — so this assertion stays
-    // in lockstep with the Ruby script automatically.
-    expect(apiComparePackages().sort()).toEqual(
-      [
-        "abstractcontroller",
-        "actioncontroller",
-        "actiondispatch",
-        "actioncable",
-        "actionpackversion",
-        "actionview",
-        "activejob",
-        "actionmailer",
-        "activestorage",
-        "actionmailbox",
-        "actiontext",
-        "activemodel",
-        "activerecord",
-        "activerecord-test-support",
-        "activesupport",
-        "addressable",
-        "arel",
-        "autolink",
-        "bcrypt",
-        "builder",
-        "chronic",
-        "chat",
-        "platform-agent",
-        "surfguard",
-        "crass",
-        "dalli",
-        "date",
-        "did-you-mean",
-        "erubi",
-        "et-orbi",
-        "fugit",
-        "geared-pagination",
-        "pagy",
-        "orm-adapter",
-        "devise",
-        "globalid",
-        "i18n",
-        "image-processing",
-        "jbuilder",
-        "jwt",
-        "lexxy",
-        "libxml-ruby",
-        "listen",
-        "loofah",
-        "mail",
-        "marcel",
-        "mini-magick",
-        "mini-mime",
-        "msgpack",
-        "mysql2",
-        "net-smtp",
-        "nokogiri",
-        "pg",
-        "raabro",
-        "racc",
-        "rack",
-        "rack-attack",
-        "rack-cors",
-        "rack-protection",
-        "rack-proxy",
-        "rack-session",
-        "rack-test",
-        "warden",
-        "rack-cache",
-        "rackup",
-        "rails-dom-testing",
-        "rails-html-sanitizer",
-        "rake",
-        "redis",
-        "responders",
-        "chunky-png",
-        "rqrcode",
-        "rqrcode-core",
-        "sqlite3",
-        "solid-cable",
-        "solid-cache",
-        "solid-queue",
-        "stimulus-rails",
-        "thor",
-        "trailties",
-        "turbo-rails",
-        "tzinfo",
-        "zeitwerk",
-        "useragent",
-        "connection-pool",
-        "vite-assets",
-        "vite-trails",
-        "web-push",
-      ].sort(),
-    );
+  it("apiComparePackages returns exactly the packages' own parity units", async () => {
+    const units = (await loadPackageParityConfigs(ROOT)).flatMap((c) => c.units);
+    const compared = units.map((u) => u.name).filter((name) => name !== "ruby-compat");
+    expect(apiComparePackages().sort()).toEqual(compared.sort());
   });
 
   it("libPathsManifest returns absolute lib dirs for every api-compared package", () => {

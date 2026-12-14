@@ -1,0 +1,66 @@
+{
+  "packages/parity/test/api-compare/arm-throw-mark.test.ts": ["holds every gated package"],
+  "packages/parity/test/api-compare/lint-inlined-from.test.ts": [
+    "leaves the missing-tag arm off for a package that is not enrolled"
+  ],
+  "packages/parity/test/api-compare/lint-ruby-compat-calls.test.ts": [
+    "enrolls every package api-compare measures"
+  ],
+  "packages/parity/test/api-compare/param-name-mark.test.ts": ["holds every gated package"],
+  "packages/parity/test/bump-dry-run/steps.test.ts": [
+    "accounts for every script ci.yml's rails-comparison job names",
+    "names no step both run and not exercised"
+  ],
+  "packages/parity/test/config.test.ts": [
+    "gives every compared source package a TS root",
+    "marks ruby-compat as its one TS-only package",
+    "agrees with the root sources",
+    "declares every mark file a register directory holds"
+  ],
+  "packages/parity/test/package-summary.test.ts": [
+    "names a counterpart for every package but the trails-only ones",
+    "enrolls every parity:test package in parity:api or records why not"
+  ],
+  "packages/parity/test/promise-count.test.ts": ["commits a mark for each gated rule"],
+  "packages/parity/test/test-compare/assertion-receipts.test.ts": ["merges every record"],
+  "packages/parity/test/unported-files.test.ts": [
+    "accounts for every file in the vendored i18n lib tree",
+    "still carries every entry the pre-split register had"
+  ],
+  "packages/parity/test/vendor-mirrors.test.ts": ["match vendor/sources.lock.json", "are absent"],
+  "packages/website/scripts/api-frameworks.test.ts": [
+    "lists every published package exactly once",
+    "documents every listed package",
+    "lists beneath a package only what that package depends on"
+  ],
+  "scripts/ci-suite-coverage.test.ts": [
+    "covers each scripts/eslint/vendor test file with a ci.yml vitest filter",
+    "covers each package test suite with a ci.yml vitest filter",
+    "matches each package filter against the gate of the job that runs it",
+    "matches every unit-tests filter against the gate that runs the job",
+    "keeps every unit-tests package's imports declared in its package.json",
+    "classifies every repo-checks suite",
+    "reaches a satellite job's lane from every package its vitest steps name",
+    "accounts for every whole-surface comparison script in the scoped driver",
+    "gives every preflight check step an id",
+    "passes the plan step every changes output plan.mjs reads",
+    "keeps KNOWN_UNRUN free of entries"
+  ],
+  "scripts/ci/plan.test.mjs": [
+    "covers its old hand list",
+    "names only workspace packages as suites"
+  ],
+  "scripts/mysql-grant-namespaces.test.ts": ["grants every database name the suites create"],
+  "scripts/package-files-field.test.ts": ["on every publishable package"],
+  "scripts/package-size/side-effects.test.ts": [
+    "declares exactly the audited side-effecting modules"
+  ],
+  "scripts/root-build-templates.test.ts": ["runs every package's build:templates"],
+  "vendor/sources.test.ts": [
+    "has an entry for every source",
+    "PACKAGES key",
+    "returns exactly the packages' own parity units",
+    "returns absolute test dirs for every test-compared package",
+    "declares the i18n source"
+  ]
+}
