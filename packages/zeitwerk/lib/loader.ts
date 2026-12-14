@@ -180,7 +180,7 @@ export class Loader {
    */
   _realRoots: Record<string, string>;
 
-  /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.8.1/lib/zeitwerk/loader/config.rb:85-100 */
+  /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.8.1/lib/zeitwerk/loader/config.rb:100-117 */
   constructor() {
     this.inflector = new Inflector();
     this.logger = (this.constructor as typeof Loader).defaultLogger;
@@ -261,7 +261,7 @@ export class Loader {
         this.unloadAutoload(cref);
       } else {
         this.unloadCref(cref);
-        if (this._fs.isRbExtension(abspath)) unloadedFiles.add(abspath);
+        if (this._fs.isJsExtension(abspath)) unloadedFiles.add(abspath);
       }
     }
 
@@ -279,7 +279,7 @@ export class Loader {
       }
 
       this.unloadCref(cref);
-      if (this._fs.isRbExtension(abspath)) unloadedFiles.add(abspath);
+      if (this._fs.isJsExtension(abspath)) unloadedFiles.add(abspath);
     }
 
     if (unloadedFiles.size !== 0) {
@@ -562,7 +562,7 @@ export class Loader {
         continue;
       }
       const parent = namespaces[parentPath] ?? (constGet(Object, parentPath) as object);
-      await this._defineAutoloadsForNamespace(parentPath, parent);
+      await this._defineAutoloadsForNamespace(parent, parentPath);
     }
   }
 
@@ -575,7 +575,10 @@ export class Loader {
     }
   }
 
-  private async _defineAutoloadsForNamespace(parentPath: string, parent: object): Promise<void> {
+  private async _defineAutoloadsForNamespace(
+    parent: object,
+    parentPath: string = parent === Object ? "" : this.realModName(parent)!,
+  ): Promise<void> {
     const root = manifestRoot(this);
     const rows = this._manifestRows[parentPath] ?? [];
     delete this._manifestRows[parentPath];
@@ -597,7 +600,7 @@ export class Loader {
               `file ${abspath} is ignored because ${cref} is already defined (unknown location)`,
           );
         }
-        if (row.dirs != null) await this._defineAutoloadsForNamespace(cpath, cref.get() as object);
+        if (row.dirs != null) await this._defineAutoloadsForNamespace(cref.get() as object, cpath);
         continue;
       }
 
@@ -618,7 +621,7 @@ export class Loader {
     { external }: { external: boolean },
   ): Promise<void> {
     if (this._manifestConstants != null) {
-      return this._defineAutoloadsForNamespace(mod === Object ? "" : this.realModName(mod)!, mod);
+      return this._defineAutoloadsForNamespace(mod);
     }
 
     await this._fs.ls(dir, {}, async (basename, abspath, ftype) => {
@@ -650,7 +653,7 @@ export class Loader {
   private async visitFile(cref: Cref, file: string): Promise<void> {
     const autoloadPath = cref.isAutoload() ?? Registry.inceptions.isRegistered(cref);
     if (autoloadPath != null) {
-      if (this._fs.isRbExtension(autoloadPath)) {
+      if (this._fs.isJsExtension(autoloadPath)) {
         if (
           File.basename(autoloadPath) === this._nsfile &&
           this.isAutoloadPathSetByMeFor(cref) != null
@@ -689,7 +692,7 @@ export class Loader {
     const autoloadPath = this.isAutoloadPathSetByMeFor(cref);
     if (autoloadPath != null) {
       let nsfileAbspath: string | null;
-      if (this._fs.isRbExtension(autoloadPath)) {
+      if (this._fs.isJsExtension(autoloadPath)) {
         if ((nsfileAbspath = await this._fs.hasExactlyOneNsfile(cref, subdir)) != null) {
           throw new ConflictingNamespaceDefinitionError(cref.path(), {
             location: autoloadPath,
@@ -748,7 +751,7 @@ export class Loader {
     cref.autoload(abspath);
 
     if (this.logger != null) {
-      if (this._fs.isRbExtension(abspath)) {
+      if (this._fs.isJsExtension(abspath)) {
         this.log(() => `autoload set for ${cref}, to be loaded from ${abspath}`);
       } else {
         this.log(() => `autoload set for ${cref}, to be autovivified from ${abspath}`);

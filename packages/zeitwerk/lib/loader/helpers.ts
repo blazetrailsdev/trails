@@ -8,9 +8,13 @@ import type { Loader } from "../loader.js";
 const CNAME_VALIDATOR = { name: "" };
 
 export const Helpers = {
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm replaceAll — PERMANENT
+   */
   cnameFor(this: Loader, basename: string, abspath: string): string {
-    const cname: unknown = this.inflector.camelize(basename.replaceAll("-", "_"), abspath);
+    basename = basename.replaceAll("-", "_");
+    const cname: unknown = this.inflector.camelize(basename, abspath);
     const inflectorClass = rbObjClassname(this.inflector);
 
     if (typeof cname !== "string") {
@@ -35,7 +39,7 @@ ${inflectorClass}#camelize should return a simple constant name without "::"
       constDefined(CNAME_VALIDATOR, cname, false);
     } catch (error) {
       if (!(error instanceof RubyNameError)) throw error;
-      const pathType = this._fs.isRbExtension(abspath) ? "file" : "directory";
+      const pathType = this._fs.isJsExtension(abspath) ? "file" : "directory";
 
       throw new NameError(
         `${error.message} inferred by ${inflectorClass} from ${pathType}

@@ -48,6 +48,7 @@ export const Registry = {
     }
   },
 
+  /** @missingRailsCall each_key — PERMANENT */
   async isConflictingRootDir(loader: Loader, newRootDir: string): Promise<Loader | null> {
     return mutex.synchronize(() => {
       for (const existingLoader of this.loaders) {

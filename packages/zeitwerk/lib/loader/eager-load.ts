@@ -1,5 +1,6 @@
 import { autoloadGet } from "../core-ext/kernel.js";
 import { File } from "@blazetrails/ruby-compat/file";
+import { deleteSuffix } from "@blazetrails/ruby-compat/string/method-table";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { type Pathname } from "@blazetrails/ruby-compat/pathname";
 import { _isModule } from "../core-ext/module.js";
@@ -107,7 +108,7 @@ export const EagerLoad = {
     const abspath = File.expandPath(path);
 
     if (!(await this._fs._isExist(abspath))) throw new ZeitwerkError(`${abspath} does not exist`);
-    if (!this._fs.isRbExtension(abspath)) {
+    if (!this._fs.isJsExtension(abspath)) {
       throw new ZeitwerkError(`${abspath} is not a Ruby file`);
     }
     if (this.isIgnoredPath(abspath)) throw new ZeitwerkError(`${abspath} is ignored`);
@@ -143,7 +144,7 @@ export const EagerLoad = {
     } else if (this.isShadowedFile(abspath)) {
       throw new ZeitwerkError(`${abspath} is shadowed`);
     } else {
-      const cname = this.cnameFor(fileBasename.replace(/\.[jt]s$/, ""), abspath);
+      const cname = this.cnameFor(deleteSuffix(fileBasename, File.extname(fileBasename)), abspath);
       return autoloadGet(new Cref(namespace, cname));
     }
   },

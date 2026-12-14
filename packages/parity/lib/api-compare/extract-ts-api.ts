@@ -136,7 +136,12 @@ const SEND_CALLEES_RUBY_NAME = RUBY_COMPAT_RECORDED_NAMES;
  * ruby-compat's `Module#const_get` family. The module is Ruby's receiver, so it
  * is not an argument: `constGet(Object, name)` pairs with `Object.const_get(name)`.
  */
-const CONST_FAMILY_CALLEES = new Set(["constGet", "constSet", "constDefined"]);
+const CONST_FAMILY_CALLEES = new Set([
+  "constGet",
+  "constSet",
+  "constDefined",
+  "constSourceLocation",
+]);
 const OPTION_READER_METHODS = new Set(["fetch", "get", "has", "delete", "hasOwnProperty"]);
 const OPTION_COPY_FUNCTIONS = new Set(["slice", "except", "merge", "rbObjDup", "rbObjClone"]);
 

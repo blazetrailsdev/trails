@@ -8,11 +8,11 @@ describe("Zeitwerk::Loader::Helpers", () => {
 
   it("rb_extension? answers source files only", async () => {
     const loader = await newLoader({ setup: false });
-    expect(loader._fs.isRbExtension("post.ts")).toBe(true);
-    expect(loader._fs.isRbExtension("post.js")).toBe(true);
-    expect(loader._fs.isRbExtension("post.d.ts")).toBe(false);
-    expect(loader._fs.isRbExtension("post.test.ts")).toBe(false);
-    expect(loader._fs.isRbExtension("x.rb")).toBe(false);
+    expect(loader._fs.isJsExtension("post.ts")).toBe(true);
+    expect(loader._fs.isJsExtension("post.js")).toBe(true);
+    expect(loader._fs.isJsExtension("post.d.ts")).toBe(false);
+    expect(loader._fs.isJsExtension("post.test.ts")).toBe(false);
+    expect(loader._fs.isJsExtension("x.rb")).toBe(false);
   });
 
   it("ls skips what is not source, and a file compiled beside its source", async () => {

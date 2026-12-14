@@ -10,7 +10,7 @@ one in this file.
 ## `Module#autoload` is a build step (`Zeitwerk::Loader#define_autoload`)
 
 `define_autoload` calls `Module#autoload`
-(`vendor/zeitwerk/v2.8.1/lib/zeitwerk/loader.rb:542`), which binds a name and
+(`vendor/zeitwerk/v2.8.1/lib/zeitwerk/loader.rb:597`), which binds a name and
 runs `require` synchronously at first reference. JS has no hook on an unresolved
 identifier and no synchronous `import()`. **The asynchrony goes at the load, and
 the walk's result can be built ahead of time.** In development and test the walk
@@ -30,7 +30,8 @@ and assigns each of `Trails.autoloaders`' `imports` from its tag's map, and
 because `config/application` awaits at top level and a sibling import that does
 not depend on it runs before it finishes. Every path names the file the walk
 found: Node runs a `.ts` file as it stands, and a bundler resolves it.
-The digest leaves the tag out, so an untagged loader's manifest still matches
+A namespace defined by an nsfile (`Loader#nsfile`) has that file as its row's path, under the
+cname its directory gives. The digest leaves the tag out, so an untagged loader's manifest still matches
 when it is named by path. A namespace's load is what reveals the constants below it in
 Ruby, so the step seats an empty module for each namespace and descends.
 `Loader#manifest`, a parsed manifest or a path to one, makes `setup` fill

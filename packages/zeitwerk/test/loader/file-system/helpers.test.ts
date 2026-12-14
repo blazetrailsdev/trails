@@ -28,12 +28,12 @@ describe("TestFileSystemUtilities", () => {
   });
 
   it("rb_extension? returns true if the argument has extension .rb", () => {
-    expect(fs.isRbExtension("/tmp/user.ts")).toBeTruthy();
+    expect(fs.isJsExtension("/tmp/user.ts")).toBeTruthy();
   });
 
   it("rb_extension? return false otherwise", () => {
     for (const fileName of ABSPATHS_WITHOUT_RB_EXTENSION) {
-      expect(!fs.isRbExtension(fileName)).toBeTruthy();
+      expect(!fs.isJsExtension(fileName)).toBeTruthy();
     }
   });
 

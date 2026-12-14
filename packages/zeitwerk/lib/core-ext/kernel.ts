@@ -57,7 +57,7 @@ function _reloadingLoader(path: string): Loader | undefined {
     for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
       if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
       if (loader.isIgnores(rootDir + path.slice(realRoot.length))) continue;
-      if (!loader._fs.isRbExtension(path)) continue;
+      if (!loader._fs.isJsExtension(path)) continue;
       const segments = path.slice(realRoot.length + 1).split(getPath().sep);
       if (segments.some((segment) => loader._fs.isHidden(segment))) continue;
       return loader;

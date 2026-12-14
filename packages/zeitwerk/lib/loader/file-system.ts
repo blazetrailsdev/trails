@@ -85,7 +85,7 @@ export class FileSystem {
   }
 
   async isSupportedFtype(abspath: string): Promise<string | null> {
-    if (this.isRbExtension(abspath)) {
+    if (this.isJsExtension(abspath)) {
       return "file";
     } else if (await this.isDir(abspath)) {
       return "directory";
@@ -93,7 +93,7 @@ export class FileSystem {
     return null;
   }
 
-  isRbExtension(path: string): boolean {
+  isJsExtension(path: string): boolean {
     return /\.[jt]s$/.test(path) && !/\.d\.ts$|\.test\.[jt]s$/.test(path);
   }
 
@@ -156,7 +156,7 @@ export class FileSystem {
     for (const basename of children) {
       if (this.isHidden(basename)) continue;
 
-      if (this.isRbExtension(basename)) {
+      if (this.isJsExtension(basename)) {
         if (basename.endsWith(".js") && children.has(basename.replace(/\.js$/, ".ts"))) continue;
         const abspath = File.join(dir, basename);
         yield [basename, abspath, "file"];

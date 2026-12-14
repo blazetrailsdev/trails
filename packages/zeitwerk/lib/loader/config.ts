@@ -67,7 +67,7 @@ export const Config = {
       if (typeof nsfile !== "string") {
         throw new TypeError("nsfiles must be strings");
       }
-      if (!loader._fs.isRbExtension(nsfile)) {
+      if (!loader._fs.isJsExtension(nsfile)) {
         throw new ArgumentError("nsfiles must have .rb extension");
       }
       if (File.basename(nsfile) !== nsfile) {
@@ -78,7 +78,7 @@ export const Config = {
       }
     }
 
-    loader._nsfile = (nsfile as string | null | undefined) ?? null;
+    loader._nsfile = nsfile ?? null;
   },
 
   dirs(

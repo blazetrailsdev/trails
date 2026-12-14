@@ -78,7 +78,7 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
       for (const [abspath, cref] of pending) {
         seen.add(abspath);
         const dirs = loader.namespaceDirs.delete(cref);
-        const file = loader._fs.isRbExtension(abspath);
+        const file = loader._fs.isJsExtension(abspath);
         constants[cref.path()] = {
           path: relative(abspath),
           export: file ? cref.cname : null,
