@@ -1189,7 +1189,10 @@ try {
     const monacoRequests = [];
     const checkerRequests = [];
     phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
-    phone.on("request", (r) => /type-check(?!-url)/.test(r.url()) && checkerRequests.push(r.url()));
+    phone.on(
+      "request",
+      (r) => /type-check(?!-url)[^/]*$/.test(r.url()) && checkerRequests.push(r.url()),
+    );
     const small = await phone.newPage();
     await small.goto(url);
     await small
