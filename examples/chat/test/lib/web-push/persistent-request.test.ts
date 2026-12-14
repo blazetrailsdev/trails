@@ -15,7 +15,7 @@ class PinnedToIp extends Error {}
 function expectOpens(refused: (host: string) => boolean) {
   return vi
     .spyOn(TCPSocket, "open")
-    .mockImplementation(async (host: string, port: number | bigint) => {
+    .mockImplementation(async (host: string, port: number | bigint | string) => {
       if (refused(host)) throw new Error(`TCPSocket.open(${host}) must not be called`);
       if (host === WEB_PUSH_PUBLIC_TEST_IP && Number(port) === 443) throw new PinnedToIp();
       throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);

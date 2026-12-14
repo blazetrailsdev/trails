@@ -6,7 +6,7 @@ import {
   rbModAttrWriter,
   rbObjIvarGet,
   rbObjRespondTo,
-  toS,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 
@@ -39,7 +39,7 @@ function connectionGid(ids: unknown[]): string {
       if (rbObjRespondTo(o, "toGidParam")) {
         return (o as { toGidParam(): string }).toGidParam();
       } else {
-        return toS(o);
+        return rbObjAsString(o);
       }
     })
     .sort()

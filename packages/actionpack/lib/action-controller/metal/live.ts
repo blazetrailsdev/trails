@@ -12,7 +12,7 @@ import { toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
-import { rbObjClassname, rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Queue, SizedQueue } from "@blazetrails/ruby-compat/queue";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
@@ -372,7 +372,7 @@ export function logError(this: LiveControllerHost, exception: Error): void {
   logger.fatal(undefined, () => {
     let message = `\n${rbObjClassname(exception)} (${exception.message}):\n`;
     if (rbObjRespondTo(exception, "annotatedSourceCode")) {
-      message += toS(
+      message += rbObjAsString(
         (exception as Error & { annotatedSourceCode(): unknown }).annotatedSourceCode(),
       );
     }

@@ -43,7 +43,7 @@ export class HttpStreamingResponse {
   /** @internal */
   private readonly host: string;
   /** @internal */
-  private readonly port: number | null;
+  private readonly port: number | bigint | string | null;
   /** @internal */
   private readonly configure: ((http: NetHTTP) => unknown) | null;
   /** @internal */
@@ -60,7 +60,7 @@ export class HttpStreamingResponse {
   constructor(
     request: NetHTTPRequest,
     host: string,
-    port: number | null = null,
+    port: number | bigint | string | null = null,
     configure: ((http: NetHTTP) => unknown) | null = null,
   ) {
     [this.request, this.host, this.port, this.configure] = [request, host, port, configure];

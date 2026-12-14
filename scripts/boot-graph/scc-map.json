@@ -2142,6 +2142,10 @@
       "module": "shellwords.js",
       "scc": null
     },
+    "shift": {
+      "module": "hash.js",
+      "scc": 0
+    },
     "SignalException": {
       "module": "signal-exception.js",
       "scc": 0

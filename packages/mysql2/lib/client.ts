@@ -8,7 +8,13 @@ import { constDefined, rbClassNewInstance } from "@blazetrails/ruby-compat/inclu
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, rbObjClassname, rtest, toS } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbObjClassname,
+  rtest,
+  toS,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { rbProgname } from "@blazetrails/ruby-compat/process-adapter";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { TypeError as RbTypeError } from "@blazetrails/ruby-compat/type-error";
@@ -852,7 +858,7 @@ export class Client {
   private _mysqlClientOptions(opt: string, value: unknown): boolean {
     if (value == null) return false;
     (this as Options)[opt] =
-      typeof value === "number" || typeof value === "boolean" ? value : toS(value);
+      typeof value === "number" || typeof value === "boolean" ? value : rbObjAsString(value);
     return true;
   }
 
@@ -877,7 +883,7 @@ export class Client {
     if (!rtest(connAttrs.program_name)) connAttrs.program_name = rbProgname();
     const hash: Record<string, string> = {};
     for (const [key, value] of Object.entries(connAttrs)) {
-      hash[toS(key)] = toS(value);
+      hash[toS(key)] = rbObjAsString(value);
     }
     return hash;
   }

@@ -4,7 +4,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rtest, toS, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { OpenURI } from "@blazetrails/ruby-compat/open-uri";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { bytes, strNew } from "@blazetrails/ruby-compat/string/bytes";
@@ -35,7 +35,7 @@ export async function copyFile(this: FileHost, source: string, ...args: unknown[
     unknown
   >;
   const destination = (args[0] as string | undefined) || source;
-  source = File.expandPath(await this.findInSourcePaths(toS(source)));
+  source = File.expandPath(await this.findInSourcePaths(rbObjAsString(source)));
 
   const resultingDestination = (await this.createFile(destination, null, config, async () => {
     let content: unknown = await getFs().readFile(source);
@@ -58,7 +58,7 @@ export async function linkFile(
     unknown
   >;
   const destination = (args[0] as string | undefined) || source;
-  source = File.expandPath(await this.findInSourcePaths(toS(source)));
+  source = File.expandPath(await this.findInSourcePaths(rbObjAsString(source)));
 
   return this.createLink(destination, source, config);
 }
@@ -88,7 +88,7 @@ export async function get(this: FileHost, source: string, ...args: unknown[]): P
     if (!input.ok) throw new OpenURI.HTTPError(`${input.status} ${input.statusText}`, input);
     render = await input.bytes();
   } else {
-    source = File.expandPath(await this.findInSourcePaths(toS(source)));
+    source = File.expandPath(await this.findInSourcePaths(rbObjAsString(source)));
     render = await getFs().readFile(source);
   }
 
@@ -115,7 +115,7 @@ export async function template(
   const destination =
     (args[0] as string | undefined) || source.replace(RegExp(`${TEMPLATE_EXTNAME}$`), "");
 
-  source = File.expandPath(await this.findInSourcePaths(toS(source)));
+  source = File.expandPath(await this.findInSourcePaths(rbObjAsString(source)));
   const context = (hashDelete(config, "context") || rbFBinding(this)) as Binding;
 
   return this.createFile(destination, null, config, async () => {

@@ -97,6 +97,7 @@ describe("the node adapter", () => {
     symlinkSync: true,
     realpathSync: true,
     accessSync: true,
+    constants: true,
     openSync: true,
     openAsync: true,
     readSync: true,

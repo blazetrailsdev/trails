@@ -20,11 +20,11 @@ function stubGetaddresses(host: string, ...answers: string[][]) {
 
 function interruptConnections(
   tag: string,
-  accept: (host: string, port: number | bigint) => boolean,
+  accept: (host: string, port: number | bigint | string) => boolean,
 ) {
   return vi
     .spyOn(TCPSocket, "open")
-    .mockImplementation(async (host: string, port: number | bigint) => {
+    .mockImplementation(async (host: string, port: number | bigint | string) => {
       if (accept(host, port)) throw new Thrown(tag);
       throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);
     });

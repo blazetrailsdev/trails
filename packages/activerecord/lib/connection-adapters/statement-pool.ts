@@ -1,4 +1,4 @@
-import { Hash, hashAref, hashAset, hashDelete, size } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref, hashAset, hashDelete, shift, size } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { rtest } from "@blazetrails/ruby-compat/object";
@@ -36,9 +36,7 @@ export class StatementPool<T = unknown> {
 
   async set(sql: string, stmt: T): Promise<T> {
     while (this._statementLimit <= size(this.cache)) {
-      const shifted = Object.entries(this.cache)[0];
-      delete this.cache[shifted[0]];
-      await this.dealloc((shifted.at(-1) ?? null) as T);
+      await this.dealloc(shift(this.cache)!.at(-1) as T);
     }
     hashAset(this.cache, sql, stmt);
     return stmt;

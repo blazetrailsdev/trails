@@ -3,7 +3,7 @@ import { compactBang } from "@blazetrails/ruby-compat/array";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { eachPair, Hash, hasKey } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
 import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
@@ -69,18 +69,18 @@ export class CustomParamEncoder {
     for (const [key, value] of params instanceof Hash ? params.entries() : Object.entries(params)) {
       if (key === "controller" || key === "action") continue;
       const replaced = Utils.eachParamValue(value, (param) => {
-        if (encodingTemplate.get(toS(key))) {
+        if (encodingTemplate.get(rbObjAsString(key))) {
           const b = bytes(param);
-          if (Encoding.find(encodingTemplate.get(toS(key))!) === Encoding.ASCII_8BIT) {
+          if (Encoding.find(encodingTemplate.get(rbObjAsString(key))!) === Encoding.ASCII_8BIT) {
             return forceEncoding(Uint8Array.from(b), Encoding.ASCII_8BIT);
           }
           const forced = b.map((byte) => String.fromCharCode(byte)).join("");
-          if (!isValidEncoding(forced, encodingTemplate.get(toS(key))!)) {
+          if (!isValidEncoding(forced, encodingTemplate.get(rbObjAsString(key))!)) {
             return b
               .map((byte) => String.fromCharCode(byte < 0x80 ? byte : 0xdc00 + byte))
               .join("");
           }
-          return forceEncoding(forced, encodingTemplate.get(toS(key))!);
+          return forceEncoding(forced, encodingTemplate.get(rbObjAsString(key))!);
         }
       });
       if (replaced === value) continue;

@@ -1,7 +1,7 @@
 import { Naming } from "@blazetrails/activemodel";
 import { extend } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "../action-text.js";
 
 interface RemoteImageAttributes {
@@ -25,7 +25,7 @@ export class RemoteImage {
 
   /** @internal */
   private static isContentTypeIsImage(contentType: unknown): boolean {
-    return /^image(\/.+|$)/m.test(toS(contentType));
+    return /^image(\/.+|$)/m.test(rbObjAsString(contentType));
   }
 
   /** @internal */

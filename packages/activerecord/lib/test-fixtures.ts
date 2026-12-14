@@ -3,7 +3,7 @@ import { File as RubyFile } from "@blazetrails/ruby-compat/file";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjClassname, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEql } from "@blazetrails/ruby-compat/rb-equal";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -64,9 +64,9 @@ export const ClassMethods = {
               ]),
             ];
             if (this.fileFixturePath)
-              names = names.filter((f) => !f.startsWith(toS(this.fileFixturePath)));
+              names = names.filter((f) => !f.startsWith(rbObjAsString(this.fileFixturePath)));
             return names.map((f) =>
-              f.slice(toS(path).length, -RubyFile.extname(f).length).replace(/^\//, ""),
+              f.slice(rbObjAsString(path).length, -RubyFile.extname(f).length).replace(/^\//, ""),
             );
           }),
         ),

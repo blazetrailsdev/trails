@@ -3,7 +3,7 @@ import type { Html5Node } from "@blazetrails/nokogiri";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { except, slice } from "@blazetrails/ruby-compat/hash";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import { rbInspect, rbModName, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, toS, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { HtmlConversion } from "./html-conversion.js";
 
@@ -29,11 +29,12 @@ export class TrixAttachment {
   ];
   static readonly ATTRIBUTE_TYPES: Record<string, Typecast> = {
     __proto__: null,
-    previewable: (value: unknown) => toS(value) === "true",
-    filesize: (value: unknown) => kernelInteger(toS(value), 0, { exception: false }) ?? value,
-    width: (value: unknown) => kernelInteger(toS(value), 0, { exception: false }),
-    height: (value: unknown) => kernelInteger(toS(value), 0, { exception: false }),
-    ":default": (value: unknown) => toS(value),
+    previewable: (value: unknown) => rbObjAsString(value) === "true",
+    filesize: (value: unknown) =>
+      kernelInteger(rbObjAsString(value), 0, { exception: false }) ?? value,
+    width: (value: unknown) => kernelInteger(rbObjAsString(value), 0, { exception: false }),
+    height: (value: unknown) => kernelInteger(rbObjAsString(value), 0, { exception: false }),
+    ":default": (value: unknown) => rbObjAsString(value),
   } as unknown as Record<string, Typecast>;
 
   static fromAttributes(attributes: Record<string, unknown>): TrixAttachment {

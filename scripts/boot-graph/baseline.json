@@ -1,6 +1,6 @@
 {
   "app": "examples/serverless-lambda/config/environment.ts",
-  "total": 1784,
+  "total": 1785,
   "packages": {
     "activerecord": 348,
     "ruby-compat": 204,
@@ -13,8 +13,8 @@
     "trailties": 66,
     "nokogiri": 54,
     "activejob": 38,
+    "rack": 38,
     "rake": 38,
-    "rack": 37,
     "tzinfo": 36,
     "i18n": 29,
     "html-sanitizer": 28,
@@ -39,7 +39,7 @@
   "rubyCompatTarget": 204,
   "rubyCompatTargetWithWholeBarrelImports": 204,
   "wholeBarrelImports": [],
-  "appTarget": 1784,
+  "appTarget": 1785,
   "rubyCompatMarks": {
     "largestCycle": 35,
     "/range": 81,

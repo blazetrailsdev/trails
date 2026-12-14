@@ -1,7 +1,7 @@
 import { eachWithIndex, partition } from "@blazetrails/ruby-compat/enumerable";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { STDOUT, type IO } from "@blazetrails/ruby-compat/io";
-import { rbInspect, rbObjAsString, rbObjClassname, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -90,7 +90,7 @@ export abstract class SchemaDumper {
    * @missingRailsCall insert — CONVERGEABLE schema-dumper-formatted-version-inserts-through-string-insert
    */
   async formattedVersion(): Promise<string> {
-    const stringified = toS(this._version);
+    const stringified = rbObjAsString(this._version);
     if (stringified.length !== 14) return stringified;
     return `${stringified.slice(0, 4)}_${stringified.slice(4, 6)}_${stringified.slice(6, 8)}_${stringified.slice(8)}`;
   }
@@ -236,8 +236,8 @@ export abstract class SchemaDumper {
       return table;
     }
 
-    const prefix = regexpEscape(toS(this._options.tableNamePrefix));
-    const suffix = regexpEscape(toS(this._options.tableNameSuffix));
+    const prefix = regexpEscape(rbObjAsString(this._options.tableNamePrefix));
+    const suffix = regexpEscape(rbObjAsString(this._options.tableNameSuffix));
     return table.replace(new RegExp(`^${prefix}(.+)${suffix}$`), "$1");
   }
 

@@ -150,8 +150,20 @@ describe("ShareLockTest", () => {
     }
   });
 
-  // BLOCKED: thread-kill-unwinds-awaiting-body
-  it.skip("killed thread loses lock", () => {});
+  it("killed thread loses lock", async () => {
+    await withThreadWaitingInLockSection("sharing", async (sharingThreadReleaseLatch) => {
+      let thread = new Thread(() => lock.sharing(() => lock.exclusive({}, () => {})));
+
+      await assertThreadsStuck(thread);
+      thread.kill();
+
+      sharingThreadReleaseLatch.countDown();
+
+      thread = new Thread(() => lock.exclusive({}, () => {}));
+
+      await assertThreadsNotStuck(thread);
+    });
+  });
 
   it("exclusive conflicting purpose", async () => {
     for (const useUpgrading of [false, true]) {

@@ -18,7 +18,12 @@ import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-look
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { defineModule, rbCallSuper, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, rbObjSingletonClass, toS } from "@blazetrails/ruby-compat/object";
+import {
+  rbObjRespondTo,
+  rbObjSingletonClass,
+  toS,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActionCable, Channel } from "../namespaces.js";
@@ -124,7 +129,7 @@ export class ConnectionStub {
         if (rbObjRespondTo(o, "toGidParam")) {
           return (o as { toGidParam(): string }).toGidParam();
         } else {
-          return toS(o);
+          return rbObjAsString(o);
         }
       })
       .sort()

@@ -50,7 +50,18 @@ export interface FsDirent {
   isFile(): boolean;
 }
 
+export interface FsConstants {
+  O_RDONLY: number;
+  O_WRONLY: number;
+  O_RDWR: number;
+  O_APPEND: number;
+  O_CREAT: number;
+  O_EXCL: number;
+  O_TRUNC: number;
+}
+
 export interface FsAdapter {
+  constants: FsConstants;
   readFileSync(path: string, encoding: "utf-8" | "utf8" | "latin1"): string;
   readFileSync(path: string): Bytes;
   writeFileSync(
@@ -81,8 +92,8 @@ export interface FsAdapter {
   symlinkSync?(target: string, path: string): void;
   realpathSync?(path: string): string;
   accessSync?(path: string, mode: number): void;
-  openSync(path: string, flags: string, mode?: number): number;
-  openAsync(path: string, flags: string, mode?: number): Promise<number>;
+  openSync(path: string, flags: string | number, mode?: number): number;
+  openAsync(path: string, flags: string | number, mode?: number): Promise<number>;
   readSync(
     fd: number,
     buffer: Uint8Array,
@@ -191,7 +202,7 @@ export function registerFsAdapter(name: string, fs: FsAdapter, path: PathAdapter
 let nodeAttempted = false;
 
 interface FlockableFs {
-  openSync(path: string, flags: string, mode?: number): number;
+  openSync(path: string, flags: string | number, mode?: number): number;
   closeSync(fd: number): void;
   unlinkSync(path: string): void;
 }
@@ -272,7 +283,7 @@ function withFlock<T extends FlockableFs>(
   };
 
   return {
-    openSync: (path: string, flags: string, mode?: number) => {
+    openSync: (path: string, flags: string | number, mode?: number) => {
       const fd = nodeFs.openSync(path, flags, mode);
       flockPaths.set(fd, path);
       return fd;
@@ -357,7 +368,7 @@ function tryAutoRegisterNode(): boolean {
     }
     const req = syncBuiltinLoader();
     if (!req) return false;
-    const nodeFs = req("node:fs") as NodeSyncFs;
+    const nodeFs = req("node:fs") as NodeSyncFs & Pick<FsAdapter, "constants">;
     const syncFs = Object.fromEntries(
       NODE_SYNC_VERBS.map((verb) => [verb, nodeFs[verb]]),
     ) as NodeSyncFs;
@@ -391,7 +402,7 @@ function tryAutoRegisterNode(): boolean {
     const nodeCallbackFs = nodeFs as unknown as {
       open(
         p: string,
-        flags: string,
+        flags: string | number,
         mode: number | undefined,
         cb: (error: Error | null, fd: number) => void,
       ): void;
@@ -430,11 +441,12 @@ function tryAutoRegisterNode(): boolean {
         mtime: new Date(Math.trunc((stat as FsStatResult & { mtimeMs: number }).mtimeMs)),
       });
     const fs: FsAdapter = Object.assign(syncFs, {
+      constants: nodeFs.constants,
       statSync: (p: string) => withExecutable(nodeFs.statSync(p)),
       fstatSync: (fd: number) => withExecutable(nodeFs.fstatSync!(fd)),
       lstatSync: (p: string) => withExecutable(nodeFs.lstatSync(p)),
       cwd: () => proc.cwd(),
-      openAsync: (p: string, flags: string, mode?: number) =>
+      openAsync: (p: string, flags: string | number, mode?: number) =>
         new Promise<number>((resolve, reject) => {
           nodeCallbackFs.open(p, flags, mode, (error, fd) => {
             if (error) return reject(error);

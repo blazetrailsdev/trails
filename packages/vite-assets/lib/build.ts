@@ -1,3 +1,5 @@
+import { Time } from "@blazetrails/date";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -97,22 +99,18 @@ export class Build {
   }
 
   isRetryFailed(): boolean {
-    if (this.success) return false;
-
-    const time = new Date(String(this.timestamp).replace(" ", "T"));
-    if (Number.isNaN(time.getTime())) return true;
-
-    return time.getTime() + 3 * 1000 < Date.now();
+    try {
+      return !this.success && Time.parse(this.timestamp!).plus(3).compare(Time.now())! < 0;
+    } catch (error) {
+      if (!(error instanceof ArgumentError)) throw error;
+      return true;
+    }
   }
 
   withResult(attrs: BuildAttrs): Build {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
     return new (this.constructor as typeof Build)({
       ...attrs,
-      timestamp:
-        `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
-        `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+      timestamp: Time.now().strftime("%F %T"),
       viteAssets: VERSION,
       digest: this.currentDigest,
       currentDigest: this.currentDigest,
