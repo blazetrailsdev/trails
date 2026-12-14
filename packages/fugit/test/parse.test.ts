@@ -213,13 +213,13 @@ describe("Fugit", () => {
   });
 
   describe(".parse_max", () => {
-    for (const [k, [capture, original]] of [
-      ["every day nada", ["every day", "0 0 * * *"]],
-      ["every day каждый день", ["every day", "0 0 * * *"]],
-      ["0 0 * * * Europe/Paris", ["0 0 * * * Europe/Paris", "0 0 * * * Europe/Paris"]],
-      ["0 0 * * * America/New_York", ["0 0 * * * America/New_York", "0 0 * * * America/New_York"]],
-      ["0 0 * * * Asia/Tokyo ever ", ["0 0 * * * Asia/Tokyo", "0 0 * * * Asia/Tokyo"]],
-    ] as const) {
+    for (const [k, capture, original] of [
+      ["every day nada", "every day", "0 0 * * *"],
+      ["every day каждый день", "every day", "0 0 * * *"],
+      ["0 0 * * * Europe/Paris", "0 0 * * * Europe/Paris", "0 0 * * * Europe/Paris"],
+      ["0 0 * * * America/New_York", "0 0 * * * America/New_York", "0 0 * * * America/New_York"],
+      ["0 0 * * * Asia/Tokyo ever ", "0 0 * * * Asia/Tokyo", "0 0 * * * Asia/Tokyo"],
+    ]) {
       it(`parses ${capture} in ${k}`, () => {
         const [s, c] = Fugit.parseMax(k)!;
 
