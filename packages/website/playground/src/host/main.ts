@@ -8,6 +8,7 @@ import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
+import type { CheckResult } from "./type-check.worker.ts";
 import { shareApp } from "./share.ts";
 
 const EXAMPLE_KEY = "trails-browser:example";
@@ -129,23 +130,27 @@ let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
+const CHECK_ATTEMPTS = 3;
+
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
-function checkTypes(): void {
-  if (!wide.matches) return;
-  typeChecking = true;
+function checkTypes(attempt = 1): void {
   clearTimeout(checkTimer);
-  checkTimer = setTimeout(() => {
-    checker?.terminate();
-    checker = startChecker();
-    const run = bootedSession;
-    checker.addEventListener("message", () => {
-      $("problems").dataset.checkedSession = String(run);
-    });
-    checker.postMessage({ checker: typeCheckUrl, files, helperNames });
-  }, 300);
+  checker?.terminate();
+  checker = null;
+  typeChecking = wide.matches;
+  if (!typeChecking) return;
+  checkTimer = setTimeout(
+    () => {
+      if (!wide.matches) return checkTypes();
+      checker = startChecker(attempt);
+      checker.postMessage({ checker: typeCheckUrl, files, helperNames });
+    },
+    300 * 4 ** (attempt - 1),
+  );
 }
 
-function startChecker(): Worker {
+function startChecker(attempt: number): Worker {
+  const run = bootedSession;
   const worker = new Worker(new URL("./type-check.worker.ts", import.meta.url), {
     type: "module",
   });
@@ -153,15 +158,21 @@ function startChecker(): Worker {
     worker.terminate();
     if (checker === worker) checker = null;
   };
-  worker.onmessage = (event: MessageEvent<Problem[]>) => {
-    typeWarnings = event.data;
+  const fail = (message: string, retry: boolean) => {
+    if (checker !== worker) return;
+    stop();
+    if (retry && attempt < CHECK_ATTEMPTS) checkTypes(attempt + 1);
+    else log("warn", `The type checker stopped: ${message}`);
+  };
+  worker.onmessage = ({ data }: MessageEvent<CheckResult>) => {
+    if (checker !== worker) return;
+    if ("error" in data) return fail(data.error, !data.loaded);
+    typeWarnings = data.problems;
     renderProblems();
+    $("problems").dataset.checkedSession = String(run);
     stop();
   };
-  worker.onerror = (e) => {
-    log("warn", `The type checker stopped: ${e.message}`);
-    stop();
-  };
+  worker.onerror = (e) => fail(e.message, true);
   return worker;
 }
 
@@ -525,9 +536,12 @@ async function loadEditor(): Promise<void> {
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+}
+function checkUnchecked(): void {
   if (wide.matches && !typeChecking) checkTypes();
 }
 wide.addEventListener("change", onWiden);
+wide.addEventListener("change", checkUnchecked);
 wide.addEventListener("change", showPhoneSource);
 
 function className(path: string): string {
@@ -1488,6 +1502,7 @@ async function start(): Promise<void> {
     urlInput.value = Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].path : "/";
   restart();
   onWiden();
+  checkUnchecked();
   shareApp(tabId, () => runtime?.contentWindow);
 }
 

@@ -9,6 +9,12 @@ declare module "virtual:trails-type-check-url" {
   export default url;
 }
 
+declare module "virtual:trails-virtualizer-url" {
+  /** The model virtualizer's module, in the main graph's chunks. */
+  const url: string;
+  export default url;
+}
+
 declare module "monaco-editor/languages/definitions/html/html" {
   import type { languages } from "monaco-editor/editor/editor.api";
   export const conf: languages.LanguageConfiguration;

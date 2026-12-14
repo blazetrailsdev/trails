@@ -1,6 +1,7 @@
 import "./model-types/environment.ts";
 import { virtualizeTseWithDeltas, type TseScope } from "@blazetrails/trails-tsc/plugins/tse";
 import ts from "typescript-5";
+import virtualizerUrl from "virtual:trails-virtualizer-url";
 import type { LineDelta } from "@blazetrails/activerecord-cli/type-virtualization";
 import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/template-problems.ts";
 
@@ -9,8 +10,12 @@ import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/templat
  * ActiveSupport, which it imports, a filesystem: a static import would let the
  * bundler evaluate ActiveSupport's chunk first.
  */
-const virtualizer = import("./model-types/virtualizer.ts");
-let modelTypes: Awaited<typeof virtualizer>;
+let modelTypes: typeof import("./model-types/virtualizer.ts");
+
+/** Loads what `typeProblems` needs, apart from it so a failed load can be told from a failed check. */
+export async function loadVirtualizer(): Promise<void> {
+  modelTypes ??= await import(/* @vite-ignore */ virtualizerUrl);
+}
 
 export type TypeProblem = {
   path: string;
@@ -256,7 +261,6 @@ export async function typeProblems(
   files: Record<string, string>,
   helperNames: readonly string[] = [],
 ): Promise<TypeProblem[]> {
-  modelTypes ??= await virtualizer;
   const routes = routesAugmentation(helperNames);
   if (routes !== routesText) {
     routesText = routes;

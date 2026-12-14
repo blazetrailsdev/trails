@@ -20,6 +20,21 @@ if (signaling) {
   process.env.VITE_SHARE_ORIGIN = `http://*.localhost:${process.env.PORT ?? 4179}`;
 }
 const port = Number(process.env.PORT ?? 4179);
+let virtualizerFailures = 0;
+let virtualizerHeld = null;
+const failVirtualizer = {
+  name: "smoke-fail-virtualizer",
+  configureServer: ({ middlewares }) => {
+    middlewares.use(async (request, response, next) => {
+      if (!virtualizerFailures || !/\/model-types\/virtualizer\.ts/.test(request.url))
+        return next();
+      virtualizerFailures--;
+      await virtualizerHeld;
+      response.statusCode = 503;
+      response.end();
+    });
+  },
+};
 if (dist) {
   const base = process.env.BASE ?? "/";
   server = await preview({
@@ -29,7 +44,10 @@ if (dist) {
   });
   url = `http://localhost:${port}${base}`;
 } else if (!url) {
-  server = await createServer({ server: { port, strictPort: true, host: true } });
+  server = await createServer({
+    plugins: [failVirtualizer],
+    server: { port, strictPort: true, host: true },
+  });
   await server.listen();
   url = `http://localhost:${port}/`;
 }
@@ -120,7 +138,11 @@ const consoleMessages = [];
 context.on("console", (m) =>
   consoleMessages.push(`[${m.type()}] ${m.location().url || "?"}: ${m.text()}`),
 );
-page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+const pageErrors = [];
+page.on("pageerror", (e) => {
+  pageErrors.push(e.message);
+  console.log("[pageerror]", e.message);
+});
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
@@ -540,6 +562,48 @@ try {
     );
 
     await page.locator("#autorun").uncheck();
+    if (server && !dist) {
+      await type(
+        model.replace("export class Post", 'const typo: number = "x";\nexport class Post'),
+      );
+      await page.locator("#problems button.warning", { hasText: "Line 4" }).waitFor();
+      const errorsBefore = pageErrors.length;
+      virtualizerFailures = 1;
+      await type(model);
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      if (virtualizerFailures) throw new Error("the check loaded no model virtualizer to fail");
+      if (pageErrors.length > errorsBefore) {
+        throw new Error(`a failed virtualizer load was unhandled: ${pageErrors.at(-1)}`);
+      }
+      console.log(
+        "a type check whose virtualizer fails to load runs again and clears its warnings",
+      );
+
+      await type(
+        model.replace("export class Post", 'const typo: number = "x";\nexport class Post'),
+      );
+      await page.locator("#problems button.warning", { hasText: "Line 4" }).waitFor();
+      const viewport = page.viewportSize();
+      let release;
+      virtualizerHeld = new Promise((resolve) => {
+        release = resolve;
+      });
+      virtualizerFailures = 1;
+      await type(model);
+      for (const deadline = Date.now() + 30_000; virtualizerFailures; ) {
+        if (Date.now() > deadline) throw new Error("the check loaded no model virtualizer to fail");
+        await page.waitForTimeout(20);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      release();
+      await page.waitForTimeout(2000);
+      if (await page.locator("#problems").evaluate((problems) => problems.hidden)) {
+        throw new Error("a type check ran again on a narrow window");
+      }
+      await page.setViewportSize(viewport);
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      console.log("a type check dropped on a narrow window runs again when the window widens");
+    }
     await type(
       model.replace(
         'this.order({ created_at: "desc" });',
@@ -1152,7 +1216,10 @@ try {
     const monacoRequests = [];
     const checkerRequests = [];
     phone.on("request", (r) => /monaco/.test(r.url()) && monacoRequests.push(r.url()));
-    phone.on("request", (r) => /type-check(?!-url)/.test(r.url()) && checkerRequests.push(r.url()));
+    phone.on(
+      "request",
+      (r) => /type-check(?!-url)[^/]*$/.test(r.url()) && checkerRequests.push(r.url()),
+    );
     const small = await phone.newPage();
     await small.goto(url);
     await small
