@@ -1152,6 +1152,26 @@ describe("rbCallSuper", () => {
     );
   });
 
+  it("falls through to the receiver's methodMissing, by the Ruby writer name for a setter", () => {
+    class Host {
+      methodMissing(...sent: unknown[]): unknown[] {
+        return sent;
+      }
+    }
+    const mod = {
+      greet: (): unknown => rbCallSuper(host, mod.greet, 1),
+      set title(v: unknown) {
+        seen = rbCallSuper(this, Object.getOwnPropertyDescriptor(mod, "title")!.set!, v);
+      },
+    };
+    let seen: unknown;
+    include(Host, mod);
+    const host = new Host() as unknown as typeof mod;
+    expect(host.greet()).toEqual(["greet", 1]);
+    host.title = "v";
+    expect(seen).toEqual(["title=", "v"]);
+  });
+
   it("falls through to Kernel by the name the method was installed under", () => {
     class Parent {
       dup(): string {

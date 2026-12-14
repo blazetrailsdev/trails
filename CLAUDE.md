@@ -865,7 +865,7 @@ Rails name, and its `super` is `rbCallSuper(this, foo, ...args)` (MRI
 `prepend()` or `extend()` copies `foo` over a method the target already
 answers, it seats that method under a slot private to `foo`; `rbCallSuper`
 reads it with one property read and, with nothing seated, falls through to
-`Kernel`. The seat is a snapshot: a method defined above the target after the
+`Kernel`, then to the receiver's own `methodMissing`. The seat is a snapshot: a method defined above the target after the
 include is not seen, so a `super` that reaches a live-include module stays on a
 `Module`. A method a class defines itself is not overwritten by the copy, so
 its JS `super.foo()` skips the module. Where the module's includers are a

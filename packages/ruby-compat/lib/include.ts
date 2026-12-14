@@ -1258,7 +1258,8 @@ function prependOrigin(proto: object, key: string): { slot: symbol } | undefined
  * A plain-object module's method reaches the next method of its name in the
  * includer's ancestry: the one `include()` found on the includer's prototype
  * when it copied `method` there, seated under `method`'s own slot. With none
- * seated, the search ends in `Kernel`, where every Ruby ancestry ends.
+ * seated, the search ends in `Kernel`, where every Ruby ancestry ends, and then
+ * in the receiver's own `methodMissing` (`vm_eval.c:352`, `MISSING_SUPER`).
  *
  * A method the class defines itself is not overwritten by the copy, and JS
  * `super` cannot reach a module, so `include()` seats the module's method
@@ -1339,8 +1340,13 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
     next = Reflect.get(seat, slot, receiver) as unknown;
   }
   if (next === undefined) {
-    const name = (entry ?? superSlots.get(method))?.key ?? method.name;
+    const name = (entry ?? superSlots.get(method))?.key ?? method.name.replace(/^[gs]et /, "");
     if (Object.hasOwn(Kernel, name)) next = Reflect.get(Kernel, name);
+    else {
+      const { methodMissing } = receiver as Partial<KernelModule>;
+      if (typeof methodMissing === "function" && methodMissing !== Kernel.methodMissing)
+        return methodMissing.call(receiver, /^set /.test(method.name) ? `${name}=` : name, ...args);
+    }
   }
   if (typeof next !== "function") {
     throw new NoMethodError(

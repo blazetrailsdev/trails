@@ -45,6 +45,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "geared-pagination", includes: ["addressable"] },
       { dir: "pagy" },
       { dir: "autolink" },
+      { dir: "controller-testing" },
     ],
   },
   {

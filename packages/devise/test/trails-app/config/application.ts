@@ -5,6 +5,7 @@ import "@blazetrails/trailties/trailties/action-controller";
 import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/test-unit/trailtie";
 import "@blazetrails/trailties/trailties/active-record";
+import "@blazetrails/controller-testing";
 
 import { Devise } from "../../../lib/index.js";
 

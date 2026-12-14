@@ -12,6 +12,7 @@ import {
   rbDeclareIvar,
   isAbsentHalf,
   rbAnyToS,
+  rbInspect,
   rbModName,
   rbModToS,
   rbObjClass,
@@ -806,48 +807,57 @@ export function assertNotEmpty(
 export function assertIncludes(
   collection: { isInclude(obj: never): Promise<unknown> },
   obj: unknown,
-  message?: string,
+  msg?: string | (() => string) | null,
 ): Promise<void>;
-export function assertIncludes(collection: unknown, obj: unknown, message?: string): void;
 export function assertIncludes(
   collection: unknown,
   obj: unknown,
-  message?: string,
+  msg?: string | (() => string) | null,
+): void;
+export function assertIncludes(
+  collection: unknown,
+  obj: unknown,
+  msg: string | (() => string) | null = null,
 ): void | Promise<void> {
+  msg = message(msg, null, () => `Expected ${rbInspect(collection)} to include ${rbInspect(obj)}`);
   assert(
     respondsToInclude(collection),
-    () => `Expected ${inspect(collection)} to respond to include?`,
+    () => `Expected ${rbInspect(collection)} to respond to include?`,
   );
   const included = collectionIncludes(collection, obj);
-  const check = (result: unknown): void => {
-    assert(result, message ?? (() => `Expected ${inspect(collection)} to include ${inspect(obj)}`));
-  };
-  return included instanceof Promise ? included.then(check) : check(included);
+  return included instanceof Promise
+    ? included.then((result) => void assert(result, msg))
+    : void assert(included, msg);
 }
 
 export function assertNotIncludes(
   collection: { isInclude(obj: never): Promise<unknown> },
   obj: unknown,
-  message?: string,
+  msg?: string | (() => string) | null,
 ): Promise<void>;
-export function assertNotIncludes(collection: unknown, obj: unknown, message?: string): void;
 export function assertNotIncludes(
   collection: unknown,
   obj: unknown,
-  message?: string,
+  msg?: string | (() => string) | null,
+): void;
+export function assertNotIncludes(
+  collection: unknown,
+  obj: unknown,
+  msg: string | (() => string) | null = null,
 ): void | Promise<void> {
+  msg = message(
+    msg,
+    null,
+    () => `Expected ${rbInspect(collection)} to not include ${rbInspect(obj)}`,
+  );
   assert(
     respondsToInclude(collection),
-    () => `Expected ${inspect(collection)} to respond to include?`,
+    () => `Expected ${rbInspect(collection)} to respond to include?`,
   );
   const included = collectionIncludes(collection, obj);
-  const check = (result: unknown): void => {
-    assertNot(
-      result,
-      message ?? (() => `Expected ${inspect(collection)} to not include ${inspect(obj)}`),
-    );
-  };
-  return included instanceof Promise ? included.then(check) : check(included);
+  return included instanceof Promise
+    ? included.then((result) => void assertNot(result, msg))
+    : void assertNot(included, msg);
 }
 
 function respondsToInclude(collection: unknown): boolean {

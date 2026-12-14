@@ -291,6 +291,7 @@ describe("vendor/sources.ts", () => {
       "pagy",
       "orm-adapter",
       "devise",
+      "controller-testing",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
@@ -533,6 +534,7 @@ describe("vendor/sources.ts", () => {
         "rails-dom-testing",
         "rake",
         "redis",
+        "controller-testing",
         "responders",
         "chunky-png",
         "rqrcode",
