@@ -345,9 +345,9 @@ as convergence classes.
   paths or the PR carries `run-db-adapters`; MariaDB runs on a PR only then,
   and otherwise on the nightly.
   The `run-full-ci` label runs the suites and adapter lanes on a draft. It is
-  only for a PR that changes the CI workflows themselves (`.github/workflows/`,
-  `.github/actions/`, `scripts/ci/`), where the full run is what is being
-  tested. Never add it to any other PR: mark the PR ready for review instead.
+  only for a PR that changes the CI workflow itself (`.github/workflows/ci.yml`,
+  `.github/actions/`, `scripts/ci/plan.mjs`), where the full run is what is
+  being tested. Never add it to any other PR: mark the PR ready for review instead.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
   in ~10s, and the bare `typescript` import is only a version string: package
