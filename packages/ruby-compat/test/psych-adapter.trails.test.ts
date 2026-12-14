@@ -60,9 +60,8 @@ describe("psych-adapter backend resolution", () => {
   it("resolves the yaml backend at the call, not at import", () => {
     adapter.psychAdapterConfig.adapter = "late";
     expect(() => adapter.yaml()).toThrow("cannot load such file -- late");
-    const backend = { parseAllDocuments: () => [] };
-    adapter.registerPsychAdapter("late", backend);
-    expect(adapter.yaml()).toBe(backend);
+    adapter.registerPsychAdapter("late", yaml);
+    expect(adapter.yaml()).toBe(yaml);
   });
 
   it("loads yaml synchronously under Node", () => {

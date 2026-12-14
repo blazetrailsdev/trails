@@ -3,13 +3,20 @@ import { LoadError } from "./load-error.js";
 /**
  * The libyaml binding `psych.so` stands behind (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13`
  * `require 'psych.so'`): by default the npm `yaml` package, an optional
- * dependency, resolved on first use. `Psych::Parser` reads the rest of the
- * backend's members by name.
+ * dependency, resolved on first use. The members are the
+ * ones `Psych::Parser` reads.
  *
  * @noRailsEquivalent PERMANENT
  */
 export interface PsychAdapter {
+  LineCounter: new () => unknown;
   parseAllDocuments(src: string, ...options: unknown[]): unknown;
+  isAlias(node: unknown): boolean;
+  isCollection(node: unknown): boolean;
+  isMap(node: unknown): boolean;
+  isPair(node: unknown): boolean;
+  isScalar(node: unknown): boolean;
+  isSeq(node: unknown): boolean;
 }
 
 /**

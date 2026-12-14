@@ -121,6 +121,22 @@ describe("Psych.unsafe_load on a source held as its bytes", () => {
     const malformed = () => Psych.unsafeLoad(Uint8Array.from([0x61, 0x3a, 0x20, 0xff]));
     expect(malformed).toThrow(Psych.SyntaxError);
     expect(malformed).toThrow("(<unknown>): invalid leading UTF-8 octet at line 1 column 1");
+    const failure = (...bytes: number[]) => {
+      try {
+        Psych.unsafeLoad(Uint8Array.from([...new TextEncoder().encode("a: é"), ...bytes]));
+      } catch (error) {
+        return [
+          (error as InstanceType<typeof Psych.SyntaxError>).problem,
+          (error as InstanceType<typeof Psych.SyntaxError>).offset,
+        ];
+      }
+    };
+    expect(failure(0xff)).toEqual(["invalid leading UTF-8 octet", 5]);
+    expect(failure(0xe9, 0x78, 0x0a)).toEqual(["invalid trailing UTF-8 octet", 6]);
+    expect(failure(0xc3)).toEqual(["incomplete UTF-8 octet sequence", 5]);
+    expect(failure(0xc0, 0x80)).toEqual(["invalid length of a UTF-8 sequence", 5]);
+    expect(failure(0xed, 0xa0, 0x80)).toEqual(["invalid Unicode character", 5]);
+    expect(failure(0xf4, 0x90, 0x80, 0x80)).toEqual(["invalid Unicode character", 5]);
     expect(() => Psych.unsafeLoad("a: [b\n")).toThrow(Psych.SyntaxError);
   });
 });

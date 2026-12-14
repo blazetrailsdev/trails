@@ -10,16 +10,6 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
   },
   {
     testFile: "fixtures_test.rb",
-    className: "FixturesTest",
-    tests: ["omap fixtures"],
-    reason:
-      "categories_ordered.yml opens with a local `!omap` tag (fixtures_test.rb:571-580), " +
-      "which Psych's ToRuby visitor resolves to a Psych::Omap. " +
-      "ActiveRecord::FixtureSet::File#validate does not accept one. CONVERGEABLE " +
-      "fixture-file-validate-accepts-psych-omap.",
-  },
-  {
-    testFile: "fixtures_test.rb",
     className: "MultipleFixtureConnectionsTest",
     tests: [
       "uses writing connection for fixtures",
