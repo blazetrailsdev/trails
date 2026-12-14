@@ -40,6 +40,7 @@ const execFileAsync = promisify(execFile);
 // here until it's wired into a job.
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CANCEL_RUN = fileURLToPath(new URL("./ci/cancel-run.sh", import.meta.url));
 const CI_YML = path.join(REPO_ROOT, ".github/workflows/ci.yml");
 
 // Roots holding non-package test files. packages/ has its own walk below,
@@ -1303,13 +1304,14 @@ describe("CI runs every tooling test suite", () => {
     const job = wf.jobs["build-and-typecheck"];
     const step = job.steps.find((s: { name?: string }) => s.name === "Examples type check");
     expect(step.if).toContain("['build-and-typecheck'].steps.examples");
-    expect(step.run).toContain("pnpm guides:typecheck");
+    expect(step.run).toBe("pnpm examples:typecheck");
     expect(wf.jobs["examples-typecheck"]).toBeUndefined();
     const examples = gateRegex("EXAMPLES_RE");
     for (const path of [
       "packages/website/docs/guides/active-record-basics.md",
       "packages/website/playground/main.ts",
       "scripts/guides-typecheck/check.ts",
+      "scripts/examples-typecheck.sh",
     ]) {
       expect(examples.test(path)).toBe(true);
     }
@@ -1635,9 +1637,22 @@ describe("CI runs every tooling test suite", () => {
     expect(cancel.if.replace(/\s+/g, " ")).toBe(
       "${{ failure() && github.event_name == 'pull_request' }}",
     );
-    expect(cancel.run).toContain("actions/runs/$GITHUB_RUN_ID/cancel");
+    expect(cancel.run).toBe("scripts/ci/cancel-run.sh Preflight");
+    expect(await readFile(CANCEL_RUN, "utf8")).toContain("actions/runs/$GITHUB_RUN_ID/cancel");
     expect(cancel["continue-on-error"]).toBe(true);
     expect(wf.jobs.preflight.permissions.actions).toBe("write");
+  });
+
+  it("cancels a pull_request run whose workspace build fails, and no other red of that job", async () => {
+    const job = parseYaml(await readFile(CI_YML, "utf8")).jobs["build-and-typecheck"];
+    const cancel = job.steps.at(-1);
+    expect(cancel.if).toBe(
+      "${{ failure() && steps.build.outcome == 'failure' && github.event_name == 'pull_request' }}",
+    );
+    expect(job.steps.find((s: { id?: string }) => s.id === "build").run).toBe("pnpm build");
+    expect(cancel.run).toMatch(/^scripts\/ci\/cancel-run\.sh /);
+    expect(cancel["continue-on-error"]).toBe(true);
+    expect(job.permissions).toEqual({ contents: "read", actions: "write" });
   });
 
   // The declared `actions: write` is a ceiling, not a floor: on a public repo
@@ -1647,11 +1662,7 @@ describe("CI runs every tooling test suite", () => {
   // pinned is that it stays SAID — a `continue-on-error` step that swallowed
   // the 403 in silence would send someone hunting a phantom bug.
   it("says out loud when a read-only token blocks the preflight cancel", async () => {
-    const wf = parseYaml(await readFile(CI_YML, "utf8")) as {
-      jobs: { preflight: { steps: { name?: string; run?: string }[] } };
-    };
-    const run =
-      wf.jobs.preflight.steps.find((s) => s.name === "Cancel the rest of the run")?.run ?? "";
+    const run = await readFile(CANCEL_RUN, "utf8");
 
     expect(run).toMatch(/::warning::/);
     expect(run).toMatch(/read-only/);

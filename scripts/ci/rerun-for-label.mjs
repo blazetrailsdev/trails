@@ -40,12 +40,14 @@ export function nextStep({ sha, labeledAt, pr, runs }) {
  * the label's lanes.
  *
  * @param {{ name: string, status: string, steps?: { name: string }[] }[]} jobs
- * @returns {boolean | null} null while the job that would read them has not started
+ * @returns {boolean | null} null when the job that would read them has not started: it
+ *   is still queued, was cancelled before it got a runner (`completed`, no steps), or
+ *   the run has no jobs
  */
 export function readsLabels(jobs) {
   const job = jobs.find(({ name }) => name === "Detect changed paths");
   if (job?.steps?.some(({ name }) => name === LABELS_STEP)) return true;
-  return job?.status === "completed" ? false : null;
+  return job?.status === "completed" && job.steps?.length > 0 ? false : null;
 }
 
 /**
@@ -103,6 +105,10 @@ export async function rerunForLabel({
       if (rereads === false)
         throw new Error(
           `run ${run} does not read labels when re-run; push to this branch, which starts a run that does`,
+        );
+      if (rereads === null && action === "rerun")
+        throw new Error(
+          `run ${run} ended before its first job started, so its workflow version cannot be read; push to this branch, which starts a new run`,
         );
       if (rereads === null) {
         await sleep(POLL_MS);

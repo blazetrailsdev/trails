@@ -39,13 +39,14 @@
  * totals no matter how forced it is. That is build-freshness.ts's job, which
  * aborts the run before any extraction.
  */
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runFetch } from "../../../../vendor/fetch.js";
 import { main as extractTsApi } from "./extract-ts-api.js";
 import { main as runCompare } from "./compare.js";
+import { PACKAGES } from "./config.js";
 import { runRubyExtract } from "./ruby-extract.js";
 import {
   findParityConfig,
@@ -119,17 +120,26 @@ export async function railsOutputFresh(
   }
 }
 
+/** A scoped run (`scripts/ci/scoped-comparison.sh`) leaves a manifest of its package only. */
+async function isWhole(railsOut: string): Promise<boolean> {
+  const body = await readFile(railsOut, "utf-8").catch(() => null);
+  if (body === null) return false;
+  const { packages } = JSON.parse(body) as { packages: Record<string, unknown> };
+  return PACKAGES.every((pkg) => Object.hasOwn(packages, pkg));
+}
+
 /**
  * Run the Ruby extractor, but first consult the cross-worktree shared cache.
  * A hit writes `output/rails-api.json` directly (the fresh mtime keeps the Ruby
  * extractor's own mtime gate satisfied) and skips the subprocess; a miss runs
  * Ruby and publishes the result for sibling worktrees.
  */
-async function runRubyExtractShared(cwd: string): Promise<void> {
+export async function runRubyExtractShared(cwd: string = ROOT): Promise<void> {
   const railsOut = join(OUTPUT_DIR, "rails-api.json");
   // Warm same-worktree path: local output already current → Ruby would no-op,
   // so skip the shared cache entirely (no redundant read/rewrite of the file).
-  if (!force && (await railsOutputFresh(railsOut))) return;
+  const whole = await isWhole(railsOut);
+  if (!force && whole && (await railsOutputFresh(railsOut))) return;
 
   const sharedDir = force ? null : await sharedCacheDir(ROOT);
   const key = sharedDir ? await railsCacheKey() : null;
@@ -143,6 +153,7 @@ async function runRubyExtractShared(cwd: string): Promise<void> {
     }
   }
 
+  if (!whole) await rm(railsOut, { force: true });
   await runRubyExtract(cwd);
 
   if (sharedDir && key) {
