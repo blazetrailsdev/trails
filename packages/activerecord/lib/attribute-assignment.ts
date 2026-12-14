@@ -1,9 +1,11 @@
+import { type assigningSynchronously, resumingAssignment } from "@blazetrails/activemodel";
 import { AttributeAssignmentError, MultiparameterAssignmentErrors } from "./errors.js";
 import { eachPair, eachValue } from "@blazetrails/ruby-compat/hash";
 import { rbCNilClass, rbInspect } from "@blazetrails/ruby-compat/object";
 import { rbStrToF, rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 
 interface AttributeAssignmentHost {
+  [assigningSynchronously]?: boolean;
   writeAttribute(key: string, value: unknown): void;
   attributeWriterMissing(name: string, value: unknown): void;
   /** @internal */
@@ -32,6 +34,7 @@ export function _assignAttributes(
   let multiParameterAttributes: Record<string, unknown> | null = null;
   let nestedParameterAttributes: Record<string, unknown> | null = null;
   let pending: Promise<void> | undefined;
+  const resume = resumingAssignment(this);
 
   eachPair(attributes, (k, v) => {
     const key = String(k);
@@ -41,7 +44,7 @@ export function _assignAttributes(
       (nestedParameterAttributes ??= {})[key] = v;
     } else if (pending) {
       pending = pending.then(async () => {
-        await this._assignAttribute(key, v);
+        await resume(() => this._assignAttribute(key, v));
       });
     } else {
       const assigned = this._assignAttribute(key, v);

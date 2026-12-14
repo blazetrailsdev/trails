@@ -52,7 +52,7 @@ export class RichText extends Record {
    * @noRailsEquivalent PERMANENT
    */
   "body="(body: unknown): Promise<void> | void {
-    if (!this[assigningSynchronously]) return this.setBody(body);
+    if (this[assigningSynchronously] === false) return this.setBody(body);
     this.body = body as Content | null;
   }
 

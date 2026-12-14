@@ -124,6 +124,22 @@ describe("ActionText::Attribute (trails)", () => {
     expect(embeds.map((b) => b.id)).toEqual([blob.id]);
   });
 
+  it("assigns a scope's body synchronously", () => {
+    const richText = RichText.where({ body: "<h1>Hello world</h1>" }).new();
+    expect(richText.hasChangesToSave).toBe(true);
+  });
+
+  it("awaits a body that update! assigns, alone or after another async attribute", async () => {
+    const message = (await Message.create({
+      subject: "Greetings",
+      content: "Hello",
+    })) as unknown as RichTextMessage;
+    await message.content.updateBang({ body: "<h1>Hello world</h1>" });
+    expect(message.content.body!.toHtml()).toBe("<h1>Hello world</h1>");
+    await message.content.updateBang({ embeds: [], body: "<h1>Goodbye</h1>" });
+    expect(message.content.body!.toHtml()).toBe("<h1>Goodbye</h1>");
+  });
+
   it("lists rich text association names", () => {
     expect(
       (Message as unknown as { richTextAssociationNames(): string[] }).richTextAssociationNames(),
