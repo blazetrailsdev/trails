@@ -1,16 +1,3 @@
-/**
- * `parity pre-push`, the pre-push hook. It reads git's
- * `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
- *
- * - A push of code whose tree fails `tsc --build` is stopped: on a PR that red
- *   costs every other job of the run.
- * - A push that changes `lib` or `test` of a package the comparison gates cover
- *   is stopped until `pnpm parity:changed` has run on that content. The hook reads
- *   the recorded result and does not run the gates, which take 20s to several
- *   minutes a package.
- * - A recorded failure is printed and does not stop the push: a scoped run can red
- *   where CI's whole run is green.
- */
 import { execFileSync, spawnSync } from "child_process";
 import { existsSync, readFileSync } from "fs";
 import { enrolledPackages, resultFile, ROOT_DIR, type Result } from "./changed.js";
@@ -69,6 +56,13 @@ function readResult(): Result | null {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Result) : null;
 }
 
+/**
+ * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
+ * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
+ * `test` of a compared package `pnpm parity:changed` has not measured as pushed. A
+ * failure it recorded is printed and does not stop the push, since a scoped run can
+ * red where CI's whole run is green.
+ */
 export function main(): number {
   const head = git("rev-parse", "HEAD");
   let status = 0;

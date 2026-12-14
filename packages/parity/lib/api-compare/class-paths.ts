@@ -1623,11 +1623,6 @@ async function requireRailsManifest(): Promise<void> {
   );
 }
 
-/**
- * A run scoped to a package (`parity:changed`) leaves manifests holding only
- * that package, and the walk and the pairing would read every other one as
- * having no Ruby classes.
- */
 async function requireHeld(name: string, only?: string): Promise<void> {
   const needed =
     only === undefined

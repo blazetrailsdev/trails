@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# `pnpm examples:typecheck`: type checks every example app with a `typecheck`
-# script, the guides' snippets and the website playground, against the built
-# packages. CI's "Examples type check" step runs this. CI_BG_JOBS (default 4) caps
-# how many run at once.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 CI_BG_DIR=$(mktemp -d)
 export CI_BG_DIR CI_BG_JOBS="${CI_BG_JOBS:-4}"
 trap 'rm -rf "$CI_BG_DIR"' EXIT
-
-# chat and electron-writebook build their views first and take the longest, so
-# they start first.
 apps="chat electron-writebook"
 for dir in examples/*/; do
   app=$(basename "$dir")

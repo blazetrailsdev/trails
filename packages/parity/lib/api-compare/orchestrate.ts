@@ -120,7 +120,6 @@ export async function railsOutputFresh(
   }
 }
 
-/** A scoped run (`scripts/ci/scoped-comparison.sh`) leaves a manifest of its package only. */
 async function isWhole(railsOut: string): Promise<boolean> {
   const body = await readFile(railsOut, "utf-8").catch(() => null);
   if (body === null) return false;

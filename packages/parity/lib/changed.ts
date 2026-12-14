@@ -50,7 +50,6 @@ export function plan(files: string[], enrolled: Set<string>): Plan {
   };
 }
 
-/** The packages `parity:api:receipts` audits. */
 const AUDITED = ["activerecord", "activemodel"];
 
 export interface Step {
@@ -83,7 +82,7 @@ export function steps(p: Plan, full: boolean): Step[] {
       });
     }
   }
-  if (p.run.length > 0) {
+  if (p.run.length + p.skipped.length > 0) {
     out.push(
       { label: "whole Ruby manifest", cmd: "pnpm", args: ["exec", "parity", "api:ruby-extract"] },
       { label: "naming-shape", cmd: "pnpm", args: ["exec", "parity", "api:naming-shape"] },

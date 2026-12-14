@@ -237,9 +237,6 @@ jobs:
       - name: Examples type check
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
         run: pnpm examples:typecheck
-      # A failed build fails every lane that builds the same tree, so the run is
-      # already lost. Pull requests only, for the reasons at preflight's own cancel.
-      # The cancelled run's `CI` job still ends red.
       - name: Cancel the rest of the run
         if: ${{ failure() && steps.build.outcome == 'failure' && github.event_name == 'pull_request' }}
         continue-on-error: true

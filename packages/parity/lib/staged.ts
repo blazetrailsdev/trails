@@ -1,17 +1,3 @@
-/**
- * `parity staged`, the pre-commit hook's second step: regenerates each generated
- * file whose input the commit changes, and stages it.
- *
- * - `docs/ruby-ts-conventions.md`, and `papers.lock.json` with `LICENSES.md`.
- * - The constant tables. An edited import or re-export can move a class between
- *   tables, so it rewrites the package's tables from the walk. An added, removed
- *   or renamed class, constant or namespace also changes `constant-residue.json`, whose pairing needs a
- *   current build.
- *
- * A generator that fails fails the commit and names its command. The generators
- * read the working tree, so a partially staged input is read whole. CI's gates
- * over the same files are unchanged.
- */
 import { execFileSync, spawnSync } from "child_process";
 import { readFileSync } from "fs";
 import * as path from "path";
@@ -24,7 +10,6 @@ export const description = "regenerate and stage the generated files a commit's 
 const CONVENTIONS_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
 
-/** Staged even when the author had already regenerated it and left it unstaged. */
 const GENERATED_RE =
   /(constants[^/]*\.generated\.ts|constant-residue\.json|ruby-ts-conventions\.md|papers\.lock\.json|LICENSES\.md)$/;
 
@@ -33,7 +18,6 @@ export const PAPERS_RE =
   /(^|\/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor\/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^packages\/[^/]+\/parity\.config\.ts$|^scripts\/papers\//;
 
 const LIB_RE = /^packages\/([^/]+)\/lib\/.+(?<!\.d|\.generated)\.ts$/;
-/** A line that adds or removes what a constant can name: a function or a type is neither. */
 const EXPORT_LINE =
   /^[-+]\s*export\s+(?:default\s+)?(?:(?:abstract\s+)?class\b|const\b|namespace\b|\{|\*)/m;
 const IMPORT_LINE = /^[-+].*(\bfrom\s+["']\.|\bimport\s+["']\.)/m;
@@ -88,7 +72,6 @@ function stagedFiles(): StagedFile[] {
   return files;
 }
 
-/** The files that differ from the index, untracked ones included. */
 function unstaged(): Set<string> {
   return new Set(
     [git("diff", "--name-only", "-z"), git("ls-files", "-z", "--others", "--exclude-standard")]
@@ -97,7 +80,6 @@ function unstaged(): Set<string> {
   );
 }
 
-/** Runs `cmd`, or throws naming the command that fixes it by hand. */
 function run(fix: string, cmd: string, ...args: string[]): void {
   console.log(`staged: ${fix}`);
   const { status, stdout } = spawnSync(cmd, args, {
@@ -112,6 +94,14 @@ function run(fix: string, cmd: string, ...args: string[]): void {
     );
 }
 
+/**
+ * Regenerates and stages each generated file whose input the commit changes:
+ * `docs/ruby-ts-conventions.md`, `papers.lock.json` with `LICENSES.md`, and the
+ * constant tables. An added or removed class, constant or namespace also changes
+ * `constant-residue.json`, whose pairing needs a current build. A generator that
+ * fails fails the commit and names its command. The generators read the working
+ * tree, so a partially staged input is read whole.
+ */
 export async function main(): Promise<void> {
   const recorded = new Set(Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object));
   const todo = plan(stagedFiles(), recorded);

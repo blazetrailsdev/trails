@@ -1,11 +1,3 @@
-/**
- * `pnpm guards`: every test that compares a hand-kept list with the tree, and
- * nothing else. Run it after adding a package, a test file, a script or a CI job,
- * to see every list that needs a row at once.
- *
- * `guards.json` names the tests, by file and a piece of the title. A piece that no
- * longer matches a title in its file fails the run.
- */
 import { spawnSync } from "child_process";
 import { readFileSync } from "fs";
 import * as path from "path";
@@ -41,6 +33,10 @@ function vitest(guards: Guards, cwd: string, argv: readonly string[]): boolean {
   return spawnSync("pnpm", args, { cwd, stdio: "inherit" }).status === 0;
 }
 
+/**
+ * Runs every test `guards.json` names, by file and a piece of its title: the ones that
+ * compare a hand-kept list with the tree. A piece that matches no title fails the run.
+ */
 export function main(argv: readonly string[]): number {
   const guards = readGuards();
   const gone = unmatched(guards, (file) => readFileSync(path.join(ROOT_DIR, file), "utf8"));
@@ -48,7 +44,6 @@ export function main(argv: readonly string[]): number {
     console.error(`guards.json names tests that do not exist:\n${gone.join("\n")}`);
     return 1;
   }
-  // The website runs its own vitest, outside the root config.
   const pick = (website: boolean): Guards =>
     Object.fromEntries(
       Object.entries(guards).filter(([file]) => file.startsWith(WEBSITE) === website),
