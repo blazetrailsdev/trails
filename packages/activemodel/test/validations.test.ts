@@ -4,6 +4,7 @@ import {
   assert,
   assertEmpty,
   assertNot,
+  assertNil,
   assertNotEmpty,
   assertNothingRaised,
   assertNotPredicate,
@@ -244,7 +245,7 @@ describe("ValidationsTest", () => {
     const t = new Topic({ title: "" });
 
     assertPredicate(await t.isValid(), (valid) => valid);
-    assertPredicate(t.authorName, (authorName) => authorName == null);
+    assertNil(t.authorName);
 
     assert(await t.isInvalid("update"));
     assert(t.authorName === "bad");

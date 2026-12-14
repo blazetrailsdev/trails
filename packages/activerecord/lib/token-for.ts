@@ -1,7 +1,7 @@
 import { InvalidSignature, MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { asJson, classAttribute, included } from "@blazetrails/activesupport";
+import { asJson, classAttribute, type Duration, included } from "@blazetrails/activesupport";
 import type { Base } from "./base.js";
 import type { Relation } from "./relation.js";
 import { UnknownPrimaryKey } from "./errors.js";
@@ -25,13 +25,13 @@ export const TokenFor = {
 export class TokenDefinition {
   readonly definingClass: typeof Base;
   readonly purpose: string;
-  readonly expiresIn: number | undefined;
+  readonly expiresIn: number | Duration | undefined;
   readonly block: ((record: any) => unknown) | undefined;
 
   constructor(
     definingClass: typeof Base,
     purpose: string,
-    expiresIn: number | undefined,
+    expiresIn: number | Duration | undefined,
     block: ((record: any) => unknown) | undefined,
   ) {
     this.definingClass = definingClass;
@@ -98,7 +98,7 @@ export type TokenDefinitionsHash = Readonly<Record<string, TokenDefinition>>;
 export function generatesTokenFor(
   this: typeof Base,
   purpose: string,
-  { expiresIn }: { expiresIn?: number } = {},
+  { expiresIn }: { expiresIn?: number | Duration } = {},
   block?: (record: any) => unknown,
 ): void {
   this.tokenDefinitions = {

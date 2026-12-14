@@ -45,8 +45,6 @@
 {"package":"activerecord","rubyFile":"sanitize_test.rb","path":"SanitizeTest > bind chars","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other"},
 {"package":"activerecord","rubyFile":"sanitize_test.rb","path":"SanitizeTest > sanitize sql array handles bind variables","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other"},
 {"package":"activerecord","rubyFile":"sanitize_test.rb","path":"SanitizeTest > sanitize sql array handles string interpolation","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other"},
-{"package":"activemodel","rubyFile":"type/boolean_test.rb","path":"BooleanTest > type cast boolean","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activemodel"},
-{"package":"activemodel","rubyFile":"validations_test.rb","path":"ValidationsTest > validation with if and on","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activemodel"},
 {"package":"activesupport","rubyFile":"cache/stores/memory_store_test.rb","path":"MemoryStorePruningTest > prune size on write based on key length","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activesupport-cache"},
 {"package":"activesupport","rubyFile":"cache/stores/memory_store_test.rb","path":"MemoryStoreTest > cleanup instrumentation","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activesupport-cache"},
 {"package":"activesupport","rubyFile":"core_ext/object/to_query_test.rb","path":"ToQueryTest > empty array","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activesupport-core-ext"},

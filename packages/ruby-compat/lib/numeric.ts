@@ -13,6 +13,7 @@ import { Rational, ZeroDivisionError } from "./rational.js";
 import { cos, sin } from "./s-sin.js";
 import { StandardError } from "./standard-error.js";
 import { TypeError } from "./type-error.js";
+import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
 import { isSymbol } from "./symbol.js";
 
@@ -175,6 +176,7 @@ export function toI(obj: unknown): number | bigint {
   }
   if (isSymbol(obj)) throw new NoMethodError("undefined method 'to_i' for an instance of Symbol");
   if (typeof obj === "string") return rbStrToI(obj);
+  if (obj instanceof Uint8Array) return rbStrToI(strNew(obj));
   if (typeof (obj as { toI?: unknown }).toI === "function") {
     return (obj as { toI(): number | bigint }).toI();
   }
@@ -199,6 +201,7 @@ export function toF(obj: unknown): number {
   if (typeof obj === "number" || typeof obj === "bigint") return rbDbl2num(Number(obj));
   if (isSymbol(obj)) throw new NoMethodError("undefined method 'to_f' for an instance of Symbol");
   if (typeof obj === "string") return rbDbl2num(rbStrToF(obj));
+  if (obj instanceof Uint8Array) return rbDbl2num(rbStrToF(strNew(obj)));
   if (typeof (obj as { toF?: unknown }).toF === "function") {
     return rbDbl2num((obj as { toF(): number }).toF());
   }

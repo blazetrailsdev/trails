@@ -42,7 +42,7 @@ describe("DecimalWithoutScale", () => {
   it("carries genuine bignums as bigint without precision loss", () => {
     const type = new DecimalWithoutScale();
     expect(type.cast(2n ** 62n)).toBe(2n ** 62n);
-    expect(type.cast("4611686018427387904")).toBe(2n ** 62n);
+    expect(type.deserialize("4611686018427387904")).toBe(2n ** 62n);
   });
 
   it("typeCastForSchema quotes the value as a string", () => {

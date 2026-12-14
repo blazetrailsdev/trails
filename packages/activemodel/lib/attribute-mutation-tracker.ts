@@ -25,7 +25,7 @@ export class AttributeMutationTracker {
     const result = new HashWithIndifferentAccess<unknown>();
     for (const attrName of this.attrNames()) {
       if (this.isChanged(attrName)) {
-        result.set(attrName, this.originalValue(attrName));
+        result.store(attrName, this.originalValue(attrName), { convertValue: false });
       }
     }
     return result;
@@ -36,7 +36,7 @@ export class AttributeMutationTracker {
     for (const attrName of this.attrNames()) {
       const change = this.changeToAttribute(attrName);
       if (change) {
-        result.mergeBang({ [attrName]: change });
+        result.store(attrName, change, { convertValue: false });
       }
     }
     return result;

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
    `ValidatableVisitor` merges with an empty interface so the `Validations` members its `Visitor`
    parent includes surface on the type side. */
+import { hours } from "@blazetrails/activesupport";
 import {
   assertRespondTo,
   assertNotRespondTo,
@@ -14,11 +15,13 @@ import { Validations } from "../lib/validations.js";
 import { User } from "./models/user.js";
 import { Visitor } from "./models/visitor.js";
 import { Pilot } from "./models/pilot.js";
+import { SlowPilot } from "./models/slow-pilot.js";
 
 let originalMinCost: boolean;
 let user: User;
 let visitor: Visitor;
 let pilot: Pilot;
+let slowPilot: SlowPilot;
 let existingUser: User;
 
 beforeEach(() => {
@@ -28,6 +31,7 @@ beforeEach(() => {
   user = new User();
   visitor = new Visitor();
   pilot = new Pilot();
+  slowPilot = new SlowPilot();
 
   existingUser = new User();
   existingUser.password_digest = Password.create("password", { cost: Engine.MIN_COST });
@@ -367,5 +371,10 @@ describe("SecurePasswordTest", () => {
 
     expect(Pilot.findByPasswordResetToken("999")).toEqual("finding-for-password_reset-by-999");
     expect(Pilot.findByPasswordResetTokenBang("999")).toEqual("finding-for-password_reset-by-999!");
+  });
+
+  it("password reset token duration", () => {
+    expect(slowPilot.passwordResetToken).toEqual("password_reset-token-3600");
+    expect(slowPilot.passwordResetTokenExpiresIn).toEqual(hours(1));
   });
 });

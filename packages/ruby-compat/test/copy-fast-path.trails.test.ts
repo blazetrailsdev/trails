@@ -20,6 +20,13 @@ describe("copy protocol fast paths", () => {
     expect(seen).toEqual([orig]);
   });
 
+  it("answers a boxed Float itself, as special_object_p does", () => {
+    const float = new Number(4);
+
+    expect(rbObjDup(float)).toBe(float);
+    expect(rbObjClone(float)).toBe(float);
+  });
+
   it("does not carry a singleton class through dup", () => {
     class Point {
       x = 1;
