@@ -1,4 +1,4 @@
-import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbBlockGivenP, Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -59,22 +59,20 @@ export class Distributed {
   /** @internal */
   private _himportFieldsets: Record<string, unknown[]>;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
     this._tag = options.tag ?? /^\{(.+?)\}/;
     this.ring = options.ring ?? new HashRing<Redis>();
-    this._nodeConfigs = nodeConfigs.map((config) =>
-      typeof config === "string" ? config : { ...config },
-    );
+    this._nodeConfigs = nodeConfigs.map((nodeConfig) => rbObjDup(nodeConfig));
     this._defaultOptions = { ...options };
     this._himportFieldsets = {};
-    for (const config of nodeConfigs) {
-      let options = typeof config === "string" ? { url: config } : config;
-      options = { ...this._defaultOptions, ...options } as DistributedOptions;
-      delete (options as DistributedOptions).tag;
-      delete (options as DistributedOptions).ring;
-      const nodeConfig = new Redis(options);
-      this.ring.addNode(nodeConfig);
-    }
+    nodeConfigs.forEach((nodeConfig) => {
+      if (this.addNode(nodeConfig) instanceof Promise)
+        throw new RuntimeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
+    });
     this._subscribedNode = null;
     this._watchKey = null;
   }
