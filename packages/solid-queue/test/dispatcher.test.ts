@@ -20,6 +20,7 @@ import { ApplicationJob } from "./support/application-job.js";
 import { AddToBufferJob } from "./support/add-to-buffer-job.js";
 import { loadAppSchema } from "./support/queue-schema.js";
 import {
+  skipActiveRecordQueryCache,
   waitWhileWithTimeout,
   waitForRegisteredProcesses,
   assertMetadata,
@@ -31,7 +32,7 @@ import {
   assertNotDeprecated,
 } from "@blazetrails/activesupport/testing/deprecation";
 import { TopLevel, constSet } from "@blazetrails/ruby-compat";
-import { skipActiveRecordQueryCache } from "./test-helper.js";
+import "./test-helper.js";
 
 function assertCalledAtLeast(
   spy: { mock: { calls: unknown[][] } },
@@ -157,7 +158,7 @@ describe("DispatcherTest", () => {
     const pollingQuery = /SELECT .* FROM .solid_queue_scheduled_executions. WHERE/;
 
     await withActiveRecordLogger(new Logger(log), () =>
-      withPolling(false, async () => {
+      withPolling({ silence: false }, async () => {
         rewindIo(log);
         await dispatcher.start();
         await waitWhileWithTimeout(3, async () => !pollingQuery.test(log.string()));
@@ -170,7 +171,7 @@ describe("DispatcherTest", () => {
   it("polling queries can be silenced", async () => {
     const log = new StringIO();
     await withActiveRecordLogger(new Logger(log), () =>
-      withPolling(true, async () => {
+      withPolling({ silence: true }, async () => {
         rewindIo(log);
         await dispatcher.start();
         await sleep(0.5);
@@ -182,7 +183,7 @@ describe("DispatcherTest", () => {
 
   it("silencing polling queries when there's no Active Record logger", async () => {
     await withActiveRecordLogger(null, () =>
-      withPolling(true, async () => {
+      withPolling({ silence: true }, async () => {
         await dispatcher.start();
         await sleep(0.5);
       }),
@@ -267,7 +268,7 @@ describe("DispatcherTest", () => {
     expect(handleThreadError).not.toHaveBeenCalled();
   });
 
-  async function withPolling(silence: boolean, block: () => Promise<void>) {
+  async function withPolling({ silence }: { silence: boolean }, block: () => Promise<void>) {
     const oldSilencePolling = SolidQueue.silencePolling;
     SolidQueue.silencePolling = silence;
     try {

@@ -1,8 +1,7 @@
 import { expect } from "vitest";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
-import { waitWhileWithTimeout } from "./processes-test-helper.js";
+import { skipActiveRecordQueryCache, waitWhileWithTimeout } from "./processes-test-helper.js";
 import { Job } from "../../lib/job.js";
-import { Record } from "../../lib/record.js";
 import { Batch } from "../../lib/batch.js";
 
 export async function waitForJobsToFinishFor(
@@ -12,7 +11,7 @@ export async function waitForJobsToFinishFor(
   await waitWhileWithTimeout(
     timeout,
     async () =>
-      await Record.uncached(() =>
+      await skipActiveRecordQueryCache(() =>
         Job.where()
           .not({ active_job_id: [except].flat().map((job) => job.jobId) })
           .where({ finished_at: null })
@@ -22,7 +21,7 @@ export async function waitForJobsToFinishFor(
 }
 
 export async function assertNoUnfinishedJobs() {
-  await Record.uncached(async () => {
+  await skipActiveRecordQueryCache(async () => {
     expect(await Job.where({ finished_at: null }).isNone()).toBeTruthy();
   });
 }
@@ -30,7 +29,7 @@ export async function assertNoUnfinishedJobs() {
 export async function waitForJobsToBeEnqueued(count: number, { timeout = 1 } = {}) {
   await waitWhileWithTimeout(
     timeout,
-    async () => await Record.uncached(async () => (await Job.count()) < count),
+    async () => await skipActiveRecordQueryCache(async () => (await Job.count()) < count),
   );
 }
 
@@ -48,6 +47,6 @@ export function silentOnThreadErrorFor(
 export async function waitForBatchesToFinishFor(timeout = 1) {
   await waitWhileWithTimeout(
     timeout,
-    async () => await Record.uncached(() => Batch.where({ finished_at: null }).isAny()),
+    async () => await skipActiveRecordQueryCache(() => Batch.where({ finished_at: null }).isAny()),
   );
 }
