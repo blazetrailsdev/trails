@@ -1,0 +1,59 @@
+{
+  "name": "@blazetrails/controller-testing",
+  "version": "0.1.0-alpha0.12",
+  "description": "assigns and assertTemplate for Trails tests, mirroring the rails-controller-testing gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/controller-testing"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/controller-testing#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rails-controller-testing",
+      "ref": "v1.0.5",
+      "sha": "a2cc8c66acfbfb627e2f24057c56e7d3b5274708"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

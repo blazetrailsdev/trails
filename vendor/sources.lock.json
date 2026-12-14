@@ -220,6 +220,10 @@
       "ref": "v8.1.4.1",
       "sha": "3f290b759c8e2ffe7c257951b1255740751355e4"
     },
+    "rails-controller-testing": {
+      "ref": "v1.0.5",
+      "sha": "a2cc8c66acfbfb627e2f24057c56e7d3b5274708"
+    },
     "rails-dom-testing": {
       "ref": "v2.3.0",
       "sha": "f8cb4b3964a4d8397ce29b0306cbaedea93150ca"

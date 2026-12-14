@@ -10,8 +10,9 @@
  * - the target of a testing export (a key with a `test` / `testing` / `tests`
  *   segment: `./testing/assertions`, `./log-subscriber/test-helper`);
  * - under a `testing/`, `test-helpers/` or `test/` directory, or a `.test.js`;
- * - or one that imports `vitest` or `@blazetrails/vitest-matchers` (a package
- *   that is test-only as a whole, so its own exports are not entries).
+ * - or one that imports `vitest`, `@blazetrails/vitest-matchers` or
+ *   `@blazetrails/controller-testing` (packages that are test-only as a whole,
+ *   so their own exports are not entries).
  *
  * A package's dynamic `import()` of its own testing export by its bare
  * specifier is a load by name, as Rails' `require` of a feature path
@@ -33,7 +34,11 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 export const EXCLUDE_JSON = path.join(ROOT_DIR, "scripts/layout/server-path-closure-exclude.json");
 
 const SCOPE = "@blazetrails/";
-const TEST_RUNNER_IMPORTS = new Set(["vitest", "@blazetrails/vitest-matchers"]);
+const TEST_RUNNER_IMPORTS = new Set([
+  "vitest",
+  "@blazetrails/vitest-matchers",
+  "@blazetrails/controller-testing",
+]);
 
 type ExportTarget =
   | null

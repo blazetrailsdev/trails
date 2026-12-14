@@ -1769,6 +1769,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rails-controller-testing",
+    origin: {
+      type: "git",
+      url: "https://github.com/rails/rails-controller-testing.git",
+      ref: "v1.0.5",
+    },
+    packages: [
+      {
+        name: "controller-testing",
+        libPath: "lib/rails/controller/testing",
+        libEntryFile: "lib/rails/controller/testing.rb",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "hashie",
     origin: {
       type: "git",
