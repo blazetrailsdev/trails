@@ -1,11 +1,13 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
+import { Gem } from "@blazetrails/ruby-compat/gem";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
 import { ObjectSpace } from "@blazetrails/ruby-compat/object-space";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { rbStrStartWith } from "@blazetrails/ruby-compat/string/sub";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Listen, type Listener } from "@blazetrails/listen";
 import { AtomicBoolean } from "@blazetrails/ruby-compat/concurrent/atomic-boolean";
@@ -78,11 +80,15 @@ export namespace EventedFileUpdateChecker {
 
     /** @internal */
     protected constructor(files: string[], dirs: Record<string, string | string[]>) {
-      const expanded = files.map((f) => new Pathname(f).expandPath());
+      const gemPaths = Gem.path;
+      const expanded = files
+        .map((f) => new Pathname(f).expandPath())
+        .filter((f) => !rbStrStartWith(f.toString(), ...gemPaths));
       this.files = new Map(expanded.map((f) => [f.toString(), f]));
 
       this.dirs = new Map();
       for (const [dir, exts] of Object.entries(dirs)) {
+        if (rbStrStartWith(dir, ...gemPaths)) continue;
         const key = new Pathname(dir).expandPath();
         this.dirs.set(
           key.toString(),
@@ -188,7 +194,10 @@ export namespace EventedFileUpdateChecker {
       ]) {
         if (!dtw.has(dir.toString())) dtw.set(dir.toString(), dir);
       }
-      const accountedFor = new Set(dtw.keys());
+      const accountedFor = new Set([
+        ...dtw.keys(),
+        ...Gem.path.map((path) => new Pathname(path).toString()),
+      ]);
       return [...dtw.values()].filter(
         (dir) => ![...dir.ascend()].slice(1).some((parent) => accountedFor.has(parent.toString())),
       );

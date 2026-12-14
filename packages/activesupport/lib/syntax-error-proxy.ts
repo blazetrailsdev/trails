@@ -35,7 +35,7 @@ export class SyntaxErrorProxy extends DelegateClass(SyntaxError) {
       const location = excBacktraceLocations(obj)![0];
       return [`${location.path}:${location.lineno}: ${obj.message}`];
     } else {
-      return obj.message.split("\n");
+      return obj.message.split("\n").filter((line) => /:\d+/.test(line));
     }
   }
 }
@@ -62,6 +62,12 @@ export class BacktraceLocation {
   spot(_: unknown): void {}
 
   label(): void {}
+
+  baseLabel(): void {}
+
+  absolutePath(): string {
+    return this.path;
+  }
 }
 
 export class BacktraceLocationProxy extends DelegateClass(Location) {

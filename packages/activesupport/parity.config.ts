@@ -50,6 +50,9 @@ export default {
         "transliterate handles strings with invalid utf8 bytes",
         "transliterate handles strings with invalid us ascii bytes",
         "transliterate handles strings with invalid gb18030 bytes",
+        "transliterate does not mutate a non frozen gb18030 argument",
+        "transliterate does not mutate a non frozen us ascii argument",
+        "parameterize does not mutate a non frozen gb18030 argument",
       ],
       reason:
         "Each case builds a String in a non-UTF-8 Ruby Encoding (`force_encoding`, " +

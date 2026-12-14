@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { Notifications } from "../../lib/notifications.js";
 import { ActiveSupportJSON } from "../../lib/json.js";
 import { MessagePack } from "../../lib/message-pack.js";
 import { assert } from "../../lib/testing/assertions.js";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "../../lib/testing/notification-assertions.js";
 import {
   SERIALIZERS,
   SerializerWithFallback,
@@ -88,22 +91,22 @@ describe("MessagesSerializerWithFallbackTest", () => {
     const value = { foo: "bar" };
     const dumped = serializer("json").dump(value);
 
-    const payloads: Record<string, unknown>[] = [];
-    await Notifications.subscribed(
-      (_name, _start, _finish, _id, payload) => {
-        payloads.push(payload);
-      },
-      "message_serializer_fallback.active_support",
-      () => {
-        serializer("marshal").load(dumped);
-      },
-    );
+    const expectedPayload = {
+      serializer: "marshal",
+      fallback: "json",
+      serialized: dumped,
+      deserialized: value,
+    };
 
-    expect(payloads.length).toBe(1);
-    expect(payloads[0].serializer).toBe("marshal");
-    expect(payloads[0].fallback).toBe("json");
-    expect(payloads[0].serialized).toBe(dumped);
-    expect(payloads[0].deserialized).toEqual(value);
+    await assertNotificationsCount("message_serializer_fallback.active_support", 1, async () => {
+      await assertNotification(
+        "message_serializer_fallback.active_support",
+        expectedPayload,
+        () => {
+          serializer("marshal").load(dumped);
+        },
+      );
+    });
   });
 
   it("raises on invalid format name", () => {

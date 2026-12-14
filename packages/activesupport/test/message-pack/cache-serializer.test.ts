@@ -26,9 +26,10 @@ import {
 } from "../../lib/duration.js";
 import { TimeWithZone } from "../../lib/time-with-zone.js";
 import { TimeZone } from "../../lib/values/time-zone.js";
+import { SafeBuffer, htmlSafe, isHtmlSafe } from "../../lib/core-ext/string/output-safety.js";
 import { HashWithIndifferentAccess } from "../../lib/hash-with-indifferent-access.js";
 
-import { assertNotNil } from "../../lib/testing/assertions.js";
+import { assertInstanceOf, assertNotNil } from "../../lib/testing/assertions.js";
 
 class HasValue {
   constructor(readonly value: string) {}
@@ -120,6 +121,7 @@ describe("MessagePackCacheSerializerTest", () => {
       15: Pathname,
       16: RegExp,
       17: HashWithIndifferentAccess,
+      18: SafeBuffer,
       127: Object,
     });
   });
@@ -239,6 +241,30 @@ describe("MessagePackCacheSerializerTest", () => {
 
   it("roundtrips ActiveSupport::HashWithIndifferentAccess", () => {
     assertRoundtrip(new HashWithIndifferentAccess({ a: true, b: 2, c: "three" }));
+  });
+
+  it("roundtrips ActiveSupport::SafeBuffer preserving encoding", () => {
+    const deserialized = load(dump(new SafeBuffer("Mäßig")));
+
+    assertInstanceOf(SafeBuffer, deserialized);
+    expect(isHtmlSafe(deserialized)).toBeTruthy();
+    expect("prefix " + String(deserialized)).toEqual("prefix Mäßig");
+  });
+
+  it("roundtrips ActiveSupport::SafeBuffer preserving html_safe?", () => {
+    let deserialized = (load(dump(["other", htmlSafe("Mäßig"), "other"])) as unknown[])[1];
+
+    assertInstanceOf(SafeBuffer, deserialized);
+    expect(isHtmlSafe(deserialized)).toBeTruthy();
+    expect("prefix " + String(deserialized)).toEqual("prefix Mäßig");
+
+    const str = htmlSafe("Mäßig");
+    str.subBang(/Z/, "Z");
+    deserialized = (load(dump(["other", str, "other"])) as unknown[])[1];
+
+    expect(deserialized).toBeTypeOf("string");
+    expect(isHtmlSafe(deserialized)).toBeFalsy();
+    expect("prefix " + String(deserialized)).toEqual("prefix Mäßig");
   });
 
   it("works with ENV['TRAILS_MAX_THREADS']", () => {

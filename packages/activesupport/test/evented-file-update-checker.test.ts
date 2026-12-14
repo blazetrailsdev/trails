@@ -1,9 +1,11 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { assertEmpty } from "../lib/testing/assertions.js";
 import { Listen } from "@blazetrails/listen";
 import { EventedFileUpdateChecker } from "../lib/evented-file-update-checker.js";
 
@@ -57,6 +59,60 @@ describe("EventedFileUpdateCheckerTest", () => {
 
     expect(checkerRef.deref(), "EventedFileUpdateChecker was not garbage collected").toBeFalsy();
     expect([listener].filter((l) => !l.isStopped())).toBeEmpty();
+  });
+
+  it("should exclude files in gem path", async () => {
+    const fakeGemDir = File.join(tmpdir, "gemdir");
+    FileUtils.mkdirP(fakeGemDir);
+    const gemFile = File.join(fakeGemDir, "foo.rb");
+    const localFile = File.join(tmpdir, "bar.rb");
+    const touched: string[] = [];
+
+    const path = vi.spyOn(Gem, "path", "get").mockReturnValue([fakeGemDir]);
+    try {
+      const checker = await newChecker([gemFile, localFile], {}, () => {
+        touched.push(":called");
+      });
+
+      await touch(localFile);
+      expect(await checker.executeIfUpdated()).toBeTruthy();
+      expect(touched).toEqual([":called"]);
+
+      touched.length = 0;
+      await touch(gemFile);
+      expect(await checker.executeIfUpdated()).toBeFalsy();
+      assertEmpty(touched);
+    } finally {
+      path.mockRestore();
+    }
+  });
+
+  it("should exclude directories in gem path", async () => {
+    const localDir = Dir.mktmpdir();
+    const fakeGemDir = Dir.mktmpdir();
+    const localFile = File.join(localDir, "foo.rb");
+    const gemFile = File.join(fakeGemDir, "bar.rb");
+    const touched: string[] = [];
+
+    const path = vi.spyOn(Gem, "path", "get").mockReturnValue([fakeGemDir]);
+    try {
+      const checker = await newChecker([], { [fakeGemDir]: [], [localDir]: [] }, () => {
+        touched.push(":called");
+      });
+
+      await touch(localFile);
+      expect(await checker.executeIfUpdated()).toBeTruthy();
+      expect(touched).toEqual([":called"]);
+
+      touched.length = 0;
+      await touch(gemFile);
+      expect(await checker.executeIfUpdated()).toBeFalsy();
+      assertEmpty(touched);
+    } finally {
+      path.mockRestore();
+      FileUtils.rmRf(localDir);
+      FileUtils.rmRf(fakeGemDir);
+    }
   });
 
   it("should detect changes through symlink", async () => {

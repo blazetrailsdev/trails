@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Gzip } from "../lib/gzip.js";
 import { constants } from "node:zlib";
 import { assertNot } from "../lib/testing/assertions.js";
@@ -27,8 +29,8 @@ describe("GzipTest", () => {
   it("compress should return a binary string", () => {
     const compressed = Gzip.compress("");
 
-    expect(typeof compressed).toBe("string");
-    assertNot(!compressed, "a compressed blank string should not be blank");
+    expect(compressed.constructor).toBe(Uint8Array);
+    assertNot(compressed.length === 0, "a compressed blank string should not be blank");
   });
 
   it("compress should return gzipped string by compression level", () => {
@@ -43,10 +45,16 @@ describe("GzipTest", () => {
     expect(gzippedByBestCompression.length < gzippedBySpeed.length).toBe(true);
   });
 
+  it("sets mtime to zero", () => {
+    const compressed = Gzip.compress("Hello World");
+    const io = new StringIO(compressed);
+    expect(new Zlib.GzipReader(io).mtime).toBe(0);
+  });
+
   it("decompress checks crc", () => {
-    const compressed = Gzip.compress("test");
-    const buf = Buffer.from(compressed, "latin1");
-    buf[buf.length - 1] ^= 0xff;
-    expect(() => Gzip.decompress(buf.toString("latin1"))).toThrow();
+    const compressed = Gzip.compress("Hello World");
+    const firstCrcByteIndex = compressed.length - 8;
+    compressed[firstCrcByteIndex] ^= 0xff;
+    expect(() => Gzip.decompress(compressed)).toThrow(Zlib.GzipFile.CRCError);
   });
 });

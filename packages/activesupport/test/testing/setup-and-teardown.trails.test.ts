@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { File } from "@blazetrails/ruby-compat/file";
 
 import { Assertion, Skip, UnexpectedError } from "../../lib/testing/assertions.js";
 import { _takeAssertions, assertNot, assertRaises } from "../../lib/testing/assertions.js";
@@ -80,7 +81,9 @@ describe("TestsWithoutAssertions", () => {
     const calls = warn.mock.calls.map((c) => c[0]);
     warn.mockRestore();
 
-    expect(calls).toContain("Test is missing assertions: `a test` some_test.ts:12");
+    expect(calls).toContain(
+      `Test is missing assertions: \`a test\` ${File.expandPath("some_test.ts")}:12`,
+    );
   });
 
   it("stays quiet for a test that asserted, was skipped, or errored", () => {
