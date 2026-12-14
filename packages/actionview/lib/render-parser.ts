@@ -38,7 +38,8 @@ export class Base {
       const directoryEnd = partialPath.lastIndexOf("/");
       if (directoryEnd >= 0)
         partialPath =
-          dasherize(partialPath.slice(0, directoryEnd)) + partialPath.slice(directoryEnd);
+          dasherize(partialPath.slice(0, directoryEnd)).replace(/(^|\/)-/g, "$1_") +
+          partialPath.slice(directoryEnd);
       return partialPath.replace(/(\/|^)([^/]*)$/, "$1_$2");
     } else {
       return partialPath;

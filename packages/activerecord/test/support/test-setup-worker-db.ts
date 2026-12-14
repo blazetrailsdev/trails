@@ -1,5 +1,6 @@
 import pg from "pg";
 import mysql from "mysql2/promise";
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { WORKER_DB_ENV, ensureWorkerClone } from "./sqlite-template.js";
 import { slotPoolSize, workerForkCount } from "./ar-db-slots.js";
@@ -112,18 +113,18 @@ async function acquireAdvisorySlotMysql(): Promise<number> {
 const lane = activeLane();
 if (lane === "postgres") {
   const slot = await acquireAdvisorySlotPg();
-  process.env[SLOT_ENV] = String(slot);
-  if (ownsSlotDatabase()) process.env.AR_PG_EXCLUSIVE_DB = "1";
+  setEnv(SLOT_ENV, String(slot));
+  if (ownsSlotDatabase()) setEnv("AR_PG_EXCLUSIVE_DB", "1");
 }
 if (lane === "mysql") {
   const slot = await acquireAdvisorySlotMysql();
-  process.env[SLOT_ENV] = String(slot);
-  if (ownsSlotDatabase()) process.env.AR_MYSQL_EXCLUSIVE_DB = "1";
+  setEnv(SLOT_ENV, String(slot));
+  if (ownsSlotDatabase()) setEnv("AR_MYSQL_EXCLUSIVE_DB", "1");
 }
 
 {
   const workerDb = await ensureWorkerClone();
-  if (workerDb) process.env[WORKER_DB_ENV] = workerDb;
+  if (workerDb) setEnv(WORKER_DB_ENV, workerDb);
 }
 
 {

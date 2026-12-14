@@ -112,7 +112,10 @@ export class PartialRenderer extends AbstractRenderer {
    */
   protected findTemplate(path: string, locals: readonly string[]): RenderableTemplate {
     const directoryEnd = path.lastIndexOf("/");
-    if (directoryEnd >= 0) path = dasherize(path.slice(0, directoryEnd)) + path.slice(directoryEnd);
+    if (directoryEnd >= 0)
+      path =
+        dasherize(path.slice(0, directoryEnd)).replace(/(^|\/)-/g, "$1_") +
+        path.slice(directoryEnd);
     const prefixes = path.includes("/") ? [] : this.lookupContext.prefixes;
     return this.lookupContext.find(
       path,

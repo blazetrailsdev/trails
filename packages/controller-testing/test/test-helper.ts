@@ -9,7 +9,9 @@ Trails.env = "test";
 await import("@blazetrails/actionpack/testing");
 await import("./dummy/config/environment.js");
 Trails.logger = new Logger(null);
+await import("./dummy/app/controllers/assigns-controller.js");
 await import("./dummy/app/controllers/template-assertions-controller.js");
+await import("./dummy/app/controllers/view-assigns-controller.js");
 
 export function testCase<T extends TestCase>(klass: new (name: string) => T): () => T {
   let instance: T;

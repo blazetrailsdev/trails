@@ -1,0 +1,1 @@
+<%= render({ layout: "layout-for-partial", partial: "partial-for-use-in-layout", locals: { name: "David" } }) %>

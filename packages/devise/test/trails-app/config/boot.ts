@@ -1,5 +1,5 @@
 import { Trails } from "@blazetrails/trailties";
-import { Devise } from "../../../lib/index.js";
+import { Devise } from "@blazetrails/devise";
 
 export const DEVISE_ORM: string = "active_record";
 

@@ -18,7 +18,7 @@ await import("./trails-app/app/controllers/streaming-controller.js");
 await import("./trails-app/app/controllers/users-controller.js");
 
 DatabaseTasks.root = TopLevel.Trails!.root()!.toString();
-await DatabaseTasks.purge(
+await DatabaseTasks.create(
   Base.configurations().configsFor({
     envName: String(ActiveRecord.ConnectionHandling.DEFAULT_ENV()),
     name: "primary",

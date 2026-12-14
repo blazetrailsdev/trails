@@ -7,7 +7,7 @@ import "@blazetrails/trailties/test-unit/trailtie";
 import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/controller-testing";
 
-import { Devise } from "../../../lib/index.js";
+import { Devise } from "@blazetrails/devise";
 
 export class Application extends TrailsApplication {
   static {
