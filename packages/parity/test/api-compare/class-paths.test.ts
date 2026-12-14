@@ -347,8 +347,13 @@ describe("keptResidue", () => {
 });
 
 describe("neededUnits", () => {
-  it("asks a manifest for the named unit only, and for the compared units of a directory", () => {
-    expect(neededUnits("activerecord")).toEqual(["activerecord"]);
+  it("asks a manifest for every compared unit of the directory, named by a unit or by itself", () => {
+    expect([...neededUnits("activerecord")].sort()).toEqual([
+      "activerecord",
+      "activerecord-test-support",
+    ]);
+    expect([...neededUnits("loofah")].sort()).toEqual(["crass", "loofah", "rails-html-sanitizer"]);
+    expect(neededUnits("thor")).toEqual(["thor"]);
     expect(neededUnits("ruby-compat")).toEqual(["racc"]);
     expect(neededUnits("turbo")).toEqual(["turbo-rails"]);
   });
