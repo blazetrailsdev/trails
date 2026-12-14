@@ -132,12 +132,7 @@ const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
 const CHECK_ATTEMPTS = 3;
 
-/**
- * Phones show no editor, so they load no type checker either: TypeScript and
- * trails-tsc stay off the wire. A check that fails runs again in a new worker,
- * whose module map is empty: a browser may keep a failed `import()` for as long
- * as the worker that made it lives.
- */
+/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(attempt = 1): void {
   if (!wide.matches) return;
   typeChecking = true;
