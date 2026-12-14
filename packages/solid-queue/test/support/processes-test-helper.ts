@@ -17,6 +17,7 @@ import { Process } from "../../lib/process.js";
 import { SolidQueue } from "../../lib/solid-queue.js";
 import { Record as SolidQueueRecord } from "../../lib/record.js";
 import { Supervisor } from "../../lib/supervisor.js";
+import { JobResult } from "./job-result.js";
 
 const dummyRoot = `${import.meta.dirname}/dummy`;
 
@@ -168,7 +169,13 @@ export function signalProcess(
 
 export async function waitWhileWithTimeout(timeout: number, block: () => Promise<boolean>) {
   const end = Date.now() + timeout * 1000;
-  while (Date.now() < end && (await block())) await sleep(0.05);
+  await skipActiveRecordQueryCache(async () => {
+    while (Date.now() < end && (await block())) await sleep(0.05);
+  });
+}
+
+export async function skipActiveRecordQueryCache<T>(block: () => Promise<T>): Promise<T> {
+  return await SolidQueueRecord.uncached(() => JobResult.uncached(block));
 }
 
 export async function waitFor(
@@ -177,7 +184,7 @@ export async function waitFor(
 ) {
   const end = Date.now() + timeout * 1000;
   while (Date.now() < end) {
-    if (await SolidQueueRecord.uncached(block)) return;
+    if (await skipActiveRecordQueryCache(block)) return;
     await sleep(interval);
   }
   throw new Timeout.Error("execution expired");
@@ -188,7 +195,9 @@ export async function waitForRegisteredProcesses(count: number, { timeout = 1 } 
 }
 
 export async function assertNoRegisteredProcesses() {
-  expect(await Process.isNone()).toBeTruthy();
+  await skipActiveRecordQueryCache(async () => {
+    expect(await Process.isNone()).toBeTruthy();
+  });
 }
 
 export async function assertRegisteredProcesses({
@@ -202,7 +211,7 @@ export async function assertRegisteredProcesses({
   supervisorPid?: number | null;
   [attr: string]: unknown;
 }) {
-  const processes = await Process.where({ kind }).toArray();
+  const processes = await skipActiveRecordQueryCache(() => Process.where({ kind }).toArray());
   expect(processes.length).toEqual(count);
 
   if (supervisorPid != null) {
