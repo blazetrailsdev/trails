@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { changedPackages, plan, skipReason, steps } from "../lib/changed.js";
+import { changedPackages, plan, steps } from "../lib/changed.js";
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -24,22 +24,28 @@ describe("changedPackages", () => {
     ).toEqual(["chat", "surfguard"]);
   });
 
-  it("names a folder that holds one unit by the unit, and any other by the folder", () => {
-    expect(
-      changedPackages([
-        "packages/turbo/lib/a.ts",
-        "packages/actionpack/lib/b.ts",
-        "packages/activerecord/test/support/c.ts",
-        "packages/website/d.ts",
-      ]),
-    ).toEqual(["actionpack", "activerecord", "turbo-rails", "website"]);
+  it("names the unit a folder is compared as", () => {
+    expect(changedPackages(["packages/turbo/lib/a.ts", "packages/website/d.ts"])).toEqual([
+      "turbo-rails",
+      "website",
+    ]);
   });
-});
 
-describe("skipReason", () => {
-  it("names the units of a folder the scoped driver cannot take", () => {
-    expect(skipReason("actionpack")).toMatch(/actiondispatch.*only CI's whole run/);
-    expect(skipReason("website")).toMatch(/not enrolled/);
+  it.each([
+    ["packages/ruby-compat/lib/racc/parser.ts", ["racc"]],
+    ["packages/ruby-compat/lib/object.ts", ["ruby-compat"]],
+    ["packages/actionview/lib/rails-dom-testing/assertions.ts", ["rails-dom-testing"]],
+    ["packages/activerecord/test/support/connection.ts", ["activerecord-test-support"]],
+    ["packages/activerecord/test/cases/base.test.ts", ["activerecord"]],
+    ["packages/actionpack/lib/action-dispatch/journey.ts", ["actiondispatch"]],
+    ["packages/actionpack/test/action-dispatch/a.test.ts", ["actioncontroller", "actiondispatch"]],
+    [
+      "packages/actionpack/package.json",
+      ["abstractcontroller", "actioncontroller", "actiondispatch", "actionpackversion"],
+    ],
+    ["packages/html-sanitizer/lib/loofah/scrubber.ts", ["loofah"]],
+  ])("compares %s as %j", (file, units) => {
+    expect(changedPackages([file])).toEqual(units);
   });
 });
 
