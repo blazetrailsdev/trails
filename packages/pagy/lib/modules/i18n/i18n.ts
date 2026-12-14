@@ -87,7 +87,7 @@ export const I18n: I18n = {
       return (I18n.locales()[locale] = I18n.locales()["en"] ?? I18n.load({ locale: "en" }));
     }
 
-    const dictionary = hashAref(YAML.loadFile(rbObjAsString(path)) as object, locale) as object;
+    const dictionary = hashAref(YAML.loadFile(toS(path)) as object, locale) as object;
     const pagy = hashAref(dictionary, "pagy") as object | null;
     if (pagy == null) throw new KeyError(`missing 'pagy' key in ${rbInspect(locale)} locale`);
 

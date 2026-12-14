@@ -90,7 +90,9 @@ export function rbRegSUnion(
  * anchors) is carried too, so a `^` ported from `\A` stays `\A`. The group is
  * spelled with JS's modifiers (`(?i-ms:a)` for MRI's `(?i-mx:a)`) where the
  * engine has them, and elsewhere (Hermes) with the options written into the
- * source by {@link _lowerOptions}.
+ * source by {@link _lowerOptions}. Three parts of `i` have no spelling without
+ * modifiers: there, a case-sensitive `re` spliced into an `i` pattern ignores
+ * case, and a backreference or `\p{…}` under `i` stays case-sensitive.
  *
  * `syntax: "onig"` spells the group with MRI's own option letters instead
  * (`option_to_str`, `vendor/ruby/v3.3.11/re.c:322`), the bytes MRI's `to_s`
