@@ -194,12 +194,10 @@ export const TemplateAssertions = {
         );
       }
 
-      const {
-        partial: expectedPartial,
-        locals: expectedLocals,
-        count: expectedCount,
-      } = options as AssertTemplateOptions;
+      const expectedPartial = options.partial as AssertTemplateOptions["partial"];
       if (expectedPartial != null && expectedPartial !== false) {
+        const expectedLocals = options.locals;
+        const expectedCount = options.count as AssertTemplateOptions["count"];
         if (expectedLocals != null) {
           if (Object.hasOwn(this, "_renderedViews")) {
             const view = expectedPartial.replace(/^_/m, "").replace(/\/_(?=[^/]+$)/, "/");
