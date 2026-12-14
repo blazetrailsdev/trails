@@ -167,6 +167,9 @@ describe("TemplateAssertionsControllerTest", () => {
 
     await tc().get("renderNothing");
     tc().assertTemplate({ layout: null });
+
+    await tc().get("renderNothing");
+    tc().assertTemplate({ file: null });
   });
 
   it("locals option to assert template is not supported", async () => {

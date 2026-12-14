@@ -28,7 +28,9 @@ describe("trails app boot", () => {
   });
 
   it("loads db/schema.ts into the worker's database through bin/trails db:test:prepare", async () => {
-    await Base.leaseConnection().then((connection) => connection.dropTable("admins", "users"));
+    await Base.leaseConnection().then((connection) =>
+      connection.dropTable("admins", "users", "ar_internal_metadata"),
+    );
     await Base.connectionHandler.clearAllConnectionsBang("all");
     const succeeded = await FileUtils.cd(Trails.root()!.toString(), () =>
       rbFSystem("bin/trails db:test:prepare"),

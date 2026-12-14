@@ -153,3 +153,35 @@ export function postgresUrl(read: EnvReader = getEnv): string {
 export function mysqlUrl(read: EnvReader = getEnv): string {
   return settingsUrl("mysql", mysqlSettings(read));
 }
+
+export function arunitConfiguration(
+  name: ConnectionName,
+  read: EnvReader = getEnv,
+): Record<string, unknown> {
+  switch (name) {
+    case "sqlite3":
+      return {
+        adapter: "sqlite3",
+        timeout: 5000,
+        strict: true,
+        database: present(read, "AR_TEST_WORKER_DB") ?? SQLITE_FIXTURE_DATABASE,
+      };
+    case "sqlite3_mem":
+      return { adapter: "sqlite3", database: ":memory:" };
+    case "postgresql":
+      return {
+        adapter: "postgresql",
+        ...driverConfig(postgresSettings(read)),
+        minMessages: "warning",
+      };
+    case "mysql2":
+      return {
+        adapter: "mysql2",
+        ...driverConfig(mysqlSettings(read)),
+        encoding: "utf8mb4",
+        collation: "utf8mb4_unicode_ci",
+        preparedStatements: mysqlPreparedStatements(read),
+        variables: { time_zone: "+00:00" },
+      };
+  }
+}

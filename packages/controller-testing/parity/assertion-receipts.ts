@@ -5,8 +5,5 @@ const reason = (line: string): string =>
 
 export const controllerTesting: Record<string, AssertionReceipt[]> = {
   "controller-testing:controllers/template_assertions_test.rb › TemplateAssertionsControllerTest › assert template reset between requests":
-    [
-      { kind: "assert_template", value: null, as: null, reason: reason("183") },
-      { kind: "assert_template", value: null, as: null, reason: reason("186") },
-    ],
+    [{ kind: "assert_template", value: null, as: null, reason: reason("183") }],
 };
