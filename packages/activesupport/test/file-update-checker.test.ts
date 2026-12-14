@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { assertEmpty } from "../lib/testing/assertions.js";
 import { FileUpdateChecker } from "../lib/file-update-checker.js";
 import { rbObjIvarGet } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
@@ -82,6 +84,60 @@ describe("FileUpdateCheckerTest", () => {
 
     expect(await checker.executeIfUpdated()).toBeFalsy();
     expect(i).toBe(0);
+  });
+
+  it("should exclude files in gem path", async () => {
+    const fakeGemDir = File.join(tmpdir, "gemdir");
+    FileUtils.mkdirP(fakeGemDir);
+    const gemFile = File.join(fakeGemDir, "foo.rb");
+    const localFile = tmpfile("bar.rb");
+    const touched: string[] = [];
+
+    const path = vi.spyOn(Gem, "path", "get").mockReturnValue([fakeGemDir]);
+    try {
+      const checker = newChecker([gemFile, localFile], {}, () => {
+        touched.push(":called");
+      });
+
+      await touch(localFile);
+      expect(await checker.executeIfUpdated()).toBeTruthy();
+      expect(touched).toEqual([":called"]);
+
+      touched.length = 0;
+      await touch(gemFile);
+      expect(await checker.executeIfUpdated()).toBeFalsy();
+      assertEmpty(touched);
+    } finally {
+      path.mockRestore();
+    }
+  });
+
+  it("should exclude directories in gem path", async () => {
+    const localDir = Dir.mktmpdir();
+    const fakeGemDir = Dir.mktmpdir();
+    const localFile = File.join(localDir, "foo.rb");
+    const gemFile = File.join(fakeGemDir, "bar.rb");
+    const touched: string[] = [];
+
+    const path = vi.spyOn(Gem, "path", "get").mockReturnValue([fakeGemDir]);
+    try {
+      const checker = newChecker([], { [fakeGemDir]: [], [localDir]: [] }, () => {
+        touched.push(":called");
+      });
+
+      await touch(localFile);
+      expect(await checker.executeIfUpdated()).toBeTruthy();
+      expect(touched).toEqual([":called"]);
+
+      touched.length = 0;
+      await touch(gemFile);
+      expect(await checker.executeIfUpdated()).toBeFalsy();
+      assertEmpty(touched);
+    } finally {
+      path.mockRestore();
+      FileUtils.rmRf(localDir);
+      FileUtils.rmRf(fakeGemDir);
+    }
   });
 
   it("should not execute the block if no files change", async () => {

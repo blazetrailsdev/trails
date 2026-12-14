@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Gzip } from "../lib/gzip.js";
 import { constants } from "node:zlib";
 import { assertNot } from "../lib/testing/assertions.js";
@@ -41,6 +43,12 @@ describe("GzipTest", () => {
     expect(Gzip.decompress(gzippedByBestCompression)).toBe(sourceString);
 
     expect(gzippedByBestCompression.length < gzippedBySpeed.length).toBe(true);
+  });
+
+  it("sets mtime to zero", () => {
+    const compressed = Gzip.compress("Hello World");
+    const io = new StringIO(new Uint8Array(Buffer.from(compressed, "latin1")));
+    expect(new Zlib.GzipReader(io).mtime).toBe(0);
   });
 
   it("decompress checks crc", () => {

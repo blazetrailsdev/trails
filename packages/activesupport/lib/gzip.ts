@@ -27,7 +27,12 @@ export namespace Gzip {
     level: number = Zlib.DEFAULT_COMPRESSION,
     strategy: number = Zlib.DEFAULT_STRATEGY,
   ): string {
-    return Buffer.from(getZlib().gzip(Buffer.from(source), level, strategy)).toString("latin1");
+    const output = new Stream() as StringIO as unknown as StringIO<Uint8Array>;
+    const gz = new Zlib.GzipWriter(output, level, strategy);
+    gz.mtime = 0;
+    gz.write(source);
+    gz.close();
+    return Buffer.from(output.string()).toString("latin1");
   }
 }
 

@@ -76,6 +76,16 @@ export class TestCase extends Minitest.Test {
   declare static setup: Extended<typeof SetupAndTeardownClassMethods>["setup"];
   declare static teardown: Extended<typeof SetupAndTeardownClassMethods>["teardown"];
 
+  private static _parallelWorkerId: number | null = null;
+
+  static get parallelWorkerId(): number | null {
+    return TestCase._parallelWorkerId;
+  }
+
+  static set parallelWorkerId(value: number | null) {
+    TestCase._parallelWorkerId = value;
+  }
+
   get methodName(): string {
     return this.name;
   }
@@ -104,6 +114,10 @@ export class TestCase extends Minitest.Test {
         this.flunk(`No implementation provided for ${name}`);
       });
     }
+  }
+
+  get parallelWorkerId(): number | null {
+    return (this.constructor as typeof TestCase).parallelWorkerId;
   }
 
   inspect(): string {

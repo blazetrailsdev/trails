@@ -31,7 +31,8 @@ type ToHash = { toHash(): AnyObject | Hash<unknown, unknown> };
 export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   constructor(constructor?: AnyObject | Hash<string, V> | DefaultProc<string, V> | NoInfer<V>) {
     super();
-    if (
+    if (constructor == null) {
+    } else if (
       isPlainObject(constructor) ||
       constructor instanceof Hash ||
       rbObjRespondTo(constructor, "toHash")
@@ -41,16 +42,13 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
       const hash =
         isPlainObject(constructor) || constructor instanceof Hash
           ? constructor
-          : (constructor as ToHash).toHash();
+          : (constructor as unknown as ToHash).toHash();
       if (hash instanceof Hash) {
-        if (hash.default() != null && hash.default() !== false) {
-          this.setDefault(hash.default() as V);
-        }
+        if (hash.default() != null) this.setDefault(hash.default() as V);
         if (hash.defaultProc()) this.setDefaultProc(hash.defaultProc() as DefaultProc<string, V>);
       }
-    } else if (constructor == null) {
     } else if (typeof constructor === "function") {
-      this.setDefaultProc(constructor as DefaultProc<string, V>);
+      this.setDefaultProc(constructor);
     } else {
       this.setDefault(constructor);
     }
@@ -221,7 +219,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   reverseMerge(otherHash: AnyObject | HashWithIndifferentAccess<V>): HashWithIndifferentAccess<V> {
-    return new HashWithIndifferentAccess<V>(otherHash).merge(this);
+    return this.cast(otherHash).merge(this);
   }
 
   withDefaults(otherHash: AnyObject | HashWithIndifferentAccess<V>): HashWithIndifferentAccess<V> {
@@ -229,7 +227,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   reverseMergeBang(otherHash: AnyObject | HashWithIndifferentAccess<V>): this {
-    return this.replace(this.reverseMerge(new HashWithIndifferentAccess<V>(otherHash)));
+    return this.replace(this.reverseMerge(this.cast(otherHash)));
   }
 
   withDefaultsBang(otherHash: AnyObject | HashWithIndifferentAccess<V>): this {
@@ -237,7 +235,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   override replace(otherHash: AnyObject | HashWithIndifferentAccess<V>): this {
-    return super.replace(new HashWithIndifferentAccess<V>(otherHash));
+    return super.replace(this.cast(otherHash));
   }
 
   deepMerge(
@@ -304,6 +302,14 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     const hash = this.dup();
     hash.selectBang(block);
     return hash;
+  }
+
+  filter(): Enumerator;
+  filter(...args: [(key: string, value: V) => boolean]): HashWithIndifferentAccess<V>;
+  filter(
+    ...args: [] | [(key: string, value: V) => boolean]
+  ): HashWithIndifferentAccess<V> | Enumerator {
+    return this.select(...(args as [(key: string, value: V) => boolean]));
   }
 
   selectBang(block: (key: string, value: V) => boolean): this | null {
@@ -607,6 +613,11 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     } else {
       return object;
     }
+  }
+
+  private cast(other: AnyObject | HashWithIndifferentAccess<V>): HashWithIndifferentAccess<V> {
+    const klass = this.constructor as typeof HashWithIndifferentAccess<V>;
+    return other instanceof klass ? other : new klass(other);
   }
 
   private convertKey(key: unknown): string {
