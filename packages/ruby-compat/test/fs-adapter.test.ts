@@ -1,5 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { getFs, getPath, type FsAdapter } from "../lib/fs-adapter.js";
@@ -17,6 +19,29 @@ describe("fs-adapter auto-registration", () => {
       encoding: "utf-8",
     });
     expect(out.trim()).toBe("function function");
+  });
+});
+
+describe("a directory of mode 0666", () => {
+  test.each([
+    ["Cloudflare-Workers", "1777"],
+    ["Node.js/26", "666"],
+  ])("under %s has mode %s", (userAgent, mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "trails-workerd-"));
+    chmodSync(dir, 0o666);
+    const script = `
+      Object.defineProperty(globalThis, "navigator", { value: { userAgent: ${JSON.stringify(userAgent)} } });
+      const { getFs } = await import(${JSON.stringify(fsAdapterPath)});
+      console.log((getFs().statSync(${JSON.stringify(dir)}).mode & 0o7777).toString(8));
+    `;
+    try {
+      const out = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+        encoding: "utf-8",
+      });
+      expect(out.trim()).toBe(mode);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 

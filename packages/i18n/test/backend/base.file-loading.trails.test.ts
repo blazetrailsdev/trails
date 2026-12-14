@@ -2,7 +2,7 @@ import * as TestCase from "../support/test-case.js";
 import { readFile } from "node:fs/promises";
 import { beforeEach, describe, expect, it, afterEach } from "vitest";
 import { psychAdapterConfig } from "@blazetrails/ruby-compat/psych-adapter";
-import { Hash } from "@blazetrails/ruby-compat";
+import { Hash, registerCompiledFiles } from "@blazetrails/ruby-compat";
 import { Simple } from "../../lib/backend/simple.js";
 import { config, eagerLoadBang, reloadBang } from "../../lib/i18n.js";
 import { InvalidLocaleData, UnknownFileType } from "../../lib/exceptions.js";
@@ -45,6 +45,21 @@ describe("I18n::Backend::Base file loading", () => {
     config().enforceAvailableLocales = false;
   });
   afterEach(TestCase.teardown);
+
+  it("loads a translation file a compiled build registered, with no file on disk", async () => {
+    registerCompiledFiles("/compiled", {
+      "locales/en.js": async () => ({ en: { compiled: { module: "from a module" } } }),
+      "locales/en.json": async () => ({
+        source: '{ "en": { "compiled": { "text": "from text" } } }',
+      }),
+    });
+    const filenames = ["/compiled/locales/en.ts", "/compiled/locales/en.json"];
+    await preloadTranslationFiles(filenames);
+    backend.loadTranslations(filenames);
+
+    expect(backend.translate("en", "compiled.module")).toBe("from a module");
+    expect(backend.translate("en", "compiled.text")).toBe("from text");
+  });
 
   it("load_yaml takes a filename and keeps the load_yml entry it aliased", () => {
     class Overriding extends Simple {

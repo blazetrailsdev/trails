@@ -21,7 +21,8 @@ on:
     #                         in the `ci` aggregator's `needs:`.
     #   run-bun             — the non-blocking Bun Tests job (otherwise only
     #                         the nightly / the weekly sweep / workflow_dispatch).
-    #   run-vite-bundle     — the serverless-lambda `vite build` check in
+    #   run-vite-bundle     — the serverless-lambda and cloudflare-worker
+    #                         `vite build` checks in
     #                         Generated App Tests (otherwise only the nightly /
     #                         workflow_dispatch).
     #   run-db-adapters     — force the SQLite, PostgreSQL + MariaDB AR suites on a
@@ -1133,6 +1134,17 @@ jobs:
         run: pnpm --filter @blazetrails/example-serverless-lambda build
       - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         run: pnpm --filter @blazetrails/example-serverless-lambda check
+      # The cloudflare-worker example's bundle in workerd (`wrangler dev`), against Postgres.
+      - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
+        env:
+          DATABASE_URL: postgres://trails:trails@127.0.0.1:5432/trails
+        run: |
+          docker run -d --name worker-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=trails -e POSTGRES_PASSWORD=trails postgres:17
+          timeout 60 bash -c 'until docker exec worker-postgres pg_isready -h 127.0.0.1 -U trails; do sleep 1; done'
+          TRAILS_ENV=production pnpm --filter @blazetrails/example-cloudflare-worker db:migrate
+          pnpm --filter @blazetrails/example-cloudflare-worker build
+          pnpm --filter @blazetrails/example-cloudflare-worker check
 
   bun-tests:
     name: Bun Tests (non-blocking)

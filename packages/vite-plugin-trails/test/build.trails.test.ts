@@ -9,6 +9,7 @@ const pkg = join(import.meta.dirname, "..");
 const trailties = join(pkg, "../trailties");
 const vite = join(pkg, "node_modules/vite/bin/vite.js");
 const rackup = join(pkg, "node_modules/@blazetrails/rackup/bin/rackup.js");
+const racecar = join(pkg, "../activestorage/test/fixtures/files/racecar.jpg");
 const PLUGIN = "node_modules/@blazetrails/vite-plugin-trails";
 
 const WITHOUT_VITE = `import { registerHooks } from "node:module";
@@ -252,11 +253,25 @@ export class Guest extends Engine {
         join(guest, "config/initializers/guest.js"),
         'globalThis.guestInitializer = "guest initialized";\n',
       );
+      await mkdir(join(guest, "config/locales"));
+      await writeFile(
+        join(guest, "config/locales/guest.js"),
+        'export const en = { guest: { hello: "hello from the guest" } };\n',
+      );
+      await mkdir(join(root, "config/locales/nested"), { recursive: true });
+      await writeFile(
+        join(root, "config/locales/en.ts"),
+        'export const en = { host: { hello: "hello from the host" as string } };\n',
+      );
+      await writeFile(
+        join(root, "config/locales/nested/fr.json"),
+        '{ "fr": { "host": { "hello": "bonjour" } } }\n',
+      );
       await writeFile(
         join(root, entry),
         `import { rackResponseToFetchResponse, requestToRackEnvWithBody } from "@blazetrails/vite-plugin-trails/runtime";
 import { Trails } from "@blazetrails/trailties";
-import { StringIO, TopLevel, rbModName } from "@blazetrails/ruby-compat";
+import { File, StringIO, Tempfile, TopLevel, rbModName } from "@blazetrails/ruby-compat";
 import "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
 process.env.DATABASE_URL = "postgres://localhost/none";
 let booted;
@@ -267,6 +282,23 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/railties")
       return new Response([...Trails.application.railties()].map((r) => rbModName(r.constructor)).join());
+    if (pathname === "/locales") {
+      const { I18n } = TopLevel;
+      return new Response([I18n.t("guest.hello"), I18n.t("host.hello"), I18n.t("host.hello", { locale: "fr" })].join());
+    }
+    if (pathname === "/available")
+      return new Response([TopLevel.ActiveStorage.VIPS_AVAILABLE, TopLevel.ActiveStorage.MINIMAGICK_AVAILABLE].join());
+    if (pathname === "/variant") {
+      const { ActiveStorage } = TopLevel;
+      ActiveStorage.variantProcessor = "vips";
+      await ActiveStorage.Transformers.loadPath["active_storage/transformers/image_processing_transformer"]();
+      const file = await Tempfile.create(["racecar", ".jpg"]);
+      file.binmode();
+      file.write(new Uint8Array(await request.arrayBuffer()));
+      file.rewind();
+      const transformer = new ActiveStorage.Transformers.ImageProcessingTransformer({ resizeToLimit: [100, 100] });
+      return transformer.transform(file, { format: "png" }, async (output) => new Response(await File.binreadAsync(output.path())));
+    }
     if (pathname === "/guest") return new Response(String(globalThis.guestInitializer));
     if (pathname === "/stored") {
       const { ActiveStorage } = TopLevel;
@@ -294,26 +326,32 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
         expect(files.length === 1).toBe(target === "cloudflare-worker");
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
         const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/railties", ""]]) {
-  const response = await fetch(new Request("http://localhost" + path));
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/unmatched", "No route matches [GET]"], ["/railties", ""]]) {
+  const headers = path === "/unmatched" && ${target === "cloudflare-worker"} ? { "x-requested-with": "XMLHttpRequest" } : {};
+  const response = await fetch(new Request("http://localhost" + path, { headers }));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
   if (path === "/railties") console.log("railties", text);
 }
+if (${target === "serverless-lambda"}) {
+  const body = await (await import("node:fs/promises")).readFile(${JSON.stringify(racecar)});
+  const response = await fetch(new Request("http://localhost/variant", { method: "POST", body }));
+  const png = Buffer.from(await response.arrayBuffer());
+  console.log("variant", response.status, png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20));
+}
 process.exit();`;
-        const { stdout } = await promisify(execFile)(
-          process.execPath,
-          ["--input-type=module", "-e", script],
-          { cwd: bare, env },
-        );
+        await writeFile(join(bare, "requests.js"), script);
+        const { stdout } = await promisify(execFile)(process.execPath, ["requests.js"], {
+          cwd: bare,
+          env,
+        });
         expect(stdout.match(/^served .*$/gm)).toEqual([
-          "served 200 true",
-          "served 200 true",
-          "served 200 true",
-          "served 200 true",
-          "served 200 true",
+          ...Array<string>(7).fill("served 200 true"),
+          "served 404 true",
           "served 200 true",
         ]);
+        const variant = /^variant (.*)$/m.exec(stdout)?.[1];
+        expect(variant).toBe(target === "serverless-lambda" ? "200 PNG 100 67" : undefined);
         const railties = /^railties (.*)$/m.exec(stdout)![1].split(",");
         expect(railties).toEqual(
           expect.arrayContaining([

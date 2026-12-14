@@ -412,6 +412,9 @@ function tryAutoRegisterNode(): boolean {
         cb: (error: Error | null, written: number) => void,
       ): void;
     };
+    const isWorkerd =
+      (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+      "Cloudflare-Workers";
     const withExecutable = (stat: FsStatResult): FsStatResult =>
       Object.assign(stat, {
         isExecutable: () => (stat.mode & 0o111) !== 0,
@@ -428,6 +431,9 @@ function tryAutoRegisterNode(): boolean {
           return (stat.mode & 0o004) !== 0;
         },
         mtime: new Date(Math.trunc((stat as FsStatResult & { mtimeMs: number }).mtimeMs)),
+        ...(isWorkerd && stat.isDirectory() && (stat.mode & 0o777) === 0o666
+          ? { mode: stat.mode | 0o1111 }
+          : {}),
       });
     const fs: FsAdapter = Object.assign(syncFs, {
       statSync: (p: string) => withExecutable(nodeFs.statSync(p)),

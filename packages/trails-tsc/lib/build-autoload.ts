@@ -150,6 +150,7 @@ const BOOT_PATHS = [
   "config/routes",
   "config/environments",
   "config/initializers",
+  "config/locales",
   "db/seeds.ts",
   "app/helpers",
   "app/views",
@@ -403,6 +404,7 @@ async function writeBoot(
   const files = new Set<string>();
   const loaded = new Set<string>();
   const viewImports: [string, string][] = [];
+  const translations = new Map<string, string>();
   for (const engine of engines) {
     const engineRoot = engine.config.root ?? root;
     for (const key of BOOT_PATHS) {
@@ -424,6 +426,15 @@ async function writeBoot(
       if (key === "app/helpers") {
         for (const dir of node.existent()) {
           if (await File.isDirectoryAsync(dir)) await helperFiles(dir, files);
+        }
+        continue;
+      }
+      if (key === "config/locales") {
+        for (const file of node.existent()) {
+          if (/\.[cm]?[jt]s$/.test(file)) files.add(file);
+          else if (!(await File.isDirectoryAsync(file))) {
+            translations.set(file, await getFs().readFile(file, "utf8"));
+          }
         }
         continue;
       }
@@ -464,6 +475,11 @@ async function writeBoot(
     const specifier = path.relative!(trailsDir, await writeLoadFunction(trailsDir, root, file));
     entries.push(
       `  ${key}: async () => (await import(${JSON.stringify(specifier.startsWith(".") ? specifier : `./${specifier}`)})).default(),`,
+    );
+  }
+  for (const [file, source] of translations) {
+    entries.push(
+      `  ${JSON.stringify(path.relative!(root, file))}: async () => ({ source: ${JSON.stringify(source)} }),`,
     );
   }
   const boot = [
