@@ -3,7 +3,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbClassNewInstance, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { ActionsHost } from "../actions.js";
 import { TEMPLATE_EXTNAME } from "../base.js";
 import { escapeGlobs } from "../util.js";
@@ -60,7 +60,8 @@ export class Directory extends EmptyDirectory {
   ): Promise<T> {
     const obj = rbClassNewInstance(this, base, source, destination, config, block);
     obj.source = File.expandPath(
-      (await Dir.globAsync(escapeGlobs(await base.findInSourcePaths(toS(source)))))[0] ?? null!,
+      (await Dir.globAsync(escapeGlobs(await base.findInSourcePaths(rbObjAsString(source)))))[0] ??
+        null!,
     );
     return obj;
   }

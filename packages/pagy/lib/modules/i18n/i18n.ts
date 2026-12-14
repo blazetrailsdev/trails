@@ -2,7 +2,7 @@ import { rbConstGet } from "@blazetrails/ruby-compat/variable";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { KeyError as RubyKeyError } from "@blazetrails/ruby-compat/key-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbInspect, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
@@ -67,11 +67,7 @@ export const I18n: I18n = {
 
     return translation.replace(/%{[^}]+?}/g, (match) => {
       const name = match.slice(2, -1);
-      return Object.hasOwn(options, name)
-        ? typeof options[name] === "string"
-          ? options[name]
-          : toS(options[name])
-        : match;
+      return Object.hasOwn(options, name) ? rbObjAsString(options[name]) : match;
     });
   },
 
@@ -91,7 +87,7 @@ export const I18n: I18n = {
       return (I18n.locales()[locale] = I18n.locales()["en"] ?? I18n.load({ locale: "en" }));
     }
 
-    const dictionary = hashAref(YAML.loadFile(toS(path)) as object, locale) as object;
+    const dictionary = hashAref(YAML.loadFile(rbObjAsString(path)) as object, locale) as object;
     const pagy = hashAref(dictionary, "pagy") as object | null;
     if (pagy == null) throw new KeyError(`missing 'pagy' key in ${rbInspect(locale)} locale`);
 

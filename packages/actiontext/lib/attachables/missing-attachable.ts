@@ -1,7 +1,7 @@
 import { Naming } from "@blazetrails/activemodel";
 import { extend, safeConstantize } from "@blazetrails/activesupport";
 import { SignedGlobalID } from "@blazetrails/globalid";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "../action-text.js";
 
 export class MissingAttachable {
@@ -30,7 +30,7 @@ export class MissingAttachable {
   }
 
   model(): unknown {
-    return safeConstantize(toS(this.sgid?.modelName));
+    return safeConstantize(rbObjAsString(this.sgid?.modelName));
   }
 }
 

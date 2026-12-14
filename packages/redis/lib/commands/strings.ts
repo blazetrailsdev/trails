@@ -2,7 +2,7 @@ import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import { rbModName, rbObjClass, toS } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClass, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import type { Block } from "../client.js";
 import type { CommandHost, Key } from "../commands.js";
@@ -152,17 +152,17 @@ export const Strings = {
       throw new ArgumentError("nx, xx, ifeq, ifne, ifdeq, and ifdne are mutually exclusive");
     }
 
-    const args: unknown[] = ["set", key, toS(value)];
+    const args: unknown[] = ["set", key, rbObjAsString(value)];
     if (ex != null) args.push("EX", kernelInteger(ex));
     if (px != null) args.push("PX", kernelInteger(px));
     if (exat != null) args.push("EXAT", kernelInteger(exat));
     if (pxat != null) args.push("PXAT", kernelInteger(pxat));
     if (nx) args.push("NX");
     if (xx) args.push("XX");
-    if (ifeq != null) args.push("IFEQ", toS(ifeq));
-    if (ifne != null) args.push("IFNE", toS(ifne));
-    if (ifdeq != null) args.push("IFDEQ", toS(ifdeq));
-    if (ifdne != null) args.push("IFDNE", toS(ifdne));
+    if (ifeq != null) args.push("IFEQ", rbObjAsString(ifeq));
+    if (ifne != null) args.push("IFNE", rbObjAsString(ifne));
+    if (ifdeq != null) args.push("IFDEQ", rbObjAsString(ifdeq));
+    if (ifdne != null) args.push("IFDNE", rbObjAsString(ifdne));
     if (keepttl) args.push("KEEPTTL");
     if (get) args.push("GET");
 
@@ -188,24 +188,24 @@ export const Strings = {
     }
 
     const args: unknown[] = ["delex", key];
-    if (ifeq != null) args.push("IFEQ", toS(ifeq));
-    if (ifne != null) args.push("IFNE", toS(ifne));
-    if (ifdeq != null) args.push("IFDEQ", toS(ifdeq));
-    if (ifdne != null) args.push("IFDNE", toS(ifdne));
+    if (ifeq != null) args.push("IFEQ", rbObjAsString(ifeq));
+    if (ifne != null) args.push("IFNE", rbObjAsString(ifne));
+    if (ifdeq != null) args.push("IFDEQ", rbObjAsString(ifdeq));
+    if (ifdne != null) args.push("IFDNE", rbObjAsString(ifdne));
 
     return this.sendCommand(args);
   },
 
   setex(this: CommandHost, key: Key, ttl: unknown, value: unknown): Promise<string> {
-    return this.sendCommand(["setex", key, kernelInteger(ttl), toS(value)]);
+    return this.sendCommand(["setex", key, kernelInteger(ttl), rbObjAsString(value)]);
   },
 
   psetex(this: CommandHost, key: Key, ttl: unknown, value: unknown): Promise<string> {
-    return this.sendCommand(["psetex", key, kernelInteger(ttl), toS(value)]);
+    return this.sendCommand(["psetex", key, kernelInteger(ttl), rbObjAsString(value)]);
   },
 
   setnx(this: CommandHost, key: Key, value: unknown): Promise<boolean> {
-    return this.sendCommand(["setnx", key, toS(value)], TopLevel.Redis!.Commands.Boolify);
+    return this.sendCommand(["setnx", key, rbObjAsString(value)], TopLevel.Redis!.Commands.Boolify);
   },
 
   mset(this: CommandHost, ...args: unknown[]): Promise<string> {
@@ -248,7 +248,7 @@ export const Strings = {
   },
 
   setrange(this: CommandHost, key: Key, offset: unknown, value: unknown): Promise<number> {
-    return this.sendCommand(["setrange", key, kernelInteger(offset), toS(value)]);
+    return this.sendCommand(["setrange", key, kernelInteger(offset), rbObjAsString(value)]);
   },
 
   getrange(this: CommandHost, key: Key, start: unknown, stop: unknown): Promise<string> {
@@ -260,7 +260,7 @@ export const Strings = {
   },
 
   getset(this: CommandHost, key: Key, value: unknown): Promise<string | null> {
-    return this.sendCommand(["getset", key, toS(value)]);
+    return this.sendCommand(["getset", key, rbObjAsString(value)]);
   },
 
   getdel(this: CommandHost, key: Key): Promise<string | null> {

@@ -1,7 +1,7 @@
 import { I18n, Notifications, type SafeBuffer } from "@blazetrails/activesupport";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
-import { rbObjClassname, rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StreamingBuffer } from "../buffers.js";
 import { StreamingFlow } from "../flows.js";
 import { Base } from "../base.js";
@@ -49,7 +49,7 @@ export class Body {
 
     let message = `\n${rbObjClassname(exception)} (${exception.message}):\n`;
     if (rbObjRespondTo(exception, "annotatedSourceCode")) {
-      message += toS(exception.annotatedSourceCode!());
+      message += rbObjAsString(exception.annotatedSourceCode!());
     }
     message += "  " + excBacktrace(exception)!.join("\n  ");
     logger.fatal(`${message}\n\n`);

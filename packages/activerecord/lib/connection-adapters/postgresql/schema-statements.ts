@@ -15,7 +15,7 @@ import {
 } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { rbInspect, rbObjAsString, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rtest, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { SchemaStatements as AbstractSchemaStatements } from "../abstract/schema-statements.js";
@@ -216,7 +216,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
     for (const row of result) {
       const indexName = row[0] as string;
       const unique = row[1] as boolean;
-      const indkey = toS(row[2])
+      const indkey = rbObjAsString(row[2])
         .split(/\s+/)
         .filter((n) => n !== "")
         .map((n) => Number(n));
@@ -1477,7 +1477,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
       "name",
       block(() => {
         const expression = fetch<unknown>(symbolizeKeys(options), ":expression");
-        const identifier = `${tableName}_${toS(expression)}_excl`;
+        const identifier = `${tableName}_${rbObjAsString(expression)}_excl`;
         const hashedIdentifier = first(OpenSSL.Digest.SHA256.hexdigest(identifier), 10);
 
         return `excl_rails_${hashedIdentifier}`;

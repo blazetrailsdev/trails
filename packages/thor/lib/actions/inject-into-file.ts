@@ -2,7 +2,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbPlus } from "@blazetrails/ruby-compat/numeric";
-import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { bytes, strNew } from "@blazetrails/ruby-compat/string/bytes";
@@ -67,7 +67,13 @@ export class InjectIntoFile extends EmptyDirectory {
 
     if (await this.isExists()) {
       if (
-        rtest(await this.replaceBang(new RegExp(toS(this.flag)), content, this.config["force"]))
+        rtest(
+          await this.replaceBang(
+            new RegExp(rbObjAsString(this.flag)),
+            content,
+            this.config["force"],
+          ),
+        )
       ) {
         this.sayStatus("invoke");
       } else if (await this.isReplacementPresent()) {
@@ -89,10 +95,16 @@ export class InjectIntoFile extends EmptyDirectory {
     let regexp: RegExp;
     if (this.behavior === "after") {
       content = "\\1\\2";
-      regexp = new RegExp(`(${toS(this.flag)})(.*)(${regexpEscape(await this.replacement)})`, "s");
+      regexp = new RegExp(
+        `(${rbObjAsString(this.flag)})(.*)(${regexpEscape(await this.replacement)})`,
+        "s",
+      );
     } else {
       content = "\\2\\3";
-      regexp = new RegExp(`(${regexpEscape(await this.replacement)})(.*)(${toS(this.flag)})`, "s");
+      regexp = new RegExp(
+        `(${regexpEscape(await this.replacement)})(.*)(${rbObjAsString(this.flag)})`,
+        "s",
+      );
     }
 
     return this.replaceBang(regexp, content, true);

@@ -33,6 +33,7 @@ import {
   transformValues,
   update,
   valuesAt,
+  shift,
 } from "../lib/hash.js";
 import { coreHashMergeKwd } from "../lib/keyword-splat.js";
 import { rbInspect } from "../lib/object.js";
@@ -1528,5 +1529,26 @@ describe("Hash#reject and Hash#select", () => {
       ["1", 3],
     ]);
     expect(hash.size).toBe(3);
+  });
+});
+
+describe("shift (trails)", () => {
+  it("removes and answers the first pair of a plain object, a Map and a Hash", () => {
+    const object: Record<string, number> = { a: 1, b: 2 };
+    expect(shift(object)).toEqual(["a", 1]);
+    expect(object).toEqual({ b: 2 });
+    const map = new Map([["a", 1]]);
+    expect(shift(map)).toEqual(["a", 1]);
+    expect(map.size).toBe(0);
+    const hash = new Hash<string, number>();
+    hash.set("a", 1);
+    expect(shift(hash)).toEqual(["a", 1]);
+    expect(hash.size).toBe(0);
+  });
+
+  it("answers nil for an empty hash and raises FrozenError for a frozen one", () => {
+    expect(shift({})).toBe(null);
+    expect(shift(new Map())).toBe(null);
+    expect(() => shift(Object.freeze({ a: 1 }))).toThrow(FrozenError);
   });
 });

@@ -1,9 +1,11 @@
 import { Encoding } from "./encoding.js";
 import { EOFError } from "./eof-error.js";
+import { Errno } from "./errno.js";
 import { IOError } from "./io-error.js";
 import { print as ioPrint, puts as ioPuts } from "./io.js";
 import { b } from "./string/b.js";
 import { strNew } from "./string/bytes.js";
+import { num2long } from "./string/support.js";
 import { rbDefineAllocFunc } from "./include.js";
 
 /**
@@ -106,6 +108,23 @@ export class StringIO<S extends string | Uint8Array = string> {
     this.#ptr.string.set(bytes, this.#ptr.pos);
     this.#ptr.pos = end;
     return bytes.length;
+  }
+
+  /**
+   * `strio_truncate` (`vendor/ruby/v3.3.11/ext/stringio/stringio.c:1745`): the
+   * buffer becomes `len` bytes, NUL-padded where that grows it, and the
+   * position stays where it was.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  truncate(len: number): number {
+    if (!this.#_writable) throw new IOError("not opened for writing");
+    const l = num2long(len);
+    if (l < 0) throw new Errno.EINVAL("negative length");
+    const string = new Uint8Array(l);
+    string.set(this.#ptr.string.subarray(0, l));
+    this.#ptr.string = string;
+    return 0;
   }
 
   /**

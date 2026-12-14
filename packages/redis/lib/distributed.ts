@@ -1,7 +1,7 @@
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbBlockGivenP, Hash } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbFSend, toS } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
@@ -80,7 +80,7 @@ export class Distributed {
   }
 
   nodeFor(key: unknown): Redis {
-    key = this.keyTag(toS(key)) ?? toS(key);
+    key = this.keyTag(rbObjAsString(key)) ?? rbObjAsString(key);
     if (this._watchKey != null && !rbEqual(this._watchKey, key))
       throw new CannotDistribute("watch");
 
@@ -915,7 +915,7 @@ export class Distributed {
   async watch(...keysAndBlock: unknown[]): Promise<unknown> {
     const keys = keysAndBlock.filter((k) => typeof k !== "function");
     return await this.ensureSameNode("watch", keys, async (node) => {
-      const watchKey = (this._watchKey = this.keyTag(keys[0]) ?? toS(keys[0]));
+      const watchKey = (this._watchKey = this.keyTag(keys[0]) ?? rbObjAsString(keys[0]));
       this._releasedWatchKey = null;
 
       try {
@@ -1050,7 +1050,7 @@ export class Distributed {
 
   /** @internal */
   protected keyTag(key: unknown): string | null {
-    const string = toS(key);
+    const string = rbObjAsString(key);
     if (this._tag.test(string)) return this._tag.exec(string)![1];
     return null;
   }
@@ -1080,7 +1080,7 @@ export class Distributed {
   protected sortKeys(key: Key, options: SortOptions): unknown[] {
     const patterns = [options.by, ...[options.get ?? []].flat()]
       .filter((pattern) => pattern != null)
-      .filter((pattern) => toS(pattern).includes("*"));
+      .filter((pattern) => rbObjAsString(pattern).includes("*"));
     return [key, options.store, ...patterns].filter((k) => k != null);
   }
 

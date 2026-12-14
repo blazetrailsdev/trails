@@ -1,6 +1,6 @@
 import { Rack, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbProcCall, TopLevel, toS } from "@blazetrails/ruby-compat/object";
+import { rbProcCall, TopLevel, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 
@@ -86,7 +86,7 @@ export class Attack {
 
   static {
     this.throttleDiscriminatorNormalizer = (discriminator) =>
-      strip(toS(discriminator)).toLowerCase();
+      strip(rbObjAsString(discriminator)).toLowerCase();
   }
 
   /** @internal */

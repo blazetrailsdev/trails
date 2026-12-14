@@ -1,5 +1,5 @@
 import { defineModule } from "@blazetrails/ruby-compat/include";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { SafeBuffer, htmlSafe, isHtmlSafe, isPlainObject } from "@blazetrails/activesupport";
 
 import { capture } from "./capture-helper.js";
@@ -22,7 +22,7 @@ export const JS_ESCAPE_MAP: Record<string, string> = {
 const JS_ESCAPE_PATTERN = /(\\|<\/|\r\n|\u2028|\u2029|[\n\r"']|[`]|[$])/g;
 
 export function escapeJavascript(javascript: unknown): string | SafeBuffer {
-  const str = toS(javascript);
+  const str = rbObjAsString(javascript);
   let result: string;
   if (str === "") {
     result = "";

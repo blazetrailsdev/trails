@@ -13,7 +13,13 @@ import type { Html5Node } from "@blazetrails/nokogiri";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { slice } from "@blazetrails/ruby-compat/hash";
-import { rbInspect, rbModName, rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbModName,
+  rbObjRespondTo,
+  toS,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { Caching } from "./attachments/caching.js";
 import { Minification } from "./attachments/minification.js";
@@ -162,7 +168,7 @@ export class Attachment {
         }
       ).attachablePlainTextRepresentation(this.caption);
     } else {
-      return toS(this.caption);
+      return rbObjAsString(this.caption);
     }
   }
 
