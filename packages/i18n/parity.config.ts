@@ -40,6 +40,13 @@ export default {
     },
   ],
   conventions: {
+    rubyFileTsOverrideGroups: [
+      { reason: "The gem's umbrella file (`lib/i18n.rb`, scanned one level above libPath) owns real surface, unlike Rails' umbrella files. Without this the default rule would expect `../i18n.ts`, outside the package's `lib`.", files: { "i18n:../i18n.rb": "i18n.ts" } },
+      {
+        reason: "`interpolate/ruby.rb` reopens `module I18n`, which `backend/cache.rb` defines first — so without an entry here its `interpolate` / `interpolate_hash` are measured against `backend/cache.ts` and, since cache.rb is unported, drop out of accounting entirely.",
+        files: { "i18n:interpolate/ruby.rb": "interpolate/ruby.ts" },
+      },
+    ],
     rubyOnlyClasses: [
       {
         fqn: "I18n::JSON",

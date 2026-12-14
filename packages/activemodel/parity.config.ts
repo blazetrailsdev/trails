@@ -5,6 +5,13 @@ export default {
   marks: ["arm-throw", "block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "activemodel", tsRoot: "packages/activemodel/lib", testRoot: "packages/activemodel/test/", privates: true }],
   conventions: {
+    rubyFileTsOverrideGroups: [
+      { reason: "`validations.rb` opens `Validations::ClassMethods` first, so `validates`, `validates!` and their two private helpers bucket under it. trails keeps all four in the file whose name Rails gives them.", files: { "activemodel:validations/validates.rb": "validations/validates.ts" } },
+      {
+        reason: "Likewise `HelperMethods`, whose first definition Rails puts in `validations/absence.rb`; trails keeps the module in the file whose name Rails gives it, which is what the kebab-case rule already produces.",
+        files: { "activemodel:validations/helper_methods.rb": "validations/helper-methods.ts" },
+      },
+    ],
     arityOverrideGroups: [
       {
         reason:

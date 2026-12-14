@@ -9,6 +9,7 @@ export default {
     { name: "abstractcontroller", tsRoot: "packages/actionpack/lib/abstract-controller", testRoot: "packages/actionpack/test/abstract-controller/", testGlobs: ["packages/actionpack/test/abstract-controller/**/*.test.ts"], privates: true },
     { name: "actionpackversion", tsRoot: "packages/actionpack/lib/action-pack", privates: true },
   ],
+  exempt: { callArgsNaming: { actionpackversion: "CONVERGEABLE call-args-naming-enroll-zero-row-units" } },
   unportedFiles: [
     {
       testFile: "dispatch/session/mem_cache_store_test.rb",

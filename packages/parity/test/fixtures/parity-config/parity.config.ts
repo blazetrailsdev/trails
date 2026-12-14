@@ -15,13 +15,7 @@ export default defineParityConfig({
     skipGroups: [],
     scopedSkipGroups: [],
   },
-  enrollment: {
-    protocolDefinition: [],
-    protocolCall: [],
-    rubyCompatCalls: [],
-    namingShape: [],
-    callArgsNaming: [],
-  },
+  exempt: {},
   eslintManifestDir: "eslint",
   marks: {},
   packages: [

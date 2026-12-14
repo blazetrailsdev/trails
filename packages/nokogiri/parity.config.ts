@@ -8,6 +8,7 @@ export default {
   sources: [{ name: "nokogiri", version: "v1.19.7" }],
   marks: ["unexported"],
   units: [{ name: "nokogiri", tsRoot: "packages/nokogiri/lib", testRoot: "packages/nokogiri/test/", testGlobs: ["packages/nokogiri/test/**/*.test.ts"] }],
+  exempt: { protocolDefinition: "CONVERGEABLE protocol-nokogiri-dup-inspect-pretty-print", protocolCall: "CONVERGEABLE protocol-nokogiri-dup-inspect-pretty-print" },
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/html4.rb", package: "nokogiri", reason: NOT_CALLED },
