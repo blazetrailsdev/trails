@@ -284,22 +284,6 @@ describe("EnvTest", () => {
   );
 }
 
-async function runRootTest(t: Host, name: string, command: string): Promise<void> {
-  await t.appFile(
-    "my.test.ts",
-    `import "./test/test-helper.ts";
-import { describe, it } from "vitest";
-
-describe("MyTest", () => {
-  it("${name}", () => {
-    console.log("Rikka");
-  });
-});
-`,
-  );
-  expect(await t.runTestCommand(command)).toMatch("Rikka");
-}
-
 function it(name: string, block: (t: Host) => Promise<void>): void {
   test(name, async () => {
     const t = new TestRunnerTest(name) as Host;
@@ -579,19 +563,67 @@ describe("PostTest", () => {
   });
 
   it("run test at root", async (t) => {
-    await runRootTest(t, "rikka", "my.test.ts");
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("rikka", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("my.test.ts")).toMatch("Rikka");
   });
 
   it("run test having a slash in its name", async (t) => {
-    await runRootTest(t, "foo/foo", "my.test.ts -n foo/foo");
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("my.test.ts -n foo/foo")).toMatch("Rikka");
   });
 
   it("run test with flags unordered", async (t) => {
-    await runRootTest(t, "foo/foo", "--seed 344 my.test.ts --fail-fast -n foo/foo");
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("--seed 344 my.test.ts --fail-fast -n foo/foo")).toMatch("Rikka");
   });
 
   it("run test after a flag without argument", async (t) => {
-    await runRootTest(t, "foo/foo", "--fail-fast my.test.ts -n foo/foo");
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("--fail-fast my.test.ts -n foo/foo")).toMatch("Rikka");
   });
 
   it("run matched test", async (t) => {
@@ -925,24 +957,23 @@ describe("AccountsTest", () => {
     expect(Process.lastStatus!.isSuccess()).toBeFalsy();
   });
 
-  async function assertTablesDumped(t: Host): Promise<void> {
+  it("trails db create all restores db connection", async (t) => {
+    await t.createTestFile("models", "account");
+    await t.trails("db:create:all", "db:migrate");
     const output = await rbFBackquote(
       `cd ${await t.appPath()}; echo ".tables" | bin/trails dbconsole`,
     );
     expect(output, "tables should be dumped").toMatch("ar_internal_metadata");
-  }
-
-  it("trails db create all restores db connection", async (t) => {
-    await t.createTestFile("models", "account");
-    await t.trails("db:create:all", "db:migrate");
-    await assertTablesDumped(t);
   });
 
   it("trails db create all restores db connection after drop", async (t) => {
     await t.createTestFile("models", "account");
     await t.trails("db:create:all");
     await t.trails("db:drop:all", "db:create:all", "db:migrate");
-    await assertTablesDumped(t);
+    const output = await rbFBackquote(
+      `cd ${await t.appPath()}; echo ".tables" | bin/trails dbconsole`,
+    );
+    expect(output, "tables should be dumped").toMatch("ar_internal_metadata");
   });
 
   it("system tests are not run with the default test command", async (t) => {
