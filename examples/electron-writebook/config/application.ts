@@ -10,6 +10,7 @@ import "@blazetrails/turbo/engine";
 import "@blazetrails/stimulus/engine";
 import "@blazetrails/activestorage/engine";
 import "@blazetrails/actiontext/engine";
+import "@blazetrails/vite-trails";
 
 await Bundler.require(...Trails.groups());
 

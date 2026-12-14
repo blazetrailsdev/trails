@@ -4,11 +4,6 @@ import { Current } from "../models/current.ts";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 export const ApplicationHelper = {
-  /** @noRailsEquivalent CONVERGEABLE electron-writebook-serves-assets-through-vite */
-  computeAssetPath(source: string): string {
-    return `/assets/${source}`;
-  },
-
   /** @noRailsEquivalent CONVERGEABLE tse-views-reach-core-ext-predicates */
   isPresent(value: unknown): boolean {
     return isPresent(value);

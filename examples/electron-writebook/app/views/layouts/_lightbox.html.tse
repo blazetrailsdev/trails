@@ -3,7 +3,7 @@
 
   <form method="dialog" class="lightbox__btn">
     <button class="btn fill-white" title="Close (esc)">
-      <%= imageTag("remove.svg", { aria: { hidden: "true" } }) %>
+      <%= viteImageTag("images/remove.svg", { aria: { hidden: "true" } }) %>
       <span class="for-screen-reader">Close image viewer (esc)</span>
     </button>
   </form>

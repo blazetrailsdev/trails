@@ -74,8 +74,7 @@ describe("Message::SearchableTest", () => {
 
     const found = (await Message.find(message.id)) as Message;
     await found.richTextBody;
-    await found.body.setBody("My hovercraft is full of whales");
-    await found.body.saveBang();
+    await found.body.updateBang({ body: "My hovercraft is full of whales" });
     expect(await search("whales")).toEqual([message.id]);
     expect(await search("sharks")).toEqual([]);
   });

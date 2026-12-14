@@ -1114,6 +1114,17 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "rails-main",
+    origin: {
+      type: "git",
+      url: "https://github.com/rails/rails.git",
+      // vendor/campfire/v1.5.13/Gemfile.lock:33-36 pins this Rails main
+      // revision. It holds `has_json`, which no release has yet.
+      ref: "8b06b0eb98315cbbd6d7f526112cd8d909ff787c",
+    },
+    packages: [],
+  },
+  {
     name: "libyaml",
     origin: {
       type: "git",

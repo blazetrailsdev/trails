@@ -1,6 +1,6 @@
 <% const url = joinUrl((await Current.account())!.join_code); %>
-<% const regenerate = Current.user!.isCanAdminister() ? await buttonTo(accountJoinCodePath(), { class: "btn btn--regenerate" }, null, () => { %>
-  <%= imageTag("refresh.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+<% const regenerate = Current.user!.isCanAdminister() ? await buttonTo(accountJoinCodePath(), { class: "btn btn--regenerate" }, null, async () => { %>
+  <%= await viteImageTag("images/refresh.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
   <span class="for-screen-reader">Regenerate join link</span>
 <% }) : ""; %>
 <div class="flex flex-column align-center gap txt-medium--responsive">
@@ -13,8 +13,8 @@
 
   <div class="flex align-center gap">
     <div data-controller="dialog" class="flex-inline">
-      <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, () => { %>
-        <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+      <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, async () => { %>
+        <%= viteImageTag("images/qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
         <span class="for-screen-reader">Show join link QR code</span>
       <% }) %>
 
@@ -23,20 +23,20 @@
 
         <form method="dialog" class="flex justify-center">
           <button class="btn panel__close" title="Close (esc)">
-            <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+            <%= viteImageTag("images/remove.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Close (esc)</span>
           </button>
         </form>
       </dialog>
     </div>
 
-    <%= buttonToCopyToClipboard(url, () => { %>
-      <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+    <%= buttonToCopyToClipboard(url, async () => { %>
+      <%= viteImageTag("images/copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
       <span class="for-screen-reader">Copy join link</span>
     <% }) %>
 
-    <%= webShareButton(url, "Link to join this library", "Hit this link to join me and start writing.", () => { %>
-      <%= imageTag("share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+    <%= webShareButton(url, "Link to join this library", "Hit this link to join me and start writing.", async () => { %>
+      <%= viteImageTag("images/share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
       <span class="for-screen-reader">Share join link</span>
     <% }) %>
 

@@ -107,8 +107,8 @@ export const TranslationsHelper = {
     );
   },
 
-  translationButton(this: ViewHost, translationKey: string): SafeBuffer {
-    return this.tag().div(
+  async translationButton(this: ViewHost, translationKey: string): Promise<SafeBuffer> {
+    return await this.tag().div(
       {
         class: "position-relative",
         data: {
@@ -117,13 +117,17 @@ export const TranslationsHelper = {
           popoverOrientationTopClass: "popover-orientation-top",
         },
       },
-      () =>
+      async () =>
         safeJoin([
-          this.tag().button(
+          await this.tag().button(
             { type: "button", class: "btn", tabindex: -1, data: { action: "popover#toggle" } },
-            () =>
+            async () =>
               safeJoin([
-                this.imageTag("globe.svg", { size: 20, role: "presentation", class: "color-icon" }),
+                await this.viteImageTag("images/globe.svg", {
+                  size: 20,
+                  role: "presentation",
+                  class: "color-icon",
+                }),
                 this.tag().span("Translate", { class: "for-screen-reader" }),
               ]),
           ),

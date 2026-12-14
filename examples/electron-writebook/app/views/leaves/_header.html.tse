@@ -7,8 +7,8 @@
 <% const editable = await book.isEditable(); %>
 <% const toggle = editable ? await editingModeToggleSwitch(leaf, { checked: false }) : ""; %>
 <% const banner = await render("books/searches/banner", { leaf }); %>
-<% contentFor("header", () => { %>
-  <%= leafNavTag(leaf, {}, () => { %>
+<% contentFor("header", async () => { %>
+  <%= leafNavTag(leaf, {}, async () => { %>
     <%= sidebarToggle %>
 
     <%= previousLink %>
@@ -22,7 +22,7 @@
     </div>
 
     <button class="btn" data-action="fullscreen#toggle" data-fullscreen-target="button">
-      <%= imageTag("expand.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/expand.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Enter fullscreen</span>
     </button>
 

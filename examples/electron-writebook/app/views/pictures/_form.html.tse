@@ -1,7 +1,7 @@
 <% await picture.image.load(); if (picture.image.isAttached()) await (await picture.image.attachment)?.blob; %>
-<%= leafableEditForm(picture, { id: "leafable-editor" }, (form) => { %>
+<%= leafableEditForm(picture, { id: "leafable-editor" }, async (form) => { %>
   <label class="input input--file input--picture unpad" data-controller="upload-preview">
-    <%= imageTag(picture.image.isAttached() ? picture.largeImage() : "default-picture.webp", { alt: "Picture", data: { uploadPreviewTarget: "image" } }) %>
+    <%= imageTag(picture.image.isAttached() ? picture.largeImage() : await viteAssetPath("images/default-picture.webp"), { alt: "Picture", data: { uploadPreviewTarget: "image" } }) %>
     <%= form.fileField("image", { class: "input", accept: "image/png, image/jpeg, image/jpg, image/webp", autofocus: true, data: { uploadPreviewTarget: "input", action: "upload-preview#previewImage" } }) %>
   </label>
   <div class="flex align-center gap margin-block">

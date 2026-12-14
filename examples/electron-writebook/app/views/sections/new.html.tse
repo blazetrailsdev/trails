@@ -1,15 +1,15 @@
 <% contentFor("title", "New section page"); %>
 <% const form = await render("sections/form", { book, section: this.section }); %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav>
-    <%= linkTo(book, { class: "btn flex-item-justify-start" }, null, () => { %>
-      <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+    <%= linkTo(book, { class: "btn flex-item-justify-start" }, null, async () => { %>
+      <%= viteImageTag("images/remove.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Cancel</span>
     <% }) %>
 
     <button type="submit" form="leafable-editor", class="btn flex-item-justify-end">
-      <%= imageTag("check.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/check.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Save</span>
     </button>
   </nav>

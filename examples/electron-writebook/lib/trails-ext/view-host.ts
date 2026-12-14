@@ -6,6 +6,7 @@ export interface ViewHost {
   linkTo(...args: unknown[]): SafeBuffer;
   buttonTo(...args: unknown[]): Promise<SafeBuffer>;
   imageTag(source: unknown, options?: Record<string, unknown>): SafeBuffer;
+  viteImageTag(name: string, options?: Record<string, unknown>): Promise<SafeBuffer>;
   formWith(options: Record<string, unknown>, block?: unknown): Promise<SafeBuffer> | SafeBuffer;
   render(...args: unknown[]): Promise<SafeBuffer>;
   urlFor(options: unknown): string;

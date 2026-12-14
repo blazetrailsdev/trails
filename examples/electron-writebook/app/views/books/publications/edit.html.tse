@@ -1,7 +1,7 @@
-<%= turboFrameTag(book, "publication", block(() => { %>
+<%= turboFrameTag(book, "publication", block(async () => { %>
   <div class="flex flex-column gap margin-block-start pad fill-shade border-radius <%= book.errors.get("slug").length > 0 ? "shake" : "" %>">
     <div class="flex flex-column align-center gap txt-medium">
-      <%= await formWith({ model: book, url: bookPublicationPath(book), class: "max-width", data: { turboFrame: "_top" } }, (form) => { %>
+      <%= await formWith({ model: book, url: bookPublicationPath(book), class: "max-width", data: { turboFrame: "_top" } }, async (form) => { %>
         <%= form.hiddenField("publication", { value: true }) %>
 
         <label class="flex flex-column gap full-width txt-align-center">
@@ -16,12 +16,12 @@
 
         <div class="flex align-center gap margin-inline margin-block-start">
           <button type="submit" class="btn btn--positive flex-item-justify-end">
-            <%= imageTag("check.svg", { aria: { hidden: true }, size: 24 }) %>
+            <%= viteImageTag("images/check.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Save</span>
           </button>
 
-          <%= linkTo(bookSlugPath(book), { class: "btn flex-item-justify-start" }, null, () => { %>
-            <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+          <%= linkTo(bookSlugPath(book), { class: "btn flex-item-justify-start" }, null, async () => { %>
+            <%= viteImageTag("images/remove.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Cancel</span>
           <% }) %>
         </div>

@@ -193,6 +193,21 @@ The JavaScript these gems ship (`turbo-rails/app/javascript/turbo/`, the npm
 dependency, not a port. `compareApi` and `compareTests` are off until the RFC
 creates each `packages/<name>`.
 
+## `vendor/rails-main/` — the Rails main anchor
+
+Campfire's `Gemfile` asks for Rails' `main` branch, and
+`vendor/campfire/v1.5.13/Gemfile.lock:33-36` pins revision `8b06b0eb9831`
+(8.2.0.alpha). `examples/chat` ports code that calls APIs no Rails release has
+yet, first `has_json`:
+`vendor/rails-main/8b06b0eb98315cbbd6d7f526112cd8d909ff787c/activemodel/lib/active_model/schematized_json.rb:35`,
+tested by `activemodel/test/cases/schematized_json_test.rb` in the same tree.
+
+It is a read-anchor only: `packages` is empty, so no gate measures it, and
+`vendor/rails` stays the source every Rails package is compared against. A
+port cites `vendor/rails-main/` only for an API `vendor/rails` does not have.
+Once `vendor/rails` moves to a release that ships the last such API, delete
+this source and cite the release.
+
 ## `vendor/omniauth/`, `vendor/hashie/` — the OmniAuth anchors
 
 The omniauth-gem-port RFC ports `omniauth` (**2.4.2**) and the part of `hashie`

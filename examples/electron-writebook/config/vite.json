@@ -1,0 +1,16 @@
+{
+  "all": {
+    "sourceCodeDir": "app/javascript",
+    "additionalEntrypoints": ["~/images/**/*"],
+    "watchAdditionalPaths": []
+  },
+  "development": {
+    "publicOutputDir": "vite",
+    "port": 3036
+  },
+  "test": {
+    "autoBuild": true,
+    "publicOutputDir": "vite-test",
+    "port": 3037
+  }
+}

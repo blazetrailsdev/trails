@@ -8,10 +8,10 @@
 <% const previousHtml = editLeafable ? sanitizeContent((await editLeafable.body()).toHtml()) : ""; %>
 <% const currentHtml = sanitizeContent((await (await leaf.page)!.body()).toHtml()); %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav>
-    <%= linkTo(editLeafablePath(leaf), { class: "btn" }, null, () => { %>
-      <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+    <%= linkTo(editLeafablePath(leaf), { class: "btn" }, null, async () => { %>
+      <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Go back</span>
     <% }) %>
 
@@ -27,16 +27,16 @@
 
 <div class="library">
   <section class="txt-align-start">
-    <%= turboFrameTag("previous_version", block(() => { %>
+    <%= turboFrameTag("previous_version", block(async () => { %>
       <header class="flex align-center justify-center gap">
         <% if (previous) { %>
-          <%= linkTo(pageEditPath(leaf, previous), { data: { turboAction: "advance" }, class: "btn btn--reversed txt-small" }, null, () => { %>
-            <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+          <%= linkTo(pageEditPath(leaf, previous), { data: { turboAction: "advance" }, class: "btn btn--reversed txt-small" }, null, async () => { %>
+            <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Previous version</span>
           <% }) %>
         <% } else { %>
           <span class="btn btn-reversed txt-small" disabled>
-            <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+            <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Previous version</span>
           </span>
         <% } %>
@@ -46,13 +46,13 @@
         </h2>
 
         <% if (next) { %>
-          <%= linkTo(pageEditPath(leaf, next), { data: { turboAction: "advance" }, class: "btn btn--reversed txt-small" }, null, () => { %>
-            <%= imageTag("arrow-right.svg", { aria: { hidden: true }, size: 24 }) %>
+          <%= linkTo(pageEditPath(leaf, next), { data: { turboAction: "advance" }, class: "btn btn--reversed txt-small" }, null, async () => { %>
+            <%= viteImageTag("images/arrow-right.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Next version</span>
           <% }) %>
         <% } else { %>
           <span class="btn btn-reversed txt-small" disabled>
-            <%= imageTag("arrow-right.svg", { aria: { hidden: true }, size: 24 }) %>
+            <%= viteImageTag("images/arrow-right.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Next version</span>
           </span>
         <% } %>

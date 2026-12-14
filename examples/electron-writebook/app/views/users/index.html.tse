@@ -3,22 +3,22 @@
 <% const invite = await render("users/invite"); %>
 <% const people = await render(users); %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav>
-    <%= linkTo(rootPath(), { class: "btn" }, null, () => { %>
-      <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+    <%= linkTo(rootPath(), { class: "btn" }, null, async () => { %>
+      <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Go back</span>
     <% }) %>
 
     <div class="breadcrumbs">
       <%= indexLink %>
       <span class="flex-item-no-shrink">▸</span>
-      <%= imageTag("settings.svg", { aria: { label: "Settings" }, size: 19, class: "colorize--black", alt: "Settings" }) %>
+      <%= viteImageTag("images/settings.svg", { aria: { label: "Settings" }, size: 19, class: "colorize--black", alt: "Settings" }) %>
     </div>
 
     <% if (Current.user!.isCanAdminister()) { %>
-      <%= linkTo(editAccountCustomStylesUrl(), { class: "btn" }, null, () => { %>
-        <%= imageTag("art.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= linkTo(editAccountCustomStylesUrl(), { class: "btn" }, null, async () => { %>
+        <%= viteImageTag("images/art.svg", { aria: { hidden: true }, size: 24 }) %>
         <span class="for-screen-reader">Custom styles</span>
       <% }) %>
     <% } %>

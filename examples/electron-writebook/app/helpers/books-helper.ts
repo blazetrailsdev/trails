@@ -52,18 +52,21 @@ export const BooksHelper = {
     );
   },
 
-  linkToFirstLeafable(this: ViewHost, leaves: Leaf[]): SafeBuffer | undefined {
+  async linkToFirstLeafable(this: ViewHost, leaves: Leaf[]): Promise<SafeBuffer | undefined> {
     const firstLeaf = leaves[0];
     if (firstLeaf) {
-      return this.linkTo(
+      return await this.linkTo(
         (this.leafableSlugPath as PathFor)(firstLeaf),
         { data: hotkeyDataAttributes("right"), class: "disable-when-arranging", hidden: true },
         null,
-        () =>
+        async () =>
           safeJoin([
-            this.tag().span({ class: "btn" }, () =>
+            await this.tag().span({ class: "btn" }, async () =>
               safeJoin([
-                this.imageTag("arrow-right.svg", { aria: { hidden: true }, size: 24 }),
+                await this.viteImageTag("images/arrow-right.svg", {
+                  aria: { hidden: true },
+                  size: 24,
+                }),
                 this.tag().span("Start reading", { class: "for-screen-reader" }),
               ]),
             ),
@@ -85,24 +88,24 @@ export const BooksHelper = {
       const path = forEdit
         ? (this.editLeafablePath as PathFor)(previousLeaf)
         : (this.leafableSlugPath as PathFor)(previousLeaf);
-      return this.linkTo(
+      return await this.linkTo(
         path,
         { data: hotkeyDataAttributes("left", { enabled: hotkey }), class: "btn" },
         null,
-        () =>
+        async () =>
           safeJoin([
-            this.imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }),
+            await this.viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }),
             this.tag().span(`Previous: ${previousLeaf.title}`, { class: "for-screen-reader" }),
           ]),
       );
     } else {
-      return this.linkTo(
+      return await this.linkTo(
         (this.bookSlugPath as PathFor)(book),
         { data: hotkeyDataAttributes("left", { enabled: hotkey }), class: "btn" },
         null,
-        () =>
+        async () =>
           safeJoin([
-            this.imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }),
+            await this.viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }),
             this.tag().span(`Table of contents: ${book.title}`, { class: "for-screen-reader" }),
           ]),
       );
@@ -121,28 +124,31 @@ export const BooksHelper = {
       const path = forEdit
         ? (this.editLeafablePath as PathFor)(nextLeaf)
         : (this.leafableSlugPath as PathFor)(nextLeaf);
-      return this.linkTo(
+      return await this.linkTo(
         path,
         {
           data: hotkeyDataAttributes("right", { enabled: hotkey }),
           class: "btn txt-medium min-width",
         },
         null,
-        () =>
+        async () =>
           safeJoin([
             this.tag().span(`Next: ${nextLeaf.title}`, { class: "overflow-ellipsis" }),
-            this.imageTag("arrow-right.svg", { aria: { hidden: true }, size: 24 }),
+            await this.viteImageTag("images/arrow-right.svg", { aria: { hidden: true }, size: 24 }),
           ]),
       );
     } else {
-      return this.linkTo(
+      return await this.linkTo(
         (this.bookSlugPath as PathFor)(book),
         { data: hotkeyDataAttributes("right", { enabled: hotkey }), class: "btn txt-medium" },
         null,
-        () =>
+        async () =>
           safeJoin([
             this.tag().span(`Table of contents: ${book.title}`, { class: "overflow-ellipsis" }),
-            this.imageTag("arrow-reverse.svg", { aria: { hidden: true }, size: 24 }),
+            await this.viteImageTag("images/arrow-reverse.svg", {
+              aria: { hidden: true },
+              size: 24,
+            }),
           ]),
       );
     }

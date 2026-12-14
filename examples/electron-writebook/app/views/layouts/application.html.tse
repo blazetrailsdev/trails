@@ -24,10 +24,11 @@
     <link rel="icon" href="/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="/app-icon.png">
 
-    <%= stylesheetLinkTag("_reset", "animation", "arrangement", "base", "books", "breadcrumbs", "buttons", "colors", "dialog", "house", "inputs", "layout", "library", "lightbox", "pages", "panels", "popover", "product", "qr-code", "search", "sidebar", "syntax", "text", "toc", "translations", "utilities", { "data-turbo-track": "reload" }) %>
+    <%= viteStylesheetTag("application", { "data-turbo-track": "reload" }) %>
     <%= await customStylesTag() %>
 
-    <%= javascriptIncludeTag("application", { type: "module", "data-turbo-track": "reload" }) %>
+    <%= await viteClientTag() %>
+    <%= await viteJavascriptTag("application", { "data-turbo-track": "reload" }) %>
   </head>
 
   <body data-controller="fullscreen lightbox touch">

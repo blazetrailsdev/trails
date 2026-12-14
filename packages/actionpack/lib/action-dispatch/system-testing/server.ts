@@ -2,6 +2,7 @@ import type { createServer, InlineConfig, ViteDevServer } from "vite";
 import { type RackMiddleware } from "@blazetrails/rack";
 import { Handler } from "@blazetrails/rackup";
 import type { HttpRequest, HttpSocket } from "@blazetrails/ruby-compat/http-adapter";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 
 /** @noRailsEquivalent PERMANENT */
 export const vite: {
@@ -46,6 +47,8 @@ export class Server {
       const server = await vite.createServer!({
         configFile: false,
         appType: "custom",
+        cacheDir: `node_modules/.vite/system-${env.VITEST_POOL_ID ?? "1"}`,
+        optimizeDeps: { entries: ["app/javascript/*.js"] },
         ...vite.config,
         logLevel: (this.constructor as typeof Server).silencePuma ? "silent" : "info",
         plugins: [

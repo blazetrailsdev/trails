@@ -2,18 +2,18 @@
 <% contentFor("title", user.name); %>
 <% const transfer = Current.user!.isCanAdminister() ? await render("users/transfer", { user }) : ""; %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav>
-    <%= linkTo(usersPath(), { class: "btn" }, null, () => { %>
-      <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+    <%= linkTo(usersPath(), { class: "btn" }, null, async () => { %>
+      <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Go back</span>
     <% }) %>
 
     <div class="breadcrumbs">
       <%= indexLink %>
       <span class="flex-item-no-shrink">▸</span>
-      <%= linkTo(usersPath(), { class: "btn borderless txt-small flex-item-no-shrink" }, null, () => { %>
-        <%= imageTag("people.svg", { aria: { label: "People" }, size: 19, class: "colorize--black", alt: "People" }) %>
+      <%= linkTo(usersPath(), { class: "btn borderless txt-small flex-item-no-shrink" }, null, async () => { %>
+        <%= viteImageTag("images/people.svg", { aria: { label: "People" }, size: 19, class: "colorize--black", alt: "People" }) %>
         <span class="for-screen-reader">Manage people</span>
       <% }) %>
       <span class="flex-item-no-shrink">▸</span>
