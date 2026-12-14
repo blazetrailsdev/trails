@@ -131,7 +131,7 @@ test:
     });
     expect(config.staging).toEqual({ timeout: 5000, pool: 1 });
 
-    Base.configurations(config as unknown as Parameters<typeof Base.configurations>[0]);
+    Base.configurations(config);
     await RootConfigModel.establishConnection();
     expect(RootConfigModel.connectionDbConfig().configurationHash.database).toBe(
       "storage/test.sqlite3",
