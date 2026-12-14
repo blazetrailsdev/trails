@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { assertPredicate } from "@blazetrails/activesupport/testing/assertions";
+import { assertNil } from "@blazetrails/activesupport/testing/assertions";
 import * as Types from "../../lib/index.js";
 
 describe("BooleanTest", () => {
   it("type cast boolean", () => {
     const type = new Types.BooleanType();
-    assertPredicate(type.cast(""), (v) => v === null);
-    assertPredicate(type.cast(null), (v) => v === null);
+    assertNil(type.cast(""));
+    assertNil(type.cast(null));
 
     expect(type.cast(true)).toBeTruthy();
     expect(type.cast(1)).toBeTruthy();

@@ -13,6 +13,7 @@ import {
   AcceptsMultiparameterTime,
   type InstanceMethods,
 } from "./helpers/accepts-multiparameter-time.js";
+import { Immutable } from "./helpers/immutable.js";
 import { Timezone } from "./helpers/timezone.js";
 import {
   DateInfinity,
@@ -101,6 +102,8 @@ export class DateType extends ValueType<DateCastResult> {
 }
 
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
+
+include(DateType, Immutable);
 
 include(DateType, Timezone);
 

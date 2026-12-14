@@ -1,10 +1,12 @@
 import { include } from "@blazetrails/activesupport";
 import { isBlank } from "@blazetrails/activesupport";
-import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbIntegerTypeP, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbDeclareIvar, rbModToS } from "@blazetrails/ruby-compat/object";
-import { Range } from "@blazetrails/ruby-compat/range";
+import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { ValueType } from "./value.js";
 import { RangeError } from "../errors.js";
+import { Immutable } from "./helpers/immutable.js";
 import { Numeric } from "./helpers/numeric.js";
 
 const DEFAULT_LIMIT = 4;
@@ -14,11 +16,15 @@ export interface IntegerType extends Omit<Numeric, "cast" | "serialize" | "seria
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class IntegerType extends ValueType<number | bigint> {
-  protected _range: Range<number | bigint>;
+  /** @internal */
+  protected _max: number | bigint;
+  /** @internal */
+  protected _min: number | bigint;
 
   constructor(options?: { precision?: number; scale?: number; limit?: number }) {
     super(options);
-    this._range = new Range(this.minValue(), this.maxValue(), true);
+    this._max = this.maxValue();
+    this._min = this.minValue();
   }
 
   type(): string {
@@ -27,32 +33,78 @@ export class IntegerType extends ValueType<number | bigint> {
 
   deserialize(value: unknown): number | bigint | null {
     if (isBlank(value)) return null;
-    return this.castValue(value);
+    return this.narrowBigInt(toI(value));
   }
 
   /** @inlinedFrom ActiveModel::Type::Helpers::Numeric#serialize rails/v8.1.4.1/activemodel/lib/active_model/type/helpers/numeric.rb:7-9 */
   serialize(value: unknown): unknown {
-    if (typeof value === "string" && this.isNonNumericString(value)) return null;
-    return this.ensureInRange(this.cast(value));
+    if (rbIntegerTypeP(value)) {
+      value = this.narrowBigInt(toI(value));
+    } else if (typeof value === "string" && !isSymbol(value)) {
+      const int = this.narrowBigInt(toI(value));
+      if (int === 0 && value !== "0") {
+        if (this.isNonNumericString(value)) return null;
+      }
+      value = int;
+    } else {
+      value = this.cast(value);
+    }
+
+    if (this.isOutOfRange(value as number | bigint | null)) {
+      throw new RangeError(
+        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
+      );
+    }
+
+    return value;
   }
 
   serializeCastValue(value: number | bigint | null): number | bigint | null {
-    return this.ensureInRange(value);
+    if (this.isOutOfRange(value)) {
+      throw new RangeError(
+        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
+      );
+    }
+
+    return value;
   }
 
   isSerializable(value: unknown, block?: (castValue: unknown) => void): boolean {
     const castValue = this.cast(value);
-    if (this.isInRange(castValue)) return true;
+    if (!this.isOutOfRange(castValue)) return true;
     block?.(castValue);
     return false;
   }
 
   /** @internal */
+  protected isOutOfRange(value: number | bigint | null): boolean {
+    if (this._max == null) {
+      this._max = this.maxValue();
+      this._min = this.minValue();
+    }
+    return value != null && (this._max <= value || this._min > value);
+  }
+
+  /** @internal */
   protected castValue(value: unknown): number | bigint | null {
-    try {
+    if (rbIntegerTypeP(value)) {
       return this.narrowBigInt(toI(value));
-    } catch {
-      return null;
+    } else if (typeof value === "string") {
+      const str =
+        rbStrBytesize(value) > this._limit() * 4
+          ? rbStrByteslice(value, 0, this._limit() * 4)!
+          : value;
+      try {
+        return this.narrowBigInt(toI(str));
+      } catch {
+        return null;
+      }
+    } else {
+      try {
+        return this.narrowBigInt(toI(value));
+      } catch {
+        return null;
+      }
     }
   }
 
@@ -72,26 +124,6 @@ export class IntegerType extends ValueType<number | bigint> {
   }
 
   /** @internal */
-  protected get range(): Range<number | bigint> {
-    return this._range;
-  }
-
-  /** @internal */
-  protected isInRange(value: number | bigint | null): boolean {
-    return value == null || this.range.isInclude(value);
-  }
-
-  /** @internal */
-  protected ensureInRange(value: number | bigint | null): number | bigint | null {
-    if (!this.isInRange(value)) {
-      throw new RangeError(
-        `${value} is out of range for ${rbModToS(this.constructor as typeof IntegerType)} with limit ${this._limit()} bytes`,
-      );
-    }
-    return value;
-  }
-
-  /** @internal */
   protected narrowBigInt(value: number | bigint): number | bigint {
     if (typeof value === "number") return value;
     const num = Number(value);
@@ -99,6 +131,9 @@ export class IntegerType extends ValueType<number | bigint> {
   }
 }
 
-rbDeclareIvar(IntegerType, "@range", "_range");
+rbDeclareIvar(IntegerType, "@max", "_max");
+rbDeclareIvar(IntegerType, "@min", "_min");
+
+include(IntegerType, Immutable);
 
 include(IntegerType, Numeric);

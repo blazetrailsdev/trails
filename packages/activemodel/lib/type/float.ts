@@ -2,6 +2,7 @@ import { include } from "@blazetrails/activesupport";
 import { BigDecimal } from "@blazetrails/activesupport";
 import { isNan, rbFloatTypeP, toF } from "@blazetrails/ruby-compat/numeric";
 import { ValueType } from "./value.js";
+import { Immutable } from "./helpers/immutable.js";
 import { Numeric } from "./helpers/numeric.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Helpers::Numeric`; the class/interface merge is how `include()` surfaces on the type side.
@@ -40,5 +41,7 @@ export class FloatType extends ValueType<number> {
     }
   }
 }
+
+include(FloatType, Immutable);
 
 include(FloatType, Numeric);

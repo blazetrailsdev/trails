@@ -69,6 +69,7 @@ export { LengthValidator } from "./validations/length.js";
 export { NumericalityValidator } from "./validations/numericality.js";
 export { AcceptsMultiparameterTime } from "./type/helpers/accepts-multiparameter-time.js";
 export { Mutable } from "./type/helpers/mutable.js";
+export { Immutable } from "./type/helpers/immutable.js";
 export { ModelName, Naming } from "./naming.js";
 export { Conversion } from "./conversion.js";
 export { VERSION, gemVersion } from "./gem-version.js";

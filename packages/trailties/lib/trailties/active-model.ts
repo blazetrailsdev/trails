@@ -1,5 +1,5 @@
 import "../constants.trailties-active-model.generated.js";
-import { TopLevel } from "@blazetrails/activesupport";
+import { onLoad, TopLevel } from "@blazetrails/activesupport";
 import * as ActiveModel from "@blazetrails/activemodel";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 
@@ -26,14 +26,16 @@ export class Trailtie extends BaseTrailtie {
     });
 
     this.initializer("active_model.secure_password", () => {
-      ActiveModel.SecurePassword.minCost = TopLevel.Trails!.env.isTest();
+      onLoad("active_model_secure_password", () => {
+        ActiveModel.SecurePassword.minCost = TopLevel.Trails!.env.isTest();
+      });
     });
 
-    this.initializer("active_model.i18n_customize_full_message", () => {
-      const activeModel = this.config.activeModel;
-      const i18nCustomizeFullMessage = activeModel.i18nCustomizeFullMessage;
-      delete activeModel.i18nCustomizeFullMessage;
-      ActiveModel.Error.i18nCustomizeFullMessage = i18nCustomizeFullMessage || false;
+    this.initializer("active_model.i18n_customize_full_message", (app) => {
+      onLoad("active_model_error", () => {
+        ActiveModel.Error.i18nCustomizeFullMessage =
+          app.config.activeModel.i18nCustomizeFullMessage || false;
+      });
     });
   }
 }

@@ -11,6 +11,21 @@ import {
 export interface Lint {}
 
 /** @internal */
+export function defMethod(
+  receiver: object,
+  name: string,
+  block: (...args: unknown[]) => unknown,
+): string {
+  Object.defineProperty(receiver, name, {
+    value: block,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+  return name;
+}
+
+/** @internal */
 export function model<T>(model: { toModel(): T }): T {
   assertRespondTo(model, "toModel");
   return model.toModel();
@@ -26,7 +41,7 @@ export namespace Tests {
   type ToKeyHost = { toKey(): unknown[] | null; isPersisted(): boolean };
   export function testToKey(input: { toModel(): ToKeyHost }): void {
     assertRespondTo(model(input), "toKey");
-    model(input).isPersisted = () => false;
+    defMethod(model(input), "isPersisted", () => false);
     assert(
       model(input).toKey() == null,
       "to_key should return nil when `persisted?` returns false",
@@ -40,8 +55,8 @@ export namespace Tests {
   };
   export function testToParam(input: { toModel(): ToParamHost }): void {
     assertRespondTo(model(input), "toParam");
-    model(input).toKey = () => [1];
-    model(input).isPersisted = () => false;
+    defMethod(model(input), "toKey", () => [1]);
+    defMethod(model(input), "isPersisted", () => false);
     assert(
       model(input).toParam() == null,
       "to_param should return nil when `persisted?` returns false",

@@ -215,7 +215,9 @@ export const ClassMethods = {
 
   aliasAttribute(this: ClassMethodsHost, newName: string, oldName: string): void {
     this.attributeAliases = { ...this.attributeAliases, [newName]: oldName };
-    this.aliasesByAttributeName().get(oldName)!.push(newName);
+    this.aliasesByAttributeName().set(oldName, [
+      ...new Set([...this.aliasesByAttributeName().get(oldName)!, newName]),
+    ]);
     this.eagerlyGenerateAliasAttributeMethods(newName, oldName);
   },
 
@@ -339,8 +341,10 @@ export const ClassMethods = {
   },
 
   undefineAttributeMethods(this: ClassMethodsHost): void {
-    const mod = this.generatedAttributeMethods();
-    rbModUndefMethod(mod, ...rbClassInstanceMethods(mod));
+    if (Object.hasOwn(this, "_generatedAttributeMethods")) {
+      const mod = this._generatedAttributeMethods!;
+      rbModUndefMethod(mod, ...rbClassInstanceMethods(mod));
+    }
     this.attributeMethodPatternsCache().clear();
   },
 
@@ -380,7 +384,10 @@ export const ClassMethods = {
 
   /** @internal */
   isInstanceMethodAlreadyImplemented(this: ClassMethodsHost, methodName: string): boolean {
-    return rbModMethodDefined(this.generatedAttributeMethods(), methodName);
+    return (
+      Object.hasOwn(this, "_generatedAttributeMethods") &&
+      rbModMethodDefined(this._generatedAttributeMethods!, methodName)
+    );
   },
 
   /**

@@ -41,7 +41,7 @@ describe("AttributeMethodsTest (trails)", () => {
     expect(new Legacy({ title: "t" }).heading).toBe("t");
   });
 
-  it("a class reached only through isInstanceMethodAlreadyImplemented holds a GeneratedAttributeMethods", () => {
+  it("a subclass reached first through generatedAttributeMethods holds its own GeneratedAttributeMethods", () => {
     class Middle extends Base {
       static {
         this.attribute("title", "string");
@@ -49,9 +49,7 @@ describe("AttributeMethodsTest (trails)", () => {
     }
     class Leaf extends Middle {}
 
-    (
-      Leaf as unknown as { isInstanceMethodAlreadyImplemented(name: string): boolean }
-    ).isInstanceMethodAlreadyImplemented("title");
+    Leaf.generatedAttributeMethods();
 
     expect(Object.hasOwn(Leaf, "_generatedAttributeMethods")).toBe(true);
     expect(Leaf._generatedAttributeMethods).toBeInstanceOf(GeneratedAttributeMethods);

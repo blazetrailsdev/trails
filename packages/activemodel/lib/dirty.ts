@@ -171,7 +171,7 @@ export function initAttributes(
 ): AttributeSet {
   const attrs = rbCallSuper(this, initAttributes, other) as AttributeSet;
   const klass = this.constructor;
-  if ((other as { isPersisted(): boolean }).isPersisted() && klass._defaultAttributes) {
+  if (klass._defaultAttributes) {
     return klass
       ._defaultAttributes()
       .map((attr) => attr.withValueFromUser(attrs.fetchValue(attr.name!)));

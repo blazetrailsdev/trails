@@ -315,6 +315,25 @@ describe("AttributeMethodsTest (trails)", () => {
     expect(person.isRespondTo("name")).toBe(true);
   });
 
+  it("undefine_attribute_methods on a subclass with no generated methods leaves the parent's", () => {
+    class Person extends Model {
+      declare name: string;
+      declare static attribute: AttributesClassHalf["attribute"];
+      declare static undefineAttributeMethods: AttributesClassHalf["undefineAttributeMethods"];
+
+      static {
+        include(this, Attributes);
+        this.attribute("name", "string");
+      }
+    }
+    class Employee extends Person {}
+
+    Employee.undefineAttributeMethods();
+
+    expect(Object.hasOwn(Employee, "_generatedAttributeMethods")).toBe(false);
+    expect(new Person({ name: "Alexander" }).name).toBe("Alexander");
+  });
+
   it("assigns through a generated writer when the class body defines the reader", () => {
     class Person extends Model {
       declare static attribute: AttributesClassHalf["attribute"];

@@ -35,35 +35,36 @@ import * as m32 from "./type/date.js";
 import * as m33 from "./type/decimal.js";
 import * as m34 from "./type/float.js";
 import * as m35 from "./type/helpers/accepts-multiparameter-time.js";
-import * as m36 from "./type/helpers/mutable.js";
-import * as m37 from "./type/helpers/numeric.js";
-import * as m38 from "./type/helpers/time-value.js";
-import * as m39 from "./type/helpers/timezone.js";
-import * as m40 from "./type/immutable-string.js";
-import * as m41 from "./type/integer.js";
-import * as m42 from "./type/registry.js";
-import * as m43 from "./type/serialize-cast-value.js";
-import * as m44 from "./type/string.js";
-import * as m45 from "./type/time.js";
-import * as m46 from "./type/value.js";
-import * as m47 from "./validations.js";
-import * as m48 from "./validations/absence.js";
-import * as m49 from "./validations/acceptance.js";
-import * as m50 from "./validations/callbacks.js";
-import * as m51 from "./validations/clusivity.js";
-import * as m52 from "./validations/comparability.js";
-import * as m53 from "./validations/comparison.js";
-import * as m54 from "./validations/confirmation.js";
-import * as m55 from "./validations/exclusion.js";
-import * as m56 from "./validations/format.js";
-import * as m57 from "./validations/helper-methods.js";
-import * as m58 from "./validations/inclusion.js";
-import * as m59 from "./validations/length.js";
-import * as m60 from "./validations/numericality.js";
-import * as m61 from "./validations/presence.js";
-import * as m62 from "./validations/resolve-value.js";
-import * as m63 from "./validations/with.js";
-import * as m64 from "./validator.js";
+import * as m36 from "./type/helpers/immutable.js";
+import * as m37 from "./type/helpers/mutable.js";
+import * as m38 from "./type/helpers/numeric.js";
+import * as m39 from "./type/helpers/time-value.js";
+import * as m40 from "./type/helpers/timezone.js";
+import * as m41 from "./type/immutable-string.js";
+import * as m42 from "./type/integer.js";
+import * as m43 from "./type/registry.js";
+import * as m44 from "./type/serialize-cast-value.js";
+import * as m45 from "./type/string.js";
+import * as m46 from "./type/time.js";
+import * as m47 from "./type/value.js";
+import * as m48 from "./validations.js";
+import * as m49 from "./validations/absence.js";
+import * as m50 from "./validations/acceptance.js";
+import * as m51 from "./validations/callbacks.js";
+import * as m52 from "./validations/clusivity.js";
+import * as m53 from "./validations/comparability.js";
+import * as m54 from "./validations/comparison.js";
+import * as m55 from "./validations/confirmation.js";
+import * as m56 from "./validations/exclusion.js";
+import * as m57 from "./validations/format.js";
+import * as m58 from "./validations/helper-methods.js";
+import * as m59 from "./validations/inclusion.js";
+import * as m60 from "./validations/length.js";
+import * as m61 from "./validations/numericality.js";
+import * as m62 from "./validations/presence.js";
+import * as m63 from "./validations/resolve-value.js";
+import * as m64 from "./validations/with.js";
+import * as m65 from "./validator.js";
 
 defineConstants([
   [() => m0, "Access", "ActiveModel::Access"],
@@ -107,12 +108,12 @@ defineConstants([
   [() => m6, "AttributeSet", "ActiveModel::AttributeSet"],
   [() => m7, "Builder", "ActiveModel::AttributeSet::Builder"],
   [() => m8, "YAMLEncoder", "ActiveModel::AttributeSet::YAMLEncoder"],
-  [() => m64, "BlockValidator", "ActiveModel::BlockValidator"],
+  [() => m65, "BlockValidator", "ActiveModel::BlockValidator"],
   [() => m13, "Callbacks", "ActiveModel::Callbacks"],
   [() => m14, "Conversion", "ActiveModel::Conversion"],
   [() => m14, "ClassMethods", "ActiveModel::Conversion::ClassMethods"],
   [() => m15, "Dirty", "ActiveModel::Dirty"],
-  [() => m64, "EachValidator", "ActiveModel::EachValidator"],
+  [() => m65, "EachValidator", "ActiveModel::EachValidator"],
   [() => m16, "Error", "ActiveModel::Error"],
   [() => m17, "Errors", "ActiveModel::Errors"],
   [() => m18, "ForbiddenAttributesError", "ActiveModel::ForbiddenAttributesError"],
@@ -152,50 +153,51 @@ defineConstants([
     "InstanceMethods",
     "ActiveModel::Type::Helpers::AcceptsMultiparameterTime::InstanceMethods",
   ],
-  [() => m36, "Mutable", "ActiveModel::Type::Helpers::Mutable"],
-  [() => m37, "Numeric", "ActiveModel::Type::Helpers::Numeric"],
-  [() => m38, "TimeValue", "ActiveModel::Type::Helpers::TimeValue"],
-  [() => m39, "Timezone", "ActiveModel::Type::Helpers::Timezone"],
-  [() => m40, "ImmutableStringType", "ActiveModel::Type::ImmutableString"],
-  [() => m41, "IntegerType", "ActiveModel::Type::Integer"],
-  [() => m42, "TypeRegistry", "ActiveModel::Type::Registry"],
-  [() => m43, "SerializeCastValue", "ActiveModel::Type::SerializeCastValue"],
-  [() => m43, "ClassMethods", "ActiveModel::Type::SerializeCastValue::ClassMethods"],
+  [() => m36, "Immutable", "ActiveModel::Type::Helpers::Immutable"],
+  [() => m37, "Mutable", "ActiveModel::Type::Helpers::Mutable"],
+  [() => m38, "Numeric", "ActiveModel::Type::Helpers::Numeric"],
+  [() => m39, "TimeValue", "ActiveModel::Type::Helpers::TimeValue"],
+  [() => m40, "Timezone", "ActiveModel::Type::Helpers::Timezone"],
+  [() => m41, "ImmutableStringType", "ActiveModel::Type::ImmutableString"],
+  [() => m42, "IntegerType", "ActiveModel::Type::Integer"],
+  [() => m43, "TypeRegistry", "ActiveModel::Type::Registry"],
+  [() => m44, "SerializeCastValue", "ActiveModel::Type::SerializeCastValue"],
+  [() => m44, "ClassMethods", "ActiveModel::Type::SerializeCastValue::ClassMethods"],
   [
-    () => m43,
+    () => m44,
     "DefaultImplementation",
     "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
   ],
-  [() => m44, "StringType", "ActiveModel::Type::String"],
-  [() => m45, "TimeType", "ActiveModel::Type::Time"],
-  [() => m46, "ValueType", "ActiveModel::Type::Value"],
+  [() => m45, "StringType", "ActiveModel::Type::String"],
+  [() => m46, "TimeType", "ActiveModel::Type::Time"],
+  [() => m47, "ValueType", "ActiveModel::Type::Value"],
   [() => m17, "UnknownAttributeError", "ActiveModel::UnknownAttributeError"],
-  [() => m47, "ValidationContext", "ActiveModel::ValidationContext"],
-  [() => m47, "ValidationError", "ActiveModel::ValidationError"],
-  [() => m47, "Validations", "ActiveModel::Validations"],
-  [() => m48, "AbsenceValidator", "ActiveModel::Validations::AbsenceValidator"],
-  [() => m49, "AcceptanceValidator", "ActiveModel::Validations::AcceptanceValidator"],
+  [() => m48, "ValidationContext", "ActiveModel::ValidationContext"],
+  [() => m48, "ValidationError", "ActiveModel::ValidationError"],
+  [() => m48, "Validations", "ActiveModel::Validations"],
+  [() => m49, "AbsenceValidator", "ActiveModel::Validations::AbsenceValidator"],
+  [() => m50, "AcceptanceValidator", "ActiveModel::Validations::AcceptanceValidator"],
   [
-    () => m49,
+    () => m50,
     "LazilyDefineAttributes",
     "ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes",
   ],
-  [() => m50, "Callbacks", "ActiveModel::Validations::Callbacks"],
-  [() => m50, "ClassMethods", "ActiveModel::Validations::Callbacks::ClassMethods"],
-  [() => m47, "ClassMethods", "ActiveModel::Validations::ClassMethods"],
-  [() => m51, "Clusivity", "ActiveModel::Validations::Clusivity"],
-  [() => m52, "Comparability", "ActiveModel::Validations::Comparability"],
-  [() => m53, "ComparisonValidator", "ActiveModel::Validations::ComparisonValidator"],
-  [() => m54, "ConfirmationValidator", "ActiveModel::Validations::ConfirmationValidator"],
-  [() => m55, "ExclusionValidator", "ActiveModel::Validations::ExclusionValidator"],
-  [() => m56, "FormatValidator", "ActiveModel::Validations::FormatValidator"],
-  [() => m57, "HelperMethods", "ActiveModel::Validations::HelperMethods"],
-  [() => m58, "InclusionValidator", "ActiveModel::Validations::InclusionValidator"],
-  [() => m59, "LengthValidator", "ActiveModel::Validations::LengthValidator"],
-  [() => m60, "NumericalityValidator", "ActiveModel::Validations::NumericalityValidator"],
-  [() => m61, "PresenceValidator", "ActiveModel::Validations::PresenceValidator"],
-  [() => m62, "ResolveValue", "ActiveModel::Validations::ResolveValue"],
-  [() => m63, "WithValidator", "ActiveModel::Validations::WithValidator"],
-  [() => m64, "Validator", "ActiveModel::Validator"],
+  [() => m51, "Callbacks", "ActiveModel::Validations::Callbacks"],
+  [() => m51, "ClassMethods", "ActiveModel::Validations::Callbacks::ClassMethods"],
+  [() => m48, "ClassMethods", "ActiveModel::Validations::ClassMethods"],
+  [() => m52, "Clusivity", "ActiveModel::Validations::Clusivity"],
+  [() => m53, "Comparability", "ActiveModel::Validations::Comparability"],
+  [() => m54, "ComparisonValidator", "ActiveModel::Validations::ComparisonValidator"],
+  [() => m55, "ConfirmationValidator", "ActiveModel::Validations::ConfirmationValidator"],
+  [() => m56, "ExclusionValidator", "ActiveModel::Validations::ExclusionValidator"],
+  [() => m57, "FormatValidator", "ActiveModel::Validations::FormatValidator"],
+  [() => m58, "HelperMethods", "ActiveModel::Validations::HelperMethods"],
+  [() => m59, "InclusionValidator", "ActiveModel::Validations::InclusionValidator"],
+  [() => m60, "LengthValidator", "ActiveModel::Validations::LengthValidator"],
+  [() => m61, "NumericalityValidator", "ActiveModel::Validations::NumericalityValidator"],
+  [() => m62, "PresenceValidator", "ActiveModel::Validations::PresenceValidator"],
+  [() => m63, "ResolveValue", "ActiveModel::Validations::ResolveValue"],
+  [() => m64, "WithValidator", "ActiveModel::Validations::WithValidator"],
+  [() => m65, "Validator", "ActiveModel::Validator"],
   [() => m19, "VERSION", "ActiveModel::VERSION"],
 ]);
