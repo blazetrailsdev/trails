@@ -39,7 +39,7 @@ export interface FormTagHelperHost extends UrlHelperHost, TagHelperHost {
   pathToImage(source: unknown, options?: Record<string, unknown>): string;
   safeJoin(array: unknown[], sep?: string | SafeBuffer | null): SafeBuffer;
   trailsDirectUploadsUrl?(): unknown;
-  mainApp?(): { trailsDirectUploadsUrl(): unknown };
+  readonly mainApp?: { trailsDirectUploadsUrl(): unknown };
 }
 
 export let embedAuthenticityTokenInRemoteForms: boolean | null = null;
@@ -619,9 +619,9 @@ export function convertDirectUploadOptionToUrl(
     options["data-direct-upload-url"] = this.trailsDirectUploadsUrl!();
   } else if (
     rbObjRespondTo(this, "mainApp") &&
-    rbObjRespondTo(this.mainApp!(), "trailsDirectUploadsUrl")
+    rbObjRespondTo(this.mainApp!, "trailsDirectUploadsUrl")
   ) {
-    options["data-direct-upload-url"] = this.mainApp!().trailsDirectUploadsUrl();
+    options["data-direct-upload-url"] = this.mainApp!.trailsDirectUploadsUrl();
   }
   return options;
 }

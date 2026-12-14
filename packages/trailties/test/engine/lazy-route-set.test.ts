@@ -2,10 +2,82 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { MockRequest } from "@blazetrails/rack";
 import { ActionController, RouteSet } from "@blazetrails/actionpack";
 import { LazyRouteSet } from "../../lib/engine/lazy-route-set.js";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { Isolation } from "@blazetrails/activesupport/testing/isolation";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { Methods } from "@blazetrails/rack-test";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
+import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
+import type { Engine } from "../../lib/engine.js";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+import type { Generation } from "../support/isolation/abstract-unit.js";
+import "../support/isolation/abstract-unit.js";
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+interface LazyRouteSetTest extends Omit<Generation, "buildApp"> {
+  get(path: string): Promise<{ status: number }>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class LazyRouteSetTest extends TestCase {
+  async buildApp(): Promise<void> {
+    await (TestCase.prototype as unknown as Generation).buildApp.call(this as never);
+    const model = (name: string) =>
+      `import { Base } from "@blazetrails/activerecord"; export class ${name} extends Base {}`;
+    await this.appFile("app/models/user.ts", model("User"));
+    await this.appFile(
+      "config/routes.ts",
+      `import { Trails } from "@blazetrails/trailties";
+import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+Trails.application.routes().draw(function () {
+  this.root({ to: () => [200, {}, []] });
+  this.resources("products");
+  this.resources("users", { module: "trails/engine/lazy_route_set_test" });
+  this.resolve("Comment", () => "https://example.org");
+  this.mount(constGet(TopLevel, "Plugin::Engine"), { at: "/plugin" });
+});
+`,
+    );
+    await this.buildEngine(model("Post"));
+  }
+
+  async buildEngine(post: string): Promise<void> {
+    await this.engine("plugin", async (plugin) => {
+      await plugin.write("app/models/post.ts", post);
+      await plugin.write(
+        "lib/plugin.ts",
+        `import { Engine as TrailsEngine } from "@blazetrails/trailties";
+import { constSet, TopLevel } from "@blazetrails/ruby-compat";
+export const Plugin = { name: "Plugin" };
+constSet(TopLevel, "Plugin", Plugin);
+export class Engine extends TrailsEngine {}
+constSet(Plugin, "Engine", Engine);
+TrailsEngine.register(Engine, import.meta.dirname);
+`,
+      );
+      await plugin.write(
+        "config/routes.ts",
+        `import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+constGet(TopLevel, "Plugin::Engine").routes().draw(function () {
+  this.root({ to: () => [200, {}, []] });
+  this.resources("posts");
+});
+`,
+      );
+    });
+  }
+
+  engineUrlHelpers(): { rootPath(): string; urlFor(options: object): string } {
+    const engine = constGet(TopLevel, "Plugin::Engine") as typeof Engine;
+    return engine.instance().routes().urlHelpers() as never;
+  }
+}
+include(LazyRouteSetTest, Isolation);
+include(LazyRouteSetTest, Methods);
+registerSpecType(/^Engine::LazyRouteSetTest$/, LazyRouteSetTest);
 
 class StubController extends ActionController.Base {
   static actionEncodingTemplate(): null {
@@ -173,5 +245,63 @@ describe("Engine", () => {
       expect(LazyRouteSet.newWithConfig({})).toBeInstanceOf(LazyRouteSet);
       expect(RouteSet.newWithConfig({})).not.toBeInstanceOf(LazyRouteSet);
     });
+  });
+});
+
+describe("Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
+  let t: LazyRouteSetTest;
+  beforeEach(async () => {
+    t = new LazyRouteSetTest("test");
+    await t.buildApp();
+  });
+
+  afterEach(async () => {
+    await t.teardownApp();
+    Trails.application = null;
+    Application.appClass = null;
+  });
+
+  it("engine lazily loads routes when invoking url helpers", async () => {
+    await t.bootTrails();
+    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+    expect(t.engineUrlHelpers().rootPath()).toBe("/plugin/");
+  });
+
+  it("engine lazily loads routes when checking respond_to?", async () => {
+    await t.bootTrails();
+    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+    assertOperator(t.engineUrlHelpers(), "respond_to?", "rootPath");
+  });
+
+  it("engine lazily loads routes when making a request", async () => {
+    await t.bootTrails();
+    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+    expect((await t.get("/plugin/")).status).toBe(200);
+  });
+
+  it("engine lazily loads routes when url_for is used", async () => {
+    await t.bootTrails();
+    assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
+    const options = { controller: "posts", action: "index", onlyPath: true };
+    expect(t.engineUrlHelpers().urlFor(options)).toBe("/plugin/posts");
+    assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
+  });
+
+  it("railties can access lazy routes", async () => {
+    await t.appFile(
+      "config/application.ts",
+      `
+import { Trailtie } from "@blazetrails/trailties";
+class MyRailtie extends Trailtie {
+  static {
+    Trailtie.register(this);
+    this.initializer("some_railtie_init", (app) => app.routes());
+  }
+}
+`,
+      "a",
+    );
+    await t.bootTrails();
+    expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
   });
 });

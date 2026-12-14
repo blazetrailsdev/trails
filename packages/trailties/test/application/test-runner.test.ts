@@ -562,6 +562,70 @@ describe("PostTest", () => {
     expect(output).not.toMatch("Sanae");
   });
 
+  it("run test at root", async (t) => {
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("rikka", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("my.test.ts")).toMatch("Rikka");
+  });
+
+  it("run test having a slash in its name", async (t) => {
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("my.test.ts -n foo/foo")).toMatch("Rikka");
+  });
+
+  it("run test with flags unordered", async (t) => {
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("--seed 344 my.test.ts --fail-fast -n foo/foo")).toMatch("Rikka");
+  });
+
+  it("run test after a flag without argument", async (t) => {
+    await t.appFile(
+      "my.test.ts",
+      `import "./test/test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("MyTest", () => {
+  it("foo/foo", () => {
+    console.log("Rikka");
+  });
+});
+`,
+    );
+    expect(await t.runTestCommand("--fail-fast my.test.ts -n foo/foo")).toMatch("Rikka");
+  });
+
   it("run matched test", async (t) => {
     await t.appFile("test/unit/chu-2-koi.test.ts", chu2Koi);
 
@@ -605,6 +669,43 @@ describe("PostTest", () => {
   it("declarative style regexp filter", async (t) => {
     await t.appFile(
       "test/models/post.test.ts",
+      `import "../test-helper.ts"; import { describe, expect, test } from "vitest";
+
+describe("PostTest", () => {
+  test("greets foo", () => {
+    console.log("hello foo");
+    expect(true).toBe(true);
+  });
+
+  test("greets foo again", () => {
+    console.log("hello again foo");
+    expect(true).toBe(true);
+  });
+
+  test("greets +  + bar", () => {
+    console.log("hello bar");
+    expect(true).toBe(true);
+  });
+
+  test("greets no one", () => {
+    expect(false).toBe(true);
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(
+      "test/models/post.test.ts -n '/greets foo|greets .  .\\ bar/'",
+    );
+    expect(output).toMatch("hello foo");
+    expect(output).toMatch("hello again foo");
+    expect(output).toMatch("hello bar");
+    expect(output).toMatch("3 runs, 0 failures");
+  });
+
+  it("declarative style regexp filter with minitest spec", async (t) => {
+    await t.appFile(
+      "test/models/post.test.ts",
       `import "../test-helper.ts"; import { describe, it, expect } from "vitest";
 
 describe("PostTest", () => {
@@ -639,11 +740,26 @@ describe("PostTest", () => {
     expect(output).toMatch("3 runs, 0 failures");
   });
 
+  it("output inline by default", async (t) => {
+    await t.createTestFile("models", "post", { pass: false, print: false });
+    const output = await t.runTestCommand("test/models/post.test.ts");
+    expect(output).toMatch(/Failure.*PostTest#truth.*wups!/s);
+  });
+
   it("only inline failure output", async (t) => {
     await t.createTestFile("models", "post", { pass: false });
 
     const output = await t.runTestCommand("test/models/post.test.ts");
     expect(output).toMatch(/Finished in.*1 runs/s);
+  });
+
+  it("fail fast", async (t) => {
+    await t.createTestFile("models", "post", { pass: false });
+    expect(
+      await capture(":stderr", () =>
+        t.runTestCommand("test/models/post.test.ts --fail-fast", { stderr: true }),
+      ),
+    ).toMatch(/Interrupt/);
   });
 
   it("run in test environment by default", async (t) => {
@@ -839,6 +955,17 @@ describe("PostTest", () => {
     expect(error).toMatch(/cannot load such file.+test\/not-exists\.test\.ts/);
   });
 
+  it("did you mean when specified file name is close", async (t) => {
+    await t.createTestFile("models", "account");
+    const output = await t.runTestCommand("test/models/accnt.test.ts");
+    const expected = `bin/trails: Could not load test file: test/models/accnt.test.ts. (Trails::TestUnit::InvalidTestError)
+
+Did you mean?  test/models/account.test.ts
+`;
+    expect(output).toBe(expected);
+    expect(Process.lastStatus!.isSuccess()).toBeFalsy();
+  });
+
   it("unrelated load error", async (t) => {
     await t.appFile(
       "test/models/account.test.ts",
@@ -857,6 +984,25 @@ describe("AccountsTest", () => {
     const output = await t.runTestCommand("test/models/account.test.ts");
     expect(output).toMatch("cannot load such file -- does-not-exist");
     expect(Process.lastStatus!.isSuccess()).toBeFalsy();
+  });
+
+  it("trails db create all restores db connection", async (t) => {
+    await t.createTestFile("models", "account");
+    await t.trails("db:create:all", "db:migrate");
+    const output = await rbFBackquote(
+      `cd ${await t.appPath()}; echo ".tables" | bin/trails dbconsole`,
+    );
+    expect(output, "tables should be dumped").toMatch("ar_internal_metadata");
+  });
+
+  it("trails db create all restores db connection after drop", async (t) => {
+    await t.createTestFile("models", "account");
+    await t.trails("db:create:all");
+    await t.trails("db:drop:all", "db:create:all", "db:migrate");
+    const output = await rbFBackquote(
+      `cd ${await t.appPath()}; echo ".tables" | bin/trails dbconsole`,
+    );
+    expect(output, "tables should be dumped").toMatch("ar_internal_metadata");
   });
 
   it("system tests are not run with the default test command", async (t) => {
