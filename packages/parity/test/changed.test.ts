@@ -103,8 +103,8 @@ describe("steps", () => {
     ).toEqual(["activemodel", "activemodel receipts", "thor"]);
   });
 
-  it("runs the naming-shape gate for a package the scoped driver cannot compare", () => {
-    const p = plan(["packages/actionpack/lib/a.ts"], new Set(["thor"]));
+  it("runs the naming-shape gate for a package that is not enrolled", () => {
+    const p = plan(["packages/website/lib/a.ts"], new Set(["thor"]));
     expect(steps(p, false).map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
   });
 });

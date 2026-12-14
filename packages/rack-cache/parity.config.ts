@@ -4,7 +4,6 @@ const ALIAS_REASON = "RFC 0168-rack-cache-gem-port Non-goals: a deprecated alias
 
 export default {
   sources: [{ name: "rack-cache", version: "v1.17.0" }],
-  marks: ["extra-surface-internal"],
   units: [{ name: "rack-cache", tsRoot: "packages/rack-cache/lib", testRoot: "packages/rack-cache/test/", privates: true }],
   unportedFiles: [
     {

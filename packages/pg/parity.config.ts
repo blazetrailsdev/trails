@@ -4,7 +4,6 @@ const NOT_CALLED = "not called by activerecord";
 
 export default {
   sources: [{ name: "pg", version: "v1.6.3" }],
-  marks: ["arm-throw", "extra-surface", "extra-surface-internal"],
   units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true }],
   exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-enroll-zero-row-units" },
   unportedFiles: [

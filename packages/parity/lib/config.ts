@@ -206,8 +206,8 @@ export interface ParityConfig {
   /** Every package config's `exempt`, merged ({@link packageExemptions}). */
   exempt: ParityExemptions;
   /**
-   * Register directory → the mark gates whose `<gate>-mark.json` it holds, as
-   * each package config's `marks` declares them ({@link packageMarks}).
+   * Register directory → the mark gates whose `<gate>-mark.json` it holds, read
+   * from the tree ({@link packageMarks}).
    */
   marks: Readonly<Record<string, readonly string[]>>;
   /**
@@ -226,8 +226,6 @@ export interface ParityConfig {
 export interface PackageParityConfig {
   /** The vendored Ruby trees this package ports, each at its active version. */
   sources?: readonly PackageSource[];
-  /** The gates whose `<gate>-mark.json` sits in this package's register directory. */
-  marks?: readonly string[];
   units: readonly ParityPackage[];
   unportedFiles?: readonly UnportedFile[];
   /**
@@ -245,17 +243,19 @@ export interface PackageSource {
   version: string;
 }
 
-/**
- * The root `marks` table: each package config's `marks`, keyed by the
- * register directory of its units.
- */
+const MARK_FILE = "-mark.json";
+
+/** The root `marks` table: the `<gate>-mark.json` files each register directory holds. */
 export function packageMarks(
   configs: readonly PackageParityConfig[],
+  root: string,
 ): Record<string, readonly string[]> {
   const out: Record<string, readonly string[]> = {};
-  for (const c of configs)
-    for (const dir of new Set(c.units.map((u) => packageRegisterDir(u))))
-      out[dir] = [...(out[dir] ?? []), ...(c.marks ?? [])];
+  for (const dir of new Set(configs.flatMap((c) => c.units.map((u) => packageRegisterDir(u))))) {
+    const abs = path.join(root, dir);
+    const files = existsSync(abs) ? readdirSync(abs).sort() : [];
+    out[dir] = files.filter((f) => f.endsWith(MARK_FILE)).map((f) => f.slice(0, -MARK_FILE.length));
+  }
   return out;
 }
 
@@ -438,13 +438,8 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
   const problems: string[] = [];
   if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
   for (const key of Object.keys(value))
-    if (!["units", "unportedFiles", "conventions", "sources", "marks", "exempt"].includes(key))
+    if (!["units", "unportedFiles", "conventions", "sources", "exempt"].includes(key))
       problems.push(`unknown key \`${key}\``);
-  if (
-    value.marks !== undefined &&
-    (!Array.isArray(value.marks) || value.marks.some((m) => typeof m !== "string"))
-  )
-    problems.push("`marks` must be an array of strings");
   if (value.sources !== undefined) {
     if (!Array.isArray(value.sources)) problems.push("`sources` must be an array");
     else

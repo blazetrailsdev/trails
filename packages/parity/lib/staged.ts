@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "child_process";
 import { createHash } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import * as path from "path";
+import { SOURCES, sourceRoot, VENDOR_DIR, type UpstreamSource } from "../../../vendor/sources.js";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
 const RECORD = path.join(import.meta.dirname, "api-compare/constant-residue.json");
@@ -10,6 +11,8 @@ export const description = "regenerate and stage the generated files a commit's 
 
 const CONVENTIONS_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
+
+const TABLES_RE = new RegExp(`${CONVENTIONS_RE.source}|^vendor\\/sources\\.ts$`);
 
 /** The `papers` gate of ci.yml's `changes` job. */
 export const PAPERS_RE =
@@ -35,6 +38,8 @@ export interface Regeneration {
   tables: string[];
   /** Package directories whose record is rewritten from the pairing first. */
   records: string[];
+  /** Whether a change may stale every package's tables, which a commit does not rewrite. */
+  staleTables: boolean;
 }
 
 function changes(file: StagedFile, re: RegExp): boolean {
@@ -56,6 +61,7 @@ export function plan(files: readonly StagedFile[], compared: ReadonlySet<string>
     papers: files.some((f) => PAPERS_RE.test(f.path)),
     tables: [...tables].filter((dir) => !records.has(dir)).sort(),
     records: [...records].sort(),
+    staleTables: files.some((f) => TABLES_RE.test(f.path)),
   };
 }
 
@@ -118,6 +124,16 @@ export function toStage(
   });
 }
 
+/** The `vendor/` clones `sources` names that `exists` does not find. */
+export function missingClones(
+  sources: readonly UpstreamSource[],
+  exists: (file: string) => boolean,
+): string[] {
+  return sources
+    .filter((source) => !exists(sourceRoot(source)))
+    .map((source) => path.relative(VENDOR_DIR, sourceRoot(source)));
+}
+
 function run(fix: string, cmd: string, ...args: string[]): void {
   console.log(`staged: ${fix}`);
   const { status, stdout } = spawnSync(cmd, args, {
@@ -137,7 +153,9 @@ function run(fix: string, cmd: string, ...args: string[]): void {
  * `docs/ruby-ts-conventions.md`, `papers.lock.json` with `LICENSES.md`, and the
  * constant tables. An added or removed class, constant or namespace also changes
  * `constant-residue.json`, whose pairing needs a current build. A generator that
- * fails fails the commit and names its command. The generators read the working
+ * fails fails the commit and names its command. A vendored clone the papers read and
+ * this worktree lacks is linked first. Tables a convention or config change may stale in
+ * every package are named and left, since rewriting them all takes minutes. The generators read the working
  * tree, so a partially staged input is read whole.
  */
 export async function main(): Promise<void> {
@@ -154,6 +172,11 @@ export async function main(): Promise<void> {
   const parity = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
   if (todo.conventions)
     run("pnpm parity:api:conventions", "node", parity, "parity:api:conventions");
+  const missing = todo.papers ? missingClones(SOURCES, existsSync) : [];
+  if (missing.length > 0) {
+    console.log(`staged: this worktree's vendor/ lacks ${missing.join(", ")}`);
+    run("pnpm vendor:link", "bash", "scripts/link-vendor.sh");
+  }
   if (todo.papers) run("pnpm papers --write", "pnpm", "papers", "--write");
   if (todo.tables.length + todo.records.length > 0)
     run("pnpm parity:api", "node", parity, "api:ruby-extract");
@@ -172,7 +195,13 @@ export async function main(): Promise<void> {
     );
   }
   const written = toStage(todo, before, unstaged());
-  if (written.length === 0) return;
-  git("add", "--", ...written);
-  console.log(`staged: regenerated and staged ${written.join(", ")}`);
+  if (written.length > 0) {
+    git("add", "--", ...written);
+    console.log(`staged: regenerated and staged ${written.join(", ")}`);
+  }
+  if (todo.staleTables)
+    console.log(
+      "staged: this commit may stale any package's constant tables and constant-residue.json. " +
+        "Run `pnpm parity:api`, then `pnpm parity:class-paths --record`, and commit what it writes.",
+    );
 }
