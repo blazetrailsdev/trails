@@ -558,7 +558,7 @@ describe("vendor/sources.ts", () => {
         "web-push",
       ].sort(),
     );
-    expect(m["thor"].endsWith("vendor/thor/v1.4.0/spec")).toBe(true);
+    expect(m["thor"].endsWith("vendor/thor/v1.5.0/spec")).toBe(true);
     expect(m["erubi"].endsWith("vendor/erubi/1.13.1/test")).toBe(true);
     expect(m["activerecord"].endsWith("vendor/rails/v8.1.4.1/activerecord/test/cases")).toBe(true);
     expect(m["rack"].endsWith("vendor/rack/v3.2.8/test")).toBe(true);

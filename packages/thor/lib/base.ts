@@ -49,6 +49,7 @@ import type { Basic } from "./shell/basic.js";
 import { namespaceFromThorClass } from "./util.js";
 
 export const HELP_MAPPINGS = ["-h", "-?", "--help", "-D"];
+export const TREE_MAPPINGS = ["-t", "--tree"];
 
 export const THOR_RESERVED_WORDS = [
   "invoke",

@@ -46,7 +46,12 @@ import {
   uncommentLines,
   withOutputBuffer,
 } from "./actions/file-manipulation.js";
-import { injectIntoFile, insertIntoFile } from "./actions/inject-into-file.js";
+import {
+  injectIntoFile,
+  injectIntoFileBang,
+  insertIntoFile,
+  insertIntoFileBang,
+} from "./actions/inject-into-file.js";
 import { TEMPLATE_EXTNAME } from "./base.js";
 import { Error } from "./error.js";
 import { Options } from "./parser/options.js";
@@ -437,6 +442,8 @@ export const Actions = {
   capture,
   /** @internal */
   withOutputBuffer,
+  insertIntoFileBang,
+  injectIntoFileBang,
   insertIntoFile,
   injectIntoFile,
   _sharedConfiguration,

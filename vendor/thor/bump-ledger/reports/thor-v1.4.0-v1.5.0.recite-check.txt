@@ -1,0 +1,21 @@
+$ parity vendor:recite --check
+would recite .prettierignore
+would recite eslint/thor-command-registration.mjs
+would recite eslint/thor-import-boundary.mjs
+would recite packages/parity/lib/api-compare/enumerable-idioms.ts
+would recite packages/parity/lib/api-compare/extract-ts-api.ts
+would recite packages/parity/lib/api-compare/rails-file-structure-collisions.ts
+would recite packages/ruby-compat/README.md
+would recite packages/ruby-compat/lib/open3.ts
+would recite packages/ruby-compat/lib/process-adapter.ts
+would recite packages/ruby-compat/lib/process.ts
+would recite packages/ruby-compat/lib/rb-config.ts
+would recite packages/ruby-compat/lib/string/method-table.ts
+would recite packages/thor/lib/group.ts
+would recite packages/thor/lib/thor.ts
+would recite packages/trailties/CLAUDE.md
+would recite packages/trailties/lib/commands/app/update-command.ts
+would recite packages/trailties/lib/generators/base.ts
+would recite vendor/sources.test.ts
+18 file(s) carry a citation to recite
+[ELIFECYCLE] Command failed with exit code 1.

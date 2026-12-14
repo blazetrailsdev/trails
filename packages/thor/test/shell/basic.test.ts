@@ -681,8 +681,10 @@ describe("Thor::Shell::Basic", () => {
     describe("when a block is given", () => {
       const block = () => "";
 
-      const mergeTool = (value: string) =>
-        vi.spyOn(shell() as unknown as { mergeTool(): string }, "mergeTool").mockReturnValue(value);
+      const mergeTool = (value: string[]) =>
+        vi
+          .spyOn(shell() as unknown as { mergeTool(): string[] }, "mergeTool")
+          .mockReturnValue(value);
 
       it("displays diff and merge options to the user", async () => {
         readline.mockResolvedValueOnce("s");
@@ -696,13 +698,13 @@ describe("Thor::Shell::Basic", () => {
       it("invokes the diff command", async () => {
         readline.mockResolvedValueOnce("d").mockResolvedValueOnce("n");
         await capture("stdout", () => shell().fileCollision("foo", block));
-        expect(rbFSystem).toHaveBeenCalledWith(expect.stringMatching(/diff -u/));
+        expect(rbFSystem).toHaveBeenCalledWith("diff", "-u", "foo", expect.stringMatching(/foo/));
         expect(readline).toHaveBeenNthCalledWith(1, expect.anything(), expect.anything());
         expect(readline).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything());
       });
 
       it("invokes the merge tool", async () => {
-        mergeTool("meld");
+        mergeTool(["meld"]);
         readline.mockResolvedValueOnce("m");
         await capture("stdout", () => shell().fileCollision("foo", block));
         expect(rbFSystem).toHaveBeenCalledWith("meld", expect.stringMatching(/foo/), "foo");
@@ -722,8 +724,34 @@ describe("Thor::Shell::Basic", () => {
         }
       });
 
+      it("invokes the merge tool with arguments when THOR_MERGE contains them", async () => {
+        const thorMerge = env.THOR_MERGE;
+        setEnv("THOR_MERGE", "nvim -d");
+        try {
+          readline.mockResolvedValueOnce("m");
+          await capture("stdout", () => shell().fileCollision("foo", block));
+          expect(readline).toHaveBeenCalled();
+          expect(rbFSystem).toHaveBeenCalledWith("nvim", "-d", expect.stringMatching(/foo/), "foo");
+        } finally {
+          setEnv("THOR_MERGE", thorMerge);
+        }
+      });
+
+      it("invokes the merge tool with arguments when there is no THOR_MERGE", async () => {
+        readline.mockResolvedValueOnce("m");
+        await capture("stdout", () => shell().fileCollision("foo", block));
+        expect(readline).toHaveBeenCalled();
+        expect(rbFSystem).toHaveBeenCalledWith(
+          "git",
+          "difftool",
+          "--no-index",
+          expect.stringMatching(/foo/),
+          "foo",
+        );
+      });
+
       it("show warning if user chooses merge but merge tool is not specified", async () => {
-        mergeTool("");
+        mergeTool([]);
         readline.mockResolvedValueOnce("m").mockResolvedValueOnce("n");
         const help = await capture("stdout", () => shell().fileCollision("foo", block));
         expect(help).toMatch(/Please specify merge tool to `THOR_MERGE` env/);

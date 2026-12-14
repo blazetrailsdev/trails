@@ -8,10 +8,10 @@ const HTML_REASON = "`Thor::Shell::HTML` and `Util.escape_html`: no terminal.";
 
 const READLINE_REASON = "`Thor::LineEditor::Readline` (completion and history). `Basic` covers every railties " + "prompt, and `LineEditor.best_available` answers `Basic`.";
 
-const LCS_DIFF_REASON = "`LCSDiff`: needs the `diff-lcs` gem, which is not vendored. `Color#show_diff` falls back " + "to `Basic#show_diff` (`diff -u`, shell/basic.rb:314-323), exactly as Thor does when the " + "gem is absent.";
+const LCS_DIFF_REASON = "`LCSDiff`: needs the `diff-lcs` gem, which is not vendored. `Color#show_diff` falls back " + "to `Basic#show_diff` (`diff -u`, shell/basic.rb:313-320), exactly as Thor does when the " + "gem is absent.";
 
 export default {
-  sources: [{ name: "thor", version: "v1.4.0" }],
+  sources: [{ name: "thor", version: "v1.5.0" }],
   marks: ["arm-throw", "extra-surface-internal"],
   units: [{ name: "thor", tsRoot: "packages/thor/lib", testRoot: "packages/thor/test/", privates: true }],
   unportedFiles: [

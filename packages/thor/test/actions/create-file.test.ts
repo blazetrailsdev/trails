@@ -173,12 +173,17 @@ describe("Thor::Actions::CreateFile", () => {
           readline.mockReturnValueOnce("d").mockReturnValueOnce("n");
           await invokeBang();
           expect(readline).toHaveBeenCalledTimes(2);
-          expect(rbFSystem).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/diff -u/));
+          expect(rbFSystem).toHaveBeenCalledExactlyOnceWith(
+            "diff",
+            "-u",
+            expect.stringMatching(/doc\/config\.rb/),
+            expect.stringMatching(/doc\/config\.rb/),
+          );
         });
 
         it("executes the block given to run merge tool", async () => {
           createFile("doc/config.rb");
-          Object.assign(_base.shell, { mergeTool: () => "meld" });
+          Object.assign(_base.shell, { mergeTool: () => ["meld"] });
           readline.mockReturnValueOnce("m");
           await invokeBang();
           expect(readline).toHaveBeenCalledTimes(1);

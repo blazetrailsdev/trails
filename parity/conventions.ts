@@ -836,8 +836,8 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason:
-      "`Thor::Base.subclass_files` (base.rb:137-139) groups subclasses by the " +
-      "`caller` file that defined them (`register_klass_file`, base.rb:144-150), " +
+      "`Thor::Base.subclass_files` (base.rb:138-140) groups subclasses by the " +
+      "`caller` file that defined them (`register_klass_file`, base.rb:145-151), " +
       "and its only reader is `Thor::Runner`, which is not ported. Scoped to " +
       "thor's base.rb.",
     names: ["subclass_files"],

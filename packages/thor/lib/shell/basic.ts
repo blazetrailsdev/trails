@@ -13,6 +13,7 @@ import {
   type StdStream,
 } from "@blazetrails/ruby-compat/process-adapter";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { matchOperator, strip } from "@blazetrails/ruby-compat/string/method-table";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -34,7 +35,9 @@ export class Basic {
   /** @internal */
   protected _alwaysForce: boolean;
   /** @internal */
-  protected _mergeTool?: string;
+  protected _mergeTool?: string[];
+  /** @internal */
+  protected _diffCmd?: string[];
 
   get padding(): number {
     return this._padding;
@@ -267,8 +270,6 @@ export class Basic {
 
   /** @internal */
   protected async showDiff(destination: string, content: unknown): Promise<void> {
-    const diffCmd = env["THOR_DIFF"] ?? env["TRAILS_DIFF"] ?? "diff -u";
-
     await Tempfile.open(
       File.basename(destination),
       File.dirname(destination),
@@ -276,7 +277,7 @@ export class Basic {
       async (temp) => {
         temp.write(content as string | Uint8Array);
         temp.rewind();
-        await rbFSystem(`${diffCmd} "${destination}" "${temp.path()}"`);
+        await rbFSystem(...this.diffTool(), destination, temp.path()!);
       },
     );
   }
@@ -361,16 +362,24 @@ export class Basic {
     await Tempfile.open(
       [File.basename(destination), File.extname(destination)],
       File.dirname(destination),
+      { binmode: true },
       async (temp) => {
         temp.write(content as string | Uint8Array);
         temp.rewind();
-        await rbFSystem(this.mergeTool(), temp.path()!, destination);
+        await rbFSystem(...this.mergeTool(), temp.path()!, destination);
       },
     );
   }
 
   /** @internal */
-  protected mergeTool(): string {
-    return (this._mergeTool ??= env["THOR_MERGE"] ?? "git difftool --no-index");
+  protected mergeTool(): string[] {
+    return (this._mergeTool ??= Shellwords.split(env["THOR_MERGE"] ?? "git difftool --no-index"));
+  }
+
+  /** @internal */
+  protected diffTool(): string[] {
+    return (this._diffCmd ??= Shellwords.split(
+      env["THOR_DIFF"] ?? env["TRAILS_DIFF"] ?? "diff -u",
+    ));
   }
 }

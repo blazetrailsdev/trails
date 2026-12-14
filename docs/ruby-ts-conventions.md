@@ -327,7 +327,7 @@ a genuine gap:
   - `namespaces_in_content`, `load_thorfile`, `user_home`, `thor_root`, `thor_root_glob`, `globs_for` (only in: `util.rb`)
 - `Thor::Util.escape_html` (util.rb:280-282) is `CGI.escapeHTML`, called only by `Thor::Shell::HTML`, which is not ported: there is no terminal rendering HTML. Scoped to thor's util.rb.
   - `escape_html` (only in: `util.rb`)
-- `Thor::Base.subclass_files` (base.rb:137-139) groups subclasses by the `caller` file that defined them (`register_klass_file`, base.rb:144-150), and its only reader is `Thor::Runner`, which is not ported. Scoped to thor's base.rb.
+- `Thor::Base.subclass_files` (base.rb:138-140) groups subclasses by the `caller` file that defined them (`register_klass_file`, base.rb:145-151), and its only reader is `Thor::Runner`, which is not ported. Scoped to thor's base.rb.
   - `subclass_files` (only in: `base.rb`)
 - The GC and allocation counters on Notifications::Event (notifications/instrumenter.rb:174-186, :213-227): `gc_time` and `allocations` are differences of `now_gc` / `now_allocations`, which read `GC.total_time` and `GC.stat(:total_allocated_objects)`. A JS engine exposes neither — there is no counter to read without a `node:*` import the trails packages are forbidden — and a port returning a constant would report `0` allocations and `0` GC time for every event, i.e. read as measured when nothing was measured. Scoped to notifications/instrumenter.rb so the names stay expected anywhere a real counter is ported.
   - `gc_time`, `allocations`, `now_gc`, `now_allocations` (only in: `notifications/instrumenter.rb`)

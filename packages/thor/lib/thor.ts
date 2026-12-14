@@ -24,7 +24,14 @@ import {
 import { Range } from "@blazetrails/ruby-compat/range";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { rbGvGet, rbGvSet } from "@blazetrails/ruby-compat/variable";
-import { Base, type BaseClass, type BaseConfig, HELP_MAPPINGS, type Relations } from "./base.js";
+import {
+  Base,
+  type BaseClass,
+  type BaseConfig,
+  HELP_MAPPINGS,
+  type Relations,
+  TREE_MAPPINGS,
+} from "./base.js";
 import type { Invocation } from "./invocation.js";
 import type { Shell } from "./shell.js";
 import { Actions, type ActionsHost } from "./actions.js";
@@ -651,9 +658,12 @@ export class Thor {
     const len = toS(meth).length;
     const folded = toS(meth).replaceAll("_", "-");
     const possibilities = sort(
-      Object.keys({ ...this.allCommands(), ...this.map() }).filter(
-        (n) => meth === n.slice(0, len) || folded === n.slice(0, len),
-      ),
+      Object.keys({
+        ...Object.fromEntries(
+          Object.entries(this.allCommands()).filter(([, v]) => !(v instanceof HiddenCommand)),
+        ),
+        ...this.map(),
+      }).filter((n) => meth === n.slice(0, len) || folded === n.slice(0, len)),
     );
     const uniquePossibilities = [
       ...new Set(possibilities.map((k) => (rtest(this.map()[k]) ? this.map()[k] : k))),
@@ -699,9 +709,9 @@ export class Thor {
   }
 
   /**
-   * @inlinedFrom Thor::Shell#initialize thor/v1.4.0/lib/thor/shell.rb:44-48
-   * @inlinedFrom Thor::Invocation#initialize thor/v1.4.0/lib/thor/invocation.rb:23-27
-   * @inlinedFrom Thor::Base#initialize thor/v1.4.0/lib/thor/base.rb:53-113
+   * @inlinedFrom Thor::Shell#initialize thor/v1.5.0/lib/thor/shell.rb:44-48
+   * @inlinedFrom Thor::Invocation#initialize thor/v1.5.0/lib/thor/invocation.rb:23-27
+   * @inlinedFrom Thor::Base#initialize thor/v1.5.0/lib/thor/base.rb:54-114
    * @inventedArm if — PERMANENT
    */
   constructor(
@@ -814,6 +824,35 @@ export class Thor {
       await klass.help(shell, subcommand);
     }
   }
+
+  /** @missingRailsName class — PERMANENT */
+  tree(this: Thor & Host): void {
+    this.buildCommandTree(this.constructor as ThorClass, "");
+  }
+
+  /** @internal */
+  protected buildCommandTree(this: Thor & Host, klass: ThorClass, indent: string): void {
+    if (klass !== Thor) {
+      this.say(`${indent}${klass.namespace() ?? "default"}`, ":blue");
+      indent = `${indent}  `;
+    }
+
+    const visibleCommands = Object.entries(klass.commands()).filter(
+      ([, cmd]) => !(cmd.isHidden() || cmd.name === "help"),
+    );
+    const commandsCount = visibleCommands.length;
+    sort(visibleCommands).forEach(([commandName, command], i) => {
+      const description = stringSplit(command.description!, "\n")[0] ?? "";
+      const icon = i === commandsCount - 1 ? "└─" : "├─";
+      this.say(`${indent}${icon} `, null, false);
+      this.say(commandName, ":green", false);
+      if (description !== "") this.say(` (${description})`);
+    });
+
+    for (const [, subclass] of Object.entries(klass.subcommandClasses())) {
+      this.buildCommandTree(subclass, indent);
+    }
+  }
 }
 
 rbSetClassPathString(Argument, Thor, "Argument");
@@ -850,6 +889,11 @@ include(Thor, Base);
 
 (Thor as ThorClass).desc("help [COMMAND]", "Describe available commands or one specific command");
 (Thor as ThorClass).methodAdded("help");
+
+(Thor as ThorClass).map(new Map([[TREE_MAPPINGS, ":tree"]]));
+
+(Thor as ThorClass).desc("tree", "Print a tree of all available commands");
+(Thor as ThorClass).methodAdded("tree");
 
 import "./constants.generated.js";
 

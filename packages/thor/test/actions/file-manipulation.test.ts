@@ -147,9 +147,43 @@ describe("Thor::Actions", () => {
         readline.mockResolvedValueOnce("d").mockResolvedValueOnce("y");
         await action("copyFile", "encoding_with_utf8.thor");
         expect(readline).toHaveBeenCalledTimes(2);
-        expect(rbFSystem).toHaveBeenCalledWith(expect.stringMatching(/diff -u/));
+        expect(rbFSystem).toHaveBeenCalledWith(
+          "diff",
+          "-u",
+          expect.stringMatching(/encoding_with_utf8.thor/),
+          expect.stringMatching(/encoding_with_utf8.thor/),
+        );
 
         isExistsAndIdentical("encoding_with_utf8.thor", "encoding_with_utf8.thor");
+      } finally {
+        silenceWarnings(() => {
+          Encoding.defaultInternal = previousInternal;
+        });
+      }
+    });
+
+    it("launches the merge tool when there is a collision and source has utf-8 characters", async () => {
+      const previousInternal = Encoding.defaultInternal;
+
+      silenceWarnings(() => {
+        Encoding.defaultInternal = Encoding.UTF_8;
+      });
+
+      try {
+        const destination = File.join(destinationRoot(), "encoding_with_utf8.thor");
+        FileUtils.mkdirP(destinationRoot());
+
+        File.write(destination, "blabla");
+
+        runner().shell.mergeTool = () => ["meld"];
+        readline.mockResolvedValueOnce("m");
+        await action("copyFile", "encoding_with_utf8.thor");
+        expect(readline).toHaveBeenCalledTimes(1);
+        expect(rbFSystem).toHaveBeenCalledWith(
+          "meld",
+          expect.stringMatching(/encoding_with_utf8.thor/),
+          expect.stringMatching(/encoding_with_utf8.thor/),
+        );
       } finally {
         silenceWarnings(() => {
           Encoding.defaultInternal = previousInternal;

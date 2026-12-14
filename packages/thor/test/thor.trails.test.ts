@@ -135,6 +135,8 @@ describe("Thor", () => {
         "-?": "help",
         "--help": "help",
         "-D": "help",
+        "-t": ":tree",
+        "--tree": ":tree",
         "-T": "list",
       });
       expect(child.map()["-T"]).toBe("list");
@@ -169,6 +171,8 @@ describe("Thor", () => {
         "-?": ":help",
         "--help": ":help",
         "-D": ":help",
+        "-t": ":tree",
+        "--tree": ":tree",
         "-a": "zoo",
         "-b": "zoo",
         "-v": "version",
@@ -389,10 +393,18 @@ describe("Thor", () => {
 
     it("prefers an exact match and raises on an ambiguous prefix", async () => {
       await expect(start(["animal", "cow"])).resolves.toBe("cow");
-      await expect(start(["anim"])).rejects.toThrow(
-        new AmbiguousCommandError("Ambiguous command anim matches [animal, animal-prison]"),
+      const sub = class extends Script {
+        static {
+          (this as unknown as ThorClass).desc("zoom", "zoom in");
+          (this as unknown as ThorClass).methodAdded("zoom");
+        }
+        zoom() {}
+      } as unknown as ThorClass;
+      await expect(sub.start(["zo"], { shell: shell() as never, debug: true })).rejects.toThrow(
+        new AmbiguousCommandError("Ambiguous command zo matches [zoo, zoom]"),
       );
-      expect(script.findCommandPossibilities("--")).toEqual([":help"]);
+      expect(script.findCommandPossibilities("anim")).toEqual(["animal"]);
+      expect(script.findCommandPossibilities("--")).toEqual(["--help", "--tree"]);
       expect(script.findCommandPossibilities("h")).toEqual(["help"]);
     });
 
@@ -437,6 +449,7 @@ describe("Thor", () => {
         [`${b} animal TYPE`, "# horse around"],
         [`${b} exec`, "# run it"],
         [`${b} help [COMMAND]`, "# Describe available commands or one specific command"],
+        [`${b} tree`, "# Print a tree of all available commands"],
         [`${b} zoo`, "# zoo around"],
       ]);
       expect(script.printableCommands(false).map((item) => item[0])).toEqual([

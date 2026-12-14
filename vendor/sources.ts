@@ -719,7 +719,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/thor.git",
-      ref: "v1.4.0",
+      ref: "v1.5.0",
     },
     packages: [
       {

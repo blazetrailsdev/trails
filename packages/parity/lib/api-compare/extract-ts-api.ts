@@ -7358,7 +7358,7 @@ function rtestFallback(conditional: ts.ConditionalExpression): ts.Expression | u
 /**
  * The `y` of `rtest(x) ? y : x`, or undefined for any other conditional: Ruby's
  * `x && y` (`peek && peek.to_s !~ /^-{1,2}\S+/`,
- * `vendor/thor/v1.4.0/lib/thor/parser/arguments.rb:85`) spelled exactly, since
+ * `vendor/thor/v1.5.0/lib/thor/parser/arguments.rb:85`) spelled exactly, since
  * JS `&&` also stops on `0`, `""` and `NaN`. The twin of {@link rtestFallback},
  * and tokens as the `and` Ruby's operator emits.
  */
