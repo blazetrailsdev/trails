@@ -316,10 +316,6 @@ function renderConsoleHint(): void {
 
 const treeRows = new Map<string, HTMLElement>();
 
-/**
- * A row is kept for as long as its path is listed and is never detached: a click whose button
- * leaves the document between mouse-down and mouse-up is lost.
- */
 function treeRow(path: string, tag: "div" | "button"): HTMLElement {
   let el = treeRows.get(path);
   if (!el) treeRows.set(path, (el = document.createElement(tag)));

@@ -50,7 +50,6 @@ function staticImports(source: string): { specifier: string; typeOnly: boolean }
 /** The optional package itself — a static import of it is the load-time hazard. */
 const YAML_PACKAGE = "yaml";
 
-/** Debt, only-shrink: vite-assets-default-config-loads-without-top-level-await. */
 const TOP_LEVEL_AWAITS = ["vite-assets/lib/config.ts"];
 
 /**
@@ -76,7 +75,6 @@ function hasTopLevelAwait(source: string): boolean {
 type Parsed = { imports: ReturnType<typeof staticImports>; topLevelAwait: boolean };
 const parsed = new Map<string, Promise<Parsed>>();
 
-/** Every root walks the same shared packages, so each file is parsed once. */
 function parse(file: string): Promise<Parsed> {
   let result = parsed.get(file);
   if (!result) {
@@ -173,7 +171,6 @@ const holding = async (file: string): Promise<string[]> => {
   return DIRS.filter((_, i) => held[i]);
 };
 const ROOTS = await holding("lib/index.ts");
-/** A private package is never installed by a consumer, so its `yaml` is not optional. */
 const isPublished = async (pkg: string): Promise<boolean> =>
   !JSON.parse(await readFile(path.join(PACKAGES, pkg, "package.json"), "utf8")).private;
 const LIBS: string[] = [];
@@ -210,7 +207,10 @@ describe("yaml optional dependency", () => {
 
   it("lists only files that still hold a top-level await", async () => {
     for (const file of TOP_LEVEL_AWAITS) {
-      expect((await parse(path.join(PACKAGES, file))).topLevelAwait, file).toBe(true);
+      expect(
+        (await parse(path.join(PACKAGES, file))).topLevelAwait,
+        `${file} converged (vite-assets-default-config-loads-without-top-level-await): delete its row`,
+      ).toBe(true);
     }
   });
 
