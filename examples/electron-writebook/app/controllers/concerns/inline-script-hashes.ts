@@ -1,14 +1,15 @@
 import { defineModule, included } from "@blazetrails/activesupport";
 import type { ActionController, ContentSecurityPolicy } from "@blazetrails/actionpack";
+import { ViteAssets } from "@blazetrails/vite-assets";
 
 type Host = Omit<ActionController.Base, "helpers"> & {
   helpers(): { javascriptPath(source: string): string };
-  scriptOrigins(...entryPoints: string[]): string[];
+  scriptOrigins(...entryPoints: string[]): Promise<string[]>;
 };
 
 // Writebook allows the importmap helper's two inline scripts by hash and the
 // origins its URLs point to. This app serves its JavaScript through Vite's
-// `javascriptIncludeTag`, which emits no inline script, so only the origins are
+// `viteJavascriptTag`, which emits no inline script, so only the origins are
 // added: a configured asset host, however it's written (with or without a
 // scheme, protocol-relative, a %d set, or a proc).
 export const InlineScriptHashes = defineModule(
@@ -23,13 +24,13 @@ export const InlineScriptHashes = defineModule(
         {
           if: (controller: unknown) => (controller as Host).request.contentSecurityPolicy != null,
         },
-        function (this: unknown, policy: ContentSecurityPolicy) {
+        async function (this: unknown, policy: ContentSecurityPolicy) {
           const sources = policy.directives["script-src"] as string[] | undefined;
           if (sources != null) {
             policy.directives["script-src"] = [
               ...new Set([
                 ...sources,
-                ...(this as Host).scriptOrigins(InlineScriptHashes.ENTRY_POINT),
+                ...(await (this as Host).scriptOrigins(InlineScriptHashes.ENTRY_POINT)),
               ]),
             ];
           }
@@ -39,9 +40,12 @@ export const InlineScriptHashes = defineModule(
   },
   undefined,
   {
-    scriptOrigins(this: Host, ...entryPoints: string[]): string[] {
+    async scriptOrigins(this: Host, ...entryPoints: string[]): Promise<string[]> {
+      const { scripts, imports } = await ViteAssets.instance()
+        .manifest()
+        .resolveEntries(entryPoints, { type: "javascript" });
       const baseUrl = this.request.baseUrl;
-      const origins = entryPoints
+      const origins = [...scripts, ...imports]
         .map((source) => new URL(this.helpers().javascriptPath(source), baseUrl).origin)
         .filter((origin) => origin !== baseUrl);
       return [...new Set(origins)];

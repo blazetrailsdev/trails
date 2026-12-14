@@ -185,7 +185,7 @@ export default defineConfig(
       "packages/actionpack/test/fixtures/公共/**",
       "examples/electron-writebook/app/javascript/**",
       "examples/electron-writebook/vendor/javascript/**",
-      "examples/electron-writebook/public/assets/**",
+      "examples/electron-writebook/public/vite*/**",
       "examples/chat/app/javascript/**",
       "examples/chat/vendor/javascript/**",
       "examples/chat/public/**",

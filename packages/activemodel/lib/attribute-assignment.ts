@@ -56,10 +56,11 @@ export function _assignAttributes(
   this: AttributeAssignment,
   attributes: Record<string, unknown> | Map<string, unknown>,
 ): Promise<void> | void {
+  const resume = resumingAssignment(this);
   let pending: Promise<unknown> | undefined;
   eachPair(attributes, (k, v) => {
     if (pending !== undefined) {
-      pending = pending.then(() => this._assignAttribute(k, v));
+      pending = pending.then(() => resume(() => this._assignAttribute(k, v)));
       return;
     }
     const assigned = this._assignAttribute(k, v);
@@ -160,6 +161,25 @@ export function assertAssignedSynchronously(pending: unknown, methodName: string
     error.cause = reason;
   });
   throw error;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function resumingAssignment(
+  record: Pick<AttributeAssignment, typeof assigningSynchronously>,
+): (assign: () => unknown) => unknown {
+  const synchronously = record[assigningSynchronously];
+  return (assign) => {
+    const outer = record[assigningSynchronously];
+    record[assigningSynchronously] = synchronously;
+    try {
+      return assign();
+    } finally {
+      record[assigningSynchronously] = outer;
+    }
+  };
 }
 
 /**

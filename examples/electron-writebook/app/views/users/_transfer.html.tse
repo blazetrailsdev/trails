@@ -17,8 +17,8 @@
 
   <div class="flex align-center gap">
     <div data-controller="dialog" class="flex-inline">
-      <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, () => { %>
-        <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+      <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, async () => { %>
+        <%= viteImageTag("images/qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
         <span class="for-screen-reader">Show auto-login QR code</span>
       <% }) %>
 
@@ -27,20 +27,20 @@
 
         <form method="dialog" class="flex justify-center">
           <button class="btn panel__close" title="Close (esc)">
-            <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+            <%= viteImageTag("images/remove.svg", { aria: { hidden: true }, size: 24 }) %>
             <span class="for-screen-reader">Close (esc)</span>
           </button>
         </form>
       </dialog>
     </div>
 
-    <%= buttonToCopyToClipboard(url, () => { %>
-      <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+    <%= buttonToCopyToClipboard(url, async () => { %>
+      <%= viteImageTag("images/copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
       <span class="for-screen-reader">Copy auto-login link</span>
     <% }) %>
 
-    <%= webShareButton(url, "Your sign-in link", "This is your own private sign-in URL, DO NOT SHARE IT. Use it to sign-in on another device or if you get locked out.", () => { %>
-      <%= imageTag("share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+    <%= webShareButton(url, "Your sign-in link", "This is your own private sign-in URL, DO NOT SHARE IT. Use it to sign-in on another device or if you get locked out.", async () => { %>
+      <%= viteImageTag("images/share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
       <span class="for-screen-reader">Share auto-login link</span>
     <% }) %>
   </div>

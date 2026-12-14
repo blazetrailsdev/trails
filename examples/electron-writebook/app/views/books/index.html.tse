@@ -1,7 +1,7 @@
 <% contentFor("title", "Library"); %>
 <% this.layoutClass = "books"; %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav>
     <span class="btn btn--placeholder" aria-hidden="true"></span>
 
@@ -10,20 +10,20 @@
     </span>
 
     <% if (Current.user) { %>
-      <%= linkTo(usersPath(), { class: "btn" }, null, () => { %>
-        <%= imageTag("settings.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= linkTo(usersPath(), { class: "btn" }, null, async () => { %>
+        <%= viteImageTag("images/settings.svg", { aria: { hidden: true }, size: 24 }) %>
         <span class="for-screen-reader">Manage people and settings</span>
       <% }) %>
     <% } else { %>
-      <%= linkTo(newSessionPath(), { class: "btn" }, null, () => { %>
-        <%= imageTag("login-keys.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= linkTo(newSessionPath(), { class: "btn" }, null, async () => { %>
+        <%= viteImageTag("images/login-keys.svg", { aria: { hidden: true }, size: 24 }) %>
         <span class="for-screen-reader">Sign in</span>
       <% }) %>
     <% } %>
   </nav>
 <% }) %>
 
-<%= await cache([books, isSignedIn()], {}, () => { %>
+<%= await cache([books, isSignedIn()], {}, async () => { %>
 <div class="library">
   <%= await render(books) %>
   <%= isSignedIn() ? await render("books/new") : "" %>

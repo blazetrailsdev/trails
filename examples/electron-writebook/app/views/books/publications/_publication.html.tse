@@ -2,7 +2,7 @@
 <div class="flex flex-column gap margin-block-start pad <%= book.published ? "fill-selected" : "fill-shade" %> border-radius">
   <% if (editable) { %>
     <div class="flex align-center justify-center gap-half center">
-      <%= imageTag("lock.svg", { aria: { hidden: true }, size: 36, class: "colorize--black" }) %>
+      <%= viteImageTag("images/lock.svg", { aria: { hidden: true }, size: 36, class: "colorize--black" }) %>
         <%= await formWith({ model: book, url: bookPublicationPath(book), data: { controller: "form", action: "change->form#submit" }, html: { contents: true } }, (form) => { %>
           <label class="switch txt-medium">
             <%= form.checkBox("published", { checked: book.published, class: "switch__input" }) %>
@@ -10,7 +10,7 @@
             <span class="for-screen-reader">Publish this book</span>
           </label>
         <% }) %>
-      <%= imageTag("world.svg", { aria: { hidden: true }, size: 36, class: "colorize--black" }) %>
+      <%= viteImageTag("images/world.svg", { aria: { hidden: true }, size: 36, class: "colorize--black" }) %>
     </div>
   <% } %>
 
@@ -25,8 +25,8 @@
 
       <div class="flex align-center gap">
         <div data-controller="dialog" class="flex-inline">
-          <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, () => { %>
-            <%= imageTag("qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+          <%= tag().button({ class: "btn", data: { action: "dialog#open" } }, async () => { %>
+            <%= viteImageTag("images/qr-code.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
             <span class="for-screen-reader">Show public link QR code</span>
           <% }) %>
 
@@ -35,26 +35,26 @@
 
             <form method="dialog" class="flex justify-center">
               <button class="btn panel__close" title="Close (esc)">
-                <%= imageTag("remove.svg", { aria: { hidden: true }, size: 24 }) %>
+                <%= viteImageTag("images/remove.svg", { aria: { hidden: true }, size: 24 }) %>
                 <span class="for-screen-reader">Close</span>
               </button>
             </form>
           </dialog>
         </div>
 
-        <%= buttonToCopyToClipboard(publicUrl, () => { %>
-          <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        <%= buttonToCopyToClipboard(publicUrl, async () => { %>
+          <%= viteImageTag("images/copy-paste.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
           <span class="for-screen-reader">Copy public link</span>
         <% }) %>
 
-        <%= webShareButton(publicUrl, "Link to this book", "Hit this link to read my book.", () => { %>
-          <%= imageTag("share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        <%= webShareButton(publicUrl, "Link to this book", "Hit this link to read my book.", async () => { %>
+          <%= viteImageTag("images/share.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
           <span class="for-screen-reader">Share public link</span>
         <% }) %>
 
         <% if (editable) { %>
-          <%= linkTo(editBookPublicationPath(book), { class: "btn" }, null, () => { %>
-            <%= imageTag("pencil.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+          <%= linkTo(editBookPublicationPath(book), { class: "btn" }, null, async () => { %>
+            <%= viteImageTag("images/pencil.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
             <span class="for-screen-reader">Edit link URL</span>
           <% }) %>
         <% } %>

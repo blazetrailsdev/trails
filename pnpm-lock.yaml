@@ -613,6 +613,12 @@ importers:
       '@blazetrails/turbo':
         specifier: workspace:*
         version: link:../../packages/turbo
+      '@blazetrails/vite-assets':
+        specifier: workspace:*
+        version: link:../../packages/vite-assets
+      '@blazetrails/vite-trails':
+        specifier: workspace:*
+        version: link:../../packages/vite-trails
       '@hotwired/stimulus':
         specifier: ^3.2.2
         version: 3.2.2
@@ -644,6 +650,9 @@ importers:
       vite:
         specifier: ^7.0.0
         version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-ruby:
+        specifier: ^5.2.6
+        version: 5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)

@@ -9,23 +9,23 @@
 <% const modeButtons = editable ? await render("books/mode-buttons", { book }) : ""; %>
 <% const leafItems = await render({ partial: "leaves/leaf", collection: leaves, as: "leaf" }); %>
 
-<% contentFor("head", () => { %>
+<% contentFor("head", async () => { %>
   <%= tag().link({ rel: "alternate", type: "text/markdown", href: bookSlugPath(book, { format: "md" }) }) %>
   <%= tag().meta({ property: "og:title", content: book.title }) %>
   <%= tag().meta({ property: "og:description", content: book.subtitle }) %>
-  <%= tag().meta({ property: "og:image", content: book.cover.isAttached() ? `${rootUrl()}${urlFor(book.cover)}` : assetUrl(`covers/cover-${book.theme}-og.png`) }) %>
+  <%= tag().meta({ property: "og:image", content: book.cover.isAttached() ? `${rootUrl()}${urlFor(book.cover)}` : await viteAssetUrl(`images/covers/cover-${book.theme}-og.png`) }) %>
   <%= tag().meta({ property: "og:url", content: bookSlugUrl(book) }) %>
 
   <%= tag().meta({ property: "twitter:title", content: book.title }) %>
   <%= tag().meta({ property: "twitter:description", content: book.subtitle }) %>
-  <%= tag().meta({ property: "twitter:image", content: book.cover.isAttached() ? `${rootUrl()}${urlFor(book.cover)}` : assetUrl(`covers/cover-${book.theme}-og.png`) }) %>
+  <%= tag().meta({ property: "twitter:image", content: book.cover.isAttached() ? `${rootUrl()}${urlFor(book.cover)}` : await viteAssetUrl(`images/covers/cover-${book.theme}-og.png`) }) %>
   <%= tag().meta({ property: "twitter:card", content: "summary_large_image" }) %>
 <% }) %>
 
-<% contentFor("header", () => { %>
+<% contentFor("header", async () => { %>
   <nav class="book__navbar">
-    <%= linkTo(rootPath(), { class: "btn" }, null, () => { %>
-      <%= imageTag("arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
+    <%= linkTo(rootPath(), { class: "btn" }, null, async () => { %>
+      <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Go back</span>
     <% }) %>
 
@@ -42,22 +42,22 @@
     <span class="btn btn--placeholder placeholder-end" aria-hidden="true"></span>
 
     <button class="btn fullscreen" data-action="fullscreen#toggle" data-fullscreen-target="button">
-      <%= imageTag("expand.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/expand.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Enter fullscreen</span>
     </button>
 
     <%= search %>
 
     <% if (editable) { %>
-      <%= linkTo(editBookPath(book), { class: "btn settings" }, null, () => { %>
-        <%= imageTag("settings.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= linkTo(editBookPath(book), { class: "btn settings" }, null, async () => { %>
+        <%= viteImageTag("images/settings.svg", { aria: { hidden: true }, size: 24 }) %>
         <span class="for-screen-reader">Edit book settings</span>
       <% }) %>
     <% } %>
   </nav>
 <% }) %>
 
-<%= await cache([book, editable, HtmlScrubber.cacheVersion()], {}, () => { %>
+<%= await cache([book, editable, HtmlScrubber.cacheVersion()], {}, async () => { %>
 <aside class="txt-align-center margin-block">
   <div class="book__sidebar <%= book.cover.isAttached() ? "" : `theme--${book?.theme}` %>">
     <% if (book.cover.isAttached()) { %>
@@ -66,7 +66,7 @@
       <% }) %>
     <% } else { %>
       <span class="book__cover-wrapper">
-        <%= imageTag("empty-cover.png", { alt: "Book cover", class: "book__cover margin-block-none center" }) %>
+        <%= viteImageTag("images/empty-cover.png", { alt: "Book cover", class: "book__cover margin-block-none center" }) %>
         <span class="book__title overflow-line-clamp pad txt-align-start txt-tight-lines" style="--lines: 6" aria-hidden="true"><%= book.title %></span>
       </span>
     <% } %>
@@ -81,7 +81,7 @@
   </div>
 </aside>
 
-<%= arrangementTag(book, { class: "arrangement__container toc__container full-width txt-align-center" }, () => { %>
+<%= arrangementTag(book, { class: "arrangement__container toc__container full-width txt-align-center" }, async () => { %>
   <h1 class="flex flex-column txt-tight-lines txt-align-start margin-block-end">
     <strong class="book__title txt-x-large--responsive"><%= book.title %></strong>
     <span class="txt-large--responsive txt-normal"><%= book.subtitle %></span>
@@ -91,13 +91,13 @@
   <div class="book__toolbar fill-white flex gap-half pad-block margin-block-end-half justify-center <%= editable ? "position-sticky" : "" %>" data-controller="toc-view" data-toc-view-id-value="<%= domId(book) %>">
     <label class="btn txt-medium disable-when-empty">
       <input type="radio" name="view" id="toc-list" value="list" data-toc-view-target="switch" data-toc-view-type-value="list" data-action="toc-view#saveViewPref">
-      <%= imageTag("view-list.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/view-list.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">List view</span>
     </label>
 
     <label class="btn txt-medium flex-item-justify-start disable-when-empty">
       <input type="radio" name="view" id="toc-grid" value="grid" checked="checked" data-toc-view-target="switch" data-toc-view-type-value="grid" data-action="toc-view#saveViewPref">
-      <%= imageTag("view-grid.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/view-grid.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Page view</span>
     </label>
 
@@ -108,7 +108,7 @@
   <div class="position-relative">
     <% if (editable) { %>
       <div class="toc__blank-slate align-center justify-start">
-        <%= imageTag("blank-slate-arrows.svg", { aria: { hidden: true }, size: 60, class: "colorize--black" }) %>
+        <%= viteImageTag("images/blank-slate-arrows.svg", { aria: { hidden: true }, size: 60, class: "colorize--black" }) %>
         <span class="flex align-center gap-half"><span>🇺🇸</span> <span>Pick a page type to get started</span></span>
         <span class="flex align-center gap-half"><span>🇪🇸</span> <span>Elige un tipo de página para comenzar</span></span>
         <span class="flex align-center gap-half"><span>🇫🇷</span> <span>Choisissez un type de page pour commencer</span></span>

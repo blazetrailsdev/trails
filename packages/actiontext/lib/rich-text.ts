@@ -1,6 +1,7 @@
 import "./constants.rich-text.generated.js";
 import { runLoadHooks } from "@blazetrails/activesupport";
 import { ActiveStorage } from "@blazetrails/activestorage";
+import { assigningSynchronously } from "@blazetrails/activemodel";
 import { loadSerializedAttributes } from "@blazetrails/activerecord";
 import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { uniq } from "@blazetrails/ruby-compat/array";
@@ -12,6 +13,7 @@ import { Record } from "./record.js";
 export class RichText extends Record {
   declare name: string;
   declare body: Content | null;
+  declare [assigningSynchronously]?: boolean;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -43,6 +45,15 @@ export class RichText extends Record {
   async setBody(body: unknown): Promise<void> {
     this.body = body as Content | null;
     await loadSerializedAttributes(this);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  "body="(body: unknown): Promise<void> | void {
+    if (this[assigningSynchronously] === false) return this.setBody(body);
+    this.body = body as Content | null;
   }
 
   override toString(): string {

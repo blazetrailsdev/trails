@@ -1,5 +1,5 @@
 <% await book.cover.load(); if (book.cover.isAttached()) await (await book.cover.attachment)?.blob; %>
-<%= await cache(book, {}, () => { %>
+<%= await cache(book, {}, async () => { %>
 <figure class="library__book <%= book.cover.isAttached() ? "" : `theme--${book?.theme}` %>">
   <div class="flex flex-column gap-half">
     <div class="flex-inline position-relative center">
@@ -7,7 +7,7 @@
         <%= imageTag(book.cover, { alt: "Book cover", class: "book__cover" }) %>
       <% } else { %>
         <span class="book__cover-wrapper">
-          <%= imageTag("empty-cover.png", { alt: "Book cover", class: "book__cover margin-block-none center" }) %>
+          <%= viteImageTag("images/empty-cover.png", { alt: "Book cover", class: "book__cover margin-block-none center" }) %>
           <span class="book__title overflow-line-clamp pad txt-align-start txt-tight-lines" style="--lines: 6" aria-hidden="true"><%= book.title %></span>
         </span>
       <% } %>

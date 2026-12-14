@@ -33,7 +33,7 @@
         <%= imageTag(picture.largeImage(), { loading: "lazy" }) %>
       <% }) %>
     <% } else { %>
-      <%= imageTag("default-picture.webp", { alt: "No image uploaded", loading: "lazy" }) %>
+      <%= viteImageTag("images/default-picture.webp", { alt: "No image uploaded", loading: "lazy" }) %>
     <% } %>
 
     <figcaption>

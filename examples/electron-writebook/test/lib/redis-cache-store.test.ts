@@ -17,7 +17,7 @@ describe("RedisCacheStoreTest", () => {
       "bin/trails",
       [
         "runner",
-        "const { host, port, db } = await Trails.cache.redis.use(async (it) => it.options); process.stdout.write(`redis://${host}:${port}/${db}`)",
+        "process.stdout.write(await Trails.cache.redis.with((it) => it._client.serverUrl))",
       ],
       { cwd: root, env, encoding: "utf8" },
     );

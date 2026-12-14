@@ -29,6 +29,7 @@ export {
   synchronousAssignmentError,
   awaitingAssignment,
   capturingAssignment,
+  resumingAssignment,
   deferringToAssignment,
   attributeWriterMissing,
   ArgumentError,

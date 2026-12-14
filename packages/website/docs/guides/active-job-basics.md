@@ -115,8 +115,9 @@ shipped as `@blazetrails/solid-queue`.
 pnpm trails generate solid-queue:install
 ```
 
-The installer writes `config/queue.yml`, `config/recurring.yml`, the table
-definitions in `db/queue_schema.ts`, and a `bin/jobs` launcher. Point Active Job
+The installer writes `config/queue.yml`, `config/recurring.yml` with the hourly
+`lib/tasks/clear-solid-queue-finished-jobs.ts` cleanup it runs in production, the
+table definitions in `db/queue_schema.ts`, and a `bin/jobs` launcher. Point Active Job
 at the adapter in the environment config with
 `config.activeJob.queueAdapter = "solid_queue"`, or per class:
 

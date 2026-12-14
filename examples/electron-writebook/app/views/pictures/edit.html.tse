@@ -9,14 +9,14 @@
   <%= header %>
 <% }) %>
 
-<% contentFor("toolbar", () => { %>
+<% contentFor("toolbar", async () => { %>
   <div class="page-toolbar fill-selected align-center gap-half margin-block-end-double">
     <%= toggle %>
 
     <span class="separator margin-inline-half" aria-hidden="true"></span>
 
     <button type="submit" form="leafable-editor" class="btn flex page-toolbar__save flex-item-justify-end flex-item-no-shrink txt-small">
-      <%= imageTag("check.svg", { aria: { hidden: true }, size: 24 }) %>
+      <%= viteImageTag("images/check.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Save</span>
     </button>
   </div>

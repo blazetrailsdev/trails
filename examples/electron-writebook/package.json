@@ -18,7 +18,7 @@
     "start": "electron .",
     "test": "vitest run",
     "typecheck": "trails build",
-    "test:system": "vite build && TRAILS_SYSTEM_TESTS=1 vitest run"
+    "test:system": "TRAILS_SYSTEM_TESTS=1 vitest run"
   },
   "dependencies": {
     "@blazetrails/actioncable": "workspace:*",
@@ -46,6 +46,8 @@
     "@blazetrails/stimulus": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
+    "@blazetrails/vite-assets": "workspace:*",
+    "@blazetrails/vite-trails": "workspace:*",
     "@hotwired/stimulus": "^3.2.2",
     "@hotwired/turbo-rails": "^8.0.12",
     "marked": "^18.4.0"
@@ -58,6 +60,7 @@
     "electron": "^45.4.1",
     "playwright": "^1.60.0",
     "vite": "^7.0.0",
+    "vite-plugin-ruby": "^5.2.6",
     "vitest": "^3.0.0"
   }
 }

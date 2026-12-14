@@ -41,6 +41,7 @@ describe("SolidQueue::InstallGeneratorTest", () => {
       "config/queue.yml",
       "config/recurring.yml",
       "db/queue_schema.ts",
+      "lib/tasks/clear-solid-queue-finished-jobs.ts",
       "bin/jobs",
     ]) {
       expect(fs.existsSync(path.join(app, file))).toBe(true);
@@ -108,6 +109,33 @@ process.exit(0);
     );
     const schema = run(app, ["load-schema.ts"]);
     expect(await schema.exited).toBe(0);
+
+    fs.writeFileSync(
+      path.join(app, "recurring.ts"),
+      `import "./config/environment.ts";
+import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
+const { Job, RecurringJob } = await import("@blazetrails/solid-queue");
+const finishedAt = Temporal.Now.instant().subtract({ hours: 48 });
+await Job.create({ queue_name: "default", class_name: "Gone", finished_at: finishedAt });
+const before = await Job.count();
+const production = ConfigurationFile.parse("config/recurring.yml").get("production");
+const task = production.get("clear_solid_queue_finished_jobs");
+await new RecurringJob().perform(task.get("command"));
+console.log([before, await Job.count(), task.get("schedule")].join());
+process.exit(0);
+`,
+    );
+    const recurring = run(app, ["recurring.ts"]);
+    await recurring.exited;
+    expect(recurring.output().trim()).toBe("1,0,every hour at minute 12");
+
+    const cleanup = path.join(app, "lib/tasks/clear-solid-queue-finished-jobs");
+    const source = fs.readFileSync(`${cleanup}.ts`, "utf8");
+    fs.writeFileSync(`${cleanup}.js`, source.replace("(): Promise<void>", "()"));
+    fs.rmSync(`${cleanup}.ts`);
+    const compiled = run(app, ["recurring.ts"]);
+    await compiled.exited;
+    expect(compiled.output().trim()).toBe("1,0,every hour at minute 12");
 
     const jobs = run(app, ["bin/jobs", "-c", "config/forwarded.yml"]);
     let queues = "";
