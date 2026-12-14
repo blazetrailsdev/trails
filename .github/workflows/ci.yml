@@ -41,7 +41,7 @@ on:
     # PG/MariaDB suites;
     # without it a PR can reach ready with no adapter coverage and no event
     # left to trigger it.
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   # Chat, the examples type check, the website, generated apps, the satellite
   # suites and MariaDB do not run on a push to main: the nightly (07:00) runs
   # each one whose inputs changed since the last completed scheduled run
@@ -58,7 +58,7 @@ on:
 # keep main push/schedule runs intact so
 # post-merge sweeps and timing reports aren't lost.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && !(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || github.event.label.name == 'release') && '-label' || '' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && github.ref != 'refs/heads/main') }}
 
 permissions:
@@ -79,7 +79,9 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
+      labels: ${{ steps.labels.outputs.labels }}
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
       activerecord_affected: ${{ steps.filter.outputs.activerecord_affected }}
@@ -128,6 +130,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the PR's labels
+        id: labels
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS_PATH: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels?per_page=100
+        run: |
+          set -euo pipefail
+          labels=$(scripts/ci/gh-api-retry.sh "$LABELS_PATH" --jq '[.[].name] | tojson')
+          echo "labels=$labels" | tee -a "$GITHUB_OUTPUT"
       - id: filter
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -135,9 +147,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           GH_TOKEN: ${{ github.token }}
-          # Labels live on the PR even when the firing event is `labeled`,
-          # `synchronize`, etc., so we can scan them uniformly.
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+          PR_LABELS: ${{ steps.labels.outputs.labels }}
         shell: bash -euo pipefail {0}
         run: node scripts/ci/plan.mjs gates | tee -a "$GITHUB_OUTPUT"
       - id: papers
@@ -190,7 +200,7 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           S3_PUBLIC_ROLE: ${{ vars.AWS_S3_PUBLIC_ROLE_ARN != '' }}
           PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+          PR_LABELS: ${{ needs.changes.outputs.labels }}
         shell: bash -euo pipefail {0}
         run: node scripts/ci/plan.mjs | tee -a "$GITHUB_OUTPUT"
 
@@ -794,6 +804,7 @@ jobs:
           scripts/ci/bg-gates.test.mjs
           scripts/ci/plan.test.mjs
           scripts/ci/prune-build-cache.test.mjs
+          scripts/ci/rerun-for-label.test.mjs
           scripts/ci/sql-lanes.test.mjs
           scripts/ci/vitest-slice.test.mjs
           scripts/mixin-declaration-drift.test.ts
@@ -3011,7 +3022,7 @@ jobs:
       - run: pnpm vendor:fetch
       - run: pnpm papers
   ci:
-    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'run-full-ci') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(needs.changes.outputs.labels, '"run-full-ci"') && needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}
     if: ${{ always() }}
     needs:
       - changes

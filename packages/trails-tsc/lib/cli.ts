@@ -17,7 +17,10 @@ const USAGE =
 
 const VALUE_FLAGS = new Set(["--cwd", "--views", "--out"]);
 
-export async function runCli(argv: readonly string[]): Promise<number> {
+export async function runCli(
+  argv: readonly string[],
+  shared: Pick<BuildViewsOptions, "sourceFiles"> = {},
+): Promise<number> {
   const cmd = argv[0];
   if (cmd === undefined || cmd === "--help" || cmd === "-h") {
     process.stdout.write(USAGE);
@@ -88,7 +91,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     process.stderr.write(`trails-tsc-views: unknown command ${JSON.stringify(cmd)}\n${USAGE}`);
     return 1;
   }
-  const opts: BuildViewsOptions = {};
+  const opts: BuildViewsOptions = { ...shared };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--in-place") {

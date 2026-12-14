@@ -1,0 +1,35 @@
+name: CI labels
+
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Re-run CI for a label
+    if: >-
+      contains(fromJSON('["run-parity-sqlite", "run-parity-postgres", "run-parity-mysql",
+      "run-sqlite-mem", "run-mysql-prepared", "run-bun", "run-vite-bundle", "run-db-adapters",
+      "run-full-ci", "run-trailties-postgres", "website", "release"]'), github.event.label.name)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELED_AT: ${{ github.event.pull_request.updated_at }}
+        run: node scripts/ci/rerun-for-label.mjs

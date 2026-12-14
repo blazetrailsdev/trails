@@ -23,6 +23,7 @@ import {
   isAdditiveRegistration,
   plan,
 } from "./ci/plan.mjs";
+import { LABELS_STEP } from "./ci/rerun-for-label.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -1511,7 +1512,7 @@ describe("CI runs every tooling test suite", () => {
     expect(wf.jobs.ci.steps[0].run).not.toContain("SUITES_DRAFT_DEFERRED");
     expect(wf.jobs.ci.name).toBe(
       "${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && " +
-        "!contains(github.event.pull_request.labels.*.name, 'run-full-ci') && " +
+        "!contains(needs.changes.outputs.labels, '\"run-full-ci\"') && " +
         "needs.changes.outputs.release != 'true') && 'CI (draft)' || 'CI' }}",
     );
   });
@@ -2267,27 +2268,41 @@ describe("CI runs every tooling test suite", () => {
     });
   });
 
-  it("keeps a non-opt-in label from cancelling the run in progress", async () => {
+  it("starts no CI run for a label, and re-runs CI for an opt-in one", async () => {
     const yml = await readFile(CI_YML, "utf8");
     const wf = parseYaml(yml);
     const src = await readFile(path.join(REPO_ROOT, "scripts/ci/plan.mjs"), "utf8");
     const read = new Set([
-      ...[...yml.matchAll(/labels\.\*\.name, '([a-z-]+)'\)/g)].map((m) => m[1]),
+      ...[...yml.matchAll(/changes\.outputs\.labels, '"([a-z-]+)"'\)/g)].map((m) => m[1]),
       ...[...src.matchAll(/\b(?:c\.label|labels\.includes)\("([a-z-]+)"\)/g)].map((m) => m[1]),
       ...[...src.matchAll(/`(run-parity-)\$\{adapter\}`/g)].flatMap(() =>
         ["sqlite", "postgres", "mysql"].map((a) => `run-parity-${a}`),
       ),
     ]);
     expect([...read].sort()).toEqual([...OPT_IN_LABELS].sort());
-    expect(
-      OPT_IN_LABELS.every((l) => l.startsWith("run-") || ["website", "release"].includes(l)),
-    ).toBe(true);
-    expect(wf.concurrency.group).toBe(
-      "ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && " +
-        "!(startsWith(github.event.label.name, 'run-') || github.event.label.name == 'website' || " +
-        "github.event.label.name == 'release') && '-label' || '' }}",
+    expect(wf.on.pull_request.types).toEqual([
+      "opened",
+      "synchronize",
+      "reopened",
+      "ready_for_review",
+    ]);
+    expect(wf.concurrency.group).toBe("ci-${{ github.workflow }}-${{ github.ref }}");
+    expect(yml).not.toContain("pull_request.labels");
+    expect(wf.jobs.changes.outputs.labels).toBe("${{ steps.labels.outputs.labels }}");
+    expect(wf.jobs.changes.name).toBe("Detect changed paths");
+    expect(wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "labels").name).toBe(
+      LABELS_STEP,
     );
-    expect(wf.on.pull_request.types).toContain("labeled");
+
+    const dir = path.join(REPO_ROOT, ".github/workflows");
+    const label = parseYaml(await readFile(path.join(dir, "ci-label.yml"), "utf8"));
+    expect(label.on.pull_request.types).toEqual(["labeled"]);
+    expect(Object.keys(label.jobs)).toEqual(["rerun"]);
+    expect(label.jobs.rerun.name).not.toMatch(/^CI\b/);
+    const listed = /^contains\(fromJSON\('(.+)'\), github\.event\.label\.name\)$/.exec(
+      label.jobs.rerun.if,
+    );
+    expect(JSON.parse(listed![1]).sort()).toEqual([...OPT_IN_LABELS].sort());
     const ci = wf.jobs.ci;
     expect(ci.if).toBe("${{ always() }}");
   });
