@@ -61,7 +61,7 @@ export class Parser {
   /**
    * `parse` (`vendor/ruby/v3.3.11/ext/psych/psych_parser.c:244-520`). libyaml reads the
    * source's bytes (`yaml_parser_set_input_string`, `:271`), so a source held as
-   * its bytes is decoded here. A malformed document raises `Psych::SyntaxError`
+   * its bytes is decoded here. Malformed bytes or a malformed document raise `Psych::SyntaxError`
    * as `make_exception` does (`:80-100`).
    */
   private _nativeParse(
@@ -70,7 +70,13 @@ export class Parser {
     path: string | null,
   ): this {
     if (yamlSource instanceof IO) yamlSource = yamlSource.read();
-    if (yamlSource instanceof Uint8Array) yamlSource = new TextDecoder().decode(yamlSource);
+    if (yamlSource instanceof Uint8Array) {
+      try {
+        yamlSource = new TextDecoder("utf-8", { fatal: true }).decode(yamlSource);
+      } catch {
+        throw new SyntaxError(path, 1, 1, 0, "invalid leading UTF-8 octet", null);
+      }
+    }
     const lineCounter = new (yaml().LineCounter)();
     const parsed = yaml().parseAllDocuments(yamlSource, { lineCounter });
     const docs = Array.isArray(parsed) ? parsed : [];

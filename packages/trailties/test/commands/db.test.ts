@@ -23,9 +23,10 @@ import {
 } from "@blazetrails/activerecord";
 import { Base, MigrationProxy } from "@blazetrails/activerecord";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
+import type { SchemaCache } from "@blazetrails/activerecord/connection-adapters/schema-cache.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { Application } from "../../lib/application.js";
-import { parse as yamlParse } from "@blazetrails/ruby-compat/psych-adapter";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 
 function discoverMigrations(migrationsPath: string): MigrationProxy[] {
   return new MigrationContext(
@@ -1277,12 +1278,9 @@ fs.writeFileSync(${JSON.stringify(seedMarker)}, String(prev + 1));`,
 
     const cachePath = path.join(tmpDir, "db", "schema_cache.yml");
     expect(fs.existsSync(cachePath)).toBe(true);
-    const parsed = yamlParse(fs.readFileSync(cachePath, "utf8"), { maxAliasCount: -1 }) as {
-      columns: Record<string, unknown[]>;
-      data_sources: Record<string, boolean>;
-    };
-    expect(Object.keys(parsed.columns)).toContain("widgets");
-    expect(parsed.data_sources["widgets"]).toBe(true);
+    const cache = YAML.unsafeLoad(fs.readFileSync(cachePath, "utf8")) as SchemaCache;
+    expect(cache.isCached("widgets")).toBe(true);
+    expect(cache.getCachedDataSourceExists("widgets")).toBe(true);
   });
 
   it("db schema:cache:clear deletes the schema_cache.json file", async () => {
@@ -1325,13 +1323,8 @@ fs.writeFileSync(${JSON.stringify(seedMarker)}, String(prev + 1));`,
     await runTask("db:schema:cache:dump");
 
     const cachePath = path.join(tmpDir, "db", "schema_cache.yml");
-    const parsed = yamlParse(fs.readFileSync(cachePath, "utf8"), { maxAliasCount: -1 }) as {
-      indexes: Record<
-        string,
-        Array<{ table: string; name: string; columns: string[]; unique: boolean }>
-      >;
-    };
-    expect(parsed.indexes["users"]).toEqual([
+    const cache = YAML.unsafeLoad(fs.readFileSync(cachePath, "utf8")) as SchemaCache;
+    expect(cache.getCachedIndexes("users")!.map((index) => ({ ...index }))).toEqualRuby([
       {
         table: "users",
         name: "users_on_email",
@@ -1344,11 +1337,11 @@ fs.writeFileSync(${JSON.stringify(seedMarker)}, String(prev + 1));`,
         type: null,
         using: null,
         include: null,
-        nulls_not_distinct: null,
+        nullsNotDistinct: null,
         comment: null,
         valid: true,
         algorithm: null,
-        if_not_exists: null,
+        ifNotExists: null,
       },
     ]);
   });
@@ -1646,16 +1639,14 @@ export class CreateCats extends Migration.Current {
 
     await runTask("db:schema:cache:dump");
 
-    const primaryCache = yamlParse(
+    const primaryCache = YAML.unsafeLoad(
       fs.readFileSync(path.join(tmpDir, "db", "schema_cache.yml"), "utf8"),
-      { maxAliasCount: -1 },
-    ) as { columns: Record<string, unknown[]> };
-    const animalsCache = yamlParse(
+    ) as SchemaCache;
+    const animalsCache = YAML.unsafeLoad(
       fs.readFileSync(path.join(tmpDir, "db", "animals_schema_cache.yml"), "utf8"),
-      { maxAliasCount: -1 },
-    ) as { columns: Record<string, unknown[]> };
-    expect(Object.keys(primaryCache.columns)).toContain("widgets");
-    expect(Object.keys(animalsCache.columns)).toContain("dogs");
+    ) as SchemaCache;
+    expect(primaryCache.isCached("widgets")).toBe(true);
+    expect(animalsCache.isCached("dogs")).toBe(true);
   });
 
   it("db schema:dump --format=sql writes db/structure.sql", async () => {

@@ -5,7 +5,7 @@ import { assertMatch, assertNoMatch } from "@blazetrails/activesupport/testing/a
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { parse as yamlLoad } from "@blazetrails/ruby-compat/psych-adapter";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import { Base, setTimestampedMigrations } from "@blazetrails/activerecord";
 import { ModelHelpers } from "../../lib/generators/model-helpers.js";
@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 function assertGeneratedFixture(relative: string, parsedContents: unknown): void {
-  expect(yamlLoad(File.read(File.join(t.destinationRoot, relative)))).toEqual(parsedContents);
+  expect(YAML.load(File.read(File.join(t.destinationRoot, relative)))).toEqualRuby(parsedContents);
 }
 
 describe("ModelGeneratorTest", () => {

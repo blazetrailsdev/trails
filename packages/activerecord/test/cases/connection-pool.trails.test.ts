@@ -8,7 +8,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { describe, it, expect, vi } from "vitest";
 import { Monitor } from "@blazetrails/activesupport";
-import { parse as yamlParse } from "@blazetrails/ruby-compat/psych-adapter";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Result } from "../../lib/result.js";
 import { NoMethodError } from "@blazetrails/activemodel";
 import { Reaper } from "../../lib/connection-adapters/abstract/connection-pool/reaper.js";
@@ -32,6 +32,7 @@ import { fixtures } from "../support/use-fixtures.js";
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { lazilyLoadSchemaCache, setLazilyLoadSchemaCache } from "../../lib/active-record.js";
+import type { SchemaCache } from "../../lib/connection-adapters/schema-cache.js";
 
 function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfig {
   return new HashConfig("test", "primary", {
@@ -944,10 +945,8 @@ describe("ConnectionPool schema cache", () => {
         try {
           const filename = join(dir, "schema_cache.yml");
           await pool.schemaCache.dumpTo(filename);
-          const parsed = yamlParse(await readFile(filename, "utf8"), { maxAliasCount: -1 }) as {
-            columns: Record<string, unknown[]>;
-          };
-          expect(Object.keys(parsed.columns)).toContain("posts");
+          const cache = YAML.unsafeLoad(await readFile(filename, "utf8")) as SchemaCache;
+          expect(cache.isCached("posts")).toBe(true);
         } finally {
           await closePoolConnections(pool);
         }
