@@ -35,7 +35,10 @@ export interface ElementAssertions {
 
 declare module "vitest" {
   interface ExpectStatic {
-    element(locator: Locator, options?: { timeout?: number; interval?: number }): ElementAssertions;
+    element(
+      locator: Locator,
+      options?: { timeout?: number; interval?: number },
+    ): ElementAssertions & { not: Pick<ElementAssertions, "toBeInTheDocument"> };
   }
 }
 
@@ -106,6 +109,7 @@ export class SystemTestCase extends TestCase {
         typeof value === "string"
           ? expect.poll(() => locator.inputValue(), options).toBe(value)
           : expect.poll(() => locator.inputValue(), options).toMatch(value),
+      not: { toBeInTheDocument: () => expect.poll(() => locator.count(), options).toBe(0) },
     });
     afterAll(async () => {
       for (const session of sessions.values()) await (await session).browser.close();

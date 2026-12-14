@@ -41,14 +41,14 @@ describe("MessageTest", () => {
   });
 
   it("all emoji", async () => {
-    expect(isAllEmoji(await (await buildMessage({ body: "😄🤘" })).plainTextBody())).toBe(true);
-    expect(isAllEmoji(await (await buildMessage({ body: "Haha! 😄🤘" })).plainTextBody())).toBe(
-      false,
-    );
+    expect(isAllEmoji(await (await buildMessage({ body: "😄🤘" })).plainTextBody())).toBeTruthy();
+    expect(
+      isAllEmoji(await (await buildMessage({ body: "Haha! 😄🤘" })).plainTextBody()),
+    ).toBeFalsy();
     expect(
       isAllEmoji(await (await buildMessage({ body: "🔥\nmultiple lines\n💯" })).plainTextBody()),
-    ).toBe(false);
-    expect(isAllEmoji(await (await buildMessage({ body: "🔥 💯" })).plainTextBody())).toBe(false);
+    ).toBeFalsy();
+    expect(isAllEmoji(await (await buildMessage({ body: "🔥 💯" })).plainTextBody())).toBeFalsy();
   });
 
   it("mentionees", async () => {
@@ -112,7 +112,7 @@ describe("MessageTest", () => {
   it("presentation pages preload only the rendered messages", async () => {
     const page = await (await rooms("watercooler")).messages.withPresentation().lastPage();
     expect(page).toBeInstanceOf(Array);
-    expect(page.every((m: Message) => !m.association("richTextBody").isLoaded())).toBe(true);
+    expect(page.every((m: Message) => !m.association("richTextBody").isLoaded())).toBeTruthy();
 
     const rendered = page.slice(0, 2);
     await page.preloadAssociations(rendered);
@@ -120,9 +120,9 @@ describe("MessageTest", () => {
     await assertNoQueries(async () => {
       for (const message of rendered) await message.body.toPlainText();
     });
-    expect(page.slice(2).every((m: Message) => !m.association("richTextBody").isLoaded())).toBe(
-      true,
-    );
+    expect(
+      page.slice(2).every((m: Message) => !m.association("richTextBody").isLoaded()),
+    ).toBeTruthy();
   });
 
   it("pagination retains the original ordering even when timestamps tie", async () => {
@@ -148,12 +148,12 @@ describe("MessageTest", () => {
     );
 
     await assertNoQueriesMatch(/COUNT/i, async () => {
-      expect(await room.messages.isPaged()).toBe(false);
+      expect(await room.messages.isPaged()).toBeFalsy();
 
       await Message.insertAll([
         { room_id: room.id, creator_id: david.id, client_message_id: "paging-next" },
       ]);
-      expect(await room.messages.isPaged()).toBe(true);
+      expect(await room.messages.isPaged()).toBeTruthy();
     });
   });
 

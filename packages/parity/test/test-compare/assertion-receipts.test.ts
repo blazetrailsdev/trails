@@ -65,9 +65,12 @@ describe("applyAssertionReceipts", () => {
   });
 
   it("merges every record a package's parity/assertion-receipts.ts exports", () => {
-    const packagesDir = new URL("../../../", import.meta.url);
-    const records = readdirSync(packagesDir).flatMap((pkg) => {
-      const file = new URL(`${pkg}/parity/assertion-receipts.ts`, packagesDir);
+    const root = new URL("../../../../", import.meta.url);
+    const dirs = ["packages", "examples"].flatMap((parent) =>
+      readdirSync(new URL(parent, root)).map((name) => `${parent}/${name}`),
+    );
+    const records = dirs.flatMap((dir) => {
+      const file = new URL(`${dir}/parity/assertion-receipts.ts`, root);
       if (!existsSync(file)) return [];
       return [...readFileSync(file, "utf8").matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
     });

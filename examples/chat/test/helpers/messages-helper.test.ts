@@ -171,7 +171,7 @@ describe("MessagesHelperTest", () => {
             .map((it) => it.get(attribute)),
           `${attribute} with ${linkable}`,
         ).toEqual([value]);
-        expect(presentation.css("em").toA(), `${attribute} with ${linkable}`).toEqual([]);
+        expect(presentation.css("em").toA(), `${attribute} with ${linkable}`).toHaveLength(0);
         expect(
           presentation
             .css("a")
@@ -245,7 +245,7 @@ describe("MessagesHelperTest", () => {
     });
     const attachment = message.attachment as unknown as Previewable;
     await attachment.preview({ format: "jpg" }).processed();
-    expect(await attachment.preview("poster").isProcessed()).toBe(true);
+    expect(await attachment.preview("poster").isProcessed()).toBeTruthy();
 
     await message.reload();
     await message.attachment.load();

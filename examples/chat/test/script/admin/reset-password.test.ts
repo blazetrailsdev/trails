@@ -19,7 +19,7 @@ describe("ResetPasswordScriptTest", () => {
       "david",
     );
     expect(await (await david.reload()).authenticate("a new secret123456")).toBeTruthy();
-    expect(await david.sessions.toArray()).toEqual([]);
+    expect(await david.sessions.toArray()).toHaveLength(0);
   });
 
   async function runScript(...args: string[]): Promise<void> {

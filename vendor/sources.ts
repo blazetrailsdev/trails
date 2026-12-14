@@ -1110,9 +1110,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "chat",
         libPath: "app",
         testPath: "test",
-        compareTests: false,
-        testsExcludedReason:
-          "Matched-test assertion debt is not yet zero (campfire-test-compare-enrollment).",
       },
     ],
   },

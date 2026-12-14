@@ -33,7 +33,7 @@ describe("SendingMessagesTest", () => {
     await t.sendMessage(page, "Is this thing on?");
 
     await t.assertMessageText(page, "Is this thing on?", { count: 1 });
-    await expect.poll(() => page.locator("[data-pending-message]").count()).toBe(0);
+    await expect.element(page.locator("[data-pending-message]")).not.toBeInTheDocument();
 
     await t.usingSession("Kevin", async (kevin) => {
       await t.joinRoom(kevin, await rooms("designers"));

@@ -194,7 +194,7 @@ export function useTestCase<T extends Hooks>(
   return () => current;
 }
 
-const { vi } = await import("vitest");
+const { expect, vi } = await import("vitest");
 const { HTTP } = await import("@blazetrails/ruby-compat/net/http");
 const { HTTPResponse } = await import("@blazetrails/ruby-compat/net/http/response");
 const { URI } = await import("@blazetrails/ruby-compat/uri");
@@ -209,6 +209,7 @@ type Stub = {
   chunks: Uint8Array[] | null;
   chunksRead: number;
   headers: Record<string, string>;
+  with: Record<string, unknown> | null;
   served: StubbedRequest[];
 };
 const stubs: Stub[] = [];
@@ -258,11 +259,13 @@ export function stubRequest(
     body = "",
     chunks = null,
     headers = {},
+    with: withBody = null,
   }: {
     status?: number;
     body?: string | Uint8Array;
     chunks?: string[] | null;
     headers?: Record<string, string>;
+    with?: Record<string, unknown> | null;
   } = {},
 ): StubbedRequest[] & { chunksRead(): number } {
   const target = URI.parse(url) as { host: string; path: string };
@@ -275,6 +278,7 @@ export function stubRequest(
     chunks: chunks === null ? null : chunks.map((chunk) => new TextEncoder().encode(chunk)),
     chunksRead: 0,
     headers,
+    with: withBody,
     served: [],
   };
   stubs.push(stub);
@@ -293,7 +297,12 @@ export function stubRequest(
       block?: (response: unknown) => unknown,
     ) {
       const match = stubs.findLast(
-        (s) => s.method === request.method && s.host === this.address && s.path === request.path,
+        (s) =>
+          s.method === request.method &&
+          s.host === this.address &&
+          s.path === request.path &&
+          (s.with === null ||
+            expect.objectContaining(s.with).asymmetricMatch(JSON.parse(String(request.body)))),
       );
       if (!match && allowedHosts.has(this.address)) {
         return await realRequest.call(this, request as never, _body as never, block as never);
@@ -367,7 +376,6 @@ export function fixtureFileUpload(name: string, mimeType?: string): unknown {
   );
 }
 
-const { expect } = await import("vitest");
 const { isPresent } = await import("@blazetrails/activesupport");
 const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
 const { CookieJar } = await import("@blazetrails/actionpack");

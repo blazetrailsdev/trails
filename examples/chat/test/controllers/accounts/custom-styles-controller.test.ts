@@ -19,7 +19,7 @@ describe("Accounts::CustomStylesControllerTest", () => {
   });
 
   it("update", async () => {
-    expect((await users("david")).isAdministrator()).toBe(true);
+    expect((await users("david")).isAdministrator()).toBeTruthy();
 
     await t().put(t().accountCustomStylesUrl(), {
       params: { account: { custom_styles: ":root { --color-text: red; }" } },
@@ -31,7 +31,7 @@ describe("Accounts::CustomStylesControllerTest", () => {
 
   it("non-admins cannot update", async () => {
     await t().signIn("kevin");
-    expect((await users("kevin")).isMember()).toBe(true);
+    expect((await users("kevin")).isMember()).toBeTruthy();
 
     await t().put(t().accountCustomStylesUrl(), {
       params: { account: { custom_styles: ":root { --color-text: red; }" } },

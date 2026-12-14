@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assertChanges } from "@blazetrails/activesupport/testing/assertions";
 import { useTestCase, fixture } from "../../test-helper.ts";
 import { Account } from "../../../app/models/account.ts";
 
@@ -13,8 +14,11 @@ describe("Account::JoinableTest", () => {
 
   it("accounts can reset join code", async () => {
     const signal = await fixture<Account>("accounts", "signal");
-    const before = (await signal.reload()).join_code;
-    await signal.resetJoinCode();
-    expect((await signal.reload()).join_code).not.toEqual(before);
+    await assertChanges(
+      async () => (await signal.reload()).join_code,
+      null,
+      {},
+      () => signal.resetJoinCode(),
+    );
   });
 });

@@ -78,6 +78,6 @@ describe("Accounts::LogosControllerTest", () => {
     t().assertRedirectedTo(t().editAccountUrl());
     const logo = (await (await accounts("signal")).reload()).logo;
     await logo.load();
-    expect(logo.isAttached()).toBe(false);
+    expect(logo.isAttached()).toBeFalsy();
   });
 });

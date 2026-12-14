@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActiveStorage, VariantRecord } from "@blazetrails/activestorage";
 import { VideoPreviewer } from "@blazetrails/activestorage/previewer/video-previewer";
-import { seconds } from "@blazetrails/activesupport";
+import { isPresent, seconds } from "@blazetrails/activesupport";
 import { stubConst } from "@blazetrails/activesupport/testing/constant-stubbing";
 import { assertNoDifference } from "@blazetrails/activesupport/testing/assertions";
 import { vips } from "@blazetrails/image-processing/vips";
@@ -88,13 +88,13 @@ describe("Message::AttachmentTest", () => {
 
   it("creating a message creates image thumbnail", async () => {
     const message = await createAttachmentMessage("moon.jpg", "image/jpeg");
-    expect(await attachmentOf(message).representation("thumb").image).not.toBeNull();
+    expect(isPresent(await attachmentOf(message).representation("thumb").image)).toBeTruthy();
   });
 
   it("creating a message creates video preview", async () => {
     const message = await createAttachmentMessage("alpha-centuri.mov", "video/quicktime");
     await reloaded(message);
-    expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBe(true);
+    expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBeTruthy();
   });
 
   it("creating a blank message with attachment will use filename as plain text body", async () => {
@@ -122,7 +122,7 @@ describe("Message::AttachmentTest", () => {
 
     await reloaded(message);
     expect(attachmentOf(message).filename.toString()).toEqual("broken.mov");
-    expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBe(false);
+    expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBeFalsy();
   });
 
   it("creating a message makes the video poster that the room shows", async () => {
@@ -156,7 +156,7 @@ describe("Message::AttachmentTest", () => {
 
     expect(performance.now() / 1000 - started).toBeLessThan(2);
     await reloaded(message!);
-    expect(await isImageAttached(attachmentOf(message!).preview({ format: "webp" }))).toBe(false);
+    expect(await isImageAttached(attachmentOf(message!).preview({ format: "webp" }))).toBeFalsy();
   });
 
   it("creating a message makes no thumbnail of an image with more pixels than the limit", async () => {
@@ -171,7 +171,7 @@ describe("Message::AttachmentTest", () => {
           await attachmentOf(await createAttachmentMessage("moon.jpg", "image/jpeg"))
             .representation("thumb")
             .isProcessed(),
-        ).toBe(true);
+        ).toBeTruthy();
       },
     );
 
@@ -184,7 +184,7 @@ describe("Message::AttachmentTest", () => {
           await attachmentOf(await createAttachmentMessage("moon.jpg", "image/jpeg"))
             .representation("thumb")
             .isProcessed(),
-        ).toBe(false);
+        ).toBeFalsy();
       },
     );
   });
@@ -193,7 +193,7 @@ describe("Message::AttachmentTest", () => {
     await stubConst(Attachment as never, "THUMBNAIL_MAX_PIXELS", 1, async () => {
       const message = await createAttachmentMessage("alpha-centuri.mov", "video/quicktime");
       await reloaded(message);
-      expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBe(false);
+      expect(await isImageAttached(attachmentOf(message).preview({ format: "webp" }))).toBeFalsy();
     });
   });
 });

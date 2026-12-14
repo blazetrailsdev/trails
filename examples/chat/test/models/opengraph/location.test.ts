@@ -15,21 +15,21 @@ describe("Opengraph::LocationTest", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("url validations", async () => {
-    expect(await new Location("https://www.example.com").isValid()).toBe(true);
-    expect(await new Location("http://www.example.com").isValid()).toBe(true);
+    expect(await new Location("https://www.example.com").isValid()).toBeTruthy();
+    expect(await new Location("http://www.example.com").isValid()).toBeTruthy();
 
-    expect(await new Location("~/etc/password").isValid()).toBe(false);
-    expect(await new Location("ftp://speedtest.tele2.net").isValid()).toBe(false);
-    expect(await new Location("httpfake").isValid()).toBe(false);
-    expect(await new Location(" foo").isValid()).toBe(false);
-    expect(await new Location("https/incorrect").isValid()).toBe(false);
+    expect(await new Location("~/etc/password").isValid()).toBeFalsy();
+    expect(await new Location("ftp://speedtest.tele2.net").isValid()).toBeFalsy();
+    expect(await new Location("httpfake").isValid()).toBeFalsy();
+    expect(await new Location(" foo").isValid()).toBeFalsy();
+    expect(await new Location("https/incorrect").isValid()).toBeFalsy();
   });
 
   it("private network urls", async () => {
     stubGetaddresses("www.example.com", ["172.16.0.0"]);
 
     const location = new Location("https://www.example.com");
-    expect(await location.isValid()).toBe(false);
+    expect(await location.isValid()).toBeFalsy();
     expect(location.errors.get("url")).toEqual(["is not public"]);
   });
 
@@ -37,7 +37,7 @@ describe("Opengraph::LocationTest", () => {
     stubGetaddresses("metadata.internal", ["169.254.169.254"]);
 
     const location = new Location("https://metadata.internal");
-    expect(await location.isValid()).toBe(false);
+    expect(await location.isValid()).toBeFalsy();
     expect(location.errors.get("url")).toEqual(["is not public"]);
   });
 
@@ -45,13 +45,13 @@ describe("Opengraph::LocationTest", () => {
     stubGetaddresses("metadata.internal", ["::ffff:192.168.1.1"]);
 
     let location = new Location("https://metadata.internal");
-    expect(await location.isValid()).toBe(false);
+    expect(await location.isValid()).toBeFalsy();
     expect(location.errors.get("url")).toEqual(["is not public"]);
 
     stubGetaddresses("metadata.internal", ["::ffff:c0a8:0101"]);
 
     location = new Location("https://metadata.internal");
-    expect(await location.isValid()).toBe(false);
+    expect(await location.isValid()).toBeFalsy();
     expect(location.errors.get("url")).toEqual(["is not public"]);
   });
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError, TCPSocket } from "@blazetrails/ruby-compat";
 import { URI } from "@blazetrails/ruby-compat/uri";
 import { WebPush } from "@blazetrails/web-push";
@@ -12,11 +13,10 @@ const PROXY_KEYS = ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"];
 
 class PinnedToIp extends Error {}
 
-function expectOpens(refused: (host: string) => boolean) {
+function interruptOpens() {
   return vi
     .spyOn(TCPSocket, "open")
     .mockImplementation(async (host: string, port: number | bigint | string) => {
-      if (refused(host)) throw new Error(`TCPSocket.open(${host}) must not be called`);
       if (host === WEB_PUSH_PUBLIC_TEST_IP && Number(port) === 443) throw new PinnedToIp();
       throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);
     });
@@ -63,7 +63,7 @@ describe("WebPush::PersistentRequestTest", () => {
 
   it("pins delivery to endpoint_ip instead of re-resolving the host", async () => {
     const host = (URI.parse(ENDPOINT) as { host: string }).host;
-    expectOpens((h) => h === host);
+    const open = interruptOpens();
 
     await expect(
       payloadSend({
@@ -76,11 +76,13 @@ describe("WebPush::PersistentRequestTest", () => {
         urgency: "high",
       }),
     ).rejects.toThrow(PinnedToIp);
+    expect(open).not.toHaveBeenCalledWith(host, 443, null, null);
+    expect(open).toHaveBeenCalledExactlyOnceWith(WEB_PUSH_PUBLIC_TEST_IP, 443, null, null);
   });
 
   it("ignores proxy env so the pin can't be routed through a re-resolving proxy", async () => {
     await withProxyEnv(async () => {
-      expectOpens((h) => h === "proxy.internal");
+      const open = interruptOpens();
 
       await expect(
         payloadSend({
@@ -93,6 +95,8 @@ describe("WebPush::PersistentRequestTest", () => {
           urgency: "high",
         }),
       ).rejects.toThrow(PinnedToIp);
+      expect(open).not.toHaveBeenCalledWith("proxy.internal", 3128, null, null);
+      expect(open).toHaveBeenCalledExactlyOnceWith(WEB_PUSH_PUBLIC_TEST_IP, 443, null, null);
     });
   });
 
@@ -126,7 +130,7 @@ describe("WebPush::PersistentRequestTest", () => {
   it("pooled deliveries are pinned and ignore proxy env too", async () => {
     const host = (URI.parse(ENDPOINT) as { host: string }).host;
     await withProxyEnv(async () => {
-      expectOpens((h) => h === host || h === "proxy.internal");
+      const open = interruptOpens();
 
       await expect(
         payloadSend({
@@ -140,24 +144,30 @@ describe("WebPush::PersistentRequestTest", () => {
           urgency: "high",
         }),
       ).rejects.toThrow(PinnedToIp);
+      expect(open).not.toHaveBeenCalledWith(
+        expect.toBeOneOf([host, "proxy.internal"]),
+        expect.anything(),
+        null,
+        null,
+      );
+      expect(open).toHaveBeenCalledExactlyOnceWith(WEB_PUSH_PUBLIC_TEST_IP, 443, null, null);
     });
   });
 
   it("nothing is sent without a resolved endpoint IP", async () => {
     const open = vi.spyOn(TCPSocket, "open");
 
-    const error = await payloadSend({
-      message: "",
-      endpoint: ENDPOINT,
-      p256dh: "",
-      auth: "",
-      vapid: {},
-      urgency: "high",
-    }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ArgumentError);
-    expect((error as Error).message).toBe(
-      "Push deliveries must be pinned to a resolved endpoint IP",
+    const error = await assertRaises([ArgumentError], {}, () =>
+      payloadSend({
+        message: "",
+        endpoint: ENDPOINT,
+        p256dh: "",
+        auth: "",
+        vapid: {},
+        urgency: "high",
+      }),
     );
+    expect(error.message).toBe("Push deliveries must be pinned to a resolved endpoint IP");
     expect(open).not.toHaveBeenCalled();
   });
 });

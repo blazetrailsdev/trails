@@ -108,7 +108,7 @@ describe("SessionsControllerTest", () => {
     );
 
     t().assertRedirectedTo(t().rootUrl());
-    expect(isPresent(t().cookies.get("session_token"))).toBe(false);
+    expect(isPresent(t().cookies.get("session_token"))).toBeFalsy();
     expect(await Session.findBy({ id: session.id })).toBeNull();
   });
 
@@ -125,11 +125,10 @@ describe("SessionsControllerTest", () => {
 
     await t().delete(t().sessionUrl());
 
-    expect(where).toHaveBeenCalledTimes(1);
-    expect((where.mock.calls[0] as unknown as [{ currentUser: User }])[0].currentUser.id).toEqual(
-      (await users("david")).id,
-    );
-    expect(disconnect).toHaveBeenCalledWith({ reconnect: true });
+    expect(where).toHaveBeenCalledExactlyOnceWith({
+      currentUser: expect.objectContaining({ id: (await users("david")).id }),
+    });
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith({ reconnect: true });
     t().assertRedirectedTo(t().rootUrl());
   });
 
@@ -147,7 +146,7 @@ describe("SessionsControllerTest", () => {
     await t().delete(t().sessionUrl());
 
     t().assertRedirectedTo(t().rootUrl());
-    expect(isPresent(t().cookies.get("session_token"))).toBe(false);
+    expect(isPresent(t().cookies.get("session_token"))).toBeFalsy();
     expect(await Session.findBy({ id: session.id })).toBeNull();
   });
 
@@ -167,6 +166,6 @@ describe("SessionsControllerTest", () => {
     );
 
     t().assertRedirectedTo(t().rootUrl());
-    expect(isPresent(t().cookies.get("session_token"))).toBe(false);
+    expect(isPresent(t().cookies.get("session_token"))).toBeFalsy();
   });
 });

@@ -43,18 +43,17 @@ describe("Users::ProfilesControllerTest", () => {
     return { where, disconnect, remoteConnections };
   };
 
-  const expectRemoteConnectionsClosed = async ({
+  const verifyRemoteConnectionsClosed = async ({
     where,
     disconnect,
   }: ReturnType<typeof stubRemoteConnections>) => {
-    expect(where).toHaveBeenCalledTimes(1);
-    expect((where.mock.calls[0] as unknown as [{ currentUser: User }])[0].currentUser.id).toEqual(
-      (await users("david")).id,
-    );
-    expect(disconnect).toHaveBeenCalledWith({ reconnect: true });
+    expect(where).toHaveBeenCalledExactlyOnceWith({
+      currentUser: expect.objectContaining({ id: (await users("david")).id }),
+    });
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith({ reconnect: true });
   };
 
-  const expectRemoteConnectionsNever = () =>
+  const spyRemoteConnections = () =>
     vi.spyOn(ActionCable.server() as object, "remoteConnections" as never, "get" as never);
 
   const authenticates = async (password: string) =>
@@ -71,7 +70,7 @@ describe("Users::ProfilesControllerTest", () => {
     await otherDevice.post(t().sessionUrl(), {
       params: { email_address: (await users("david")).email_address, password: "secret123456" },
     });
-    const remoteConnections = expectRemoteConnectionsNever();
+    const remoteConnections = spyRemoteConnections();
 
     await assertNoChanges(
       async () => [await Session.count(), await Subscription.count()],
@@ -192,10 +191,10 @@ describe("Users::ProfilesControllerTest", () => {
       },
     });
     t().assertRedirectedTo(t().userProfileUrl());
-    await expectRemoteConnectionsClosed(stub);
+    await verifyRemoteConnectionsClosed(stub);
     const avatar = (await (await users("david")).reload()).avatar;
     await avatar.load();
-    expect(avatar.isAttached()).toBe(true);
+    expect(avatar.isAttached()).toBeTruthy();
 
     await t().get(t().userProfileUrl());
     t().assertResponse(":success");
@@ -208,7 +207,7 @@ describe("Users::ProfilesControllerTest", () => {
       params: { user: { password: "a new secret123456", password_challenge: "secret123456" } },
     });
 
-    await expectRemoteConnectionsClosed(stub);
+    await verifyRemoteConnectionsClosed(stub);
     t().assertRedirectedTo(t().userProfileUrl());
   });
 
@@ -227,11 +226,11 @@ describe("Users::ProfilesControllerTest", () => {
     });
 
     t().assertRedirectedTo(t().userProfileUrl());
-    expect(await Session.isExists(otherSession.id)).toBe(false);
+    expect(await Session.isExists(otherSession.id)).toBeFalsy();
   });
 
   it("updating the profile without a new password leaves other sessions signed in", async () => {
-    const remoteConnections = expectRemoteConnectionsNever();
+    const remoteConnections = spyRemoteConnections();
 
     await assertNoDifference(
       async () => (await (await users("david")).sessions.count()) as number,
@@ -251,7 +250,7 @@ describe("Users::ProfilesControllerTest", () => {
 
     t().assertRedirectedTo(t().userProfileUrl());
     expect(await flash("notice")).toEqual("✓");
-    expect(await authenticates("a new secret123456")).toBe(true);
+    expect(await authenticates("a new secret123456")).toBeTruthy();
   });
 
   it("changing the password without the current one changes nothing", async () => {
@@ -292,7 +291,7 @@ describe("Users::ProfilesControllerTest", () => {
 
     t().assertRedirectedTo(t().userProfileUrl());
     expect((await (await users("david")).reload()).name).toEqual("Dave");
-    expect(await authenticates("secret123456")).toBe(true);
+    expect(await authenticates("secret123456")).toBeTruthy();
   });
 
   it("attempts to change the password are rate limited like signing in", async () => {
@@ -307,7 +306,7 @@ describe("Users::ProfilesControllerTest", () => {
     });
     t().assertRedirectedTo(t().userProfileUrl());
     expect(await flash("alert")).toEqual("Too many attempts. Try again in a few minutes.");
-    expect(await authenticates("secret123456")).toBe(true);
+    expect(await authenticates("secret123456")).toBeTruthy();
 
     await t().put(t().userProfileUrl(), { params: { user: { password: "a new secret123456" } } });
     expect(await flash("alert")).toEqual("Enter your current password to change it.");
@@ -338,7 +337,7 @@ describe("Users::ProfilesControllerTest", () => {
 
       t().assertRedirectedTo(t().userProfileUrl());
       expect(await flash("alert")).toEqual("Enter your current password to change it.");
-      expect(await authenticates("secret123456")).toBe(true);
+      expect(await authenticates("secret123456")).toBeTruthy();
     }
   });
 
@@ -354,7 +353,7 @@ describe("Users::ProfilesControllerTest", () => {
     await t().put(t().userProfileUrl(), {
       params: { user: { password: "a new secret123456", password_challenge: "secret123456" } },
     });
-    expect(await (await users("david")).pushSubscriptions.isEmpty()).toBe(true);
+    expect(await (await users("david")).pushSubscriptions.pluck("id")).toHaveLength(0);
 
     await t().post(t().userPushSubscriptionsUrl(), { params: { push_subscription: endpoint } });
     t().assertResponse(":ok");

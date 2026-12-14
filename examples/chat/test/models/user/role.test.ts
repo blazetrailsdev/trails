@@ -12,22 +12,22 @@ describe("User::RoleTest", () => {
       email_address: "user@example.com",
       password: "secret123456",
     })) as User;
-    expect(user.isMember()).toBe(true);
+    expect(user.isMember()).toBeTruthy();
   });
 
   it("can_administer?", () => {
-    expect(new User({ role: "administrator" }).isCanAdminister()).toBe(true);
+    expect(new User({ role: "administrator" }).isCanAdminister()).toBeTruthy();
 
-    expect(new User({ role: "member" }).isCanAdminister()).toBe(false);
-    expect(new User().isCanAdminister()).toBe(false);
+    expect(new User({ role: "member" }).isCanAdminister()).toBeFalsy();
+    expect(new User().isCanAdminister()).toBeFalsy();
   });
 
   it("can administer a record", async () => {
     const member = new User({ role: "member" });
-    expect(member.isCanAdminister(new Room({ creator: member }))).toBe(true);
+    expect(member.isCanAdminister(new Room({ creator: member }))).toBeTruthy();
 
     const anotherMember = new User({ role: "member" });
-    expect(anotherMember.isCanAdminister(new Room({ creator: member }))).toBe(true);
-    expect(anotherMember.isCanAdminister(await fixture<Room>("rooms", "designers"))).toBe(false);
+    expect(anotherMember.isCanAdminister(new Room({ creator: member }))).toBeTruthy();
+    expect(anotherMember.isCanAdminister(await fixture<Room>("rooms", "designers"))).toBeFalsy();
   });
 });

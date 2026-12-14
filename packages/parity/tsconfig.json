@@ -18,6 +18,7 @@
     "../*/parity/*.ts",
     "../*/parity.config.ts",
     "../../examples/*/parity.config.ts",
+    "../../examples/*/parity/*.ts",
     "../../examples/*/packages/*/parity.config.ts"
   ],
   "references": [

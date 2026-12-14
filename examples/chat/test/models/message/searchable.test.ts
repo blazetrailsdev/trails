@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertNoQueriesMatch } from "@blazetrails/activerecord/testing/query-assertions";
+import { sole } from "@blazetrails/activesupport/core-ext/enumerable";
 import { Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { fixture, fixtureFileUpload, useTestCase } from "../../test-helper.ts";
@@ -137,10 +138,9 @@ describe("Message::SearchableTest", () => {
     )) as Message[];
 
     expect(ids(page)).toEqual(ids(created.slice(-2)));
-    expect(queries).toHaveLength(1);
     const plan = await (
       await Message.leaseConnection()
-    ).selectRows(`EXPLAIN QUERY PLAN ${queries[0]}`);
+    ).selectRows(`EXPLAIN QUERY PLAN ${sole(queries)}`);
     expect(plan.map((row) => row.at(-1)).join(" | ")).not.toMatch(/TEMP B-TREE/);
   });
 

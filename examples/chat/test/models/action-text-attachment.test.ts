@@ -19,8 +19,7 @@ describe("ActionTextAttachmentTest", () => {
     const node = Fragment.wrap(html).findAll(Attachment.tagName).first()!;
 
     const attachment = await Attachment.fromNode(node);
-    expect((attachment.attachable as User).id).toEqual(user.id);
-    expect(attachment.attachable).toBeInstanceOf(user.constructor);
+    expect(attachment.attachable).toEqualRuby(user);
   });
 
   it("lookup attachable with nil sgid", async () => {

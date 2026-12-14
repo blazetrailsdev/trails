@@ -18,16 +18,10 @@ function stubGetaddresses(host: string, ...answers: string[][]) {
   });
 }
 
-function interruptConnections(
-  tag: string,
-  accept: (host: string, port: number | bigint | string) => boolean,
-) {
-  return vi
-    .spyOn(TCPSocket, "open")
-    .mockImplementation(async (host: string, port: number | bigint | string) => {
-      if (accept(host, port)) throw new Thrown(tag);
-      throw new Error(`unexpected TCPSocket.open(${host}, ${port})`);
-    });
+function interruptConnections(tag: string) {
+  return vi.spyOn(TCPSocket, "open").mockImplementation(async () => {
+    throw new Thrown(tag);
+  });
 }
 
 const largeBodyContent = () => "x".repeat(Fetch.MAX_BODY_SIZE + 1);
@@ -94,13 +88,11 @@ describe("Opengraph::FetchTest", () => {
 
   it("#fetch_document resolves hostnames once to avoid DNS rebinding", async () => {
     stubGetaddresses(url.host!, ["1.2.3.4"], ["127.0.0.1"]);
-    const open = interruptConnections(
-      "dns_not_rebound",
-      (host, port) => host === "1.2.3.4" && port === 443,
-    );
+    const open = interruptConnections("dns_not_rebound");
 
     await expect(fetch.fetchDocument(url)).rejects.toThrow("dns_not_rebound");
-    expect(open.mock.calls.some(([host]) => host === url.host)).toBe(false);
+    expect(open).not.toHaveBeenCalledWith(url.host, 443, null, null);
+    expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 443, null, null);
   });
 
   it("#fetch_document resolves redirect location hostnames once to avoid DNS rebinding", async () => {
@@ -111,15 +103,13 @@ describe("Opengraph::FetchTest", () => {
 
     allowNetConnect(url.host!);
     stubGetaddresses(url.host!, ["1.2.3.4"], ["127.0.0.1"]);
-    const open = interruptConnections(
-      "dns_not_rebound",
-      (host, port) => host === "1.2.3.4" && port === 443,
-    );
+    const open = interruptConnections("dns_not_rebound");
 
     await expect(
       fetch.fetchDocument(URI.parse("https://www.other.com/") as URL, { ip: "1.2.3.4" }),
     ).rejects.toThrow("dns_not_rebound");
-    expect(open.mock.calls.some(([host]) => host === url.host)).toBe(false);
+    expect(open).not.toHaveBeenCalledWith(url.host, 443, null, null);
+    expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 443, null, null);
   });
 
   it("#fetch_document connects to the resolved IP even when a proxy is configured", async () => {
@@ -131,13 +121,11 @@ describe("Opengraph::FetchTest", () => {
       for (const k of ["no_proxy", "NO_PROXY"]) delete process.env[k];
       for (const k of ["http_proxy", "HTTP_PROXY"]) process.env[k] = "http://proxy.internal:3128";
 
-      const open = interruptConnections(
-        "not_proxied",
-        (host, port) => host === "1.2.3.4" && port === 80,
-      );
+      const open = interruptConnections("not_proxied");
 
       await expect(fetch.fetchDocument(localUrl, { ip: "1.2.3.4" })).rejects.toThrow("not_proxied");
-      expect(open.mock.calls.some(([host]) => host === "proxy.internal")).toBe(false);
+      expect(open).not.toHaveBeenCalledWith("proxy.internal", 3128, null, null);
+      expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 80, null, null);
     } finally {
       for (const [k, v] of Object.entries(saved)) {
         if (v === undefined) delete process.env[k];

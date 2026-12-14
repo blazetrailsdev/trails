@@ -96,7 +96,7 @@ export const LIB_TEST_MODULES: Record<string, string> = {
  * folds none.
  */
 export function collectLibTests(content: string, file: string, namespace: string): HelperMap {
-  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, false);
+  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true);
   const tests: HelperMap = new Map();
   const walk = (n: ts.Node, inside: boolean) => {
     if (inside && ts.isFunctionDeclaration(n) && n.name && n.body) {
@@ -162,7 +162,7 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
 
 /** The top-level function `name` declared in a required test-module file. */
 export function collectRequiredTests(content: string, file: string, name: string): HelperMap {
-  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, false);
+  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true);
   const tests: HelperMap = new Map();
   for (const n of sourceFile.statements) {
     if (ts.isFunctionDeclaration(n) && n.name?.text === name && n.body) {
@@ -198,7 +198,8 @@ function isReceiverExpect(call: ts.CallExpression): boolean {
  * private helpers bare (`assert_recognizes`, `actionpack/test/controller/resources_test.rb:1178-1470`),
  * and trails calls the ported `TestCase` methods on `self()`, the `testCase`
  * fixture, or the suite's `tc` / `t` instance (`tc = new ResourcesTest(task.name)`,
- * `t = testCase as TestRoutingMapper`).
+ * `t = testCase as TestRoutingMapper`). A local opened with `openSession()` is
+ * one too: Rails asserts on the session (`other_device.assert_response :success`).
  */
 function isTestObject(owner: ts.Expression): boolean {
   if (ts.isCallExpression(owner)) owner = owner.arguments.length === 0 ? owner.expression : owner;
@@ -212,7 +213,15 @@ function isTestObject(owner: ts.Expression): boolean {
       owner.text === "test" ||
       owner.text === "tc" ||
       owner.text === "t" ||
-      owner.text === "session")
+      owner.text === "session" ||
+      isOpenedSession(owner))
+  );
+}
+
+/** Does this file open a session into a `const` of this name? */
+function isOpenedSession(name: ts.Identifier): boolean {
+  return new RegExp(`\\bconst ${name.text} = ([\\w.()]+\\.)?openSession\\(`).test(
+    name.getSourceFile().text,
   );
 }
 
@@ -573,8 +582,15 @@ function collectAssertionKinds(
       if (name === null) {
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
-          kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
-          values.push(literalToken(n.arguments[0], sourceFile));
+          const value = literalToken(n.arguments[0], sourceFile);
+          // CONTRIBUTING.md, "Porting a Minitest assertion": `assert_empty` is `toHaveLength(0)`.
+          if (matcher.endsWith("toHaveLength") && value === "n:0") {
+            kinds.push(matcher.replace("toHaveLength", "toBeEmpty"));
+            values.push(null);
+          } else {
+            kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
+            values.push(value);
+          }
         } else if (isReceiverExpect(n)) {
           kinds.push("expect");
           values.push(literalToken(n.arguments[0], sourceFile));
@@ -643,7 +659,7 @@ export function extractTestsFromSource(
   requiredTests: HelperMap = new Map(),
   readModule: (relPath: string) => string | null = () => null,
 ): TestFileInfo {
-  const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, false);
+  const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, true);
   let sourceFile = fileSourceFile;
   const helpers = collectHelpers(sourceFile);
   for (const [name, defs] of libTests) helpers.set(name, defs);
@@ -1628,7 +1644,7 @@ function collectConstDeclarations(
     const content = readModule(target);
     if (content === null) continue;
     const imported = collectConstDeclarations(
-      ts.createSourceFile(target, content, ts.ScriptTarget.ESNext, false),
+      ts.createSourceFile(target, content, ts.ScriptTarget.ESNext, true),
     );
     for (const el of bindings.elements) {
       const value = imported.get((el.propertyName ?? el.name).text);

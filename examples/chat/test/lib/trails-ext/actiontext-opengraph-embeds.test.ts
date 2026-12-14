@@ -60,7 +60,7 @@ async function renderEmbeds(details: Details): Promise<string[]> {
   return rendered;
 }
 
-async function assertDropped(values: string[]): Promise<void> {
+async function verifyDropped(values: string[]): Promise<void> {
   for (const value of values) {
     for (const embed of await embedsFrom({ href: value, url: value })) {
       expect(embed.href, `expected ${JSON.stringify(value)} to be dropped as a link`).toBeNull();
@@ -83,7 +83,7 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
   });
 
   it("drops a link and an image that aren't web URLs", async () => {
-    await assertDropped([
+    await verifyDropped([
       "javascript:alert(1)",
       "data:text/html,pwned",
       "vbscript:msgbox(1)",
@@ -104,7 +104,7 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
     await Current.set(
       { request: { host: "once.campfire.test", protocol: "http://" } },
       async () => {
-        await assertDropped([
+        await verifyDropped([
           "https://once.campfire.test/rooms/1",
           "http://once.campfire.test/rooms/1",
           "https://ONCE.Campfire.Test/rooms/1",
@@ -125,7 +125,7 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
   });
 
   it("drops a link and an image on a bare address rather than a domain name", async () => {
-    await assertDropped([
+    await verifyDropped([
       "http://127.0.0.1/rooms/1",
       "http://2130706433/rooms/1",
       "http://0177.0.0.1/rooms/1",
@@ -182,7 +182,7 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
       expect(html).not.toMatch(/data:/);
       expect(html).not.toMatch(/<img/);
       expect(html).not.toMatch(/<a /);
-      expect(html).toContain("Title");
+      expect(html).toMatch("Title");
     }
   });
 
@@ -195,8 +195,8 @@ describe("ActionText::Attachment::OpengraphEmbedTest", () => {
     })) {
       expect(html).not.toMatch(/<b>/);
       expect(html).not.toMatch(/<img src=x/);
-      expect(html).toContain("&lt;b&gt;Title&lt;/b&gt;");
-      expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+      expect(html).toMatch("&lt;b&gt;Title&lt;/b&gt;");
+      expect(html).toMatch("&lt;img src=x onerror=alert(1)&gt;");
     }
   });
 });

@@ -26,9 +26,9 @@ describe("Rooms::DirectTest", () => {
   it("create room for same users", async () => {
     const room = await Direct.findOrCreateFor([await users("david"), await users("kevin")]);
     const userIds = await ids(room.users);
-    expect(userIds.has((await users("david")).id)).toBe(true);
-    expect(userIds.has((await users("kevin")).id)).toBe(true);
-    expect(userIds.has((await users("jason")).id)).toBe(false);
+    expect(userIds.has((await users("david")).id)).toBeTruthy();
+    expect(userIds.has((await users("kevin")).id)).toBeTruthy();
+    expect(userIds.has((await users("jason")).id)).toBeFalsy();
   });
 
   it("only one room will exist for the same users", async () => {
@@ -40,7 +40,7 @@ describe("Rooms::DirectTest", () => {
   it("default involvement for new users", async () => {
     const room = await Direct.findOrCreateFor([await users("david"), await users("kevin")]);
     const memberships = await room.memberships.toArray();
-    expect(memberships.every((m) => m.isInvolvedInEverything())).toBe(true);
+    expect(memberships.every((m) => m.isInvolvedInEverything())).toBeTruthy();
   });
 
   it("find the room with exactly the same users", async () => {

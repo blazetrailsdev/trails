@@ -63,8 +63,8 @@ describe("BoostingMessagesTest", () => {
       await t.clickOn(boost, "Delete this boost");
 
       await expect
-        .poll(async () => (await david.locator("body").innerText()).includes("Hello"))
-        .toBe(false);
+        .element(david.getByText("Hello").filter({ visible: true }))
+        .not.toBeInTheDocument();
     });
   });
 

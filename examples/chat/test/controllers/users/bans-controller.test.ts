@@ -30,8 +30,8 @@ describe("Users::BansControllerTest", () => {
     );
 
     t().assertRedirectedTo(t().userUrl(user));
-    expect(await Ban.isExists({ ip_address: "203.0.113.1", user_id: user.id })).toBe(true);
-    expect(await Ban.isExists({ ip_address: "203.0.113.2", user_id: user.id })).toBe(true);
+    expect(await Ban.isExists({ ip_address: "203.0.113.1", user_id: user.id })).toBeTruthy();
+    expect(await Ban.isExists({ ip_address: "203.0.113.2", user_id: user.id })).toBeTruthy();
   });
 
   it("create destroys user sessions", async () => {
@@ -68,7 +68,7 @@ describe("Users::BansControllerTest", () => {
       await t().post(t().userBanUrl(user));
     });
 
-    expect(await (await user.reload()).messages.toArray()).toEqual([]);
+    expect(await (await user.reload()).messages.toArray()).toHaveLength(0);
   });
 
   it("non-admins cannot ban users", async () => {
@@ -84,7 +84,7 @@ describe("Users::BansControllerTest", () => {
     await user.sessions.createBang({ ip_address: "203.0.113.1", user_agent: "Test" });
     await user.ban();
 
-    expect((await user.reload()).isBanned()).toBe(true);
+    expect((await user.reload()).isBanned()).toBeTruthy();
     expect(await user.bans.count()).toEqual(1);
 
     await assertDifference(
@@ -96,7 +96,7 @@ describe("Users::BansControllerTest", () => {
     );
 
     t().assertRedirectedTo(t().userUrl(user));
-    expect((await user.reload()).isActive()).toBe(true);
+    expect((await user.reload()).isActive()).toBeTruthy();
   });
 
   it("non-admins cannot unban users", async () => {

@@ -138,6 +138,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_not_instance_of: "notInstanceOf",
   refute_instance_of: "notInstanceOf",
   assert_kind_of: "kindOf",
+  assert_not_kind_of: "notKindOf",
   refute_kind_of: "notKindOf",
   assert_respond_to: "respondTo",
   assert_not_respond_to: "notRespondTo",

@@ -69,7 +69,7 @@ describe("Messages::ByBotsControllerTest", () => {
       });
       const message = await lastMessage();
       await message.attachment.load();
-      expect(message.attachment.isPresent()).toBe(true);
+      expect(message.attachment.isPresent()).toBeTruthy();
     });
   });
 
