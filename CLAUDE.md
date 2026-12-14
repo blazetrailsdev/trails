@@ -100,8 +100,8 @@ not in the PR body.
 Convergence is the goal. Every deviation register in this repo — the
 `call-mismatches-exclude` baselines, `@noRailsEquivalent`,
 `@missingRailsCall`, `SKIP_GROUPS`, the bump ledger
-(`vendor/<source>/bump-ledger/<source>.json`, RFC 0191), and every story in a
-`<package>-surfaced-deviations` bucket — is a **burndown ledger**, not a settled
+(`vendor/<source>/bump-ledger/<source>.json`, RFC 0191), and every deviation story in a
+package RFC or a `<package>-surfaced-deviations` bucket — is a **burndown ledger**, not a settled
 decision. A row in one of them says "we know this is wrong and haven't fixed it
 yet." It is never a licence to leave it, to copy the pattern into new code, or
 to add a sibling row next to it.
@@ -260,9 +260,11 @@ port a body:
   (`toBeTruthy` on a value that can be `0` or `""`).
 
 If you find a new instance, file it against the best-fit active RFC, else the
-`<package>-surfaced-deviations` bucket for the package it is about — one exists
-per package (`pnpm tasks list | grep surfaced-deviations`), and
-`0023-surfaced-deviations` is retired as the catch-all, so do not file there.
+package RFC of the package it is about: the RFC with `status: backlog` in
+`rfcs/<number>-<package>`
+(`grep -l '^status: backlog' tasks/rfcs/????-<package>/README.md`, run in bash
+from your worktree). A package RFC's stories are spawned by hand and never
+enter the ready queue.
 RFC `0082-ruby-ts-idiom-conversion-classes` in the tasks repo enumerates these
 as convergence classes.
 
