@@ -29,6 +29,8 @@ import { Paths, TRAILS_FRAMEWORK_ROOT } from "./paths.js";
 
 export { Paths, TRAILS_FRAMEWORK_ROOT };
 
+setEnv("TEST", undefined);
+
 type RackResponse = [number, Record<string, string>, AsyncIterable<string> | Iterable<string>];
 interface RackHost {
   call(env: Record<string, unknown>): Promise<RackResponse>;
