@@ -527,3 +527,38 @@ superclass override. The same day the operator marked
 fixed set for that one site (`respond_to_test.rb:334-337`). The route set keeps
 its list for `clear!`'s removal and the `supportsPath` split, which the generic
 record does not cover.
+
+## importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`): one process or two
+
+Whether `trails server` starts Vite was ruled three times.
+
+- **2026-11-13** (RFC 0235, trails#10053): never. `trails server` had run the
+  Rack app inside Vite through `trailsPlugin`. The ruling moved it to rackup's
+  Node handler with Vite in a process of its own, because that is the
+  vite_rails topology and the faithful port: a Rails developer finds `bin/dev`,
+  `Procfile.dev` and `DevServerProxy` where they expect them. trails#10406
+  implemented it and left `trailsPlugin` and `server/dev-server.ts` as
+  `@internal` test infrastructure.
+- **2026-12-10** (RFC 0286, open question 1, option (a), trails#11337): yes,
+  in process, with no `bin/dev` or `Procfile.dev` generated. Node's `import()`
+  keeps application modules out of Vite's graph, so the plugin loads them
+  through Vite's module runner instead, which gives one process and one
+  origin, reloads driven by `hotUpdate`, and the same plugin for the build
+  targets. The spike RFC 0286 required first had failed no gating point. The
+  options passed over were (b) the plugin for `vite build` only, and (c) no
+  change.
+- **2026-12-11**, amending that: server mode is a second supported topology,
+  and the two-process one stays the default. The ruling was recorded without
+  reasons. The RFC's own case for leaving the development server as it was
+  names these: it is the faithful port, development and production load code
+  the same way, and booting does not depend on Vite's Environment API. An
+  application that wants one process opts in, and
+  `scripts/generated-app-smoke.sh` boots both. trails#11404 added `trails new --dev-server=in-process`.
+
+The plugin has its own package (open question 4). `@blazetrails/vite-trails`
+is the `vite_rails` port and would have carried it as extra surface, and a
+`@blazetrails/trailties/vite` subpath would put `vite` one import away from a
+production boot. It was named `@blazetrails/vite-server-trails` on 2026-12-10
+and renamed `@blazetrails/vite-plugin-trails` on 2026-12-11 (trails#11384),
+after Vite's convention for a Vite-only plugin; with server mode opt-in, its
+always-on part is the import graph, which "server" no longer describes.
