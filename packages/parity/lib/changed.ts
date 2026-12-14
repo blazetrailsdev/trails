@@ -30,7 +30,6 @@ export interface Plan {
 
 const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
 
-/** The units `parity.config.ts` compares out of one folder. */
 function unitsIn(folder: string): string[] {
   return parityConfig.packages
     .filter((unit) => FOLDER_RE.exec(unit.tsRoot)?.[0] === folder)

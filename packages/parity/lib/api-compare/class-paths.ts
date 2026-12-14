@@ -1307,7 +1307,6 @@ export function isReceipted(source: string, tsName: string): boolean {
   );
 }
 
-/** The text of each `<rev>:<path>`, read by one git process: one per file is most of a run. */
 async function readBlobs(objects: readonly string[]): Promise<string[]> {
   if (objects.length === 0) return [];
   const batch = run("git", ["cat-file", "--batch"], {
