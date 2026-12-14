@@ -473,6 +473,7 @@ export default defineConfig({
   plugins: [trailsPlugin()],
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
+    fileParallelism: false,
     projects: [
       {
         extends: true,
