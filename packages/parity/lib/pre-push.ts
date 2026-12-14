@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from "child_process";
 import { existsSync, readFileSync } from "fs";
-import { DIR_TO_PACKAGES, PACKAGES } from "./api-compare/config.js";
-import { enrolledPackages, resultFile, ROOT_DIR, type Result } from "./changed.js";
+import { changedPackages, enrolledPackages, resultFile, ROOT_DIR, type Result } from "./changed.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
 
@@ -19,9 +18,13 @@ export function pushedCommits(stdin: string): string[] {
   return [...new Set(shas)];
 }
 
-/** The packages whose `lib` or `test` a push changes. */
-export function comparedPackages(files: readonly string[]): string[] {
-  return [...new Set(files.flatMap((f) => COMPARED_RE.exec(f)?.[1] ?? []))].sort();
+/** The `packages/*` directories whose `lib` or `test` a push changes in a unit of `enrolled`. */
+export function comparedPackages(
+  files: readonly string[],
+  enrolled: ReadonlySet<string>,
+): string[] {
+  const compared = files.filter((f) => changedPackages([f]).some((unit) => enrolled.has(unit)));
+  return [...new Set(compared.flatMap((f) => COMPARED_RE.exec(f)?.[1] ?? []))].sort();
 }
 
 /**
@@ -55,11 +58,6 @@ function objectAt(tree: string, file: string): string {
 function readResult(): Result | null {
   const file = resultFile();
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Result) : null;
-}
-
-/** Whether CI compares `dir` under units of other names, which the scoped driver cannot take. */
-export function comparedOnlyWhole(dir: string): boolean {
-  return (DIR_TO_PACKAGES[dir] ?? []).some((unit) => unit !== dir && PACKAGES.includes(unit));
 }
 
 /**
@@ -96,15 +94,8 @@ export function main(): number {
       }
     }
 
-    const compared = comparedPackages(files);
-    if (compared.length === 0) continue;
-    const enrolled = enrolledPackages();
-    const gated = compared.filter((pkg) => enrolled.has(pkg));
-    const unscoped = compared.filter((pkg) => !enrolled.has(pkg) && comparedOnlyWhole(pkg));
-    if (unscoped.length > 0)
-      console.error(
-        `pre-push: no scoped comparison covers ${unscoped.join(", ")}, so only CI's whole run checks it`,
-      );
+    if (!files.some((f) => COMPARED_RE.test(f))) continue;
+    const gated = comparedPackages(files, enrolledPackages());
     const result = readResult();
     const missing = unmeasured(gated, result, sha, objectAt);
     if (missing.length > 0) {

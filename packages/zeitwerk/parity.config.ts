@@ -4,7 +4,6 @@ const reason = 'Ruby packaging surface: trails packages are npm packages, and `R
 
 export default {
   sources: [{ name: "zeitwerk", version: "v2.7.3" }],
-  marks: ["block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "zeitwerk", tsRoot: "packages/zeitwerk/lib", testRoot: "packages/zeitwerk/test/", privates: true }],
   unportedFiles: [
     { package: "zeitwerk", pattern: "/gem_loader.rb", reason },

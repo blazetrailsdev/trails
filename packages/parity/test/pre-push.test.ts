@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparedOnlyWhole, pushedCommits, unmeasured } from "../lib/pre-push.js";
+import { comparedPackages, pushedCommits, unmeasured } from "../lib/pre-push.js";
 
 const SHA = "a".repeat(40);
 const ZERO = "0".repeat(40);
@@ -37,9 +37,26 @@ describe("unmeasured", () => {
   });
 });
 
-describe("comparedOnlyWhole", () => {
-  it("names the directories the scoped driver cannot compare", () => {
-    const dirs = ["actionpack", "html-sanitizer", "stimulus", "turbo", "thor", "website"];
-    expect(dirs.filter(comparedOnlyWhole)).toEqual(dirs.slice(0, 4));
+describe("comparedPackages", () => {
+  const enrolled = new Set(["actiondispatch", "loofah", "stimulus-rails", "turbo-rails", "thor"]);
+
+  it("names the directory of each changed unit, whatever name it is compared under", () => {
+    expect(
+      comparedPackages(
+        [
+          "packages/actionpack/lib/action-dispatch/journey.ts",
+          "packages/html-sanitizer/lib/loofah/scrubber.ts",
+          "packages/stimulus/lib/engine.ts",
+          "packages/turbo/test/engine.test.ts",
+          "packages/thor/lib/thor.ts",
+        ],
+        enrolled,
+      ),
+    ).toEqual(["actionpack", "html-sanitizer", "stimulus", "thor", "turbo"]);
+  });
+
+  it("leaves out a directory no unit compares, and a file outside lib and test", () => {
+    const files = ["packages/website/lib/a.ts", "packages/thor/package.json"];
+    expect(comparedPackages(files, enrolled)).toEqual([]);
   });
 });

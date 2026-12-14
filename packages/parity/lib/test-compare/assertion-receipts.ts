@@ -8,37 +8,7 @@
 // excuse a port bug: a converged assertion that fails is parked and filed under
 // RFC 0155, not receipted here. Every row names the Rails `file:line` it covers.
 
-import { actioncontroller, actiondispatch } from "../../../actionpack/parity/assertion-receipts.js";
-import { actionview, railsDomTesting } from "../../../actionview/parity/assertion-receipts.js";
-import { autolink } from "../../../autolink/parity/assertion-receipts.js";
-import { chat } from "../../../../examples/chat/parity/assertion-receipts.js";
-import { devise } from "../../../devise/parity/assertion-receipts.js";
-import { didYouMean } from "../../../did-you-mean/parity/assertion-receipts.js";
-import { erubi } from "../../../tse-compiler/parity/assertion-receipts.js";
-import { activejob } from "../../../activejob/parity/assertion-receipts.js";
-import { activemodel } from "../../../activemodel/parity/assertion-receipts.js";
-import { activerecord } from "../../../activerecord/parity/assertion-receipts.js";
-import { activestorage } from "../../../activestorage/parity/assertion-receipts.js";
-import { activesupport } from "../../../activesupport/parity/assertion-receipts.js";
-import { connectionPool } from "../../../connection-pool/parity/assertion-receipts.js";
-import { dalli } from "../../../dalli/parity/assertion-receipts.js";
-import { imageProcessing } from "../../../image-processing/parity/assertion-receipts.js";
-import { jbuilder } from "../../../jbuilder/parity/assertion-receipts.js";
-import { loofah } from "../../../html-sanitizer/parity/assertion-receipts.js";
-import { nokogiri } from "../../../nokogiri/parity/assertion-receipts.js";
-import { pagy } from "../../../pagy/parity/assertion-receipts.js";
-import { mail } from "../../../mail/parity/assertion-receipts.js";
-import { msgpack } from "../../../msgpack/parity/assertion-receipts.js";
-import { rack } from "../../../rack/parity/assertion-receipts.js";
-import { rake } from "../../../rake/parity/assertion-receipts.js";
-import { rubyCompat } from "../../../ruby-compat/parity/assertion-receipts.js";
-import { solidCache } from "../../../solid-cache/parity/assertion-receipts.js";
-import { solidQueue } from "../../../solid-queue/parity/assertion-receipts.js";
-import { sqlite3 } from "../../../sqlite3/parity/assertion-receipts.js";
-import { trailties } from "../../../trailties/parity/assertion-receipts.js";
-import { turboRails } from "../../../turbo/parity/assertion-receipts.js";
-import { tzinfo } from "../../../tzinfo/parity/assertion-receipts.js";
-import { viteTrails } from "../../../vite-trails/parity/assertion-receipts.js";
+import { existsSync, readdirSync } from "fs";
 
 /** One Rails assertion the port cannot make. */
 export interface AssertionReceipt {
@@ -61,42 +31,26 @@ export interface AssertionReceipt {
   reason: string;
 }
 
-/** One record per Rails package, from `packages/<pkg>/parity/assertion-receipts.ts`, keyed by that Rails package. */
-export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, AssertionReceipt[]>> = {
-  actioncontroller,
-  actiondispatch,
-  actionview,
-  activejob,
-  autolink,
-  chat,
-  activemodel,
-  activerecord,
-  activestorage,
-  activesupport,
-  "connection-pool": connectionPool,
-  dalli,
-  devise,
-  "did-you-mean": didYouMean,
-  erubi,
-  "image-processing": imageProcessing,
-  jbuilder,
-  loofah,
-  mail,
-  msgpack,
-  nokogiri,
-  pagy,
-  rack,
-  "rails-dom-testing": railsDomTesting,
-  rake,
-  "ruby-compat": rubyCompat,
-  "solid-cache": solidCache,
-  "solid-queue": solidQueue,
-  sqlite3,
-  trailties,
-  "turbo-rails": turboRails,
-  tzinfo,
-  "vite-trails": viteTrails,
-};
+const ROOT_URL = new URL("../../../../", import.meta.url);
+
+/**
+ * One record per Rails package, from every `packages/<pkg>/parity/assertion-receipts.ts`
+ * and `examples/<app>/parity/assertion-receipts.ts`, keyed by that Rails package: an
+ * export is named for it, in camelCase.
+ */
+export const ASSERTION_RECEIPTS_BY_PACKAGE: Record<string, Record<string, AssertionReceipt[]>> = {};
+for (const parent of ["packages", "examples"])
+  for (const dir of readdirSync(new URL(parent, ROOT_URL)).sort()) {
+    const file = new URL(`${parent}/${dir}/parity/assertion-receipts.ts`, ROOT_URL);
+    if (!existsSync(file)) continue;
+    const records = (await import(file.href)) as Record<string, Record<string, AssertionReceipt[]>>;
+    for (const [name, record] of Object.entries(records)) {
+      const pkg = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      if (Object.hasOwn(ASSERTION_RECEIPTS_BY_PACKAGE, pkg))
+        throw new Error(`${file.pathname}: another package already exports \`${name}\``);
+      ASSERTION_RECEIPTS_BY_PACKAGE[pkg] = record;
+    }
+  }
 
 /**
  * Keyed by `<package>:<rails file> › <ancestors joined by " › "> › <test>`. Rows

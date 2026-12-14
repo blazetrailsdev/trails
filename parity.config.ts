@@ -24,7 +24,7 @@ export default defineParityConfig({
   sources: SOURCES,
   eslintManifestDir: "packages/parity/eslint",
   packages: packageConfigs.flatMap((c) => c.units),
-  marks: packageMarks(packageConfigs),
+  marks: packageMarks(packageConfigs, import.meta.dirname),
   conventions: mergePackageConventions(
     {
       pathSegmentAliases: { yarn: "pnpm", railtie: "trailtie", railties: "trailties" },

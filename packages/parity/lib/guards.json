@@ -1,11 +1,5 @@
 {
   "packages/parity/test/api-compare/arm-throw-mark.test.ts": ["holds every gated package"],
-  "packages/parity/test/api-compare/lint-inlined-from.test.ts": [
-    "leaves the missing-tag arm off for a package that is not enrolled"
-  ],
-  "packages/parity/test/api-compare/lint-ruby-compat-calls.test.ts": [
-    "enrolls every package api-compare measures"
-  ],
   "packages/parity/test/api-compare/param-name-mark.test.ts": ["holds every gated package"],
   "packages/parity/test/bump-dry-run/steps.test.ts": [
     "accounts for every script ci.yml's rails-comparison job names",
@@ -14,15 +8,13 @@
   "packages/parity/test/config.test.ts": [
     "gives every compared source package a TS root",
     "marks ruby-compat as its one TS-only package",
-    "agrees with the root sources",
-    "declares every mark file a register directory holds"
+    "agrees with the root sources"
   ],
   "packages/parity/test/package-summary.test.ts": [
     "names a counterpart for every package but the trails-only ones",
     "enrolls every parity:test package in parity:api or records why not"
   ],
   "packages/parity/test/promise-count.test.ts": ["commits a mark for each gated rule"],
-  "packages/parity/test/test-compare/assertion-receipts.test.ts": ["merges every record"],
   "packages/parity/test/unported-files.test.ts": [
     "accounts for every file in the vendored i18n lib tree",
     "still carries every entry the pre-split register had"
@@ -60,7 +52,6 @@
     "has an entry for every source",
     "PACKAGES key",
     "returns exactly the packages' own parity units",
-    "returns absolute test dirs for every test-compared package",
     "declares the i18n source"
   ]
 }

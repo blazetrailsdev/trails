@@ -80,6 +80,10 @@ beforeEach(() => {
   fs.mkdirSync(path.join(mainRepo, "scripts"), { recursive: true });
   sandboxScript = path.join(mainRepo, "scripts", "start-worktree.sh");
   fs.copyFileSync(SCRIPT, sandboxScript);
+  fs.copyFileSync(
+    path.join(path.dirname(SCRIPT), "link-vendor.sh"),
+    path.join(mainRepo, "scripts", "link-vendor.sh"),
+  );
 
   stubBin = path.join(sandbox, "bin");
   fs.mkdirSync(stubBin);
@@ -185,5 +189,61 @@ describe("start-worktree.sh --branch", () => {
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(reaped));
     expect(git(reaped, "rev-parse", "--abbrev-ref", "HEAD")).toBe("tasks-respawn");
     expect(git(reaped, "rev-parse", "HEAD")).toBe(originMain);
+  });
+});
+
+describe("link-vendor.sh", () => {
+  function bumpedWorktree(sha?: string): { target: string; run: () => string } {
+    const target = path.join(sandbox, "wt");
+    git(mainRepo, "worktree", "add", "-q", "-b", "wt", target);
+    for (const version of ["v1", "v2"]) {
+      const clone = path.join(mainRepo, "vendor", "gem", version);
+      fs.mkdirSync(clone, { recursive: true });
+      git(clone, "init", "-q");
+      git(clone, "commit", "-q", "--allow-empty", "-m", version);
+    }
+    const vendor = path.join(target, "vendor", "gem");
+    fs.mkdirSync(vendor, { recursive: true });
+    fs.symlinkSync(path.join(mainRepo, "vendor/gem/v1"), path.join(vendor, "v1"));
+    const head = git(path.join(mainRepo, "vendor/gem/v2"), "rev-parse", "HEAD");
+    fs.writeFileSync(
+      path.join(target, "vendor/sources.lock.json"),
+      JSON.stringify({ sources: { gem: { sha: sha ?? head } } }),
+    );
+    fs.writeFileSync(
+      path.join(stubBin, "pnpm"),
+      `#!/usr/bin/env bash
+case "$*" in
+  *--print-paths) echo "$PWD/vendor/gem/v2" ;;
+  *) echo "pnpm $*" ;;
+esac
+`,
+    );
+    const script = path.join(mainRepo, "scripts", "link-vendor.sh");
+    const run = (): string =>
+      execFileSync("bash", [script, target], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${stubBin}:${process.env.PATH ?? ""}`,
+          GIT_DIR: git(target, "rev-parse", "--absolute-git-dir"),
+        },
+      });
+    return { target, run };
+  }
+
+  it("links a version a bump added, from inside a git hook, and is then a no-op", () => {
+    const { target, run } = bumpedWorktree();
+    expect(run()).toContain("linked vendor/gem/v2");
+    expect(fs.realpathSync(path.join(target, "vendor/gem/v2"))).toBe(
+      fs.realpathSync(path.join(mainRepo, "vendor/gem/v2")),
+    );
+    expect(run()).toBe("");
+  });
+
+  it("fetches a version whose clone in the main worktree is not at the locked sha", () => {
+    const { target, run } = bumpedWorktree("0".repeat(40));
+    expect(run()).toContain("pnpm --silent vendor:fetch --source gem");
+    expect(fs.existsSync(path.join(target, "vendor/gem/v2"))).toBe(false);
   });
 });

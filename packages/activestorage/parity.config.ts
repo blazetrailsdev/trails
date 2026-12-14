@@ -4,7 +4,6 @@ const JAVASCRIPT_PACKAGE = "PERMANENT: tests the browser JavaScript, a non-goal 
 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
-  marks: ["promise-count"],
   units: [{ name: "activestorage", tsRoot: "packages/activestorage/lib", testRoot: "packages/activestorage/test/", privates: true }],
   unportedFiles: [{ testFile: "javascript_package_test.rb", package: "activestorage", reason: JAVASCRIPT_PACKAGE }],
   conventions: {
