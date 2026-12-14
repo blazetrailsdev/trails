@@ -275,6 +275,18 @@ describe("Migrator trails extensions", () => {
 });
 
 describe("Migrator advisory lock wrapping", () => {
+  afterEach(async () => {
+    const adapter = await Base.leaseConnection();
+    for (const name of [
+      "supportsAdvisoryLocks",
+      "currentDatabase",
+      "getAdvisoryLock",
+      "releaseAdvisoryLock",
+    ]) {
+      Reflect.deleteProperty(adapter, name);
+    }
+  });
+
   it("acquires and releases advisory lock when adapter supports it", async () => {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];

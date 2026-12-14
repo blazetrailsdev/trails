@@ -289,16 +289,6 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
   },
   {
     testFile: "signed_global_id_test.rb",
-    className: "SignedGlobalIDPurposeTest",
-    tests: ["parse is backwards compatible with the self validated metadata"],
-    reason:
-      "Backwards-compat path for SGIDs issued by globalid <1.3.0 before " +
-      "verifier-validated metadata existed. Trails has no pre-1.3.0 SGIDs " +
-      "in circulation; `verifyWithLegacySelfValidatedMetadata` exists as a " +
-      "nominal stub for parity:api parity.",
-  },
-  {
-    testFile: "signed_global_id_test.rb",
     className: "SignedGlobalIDTest",
     tests: ["value equality with an unsigned id"],
     reason:

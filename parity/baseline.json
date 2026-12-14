@@ -89,12 +89,6 @@
   },
   {
     "testFile": "signed_global_id_test.rb",
-    "className": "SignedGlobalIDPurposeTest",
-    "tests": ["parse is backwards compatible with the self validated metadata"],
-    "reason": "Backwards-compat path for SGIDs issued by globalid <1.3.0 before verifier-validated metadata existed. Trails has no pre-1.3.0 SGIDs in circulation; `verifyWithLegacySelfValidatedMetadata` exists as a nominal stub for parity:api parity."
-  },
-  {
-    "testFile": "signed_global_id_test.rb",
     "className": "SignedGlobalIDTest",
     "tests": ["value equality with an unsigned id"],
     "reason": "Asserts a SignedGlobalID equals an unsigned GlobalID with the same URI. Cross-class equality across @blazetrails/globalid subpath imports hits the TS private-field nominal-typing trap; the `SignedGlobalID#equals` contract is symmetric only within its own class. Same-class equality is covered by `value equality`."

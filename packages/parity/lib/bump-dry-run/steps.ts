@@ -149,6 +149,11 @@ export const NOT_EXERCISED: {
     predictor: "lockCitations",
   },
   {
+    name: "Unported register names no ported test",
+    covers: ["packages/parity/test/unported-live-test.test.ts"],
+    reason: "reads the active version directory's tests against UNPORTED_FILES",
+  },
+  {
     name: "Mail parsers regeneration check",
     covers: ["pnpm mail:parsers"],
     reason: "TS-side only",

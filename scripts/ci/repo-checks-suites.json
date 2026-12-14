@@ -44,7 +44,6 @@
     "packages/parity/test/test-compare/compare.test.ts",
     "packages/parity/test/test-compare/gate-check.test.ts",
     "packages/parity/test/unported-files.test.ts",
-    "packages/parity/test/unported-live-test.test.ts",
     "packages/parity/test/unported-overmatch.test.ts",
     "scripts/actionview-test-case-dist.test.ts",
     "scripts/ci-suite-coverage.test.ts",

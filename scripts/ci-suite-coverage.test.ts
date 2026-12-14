@@ -465,10 +465,11 @@ function gateRegex(name: string): RegExp {
  *    thor_only is true.
  *  - unit-tests runs only the guards a thor file can move:
  *    stale-story-references and closing-story-references scan packages/ for
- *    story citations; the three packages/parity/lib/unported-* guards read
- *    UNPORTED_FILES (thor.ts included) and unported-live-test walks the
- *    package test trees; lint-call-mismatches and baseline-json read the
- *    committed call-mismatch shards. mixin-declaration-drift and
+ *    story citations; unported-files and unported-overmatch read
+ *    UNPORTED_FILES (thor.ts included); lint-call-mismatches and
+ *    baseline-json read the committed call-mismatch shards.
+ *    unported-live-test needs vendor/, so it runs in both comparison jobs.
+ *    mixin-declaration-drift and
  *    non-transactional-row-writes are not kept: they read only
  *    packages/activerecord/.
  *
