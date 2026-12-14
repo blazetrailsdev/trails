@@ -13,7 +13,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const __dirname_ = join(new URL(".", import.meta.url).pathname);
-const VERSION = "2.8.1";
+const VERSION = "2.9.0";
 const ROOT = join(__dirname_, "..", "..");
 const SRC = join(ROOT, "vendor", "mail", VERSION, "lib", "mail", "parsers");
 const OUT = join(ROOT, "packages", "mail", "lib", "parsers");
@@ -105,7 +105,7 @@ class Translator {
         return `new Field.${err}(\uE001${el}\uE001`;
       })
       .replace(/data\[p\]\.ord/g, "data[p]")
-      .replace(/\{(\w+) => (\w+)\}/g, "{ [$1]: $2 }")
+      .replace(/\{ ?(\w+) => (\w+) ?\}/g, "{ [$1]: $2 }")
       .replace(/(\w+Struct)\.new\(/g, "new $1(")
       .replace(/(\w+Struct)\.new\b/g, "new $1()")
       .replace(/(chars\([^)]*\))\.downcase/g, "($1 as string).toLowerCase()")
@@ -182,6 +182,11 @@ function translateBody(p: Parser, t: Translator): string[] {
     let m: RegExpExecArray | null;
     if (l === "") continue;
     if (l.startsWith("#")) continue;
+    // Silences `ruby -w`'s unused-variable warning (CLAUDE.md, "Runtime facts Node does not expose").
+    if (l === "if false" && body[i + 1] === "testEof" && body[i + 2] === "end") {
+      i += 2;
+      continue;
+    }
     if (l === "begin" || l === "while true") {
       out.push(`${pad()}${l === "begin" ? "{" : "while (true) {"}`);
       stack.push("block");
