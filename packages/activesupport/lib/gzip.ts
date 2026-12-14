@@ -17,22 +17,21 @@ export class Stream extends StringIO<Uint8Array> {
 export namespace Gzip {
   export type StreamType = Stream;
 
-  export function decompress(source: Buffer | string): string {
-    const input = typeof source === "string" ? Buffer.from(source, "latin1") : source;
-    return Buffer.from(getZlib().gunzip(input)).toString("utf8");
+  export function decompress(source: Uint8Array): string {
+    return Buffer.from(getZlib().gunzip(source)).toString("utf8");
   }
 
   export function compress(
     source: string,
     level: number = Zlib.DEFAULT_COMPRESSION,
     strategy: number = Zlib.DEFAULT_STRATEGY,
-  ): string {
+  ): Uint8Array {
     const output = new Stream();
     const gz = new Zlib.GzipWriter(output, level, strategy);
     gz.mtime = 0;
     gz.write(source);
     gz.close();
-    return Buffer.from(output.string()).toString("latin1");
+    return output.string();
   }
 }
 

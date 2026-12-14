@@ -343,7 +343,7 @@ for (const [testCase, publicPath] of [
 
     async function assertGzip(fileName: string, response: MockResponse): Promise<void> {
       const expected = await readFile(`${FIXTURE_LOAD_PATH}/${publicPath}${fileName}`, "utf8");
-      const actual = Gzip.decompress(response.body);
+      const actual = Gzip.decompress(Buffer.from(response.body, "latin1"));
       assertEqual(expected, actual);
     }
 
