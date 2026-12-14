@@ -189,8 +189,7 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   // @blazetrails/ruby-compat exports it as `pack(ary, fmt)` and the Ruby
   // receiver is TS argument 1.
   "pack",
-  // Ruby core `String#unpack` (`vendor/ruby/v3.3.11/pack.c:1611`), `pack`'s twin,
-  // and `String#unpack1` (`pack.c:1621`), its one-item form.
+  // Ruby core `String#unpack` (`vendor/ruby/v3.3.11/pack.c:1611`), `pack`'s twin.
   "unpack",
   "unpack1",
   // Ruby core `Enumerable#min` in its no-argument receiver form —
