@@ -25,7 +25,7 @@ function trailsTypeCheckUrl(): Plugin {
     configResolved(config) {
       build = config.command === "build";
     },
-    resolveId: (id) => (id in TYPE_CHECK_URLS ? `\0${id}` : null),
+    resolveId: (id) => (Object.hasOwn(TYPE_CHECK_URLS, id) ? `\0${id}` : null),
     load(id) {
       const source = TYPE_CHECK_URLS[id.slice(1)];
       if (!id.startsWith("\0") || !source) return null;
