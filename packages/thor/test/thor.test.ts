@@ -733,6 +733,12 @@ describe("Thor", () => {
       it("invokes an alias", async () => {
         expect(await myScript.start(["animal_pri"])).toEqual(await myScript.start(["zoo"]));
       });
+
+      it("invokes a command, even when there's a hidden command that makes invokation ambiguous", async () => {
+        expect(await myScript.start(["potentially_"])).toEqual(
+          await myScript.start(["potentially_ambiguous"]),
+        );
+      });
     });
 
     describe("when the user enters an ambiguous substring of a command", () => {

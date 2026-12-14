@@ -18,6 +18,22 @@ export const WARNINGS = {
     "File unchanged! Either the supplied flag value not found or the content has already been inserted!",
 };
 
+export function insertIntoFileBang(
+  this: ActionsHost,
+  destination: string,
+  ...args: unknown[]
+): unknown {
+  const block = typeof args[args.length - 1] === "function" ? args.pop() : undefined;
+  const data = block ? block : args.shift();
+
+  let config = (args.shift() || {}) as Record<string, unknown>;
+  if (!("before" in config || "after" in config)) config["after"] = /$/;
+  config = { ...config, errorOnNoChange: true };
+
+  return this.action(new InjectIntoFile(this, destination, data, config));
+}
+export const injectIntoFileBang = insertIntoFileBang;
+
 export function insertIntoFile(
   this: ActionsHost,
   destination: string,
@@ -38,6 +54,8 @@ export class InjectIntoFile extends EmptyDirectory {
   flag: RegExp | string;
   behavior: string;
   /** @internal */
+  private _errorOnNoChange: unknown;
+  /** @internal */
   private _content?: string;
 
   constructor(
@@ -56,6 +74,9 @@ export class InjectIntoFile extends EmptyDirectory {
 
     this.replacement = (typeof data === "function" ? data() : data) as string | Promise<string>;
     if (!(this.flag instanceof RegExp)) this.flag = regexpEscape(this.flag);
+    this._errorOnNoChange = Object.hasOwn(this.config, "errorOnNoChange")
+      ? this.config["errorOnNoChange"]
+      : false;
   }
 
   override async invokeBang(): Promise<void> {
@@ -76,6 +97,8 @@ export class InjectIntoFile extends EmptyDirectory {
         )
       ) {
         this.sayStatus("invoke");
+      } else if (rtest(this._errorOnNoChange)) {
+        throw new Error(`The content of ${this.destination} did not change`);
       } else if (await this.isReplacementPresent()) {
         this.sayStatus("unchanged", { color: ":blue" });
       } else {

@@ -40,6 +40,16 @@ export const Shellwords = {
   },
 
   /**
+   * `vendor/ruby/v3.3.11/lib/shellwords.rb:119` — `Shellwords.split`, the alias of
+   * `shellsplit`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Shellwords.split`.
+   */
+  split(line: string): string[] {
+    return Shellwords.shellwords(line);
+  },
+
+  /**
    * `vendor/ruby/v3.3.11/lib/shellwords.rb:150` — `Shellwords.escape`.
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Shellwords.escape`.

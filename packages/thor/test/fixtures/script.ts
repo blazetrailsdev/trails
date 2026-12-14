@@ -112,6 +112,19 @@ export class MyScript extends Thor {
     klass.desc("send", "send as a command name");
     (this as unknown as ThorClass).methodAdded("send");
 
+    klass.desc(
+      "potentially_ambiguous",
+      "not really ambiguous because conflicting command is hidden",
+    );
+    (this as unknown as ThorClass).methodAdded("potentially_ambiguous");
+
+    klass.desc(
+      "potentially_ambiguous_but_hidden",
+      "not considered for ambiguous check because it's hidden",
+      { hide: true },
+    );
+    (this as unknown as ThorClass).methodAdded("potentially_ambiguous_but_hidden");
+
     klass.desc("what", "what");
   }
 
@@ -162,6 +175,14 @@ export class MyScript extends Thor {
 
   send() {
     return true;
+  }
+
+  potentially_ambiguous() {
+    return true;
+  }
+
+  potentially_ambiguous_but_hidden() {
+    return false;
   }
 
   protected methodMissing(meth: string, ...args: unknown[]) {
