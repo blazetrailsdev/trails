@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { expandCacheKey } from "../../lib/cache.js";
 import { Entry } from "../../lib/cache/entry.js";
+import { MemoryStore } from "../../lib/cache/memory-store.js";
+import { assertNil } from "../../lib/testing/assertions.js";
 import { setEnv, env } from "@blazetrails/ruby-compat/process-adapter";
 
 function withEnv(kv: Record<string, string>, fn: () => void) {
@@ -89,6 +91,16 @@ describe("CacheKeyTest", () => {
 
   it("expand cache key of array like object", () => {
     expect(expandCacheKey(["foo", "bar", "baz"].values())).toBe("foo/bar/baz");
+  });
+
+  it("set and get namespace", () => {
+    const cache = new MemoryStore();
+    assertNil(cache.namespace);
+    cache.namespace = "test";
+    expect(cache.namespace).toBe("test");
+
+    cache.namespace = "test2";
+    expect(cache.namespace).toBe("test2");
   });
 
   it("expand cache key prefers cache key with version over cache key", () => {

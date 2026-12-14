@@ -11,6 +11,16 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
           'redis_cache_store_test.rb:345 `assert_kind_of ::Redis, wrapped_redis` — `ConnectionPool::Wrapper` is a `BasicObject` that answers `kind_of?` by checking a connection out, and a checkout is async (CLAUDE.md, "Every promise has an owner"), so `instanceof` cannot be delegated to the pooled Redis',
       },
     ],
+  "activesupport:cache/stores/redis_cache_store_test.rb › RedisDistributedConnectionPoolBehaviorTest › no connection pooling by default when already wrapped in a pool":
+    [
+      {
+        kind: "assert_kind_of",
+        value: null,
+        as: null,
+        reason:
+          'redis_cache_store_test.rb:345 `assert_kind_of ::Redis, wrapped_redis` — `ConnectionPool::Wrapper` is a `BasicObject` that answers `kind_of?` by checking a connection out, and a checkout is async (CLAUDE.md, "Every promise has an owner"), so `instanceof` cannot be delegated to the pooled Redis',
+      },
+    ],
   "activesupport:core_ext/duration_test.rb › DurationTest › is a": [
     {
       kind: "assert_kind_of",

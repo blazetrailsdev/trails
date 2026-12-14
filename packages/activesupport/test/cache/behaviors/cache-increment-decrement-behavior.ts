@@ -47,6 +47,19 @@ export function cacheIncrementDecrementBehavior(host: CacheIncrementDecrementBeh
     expect(missing).toBe(isMemCacheStore ? 0 : -100);
   });
 
+  it("read counter and write counter", async () => {
+    const cache = host.lookupStore();
+    const key = uniqueKey();
+    await cache.writeCounter(key, 1);
+    expect(Number(await cache.read(key, { raw: true }))).toBe(1);
+
+    expect(await cache.readCounter(key)).toBe(1);
+    expect(await cache.increment(key)).toBe(2);
+    expect(await cache.readCounter(key)).toBe(2);
+
+    assertNil(await cache.readCounter(uniqueKey()));
+  });
+
   it("ttl isnt updated", async () => {
     const cache = host.lookupStore();
     const key = uniqueKey();

@@ -555,6 +555,23 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
     expect(await cache.deleteMulti([])).toBe(0);
   });
 
+  it("delete multi does not mutate names", async () => {
+    const key = alphanumeric();
+    const otherKey = alphanumeric();
+    const names = Object.freeze([key, otherKey]) as string[];
+
+    await cache.write(key, "bar");
+    await cache.write(otherKey, "world");
+    expect(await cache.deleteMulti(names)).toBe(2);
+    expect(names).toEqual([key, otherKey]);
+
+    await cache.write(key, "bar");
+    await cache.write(otherKey, "world");
+    expect(await cache.deleteMulti(names)).toBe(2);
+    assertNot(await cache.isExist(key));
+    assertNot(await cache.isExist(otherKey));
+  });
+
   // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("original store objects should not be immutable", async () => {
     const bar = "bar";
@@ -878,6 +895,20 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
     const cache = host.lookupStore({ raw: true });
     await cache.write("foo", "bar");
     expect(await cache.read("foo")).toBe("bar");
+  });
+
+  it("max key size", async () => {
+    const cache = host.lookupStore({ maxKeySize: 64 });
+    const key = "foobar".repeat(20);
+    await cache.write(key, "bar");
+    expect(await cache.read(key)).toBe("bar");
+  });
+
+  it("max key size disabled", async () => {
+    const cache = host.lookupStore({ maxKeySize: false });
+    const key = "a".repeat(1000);
+    await cache.write(key, "bar");
+    expect(await cache.read(key)).toBe("bar");
   });
 }
 

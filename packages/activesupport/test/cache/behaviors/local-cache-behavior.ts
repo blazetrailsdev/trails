@@ -6,8 +6,7 @@ import type { Store, StoreOptions } from "../../../lib/cache/store.js";
 import type { LocalStore } from "../../../lib/cache/strategy/local-cache.js";
 import type { Middleware } from "../../../lib/cache/strategy/local-cache-middleware.js";
 import { plusWithDuration } from "../../../lib/core-ext/time/calculations.js";
-import { Notifications } from "../../../lib/notifications.js";
-import type { Event } from "../../../lib/notifications/instrumenter.js";
+import { captureNotifications } from "../../../lib/testing/notification-assertions.js";
 import { assert, assertNil, assertNot } from "../../../lib/testing/assertions.js";
 import { travelTo } from "../../../lib/testing/time-helpers.js";
 
@@ -41,25 +40,15 @@ export function localCacheBehavior(host?: LocalCacheBehaviorHost): void {
     peek = host.lookupStore({ expiresIn: 60 });
   });
 
-  async function withInstrumentation(method: string, block: () => unknown): Promise<Event[]> {
-    const eventName = `cache_${method}.active_support`;
-    const events: Event[] = [];
-    try {
-      Notifications.subscribe(eventName, (event) => events.push(event));
-      await block();
-      return events;
-    } finally {
-      Notifications.unsubscribe(eventName);
-    }
-  }
-
   it("instrumentation with local cache", async () => {
     const key = crypto.randomUUID();
-    let events = await withInstrumentation("write", () => cache.write(key, crypto.randomUUID()));
+    let events = await captureNotifications("cache_write.active_support", () =>
+      cache.write(key, crypto.randomUUID()),
+    );
     expect(events[0].payload.store).toBe(rbModName(cache.constructor));
 
     await cache.withLocalCache(async () => {
-      events = await withInstrumentation("read", async () => {
+      events = await captureNotifications("cache_read.active_support", async () => {
         await cache.read(key);
         await cache.read(key);
       });
@@ -299,6 +288,26 @@ export function localCacheBehavior(host?: LocalCacheBehaviorHost): void {
 
       results = await peek.readMulti(knownMissingKey, existingKey, unknownKey);
       expect(Object.fromEntries(results)).toEqual(expected);
+    });
+  });
+
+  it("local cache of fetch multi preserves order", async () => {
+    const firstKey = crypto.randomUUID();
+    const cachedKey = crypto.randomUUID();
+    const lastKey = crypto.randomUUID();
+
+    await cache.withLocalCache(async () => {
+      await cache.increment(cachedKey);
+
+      const results = await cache.fetchMulti(
+        firstKey,
+        cachedKey,
+        lastKey,
+        (key) => `yielded-${key}`,
+      );
+
+      expect([...results.keys()]).toEqual([firstKey, cachedKey, lastKey]);
+      expect(results.get(cachedKey)).not.toEqual(`yielded-${cachedKey}`);
     });
   });
 

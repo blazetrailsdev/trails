@@ -9,7 +9,7 @@ import { Store, inspectOptions } from "./store.js";
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
 export interface NullStore extends Pick<
   Included<typeof LocalCache>,
-  "withLocalCache" | "middleware"
+  "withLocalCache" | "newLocalCache" | "unsetLocalCache" | "localCache" | "middleware"
 > {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

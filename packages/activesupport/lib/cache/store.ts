@@ -10,9 +10,12 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
+import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
+import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Coder, type CoderCompressor, type CoderSerializer } from "./coder.js";
 import { SerializerWithFallback, type Serializer } from "./serializer-with-fallback.js";
+import { Digest } from "../digest.js";
 import { deflate, inflate } from "../gzip.js";
 import { DeserializationError } from "./deserialization-error.js";
 import { Notifications } from "../notifications.js";
@@ -39,13 +42,17 @@ export const UNIVERSAL_OPTIONS: readonly string[] = Object.freeze([
   "raceConditionTtl",
   "serializer",
   "skipNil",
+  "raw",
+  "maxKeySize",
 ]);
 
 export const OPTION_ALIASES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   expiresIn: Object.freeze(["expireIn", "expiredIn"]),
 });
 
-const DEFAULT_POOL_OPTIONS: StoreOptions = { size: 5, timeout: 5 };
+export const DEFAULT_POOL_OPTIONS: Readonly<StoreOptions> = Object.freeze({ size: 5, timeout: 5 });
+
+export const MAX_KEY_SIZE = 250;
 
 const Zlib: CoderCompressor = { deflate, inflate };
 
@@ -135,6 +142,8 @@ export abstract class Store {
 
   protected coder: CacheCoder;
   protected coderSupportsCompression: boolean;
+  /** @internal */
+  private _maxKeySize: number | false;
 
   constructor(options?: StoreOptions) {
     this.options = options ? this.validateOptions(Store.normalizeOptions({ ...options })) : {};
@@ -143,6 +152,9 @@ export abstract class Store {
     if (this.options.compressThreshold == null || this.options.compressThreshold === false) {
       this.options.compressThreshold = DEFAULT_COMPRESS_LIMIT;
     }
+
+    this._maxKeySize = (this.options.maxKeySize ?? MAX_KEY_SIZE) as number | false;
+    delete this.options.maxKeySize;
 
     const hadCoder = "coder" in this.options;
     let coder = this.options.coder as CacheCoder | null | undefined;
@@ -427,6 +439,17 @@ export abstract class Store {
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support decrement`);
   }
 
+  async readCounter(name: unknown, options: StoreOptions = {}): Promise<number | bigint | null> {
+    options = { ...this.mergedOptions(options), raw: true };
+    const value = await this.read(name, options);
+    return value == null ? null : toI(value);
+  }
+
+  async writeCounter(name: unknown, value: unknown, options: StoreOptions = {}): Promise<boolean> {
+    options = { ...this.mergedOptions(options), raw: true };
+    return await this.write(name, toI(value), options);
+  }
+
   async cleanup(_options?: StoreOptions): Promise<void> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support cleanup`);
@@ -435,6 +458,14 @@ export abstract class Store {
   async clear(_options?: StoreOptions): Promise<unknown> {
     // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(`${rbModName(this.constructor)} does not support clear`);
+  }
+
+  get namespace(): unknown {
+    return this.options.namespace ?? null;
+  }
+
+  set namespace(namespace: unknown) {
+    this.options.namespace = namespace;
   }
 
   protected instrument<T>(
@@ -654,9 +685,26 @@ export abstract class Store {
   }
 
   protected async normalizeKey(key: unknown, options?: StoreOptions): Promise<string | Uint8Array> {
+    key = await this.expandAndNamespaceKey(key, options);
+    return this.truncateKey(key as string);
+  }
+
+  protected async expandAndNamespaceKey(key: unknown, options?: StoreOptions): Promise<string> {
     const strKey = await this.expandedKey(key);
     if (!strKey) throw new ArgumentError("key cannot be blank");
     return this.namespaceKey(strKey, options);
+  }
+
+  protected truncateKey(key: string): string | Uint8Array {
+    if (key != null && this._maxKeySize !== false && rbStrBytesize(key) > this._maxKeySize) {
+      const suffix = `:hash:${Digest.hexdigest(key)}`;
+      const truncateAt = this._maxKeySize - rbStrBytesize(suffix);
+      key = rbStrByteslice(key, 0, truncateAt)!;
+      key = scrub(key, "");
+      return `${key}${suffix}`;
+    } else {
+      return key;
+    }
   }
 
   protected keyMatcher(pattern: RegExp, options: StoreOptions): RegExp {

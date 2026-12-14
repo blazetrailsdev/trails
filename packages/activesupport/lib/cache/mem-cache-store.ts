@@ -8,26 +8,30 @@ import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { ActiveSupport } from "../namespaces.js";
 import { extractOptionsBang } from "../core-ext/array/extract-options.js";
-import { Digest } from "../digest.js";
 import { minutes } from "../duration.js";
 import { currentErrorReporter } from "../error-reporter.js";
 import { Entry } from "./entry.js";
 import type { CacheStore } from "./index.js";
 import { DeserializationError } from "./deserialization-error.js";
 import { LocalCache } from "./strategy/local-cache.js";
-import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
+import {
+  MAX_KEY_SIZE,
+  Store,
+  UNIVERSAL_OPTIONS,
+  inspectOptions,
+  type StoreOptions,
+} from "./store.js";
 
 type MemCacheClient = Client | ConnectionPool<Client>;
 
 export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
-export const KEY_MAX_SIZE = 250;
 // eslint-disable-next-line no-control-regex
 export const ESCAPE_KEY_CHARS = /[\x00-\x20%\x7F-\xFF]/g;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
 export interface MemCacheStore extends Pick<
   Included<typeof LocalCache>,
-  "withLocalCache" | "middleware"
+  "withLocalCache" | "newLocalCache" | "unsetLocalCache" | "localCache" | "middleware"
 > {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -68,6 +72,7 @@ export class MemCacheStore extends Store implements CacheStore {
       options.skipNil = !options.cacheNils;
       delete options.cacheNils;
     }
+    options.maxKeySize ||= MAX_KEY_SIZE;
     super(options);
 
     const first = addresses[0];
@@ -219,22 +224,15 @@ export class MemCacheStore extends Store implements CacheStore {
 
   /** @internal */
   protected override async normalizeKey(key: unknown, options?: StoreOptions): Promise<string> {
-    key = await super.normalizeKey(key, options);
+    key = await this.expandAndNamespaceKey(key, options);
     if (typeof key === "string") {
       key = Array.from(b(key), (byte) => String.fromCharCode(byte)).join("");
       key = (key as string).replace(
         ESCAPE_KEY_CHARS,
         (match) => `%${match.charCodeAt(0).toString(16).toUpperCase()}`,
       );
-
-      if ((key as string).length > KEY_MAX_SIZE) {
-        const keySeparator = ":hash:";
-        const keyHash = Digest.hexdigest(key as string);
-        const keyTrimSize = KEY_MAX_SIZE - keySeparator.length - keyHash.length;
-        key = `${(key as string).slice(0, keyTrimSize)}${keySeparator}${keyHash}`;
-      }
     }
-    return key as string;
+    return this.truncateKey(key as string) as string;
   }
 
   /** @internal */

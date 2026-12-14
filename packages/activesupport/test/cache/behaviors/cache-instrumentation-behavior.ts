@@ -1,8 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { Notifications } from "../../../lib/notifications.js";
-import type { Event } from "../../../lib/notifications/instrumenter.js";
 import type { Store, StoreOptions } from "../../../lib/cache/store.js";
+import { captureNotifications } from "../../../lib/testing/notification-assertions.js";
 import { assertSame } from "../../../lib/testing/assertions.js";
 
 /** @internal */
@@ -18,19 +17,6 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     cache = host.lookupStore();
   });
 
-  async function withInstrumentation(method: string, block: () => unknown): Promise<Event[]> {
-    const eventName = `cache_${method}.active_support`;
-
-    const events: Event[] = [];
-    try {
-      Notifications.subscribe(eventName, (event) => events.push(event));
-      await block();
-      return events;
-    } finally {
-      Notifications.unsubscribe(eventName);
-    }
-  }
-
   async function normalizedKey(key: string, options?: StoreOptions): Promise<string> {
     return await (
       cache as unknown as { normalizeKey(key: string, options?: StoreOptions): Promise<string> }
@@ -44,7 +30,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const value2 = crypto.randomUUID();
     const writes = { [key1]: value1, [key2]: value2 };
 
-    const events = await withInstrumentation("write_multi", async () => {
+    const events = await captureNotifications("cache_write_multi.active_support", async () => {
       await cache.writeMulti(writes);
     });
 
@@ -61,7 +47,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
 
     const key2 = crypto.randomUUID();
 
-    const events = await withInstrumentation("read_multi", async () => {
+    const events = await captureNotifications("cache_read_multi.active_support", async () => {
       await cache.fetchMulti(key2, key1, (key) => `${key}${key}`);
     });
 
@@ -73,25 +59,17 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
   });
 
   it("fetch multi instrumentation order of operations", async () => {
-    const operations: string[] = [];
-    const callback = (event: Event): void => {
-      operations.push(event.name);
-    };
-
     const key1 = crypto.randomUUID();
     const key2 = crypto.randomUUID();
 
-    const subscription = Notifications.subscribe(
+    const operations = await captureNotifications(
       /^cache_(read_multi|write_multi)\.active_support$/,
-      callback,
+      async () => {
+        await cache.fetchMulti(key1, key2, (key) => `${key}${key}`);
+      },
     );
-    try {
-      await cache.fetchMulti(key1, key2, (key) => `${key}${key}`);
-    } finally {
-      Notifications.unsubscribe(subscription);
-    }
 
-    expect(operations).toEqual([
+    expect(operations.map((e) => e.name)).toEqual([
       "cache_read_multi.active_support",
       "cache_write_multi.active_support",
     ]);
@@ -103,7 +81,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
 
     const key2 = crypto.randomUUID();
 
-    const events = await withInstrumentation("read_multi", async () => {
+    const events = await captureNotifications("cache_read_multi.active_support", async () => {
       await cache.readMulti(key2, key1);
     });
 
@@ -117,7 +95,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const key = crypto.randomUUID();
     await cache.write(key, crypto.randomUUID());
 
-    const events = await withInstrumentation("read", async () => {
+    const events = await captureNotifications("cache_read.active_support", async () => {
       await cache.read(key);
     });
 
@@ -130,7 +108,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
   it("write instrumentation", async () => {
     const key = crypto.randomUUID();
 
-    const events = await withInstrumentation("write", async () => {
+    const events = await captureNotifications("cache_write.active_support", async () => {
       await cache.write(key, crypto.randomUUID());
     });
 
@@ -143,7 +121,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const key = crypto.randomUUID();
 
     const options = { namespace: "foo" };
-    const events = await withInstrumentation("delete", async () => {
+    const events = await captureNotifications("cache_delete.active_support", async () => {
       await cache.delete(key, options);
     });
 
@@ -158,7 +136,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const key2 = crypto.randomUUID();
 
     const options = { namespace: "foo" };
-    const events = await withInstrumentation("delete_multi", async () => {
+    const events = await captureNotifications("cache_delete_multi.active_support", async () => {
       await cache.deleteMulti([key2, key1], options);
     });
 
@@ -174,7 +152,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const key1 = crypto.randomUUID();
     await cache.write(key1, 0);
 
-    const events = await withInstrumentation("increment", async () => {
+    const events = await captureNotifications("cache_increment.active_support", async () => {
       await cache.increment(key1);
     });
 
@@ -187,7 +165,7 @@ export function cacheInstrumentationBehavior(host: CacheInstrumentationBehaviorH
     const key1 = crypto.randomUUID();
     await cache.write(key1, 0);
 
-    const events = await withInstrumentation("decrement", async () => {
+    const events = await captureNotifications("cache_decrement.active_support", async () => {
       await cache.decrement(key1);
     });
 

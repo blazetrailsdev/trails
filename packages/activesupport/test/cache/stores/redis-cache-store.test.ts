@@ -1,7 +1,14 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionPool } from "@blazetrails/connection-pool";
-import { BaseConnectionError, Client, CommandError, Distributed, Redis } from "@blazetrails/redis";
+import {
+  BaseConnectionError,
+  Client,
+  CommandError,
+  Distributed,
+  Redis,
+  RedisClientError,
+} from "@blazetrails/redis";
 
 const redisNew = vi.hoisted(() => vi.fn());
 vi.mock("@blazetrails/redis/redis.js", async (importOriginal) => {
@@ -232,9 +239,9 @@ describe.skipIf(!REDIS_UP)("RedisCacheStoreCommonBehaviorTest", () => {
         String(key).repeat(2),
       );
     expect(mget).toHaveBeenCalledWith(
-      ...["custom-namespace:a", "custom-namespace:b", "custom-namespace:c"].map((k) =>
-        Buffer.from(k),
-      ),
+      "custom-namespace:a",
+      "custom-namespace:b",
+      "custom-namespace:c",
     );
   });
 
@@ -323,26 +330,28 @@ describe.skipIf(!REDIS_UP)("RedisCacheStoreCommonBehaviorTest", () => {
   });
 });
 
+async function emulatingLatency(block: () => Promise<void>): Promise<void> {
+  const get = Redis.prototype.get;
+  vi.spyOn(Redis.prototype, "get").mockImplementation(async function (
+    this: Redis,
+    ...args: Parameters<Redis["get"]>
+  ) {
+    if (/latency/.test(String(args[0]))) await new Promise((r) => setTimeout(r, 200));
+    return get.apply(this, args);
+  });
+  try {
+    await block();
+  } finally {
+    vi.restoreAllMocks();
+  }
+}
+
 describe.skipIf(!REDIS_UP)("ConnectionPoolBehaviorTest", () => {
   storeTest();
   connectionPoolBehavior({
     store: [":redis_cache_store"],
     storeOptions: () => ({ url: REDIS_URL }),
-    emulatingLatency: async (block) => {
-      const get = Redis.prototype.get;
-      vi.spyOn(Redis.prototype, "get").mockImplementation(async function (
-        this: Redis,
-        ...args: Parameters<Redis["get"]>
-      ) {
-        if (/latency/.test(String(args[0]))) await new Promise((r) => setTimeout(r, 200));
-        return get.apply(this, args);
-      });
-      try {
-        await block();
-      } finally {
-        vi.restoreAllMocks();
-      }
-    },
+    emulatingLatency,
   });
 
   it("pool options work", async () => {
@@ -396,9 +405,68 @@ describe.skipIf(!REDIS_UP)("ConnectionPoolBehaviorTest", () => {
   });
 });
 
+describe.skipIf(!REDIS_UP)("RedisDistributedConnectionPoolBehaviorTest", () => {
+  storeTest();
+  connectionPoolBehavior({
+    store: [":redis_cache_store"],
+    storeOptions: () => ({ url: REDIS_URLS }),
+    emulatingLatency,
+  });
+
+  it("pool options work", async () => {
+    const cache = cacheLookupStore(":redis_cache_store", {
+      url: REDIS_URLS,
+      pool: { size: 2, timeout: 1 },
+    }) as RedisCacheStore;
+    sockets.push(cache);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(2);
+    expect(pool._timeout).toBe(1);
+  });
+
+  it("connection pooling by default", async () => {
+    const cache = cacheLookupStore(":redis_cache_store", { url: REDIS_URL }) as RedisCacheStore;
+    sockets.push(cache);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(5);
+    expect(pool._timeout).toBe(5);
+  });
+
+  it("no connection pooling by default when already a pool", async () => {
+    const redis = new ConnectionPool(
+      { size: 10, timeout: 2.5 },
+      () => new Redis({ url: REDIS_URL }),
+    );
+    const cache = cacheLookupStore(":redis_cache_store", { redis }) as RedisCacheStore;
+    sockets.push(cache);
+    const pool = cache.redis as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool).toBe(redis);
+    expect(pool.size).toBe(10);
+    expect(pool._timeout).toBe(2.5);
+  });
+
+  it("no connection pooling by default when already wrapped in a pool", async () => {
+    const redis = new ConnectionPool.Wrapper(
+      { size: 10, timeout: 2.5 },
+      () => new Redis({ url: REDIS_URL }),
+    );
+    const cache = cacheLookupStore(":redis_cache_store", { redis }) as RedisCacheStore;
+    sockets.push(cache);
+    const wrappedRedis = cache.redis as unknown as typeof redis;
+    expect(wrappedRedis).toBe(redis);
+    const pool = wrappedRedis.wrappedPool() as unknown as { size: number; _timeout: unknown };
+    expect(pool).toBeInstanceOf(ConnectionPool);
+    expect(pool.size).toBe(10);
+    expect(pool._timeout).toBe(2.5);
+  });
+});
+
 function emulatingUnavailability(
   namespace: () => string,
-  client: "unavailable" | "maxClientsReached",
+  client: "unavailable" | "maxClientsReached" | "redisClientError",
   options: StoreOptions = {},
 ): (block: (cache: Store) => Promise<unknown>) => Promise<void> {
   return async (block) => {
@@ -406,6 +474,13 @@ function emulatingUnavailability(
       vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
         new CommandError("ERR max number of clients reached"),
       );
+    } else if (client === "redisClientError") {
+      vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
+        new RedisClientError("RedisClient::Error", "RedisClient::Error"),
+      );
+      vi.spyOn(Client, "translateErrorBang").mockImplementation((error) => {
+        throw error;
+      });
     } else {
       vi.spyOn(Client.prototype as never, "ensureConnected").mockRejectedValue(
         new BaseConnectionError(),
@@ -467,6 +542,14 @@ describe.skipIf(!REDIS_UP)("FailureRaisingFromMaxClientsReachedErrorTest", () =>
       raiseException,
     ),
     unavailableError: CommandError,
+  });
+});
+
+describe.skipIf(!REDIS_UP)("FailureSafetyFromRedisClientErrorTest", () => {
+  const t = storeTest();
+  failureSafetyBehavior({
+    lookupStore: t.lookupStore,
+    emulatingUnavailability: emulatingUnavailability(t.namespace, "redisClientError"),
   });
 });
 
