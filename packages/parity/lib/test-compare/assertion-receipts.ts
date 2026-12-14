@@ -44,8 +44,12 @@ for (const parent of ["packages", "examples"])
     const file = new URL(`${parent}/${dir}/parity/assertion-receipts.ts`, ROOT_URL);
     if (!existsSync(file)) continue;
     const records = (await import(file.href)) as Record<string, Record<string, AssertionReceipt[]>>;
-    for (const [name, record] of Object.entries(records))
-      ASSERTION_RECEIPTS_BY_PACKAGE[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = record;
+    for (const [name, record] of Object.entries(records)) {
+      const pkg = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      if (Object.hasOwn(ASSERTION_RECEIPTS_BY_PACKAGE, pkg))
+        throw new Error(`${file.pathname}: another package already exports \`${name}\``);
+      ASSERTION_RECEIPTS_BY_PACKAGE[pkg] = record;
+    }
   }
 
 /**

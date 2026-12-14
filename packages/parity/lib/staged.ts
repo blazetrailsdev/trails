@@ -153,8 +153,8 @@ function run(fix: string, cmd: string, ...args: string[]): void {
  * `docs/ruby-ts-conventions.md`, `papers.lock.json` with `LICENSES.md`, and the
  * constant tables. An added or removed class, constant or namespace also changes
  * `constant-residue.json`, whose pairing needs a current build. A generator that
- * fails fails the commit and names its command. A vendored clone the papers read and
- * this worktree lacks is linked first. Tables a convention or config change may stale in
+ * fails fails the commit and names its command. A vendored clone this
+ * worktree lacks is linked before a generator that reads `vendor/`. Tables a convention or config change may stale in
  * every package are named and left, since rewriting them all takes minutes. The generators read the working
  * tree, so a partially staged input is read whole.
  */
@@ -172,7 +172,8 @@ export async function main(): Promise<void> {
   const parity = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
   if (todo.conventions)
     run("pnpm parity:api:conventions", "node", parity, "parity:api:conventions");
-  const missing = todo.papers ? missingClones(SOURCES, existsSync) : [];
+  const readsVendor = todo.papers || todo.tables.length + todo.records.length > 0;
+  const missing = readsVendor ? missingClones(SOURCES, existsSync) : [];
   if (missing.length > 0) {
     console.log(`staged: this worktree's vendor/ lacks ${missing.join(", ")}`);
     run("pnpm vendor:link", "bash", "scripts/link-vendor.sh");

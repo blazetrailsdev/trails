@@ -51,6 +51,7 @@
   "vendor/sources.test.ts": [
     "has an entry for every source",
     "PACKAGES key",
-    "returns exactly the packages' own parity units"
+    "returns exactly the packages' own parity units",
+    "declares the i18n source"
   ]
 }
