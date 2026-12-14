@@ -44,6 +44,7 @@
     "packages/parity/test/test-compare/assertion-receipts.test.ts",
     "packages/parity/test/test-compare/compare.test.ts",
     "packages/parity/test/test-compare/gate-check.test.ts",
+    "packages/parity/test/test-compare/orchestrate.test.ts",
     "packages/parity/test/unported-files.test.ts",
     "packages/parity/test/unported-overmatch.test.ts",
     "scripts/actionview-test-case-dist.test.ts",
