@@ -55,9 +55,10 @@ describe("Sessions::TransfersControllerTest", () => {
     const transferId = user.transferId();
     const stale = (await User.find(user.id)) as User;
     await ((await User.find(user.id)) as User).updateBang({ password: "a new secret123456" });
-    vi.spyOn(User, "findByTransferId").mockImplementation(async (id: string) =>
-      id === transferId ? stale : null,
-    );
+    vi.spyOn(User, "findByTransferId").mockImplementation(async (id: string) => {
+      if (id !== transferId) throw new Error(`unexpected User.findByTransferId(${id})`);
+      return stale;
+    });
 
     await assertNoDifference(
       async () => (await Session.count()) as number,

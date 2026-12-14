@@ -76,7 +76,7 @@ describe("WebPush::PersistentRequestTest", () => {
         urgency: "high",
       }),
     ).rejects.toThrow(PinnedToIp);
-    expect(open).not.toHaveBeenCalledWith(host, 443, null, null);
+    expect(open).not.toHaveBeenCalledWith(host, expect.anything(), null, null);
     expect(open).toHaveBeenCalledExactlyOnceWith(WEB_PUSH_PUBLIC_TEST_IP, 443, null, null);
   });
 
@@ -95,7 +95,7 @@ describe("WebPush::PersistentRequestTest", () => {
           urgency: "high",
         }),
       ).rejects.toThrow(PinnedToIp);
-      expect(open).not.toHaveBeenCalledWith("proxy.internal", 3128, null, null);
+      expect(open).not.toHaveBeenCalledWith("proxy.internal", expect.anything(), null, null);
       expect(open).toHaveBeenCalledExactlyOnceWith(WEB_PUSH_PUBLIC_TEST_IP, 443, null, null);
     });
   });

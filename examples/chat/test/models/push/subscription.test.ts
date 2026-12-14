@@ -225,7 +225,9 @@ describe("Push::SubscriptionTest", () => {
     await (await subscription.notification({ title: "t", body: "b", path: "/" })).deliver();
     expect(payloadSend).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: expect.stringMatching(/"options":\{.*"data":\{.*"badge":2\b/),
+        message: expect.toSatisfy(
+          (message: string) => JSON.parse(message).options.data.badge === 2,
+        ),
       }),
     );
   });

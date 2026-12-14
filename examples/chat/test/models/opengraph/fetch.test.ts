@@ -91,7 +91,7 @@ describe("Opengraph::FetchTest", () => {
     const open = interruptConnections("dns_not_rebound");
 
     await expect(fetch.fetchDocument(url)).rejects.toThrow("dns_not_rebound");
-    expect(open).not.toHaveBeenCalledWith(url.host, 443, null, null);
+    expect(open).not.toHaveBeenCalledWith(url.host, expect.anything(), null, null);
     expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 443, null, null);
   });
 
@@ -108,7 +108,7 @@ describe("Opengraph::FetchTest", () => {
     await expect(
       fetch.fetchDocument(URI.parse("https://www.other.com/") as URL, { ip: "1.2.3.4" }),
     ).rejects.toThrow("dns_not_rebound");
-    expect(open).not.toHaveBeenCalledWith(url.host, 443, null, null);
+    expect(open).not.toHaveBeenCalledWith(url.host, expect.anything(), null, null);
     expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 443, null, null);
   });
 
@@ -124,7 +124,7 @@ describe("Opengraph::FetchTest", () => {
       const open = interruptConnections("not_proxied");
 
       await expect(fetch.fetchDocument(localUrl, { ip: "1.2.3.4" })).rejects.toThrow("not_proxied");
-      expect(open).not.toHaveBeenCalledWith("proxy.internal", 3128, null, null);
+      expect(open).not.toHaveBeenCalledWith("proxy.internal", expect.anything(), null, null);
       expect(open).toHaveBeenCalledExactlyOnceWith("1.2.3.4", 80, null, null);
     } finally {
       for (const [k, v] of Object.entries(saved)) {

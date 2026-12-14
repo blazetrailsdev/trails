@@ -198,8 +198,7 @@ function isReceiverExpect(call: ts.CallExpression): boolean {
  * private helpers bare (`assert_recognizes`, `actionpack/test/controller/resources_test.rb:1178-1470`),
  * and trails calls the ported `TestCase` methods on `self()`, the `testCase`
  * fixture, or the suite's `tc` / `t` instance (`tc = new ResourcesTest(task.name)`,
- * `t = testCase as TestRoutingMapper`). A local opened with `openSession()` is
- * one too: Rails asserts on the session (`other_device.assert_response :success`).
+ * `t = testCase as TestRoutingMapper`).
  */
 function isTestObject(owner: ts.Expression): boolean {
   if (ts.isCallExpression(owner)) owner = owner.arguments.length === 0 ? owner.expression : owner;
@@ -218,7 +217,6 @@ function isTestObject(owner: ts.Expression): boolean {
   );
 }
 
-/** Does this file open a session into a `const` of this name? */
 function isOpenedSession(name: ts.Identifier): boolean {
   return new RegExp(`\\bconst ${name.text} = ([\\w.()]+\\.)?openSession\\(`).test(
     name.getSourceFile().text,
@@ -583,7 +581,6 @@ function collectAssertionKinds(
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
           const value = literalToken(n.arguments[0], sourceFile);
-          // CONTRIBUTING.md, "Porting a Minitest assertion": `assert_empty` is `toHaveLength(0)`.
           if (matcher.endsWith("toHaveLength") && value === "n:0") {
             kinds.push(matcher.replace("toHaveLength", "toBeEmpty"));
             values.push(null);

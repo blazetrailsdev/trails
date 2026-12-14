@@ -90,9 +90,9 @@ describe("ContentSecurityPolicyTest", () => {
     expect(
       sources.filter((source) => /^([a-z]+:\/\/)?[^/']+\/?$/.test(source)),
       message,
-    ).toEqual([]);
+    ).toHaveLength(0);
     for (const href of hrefs)
-      expect(isAllowedByPath(sources, href), `${href} ${message}`).toBe(true);
+      expect(isAllowedByPath(sources, href), `${href} ${message}`).toBeTruthy();
   }
 
   it("enforcing policy allows exactly the inline scripts the page carries", async () => {
