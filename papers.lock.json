@@ -992,6 +992,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/activesupport",
+        "@blazetrails/date",
         "@blazetrails/rack",
         "@blazetrails/rack-proxy",
         "@blazetrails/rake",
