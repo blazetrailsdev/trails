@@ -44,7 +44,9 @@ export const EagerLoad = {
     const paths: [string, string][] = [];
 
     let rootNamespace: object | null = null;
-    for (const dir of this._fs.walkUp(abspath)) {
+    const dirs: string[] = [];
+    this._fs.walkUp(abspath, (dir) => dirs.push(dir));
+    for (const dir of dirs) {
       if (this.isIgnoredPath(dir)) return;
       if (this.eagerLoadExclusions.has(dir)) return;
 
@@ -119,7 +121,9 @@ export const EagerLoad = {
     let rootNamespace: object | null = null;
     const paths: [string, string][] = [];
 
-    for (const dir of this._fs.walkUp(File.dirname(abspath))) {
+    const dirs: string[] = [];
+    this._fs.walkUp(File.dirname(abspath), (dir) => dirs.push(dir));
+    for (const dir of dirs) {
       if (this.isIgnoredPath(dir)) throw new ZeitwerkError(`${abspath} is ignored`);
 
       rootNamespace = this.roots[dir] ?? null;

@@ -216,7 +216,9 @@ export const Config = {
   isIgnores(this: Loader, abspath: string): boolean {
     if (this.ignoredPaths.size === 0) return false;
 
-    for (const path of this._fs.walkUp(abspath)) {
+    const paths: string[] = [];
+    this._fs.walkUp(abspath, (path) => paths.push(path));
+    for (const path of paths) {
       if (this.isIgnoredPath(path)) return true;
       if (this.isRootDir(path)) return false;
     }
@@ -259,7 +261,9 @@ export const Config = {
   isExcludedFromEagerLoad(this: Loader, abspath: string): boolean {
     if (this.eagerLoadExclusions.size === 0) return false;
 
-    for (const path of this._fs.walkUp(abspath)) {
+    const paths: string[] = [];
+    this._fs.walkUp(abspath, (path) => paths.push(path));
+    for (const path of paths) {
       if (this.eagerLoadExclusions.has(path)) return true;
       if (this.isRootDir(path)) return false;
     }

@@ -8,10 +8,10 @@ import type { Loader } from "../loader.js";
 type Entry = [basename: string, abspath: string, ftype: string];
 
 export class FileSystem {
-  private loader: Loader;
+  private _loader: Loader;
 
   constructor(loader: Loader) {
-    this.loader = loader;
+    this._loader = loader;
   }
 
   async ls(
@@ -27,9 +27,9 @@ export class FileSystem {
     for (const [basename, abspath, ftype] of children) {
       if (ftype === "directory") {
         if (!(await this.hasAtLeastOneRubyFile(abspath))) {
-          this.loader.__log(() => `directory ${abspath} is ignored because it has no Ruby files`);
+          this._loader.__log(() => `directory ${abspath} is ignored because it has no Ruby files`);
           continue;
-        } else if (collapse && this.loader.__isCollapse(abspath)) {
+        } else if (collapse && this._loader.__isCollapse(abspath)) {
           await this.ls(abspath, { collapse }, block);
           continue;
         }
@@ -39,10 +39,9 @@ export class FileSystem {
     }
   }
 
-  /** @internal */
-  *walkUp(abspath: string): Generator<string> {
+  walkUp(abspath: string, block: (abspath: string) => unknown): void {
     for (;;) {
-      yield abspath;
+      block(abspath);
       const [dirname, basename] = File.split(abspath);
       abspath = dirname;
       if (basename === "/") break;
@@ -50,11 +49,14 @@ export class FileSystem {
   }
 
   async hasExactlyOneNsfile(cref: Cref, dir: string): Promise<string | null> {
-    if (this.loader.nsfile == null) return null;
+    if (this._loader.nsfile == null) return null;
 
-    if (!this.loader.__isCollapseParent(dir)) {
-      const nsfileAbspath = File.join(dir, this.loader.nsfile);
-      if ((await File.isExistAsync(nsfileAbspath)) && !this.loader.__isIgnoredPath(nsfileAbspath)) {
+    if (!this._loader.__isCollapseParent(dir)) {
+      const nsfileAbspath = File.join(dir, this._loader.nsfile);
+      if (
+        (await File.isExistAsync(nsfileAbspath)) &&
+        !this._loader.__isIgnoredPath(nsfileAbspath)
+      ) {
         return nsfileAbspath;
       }
       return null;
@@ -67,7 +69,7 @@ export class FileSystem {
     while ((next = toVisit.shift()) !== undefined) {
       dir = next;
       for await (const [basename, abspath, ftype] of this.relevantDirEntries(dir)) {
-        if (ftype === "file" && basename === this.loader.nsfile) {
+        if (ftype === "file" && basename === this._loader.nsfile) {
           if (nsfile != null) {
             throw new ConflictingNamespaceDefinitionError(cref.path(), {
               location: nsfile,
@@ -75,7 +77,7 @@ export class FileSystem {
             });
           }
           nsfile = abspath;
-        } else if (ftype === "directory" && this.loader.__isCollapse(abspath)) {
+        } else if (ftype === "directory" && this._loader.__isCollapse(abspath)) {
           toVisit.push(abspath);
         }
       }
@@ -98,7 +100,7 @@ export class FileSystem {
   }
 
   isDir(path: string): Promise<boolean> {
-    const { _manifestChildren } = this.loader;
+    const { _manifestChildren } = this._loader;
     if (_manifestChildren != null) {
       return Promise.resolve(_manifestChildren[path] instanceof Set);
     }
@@ -110,7 +112,7 @@ export class FileSystem {
    * @noRailsEquivalent PERMANENT
    */
   _isExist(path: string): Promise<boolean> {
-    const { _manifestChildren } = this.loader;
+    const { _manifestChildren } = this._loader;
     if (_manifestChildren != null) return Promise.resolve(Object.hasOwn(_manifestChildren, path));
     return File.isExistAsync(path);
   }
@@ -138,12 +140,12 @@ export class FileSystem {
   /** @internal */
   private async *relevantDirEntries(dir: string): AsyncGenerator<Entry> {
     for await (const [basename, abspath, ftype] of this.eachRubyFileOrDirectory(dir)) {
-      if (this.loader.__isIgnoredPath(abspath)) continue;
+      if (this._loader.__isIgnoredPath(abspath)) continue;
 
       if (ftype === "file") {
         yield [basename, abspath, ftype];
       } else {
-        if (!this.loader.__isRootDir(abspath)) yield [basename, abspath, ftype];
+        if (!this._loader.__isRootDir(abspath)) yield [basename, abspath, ftype];
       }
     }
   }
@@ -151,7 +153,7 @@ export class FileSystem {
   /** @internal */
   private async *eachRubyFileOrDirectory(dir: string): AsyncGenerator<Entry> {
     const children = new Set(
-      this.loader._manifestChildren?.[dir] ?? (await Dir.childrenAsync(dir)),
+      this._loader._manifestChildren?.[dir] ?? (await Dir.childrenAsync(dir)),
     );
     for (const basename of children) {
       if (this.isHidden(basename)) continue;

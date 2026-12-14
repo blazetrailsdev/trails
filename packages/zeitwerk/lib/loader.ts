@@ -387,7 +387,9 @@ export class Loader {
 
     let rootNamespace: object | null = null;
 
-    for (const dir of this._fs.walkUp(walkUpFrom)) {
+    const dirs: string[] = [];
+    this._fs.walkUp(walkUpFrom, (dir) => dirs.push(dir));
+    for (const dir of dirs) {
       rootNamespace = this.roots[dir] ?? null;
       if (rootNamespace != null) break;
       if (this.isIgnoredPath(dir)) return null;
@@ -569,7 +571,9 @@ export class Loader {
   private _indexManifestPath(abspath: string, children: Set<string> | null): void {
     const index = this._manifestChildren!;
     index[abspath] ??= children;
-    for (const path of this._fs.walkUp(abspath)) {
+    const paths: string[] = [];
+    this._fs.walkUp(abspath, (path) => paths.push(path));
+    for (const path of paths) {
       if (Object.hasOwn(this.roots, path)) break;
       (index[File.dirname(path)] ??= new Set()).add(File.basename(path));
     }
