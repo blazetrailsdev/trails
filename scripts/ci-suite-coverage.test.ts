@@ -2286,7 +2286,6 @@ describe("CI runs every tooling test suite", () => {
       "ready_for_review",
     ]);
     expect(wf.concurrency.group).toBe("ci-${{ github.workflow }}-${{ github.ref }}");
-    // A re-run replays the event payload, so no job may read the labels from it.
     expect(yml).not.toContain("pull_request.labels");
     expect(wf.jobs.changes.outputs.labels).toBe("${{ steps.labels.outputs.labels }}");
 

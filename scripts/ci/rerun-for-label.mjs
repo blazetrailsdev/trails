@@ -1,24 +1,15 @@
 #!/usr/bin/env node
 import { fileURLToPath } from "node:url";
 
-/**
- * Re-runs a PR's CI after an opt-in label is added (ci-label.yml).
- *
- * ci.yml does not trigger on `labeled`: GitHub cannot filter that event by
- * label name, so each review-cycle label would start a full run beside the one
- * the commit already has. Its `changes` job reads the labels from the API, so a
- * re-run of the commit's run picks the new one up, where the event payload
- * would replay the old set. A re-run also replaces the run's own `CI` check,
- * so the result from before the label does not stay green beside it.
- */
-
 const POLL_MS = 5_000;
 const NO_RUN_MS = 120_000;
 const FORCE_CANCEL_MS = 180_000;
 const GIVE_UP_MS = 600_000;
 
 /**
- * What to do next for a label added at `labeledAt`.
+ * What to do next for a label added at `labeledAt`. GitHub's times are whole
+ * seconds, so a run that started in the label's second may have read the old
+ * labels and is re-run.
  *
  * @param {object} input
  * @param {string} input.sha the head the label was added on
@@ -33,7 +24,6 @@ export function nextStep({ sha, labeledAt, pr, runs }) {
   if (pr.head.sha !== sha) return { action: "done", reason: "a newer push reads the label itself" };
   const run = runs.find((r) => r.head_branch === pr.head.ref);
   if (!run) return { action: "wait", reason: "no CI run for this commit yet" };
-  // Both times are GitHub's, in whole seconds; a tie may have read the old labels.
   if (Date.parse(run.run_started_at) > Date.parse(labeledAt))
     return { action: "done", reason: `run ${run.id} started after the label`, run: run.id };
   if (run.status === "completed")
@@ -42,6 +32,19 @@ export function nextStep({ sha, labeledAt, pr, runs }) {
 }
 
 /**
+ * Re-runs a PR's CI after an opt-in label is added (ci-label.yml).
+ *
+ * ci.yml does not trigger on `labeled`: GitHub cannot filter that event by
+ * label name, so each review-cycle label would start a full run beside the one
+ * the commit already has. Its `changes` job reads the labels from the API, so a
+ * re-run of the commit's run picks the new one up, where the event payload
+ * would replay the old set. A re-run also replaces the run's own `CI` check,
+ * so the result from before the label does not stay green beside it.
+ *
+ * Polls until {@link nextStep} is done. A 403 "already running" means another
+ * label's re-run has just started; a 409 means the run ended or is already being
+ * cancelled.
+ *
  * @param {object} input
  * @param {string} input.sha
  * @param {string} input.labeledAt
@@ -80,7 +83,6 @@ export async function rerunForLabel({
     if (action === "rerun") {
       const { status, body } = await request("POST", `actions/runs/${run}/rerun`);
       if (status === 201) return;
-      // 403 also answers a run that another label's re-run has just started.
       if (status !== 403 || !/already running/i.test(body?.message ?? ""))
         throw new Error(`re-running ${run} failed with ${status}: ${body?.message}`);
     }
@@ -89,7 +91,6 @@ export async function rerunForLabel({
       if (cancelledAt === null || force) {
         const path = `actions/runs/${run}/${force ? "force-cancel" : "cancel"}`;
         const { status, body } = await request("POST", path);
-        // 409: it finished, or is already being cancelled.
         if (status !== 202 && status !== 409)
           throw new Error(`POST ${path} failed with ${status}: ${body?.message}`);
         forced = force;

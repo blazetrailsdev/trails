@@ -28,8 +28,6 @@ describe("root build", () => {
       }
     }
     expect(STEPS.map((step) => step.join(" ")).sort()).toEqual(Object.keys(scripts).sort());
-    // runScript splits on " && " and spaces, as no script quotes either in a
-    // command it runs itself.
     for (const [step, script] of Object.entries(scripts)) {
       for (const command of script.split(" && ")) {
         expect(command.split('"').length % 2, `${step}: ${command}`).toBe(1);

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Runs, after `tsc --build`, each package's script that puts templates and data
- * files in its `dist/`. No package's script reads a file another one writes, so
- * the packages go to a few worker processes, the longest first.
- *
- * Most of a `trails-tsc-views` run is start-up: loading the compiler, and
- * parsing the declaration files every view imports. So a worker runs the script
- * from the package's manifest command by command, and runs `trails-tsc-views`
- * itself, keeping both between packages. `pnpm -C packages/<name> <script>`
- * does the same work alone.
- */
 import { fork, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
@@ -20,7 +9,7 @@ const SELF = fileURLToPath(import.meta.url);
 const PACKAGES = path.resolve(path.dirname(SELF), "../packages");
 const MAX_JOBS = 4;
 
-/** `[package, script]`, longest first. */
+/** `[package, script]`, the longest first. */
 export const STEPS = [
   ["actionpack", "build:templates"],
   ["trailties", "build:templates"],
@@ -49,7 +38,17 @@ function shell(command, cwd) {
 }
 
 /**
- * Runs `script` as a shell would run its `&&` list.
+ * Runs, after `tsc --build`, each package's script that puts templates and data
+ * files in its `dist/`. No package's script reads a file another one writes, so
+ * the packages go to a few worker processes, the longest first.
+ *
+ * Most of a `trails-tsc-views` run is start-up: loading the compiler, and
+ * parsing the declaration files every view imports. So a worker runs the script
+ * from the package's manifest command by command, and runs `trails-tsc-views`
+ * itself, keeping both between packages. `pnpm -C packages/<name> <script>`
+ * does the same work alone.
+ *
+ * This runs `script` as a shell would run its `&&` list.
  *
  * @param {string} script
  * @param {(command: string) => Promise<number>} sh

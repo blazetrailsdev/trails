@@ -5,9 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # Labels opt in specific suites without needing a new commit. `labeled` is
-    # not a trigger here: ci-label.yml re-runs the commit's run for one of these
-    # labels, and the `changes` job reads the labels when it starts.
+    # Labels opt in specific suites without needing a new commit:
     #   run-parity-sqlite   — schema + query parity (SQLite fixtures)
     #   run-parity-postgres — Postgres-specific parity (future)
     #   run-parity-mysql    — MySQL/MariaDB-specific parity (future)
@@ -83,7 +81,6 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
-      # A JSON array of label names.
       labels: ${{ steps.labels.outputs.labels }}
       docs_only: ${{ steps.filter.outputs.docs_only }}
       plan_input: ${{ steps.filter.outputs.plan_input }}
@@ -133,8 +130,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A re-run replays the payload of the event that started the run, so its
-      # labels may be out of date.
       - id: labels
         if: github.event_name == 'pull_request'
         env:
