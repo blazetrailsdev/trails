@@ -1,5 +1,6 @@
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { Interrupt } from "@blazetrails/ruby-compat/signal-exception";
 import type { UserConsoleLog } from "vitest";
 import type { Reporter, TestCase, TestModule, Vitest } from "vitest/node";
 import { TestUnitReporter, type Result } from "./reporter.js";
@@ -52,12 +53,15 @@ export default class VitestReporter implements Reporter {
   reporter = new TestUnitReporter(STDOUT, {
     verbose: env.TRAILS_TEST_VERBOSE != null,
     outputInline: true,
+    failFast: env.TRAILS_TEST_FAIL_FAST != null,
     color: true,
   });
 
   results: VitestResult[] = [];
 
   startTime = 0;
+
+  interrupted = false;
 
   onInit(vitest: Vitest): void {
     vitest.config.includeTaskLocation = true;
@@ -84,7 +88,13 @@ export default class VitestReporter implements Reporter {
     const result = new VitestResult(testCase);
     this.results.push(result);
     this.reporter.prerecord({ name: result.klass }, result.name);
-    this.reporter.record(result);
+    try {
+      this.reporter.record(result);
+    } catch (error) {
+      if (!(error instanceof Interrupt)) throw error;
+      if (!this.interrupted) STDERR.puts("Interrupted. Exiting...");
+      this.interrupted = true;
+    }
   }
 
   onTestRunEnd(

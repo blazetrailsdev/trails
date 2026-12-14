@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
+import { ActionController } from "../../../lib/index.js";
 import {
   RoutesHelpers,
   type RoutesHelpersControllerClass,
@@ -184,6 +185,32 @@ describe("RoutesHelpers.with (trails)", () => {
       "/engine",
     );
   });
+
+  it.each([ActionController.Base, ActionController.API])(
+    "inherited gives a namespaced controller its engine's helpers beneath its own modules",
+    (base) => {
+      const engine = new RouteSet();
+      engine.draw(function () {
+        this.resources("posts");
+      });
+      const Shop = { trailtieRoutesUrlHelpers: (paths?: boolean) => engine.urlHelpers(paths) };
+      constSet(TopLevel, "Shop", Shop);
+      class PostsController extends (base as typeof ActionController.Base) {}
+      constSet(Shop, "PostsController", PostsController);
+      include(PostsController, { postsPath: () => "/own", commentsPath: () => "/own" });
+      RoutesHelpers.inherited(PostsController);
+      const proto = PostsController.prototype as unknown as Record<string, () => string>;
+      expect(PostsController._routes).toBe(engine);
+      expect(proto.postPath).toBeTypeOf("function");
+      expect(proto.postsPath()).toBe("/own");
+      engine.draw(function () {
+        this.resources("posts");
+        this.resources("comments");
+      });
+      expect(proto.postsPath()).toBe("/own");
+      expect(proto.commentsPath()).toBe("/own");
+    },
+  );
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {
     const routes = new RouteSet();

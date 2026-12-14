@@ -889,7 +889,5 @@
 {"package":"trailties","rubyFile":"initializable.rb","rubyName":"initializer","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
 {"package":"trailties","rubyFile":"initializable.rb","rubyName":"tsort_each_child","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
 {"package":"trailties","rubyFile":"rack/silence_request.rb","rubyName":"call","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
-{"package":"trailties","rubyFile":"test_unit/reporter.rb","rubyName":"format_rerun_snippet","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generators"},
-{"package":"trailties","rubyFile":"test_unit/runner.rb","rubyName":"extract_filters","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generators"},
-{"package":"trailties","rubyFile":"test_unit/runner.rb","rubyName":"run","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generators"}
+{"package":"trailties","rubyFile":"test_unit/reporter.rb","rubyName":"format_rerun_snippet","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generators"}
 ]

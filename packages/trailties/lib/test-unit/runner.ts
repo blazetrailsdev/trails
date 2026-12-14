@@ -1,3 +1,4 @@
+import "../constants.test-unit-runner.generated.js";
 import { Formatter, SpellChecker } from "@blazetrails/did-you-mean";
 import { FileList } from "@blazetrails/rake";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -83,25 +84,30 @@ export class Runner {
    * @inventedArm rbFSystem — PERMANENT
    * @inventedArm if — PERMANENT
    */
-  static async run(argv: string[] = []): Promise<void> {
-    const tests = await this.loadTests(argv);
-    this.rejectUnknownOptions(argv);
-    const name = await this.nameFilter(argv, tests);
+  static async run(args: string[] = []): Promise<void> {
+    this.rejectUnknownOptions(args);
+    const testFiles = args.filter(
+      (arg, index) => !arg.startsWith("-") && !["-n", "--name", "--seed"].includes(args[index - 1]),
+    );
+    const tests = await this.loadTests(testFiles);
+    const name = await this.nameFilter(args, tests);
     const locations = await this.testLocations(tests, name);
 
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
-    const verbose = argv.includes("-v") || argv.includes("--verbose");
+    const verbose = args.includes("-v") || args.includes("--verbose");
+    const failFast = args.includes("-f") || args.includes("--fail-fast");
     const success = await rbFSystem(
       {
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
+        ...(failFast ? { TRAILS_TEST_FAIL_FAST: "1" } : {}),
         ...(lineFiltered || name != null ? { TRAILS_TEST_FILTERED: "1" } : {}),
       },
       "vitest",
       "run",
       ...(locations.length > 0 ? locations : ["--passWithNoTests", "../../.none"]),
       ...(name != null && !lineFiltered ? ["-t", name.source] : []),
-      ...(argv.includes("-f") || argv.includes("--fail-fast") ? ["--bail", "1"] : []),
-      ...(argv.includes("--seed") ? ["--sequence.seed", argv[argv.indexOf("--seed") + 1]] : []),
+      ...(failFast ? ["--bail", "1"] : []),
+      ...(args.includes("--seed") ? ["--sequence.seed", args[args.indexOf("--seed") + 1]] : []),
       "--reporter",
       decodeURIComponent(
         new URL(`./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`, import.meta.url)
@@ -157,8 +163,6 @@ export class Runner {
   private static async extractFilters(argv: string[]): Promise<string[]> {
     const patterns: string[] = [];
     for (let path of argv) {
-      if (!this.isPathArgument(path)) continue;
-
       path = path.replaceAll("\\", "/");
       if (/(:\d+(-\d+)?)+$/.test(path)) {
         const [file, ...lines] = path.split(":");

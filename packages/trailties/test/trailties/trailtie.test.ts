@@ -11,7 +11,12 @@ import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 import { OrderedOptions } from "@blazetrails/activesupport";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { Rake } from "@blazetrails/rake";
+import type {} from "../../lib/tasks/engine.js";
+import { setEngineRoot } from "../../lib/app-path.js";
 import { Trailtie, resetTrailtieRegistry } from "../../lib/trailtie.js";
 import "../../lib/trailties/action-controller.js";
 
@@ -255,5 +260,25 @@ describe("RailtieTest", { timeout: 240_000 }, () => {
     expect((error as NoMethodError & { originalMessage(): string }).originalMessage()).toMatch(
       /undefined method [`']abc' for.*Foo/,
     );
+  });
+
+  it("rake environment can be called in the ralitie", async () => {
+    let ranBlock = false;
+    class MyTie extends Trailtie {}
+    Trailtie.register(MyTie);
+    MyTie.rakeTasks(() => {
+      ranBlock = true;
+    });
+    TopLevel.APP_RAKEFILE = `${await t.appPath()}/Rakefile.ts`;
+    onTestFinished(() => {
+      delete TopLevel.APP_RAKEFILE;
+      setEngineRoot(undefined);
+    });
+    await t.bootTrails();
+    expect(ranBlock).toBeFalsy();
+    await Rake.withApplication(async () => {
+      await rbFLoad(File.join(import.meta.dirname, "../../lib/tasks/engine.ts"));
+    });
+    expect(ranBlock).toBeTruthy();
   });
 });
