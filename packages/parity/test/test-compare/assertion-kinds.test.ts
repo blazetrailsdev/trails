@@ -156,7 +156,7 @@ describe("normalizeRailsKind", () => {
   it("returns null for an unmapped assertion helper", () => {
     expect(normalizeRailsKind("assert_cycle")).toBeNull();
     expect(normalizeRailsKind("must_be_frobnicated")).toBeNull();
-    expect(normalizeRailsKind("wont_be_kind_of")).toBeNull();
+    expect(normalizeRailsKind("wont_be_close_to")).toBeNull();
   });
 });
 

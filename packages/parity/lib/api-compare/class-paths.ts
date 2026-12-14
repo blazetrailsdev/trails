@@ -177,7 +177,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "service/gcs-service.ts",
     "service/s3-service.ts",
   ],
-  activesupport: ["executor/test-helper.ts"],
+  activesupport: ["executor/test-helper.ts", "ordered-hash.ts"],
   actiontext: ["encrypted-rich-text.ts", "generators/", "rich-text.ts"],
   devise: ["generators/"],
   responders: ["generators/"],

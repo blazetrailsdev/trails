@@ -2,10 +2,8 @@ import { callerLocations, type CallerLocation, type Deprecation } from "../depre
 import { extend, include, prepend, publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { constantize } from "../inflector.js";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
-import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbMethodName } from "@blazetrails/ruby-compat/symbol";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ArgumentError } from "../hash-utils.js";
@@ -48,11 +46,7 @@ export abstract class DeprecationProxy {
     this.warn(callerLocations(), called, args);
     const target = this.target;
     if (called === "equals") return rbEqual(target, args[0]);
-    if (typeof target === "string") return rbStrSend(target, called, ...args)[0];
-    const value = (target as Record<string, unknown>)[called];
-    return typeof value === "function"
-      ? (value as (...a: unknown[]) => unknown).apply(target, args)
-      : value;
+    return rbFSend(target, called, ...args);
   }
 }
 
@@ -198,8 +192,7 @@ export class DeprecatedConstantProxy {
     this._deprecator.warn(this._message, callerLocations());
     const target = this.target;
     if (called === "equals") return rbEqual(target, args[0]);
-    if (typeof target === "string") return rbStrSend(target, called, ...args)[0];
-    return rbObjMethod(target, called).call(...args);
+    return rbFSend(target, called, ...args);
   }
 }
 

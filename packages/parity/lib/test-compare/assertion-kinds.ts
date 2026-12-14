@@ -138,6 +138,7 @@ const RAILS_MAP: Record<string, CanonicalKind> = {
   assert_not_instance_of: "notInstanceOf",
   refute_instance_of: "notInstanceOf",
   assert_kind_of: "kindOf",
+  refute_kind_of: "notKindOf",
   assert_respond_to: "respondTo",
   assert_not_respond_to: "notRespondTo",
   refute_respond_to: "notRespondTo",
@@ -375,8 +376,8 @@ export const NON_ASSERTION_TRAILS_HELPERS = new Set(["mustBeLike", "expectCalled
 // produces: `must_be_kind_of` is `assert_kind_of`, not `assert_be_kind_of`.
 // Resolving to the builtin NAME (as minitest/expectations.rb itself does) keeps
 // RAILS_MAP the single source of canonical kinds. The `wont_be_*` forms with no
-// entry here — `wont_be_kind_of`, `wont_be`, `wont_be_close_to` — have no
-// negated twin in RAILS_MAP either (`refute_kind_of`, `refute_operator`), so
+// entry here — `wont_be`, `wont_be_close_to` — have no negated
+// twin in RAILS_MAP either (`refute_operator`), so
 // they stay unmapped, exactly as their `refute_*` spellings already do.
 const SPEC_FORM_ALIAS: Record<string, string> = {
   must_be_nil: "assert_nil",
@@ -387,6 +388,7 @@ const SPEC_FORM_ALIAS: Record<string, string> = {
   must_be_empty: "assert_empty",
   wont_be_empty: "refute_empty",
   must_be_kind_of: "assert_kind_of",
+  wont_be_kind_of: "refute_kind_of",
   must_be_instance_of: "assert_instance_of",
   must_be_same_as: "assert_same",
   wont_be_same_as: "refute_same",

@@ -1817,7 +1817,11 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
       ? CORE_METHOD_TABLES.get(rbCNumeric)!(recv, predicate)
       : predicate !== mid && Object.hasOwn(OBJECT_METHOD_TABLE, predicate)
         ? (OBJECT_METHOD_TABLE[predicate] as AnyFunction)
-        : null);
+        : mid === "toS"
+          ? (OBJECT_METHOD_TABLE.to_s as AnyFunction)
+          : mid === "new" && rbObjClass(recv) === rbCClass
+            ? (klass: unknown, ...args: unknown[]) => new (klass as AnyClass)(...args)
+            : null);
   if (entry) return entry(recv, ...argv.slice(1));
 
   const obj = Object(recv) as Record<string, unknown>;
@@ -1841,6 +1845,7 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
 }
 
 type AnyFunction = (...args: unknown[]) => unknown;
+type AnyClass = new (...args: unknown[]) => unknown;
 
 /** @perf 500ns — PERMANENT */
 function _aryMethod(recv: unknown, mid: string): AnyFunction | undefined {

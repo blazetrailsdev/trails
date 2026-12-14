@@ -82,7 +82,7 @@ describe("operations", () => {
             .catch((e: unknown) => e)) as Error;
 
           expect(error.message).toMatch(/raw mode requires string values/);
-          expect(error.message).toMatch(/Number/);
+          expect(error.message).toMatch(/Integer/);
         });
       });
 

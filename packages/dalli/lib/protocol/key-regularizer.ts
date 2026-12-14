@@ -2,6 +2,7 @@ import { classModule } from "@blazetrails/ruby-compat/include";
 import { Dalli } from "../dalli.js";
 
 export class KeyRegularizer {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   static isRequired(key: string): boolean {

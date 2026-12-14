@@ -224,9 +224,10 @@ export class ConnectionManager {
         this._requestSent = true;
         sock.write(request);
       });
-    } catch (e) {
-      if (!(e instanceof SocketError)) throw e;
-      await this.errorOnRequestBang(e.cause as Error);
+    } catch (error) {
+      if (!(error instanceof SocketError)) throw error;
+      const e = error.cause as Error;
+      await this.errorOnRequestBang(e);
     }
   }
 
@@ -235,11 +236,11 @@ export class ConnectionManager {
   }
 
   /** @missingRailsArgs down! — PERMANENT */
-  async errorOnRequestBang(err: Error): Promise<never> {
-    this.logWarnMessage(err);
+  async errorOnRequestBang(errOrString: Error): Promise<never> {
+    this.logWarnMessage(errOrString);
 
     this._failCount += 1;
-    if (this._failCount >= this.maxAllowedFailures) this.downBang(err);
+    if (this._failCount >= this.maxAllowedFailures) this.downBang(errOrString);
     return await this.reconnectBang("Socket operation failed, retrying...");
   }
 
@@ -283,8 +284,11 @@ export class ConnectionManager {
     });
   }
 
-  logWarnMessage(err: Error | string): void {
-    const detail = typeof err === "string" ? err : `${err.constructor.name}: ${err.message}`;
+  logWarnMessage(errOrString: Error | string): void {
+    const detail =
+      typeof errOrString === "string"
+        ? errOrString
+        : `${errOrString.constructor.name}: ${errOrString.message}`;
     Dalli.logger().warn(`${this.name} failed (count: ${this._failCount}) ${detail}`);
   }
 

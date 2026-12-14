@@ -731,3 +731,25 @@ describe("ActionController::LiveTestResponse predicates", () => {
     expect((await LiveTestResponse.new(200)).isError).toBe(false);
   });
 });
+
+describe("ActionController::TestCase#setup", () => {
+  it("runs an instance setup between beforeSetup and the body, with routes unset before it", async () => {
+    const order: unknown[] = [];
+    class LifecycleTest extends TestCase {
+      override beforeSetup(): unknown {
+        order.push("beforeSetup", (this as unknown as { routes?: unknown }).routes ?? null);
+        return super.beforeSetup();
+      }
+      override setup(): unknown {
+        order.push("setup");
+        return super.setup();
+      }
+      test_body(): void {
+        order.push("body");
+      }
+    }
+    LifecycleTest.controllerClass = class LifecycleController extends Base {};
+    expect((await new LifecycleTest("test_body").run()).failures).toEqual([]);
+    expect(order).toEqual(["beforeSetup", null, "setup", "body"]);
+  });
+});

@@ -1,4 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import { ValueOverMaxSize, Dalli } from "../dalli.js";
 import { ValueCompressor } from "./value-compressor.js";
 import { ValueSerializer, type RequestOptions } from "./value-serializer.js";
@@ -44,9 +46,9 @@ export class ValueMarshaller {
         ? { valueMaxBytes: clientOptions.valueMaxBytes as number }
         : {}),
     };
-    this._marshalOptions.valueMaxBytes = Math.trunc(Number(this._marshalOptions.valueMaxBytes));
-    this.maxResponseBytes = Math.trunc(
-      Number(
+    this._marshalOptions.valueMaxBytes = Number(toI(this._marshalOptions.valueMaxBytes as unknown));
+    this.maxResponseBytes = Number(
+      kernelInteger(
         Object.hasOwn(clientOptions, "maxResponseBytes")
           ? clientOptions.maxResponseBytes
           : this.valueMaxBytes(),
@@ -74,12 +76,11 @@ export class ValueMarshaller {
 
   store(key: string, value: unknown, options: RequestOptions = null): [Bytes, number] {
     let bitflags = 0;
-    let bytes: Bytes;
-    [bytes, bitflags] = this._valueSerializer.store(value, options, bitflags);
-    [bytes, bitflags] = this._valueCompressor.store(bytes, options, bitflags);
+    [value, bitflags] = this._valueSerializer.store(value, options, bitflags);
+    [value, bitflags] = this._valueCompressor.store(value as Bytes, options, bitflags);
 
-    this.errorIfOverMaxValueBytes(key, bytes);
-    return [bytes, bitflags];
+    this.errorIfOverMaxValueBytes(key, value as Bytes);
+    return [value as Bytes, bitflags];
   }
 
   retrieve(value: Bytes, flags: number): unknown {

@@ -1,4 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Dalli, MarshalError } from "../dalli.js";
 import { ValueMarshaller } from "./value-marshaller.js";
 import type { RequestOptions } from "./value-serializer.js";
@@ -15,15 +18,15 @@ export class StringMarshaller {
   readonly maxResponseBytes: number;
 
   constructor(clientOptions: { [key: string]: unknown }) {
-    this.valueMaxBytes = Math.trunc(
-      Number(
+    this.valueMaxBytes = Number(
+      toI(
         Object.hasOwn(clientOptions, "valueMaxBytes")
           ? clientOptions.valueMaxBytes
           : StringMarshaller.DEFAULTS.valueMaxBytes,
       ),
     );
-    this.maxResponseBytes = Math.trunc(
-      Number(
+    this.maxResponseBytes = Number(
+      kernelInteger(
         Object.hasOwn(clientOptions, "maxResponseBytes")
           ? clientOptions.maxResponseBytes
           : this.valueMaxBytes,
@@ -36,13 +39,13 @@ export class StringMarshaller {
   store(key: string, value: unknown, _options: RequestOptions = null): [Bytes, number] {
     if (!(typeof value === "string" || value instanceof Uint8Array)) {
       throw new MarshalError(
-        `Dalli in :raw mode only supports strings, got: ${value == null ? "NilClass" : value.constructor.name}`,
+        `Dalli in :raw mode only supports strings, got: ${rbObjClassname(value)}`,
       );
     }
 
-    const bytes = typeof value === "string" ? encoder.encode(value) : value;
-    this.errorIfOverMaxValueBytes(key, bytes);
-    return [bytes, 0];
+    if (typeof value === "string") value = encoder.encode(value);
+    this.errorIfOverMaxValueBytes(key, value as Bytes);
+    return [value as Bytes, 0];
   }
 
   retrieve(value: Bytes, _flags: number): Bytes {

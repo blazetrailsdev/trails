@@ -122,6 +122,22 @@ export class Base {
     this._connectionManager = new ConnectionManager(hostname, port, socketType, this.options);
   }
 
+  serializer(): ReturnType<(ValueMarshaller | StringMarshaller)["serializer"]> {
+    return this._valueMarshaller.serializer();
+  }
+
+  compressor(): ReturnType<(ValueMarshaller | StringMarshaller)["compressor"]> {
+    return this._valueMarshaller.compressor();
+  }
+
+  compressionMinSize(): number | null {
+    return this._valueMarshaller.compressionMinSize();
+  }
+
+  isCompressByDefault(): boolean {
+    return this._valueMarshaller.isCompressByDefault();
+  }
+
   get name(): string {
     return this._connectionManager.name;
   }
@@ -335,6 +351,7 @@ export class Base {
     return this._valueMarshaller.retrieve(bytes(response.val), bitflags);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async get(key: string, options: RequestOptions = null): Promise<unknown> {
     const response = await this.perform(key, frame(GET, key, "", ""));
     switch (response.header.status) {
@@ -347,6 +364,7 @@ export class Base {
     }
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async touch(key: string, ttl: unknown): Promise<true | null> {
     const extras = Buffer.alloc(4);
     extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
@@ -356,6 +374,7 @@ export class Base {
     this.raiseUnexpected(response);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async cas(key: string, options: RequestOptions = null): Promise<[unknown, number | bigint]> {
     const response = await this.perform(key, frame(GET, key, "", ""));
     if (response.header.status === KEY_NOT_FOUND) return [null, 0];
@@ -364,6 +383,7 @@ export class Base {
     return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async set(
     key: string,
     value: unknown,
@@ -374,6 +394,7 @@ export class Base {
     return await this.writeStorageReq(SET, key, value, ttl, cas, options);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async add(
     key: string,
     value: unknown,
@@ -383,6 +404,7 @@ export class Base {
     return await this.writeStorageReq(ADD, key, value, ttl, null, options);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async replace(
     key: string,
     value: unknown,
@@ -393,6 +415,7 @@ export class Base {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async writeStorageReq(
     mode: number,
     key: string,
@@ -418,6 +441,7 @@ export class Base {
     }
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async delete(
     key: string,
     cas: number | bigint | null,
@@ -435,6 +459,7 @@ export class Base {
     }
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async decr(
     key: string,
     count: number | bigint,
@@ -445,6 +470,7 @@ export class Base {
     return await this.decrIncr(false, key, count, ttl, initial, options);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async incr(
     key: string,
     count: number | bigint,
@@ -455,6 +481,7 @@ export class Base {
     return await this.decrIncr(true, key, count, ttl, initial, options);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async decrIncr(
     incr: boolean,
     key: string,
@@ -479,6 +506,7 @@ export class Base {
     }
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async flush(delay = 0): Promise<true> {
     const extras = Buffer.alloc(4);
     extras.writeUInt32BE(delay);
@@ -490,6 +518,7 @@ export class Base {
     return true;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async stats(info: string | null = null): Promise<Record<string, string>> {
     const values: Record<string, string> = {};
     await this.write(
@@ -505,11 +534,13 @@ export class Base {
     return values;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async resetStats(): Promise<true> {
     await this.stats("reset");
     return true;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async version(): Promise<string> {
     let version = "";
     await this.write(frame(VERSION, "", "", ""), (response) => {
@@ -518,6 +549,7 @@ export class Base {
     return version;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
   async readMultiReq(
     keys: string[],
     options: RequestOptions = null,

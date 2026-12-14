@@ -41,8 +41,6 @@ const SEPARATOR = "--";
 const SEPARATOR_LENGTH = SEPARATOR.length;
 
 export class MessageVerifier extends Codec {
-  static override defaultSerializer: Format | MessageSerializer = "json";
-
   /** @internal */
   declare protected args: unknown[];
   /** @internal */

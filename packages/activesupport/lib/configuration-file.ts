@@ -3,7 +3,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Binding } from "@blazetrails/ruby-compat/variable";
-import { parse as yamlParse } from "@blazetrails/ruby-compat/psych-adapter";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import { parse as tseParse } from "@blazetrails/tse-compiler";
 import "./constants.excluded.generated.js";
@@ -33,8 +32,13 @@ export class ConfigurationFile {
   parse({ context, ...options }: { context?: Binding; [option: string]: unknown } = {}): unknown {
     const source = this.content.includes("<%") ? this.render(context) : this.content;
     try {
-      const parsed: unknown = yamlParse(source, options);
-      return parsed != null && parsed !== false ? parsed : {};
+      if (source === this.content) {
+        const loaded = Psych.unsafeLoadFile(this.contentPath, options);
+        return loaded != null && loaded !== false ? loaded : {};
+      } else {
+        const loaded = Psych.unsafeLoad(source, options);
+        return loaded != null && loaded !== false ? loaded : {};
+      }
     } catch (error: unknown) {
       if (!(error instanceof Psych.SyntaxError)) throw error;
       throw new RuntimeError(

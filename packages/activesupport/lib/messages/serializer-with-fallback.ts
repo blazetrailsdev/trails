@@ -119,8 +119,9 @@ export const MarshalWithFallback = {
     return "marshal";
   },
 
+  /** @missingRailsArgs dump — PERMANENT */
   dump(object: unknown): Uint8Array {
-    return Marshal.dump(object);
+    return Marshal.dump(object, -1, true);
   },
 
   _load(dumped: string | Uint8Array): unknown {

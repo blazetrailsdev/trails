@@ -16,6 +16,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ordered-hash": {
+      "types": "./dist/ordered-hash.d.ts",
+      "default": "./dist/ordered-hash.js"
+    },
     "./message-verifier": {
       "types": "./dist/message-verifier.d.ts",
       "default": "./dist/message-verifier.js"
@@ -170,6 +174,7 @@
     "./dist/constants.excluded.generated.js",
     "./dist/constants.file-store.generated.js",
     "./dist/constants.mem-cache-store.generated.js",
+    "./dist/constants.ordered-hash.generated.js",
     "./dist/constants.redis-cache-store.generated.js",
     "./dist/constants.test-helper.generated.js",
     "./dist/core-ext/array/access.js",

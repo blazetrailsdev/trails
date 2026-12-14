@@ -142,8 +142,9 @@ export namespace ClassMethods {
   }
 }
 
-export function setup(this: RoutingAssertionsHost): void {
-  if (this.routes == null) this.routes = undefined;
+export function setup(this: RoutingAssertionsHost): unknown {
+  this.routes ??= undefined;
+  return rbCallSuper(this, setup);
 }
 
 export function withRouting<T>(

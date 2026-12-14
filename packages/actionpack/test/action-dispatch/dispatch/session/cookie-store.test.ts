@@ -16,7 +16,6 @@ import { stub } from "@blazetrails/activesupport/testing/method-call-assertions"
 import { Time } from "@blazetrails/date";
 import { Utils } from "@blazetrails/rack";
 import { slice } from "@blazetrails/ruby-compat/hash";
-import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { include, constSet } from "@blazetrails/ruby-compat/include";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
@@ -115,7 +114,7 @@ class CookieStoreTest extends IntegrationTest {
   assertSessionCookie(attributesString: string | null, contents: Record<string, unknown>): void {
     const cookies = this.parseSetCookiesHeaders(this.headers!.get("Set-Cookie"));
 
-    let sessionData: Hash<string, unknown> | null = null;
+    let sessionData: Record<string, unknown> | null = null;
     const sessionCookie = cookies[SessionKey];
     if (sessionCookie) {
       if (attributesString) {
@@ -132,7 +131,7 @@ class CookieStoreTest extends IntegrationTest {
 
       const sessionValue = sessionCookie["value"] as string;
       try {
-        sessionData = Encryptor.decryptAndVerify(Utils.unescape(sessionValue)) as Hash<
+        sessionData = Encryptor.decryptAndVerify(Utils.unescape(sessionValue)) as Record<
           string,
           unknown
         >;
@@ -142,7 +141,7 @@ class CookieStoreTest extends IntegrationTest {
     }
 
     assertNotNil(sessionData, "session failed to decrypt");
-    assertEqual(Object.fromEntries(slice(sessionData!, ...Object.keys(contents))), contents);
+    assertEqual(slice(sessionData!, ...Object.keys(contents)), contents);
   }
 
   override async get(
@@ -301,7 +300,7 @@ describe("CookieStoreTest", () => {
       const error = await assertRaise([CookieOverflow], {}, async () => {
         await t.get("/raiseDataOverflow");
       });
-      assertEqual("_myapp_session cookie overflowed with size 5612 bytes", error.message);
+      assertEqual("_myapp_session cookie overflowed with size 5640 bytes", error.message);
     });
   });
 

@@ -3,8 +3,8 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { GlobalID } from "./global-id.js";
 
 export class Verifier extends MessageVerifier {
-  protected override encode(data: string | Buffer): string {
-    const buf = typeof data === "string" ? Buffer.from(data, "latin1") : data;
+  protected override encode(data: string | Uint8Array): string {
+    const buf = typeof data === "string" ? Buffer.from(data, "latin1") : Buffer.from(data);
     return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
   }
 

@@ -178,6 +178,7 @@ type NodeZlib = {
   createDeflateRaw: (options: { level: number; strategy: number }) => NodeZlibStream;
   createInflateRaw: () => NodeZlibStream;
   createDeflate: (options: { level: number; strategy: number }) => NodeZlibStream;
+  createGzip: (options: { level: number; strategy: number }) => NodeZlibStream;
   createInflate: () => NodeZlibStream;
   createUnzip: () => NodeZlibStream;
 };
@@ -287,7 +288,9 @@ function wrap(zlib: NodeZlib): ZlibAdapter {
       nodeZStream(
         windowBits < 0
           ? zlib.createDeflateRaw({ level, strategy })
-          : zlib.createDeflate({ level, strategy }),
+          : windowBits > 15
+            ? zlib.createGzip({ level, strategy })
+            : zlib.createDeflate({ level, strategy }),
         false,
       ),
     inflateZStream: (windowBits) =>

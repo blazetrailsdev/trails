@@ -184,6 +184,7 @@ export const ROWLESS_PACKAGES = [
   "rack-attack",
   "rack-cache",
   "redis",
+  "dalli",
   "rack-session",
   "rack-test",
   "rackup",

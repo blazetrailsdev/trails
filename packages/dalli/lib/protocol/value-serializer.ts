@@ -1,4 +1,5 @@
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Dalli, MarshalError, UnmarshalError } from "../dalli.js";
 import { Flags } from "../flags.js";
@@ -82,7 +83,7 @@ export class ValueSerializer {
   private storeRaw(value: unknown, bitflags: number): [Bytes, number] {
     if (!(typeof value === "string" || value instanceof Uint8Array)) {
       throw new MarshalError(
-        `Dalli raw mode requires string values, got: ${value?.constructor?.name ?? "NilClass"}`,
+        `Dalli raw mode requires string values, got: ${rbObjClassname(value)}`,
       );
     }
 
