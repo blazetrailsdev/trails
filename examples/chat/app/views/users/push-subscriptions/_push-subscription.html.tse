@@ -9,12 +9,12 @@
 
     <span class="flex align-center gap">
       <%= await buttonTo(userPushSubscriptionTestNotificationsPath(push_subscription), { class: "btn btn--reversed" }, null, () => { %>
-        <%= imageTag("notification-bell-everything.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <%= viteImageTag("images/notification-bell-everything.svg", { aria: { hidden: "true" }, size: 20 }) %>
         <span class="for-screen-reader">Send test notification</span>
       <% }) %>
 
       <%= await buttonTo(userPushSubscriptionPath(push_subscription), { method: "delete", class: "btn btn--negative" }, null, () => { %>
-        <%= imageTag("minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
+        <%= viteImageTag("images/minus.svg", { aria: { hidden: "true" }, size: 20 }) %>
         <span class="for-screen-reader">Delete subscription</span>
       <% }) %>
     </span>

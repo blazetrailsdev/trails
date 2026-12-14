@@ -8,7 +8,7 @@
     <%= await turboFrameTag(message, "new_boost", () => { %>
       <div class="flex-inline message__boost-inline" data-controller="soft-keyboard">
         <%= linkTo(newMessageBoostPath(message), { class: "boost__action txt-small btn", data: { action: "soft-keyboard#open" } }, null, () => { %>
-          <%= imageTag("boost.svg", { size: 20, aria: { hidden: "true" } }) %>
+          <%= viteImageTag("images/boost.svg", { size: 20, aria: { hidden: "true" } }) %>
           <span class="for-screen-reader">Add a boost</span>
         <% }) %>
       </div>

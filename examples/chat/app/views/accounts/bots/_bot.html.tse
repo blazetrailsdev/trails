@@ -9,7 +9,7 @@
     </div>
 
     <%= linkTo(editAccountBotPath(bot), { class: "btn flex-item-justify-end", style: `view-transition-name: chat-bot-${ bot.id }` }, null, () => { %>
-      <%= imageTag("pencil.svg", { aria: { hidden: "true" }, size: 20 }) %>
+      <%= viteImageTag("images/pencil.svg", { aria: { hidden: "true" }, size: 20 }) %>
       <span class="for-screen-reader">Edit <%= bot.name %></span>
     <% }) %>
   </div>
@@ -22,7 +22,7 @@
 
       <% const curlTextLine = `curl -d 'Hello!' ${roomBotMessagesUrl(room, bot.botKey())}`; %>
       <div class="flex align-center gap">
-        <%= imageTag("messages-outlined.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        <%= viteImageTag("images/messages-outlined.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
 
         <div class="flex-item-grow">
           <input type="text" class="input full-width fill-white" value="<%= curlTextLine %>" aria-label="curl command for posting messages" readonly>
@@ -30,7 +30,7 @@
 
         <div class="txt-small">
           <%= buttonToCopyToClipboard(curlTextLine, () => { %>
-            <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
+            <%= viteImageTag("images/copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
             <span class="for-screen-reader">Copy message command</span>
           <% }) %>
         </div>
@@ -38,7 +38,7 @@
 
       <% const curlUploadLine = `curl -F "attachment=@/path/to/file" ${roomBotMessagesUrl(room, bot.botKey())}`; %>
       <div class="flex align-center gap">
-        <%= imageTag("attachment.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
+        <%= viteImageTag("images/attachment.svg", { aria: { hidden: "true" }, size: 24, class: "colorize--black" }) %>
 
         <div class="flex-item-grow">
           <input type="text" class="input full-width fill-white" value="<%= curlUploadLine %>" aria-label="curl command for posting attachments" readonly>
@@ -46,7 +46,7 @@
 
         <div class="txt-small">
           <%= buttonToCopyToClipboard(curlUploadLine, () => { %>
-            <%= imageTag("copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
+            <%= viteImageTag("images/copy-paste.svg", { aria: { hidden: "true" }, size: 20 }) %>
             <span class="for-screen-reader">Copy attachment command</span>
           <% }) %>
         </div>

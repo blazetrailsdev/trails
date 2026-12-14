@@ -8,7 +8,7 @@
   <div class="flex align-center gap flex-item-justify-end">
     <% if (Current.user!.id === this.user.id) { %>
       <%= linkTo(userProfilePath(), { class: "btn" }, null, () => { %>
-        <%= imageTag("pencil.svg", { aria: { hidden: "true" } }) %>
+        <%= viteImageTag("images/pencil.svg", { aria: { hidden: "true" } }) %>
         <span class="for-screen-reader">Edit my profile</span>
       <% }) %>
     <% } %>
@@ -42,7 +42,7 @@
         <% if (this.user.isActive()) { %>
           <div class="pad-inline-double margin-inline margin-block-start">
             <%= await buttonTo(roomsDirectsPath({ user_ids: [this.user.id] }), { class: "btn btn--reversed full-width txt-large" }, null, () => { %>
-              <%= imageTag("messages.svg", { aria: { hidden: "true", label: `Ping ${this.user.name}` } }) %>
+              <%= viteImageTag("images/messages.svg", { aria: { hidden: "true", label: `Ping ${this.user.name}` } }) %>
             <% }) %>
           </div>
 

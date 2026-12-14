@@ -143,8 +143,8 @@ export const TranslationsHelper = {
     });
   },
 
-  translationButton(this: ViewHost, translationKey: string): SafeBuffer {
-    return this.tag().details(
+  async translationButton(this: ViewHost, translationKey: string): Promise<SafeBuffer> {
+    return await this.tag().details(
       {
         class: "position-relative",
         data: {
@@ -154,11 +154,11 @@ export const TranslationsHelper = {
           popupOrientationTopClass: "popup-orientation-top",
         },
       },
-      () =>
+      async () =>
         safeJoin([
-          this.tag().summary({ class: "btn", tabindex: -1 }, () => {
+          await this.tag().summary({ class: "btn", tabindex: -1 }, async () => {
             this.concat(
-              this.imageTag("globe.svg", {
+              await this.viteImageTag("images/globe.svg", {
                 size: 20,
                 aria: { hidden: "true" },
                 class: "color-icon",
@@ -166,7 +166,7 @@ export const TranslationsHelper = {
             );
             this.concat(this.tag().span("Translate", { class: "for-screen-reader" }));
           }),
-          this.tag().div(
+          await this.tag().div(
             { class: "language-list-menu shadow", data: { popupTarget: "menu" } },
             () => TranslationsHelper.translationsFor.call(this, translationKey),
           ),

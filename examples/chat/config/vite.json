@@ -1,6 +1,7 @@
 {
   "all": {
     "sourceCodeDir": "app/javascript",
+    "additionalEntrypoints": ["~/{assets,fonts,icons,images,sounds}/**/*"],
     "watchAdditionalPaths": []
   },
   "development": {

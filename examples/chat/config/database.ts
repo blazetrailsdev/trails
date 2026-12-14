@@ -29,6 +29,10 @@ export default {
     ...solid("development"),
   },
   test: { primary: { ...defaults, database: "storage/db/test.sqlite3" } },
+  performance: {
+    primary: { ...defaults, database: "storage/db/performance.sqlite3" },
+    ...solid("performance"),
+  },
   production: {
     primary: {
       ...defaults,

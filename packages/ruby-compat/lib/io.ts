@@ -1028,7 +1028,7 @@ export class IO {
    */
   static async popen(
     pname: string | readonly unknown[],
-    opt?: { err?: IO | "out" | null },
+    opt?: { chdir?: string; err?: IO | "out" | null },
   ): Promise<StringIO<Uint8Array>>;
   static async popen<R>(
     pname: string | readonly unknown[],
@@ -1036,19 +1036,19 @@ export class IO {
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
-    opt: { err?: IO | "out" | null },
+    opt: { chdir?: string; err?: IO | "out" | null },
     block: (port: PipeIO) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
     mode: `${string}w${string}`,
-    opt: { err?: IO | "out" | null },
+    opt: { chdir?: string; err?: IO | "out" | null },
     block: (port: StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
     mode: string,
-    opt: { err?: IO | "out" | null },
+    opt: { chdir?: string; err?: IO | "out" | null },
     block: (port: PipeIO | StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
@@ -1056,7 +1056,7 @@ export class IO {
     ...rest: unknown[]
   ): Promise<R | StringIO<Uint8Array>> {
     const mode = typeof rest[0] === "string" ? (rest.shift() as string) : "r";
-    let opt = (rest[0] ?? {}) as { err?: IO | "out" | null };
+    let opt = (rest[0] ?? {}) as { chdir?: string; err?: IO | "out" | null };
     let block = rest[1] as ((port: StringIO<Uint8Array> | PipeIO) => R | Promise<R>) | undefined;
     if (typeof opt === "function") {
       block = opt;
@@ -1078,7 +1078,14 @@ export class IO {
     const err = opt.err === "out" ? "out" : (opt.err?.fileno() ?? null);
     if (block !== undefined && !mode.includes("w") && adapter.popenStream !== undefined) {
       const [port, outW] = IO.pipe();
-      const { pid, error, wait } = await adapter.popenStream(command, args ?? [], env, err, outW);
+      const { pid, error, wait } = await adapter.popenStream(
+        command,
+        args ?? [],
+        env,
+        err,
+        outW,
+        opt.chdir,
+      );
       if (error !== undefined) {
         rbLastStatusSet(new Process.Status({ pid, status: 127, signal: null }));
         throw error;
@@ -1103,6 +1110,7 @@ export class IO {
       env,
       err,
       input === undefined ? undefined : input.string(),
+      opt.chdir,
     );
     if (status.error !== undefined) {
       rbLastStatusSet(new Process.Status({ pid: status.pid, status: 127, signal: null }));

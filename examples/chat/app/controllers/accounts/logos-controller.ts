@@ -62,6 +62,6 @@ export class LogosController extends ApplicationController {
   }
 
   private logoPath(filename: string): string {
-    return String(Trails.root()!.join(`app/assets/images/logos/${filename}`));
+    return String(Trails.root()!.join(`app/javascript/images/logos/${filename}`));
   }
 }

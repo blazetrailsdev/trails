@@ -21,7 +21,7 @@
     <%= tag().link({ rel: "icon", href: freshAccountLogoPath(), type: "image/png" }) %>
     <%= tag().link({ rel: "apple-touch-icon", href: freshAccountLogoPath() }) %>
 
-    <%= stylesheetLinkTag("_reset", "actiontext", "animation", "autocomplete", "avatars", "base", "boosts", "buttons", "code", "colorize", "colors", "composer", "embeds", "filters", "flash", "inputs", "layout", "lexxy-content", "lexxy-editor", "lexxy-variables", "lexxy", "lightbox", "messages", "nav", "panels", "separators", "sidebar", "signup", "spinner", "utilities", { "data-turbo-track": "reload" }) %>
+    <%= viteStylesheetTag("application", { "data-turbo-track": "reload" }) %>
     <%= await customStylesTag() %>
 
     <%= await viteClientTag() %>
@@ -41,9 +41,9 @@
       <div class="flash" data-controller="element-removal" data-action="animationend->element-removal#remove">
         <div class="flash__inner shadow" style="<%= flashHash.get("alert") != null ? "--flash-background: var(--color-negative)" : "" %>">
           <% if (flashHash.get("alert") != null) { %>
-            <%= imageTag("alert.svg", { aria: { hidden: true }, size: 24, class: "colorize--white" }) %>
+            <%= viteImageTag("images/alert.svg", { aria: { hidden: true }, size: 24, class: "colorize--white" }) %>
           <% } else { %>
-            <%= imageTag("check.svg", { aria: { hidden: true }, size: 24, class: "colorize--white" }) %>
+            <%= viteImageTag("images/check.svg", { aria: { hidden: true }, size: 24, class: "colorize--white" }) %>
           <% } %>
         </div>
         <span class="for-screen-reader" role="alert" aria-atomic="true"><%= notice %></span>
@@ -70,7 +70,7 @@
     <% } %>
 
     <a href="https://once.com" id="app-logo" target="_blank" aria-label="Once software from 37signals home page">
-      <%= imageTag("chat-icon.png", { alt: "Chat logo", width: 256, height: 216 }) %>
+      <%= viteImageTag("images/chat-icon.png", { alt: "Chat logo", width: 256, height: 216 }) %>
     </a>
   </body>
 </html>

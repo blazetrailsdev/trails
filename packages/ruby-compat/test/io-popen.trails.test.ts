@@ -68,6 +68,19 @@ describe("IO.popen", () => {
     expect(new TextDecoder().decode(out)).toBe("yes");
   });
 
+  it("starts the child in the chdir: directory, with and without a block", async () => {
+    const chdir = import.meta.dirname;
+    const path = `${await File.realpathAsync(chdir)}\n`;
+    const out = await IO.popen(["pwd", "-P"], { chdir });
+    expect(new TextDecoder().decode(out.read())).toBe(path);
+    const value = await IO.popen(
+      ["pwd", "-P"],
+      { chdir },
+      (io) => io.readAsync() as Promise<Uint8Array>,
+    );
+    expect(new TextDecoder().decode(value)).toBe(path);
+  });
+
   it("keeps $? per thread when two children finish concurrently", async () => {
     const run = (code: number) =>
       new Thread(async () => {

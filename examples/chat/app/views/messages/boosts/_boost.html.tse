@@ -13,7 +13,7 @@
 
   <%= await buttonTo(messageBoostPath(boostMessage, boost), { method: "delete", data: { action: "boost-delete#perform", boostDeleteTarget: "button" },
         class: "btn btn--negative flex-item-justify-end boost__delete" }, null, () => { %>
-    <%= imageTag("minus.svg", { size: 20, aria: { hidden: "true" } }) %>
+    <%= viteImageTag("images/minus.svg", { size: 20, aria: { hidden: "true" } }) %>
     <span class="for-screen-reader">Delete this boost</span>
   <% }) %>
 </div>
