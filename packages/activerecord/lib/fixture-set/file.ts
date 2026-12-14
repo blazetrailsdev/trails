@@ -26,9 +26,9 @@ export class File {
   }
 
   private file: string;
-  #rows?: [string, unknown][];
+  #rows?: [unknown, unknown][];
   #configRow?: Record<string, unknown>;
-  #rawRows?: [string, unknown][];
+  #rawRows?: [unknown, unknown][];
 
   static open(file: string): File;
   static open<T>(file: string, block: (fh: File) => T): T;
@@ -41,7 +41,7 @@ export class File {
     this.file = file;
   }
 
-  each(block: (row: [string, unknown]) => void): [string, unknown][] {
+  each(block: (row: [unknown, unknown]) => void): [unknown, unknown][] {
     const rows = this.rows();
     for (const row of rows) block(row);
     return rows;
@@ -55,7 +55,7 @@ export class File {
     return this.configRow()["ignore"];
   }
 
-  private rows(): [string, unknown][] {
+  private rows(): [unknown, unknown][] {
     return (this.#rows ??= this.rawRows().filter(([fixtureName]) => fixtureName !== "_fixture"));
   }
 
@@ -71,7 +71,7 @@ export class File {
   }
 
   /** @inventedArm if — PERMANENT */
-  private rawRows(): [string, unknown][] {
+  private rawRows(): [unknown, unknown][] {
     return (this.#rawRows ??= (() => {
       try {
         let data: unknown;
@@ -90,7 +90,7 @@ export class File {
             }
           }
         }
-        return rtest(data) ? (toA(this.validate(data)) as [string, unknown][]) : [];
+        return rtest(data) ? (toA(this.validate(data)) as [unknown, unknown][]) : [];
       } catch (error: unknown) {
         if (!(error instanceof RuntimeError)) throw error;
         throw new ActiveRecord.Fixture.FormatError(error.message);
@@ -133,7 +133,7 @@ export class File {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (fixture_set/file.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export interface File {
-  [Symbol.iterator](): IterableIterator<[string, unknown]>;
+  [Symbol.iterator](): IterableIterator<[unknown, unknown]>;
 }
 
 include(File, Enumerable);
