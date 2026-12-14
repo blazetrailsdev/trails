@@ -442,13 +442,14 @@ function tryAutoRegisterNode(): boolean {
           return (stat.mode & 0o004) !== 0;
         },
         mtime: new Date(Math.trunc((stat as FsStatResult & { mtimeMs: number }).mtimeMs)),
-        ...(isWorkerd && stat.isDirectory() && (stat.mode & 0o777) === 0o666
-          ? { mode: stat.mode | 0o1111 }
-          : {}),
       });
     const fs: FsAdapter = Object.assign(syncFs, {
       constants: nodeFs.constants,
-      statSync: (p: string) => withExecutable(nodeFs.statSync(p)),
+      statSync: (p: string) => {
+        const stat = nodeFs.statSync(p);
+        if (isWorkerd && nodePath.resolve(p) === "/tmp") stat.mode |= 0o1111;
+        return withExecutable(stat);
+      },
       fstatSync: (fd: number) => withExecutable(nodeFs.fstatSync!(fd)),
       lstatSync: (p: string) => withExecutable(nodeFs.lstatSync(p)),
       cwd: () => proc.cwd(),

@@ -44,7 +44,8 @@ export async function buildAutoload({
   cwd = Dir.pwd(),
   views = false,
   types = false,
-}: { cwd?: string; views?: boolean; types?: boolean } = {}): Promise<string[]> {
+  locales = false,
+}: { cwd?: string; views?: boolean; types?: boolean; locales?: boolean } = {}): Promise<string[]> {
   let applicationFile: string | undefined;
   for (const ext of ["ts", "js"]) {
     const application = File.expandPath(`config/application.${ext}`, cwd);
@@ -114,7 +115,7 @@ export async function buildAutoload({
     );
     if (await File.isExistAsync(environmentFile)) {
       const trailsDir = File.expandPath(".trails", root);
-      await writeBoot(trailsDir, root, application, environmentFile);
+      await writeBoot(trailsDir, root, application, locales, environmentFile);
       await writeEntry(trailsDir, root, applicationFile, environmentFile, tagged);
     }
   }
@@ -395,6 +396,7 @@ async function writeBoot(
   trailsDir: string,
   root: string,
   application: BootApplication,
+  locales: boolean,
   environmentFile?: string,
 ): Promise<void> {
   const path = getPath();
@@ -430,6 +432,7 @@ async function writeBoot(
         continue;
       }
       if (key === "config/locales") {
+        if (!locales) continue;
         for (const file of node.existent()) {
           if (/\.[cm]?[jt]s$/.test(file)) files.add(file);
           else if (!(await File.isDirectoryAsync(file))) {

@@ -22,23 +22,33 @@ describe("fs-adapter auto-registration", () => {
   });
 });
 
-describe("a directory of mode 0666", () => {
-  test.each([
-    ["Cloudflare-Workers", "1777"],
-    ["Node.js/26", "666"],
-  ])("under %s has mode %s", (userAgent, mode) => {
+describe("statSync under workerd", () => {
+  test("answers 01777 for /tmp and leaves any other directory's mode", () => {
     const dir = mkdtempSync(join(tmpdir(), "trails-workerd-"));
     chmodSync(dir, 0o666);
     const script = `
-      Object.defineProperty(globalThis, "navigator", { value: { userAgent: ${JSON.stringify(userAgent)} } });
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      const { statSync } = fs;
+      fs.statSync = (p) => Object.assign(statSync(p), { mode: 0o40666 });
+      syncBuiltinESMExports();
       const { getFs } = await import(${JSON.stringify(fsAdapterPath)});
-      console.log((getFs().statSync(${JSON.stringify(dir)}).mode & 0o7777).toString(8));
+      const modes = ["/tmp", ${JSON.stringify(dir)}].map((p) => (getFs().statSync(p).mode & 0o7777).toString(8));
+      console.log(modes.join());
     `;
+    const run = (userAgent: string) =>
+      execFileSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `Object.defineProperty(globalThis, "navigator", { value: { userAgent: "${userAgent}" } });${script}`,
+        ],
+        { encoding: "utf-8" },
+      ).trim();
     try {
-      const out = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
-        encoding: "utf-8",
-      });
-      expect(out.trim()).toBe(mode);
+      expect(run("Cloudflare-Workers")).toBe("1777,666");
+      expect(run("Node.js/26")).toBe("666,666");
     } finally {
       rmSync(dir, { recursive: true });
     }

@@ -336,9 +336,11 @@ imports no `vite`.
   `LIBXML2_CALLBACKS` raises.
 - `mini-magick` loads in the Worker target, but a command raises: workerd starts
   no process. Its `/tmp` reports mode 0666 and is private to one request, so
-  ruby-compat's `File.stat` answers 01777 for it and `Dir.tmpdir` accepts it.
+  ruby-compat's `File.stat` answers 01777 for that one path and `Dir.tmpdir` accepts it.
 - The boot table holds each `config/locales` file, the application's and every
   installed engine's: a `.ts` or `.js` one as its import, any other as its text.
+  Only a one-bundle build writes them (`buildAutoload`'s `locales`), so an
+  application run from its files still re-reads an edited locale.
 - The templates of `DebugView` and of trailties' own controllers are in the
   bundle.
 - A package above the application root, such as one in a monorepo's hoisted

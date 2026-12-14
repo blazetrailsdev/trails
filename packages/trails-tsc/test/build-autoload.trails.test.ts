@@ -302,6 +302,8 @@ describe("buildAutoload", () => {
       };
 
       await buildAutoload();
+      expect(File.read(".trails/boot.generated.js")).not.toContain("config/locales");
+      await buildAutoload({ locales: true });
 
       const boot = File.read(".trails/boot.generated.js");
       for (const rel of [

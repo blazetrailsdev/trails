@@ -108,6 +108,56 @@ return load;`) as () => (() => Promise<unknown>)[];
   });
 
   it.each([
+    ["export default 1;", true],
+    ['export { default } from "./x.js";', true],
+    ["const a = 1, b = 2;export { a, b as default };", true],
+    ["const a = 1;export { a };", false],
+  ])("re-exports the default of a top-level import's target from %s: %s", async (code, isThere) => {
+    const dir = await mkdtemp(join(tmpdir(), "trails-facade-"));
+    const file = join(dir, "target.js");
+    await writeFile(file, code);
+    const plugin = trailsPlugin({ target: "serverless-lambda" }) as unknown as {
+      load(this: object, id: string): Promise<string>;
+    };
+    try {
+      const facade = await plugin.load.call(
+        { parse: (code: string) => parseAst(code) },
+        `\0virtual:trails/facade:${file}`,
+      );
+      expect(facade).toContain(`export * from ${JSON.stringify(file)};`);
+      expect(facade.includes("export { default }")).toBe(isThere);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("leaves wasm-vips to the client build, and emits nothing into it", async () => {
+    const plugin = trailsPlugin({ target: "serverless-lambda" }) as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+      resolveId: { handler(source: string, importer: string, options: object): Promise<unknown> };
+      generateBundle(): Promise<void>;
+    };
+    await plugin.config(
+      { root: join(import.meta.dirname, "../../trailties/test/fixtures/boot-app") },
+      { command: "build", mode: "production" },
+    );
+    const emitFile = vi.fn();
+    const resolved = { id: "/x/node_modules/wasm-vips/lib/vips-node.mjs" };
+    const context = (name: string) => ({
+      environment: { name },
+      emitFile,
+      resolve: async () => resolved,
+    });
+    const resolve = (name: string) =>
+      plugin.resolveId.handler.call(context(name), "wasm-vips", "/x/main.js", {});
+
+    expect(await resolve("ssr")).toEqual({ id: "./vips-node.mjs", external: "absolute" });
+    expect(await resolve("client")).not.toMatchObject({ id: "./vips-node.mjs" });
+    await plugin.generateBundle.call(context("client"));
+    expect(emitFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["cloudflare-worker", true],
     ["serverless-lambda", false],
   ] as const)("leaves wasm-vips out of %s: %s", async (target, isLeftOut) => {

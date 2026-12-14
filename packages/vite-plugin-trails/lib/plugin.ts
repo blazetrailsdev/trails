@@ -152,12 +152,22 @@ async function resolveBundled(
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function facadeModule(file: string): Promise<string | undefined> {
+async function facadeModule(
+  context: Rollup.PluginContext,
+  file: string,
+): Promise<string | undefined> {
   if (!getPath().isAbsolute!(file) || !/\.m?js$/.test(file)) return undefined;
-  const code = await getFs().readFile(file, "utf8");
-  if (!/^export\b/m.test(code)) return undefined;
+  const { body } = context.parse(await getFs().readFile(file, "utf8")) as unknown as {
+    body: Node[];
+  };
+  if (!body.some(({ type }) => type.startsWith("Export"))) return undefined;
   const from = `from ${JSON.stringify(file)};\n`;
-  const isDefaulted = /^export default\b|\bas default\b/m.test(code);
+  const isDefaulted = body.some(
+    ({ type, specifiers }) =>
+      type === "ExportDefaultDeclaration" ||
+      (type === "ExportNamedDeclaration" &&
+        (specifiers as Node[]).some(({ exported }) => (exported as Node).name === "default")),
+  );
   return `export * ${from}${isDefaulted ? `export { default } ${from}` : ""}`;
 }
 
@@ -256,7 +266,7 @@ async function rewritePackageModule(
         const target = isTopLevel
           ? ((await resolveBundled(context, value, file, isWorker)) ?? value)
           : value;
-        if ((await facadeModule(target)) !== undefined) {
+        if ((await facadeModule(context, target)) !== undefined) {
           edits.push([start, end, `import(${JSON.stringify(FACADE + target)})`]);
         } else if (literal(source) === undefined) {
           edits.push([start, end, `import(${JSON.stringify(value)})`]);
@@ -600,7 +610,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     async buildStart() {
       if (!isBuilding || this.environment.name !== "ssr") return;
       const { buildAutoload } = await import("@blazetrails/trails-tsc");
-      await buildAutoload({ cwd: root, views: true });
+      await buildAutoload({ cwd: root, views: true, locales: isOneBundle });
     },
 
     transform(code, id) {
@@ -646,6 +656,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     },
 
     async generateBundle() {
+      if (this.environment.name !== "ssr") return;
       for (const [fileName, source] of wasm)
         this.emitFile({ type: "asset", fileName: fileName.slice(2), source });
       if (vipsDir === undefined) return;
@@ -666,7 +677,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         if (source.startsWith(FACADE)) return `\0${source}`;
         if (source === FILES || source === TEMPLATES) return `\0${source}`;
         if (wasm.has(source)) return { id: source, external: "absolute" };
-        if (source === "wasm-vips" && isBuilding && isOneBundle && !isWorker) {
+        const isServer = isBuilding && this.environment.name === "ssr";
+        if (source === "wasm-vips" && isServer && isOneBundle && !isWorker) {
           const resolved = await resolveBundled(this, source, importer!, isWorker);
           if (resolved === undefined) return undefined;
           vipsDir = getPath().dirname(resolved);
@@ -694,7 +706,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         const files = JSON.stringify(await applicationFiles(root));
         return `import { mountApplication } from "${RUNTIME}";\nmountApplication(import.meta.dirname, ${files});\n`;
       }
-      if (id.startsWith(`\0${FACADE}`)) return facadeModule(id.slice(FACADE.length + 1));
+      if (id.startsWith(`\0${FACADE}`)) return facadeModule(this, id.slice(FACADE.length + 1));
       if (id === `\0${TEMPLATES}`) return frameworkTemplates(this, root);
       if (id.endsWith(FRAMEWORK_FILE)) return `export { Trails } from "${TRAILTIES}/trails";\n`;
       return autoload.load(id);
