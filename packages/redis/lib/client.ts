@@ -596,19 +596,24 @@ export class Client {
     block: () => Promise<T>,
     retryable: boolean | ((error: RedisClientError) => boolean) = true,
   ): Promise<T> {
-    if (retryable === false && !this._disableReconnection) {
+    if (this._disableReconnection) return await block();
+    if (retryable === false) {
       await this.ensureConnected(async () => {});
-      this._disableReconnection = true;
       try {
-        return await this.ensureConnected(block, false);
+        this._disableReconnection = true;
+        return await block();
+      } catch (error) {
+        if (error instanceof RedisClientError && CONNECTION_ERRORS.has(error.klass)) {
+          await _close(this._raw);
+        }
+        throw error;
       } finally {
         this._disableReconnection = false;
       }
     }
     for (let attempt = 0; ; attempt++) {
       try {
-        const isClosed = this._raw.status === "wait" || this._raw.status === "end";
-        if (isClosed && !this._disableReconnection) await this.connect();
+        if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
         return await block();
       } catch (error) {
         if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
@@ -617,7 +622,6 @@ export class Client {
         await _close(this._raw);
         if (
           !(typeof retryable === "function" ? retryable(error) : retryable) ||
-          this._disableReconnection ||
           attempt >= this.config.reconnectAttempts.length
         ) {
           throw error;
