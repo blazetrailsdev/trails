@@ -13,7 +13,7 @@
  *   pnpm parity:class-paths --record  # rewrite constant-residue.json from the pairing first
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
- *   ... --package <pkg>               # one api-compare package or package directory
+ *   ... --package <pkg>               # one package directory, or that of one api-compare unit
  *
  * The rows are written from `walkConstants`, `constant-residue.json` and
  * `rails-api.json`, which every run requires current. Under `--check` the
@@ -284,6 +284,7 @@ interface Manifest {
       fileConstants?: Record<string, Record<string, unknown>>;
     }
   >;
+  depPackages?: Manifest["packages"];
 }
 
 export interface ClassPathEntry {
@@ -569,6 +570,7 @@ async function skeletonFile(
 }
 
 export async function collectClassPaths(only?: string): Promise<Map<string, ClassPathEntry[]>> {
+  const onlyDir = only === undefined ? undefined : (PACKAGE_DIR_OVERRIDES[only] ?? only);
   const ruby = await readJson<Manifest>("rails-api.json");
   const ts = await readJson<Manifest>("ts-api.json");
   const byDir = new Map<string, ClassPathEntry[]>();
@@ -577,9 +579,8 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
 
   for (const [pkg, rubyPkg] of Object.entries(ruby.packages)) {
     const dir = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-    const tsPkg = ts.packages[pkg];
-    if (!tsPkg || SKIPPED.has(pkg) || (only !== undefined && pkg !== only && dir !== only))
-      continue;
+    const tsPkg = ts.packages[pkg] ?? (onlyDir === undefined ? undefined : ts.depPackages?.[pkg]);
+    if (!tsPkg || SKIPPED.has(pkg) || (onlyDir !== undefined && dir !== onlyDir)) continue;
     const srcRoot = path.join(packageDirPath(dir), "lib");
     const subDir = path.relative(srcRoot, packageSrcDir(pkg));
     const reopenedFrom = await dependencyDefinitions(dir, ruby);

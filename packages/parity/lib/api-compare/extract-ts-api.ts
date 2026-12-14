@@ -56,6 +56,7 @@ import {
   ROOT_DIR,
   OUTPUT_DIR,
   TS_EXTRACT_PACKAGES,
+  siblingUnits,
   PACKAGE_DIR_OVERRIDES,
   APP_PACKAGE_ROOTS,
   packageRootDir,
@@ -10314,7 +10315,8 @@ if (
     await main(TS_EXTRACT_PACKAGES);
   } else {
     const { blazetrailsDepKeys } = await import("./compare.js");
-    const deps = blazetrailsDepKeys(scope).filter((dep) => TS_EXTRACT_PACKAGES.includes(dep));
+    const read = new Set([...siblingUnits(scope), ...blazetrailsDepKeys(scope)]);
+    const deps = [...read].filter((dep) => dep !== scope && TS_EXTRACT_PACKAGES.includes(dep));
     await main([scope, ...deps], undefined, OUTPUT_DIR, deps);
   }
 }

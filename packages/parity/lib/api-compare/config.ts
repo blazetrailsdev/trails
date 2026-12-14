@@ -71,6 +71,12 @@ export const DIR_TO_PACKAGES: Record<string, string[]> = Object.entries(
   ),
 );
 
+/** The other units compared out of the directory `pkg` is compared out of. */
+export function siblingUnits(pkg: string): string[] {
+  const units = DIR_TO_PACKAGES[PACKAGE_DIR_OVERRIDES[pkg] ?? pkg] ?? [];
+  return units.filter((unit) => unit !== pkg);
+}
+
 /**
  * Packages that pair against a framework's *test* helpers rather than its lib.
  * They live inside another package's src dir and are not part of anyone's

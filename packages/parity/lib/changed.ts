@@ -20,6 +20,7 @@ import { tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import parityConfig from "../../../parity.config.js";
+import { packageTestGlobs } from "./config.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full adds parity:api)";
@@ -36,34 +37,33 @@ export interface Plan {
 
 const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
 
-function unitsIn(folder: string): string[] {
-  return parityConfig.packages
-    .filter((unit) => FOLDER_RE.exec(unit.tsRoot)?.[0] === folder)
-    .map((unit) => unit.name);
+/**
+ * The units that compare `file`: the one whose source root holds it most
+ * closely, or every one whose tests name it. A file in a unit's folder that is
+ * neither (a `package.json`, a register) belongs to every unit in the folder.
+ */
+function unitsOf(file: string): string[] {
+  const folder = FOLDER_RE.exec(file)?.[0];
+  const units = parityConfig.packages.filter((u) => FOLDER_RE.exec(u.tsRoot)?.[0] === folder);
+  const [closest] = units
+    .filter((u) => file.startsWith(`${u.tsRoot}/`))
+    .sort((a, b) => b.tsRoot.length - a.tsRoot.length);
+  const testing = units.filter((u) => packageTestGlobs(u).some((g) => path.matchesGlob(file, g)));
+  const naming = [...(closest ? [closest] : []), ...testing];
+  return (naming.length > 0 ? naming : units).map((u) => u.name);
 }
 
-/**
- * The unit of each changed folder, named for its folder where the folder holds
- * several: `activerecord` is the package its test support sits in, and
- * `actionpack` is none the scoped driver can take.
- */
+/** Each unit `files` changed, and each `packages/*` folder that holds none. */
 export function changedPackages(files: string[]): string[] {
   const pkgs = new Set<string>();
   for (const f of files) {
     const folder = FOLDER_RE.exec(f)?.[0];
     if (folder === undefined) continue;
-    const units = unitsIn(folder);
-    if (units.length === 1) pkgs.add(units[0]);
-    else if (units.length > 1 || folder.startsWith("packages/")) pkgs.add(path.basename(folder));
+    const units = unitsOf(f);
+    if (units.length === 0 && folder.startsWith("packages/")) units.push(path.basename(folder));
+    for (const unit of units) pkgs.add(unit);
   }
   return [...pkgs].sort();
-}
-
-/** Why no scoped comparison runs for a changed folder. */
-export function skipReason(pkg: string): string {
-  const units = unitsIn(`packages/${pkg}`);
-  if (units.length === 0 || units.includes(pkg)) return "no vendored lib path, not enrolled";
-  return `compared as ${units.join(", ")}, which only CI's whole run covers`;
 }
 
 export function plan(files: string[], enrolled: Set<string>): Plan {
@@ -181,7 +181,7 @@ export function main(argv: string[]): number {
     return 0;
   }
   for (const pkg of p.skipped) {
-    console.log(`parity:changed: skip ${pkg} (${skipReason(pkg)})`);
+    console.log(`parity:changed: skip ${pkg} (no vendored lib path, not enrolled)`);
   }
   const failed: string[] = [];
   if (p.shared.length > 0 && !full) {

@@ -10,9 +10,10 @@ manifests=$(
   pnpm exec tsx --input-type=module -e "
     import parityConfig from './parity.config.ts';
     import * as sources from './vendor/sources.ts';
-    import { packageSrcDir } from './packages/parity/lib/api-compare/config.ts';
+    import { packageSrcDir, siblingUnits } from './packages/parity/lib/api-compare/config.ts';
     import { libPathsFromConfig } from './packages/parity/lib/config.ts';
     console.log(packageSrcDir(process.argv[1]));
+    console.log(siblingUnits(process.argv[1]).join(' '));
     console.log(JSON.stringify(libPathsFromConfig(parityConfig, process.cwd())));
     console.log(JSON.stringify(sources.libEntryFilesManifest()));
     console.log(JSON.stringify(sources.libExtraPathsManifest()));
@@ -21,6 +22,7 @@ manifests=$(
 )
 {
   read -r src
+  read -r siblings
   read -r ALL_LIB_PATHS_JSON
   read -r LIB_ENTRY_FILES_JSON
   read -r LIB_EXTRA_PATHS_JSON
@@ -101,14 +103,18 @@ assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --
 SPEC
 )
 
+if [ -n "$siblings" ]; then
+  scoped=$(sed -E 's#^ruby-api: .*#ruby-api: pnpm exec parity api:ruby-extract#' <<<"$scoped")
+fi
 if [ "$TEST_PATHS_JSON" = "{}" ]; then
   scoped=$(grep -vE '^(test-compare|assertions) after ' <<<"$scoped")
 fi
 spec="$scoped"
 if [ -z "${COMPARISON_UNSCOPED_RAN:-}" ]; then
   spec+=$'\n'"$unscoped"
+else
+  unscoped_reasons=("${unscoped_reasons[0]}")
 fi
-
 printf "unscoped %s\n" "${unscoped_reasons[@]}"
 node scripts/ci/bg-gates.mjs start <<<"$spec"
 status=0
