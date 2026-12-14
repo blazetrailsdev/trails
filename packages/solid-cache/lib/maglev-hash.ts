@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { unpack1 } from "@blazetrails/ruby-compat/array";
 import { Digest } from "@blazetrails/ruby-compat/digest";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { SolidCache } from "./solid-cache.js";
 
@@ -70,7 +70,7 @@ export class MaglevHash {
 
   /** @internal */
   private quickHash(key: unknown): number {
-    return Zlib.crc32(toS(key));
+    return Zlib.crc32(rbObjAsString(key));
   }
 }
 

@@ -112,7 +112,7 @@ export class Thread<R = unknown> {
    * is lost. MRI's GVL lets a new thread run to its first blocking point before
    * its creator resumes, so Ruby's `t.run` finds it asleep; a JS body reaches
    * this call only after awaits its creator does not wait for. A killed
-   * thread's body stops at this call, as Ruby's does.
+   * thread's body unwinds from this call, as Ruby's does.
    */
   static stop(): Promise<null> {
     const th = Thread.current();
@@ -120,8 +120,10 @@ export class Thread<R = unknown> {
       _wakeups.delete(th);
       return Promise.resolve(null);
     }
-    th.status = "sleep";
-    return new Promise((resolve) => _wakeups.set(th, () => resolve(null)));
+    return Thread.blockingRegion<null>((wake) => {
+      _wakeups.set(th, () => wake(null));
+      return () => _wakeups.delete(th);
+    });
   }
 
   /**
@@ -271,12 +273,15 @@ export class Thread<R = unknown> {
   }
 
   /**
-   * @noRailsEquivalent PERMANENT — Ruby core `Thread#value` (`vendor/ruby/v3.3.11/thread.c:1222`).
+   * @noRailsEquivalent PERMANENT — Ruby core `Thread#value` (`vendor/ruby/v3.3.11/thread.c:1222`):
+   * `nil` for a thread that was killed.
    */
   value(): R {
     if (this.#error) throw this.#error.raised;
     const joined = this.join();
-    if (joined instanceof Promise) return joined.then(() => this.#value) as R;
+    if (joined instanceof Promise) {
+      return joined.then(() => (this.toKill ? null : this.#value)) as R;
+    }
     return this.#value;
   }
 
@@ -420,8 +425,8 @@ export class Thread<R = unknown> {
    * MRI interrupts the thread wherever it is. JS cannot stop a running async
    * body from outside, so this marks the thread dead, settles a pending
    * `join`, and raises `RUBY_FATAL_THREAD_KILLED` where the body blocks
-   * (`Thread.blockingRegion`, as `rb_threadptr_interrupt` wakes it); a body
-   * parked in `Thread.stop` never resumes.
+   * (`Thread.blockingRegion`, as `rb_threadptr_interrupt` wakes it), which runs
+   * the body's `ensure` blocks.
    */
   exit(): this {
     if (this.status === "dead") return this;

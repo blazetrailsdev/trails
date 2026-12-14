@@ -464,6 +464,34 @@ function rbIoModestrFmode(modestr: string): number {
 }
 
 /**
+ * `rb_io_oflags_fmode` (`vendor/ruby/v3.3.11/io.c:6500`) — the `FMODE_*` flags an
+ * Integer mode's `O_*` flags name.
+ */
+function rbIoOflagsFmode(oflags: number): number {
+  const { O_RDONLY, O_WRONLY, O_RDWR, O_APPEND, O_TRUNC, O_CREAT, O_EXCL } = getFs().constants;
+  let fmode = 0;
+
+  switch (oflags & (O_RDONLY | O_WRONLY | O_RDWR)) {
+    case O_RDONLY:
+      fmode = FMODE_READABLE;
+      break;
+    case O_WRONLY:
+      fmode = FMODE_WRITABLE;
+      break;
+    case O_RDWR:
+      fmode = FMODE_READWRITE;
+      break;
+  }
+
+  if (oflags & O_APPEND) fmode |= FMODE_APPEND;
+  if (oflags & O_TRUNC) fmode |= FMODE_TRUNC;
+  if (oflags & O_CREAT) fmode |= FMODE_CREATE;
+  if (oflags & O_EXCL) fmode |= FMODE_EXCL;
+
+  return fmode;
+}
+
+/**
  * `rb_io_ext_int_to_encs` (`vendor/ruby/v3.3.11/io.c:6604`) — the pair of encodings a
  * stream records, given an external and an internal one. `enc` is the INTERNAL
  * of a transcoding pair and `enc2` the external, which is why
@@ -702,10 +730,10 @@ export class IO {
    * is protected because `File.open` (`io.c:8148`) is the only way trails
    * opens a stream, and a public TS constructor is measured surface.
    */
-  protected constructor(fd: number, pathv: string | null = null, vmode = "r") {
+  protected constructor(fd: number, pathv: string | null = null, vmode: string | number = "r") {
     this.fd = fd;
     this.pathv = pathv;
-    this.mode = rbIoModestrFmode(vmode);
+    this.mode = typeof vmode === "number" ? rbIoOflagsFmode(vmode) : rbIoModestrFmode(vmode);
     const ref = new WeakRef(this);
     ioObjects.add(ref);
     ioObjectsSweep.register(this, ref);

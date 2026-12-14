@@ -6,7 +6,7 @@ import {
   _assertNothingRaisedOrWarn,
 } from "@blazetrails/activesupport/testing/assertions";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbObjIvarSet, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarSet, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActionCable } from "./namespaces.js";
 import type { AsyncServer } from "./subscription-adapter/async.js";
@@ -101,12 +101,12 @@ export async function assertBroadcastOn(
     rbEqual(ActiveSupportJSON.decode(msg as string), serializedMsg),
   );
 
-  let errorMessage = `No messages sent with ${toS(data)} to ${stream}`;
+  let errorMessage = `No messages sent with ${rbObjAsString(data)} to ${stream}`;
 
   if (newMessages.length > 0) {
     errorMessage = newMessages.reduce<string>(
       (errorMessage, newMessage) =>
-        errorMessage + `${toS(ActiveSupportJSON.decode(newMessage as string))}\n`,
+        errorMessage + `${rbObjAsString(ActiveSupportJSON.decode(newMessage as string))}\n`,
       `${errorMessage}\nMessage(s) found:\n`,
     );
   } else {

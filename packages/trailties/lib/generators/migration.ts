@@ -1,6 +1,6 @@
 import "../constants.migration.generated.js";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { camelize } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -82,7 +82,7 @@ export const Migration = {
     block: Exclude<MigrationRenderer, string> | null = null,
   ): Promise<string | undefined> {
     return this.action(
-      new CreateMigration(this, destination, block || toS(data), config),
+      new CreateMigration(this, destination, block || rbObjAsString(data), config),
     ) as Promise<string | undefined>;
   },
 

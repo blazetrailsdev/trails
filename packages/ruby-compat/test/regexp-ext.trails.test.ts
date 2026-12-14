@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { toS } from "../lib/object.js";
 import { rbEqual } from "../lib/rb-equal.js";
 import {
@@ -43,6 +43,71 @@ describe("rbRegToS", () => {
 
   it("is what interpolating a Regexp gives", () => {
     expect(toS(/a/i)).toBe("(?i-ms:a)");
+  });
+});
+
+const Native = RegExp;
+
+function withoutModifiers(): void {
+  vi.stubGlobal(
+    "RegExp",
+    new Proxy(Native, {
+      construct: (target, [pattern, flags]: [string | RegExp, string?]) =>
+        new target(String(pattern).replace(/^(?=[^]*\(\?(?!:)[ims-]+:)/, "(?"), flags),
+    }),
+  );
+}
+
+describe("rbRegToS on an engine without regexp modifiers", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("matches what the modifier form matches for buildReadQueryRegexp's inputs", () => {
+    const comment = /(?:--.*\n)|\/\*(?:[^*]|\*[^/])*\*\//;
+    const build = (...parts: string[]): RegExp => {
+      const res = parts.map((part) => new RegExp(part, "i"));
+      return new RegExp(`^(?:[(\\s]|${rbRegToS(comment)})*${rbRegToS(rbRegSUnion(...res))}`);
+    };
+    const parts = ["close", "desc", "pragma", "select", "with"];
+    const modifiers = build(...parts);
+    withoutModifiers();
+    const lowered = build(...parts);
+    expect(modifiers.source).toContain("(?i-ms:pragma)");
+    expect(lowered.source).toContain("(?:[pP][rR][aA][gG][mM][aA])");
+    for (const sql of [
+      "PRAGMA table_info(x)",
+      "  (select 1)",
+      "-- c\nSeLeCt 1",
+      "/* SELECT * */ WITH a AS (b)",
+      "/* select */ insert into a",
+      "INSERT INTO a SELECT 1",
+      "update a",
+      "",
+    ]) {
+      expect(lowered.test(sql)).toBe(modifiers.test(sql));
+    }
+  });
+
+  it("writes i, m and s into the source", () => {
+    const patterns = [
+      /[a-fX_-c\x41-\x43]+\x4apé/i,
+      /[^k-m]\w(?<Name>q)\k<Name>\./i,
+      /^a.b$/ms,
+      /^a.b$/,
+      /[.^$]x/ims,
+    ];
+    const strings = ["A", "bJPÉ", "fFjpé", "akqq.", "n1qq.", "a\nb", "x\na\nb\ny", "$X", "^x"];
+    const modifiers = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`));
+    withoutModifiers();
+    const lowered = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`));
+    for (const [i, re] of lowered.entries()) {
+      for (const string of strings) {
+        expect([re.source, string, re.test(string)]).toEqual([
+          re.source,
+          string,
+          modifiers[i].test(string),
+        ]);
+      }
+    }
   });
 });
 

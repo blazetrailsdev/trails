@@ -1,6 +1,6 @@
 import { delegate } from "@blazetrails/activesupport";
 import { XML, type Html5DocumentFragment, type Html5Node } from "@blazetrails/nokogiri";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { HtmlConversion } from "./html-conversion.js";
 import { PlainTextConversion } from "./plain-text-conversion.js";
@@ -19,7 +19,7 @@ export class Fragment {
   }
 
   static fromHtml(html: unknown): Fragment {
-    return new this(HtmlConversion.fragmentForHtml(toS(html).trim()));
+    return new this(HtmlConversion.fragmentForHtml(rbObjAsString(html).trim()));
   }
 
   readonly source: Html5DocumentFragment;
@@ -46,7 +46,7 @@ export class Fragment {
     return this.update(async (source) => {
       for (const node of source.css(selector).toA()) {
         const replacementNode = await block(node);
-        if (!node.equals(replacementNode)) node.replace(toS(replacementNode));
+        if (!node.equals(replacementNode)) node.replace(rbObjAsString(replacementNode));
       }
     });
   }

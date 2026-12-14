@@ -1,4 +1,4 @@
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import type { Options, Pagy } from "../../pagy.js";
 
@@ -33,7 +33,7 @@ export function headersHash(this: Pagy, options: Options = {}): Record<string, s
         value = this._count;
         break;
     }
-    if (value != null && value !== false) hash[name] = toS(value);
+    if (value != null && value !== false) hash[name] = rbObjAsString(value);
   }
   return hash;
 }

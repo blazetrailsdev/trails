@@ -3,7 +3,7 @@ import { RecordNotFound } from "@blazetrails/activerecord";
 import { Locator } from "@blazetrails/globalid";
 import type { Html5Node } from "@blazetrails/nokogiri";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import { ContentAttachment } from "./attachables/content-attachment.js";
 import { MissingAttachable } from "./attachables/missing-attachable.js";
@@ -44,7 +44,7 @@ export const Attachable = {
   },
 
   attachableFilename(this: AttachableHost & { filename: unknown }): string | null {
-    if (rbObjRespondTo(this, "filename")) return toS(this.filename);
+    if (rbObjRespondTo(this, "filename")) return rbObjAsString(this.filename);
     return null;
   },
 

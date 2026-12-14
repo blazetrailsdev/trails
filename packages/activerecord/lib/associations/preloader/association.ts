@@ -3,7 +3,7 @@ import { eachWithIndex, eachWithObject } from "@blazetrails/ruby-compat/enumerab
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
-import { rbObjId, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjId, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { uniq } from "@blazetrails/ruby-compat/array";
 import type { Base } from "../../base.js";
@@ -216,7 +216,7 @@ export class Association {
 
   private convertKey(key: unknown): unknown {
     if (this.isKeyConversionRequired()) {
-      return toS(key);
+      return rbObjAsString(key);
     } else {
       return key;
     }

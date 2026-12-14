@@ -1,4 +1,4 @@
-import { rbInspect, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { BigIntegerType } from "@blazetrails/activemodel";
 
 export class DecimalWithoutScale extends BigIntegerType {
@@ -7,6 +7,6 @@ export class DecimalWithoutScale extends BigIntegerType {
   }
 
   override typeCastForSchema(value: unknown): string {
-    return rbInspect(toS(value));
+    return rbInspect(rbObjAsString(value));
   }
 }

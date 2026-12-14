@@ -21,7 +21,7 @@ import {
   rbInspect,
   rbObjClass,
   rbObjClassname,
-  toS,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { INTERNAL } from "../action-cable.js";
 import { Channel } from "../namespaces.js";
@@ -255,13 +255,15 @@ export class Base {
 
   /** @internal */
   private extractAction(data: Data): string {
-    return toS(presence(data["action"]) ?? "receive");
+    return rbObjAsString(presence(data["action"]) ?? "receive");
   }
 
   /** @internal */
   private isProcessableAction(action: string): boolean | null {
     if (!this.isSubscriptionRejected())
-      return (rbObjClass(this) as unknown as typeof Base).actionMethods().has(toS(action));
+      return (rbObjClass(this) as unknown as typeof Base)
+        .actionMethods()
+        .has(rbObjAsString(action));
     return null;
   }
 

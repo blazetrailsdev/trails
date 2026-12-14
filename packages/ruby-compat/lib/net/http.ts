@@ -112,7 +112,7 @@ export class HTTP extends Protocol {
   /** @noRailsEquivalent PERMANENT */
   readonly address: string;
   /** @noRailsEquivalent PERMANENT */
-  readonly port: number | bigint;
+  readonly port: number | bigint | string;
   /** @noRailsEquivalent PERMANENT */
   openTimeout: number | null = 60;
   /** @noRailsEquivalent PERMANENT */
@@ -277,7 +277,7 @@ export class HTTP extends Protocol {
    */
   constructor(
     address: string,
-    port: number | bigint | null = null,
+    port: number | bigint | string | null = null,
     pAddr: string | null = ":ENV",
     pPort: number | null = null,
     pUser: string | null = null,
@@ -522,7 +522,7 @@ export class HTTP extends Protocol {
     }
 
     let connAddr: string;
-    let connPort: number | bigint;
+    let connPort: number | bigint | string;
     if (await this.isProxy()) {
       connAddr = (await this.proxyAddress())!;
       connPort = (await this.proxyPort())!;

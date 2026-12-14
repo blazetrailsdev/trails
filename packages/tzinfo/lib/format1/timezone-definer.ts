@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { TimezoneDefiner as Format2TimezoneDefiner } from "../format2/timezone-definer.js";
 
 /** @internal */
@@ -22,7 +23,7 @@ export class TimezoneDefiner extends Format2TimezoneDefiner {
   }
 }
 
-Object.defineProperty(TimezoneDefiner.prototype, "subsequentRules", { value: undefined });
+rbModUndefMethod(TimezoneDefiner, "subsequentRules");
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => TimezoneDefiner, null, "TZInfo::Format1::TimezoneDefiner"]]);

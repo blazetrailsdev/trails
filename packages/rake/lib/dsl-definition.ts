@@ -4,6 +4,7 @@ import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { FileCreationTask } from "./file-creation-task.js";
 import { eachDirParent, FileList, fromPathname } from "./file-list.js";
 import { FileTask } from "./file-task.js";
@@ -57,9 +58,7 @@ export const DSL = {
   },
 
   namespace<T>(name: unknown = null, block: (ns: NameSpace) => T): InNamespaceResult<T> {
-    if (typeof name !== "string" && rbObjRespondTo(name, "toStr")) {
-      name = (name as { toStr(): unknown }).toStr();
-    }
+    if (rbObjRespondTo(name, "toStr")) name = stringValue(name);
     if (typeof name !== "string" && name != null) {
       throw new ArgumentError("Expected a String or Symbol for a namespace name");
     }
