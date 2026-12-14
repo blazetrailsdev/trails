@@ -934,8 +934,8 @@ function tryAutoRegisterNode(): boolean {
  * @noRailsEquivalent PERMANENT
  */
 export function runtime(): "node" | "bun" {
-  const proc = (globalThis as { process?: NodeProcessLike }).process;
-  return proc?.versions?.bun ? "bun" : "node";
+  const { process: proc, Bun } = globalThis as { process?: NodeProcessLike; Bun?: BunLike };
+  return (proc ? proc.versions?.bun : Bun) ? "bun" : "node";
 }
 
 /**
