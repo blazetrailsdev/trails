@@ -1,7 +1,6 @@
 import {
   Dependencies,
   DescendantsTracker,
-  moduleParents,
   runLoadHooks,
   type ExecutionHook,
 } from "@blazetrails/activesupport";
@@ -10,7 +9,7 @@ import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
-import { rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Loader } from "@blazetrails/zeitwerk";
 import type { Autoloaders } from "../autoloaders.js";
@@ -19,7 +18,7 @@ import { Trails } from "../trails.js";
 import { LazyRouteSet } from "../engine/lazy-route-set.js";
 import type { ConfigurationBlock } from "../trailtie/configuration.js";
 import type { DrawCallback } from "@blazetrails/actionpack";
-import { ActionController } from "@blazetrails/actionpack";
+import { AbstractController, ActionController } from "@blazetrails/actionpack";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
@@ -335,8 +334,10 @@ export async function _registerAutoloaded(_cpath: unknown, value: unknown): Prom
 const definedControllers = new WeakSet<object>();
 
 async function defineController(klass: object): Promise<void> {
-  const base = ActionController.Base;
-  if (!((klass as { prototype: unknown }).prototype instanceof base)) return;
+  const base = [ActionController.Base, ActionController.API].find(
+    (base) => (klass as { prototype: unknown }).prototype instanceof base,
+  );
+  if (!base) return;
 
   const superclass = Object.getPrototypeOf(klass) as object;
   if (superclass !== base) await defineController(superclass);
@@ -348,9 +349,6 @@ async function defineController(klass: object): Promise<void> {
   for (const path of await Trails.application!.helpersPaths()) {
     if (roots.includes(path)) await main.eagerLoadDir(path);
   }
-  const namespace = moduleParents(klass).find((m) =>
-    rbObjRespondTo(m, "trailtieRoutesUrlHelpers"),
-  ) as { trailtieRoutesUrlHelpers(): object } | undefined;
-  if (namespace) include(klass, namespace.trailtieRoutesUrlHelpers());
+  AbstractController.Trailties.RoutesHelpers.inherited(klass as { prototype: object });
   await ActionController.Trailties.Helpers.inherited(klass);
 }

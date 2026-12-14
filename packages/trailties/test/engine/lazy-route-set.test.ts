@@ -25,42 +25,28 @@ interface LazyRouteSetTest extends Omit<Generation, "buildApp"> {
 class LazyRouteSetTest extends TestCase {
   async buildApp(): Promise<void> {
     await (TestCase.prototype as unknown as Generation).buildApp.call(this as never);
-
-    await this.appFile(
-      "app/models/user.ts",
-      `import { Base } from "@blazetrails/activerecord";
-export class User extends Base {}
-`,
-    );
-
+    const model = (name: string) =>
+      `import { Base } from "@blazetrails/activerecord"; export class ${name} extends Base {}`;
+    await this.appFile("app/models/user.ts", model("User"));
     await this.appFile(
       "config/routes.ts",
       `import { Trails } from "@blazetrails/trailties";
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 Trails.application.routes().draw(function () {
   this.root({ to: () => [200, {}, []] });
-
   this.resources("products");
   this.resources("users", { module: "trails/engine/lazy_route_set_test" });
   this.resolve("Comment", () => "https://example.org");
-
   this.mount(constGet(TopLevel, "Plugin::Engine"), { at: "/plugin" });
 });
 `,
     );
-
-    await this.buildEngine();
+    await this.buildEngine(model("Post"));
   }
 
-  async buildEngine(): Promise<void> {
+  async buildEngine(post: string): Promise<void> {
     await this.engine("plugin", async (plugin) => {
-      await plugin.write(
-        "app/models/post.ts",
-        `import { Base } from "@blazetrails/activerecord";
-export class Post extends Base {}
-`,
-      );
-
+      await plugin.write("app/models/post.ts", post);
       await plugin.write(
         "lib/plugin.ts",
         `import { Engine as TrailsEngine } from "@blazetrails/trailties";
@@ -72,13 +58,11 @@ constSet(Plugin, "Engine", Engine);
 TrailsEngine.register(Engine, import.meta.dirname);
 `,
       );
-
       await plugin.write(
         "config/routes.ts",
         `import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 constGet(TopLevel, "Plugin::Engine").routes().draw(function () {
   this.root({ to: () => [200, {}, []] });
-
   this.resources("posts");
 });
 `,
@@ -87,10 +71,8 @@ constGet(TopLevel, "Plugin::Engine").routes().draw(function () {
   }
 
   engineUrlHelpers(): { rootPath(): string; urlFor(options: object): string } {
-    return (constGet(TopLevel, "Plugin::Engine") as typeof Engine)
-      .instance()
-      .routes()
-      .urlHelpers() as never;
+    const engine = constGet(TopLevel, "Plugin::Engine") as typeof Engine;
+    return engine.instance().routes().urlHelpers() as never;
   }
 }
 include(LazyRouteSetTest, Isolation);
@@ -268,7 +250,6 @@ describe("Engine", () => {
 
 describe("Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
   let t: LazyRouteSetTest;
-
   beforeEach(async () => {
     t = new LazyRouteSetTest("test");
     await t.buildApp();
@@ -282,33 +263,27 @@ describe("Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
 
   it("engine lazily loads routes when invoking url helpers", async () => {
     await t.bootTrails();
-
     assertNotOperator("rootPath", "in", t.engineUrlHelpers());
     expect(t.engineUrlHelpers().rootPath()).toBe("/plugin/");
   });
 
   it("engine lazily loads routes when checking respond_to?", async () => {
     await t.bootTrails();
-
     assertNotOperator("rootPath", "in", t.engineUrlHelpers());
     assertOperator(t.engineUrlHelpers(), "respond_to?", "rootPath");
   });
 
   it("engine lazily loads routes when making a request", async () => {
     await t.bootTrails();
-
     assertNotOperator("rootPath", "in", t.engineUrlHelpers());
-    const response = await t.get("/plugin/");
-    expect(response.status).toBe(200);
+    expect((await t.get("/plugin/")).status).toBe(200);
   });
 
   it("engine lazily loads routes when url_for is used", async () => {
     await t.bootTrails();
-
     assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
-    expect(
-      t.engineUrlHelpers().urlFor({ controller: "posts", action: "index", onlyPath: true }),
-    ).toBe("/plugin/posts");
+    const options = { controller: "posts", action: "index", onlyPath: true };
+    expect(t.engineUrlHelpers().urlFor(options)).toBe("/plugin/posts");
     assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
   });
 
@@ -320,17 +295,13 @@ import { Trailtie } from "@blazetrails/trailties";
 class MyRailtie extends Trailtie {
   static {
     Trailtie.register(this);
-    this.initializer("some_railtie_init", (app) => {
-      app.routes();
-    });
+    this.initializer("some_railtie_init", (app) => app.routes());
   }
 }
 `,
       "a",
     );
-
     await t.bootTrails();
-
     expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
   });
 });

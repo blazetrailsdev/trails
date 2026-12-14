@@ -61,6 +61,8 @@ export default class VitestReporter implements Reporter {
 
   startTime = 0;
 
+  interrupted = false;
+
   onInit(vitest: Vitest): void {
     vitest.config.includeTaskLocation = true;
     TestUnitReporter.appRoot ??= vitest.config.root;
@@ -90,7 +92,8 @@ export default class VitestReporter implements Reporter {
       this.reporter.record(result);
     } catch (error) {
       if (!(error instanceof Interrupt)) throw error;
-      STDERR.puts("Interrupted. Exiting...");
+      if (!this.interrupted) STDERR.puts("Interrupted. Exiting...");
+      this.interrupted = true;
     }
   }
 

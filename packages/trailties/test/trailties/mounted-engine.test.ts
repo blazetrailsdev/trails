@@ -52,7 +52,6 @@ describe("ApplicationRoutingTest", { timeout: 240_000 }, () => {
   let simplePlugin: Bukkit;
   let plugin: Bukkit;
   let metricsPlugin: Bukkit;
-
   beforeEach(async () => {
     t = new ApplicationRoutingTest("test");
     await t.buildApp();
@@ -124,13 +123,8 @@ Trails.application.routes().draw(function () {
       `
 import { Model } from "@blazetrails/activemodel";
 export class Post extends Model {
-  get id() {
-    return 44;
-  }
-
-  isPersisted() {
-    return true;
-  }
+  get id() { return 44; }
+  isPersisted() { return true; }
 }
 `,
     );
@@ -168,7 +162,6 @@ export class Post extends Model {
         engineRouteInView: `await this.render({ inline: "<%= this.blog.postsPath() %>" });`,
         weblogEngineRoute: `await this.render({ plain: this.weblog.weblogsPath() });`,
         weblogThroughMetricEngineRoute: `this.weblog.weblogsPath();
-
     const { rbObjRespondTo } = await import("@blazetrails/ruby-compat");
     await this.render({ plain: rbObjRespondTo(this.metrics, "weblogsPath") });`,
         weblogEngineRouteInView: `await this.render({ inline: "<%= this.weblog.weblogsPath() %>" });`,
@@ -186,64 +179,47 @@ export class Post extends Model {
     Application.appClass = null;
   });
 
+  const foo = { SCRIPT_NAME: "/foo" };
+
+  async function assertBody(path: string, body: string, env = {}): Promise<void> {
+    await t.get(path, {}, env);
+    expect(t.lastResponse().body).toBe(body);
+  }
+
   it("routes generation in engine and application", async () => {
-    await t.get("/john/blog/posts");
-    expect(t.lastResponse().body).toBe("/john/blog/posts/1");
-    await t.get("/john/blog/different_context");
-    expect(t.lastResponse().body).toBe("/ada/blog/posts/1");
-    await t.get("/john/blog/posts", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/john/blog/posts/1");
-    await t.get("/engine_route");
-    expect(t.lastResponse().body).toBe("/anonymous/blog/posts");
-    await t.get("/engine_route_in_view");
-    expect(t.lastResponse().body).toBe("/anonymous/blog/posts");
-    await t.get("/url_for_engine_route");
-    expect(t.lastResponse().body).toBe("/john/blog/posts");
-    await t.get("/engine_route", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/anonymous/blog/posts");
-    await t.get("/url_for_engine_route", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/john/blog/posts");
-    await t.get("/someone/blog/generate_application_route");
-    expect(t.lastResponse().body).toBe("/");
-    await t.get("/someone/blog/application_route_in_view");
-    expect(t.lastResponse().body).toBe("/");
-    await t.get("/metrics/generate_blog_route");
-    expect(t.lastResponse().body).toBe("/anonymous/blog/posts/1");
-    await t.get("/metrics/generate_blog_route_in_view");
-    expect(t.lastResponse().body).toBe("/anonymous/blog/posts/1");
-    await t.get("/metrics/generate_blog_route", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/anonymous/blog/posts/1");
-    await t.get("/metrics/generate_blog_route_in_view", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/anonymous/blog/posts/1");
-    await t.get("/someone/blog/generate_application_route", {}, { SCRIPT_NAME: "/foo" });
-    expect(t.lastResponse().body).toBe("/foo/");
-    await t.get("/polymorphic_route");
-    expect(t.lastResponse().body).toBe("http://example.org/anonymous/blog/posts/44");
-    await t.get("/someone/blog/engine_polymorphic_path");
-    expect(t.lastResponse().body).toBe("/someone/blog/posts/44");
-    await t.get("/application_polymorphic_path");
-    expect(t.lastResponse().body).toBe("/posts/44");
-    await t.get("/someone/blog/engine_asset_path");
-    expect(t.lastResponse().body).toBe("/images/foo.png");
-    await t.get("/someone/blog/file_field_with_direct_upload_path");
-    expect(t.lastResponse().body).toBe(
+    await assertBody("/john/blog/posts", "/john/blog/posts/1");
+    await assertBody("/john/blog/different_context", "/ada/blog/posts/1");
+    await assertBody("/john/blog/posts", "/foo/john/blog/posts/1", foo);
+    await assertBody("/engine_route", "/anonymous/blog/posts");
+    await assertBody("/engine_route_in_view", "/anonymous/blog/posts");
+    await assertBody("/url_for_engine_route", "/john/blog/posts");
+    await assertBody("/engine_route", "/foo/anonymous/blog/posts", foo);
+    await assertBody("/url_for_engine_route", "/foo/john/blog/posts", foo);
+    await assertBody("/someone/blog/generate_application_route", "/");
+    await assertBody("/someone/blog/application_route_in_view", "/");
+    await assertBody("/metrics/generate_blog_route", "/anonymous/blog/posts/1");
+    await assertBody("/metrics/generate_blog_route_in_view", "/anonymous/blog/posts/1");
+    await assertBody("/metrics/generate_blog_route", "/foo/anonymous/blog/posts/1", foo);
+    await assertBody("/metrics/generate_blog_route_in_view", "/foo/anonymous/blog/posts/1", foo);
+    await assertBody("/someone/blog/generate_application_route", "/foo/", foo);
+    await assertBody("/polymorphic_route", "http://example.org/anonymous/blog/posts/44");
+    await assertBody("/someone/blog/engine_polymorphic_path", "/someone/blog/posts/44");
+    await assertBody("/application_polymorphic_path", "/posts/44");
+    await assertBody("/someone/blog/engine_asset_path", "/images/foo.png");
+    await assertBody(
+      "/someone/blog/file_field_with_direct_upload_path",
       '<input type="file" name="image" id="image" data-direct-upload-url="http://example.org/trails/active_storage/direct_uploads" />',
     );
-    await t.get("/generate_weblog_route");
-    expect(t.lastResponse().body).toBe("/weblog");
-    await t.get("/generate_weblog_route", {}, { SCRIPT_NAME: "/1234" });
-    expect(t.lastResponse().body).toBe("/1234/weblog");
+    await assertBody("/generate_weblog_route", "/weblog");
+    await assertBody("/generate_weblog_route", "/1234/weblog", { SCRIPT_NAME: "/1234" });
   });
 
   it("route path for controller action when engine is mounted at root", async () => {
-    await t.get("/weblog_engine_route");
-    expect(t.lastResponse().body).toBe("/weblog");
-    await t.get("/weblog_engine_route_in_view");
-    expect(t.lastResponse().body).toBe("/weblog");
+    await assertBody("/weblog_engine_route", "/weblog");
+    await assertBody("/weblog_engine_route_in_view", "/weblog");
   });
 
   it("route helpers from weblog are not accessible through metrics engine", async () => {
-    await t.get("/weblog_through_metric_engine_route");
-    expect(t.lastResponse().body).toBe("false");
+    await assertBody("/weblog_through_metric_engine_route", "false");
   });
 });

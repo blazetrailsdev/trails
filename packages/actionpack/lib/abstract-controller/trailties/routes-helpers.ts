@@ -37,6 +37,7 @@ interface RoutesHelpersModule {
     routes: UrlHelpersRouteSet,
     includePathHelpers?: boolean,
   ): (cls: RoutesHelpersControllerClass) => void;
+  inherited: typeof inherited;
 }
 
 export const RoutesHelpers = defineModule({}) as RoutesHelpersModule;
@@ -146,6 +147,37 @@ Object.defineProperty(RoutesHelpers, "with", {
       );
     };
   },
+  writable: true,
+  configurable: true,
+});
+
+/** @noRailsEquivalent PERMANENT */
+export function inherited(klass: RoutesHelpersControllerClass, includePathHelpers = true): void {
+  const namespace = moduleParents(klass).find((m) =>
+    rbObjRespondTo(m, "trailtieRoutesUrlHelpers"),
+  ) as RoutesHelpersClassMethods | undefined;
+  if (namespace === undefined) return;
+
+  const proto = klass.prototype;
+  const ownRoutes = Object.getOwnPropertyDescriptor(klass, "_routes");
+  const included = new Map<string, PropertyDescriptor>();
+  for (const mod of includedModules(klass)) {
+    const members = typeof mod === "function" ? (mod as ClassModule).prototype : (mod as object);
+    for (const [key, member] of Object.entries(Object.getOwnPropertyDescriptors(members))) {
+      const own = Object.getOwnPropertyDescriptor(proto, key);
+      if (key === "constructor" || !own) continue;
+      if (own.value === member.value && own.get === member.get) included.set(key, own);
+    }
+  }
+  for (const key of included.keys()) delete (proto as Record<string, unknown>)[key];
+  include(klass, namespace.trailtieRoutesUrlHelpers!(includePathHelpers));
+  for (const [key, own] of included) Object.defineProperty(proto, key, own);
+  if (ownRoutes) Object.defineProperty(klass, "_routes", ownRoutes);
+  rbClearMethodCache();
+}
+
+Object.defineProperty(RoutesHelpers, "inherited", {
+  value: inherited,
   writable: true,
   configurable: true,
 });

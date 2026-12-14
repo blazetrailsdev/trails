@@ -264,25 +264,21 @@ describe("RailtieTest", { timeout: 240_000 }, () => {
 
   it("rake environment can be called in the ralitie", async () => {
     let ranBlock = false;
-
     class MyTie extends Trailtie {}
     Trailtie.register(MyTie);
     MyTie.rakeTasks(() => {
       ranBlock = true;
     });
-
     TopLevel.APP_RAKEFILE = `${await t.appPath()}/Rakefile.ts`;
     onTestFinished(() => {
       delete TopLevel.APP_RAKEFILE;
       setEngineRoot(undefined);
     });
     await t.bootTrails();
-
     expect(ranBlock).toBeFalsy();
     await Rake.withApplication(async () => {
       await rbFLoad(File.join(import.meta.dirname, "../../lib/tasks/engine.ts"));
     });
-
     expect(ranBlock).toBeTruthy();
   });
 });

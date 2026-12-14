@@ -52,7 +52,6 @@ describe("RakeMultiDbsTest", { concurrent: true, timeout: 600_000 }, () => {
     assertMatchNamespace(namespace, output);
     expect(output).not.toMatch(/already exists/);
     expect(await exists(expectedDatabase)).toBeTruthy();
-
     output = await t.trails("db:drop");
     expect(output).toMatch(/Dropped database/);
     assertMatchNamespace(namespace, output);
@@ -1260,35 +1259,33 @@ DSL.task({ foo: "environment" }, block(async () => {
 }));
 `;
 
-  it("db:migrate set back connection to its original state", async () => {
+  async function buildDummyTask(): Promise<void> {
     await t.bootTrails();
     await t.appFile("Rakefile.ts", dummyTask, "a");
     await generateModelsForAnimals();
+  }
+
+  it("db:migrate set back connection to its original state", async () => {
+    await buildDummyTask();
     await assertNothingRaised(() => t.trails("db:migrate", "foo"));
   });
 
   it("db:migrate:name sets the connection back to its original state", async () => {
-    await t.bootTrails();
-    await t.appFile("Rakefile.ts", dummyTask, "a");
-    await generateModelsForAnimals();
+    await buildDummyTask();
     await t.trails("db:migrate:primary");
     await assertNothingRaised(() => t.trails("db:migrate:animals", "foo"));
   });
 
   it("db:schema:load:name sets the connection back to its original state", async () => {
-    await t.bootTrails();
-    await t.appFile("Rakefile.ts", dummyTask, "a");
-    await generateModelsForAnimals();
+    await buildDummyTask();
     await t.trails("db:migrate:primary");
     await t.trails("db:migrate:animals", "db:schema:dump:animals");
-
     await assertNothingRaised(() => t.trails("db:schema:load:animals", "foo"));
   });
 
   it("db:schema:load:name doesn't purge the test database. The test schema is maintained when running tests", async () => {
     await t.bootTrails();
     await generateModelsForAnimals();
-
     await t.appFile(
       "test/models/dog.test.ts",
       `import "../test-helper.ts";
@@ -1303,26 +1300,20 @@ describe("DogTest", () => {
 });
 `,
     );
-
     await t.trails("db:migrate:primary", "db:migrate:animals");
-
     const dogNameType = `const { constGet, TopLevel } = await import("@blazetrails/ruby-compat"); const Dog = constGet(TopLevel, "Dog"); await Dog.loadSchema(); console.log(Dog.typeForAttribute("name").type())`;
     let developmentRunnerOutput = await t.trails("runner", dogNameType);
     expect(developmentRunnerOutput).toMatch(/string/);
-
     let testOutput = await t.trails("test", "test/models/dog.test.ts");
     expect(testOutput).toMatch(/string/);
-
     const content = (await read("db/animals_schema.ts")).replace(
       /t\.string\("name"/g,
       't.text("name"',
     );
     await t.appFile("db/animals_schema.ts", content);
-
     await t.trails("db:schema:load:animals");
     developmentRunnerOutput = await t.trails("runner", dogNameType);
     expect(developmentRunnerOutput).toMatch(/text/);
-
     testOutput = await t.trails("test", "test/models/dog.test.ts");
     expect(testOutput).toMatch(/text/);
   });
@@ -1339,12 +1330,10 @@ describe("DogTest", () => {
     await generateModelsForAnimals();
     await t.trails("db:migrate");
     expect((await read("db/schema.ts")).includes("director")).toBeFalsy();
-
     const mtime = async (path: string) =>
       (await File.mtimeAsync(`${await t.appPath()}/${path}`)).getTime();
     const primaryMtime = await mtime("db/schema.ts");
     const animalsMtime = await mtime("db/animals_schema.ts");
-
     await t.appFile(
       "db/migrate/02_create_movies.ts",
       migration(
@@ -1356,9 +1345,7 @@ describe("DogTest", () => {
       "db/animals_migrate/02_new_animals.ts",
       migration("NewAnimals", ` async change() { await this.createTable("cats", () => {}); } `),
     );
-
     await t.trails("db:migrate:reset:primary");
-
     expect((await read("db/schema.ts")).includes("director")).toBeTruthy();
     expect((await mtime("db/schema.ts")) > primaryMtime).toBeTruthy();
     expect(await mtime("db/animals_schema.ts")).toEqual(animalsMtime);
@@ -1371,10 +1358,7 @@ describe("DogTest", () => {
 import { Trails } from "@blazetrails/trailties";
 export default {
   development: {
-    primary: {
-      ${primary},
-      adapter: "sqlite3",
-    },
+    primary: { ${primary}, adapter: "sqlite3" },
     animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3" },
   },
 };
@@ -1426,21 +1410,14 @@ Trails.application.configure(function () {
       `export default {
   development: {
     primary: { database: "storage/default.sqlite3", adapter: "sqlite3" },
-    animals: {
-      database: "storage/development_animals.sqlite3",
-      adapter: "sqlite3",
-      databaseTasks: false,
-      schemaDump: true,
-    },
+    animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3", databaseTasks: false, schemaDump: true },
   },
 };
 `,
     );
     await generateModelsForAnimals();
-
     expect(await exists("storage/development_animals.sqlite3")).toBeFalsy();
     expect(await exists("db/animals_schema.ts")).toBeFalsy();
-
     const error = await assertRaises([RuntimeError], {}, () => t.trails("db:migrate:animals"));
     expect(error.message).toContain("Unrecognized command");
     await t.trails("db:migrate");
@@ -1460,11 +1437,7 @@ Trails.application.configure(function () {
       `export default {
   development: {
     ${primary}: { database: "storage/development.sqlite3", adapter: "sqlite3", databaseTasks: false },
-    animals: {
-      database: "storage/development_animals.sqlite3",
-      adapter: "sqlite3",
-      migrationsPaths: "db/animals_migrate",
-    },
+    animals: { database: "storage/development_animals.sqlite3", adapter: "sqlite3", migrationsPaths: "db/animals_migrate" },
   },
 };
 `,
@@ -1500,11 +1473,7 @@ Trails.application.configure(function () {
       "config/database.ts",
       `const env = (primary, animals) => ({
   primary: { database: \`storage/\${primary}.sqlite3\`, adapter: "sqlite3" },
-  animals: {
-    database: \`storage/\${animals}.sqlite3\`,
-    adapter: "sqlite3",
-    migrationsPaths: "db/animals_migrate",
-  },
+  animals: { database: \`storage/\${animals}.sqlite3\`, adapter: "sqlite3", migrationsPaths: "db/animals_migrate" },
 });
 export default {
   development: env("default", "development_animals"),
@@ -1512,9 +1481,7 @@ export default {
 };
 `,
     );
-
     await generateModelsForAnimals();
-
     await t.appFile(
       "test/models/book.test.ts",
       `import "../test-helper.ts";
@@ -1528,7 +1495,6 @@ describe("BookTest", () => {
 });
 `,
     );
-
     await t.trails("db:migrate");
     await t.trails("db:schema:dump");
     const output = await t.trails("test");

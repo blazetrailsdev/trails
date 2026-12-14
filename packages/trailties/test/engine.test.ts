@@ -432,7 +432,6 @@ describe("EngineTest", () => {
       }
     }
     Engine.register(engine, fixtureRoot);
-
     expect(engine.instance().hasRoutes()).toBeFalsy();
   });
 

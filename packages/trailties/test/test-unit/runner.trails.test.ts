@@ -7,6 +7,8 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { TestUnitReporter } from "../../lib/test-unit/reporter.js";
 import { CompositeFilter, Filter, InvalidTestError, Runner } from "../../lib/test-unit/runner.js";
 
@@ -75,6 +77,22 @@ describe("Runner", () => {
       `Could not load test file: test/models/usr.test.ts.\n${Formatter.messageFor(["test/models/user.test.ts"])}`.trimEnd(),
     );
     expect(error.backtrace()).toEqual([]);
+  });
+
+  const script = File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/dist/plugin/test.js");
+
+  it("bin/test prints a mistyped path's correction without a backtrace", async () => {
+    await app();
+    expect(await rbFBackquote(`node ${script} test/models/usr.test.ts 2>&1`)).toBe(
+      "bin/test: Could not load test file: test/models/usr.test.ts. (Trails::TestUnit::InvalidTestError)\n\nDid you mean?  test/models/user.test.ts\n",
+    );
+  });
+
+  it("run rejects an unknown option before loading its value as a file", async () => {
+    await app();
+    expect(await rbFBackquote(`node ${script} --profile 10 2>&1`)).toMatch(
+      "invalid option: --profile",
+    );
   });
 
   it("loadTests raises LoadError with nothing to suggest", async () => {

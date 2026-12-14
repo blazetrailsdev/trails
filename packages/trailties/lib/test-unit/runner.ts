@@ -84,18 +84,18 @@ export class Runner {
    * @inventedArm rbFSystem — PERMANENT
    * @inventedArm if — PERMANENT
    */
-  static async run(argv: string[] = []): Promise<void> {
-    const testFiles = argv.filter(
-      (arg, index) => !arg.startsWith("-") && !["-n", "--name", "--seed"].includes(argv[index - 1]),
+  static async run(args: string[] = []): Promise<void> {
+    this.rejectUnknownOptions(args);
+    const testFiles = args.filter(
+      (arg, index) => !arg.startsWith("-") && !["-n", "--name", "--seed"].includes(args[index - 1]),
     );
     const tests = await this.loadTests(testFiles);
-    this.rejectUnknownOptions(argv);
-    const name = await this.nameFilter(argv, tests);
+    const name = await this.nameFilter(args, tests);
     const locations = await this.testLocations(tests, name);
 
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
-    const verbose = argv.includes("-v") || argv.includes("--verbose");
-    const failFast = argv.includes("-f") || argv.includes("--fail-fast");
+    const verbose = args.includes("-v") || args.includes("--verbose");
+    const failFast = args.includes("-f") || args.includes("--fail-fast");
     const success = await rbFSystem(
       {
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
@@ -107,7 +107,7 @@ export class Runner {
       ...(locations.length > 0 ? locations : ["--passWithNoTests", "../../.none"]),
       ...(name != null && !lineFiltered ? ["-t", name.source] : []),
       ...(failFast ? ["--bail", "1"] : []),
-      ...(argv.includes("--seed") ? ["--sequence.seed", argv[argv.indexOf("--seed") + 1]] : []),
+      ...(args.includes("--seed") ? ["--sequence.seed", args[args.indexOf("--seed") + 1]] : []),
       "--reporter",
       decodeURIComponent(
         new URL(`./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`, import.meta.url)
