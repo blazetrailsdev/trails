@@ -63,7 +63,6 @@ coverage/
 # Rails gitignores the same directory (activerecord/.gitignore:3, /test/db/).
 /test/db/
 
-# devise's test app's development database (devise/.gitignore: *.sqlite3).
 packages/devise/test/trails-app/db/*.sqlite3*
 
 # Scratch output from local screenshot/driver runs.

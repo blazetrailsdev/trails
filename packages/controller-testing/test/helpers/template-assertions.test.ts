@@ -36,7 +36,7 @@ describe("RenderTemplateTest", () => {
         locals: { name: "Somebody Else" },
       }),
     );
-    expect(e.message).toMatch(/Somebody Else[^]*David/m);
+    expect(e.message).toMatch(/Somebody Else.*David/s);
   });
 
   it("supports different locals on the same partial", async () => {
