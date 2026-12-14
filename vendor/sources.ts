@@ -1773,7 +1773,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rails/rails-controller-testing.git",
-      // vendor/devise/v5.0.4/Gemfile.lock:230 resolves rails-controller-testing (1.0.5).
       ref: "v1.0.5",
     },
     packages: [
