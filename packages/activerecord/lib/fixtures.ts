@@ -369,7 +369,7 @@ export class FixtureSet {
         if (this.modelClass == null) this.setModelClass(this.defaultFixtureModelClass());
         if (this.ignoredFixtures == null) this.setIgnoredFixtures(fh.ignoredFixtures);
         fh.each(([fixtureName, row]) => {
-          fixtures[fixtureName] = new Fixture(row as FixtureAttrs, this.modelClass);
+          fixtures[String(fixtureName)] = new Fixture(row as FixtureAttrs, this.modelClass);
         });
       });
     });
