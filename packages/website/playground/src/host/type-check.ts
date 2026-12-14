@@ -11,6 +11,11 @@ import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/templat
  */
 let modelTypes: typeof import("./model-types/virtualizer.ts");
 
+/** Loads what `typeProblems` needs, apart from it so a failed load can be told from a failed check. */
+export async function loadVirtualizer(): Promise<void> {
+  modelTypes ??= await import("./model-types/virtualizer.ts");
+}
+
 export type TypeProblem = {
   path: string;
   line: number;
@@ -255,7 +260,6 @@ export async function typeProblems(
   files: Record<string, string>,
   helperNames: readonly string[] = [],
 ): Promise<TypeProblem[]> {
-  modelTypes ??= await import("./model-types/virtualizer.ts");
   const routes = routesAugmentation(helperNames);
   if (routes !== routesText) {
     routesText = routes;

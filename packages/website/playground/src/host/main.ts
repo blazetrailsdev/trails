@@ -134,12 +134,13 @@ const CHECK_ATTEMPTS = 3;
 
 /** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
 function checkTypes(attempt = 1): void {
-  if (!wide.matches) return;
-  typeChecking = true;
+  typeChecking = wide.matches;
+  if (!typeChecking) return;
   clearTimeout(checkTimer);
+  checker?.terminate();
+  checker = null;
   checkTimer = setTimeout(
     () => {
-      checker?.terminate();
       checker = startChecker(attempt);
       checker.postMessage({ checker: typeCheckUrl, files, helperNames });
     },
@@ -156,20 +157,21 @@ function startChecker(attempt: number): Worker {
     worker.terminate();
     if (checker === worker) checker = null;
   };
-  const fail = (message: string) => {
+  const fail = (message: string, retry: boolean) => {
     if (checker !== worker) return;
     stop();
-    if (attempt < CHECK_ATTEMPTS) checkTypes(attempt + 1);
+    if (retry && attempt < CHECK_ATTEMPTS) checkTypes(attempt + 1);
     else log("warn", `The type checker stopped: ${message}`);
   };
   worker.onmessage = ({ data }: MessageEvent<CheckResult>) => {
-    if ("error" in data) return fail(data.error);
+    if (checker !== worker) return;
+    if ("error" in data) return fail(data.error, !data.loaded);
     typeWarnings = data.problems;
     renderProblems();
     $("problems").dataset.checkedSession = String(run);
     stop();
   };
-  worker.onerror = (e) => fail(e.message);
+  worker.onerror = (e) => fail(e.message, true);
   return worker;
 }
 
@@ -533,9 +535,12 @@ async function loadEditor(): Promise<void> {
 }
 function onWiden(): void {
   loadEditor().catch((e: unknown) => log("error", `The editor did not load: ${String(e)}`));
+}
+function checkUnchecked(): void {
   if (wide.matches && !typeChecking) checkTypes();
 }
 wide.addEventListener("change", onWiden);
+wide.addEventListener("change", checkUnchecked);
 wide.addEventListener("change", showPhoneSource);
 
 function className(path: string): string {
@@ -1496,6 +1501,7 @@ async function start(): Promise<void> {
     urlInput.value = Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].path : "/";
   restart();
   onWiden();
+  checkUnchecked();
   shareApp(tabId, () => runtime?.contentWindow);
 }
 

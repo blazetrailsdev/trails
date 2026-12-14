@@ -576,6 +576,23 @@ try {
       console.log(
         "a type check whose virtualizer fails to load runs again and clears its warnings",
       );
+
+      await type(
+        model.replace("export class Post", 'const typo: number = "x";\nexport class Post'),
+      );
+      await page.locator("#problems button.warning", { hasText: "Line 4" }).waitFor();
+      const viewport = page.viewportSize();
+      virtualizerFailures = 1;
+      await type(model);
+      for (const deadline = Date.now() + 30_000; virtualizerFailures; ) {
+        if (Date.now() > deadline) throw new Error("the check loaded no model virtualizer to fail");
+        await page.waitForTimeout(20);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(2000);
+      await page.setViewportSize(viewport);
+      await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
+      console.log("a type check dropped on a narrow window runs again when the window widens");
     }
     await type(
       model.replace(
