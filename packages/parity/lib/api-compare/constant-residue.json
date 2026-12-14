@@ -1617,10 +1617,7 @@
       "file-utils-ext.ts::FileUtilsExt",
       "version.ts::Version"
     ],
-    "residue": {
-      "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods",
-      "win32.ts::Win32HomeError": "Rake::Win32::Win32HomeError"
-    }
+    "residue": { "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods" }
   },
   "redis": {
     "rows": 39,
