@@ -60,6 +60,7 @@
     "has an entry for every source",
     "PACKAGES key",
     "returns exactly the packages' own parity units",
-    "returns absolute test dirs for every test-compared package"
+    "returns absolute test dirs for every test-compared package",
+    "declares the i18n source"
   ]
 }

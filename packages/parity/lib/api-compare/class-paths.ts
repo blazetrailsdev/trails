@@ -1318,9 +1318,13 @@ async function baseTablePaths(dir: string): Promise<Map<string, string>> {
   const revs = await resolveRevisions(git, "origin/main");
   if ("error" in revs) throw new Error(revs.error);
   const lib = `packages/${dir}/lib`;
-  const listing = await git(["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`]);
+  const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`];
+  const { stdout: listing } = await run("git", grep, { cwd: ROOT_DIR }).catch((e) => {
+    if ((e as { code?: number }).code === 1) return { stdout: "" };
+    throw e;
+  });
   const out = new Map<string, string>();
-  for (const at of (listing ?? "").split("\n").filter(Boolean)) {
+  for (const at of listing.split("\n").filter(Boolean)) {
     const { stdout: text } = await run("git", ["show", at], {
       cwd: ROOT_DIR,
       maxBuffer: 1 << 26,
@@ -1624,12 +1628,9 @@ async function requireRailsManifest(): Promise<void> {
 }
 
 async function requireHeld(name: string, only?: string): Promise<void> {
-  const needed =
-    only === undefined
-      ? PACKAGES
-      : PACKAGES.includes(only)
-        ? [only]
-        : (DIR_TO_PACKAGES[only] ?? []);
+  const needed = (only === undefined ? PACKAGES : (DIR_TO_PACKAGES[only] ?? [only])).filter((pkg) =>
+    PACKAGES.includes(pkg),
+  );
   const held = (await readJson<Manifest>(name)).packages;
   const missing = needed.filter((pkg) => held[pkg] === undefined);
   if (missing.length === 0) return;

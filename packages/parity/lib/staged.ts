@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "child_process";
-import { readFileSync } from "fs";
+import { createHash } from "crypto";
+import { existsSync, readFileSync } from "fs";
 import * as path from "path";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
@@ -10,24 +11,21 @@ export const description = "regenerate and stage the generated files a commit's 
 const CONVENTIONS_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
 
-const GENERATED_RE =
-  /(constants[^/]*\.generated\.ts|constant-residue\.json|ruby-ts-conventions\.md|papers\.lock\.json|LICENSES\.md)$/;
-
 /** The `papers` gate of ci.yml's `changes` job. */
 export const PAPERS_RE =
   /(^|\/)(package\.json|pnpm-lock\.yaml|LICENSE[^/]*|NOTICE|papers\.lock\.json)$|^vendor\/sources\.(ts|lock\.json)$|^parity\.config\.ts$|^packages\/[^/]+\/parity\.config\.ts$|^scripts\/papers\//;
 
 const LIB_RE = /^packages\/([^/]+)\/lib\/.+(?<!\.d|\.generated)\.ts$/;
-const EXPORT_LINE =
-  /^[-+]\s*export\s+(?:default\s+)?(?:(?:abstract\s+)?class\b|const\b|namespace\b|\{|\*)/m;
-const IMPORT_LINE = /^[-+].*(\bfrom\s+["']\.|\bimport\s+["']\.)/m;
+const CONSTANTS_RE =
+  /^\s*export\s+(?:(?:default\s+)?(?:(?:abstract\s+)?class|const|namespace)\s+\w+|\{[^}]*\}[^;\n]*|\*[^;\n]*)/gm;
+const RELATIVE_RE = /(?:\bfrom|^\s*import)\s+["']\.[^"']*["']/gm;
 
 export interface StagedFile {
   path: string;
-  /** Whether the commit adds, deletes or renames the file. */
-  moved: boolean;
-  /** Its staged `-U0` diff. */
-  diff: string;
+  /** Its text at HEAD, "" for an added file. */
+  before: string;
+  /** Its staged text, "" for a deleted file. */
+  after: string;
 }
 
 export interface Regeneration {
@@ -39,14 +37,19 @@ export interface Regeneration {
   records: string[];
 }
 
-export function plan(files: readonly StagedFile[], recorded: ReadonlySet<string>): Regeneration {
+function changes(file: StagedFile, re: RegExp): boolean {
+  const read = (text: string): string => [...text.matchAll(re)].map(String).sort().join("\n");
+  return read(file.before) !== read(file.after);
+}
+
+export function plan(files: readonly StagedFile[], compared: ReadonlySet<string>): Regeneration {
   const tables = new Set<string>();
   const records = new Set<string>();
   for (const file of files) {
     const dir = LIB_RE.exec(file.path)?.[1];
-    if (dir === undefined || !recorded.has(dir)) continue;
-    if (file.moved || EXPORT_LINE.test(file.diff)) records.add(dir);
-    else if (IMPORT_LINE.test(file.diff)) tables.add(dir);
+    if (dir === undefined || !compared.has(dir)) continue;
+    if (!file.before || !file.after || changes(file, CONSTANTS_RE)) records.add(dir);
+    else if (changes(file, RELATIVE_RE)) tables.add(dir);
   }
   return {
     conventions: files.some((f) => CONVENTIONS_RE.test(f.path)),
@@ -64,20 +67,55 @@ function stagedFiles(): StagedFile[] {
   const fields = git("diff", "--cached", "--name-status", "--no-renames", "-z").split("\0");
   const files: StagedFile[] = [];
   for (let i = 0; i + 1 < fields.length; i += 2) {
-    const file = fields[i + 1];
-    const moved = fields[i] !== "M";
-    const diff = LIB_RE.test(file) && !moved ? git("diff", "--cached", "-U0", "--", file) : "";
-    files.push({ path: file, moved, diff });
+    const [status, file] = [fields[i], fields[i + 1]];
+    const read = (rev: string, absent: string): string =>
+      LIB_RE.test(file) && status !== absent ? git("show", `${rev}:${file}`) : "";
+    files.push({ path: file, before: read("HEAD", "A"), after: read("", "D") });
   }
   return files;
 }
 
-function unstaged(): Set<string> {
-  return new Set(
-    [git("diff", "--name-only", "-z"), git("ls-files", "-z", "--others", "--exclude-standard")]
-      .flatMap((out) => out.split("\0"))
-      .filter(Boolean),
+function unstaged(): Map<string, string> {
+  const out =
+    git("diff", "--name-only", "-z") + git("ls-files", "-z", "--others", "--exclude-standard");
+  return new Map(
+    out
+      .split("\0")
+      .filter(Boolean)
+      .map((file) => {
+        const at = path.join(ROOT_DIR, file);
+        const text = existsSync(at) ? readFileSync(at) : "";
+        return [file, createHash("sha1").update(text).digest("hex")];
+      }),
   );
+}
+
+/**
+ * The files to stage after `todo`'s generators ran, from the content hash of each
+ * unstaged file before and after. A file wholly written by one of them is staged
+ * whenever it is unstaged. A module that ends in a generated block is staged only if it
+ * had no unstaged edits; one that had them and was rewritten throws.
+ */
+export function toStage(
+  todo: Regeneration,
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+): string[] {
+  const dirs = [...todo.tables, ...todo.records];
+  return [...after.keys()].filter((file) => {
+    const table = dirs.some((dir) => file.startsWith(`packages/${dir}/lib/`));
+    const whole =
+      (todo.conventions && file === "docs/ruby-ts-conventions.md") ||
+      (todo.papers && /^(papers\.lock\.json|LICENSES\.md)$/.test(file)) ||
+      (todo.records.length > 0 && file.endsWith("/constant-residue.json")) ||
+      (table && file.endsWith(".generated.ts"));
+    if (whole) return true;
+    if (!table && !(todo.papers && /(^|\/)(NOTICE|package\.json)$/.test(file))) return false;
+    if (before.get(file) === after.get(file)) return false;
+    if (before.has(file))
+      throw new Error(`staged: ${file} was regenerated over its unstaged edits: stage it yourself`);
+    return true;
+  });
 }
 
 function run(fix: string, cmd: string, ...args: string[]): void {
@@ -103,8 +141,15 @@ function run(fix: string, cmd: string, ...args: string[]): void {
  * tree, so a partially staged input is read whole.
  */
 export async function main(): Promise<void> {
-  const recorded = new Set(Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object));
-  const todo = plan(stagedFiles(), recorded);
+  const files = stagedFiles();
+  const compared = new Set(Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object));
+  if (files.some((f) => !compared.has(LIB_RE.exec(f.path)?.[1] ?? "") && LIB_RE.test(f.path))) {
+    const { DIR_TO_PACKAGES, PACKAGES } = await import("./api-compare/config.js");
+    for (const [dir, units] of Object.entries(DIR_TO_PACKAGES))
+      if (units.some((unit) => PACKAGES.includes(unit))) compared.add(dir);
+  }
+  const todo = plan(files, compared);
+  if (!todo.conventions && !todo.papers && todo.tables.length + todo.records.length === 0) return;
   const before = unstaged();
   const parity = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
   if (todo.conventions)
@@ -126,7 +171,7 @@ export async function main(): Promise<void> {
       ...[parity, "class-paths"].concat(args),
     );
   }
-  const written = [...unstaged()].filter((f) => !before.has(f) || GENERATED_RE.test(f));
+  const written = toStage(todo, before, unstaged());
   if (written.length === 0) return;
   git("add", "--", ...written);
   console.log(`staged: regenerated and staged ${written.join(", ")}`);

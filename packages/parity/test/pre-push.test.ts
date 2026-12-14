@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pushedCommits, unmeasured } from "../lib/pre-push.js";
+import { comparedOnlyWhole, pushedCommits, unmeasured } from "../lib/pre-push.js";
 
 const SHA = "a".repeat(40);
 const ZERO = "0".repeat(40);
@@ -34,5 +34,12 @@ describe("unmeasured", () => {
   it("names a package edited since the run, and not one it measured as pushed", () => {
     const result = { tree: "measured", failed: [] };
     expect(unmeasured(["rake", "thor"], result, SHA, objectAt)).toEqual(["rake"]);
+  });
+});
+
+describe("comparedOnlyWhole", () => {
+  it("names the directories the scoped driver cannot compare", () => {
+    const dirs = ["actionpack", "html-sanitizer", "stimulus", "turbo", "thor", "website"];
+    expect(dirs.filter(comparedOnlyWhole)).toEqual(dirs.slice(0, 4));
   });
 });

@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "child_process";
 import { existsSync, readFileSync } from "fs";
+import { DIR_TO_PACKAGES, PACKAGES } from "./api-compare/config.js";
 import { enrolledPackages, resultFile, ROOT_DIR, type Result } from "./changed.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
@@ -56,6 +57,11 @@ function readResult(): Result | null {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Result) : null;
 }
 
+/** Whether CI compares `dir` under units of other names, which the scoped driver cannot take. */
+export function comparedOnlyWhole(dir: string): boolean {
+  return (DIR_TO_PACKAGES[dir] ?? []).some((unit) => unit !== dir && PACKAGES.includes(unit));
+}
+
 /**
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
  * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
@@ -75,6 +81,14 @@ export function main(): number {
     const files = git("diff", "--name-only", base, sha).split("\n").filter(Boolean);
 
     if (files.some((f) => CODE_RE.test(f))) {
+      const dirty = git("status", "--porcelain")
+        .split("\n")
+        .map((line) => line.slice(2).trim());
+      const code = dirty.filter((f) => CODE_RE.test(f));
+      if (code.length > 0)
+        console.error(
+          `pre-push: the type check reads the working tree, which differs from the push in ${code.join(", ")}`,
+        );
       const tsc = spawnSync("node", ["scripts/typecheck.mjs"], { cwd: ROOT_DIR, stdio: "inherit" });
       if (tsc.status !== 0) {
         console.error("pre-push: `pnpm typecheck` fails on this tree, so it would fail CI's build");
@@ -86,6 +100,11 @@ export function main(): number {
     if (compared.length === 0) continue;
     const enrolled = enrolledPackages();
     const gated = compared.filter((pkg) => enrolled.has(pkg));
+    const unscoped = compared.filter((pkg) => !enrolled.has(pkg) && comparedOnlyWhole(pkg));
+    if (unscoped.length > 0)
+      console.error(
+        `pre-push: no scoped comparison covers ${unscoped.join(", ")}, so only CI's whole run checks it`,
+      );
     const result = readResult();
     const missing = unmeasured(gated, result, sha, objectAt);
     if (missing.length > 0) {
