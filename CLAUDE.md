@@ -344,7 +344,10 @@ as convergence classes.
   SQLite and PG lanes wait for ready too, unless the diff touches adapter
   paths or the PR carries `run-db-adapters`; MariaDB runs on a PR only then,
   and otherwise on the nightly.
-  Add the `run-full-ci` label to run the suites and adapter lanes on a draft.
+  The `run-full-ci` label runs the suites and adapter lanes on a draft. It is
+  only for a PR that changes the CI workflows themselves (`.github/workflows/`,
+  `.github/actions/`, `scripts/ci/`), where the full run is what is being
+  tested. Never add it to any other PR: mark the PR ready for review instead.
 - **The compiler is TypeScript 7.1** (the exact `7.1.1-rc` release candidate,
   root `package.json`). `pnpm build` / `pnpm typecheck` compile the workspace cold
   in ~10s, and the bare `typescript` import is only a version string: package

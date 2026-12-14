@@ -29,7 +29,9 @@ on:
     #                         and PostgreSQL run once it is ready for review;
     #                         MariaDB otherwise runs on the nightly.
     #   run-full-ci         — run the sharded and PG/MariaDB suites on a draft PR
-    #                         (they otherwise start on ready_for_review).
+    #                         (they otherwise start on ready_for_review). Only
+    #                         for a PR that changes the CI workflows; never add
+    #                         it to any other PR.
     #   website             — force the Website build on a PR that doesn't
     #                         touch packages/website/
     #   release             — everything a release PR runs (below), on any PR.
