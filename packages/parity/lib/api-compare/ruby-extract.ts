@@ -47,6 +47,7 @@ export async function runRubyExtract(cwd: string = ROOT, outputPath?: string): P
   if (stderr) process.stderr.write(stderr);
 }
 
-export function main(_argv: string[] = []): Promise<void> {
-  return runRubyExtract();
+export async function main(_argv: string[] = []): Promise<void> {
+  const { runRubyExtractShared } = await import("./orchestrate.js");
+  return runRubyExtractShared();
 }

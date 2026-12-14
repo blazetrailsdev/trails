@@ -551,6 +551,8 @@ neither is an error.
    `@typescript-eslint/no-unnecessary-type-assertion` reports your change
    raises elsewhere: trails#8307 made 106 casts redundant and left `main`
    red until trails#8316.
+   Then run `pnpm examples:typecheck`, which type checks the example apps, the
+   guides and the playground as CI does (~2 minutes after a build).
 8. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
 9. **Touched a unit in a bump ledger?** A pair or test with a row in
    `vendor/<source>/bump-ledger/<source>.json` (or `<source>.tests.json`) is
@@ -564,6 +566,19 @@ neither is an error.
     comparison gate stack scoped to each changed package (~20–30s each). When
     `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
     `pnpm parity:api` compare; it does not run the gate stack unscoped.
+    The receipt audit and the naming-shape gate run with it. The pre-push hook
+    stops a push that changes a compared package's `lib` or `test` until this has
+    run on that content, and a push whose tree fails `pnpm typecheck`. A failure
+    it recorded is printed and does not stop the push.
+11. **Added a package, a test file, a script or a CI job?** `pnpm guards` runs
+    every test that holds a hand-kept list to the tree (~1–2 minutes), so every
+    list that needs a row shows at once
+    ([docs/parity-gates.md](docs/parity-gates.md#hand-kept-lists-pnpm-guards)).
+
+The pre-commit hook regenerates and stages what a commit's inputs feed: the
+constant tables and `constant-residue.json`, `docs/ruby-ts-conventions.md`, and
+`papers.lock.json` / `LICENSES.md`. A generator that fails stops the commit and
+names its command.
 
 ## Module mixins (Ruby `include` → TypeScript)
 
