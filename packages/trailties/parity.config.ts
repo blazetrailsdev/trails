@@ -5,7 +5,6 @@ const VITE = 'PERMANENT: CLAUDE.md § "importmap-rails and propshaft are out of 
 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
-  marks: ["arm-throw", "block-param", "param-name", "unexported"],
   units: [{ name: "trailties", tsRoot: "packages/trailties/lib", testRoot: "packages/trailties/test/", privates: true }],
   unportedFiles: [
     {

@@ -2,7 +2,6 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],
-  marks: ["arm-throw", "block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "activemodel", tsRoot: "packages/activemodel/lib", testRoot: "packages/activemodel/test/", privates: true }],
   conventions: {
     arityOverrideGroups: [

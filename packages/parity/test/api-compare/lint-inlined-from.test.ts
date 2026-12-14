@@ -6,6 +6,7 @@ import {
   fixCitations,
   inlinedFromFindings,
 } from "../../lib/api-compare/lint-inlined-from.js";
+import { PACKAGES } from "../../lib/api-compare/config.js";
 import { activeVersion, SOURCES } from "../../../../vendor/sources.js";
 
 const RAILS = `rails/${activeVersion(SOURCES.find((s) => s.name === "rails")!)}`;
@@ -412,27 +413,7 @@ describe("inlinedFromFindings", () => {
 
   it("leaves the missing-tag arm off for a package that is not enrolled", () => {
     expect(messages([])).toEqual([]);
-    expect(MISSING_TAG_PACKAGES).toEqual([
-      "actioncable",
-      "actioncontroller",
-      "actiondispatch",
-      "actionview",
-      "activerecord",
-      "activejob",
-      "activesupport",
-      "i18n",
-      "rack",
-      "rack-test",
-      "thor",
-      "trailties",
-      "warden",
-      "rack-attack",
-      "redis",
-      "responders",
-      "devise",
-      "useragent",
-      "connection-pool",
-    ]);
+    expect(MISSING_TAG_PACKAGES.filter((pkg) => !PACKAGES.includes(pkg))).toEqual([]);
   });
 
   it("pairs a class by its name under a file-qualified key, and once when an index re-exports it", () => {

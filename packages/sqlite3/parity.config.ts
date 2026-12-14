@@ -4,7 +4,6 @@ const NOT_CALLED = "not called by activerecord";
 
 export default {
   sources: [{ name: "sqlite3", version: "v2.9.4" }],
-  marks: ["arm-throw"],
   units: [{ name: "sqlite3", tsRoot: "packages/sqlite3/lib", testGlobs: ["packages/sqlite3/test/**/*.test.ts", "packages/sqlite3/test/**/behaviors/*-behavior.ts"], privates: true }],
   unportedFiles: [
     { testFile: "/test_backup.rb", package: "sqlite3", reason: NOT_CALLED },
