@@ -224,16 +224,22 @@ export { travelBack as unfreezeTime };
 
 export function freezeTime(
   this: object | void,
-  dateOrTime: DateOrTime | { withUsec?: boolean } = Time.now(),
+  dateOrTime: DateOrTime | { withUsec?: boolean } | (() => void) = Time.now(),
   options: { withUsec?: boolean } | (() => void) = {},
   block?: () => void,
 ): void {
-  if (isPlainObject(dateOrTime)) {
-    block = options as () => void;
+  if (typeof options === "function") {
+    block = options;
+    options = {};
+  }
+  if (typeof dateOrTime === "function") {
+    block = dateOrTime;
+    dateOrTime = Time.now();
+  } else if (isPlainObject(dateOrTime)) {
     options = dateOrTime;
     dateOrTime = Time.now();
   }
-  const { withUsec = false } = options as { withUsec?: boolean };
+  const { withUsec = false } = options;
   travelTo.call(this, dateOrTime, { withUsec }, block);
 }
 

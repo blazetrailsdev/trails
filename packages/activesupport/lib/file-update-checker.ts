@@ -108,6 +108,7 @@ export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | 
   }
 
   private compileGlob(hash: Record<string, string | string[]> | string[]): string[] | undefined {
+    Object.freeze(hash);
     if (Object.keys(hash).length === 0) return undefined;
 
     const pairs = Array.isArray(hash)

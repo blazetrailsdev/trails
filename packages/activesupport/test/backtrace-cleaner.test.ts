@@ -282,7 +282,9 @@ describe("BacktraceCleanerCleanLocationsTest", () => {
 
   beforeEach(() => {
     bc = new BacktraceCleaner();
-    bc.addSilencer((line) => !line.startsWith(__FILE__));
+    bc.addSilencer((line) => line.startsWith(`${Gem.defaultDir}/`));
+    bc.addSilencer((line) => line.includes("/lib/testing/autorun.ts:"));
+    bc.addSilencer((line) => line.startsWith("<anonymous>"));
     locations = indirectCallerLocations();
   });
 
