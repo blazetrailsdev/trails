@@ -2,7 +2,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { toF } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, TopLevel, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, TopLevel, rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import type {} from "@blazetrails/i18n";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 
