@@ -26,7 +26,7 @@ describe.runIf(process.env.REDIS_URL)("TestErrorReplies", () => {
     let ex: Error | undefined;
     await withReconnectionCheck(async () => {
       try {
-        await r.call("unknown_command");
+        await (r as unknown as { unknownCommand(): Promise<unknown> }).unknownCommand();
       } catch (error) {
         ex = error as Error;
       }

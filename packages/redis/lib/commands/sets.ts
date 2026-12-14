@@ -1,6 +1,10 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Hashes, type ExpireCondition, type TtlOptions } from "./hashes.js";
 import { Keys, type ScanOptions } from "./keys.js";
 
 type SetsHost = CommandHost & {
@@ -80,6 +84,16 @@ export const Sets = {
     return this.sendCommand(["sdiffstore", destination, ...keys]);
   },
 
+  sdiffcard(this: CommandHost, ...keys: unknown[]): Promise<number> {
+    const { limit } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      limit?: number | null;
+    };
+    keys = keys.flat(1);
+    const args: unknown[] = ["sdiffcard", keys.length, ...keys];
+    if (limit != null) args.push("LIMIT", kernelInteger(limit));
+    return this.sendCommand(args);
+  },
+
   sinter(this: CommandHost, ...keys: unknown[]): Promise<string[]> {
     keys = keys.flat(1);
     return this.sendCommand(["sinter", ...keys]);
@@ -111,6 +125,18 @@ export const Sets = {
     return this.sendCommand(["sunionstore", destination, ...keys]);
   },
 
+  sunioncard(this: CommandHost, ...keys: unknown[]): Promise<number> {
+    const { approx, limit } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      approx?: boolean;
+      limit?: number | null;
+    };
+    keys = keys.flat(1);
+    const args: unknown[] = ["sunioncard", keys.length, ...keys];
+    if (approx) args.push("APPROX");
+    if (limit != null) args.push("LIMIT", kernelInteger(limit));
+    return this.sendCommand(args);
+  },
+
   sscan(
     this: CommandHost,
     key: Key,
@@ -133,5 +159,112 @@ export const Sets = {
       for (const member of keys) await block(member);
       if (cursor === "0") break;
     }
+  },
+
+  sexpire(this: CommandHost, key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    members = members.flat(1);
+    const args: unknown[] = ["sexpire", key, kernelInteger(ttl)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("MEMBERS", members.length, ...members);
+
+    return this.sendCommand(args);
+  },
+
+  spexpire(this: CommandHost, key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    members = members.flat(1);
+    const args: unknown[] = ["spexpire", key, kernelInteger(ttl)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("MEMBERS", members.length, ...members);
+
+    return this.sendCommand(args);
+  },
+
+  sexpireat(
+    this: CommandHost,
+    key: Key,
+    unixTimeSeconds: unknown,
+    ...members: unknown[]
+  ): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    members = members.flat(1);
+    const args: unknown[] = ["sexpireat", key, kernelInteger(unixTimeSeconds)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("MEMBERS", members.length, ...members);
+
+    return this.sendCommand(args);
+  },
+
+  spexpireat(
+    this: CommandHost,
+    key: Key,
+    unixTimeMilliseconds: unknown,
+    ...members: unknown[]
+  ): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as ExpireCondition;
+    members = members.flat(1);
+    const args: unknown[] = ["spexpireat", key, kernelInteger(unixTimeMilliseconds)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("MEMBERS", members.length, ...members);
+
+    return this.sendCommand(args);
+  },
+
+  sttl(this: CommandHost, key: Key, ...members: unknown[]): Promise<number[]> {
+    members = members.flat(1);
+    return this.sendCommand(["sttl", key, "MEMBERS", members.length, ...members]);
+  },
+
+  spttl(this: CommandHost, key: Key, ...members: unknown[]): Promise<number[]> {
+    members = members.flat(1);
+    return this.sendCommand(["spttl", key, "MEMBERS", members.length, ...members]);
+  },
+
+  sexpiretime(this: CommandHost, key: Key, ...members: unknown[]): Promise<number[]> {
+    members = members.flat(1);
+    return this.sendCommand(["sexpiretime", key, "MEMBERS", members.length, ...members]);
+  },
+
+  spexpiretime(this: CommandHost, key: Key, ...members: unknown[]): Promise<number[]> {
+    members = members.flat(1);
+    return this.sendCommand(["spexpiretime", key, "MEMBERS", members.length, ...members]);
+  },
+
+  spersist(this: CommandHost, key: Key, ...members: unknown[]): Promise<number[]> {
+    members = members.flat(1);
+    return this.sendCommand(["spersist", key, "MEMBERS", members.length, ...members]);
+  },
+
+  saddex(this: CommandHost, key: Key, ...members: unknown[]): Promise<number> {
+    const { mnx, mxx, ex, px, exat, pxat, keepttl } = (
+      rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
+    ) as TtlOptions & { mnx?: boolean | null; mxx?: boolean | null; keepttl?: boolean };
+    if (mnx && mxx) throw new ArgumentError("mnx and mxx are mutually exclusive");
+
+    if ([ex, px, exat, pxat, keepttl || null].filter((option) => option != null).length > 1) {
+      throw new ArgumentError("ex, px, exat, pxat, and keepttl are mutually exclusive");
+    }
+
+    members = members.flat(1);
+    const args: unknown[] = ["saddex", key];
+    if (mnx) args.push("MNX");
+    if (mxx) args.push("MXX");
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (keepttl) args.push("KEEPTTL");
+    args.push("MEMBERS", members.length, ...members);
+
+    return this.sendCommand(args);
   },
 };

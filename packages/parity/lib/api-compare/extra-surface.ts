@@ -110,6 +110,7 @@ import {
   resolveModuleName,
 } from "./compare.js";
 import { operatorSpelling } from "./operator-order-spelling.js";
+import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { manifestIsStale } from "./build-freshness.js";
 import { libExtraPathsManifest, libPathsManifest } from "../../../../vendor/sources.js";
@@ -2814,6 +2815,7 @@ function buildPackageReport(
     ).map((tsFile) => ({ tsFile, rubyFile: null })),
   ];
 
+  const stdlibFiles = stdlibFilesByTsFile(pkg);
   for (const { tsFile: expectedTs, rubyFile } of scoreTargets) {
     if (excludeGlobs.some((g) => expectedTs.includes(g))) continue;
 
@@ -2826,11 +2828,15 @@ function buildPackageReport(
     );
     if (!(rubyFile !== null && foldsOntoPathMirror(rubyFile, expectedTs))) {
       const railsPrivateKeyed = new Set<string>();
+      const stdlib = rubyFile === null ? stdlibFiles.get(expectedTs) : undefined;
+      const privatesFile = rubyFile ?? stdlib?.file;
       const railsNames = (visibility: "private" | "block", keyed: Set<string>): Set<string> =>
-        rubyFile === null
+        privatesFile === undefined
           ? new Set<string>()
           : collectAllowedNames(
-              rubyFiles.get(rubyFile) ?? [],
+              stdlib === undefined
+                ? (rubyFiles.get(privatesFile) ?? [])
+                : stdlibPrivates(fs.readFileSync(stdlib.abs, "utf-8"), stdlib.file),
               pkg,
               rubyPkg.modules,
               moduleFqnByShort,
@@ -2839,7 +2845,7 @@ function buildPackageReport(
               crossPackageClasses,
               constantAliases,
               [],
-              rubyFile,
+              privatesFile,
               [],
               undefined,
               visibility,

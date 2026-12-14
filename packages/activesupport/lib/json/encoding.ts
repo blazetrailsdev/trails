@@ -106,7 +106,14 @@ export class JSONGemEncoder {
 
   /** @missingRailsCall generate — PERMANENT */
   private stringify(jsonified: unknown): string {
-    return JSON.stringify(jsonified) ?? "null";
+    const json = JSON.stringify(jsonified) ?? "null";
+    if ("rawJSON" in JSON && JSON.rawJSON !== undefined) return json;
+    let mark = "@";
+    while (json.includes(mark)) mark += "@";
+    const marked = JSON.stringify(jsonified, (_key, value) =>
+      value instanceof Number ? mark + rbObjAsString(value) : value,
+    );
+    return marked?.replace(new RegExp(`"${mark}([^"]*)"`, "g"), "$1") ?? json;
   }
 }
 

@@ -349,7 +349,7 @@ export class Client {
     ["RedisClient::PermissionError", PermissionError],
     ["RedisClient::WrongTypeError", WrongTypeError],
     ["RedisClient::ReadOnlyError", ReadOnlyError],
-    ["RedisClient::ProtocolError", ProtocolError as unknown as typeof BaseError],
+    ["RedisClient::ProtocolError", ProtocolError],
     ["RedisClient::OutOfMemoryError", OutOfMemoryError],
     ["RedisClient::NoScriptError", NoScriptError],
   ]);
@@ -507,14 +507,26 @@ export class Client {
     block: (transaction: Pipeline) => unknown,
   ): Promise<unknown[] | null> {
     try {
-      if (watch != null && watch.length > 0) await this.callV(["watch", ...watch]);
-      const transaction = new Pipeline();
-      await block(transaction);
-      if (transaction._calls.length === 0) return [];
-      return await this.ensureConnected(
-        () => this.execPipeline(transaction, true, true),
-        watch == null || watch.length === 0,
-      );
+      if (watch != null) {
+        const call = (command: unknown[]) =>
+          this.ensureConnected(() => this.send(command, Math.ceil(this.config.readTimeout * 1000)));
+        return await this.ensureConnected(async () => {
+          await call(["watch", ...watch]);
+          try {
+            const transaction = new Pipeline();
+            await block(transaction);
+            return await this.execPipeline(transaction, true, true);
+          } catch (error) {
+            if (this.isConnected()) await call(["unwatch"]);
+            throw error;
+          }
+        }, false);
+      } else {
+        const transaction = new Pipeline();
+        await block(transaction);
+        if (transaction._calls.length === 0) return [];
+        return await this.ensureConnected(() => this.execPipeline(transaction, true, true));
+      }
     } catch (rawError) {
       if (!(rawError instanceof RedisClientError)) throw rawError;
       const error = rawError;
@@ -526,14 +538,7 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   async disableReconnection<T>(block: () => T | Promise<T>): Promise<T> {
-    const previous = this._disableReconnection;
-    this._disableReconnection = true;
-    try {
-      if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
-      return await block();
-    } finally {
-      this._disableReconnection = previous;
-    }
+    return await this.ensureConnected(block, false);
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -590,27 +595,45 @@ export class Client {
 
   /** @internal */
   private async ensureConnected<T>(
-    block: () => Promise<T>,
+    block: () => T | Promise<T>,
     retryable: boolean | ((error: RedisClientError) => boolean) = true,
   ): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
+    if (this._disableReconnection) {
+      return await block();
+    } else if (retryable !== false) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
+          return await block();
+        } catch (error) {
+          if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
+            throw error;
+          }
+          await _close(this._raw);
+          if (
+            (typeof retryable === "function" && !retryable(error)) ||
+            this._disableReconnection ||
+            attempt >= this.config.reconnectAttempts.length
+          ) {
+            throw error;
+          }
+          const sleep = this.config.reconnectAttempts[attempt];
+          if (sleep > 0) await new Promise((resolve) => setTimeout(resolve, sleep * 1000));
+        }
+      }
+    } else {
+      const previousDisableReconnection = this._disableReconnection;
+      await this.ensureConnected(() => null);
       try {
-        if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
+        this._disableReconnection = true;
         return await block();
       } catch (error) {
-        if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
-          throw error;
+        if (error instanceof RedisClientError && CONNECTION_ERRORS.has(error.klass)) {
+          await _close(this._raw);
         }
-        await _close(this._raw);
-        if (
-          !(typeof retryable === "function" ? retryable(error) : retryable) ||
-          this._disableReconnection ||
-          attempt >= this.config.reconnectAttempts.length
-        ) {
-          throw error;
-        }
-        const sleep = this.config.reconnectAttempts[attempt];
-        if (sleep > 0) await new Promise((resolve) => setTimeout(resolve, sleep * 1000));
+        throw error;
+      } finally {
+        this._disableReconnection = previousDisableReconnection;
       }
     }
   }
@@ -636,7 +659,7 @@ export class Client {
     exception: boolean,
     transaction: boolean,
   ): Promise<unknown[] | null> {
-    if (pipeline._calls.length === 0) return [];
+    if (!transaction && pipeline._calls.length === 0) return [];
     const raw = (transaction ? this._raw.multi() : this._raw.pipeline()) as ReturnType<
       IORedis["pipeline"]
     > & { sendCommand(command: Command): unknown };

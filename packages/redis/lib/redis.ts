@@ -1,4 +1,5 @@
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -351,4 +352,5 @@ export class Redis {
 }
 
 include(Redis, Commands);
+methodMissingPrototype(Redis, { delegate: () => null });
 Redis.Commands = Commands;

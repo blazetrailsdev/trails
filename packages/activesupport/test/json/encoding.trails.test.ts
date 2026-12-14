@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import { ActiveSupportJSON } from "../../lib/json.js";
 import { Encoding } from "../../lib/json/encoding.js";
@@ -107,5 +107,17 @@ describe("JSON Encoding a boxed Float (trails)", () => {
       '{"a":1.0,"b":[1.0e+20],"c":1}',
     );
     expect(ActiveSupportJSON.encode([new Number(NaN), new Number(Infinity)])).toBe("[null,null]");
+  });
+
+  it("keeps the point on an engine without JSON.rawJSON", () => {
+    vi.stubGlobal("JSON", { parse: JSON.parse, stringify: JSON.stringify });
+    try {
+      expect(ActiveSupportJSON.encode({ a: new Number(1) })).toBe('{"a":1.0}');
+      expect(ActiveSupportJSON.encode(["@1.0", "@@2.0", new Number(1e20), 1])).toBe(
+        '["@1.0","@@2.0",1.0e+20,1]',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

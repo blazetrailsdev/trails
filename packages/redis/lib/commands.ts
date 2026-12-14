@@ -143,6 +143,12 @@ export const Commands = {
       }
     });
   },
+
+  /** @internal */
+  methodMissing(this: CommandHost, name: string, ...command: unknown[]): Promise<unknown> {
+    name = name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+    return this.sendCommand([name, ...command]);
+  },
 };
 
 include(Commands, Connection);
