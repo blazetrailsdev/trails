@@ -426,8 +426,9 @@ function tryAutoRegisterNode(): boolean {
     const isWorkerd =
       (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
       "Cloudflare-Workers";
-    const withExecutable = (stat: FsStatResult): FsStatResult =>
-      Object.assign(stat, {
+    const withExecutable = (stat: FsStatResult, p?: string): FsStatResult => {
+      if (isWorkerd && p !== undefined && nodePath.resolve(p) === "/tmp") stat.mode |= 0o1111;
+      return Object.assign(stat, {
         isExecutable: () => (stat.mode & 0o111) !== 0,
         isReadable: () => {
           if (proc.geteuid?.() === 0) return true;
@@ -443,15 +444,12 @@ function tryAutoRegisterNode(): boolean {
         },
         mtime: new Date(Math.trunc((stat as FsStatResult & { mtimeMs: number }).mtimeMs)),
       });
+    };
     const fs: FsAdapter = Object.assign(syncFs, {
       constants: nodeFs.constants,
-      statSync: (p: string) => {
-        const stat = nodeFs.statSync(p);
-        if (isWorkerd && nodePath.resolve(p) === "/tmp") stat.mode |= 0o1111;
-        return withExecutable(stat);
-      },
+      statSync: (p: string) => withExecutable(nodeFs.statSync(p), p),
       fstatSync: (fd: number) => withExecutable(nodeFs.fstatSync!(fd)),
-      lstatSync: (p: string) => withExecutable(nodeFs.lstatSync(p)),
+      lstatSync: (p: string) => withExecutable(nodeFs.lstatSync(p), p),
       cwd: () => proc.cwd(),
       openAsync: (p: string, flags: string | number, mode?: number) =>
         new Promise<number>((resolve, reject) => {
@@ -497,8 +495,8 @@ function tryAutoRegisterNode(): boolean {
         ),
       accessAsync: (p: string, mode: number) => fsPromises.access(p, mode),
       openHandle: (p: string, flags: string) => fsPromises.open(p, flags),
-      stat: (p: string) => fsPromises.stat(p).then(withExecutable),
-      lstat: (p: string) => fsPromises.lstat(p).then(withExecutable),
+      stat: (p: string) => fsPromises.stat(p).then((stat) => withExecutable(stat, p)),
+      lstat: (p: string) => fsPromises.lstat(p).then((stat) => withExecutable(stat, p)),
       readFile: (p: string, enc?: string) =>
         enc ? fsPromises.readFile(p, enc) : fsPromises.readFile(p),
       writeFile: (p: string, c: string | Uint8Array, opts?: { mode?: number; flag?: string }) =>
