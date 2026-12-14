@@ -55,8 +55,8 @@
   "mirrors": [
     {
       "source": "mail",
-      "ref": "2.8.1",
-      "sha": "b6b6cb737d47a85ddc720fda0e6b991e99224848"
+      "ref": "2.9.0",
+      "sha": "490fe219712829ce763fd46eea7fbd3d4eaa102d"
     }
   ],
   "publishConfig": {

@@ -51,8 +51,8 @@
   "mirrors": [
     {
       "source": "rake",
-      "ref": "v13.3.0",
-      "sha": "0fdacef47aa9a4140e472b0ce302a2dd09423a75"
+      "ref": "v13.4.2",
+      "sha": "503b8ec593c51289c09cc2a69a34af99d6198c6a"
     }
   ],
   "publishConfig": {
