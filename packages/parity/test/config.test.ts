@@ -228,9 +228,9 @@ describe("gate exemptions", () => {
     );
   });
 
-  it("exempts no unit beyond these: the set only shrinks", () => {
+  it("exempts exactly these units: the set only shrinks", () => {
     const protocol = ["chat", "dalli", "nokogiri", "platform-agent", "surfguard"];
-    const pinned: Record<string, string[]> = {
+    const pinned = {
       protocolDefinition: protocol,
       protocolCall: protocol,
       rubyCompatCalls: ["ruby-compat"],
@@ -243,7 +243,10 @@ describe("gate exemptions", () => {
         "vite-trails",
       ],
     };
-    for (const [gate, units] of Object.entries(parityConfig.exempt))
-      expect(pinned[gate], gate).toEqual(expect.arrayContaining(Object.keys(units)));
+    const exempt = Object.entries(parityConfig.exempt).map(([gate, units]) => [
+      gate,
+      Object.keys(units).sort(),
+    ]);
+    expect(Object.fromEntries(exempt)).toEqual(pinned);
   });
 });
