@@ -1,6 +1,6 @@
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { describe, it, expect } from "vitest";
-import { Stream } from "../lib/gzip.js";
+import { Gzip, Stream } from "../lib/gzip.js";
 
 describe("GzipTest", () => {
   it("stream supports write, read, and rewind", () => {
@@ -11,6 +11,10 @@ describe("GzipTest", () => {
 
     expect(stream.read()).toEqual(b("hello world"));
     expect(stream.string()).toEqual(b("hello world"));
+  });
+
+  it("decompress answers UTF-8 text", () => {
+    expect(Gzip.decompress(Gzip.compress("Mäßig ✓"))).toBe("Mäßig ✓");
   });
 
   it("stream close rewinds instead of closing", () => {

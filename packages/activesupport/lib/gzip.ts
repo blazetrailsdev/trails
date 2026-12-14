@@ -1,4 +1,5 @@
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { getZlib } from "@blazetrails/ruby-compat/zlib-adapter";
@@ -18,7 +19,12 @@ export namespace Gzip {
   export type StreamType = Stream;
 
   export function decompress(source: Uint8Array): string {
-    return Buffer.from(getZlib().gunzip(source)).toString("utf8");
+    const gz = new Zlib.GzipReader(new StringIO(source));
+    try {
+      return forceEncoding(gz.read(), "UTF-8");
+    } finally {
+      gz.close();
+    }
   }
 
   export function compress(
