@@ -1405,18 +1405,18 @@ describe("Mail::Message", () => {
         it("should preserve any mime version that you pass it if add_mime_version is called explicitly", () => {
           const mail = testEmail();
           mail.addMimeVersion("3.0 (This is an unreal version number)");
-          expect(mail.toString()).toMatch(/Mime-Version: 3.0\r\n/);
+          expect(mail.toString()).toMatch(/MIME-Version: 3.0\r\n/);
         });
 
         it("should generate a mime version if nothing is passed to add_date", () => {
           const mail = testEmail();
           mail.addMimeVersion();
-          expect(mail.toString()).toMatch(/Mime-Version: 1.0\r\n/);
+          expect(mail.toString()).toMatch(/MIME-Version: 1.0\r\n/);
         });
 
         it("should make an email and inject a mime_version if none was set if told to_s", () => {
           const mail = testEmail();
-          expect(mail.toString()).toMatch(/Mime-Version: 1.0\r\n/);
+          expect(mail.toString()).toMatch(/MIME-Version: 1.0\r\n/);
         });
 
         it("should add the mime version to the message permanently once sent to_s", () => {
@@ -1648,6 +1648,28 @@ describe("Mail::Message", () => {
         });
       });
 
+      describe("add_file sets content_type from attachment", () => {
+        it("should work if set before body", async () => {
+          const m = Mail.new();
+          await m.addFile({ filename: "a.txt", content: "b" });
+          m.body("c");
+          expect(m.parts[0].contentType()).toMatch(/text\/plain/);
+          expect(m.parts[0].body().encoded()).toEqual("b");
+          expect(m.parts.at(-1)!.contentType()).toMatch(/text\/plain/);
+          expect(m.parts.at(-1)!.body().encoded()).toEqual("c");
+        });
+
+        it("should work if set after body", async () => {
+          const m = Mail.new();
+          m.body("c");
+          await m.addFile({ filename: "a.txt", content: "b" });
+          expect(m.parts[0].contentType()).toMatch(/text\/plain/);
+          expect(m.parts[0].body().encoded()).toEqual("c");
+          expect(m.parts.at(-1)!.contentType()).toMatch(/text\/plain/);
+          expect(m.parts.at(-1)!.body().encoded()).toEqual("b");
+        });
+      });
+
       describe("content-transfer-encoding", () => {
         it("should use 7bit for only US-ASCII chars", () => {
           const body = "This is plain text US-ASCII";
@@ -1741,10 +1763,9 @@ describe("Mail::Message", () => {
           "To: mikel@test.lindsaar.net\r\nMessage-ID: <1234@test.lindsaar.net>\r\nSubject: Yo!\r\n\r\nHello there",
         );
 
+        expect(m1).toEqualRuby(m2);
         expect(m1.get("message_id")).toBeNull();
         expect((m2.get("message_id") as Field).value).toBe("<1234@test.lindsaar.net>");
-
-        expect(m1).toEqualRuby(m2);
       });
 
       it("should ignore the message id value if other has a nil message id", () => {
@@ -1753,10 +1774,9 @@ describe("Mail::Message", () => {
         );
         const m2 = Mail.new("To: mikel@test.lindsaar.net\r\nSubject: Yo!\r\n\r\nHello there");
 
+        expect(m1).toEqualRuby(m2);
         expect((m1.get("message_id") as Field).value).toBe("<1234@test.lindsaar.net>");
         expect(m2.get("message_id")).toBeNull();
-
-        expect(m1).toEqualRuby(m2);
       });
 
       it("should not be == if both emails have different Message IDs", () => {
@@ -2075,7 +2095,7 @@ describe("Mail::Message", () => {
       });
       expect(() => mail.decoded()).toThrow(
         new NoMethodError(
-          "Can not decode an entire message, try calling #decoded on the various fields and body or parts if it is a multipart message.",
+          "This message cannot be decoded as _entire_ message, try calling #decoded on the various fields and body or parts if it is a multipart message.",
         ),
       );
     });

@@ -5,6 +5,7 @@ import * as Constants from "../constants.js";
 import { Encodings } from "../encodings.js";
 import { IndifferentHash } from "../indifferent-hash.js";
 import { Utilities } from "../utilities.js";
+import { Mail } from "../mail.js";
 
 export class ParameterHash extends IndifferentHash<unknown> {
   override get(keyName: string): unknown {
@@ -62,3 +63,4 @@ export class ParameterHash extends IndifferentHash<unknown> {
       .join("; ");
   }
 }
+Mail.ParameterHash = ParameterHash;

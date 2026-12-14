@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CcField, DateTimeElement, FromField, MessageIdField, ReplyToField } from "../lib/index.js";
-import { SubjectField, UnstructuredField } from "../lib/index.js";
+import { CommonField, SubjectField, UnstructuredField } from "../lib/index.js";
 import { Mail } from "../lib/mail.js";
 import { ArgumentError, capitalize, constGet, rbModName } from "@blazetrails/ruby-compat";
 import { rbObjAsString, rbObjRespondTo, sort, stderr } from "@blazetrails/ruby-compat";
@@ -62,7 +62,7 @@ describe("Mail::Field", () => {
       const structuredFields = `Date From Sender Reply-To To Cc Bcc Message-ID In-Reply-To
         References Keywords Resent-Date Resent-From Resent-Sender
         Resent-To Resent-Cc Resent-Bcc Resent-Message-ID
-        Return-Path Received Subject Comments Mime-Version
+        Return-Path Received Subject Comments MIME-Version
         Content-Transfer-Encoding Content-Description
         Content-Disposition Content-Type`.split(/\s+/);
       for (const sf of structuredFields) {
@@ -162,6 +162,36 @@ describe("Mail::Field", () => {
       expect(errors[0][0]).toEqual("Content-Transfer-Encoding");
       expect(errors[0][1]).toEqual("8@bit");
       expect(String(errors[0][2])).toMatch(/ContentTransferEncodingElement can not parse /);
+    });
+  });
+
+  describe("constants", () => {
+    it("should include all known fields in FIELDS_MAP", () => {
+      expect(Object.keys(Field.FIELDS_MAP)).toContainExactly(...Field.KNOWN_FIELDS);
+    });
+
+    it("should include all known fields in FIELDS_MAP", () => {
+      for (const className of Object.values(Field.FIELDS_MAP)) {
+        const klass = constGet(Mail, className) as typeof CommonField;
+        expect(klass.prototype).toBeInstanceOf(CommonField);
+      }
+    });
+
+    it("should include all known fields in FIELD_NAME_MAP", () => {
+      expect(Object.keys(Field.FIELD_NAME_MAP)).toContainExactly(...Field.KNOWN_FIELDS);
+    });
+
+    it("should have matching keys and values in FIELD_NAME_MAP", () => {
+      for (const [field, name] of Object.entries(Field.FIELD_NAME_MAP)) {
+        expect(name.toLowerCase()).toEqual(field);
+      }
+    });
+
+    it("should contain the proper names in FIELD_NAME_MAP", () => {
+      for (const [field, name] of Object.entries(Field.FIELD_NAME_MAP)) {
+        const klass = Field.fieldClassFor(field)!;
+        expect(name).toEqual(klass.NAME);
+      }
     });
   });
 

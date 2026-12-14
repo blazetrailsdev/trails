@@ -3,6 +3,7 @@ import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { Mail } from "../mail.js";
 
 const FILENAME_RE = /\b(filename|name)=([^;"\r\n]+[ \t\r\n\f\v][^;"\r\n]+)/;
 
@@ -101,3 +102,4 @@ export class CommonField {
     }
   }
 }
+Mail.CommonField = CommonField;

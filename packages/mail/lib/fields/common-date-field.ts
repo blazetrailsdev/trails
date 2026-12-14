@@ -5,6 +5,7 @@ import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { DateTimeElement } from "../elements/date-time-element.js";
 import { Utilities } from "../utilities.js";
 import { NamedStructuredField } from "./named-structured-field.js";
+import { Mail } from "../mail.js";
 
 export class CommonDateField extends NamedStructuredField {
   static override isSingular(): boolean {
@@ -68,3 +69,4 @@ export class CommonDateField extends NamedStructuredField {
     return rbObjAsString(this.value);
   }
 }
+Mail.CommonDateField = CommonDateField;

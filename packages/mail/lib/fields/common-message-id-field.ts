@@ -1,6 +1,7 @@
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { MessageIdsElement } from "../elements/message-ids-element.js";
 import { NamedStructuredField } from "./named-structured-field.js";
+import { Mail } from "../mail.js";
 
 export class CommonMessageIdField extends NamedStructuredField {
   override element(): MessageIdsElement {
@@ -41,3 +42,4 @@ export class CommonMessageIdField extends NamedStructuredField {
     return messageIds.map((m) => `<${m}>`).join(join);
   }
 }
+Mail.CommonMessageIdField = CommonMessageIdField;

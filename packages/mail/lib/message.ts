@@ -31,6 +31,7 @@ import * as Constants from "./constants.js";
 import type { AttachmentsList } from "./attachments-list.js";
 import { Encodings } from "./encodings.js";
 import type { TransferEncoding } from "./encodings/transfer-encoding.js";
+import { CommonDateField } from "./fields/common-date-field.js";
 import type { ContentDispositionField } from "./fields/content-disposition-field.js";
 import type { ContentLocationField } from "./fields/content-location-field.js";
 import type { ParameterHash } from "./fields/parameter-hash.js";
@@ -211,13 +212,18 @@ export class Message {
   equals(other: Message | null | undefined): boolean {
     if (typeof other?.encoded !== "function") return false;
 
+    const stamp = CommonDateField.normalizeDatetime("");
+    const m = rbObjDup(this);
+    const o = rbObjDup(other);
     if (present(this.messageId()) && present(other.messageId())) {
-      return rbEqual(this.encoded(), other.encoded());
+      if (!present(m.date())) m.setDate(stamp);
+      if (!present(o.date())) o.setDate(stamp);
+      return rbEqual(m.encoded(), o.encoded());
     } else {
-      const m = rbObjDup(this);
       m.setMessageId("<temp@test>");
-      const o = rbObjDup(other);
+      if (!present(m.date())) m.setDate(stamp);
       o.setMessageId("<temp@test>");
+      if (!present(o.date())) o.setDate(stamp);
       return rbEqual(m.encoded(), o.encoded());
     }
   }
@@ -922,7 +928,7 @@ export class Message {
   }
 
   convertToMultipart(): void {
-    const textPart = new Mail.Part({ body: this.body().decoded() });
+    const textPart = new Mail.Part({ contentType: "text/plain;", body: this.body().decoded() });
     for (const [reader, writer] of MULTIPART_CONVERSION_CONTENT_FIELDS) {
       const value = this[reader]();
       if (present(value)) {
@@ -1004,7 +1010,7 @@ export class Message {
         m.transportEncoding(v);
       } else if (k === "multipart_body") {
         (v as string[]).map((part) => m.addPart(Mail.Part.fromYaml(part) as Part));
-      } else if (/^@/.test(k)) {
+      } else if (k.startsWith("@")) {
         rbObjIvarSet(m, k, v);
       }
     });
@@ -1037,7 +1043,7 @@ export class Message {
       return this.body().decoded();
     } else {
       throw new NoMethodError(
-        "Can not decode an entire message, try calling #decoded on the various fields and body or parts if it is a multipart message.",
+        "This message cannot be decoded as _entire_ message, try calling #decoded on the various fields and body or parts if it is a multipart message.",
       );
     }
   }
@@ -1210,11 +1216,7 @@ export class Message {
   private addBoundary(): void {
     if (!(present(this.body().boundary) && present(this.boundary()))) {
       if (!present(this.header().get("content-type"))) {
-        const charset = this.charset;
         this.header().set("content-type", "multipart/mixed");
-        (this.header().get("content-type") as unknown as ContentTypeField)
-          .parameters()
-          .set("charset", charset);
       }
       (this.header().get("content-type") as unknown as ContentTypeField)
         .parameters()

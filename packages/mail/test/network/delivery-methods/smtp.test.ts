@@ -152,15 +152,7 @@ describe("SMTP Delivery Method", () => {
       message.setSubject("Re: No way!");
       message.setBody("Yeah sure");
       try {
-        await new SMTP({
-          address: "localhost",
-          port: 25,
-          domain: "localhost.localdomain",
-          userName: null,
-          password: null,
-          authentication: null,
-          ...settings,
-        }).deliverBang(message);
+        await new SMTP(settings).deliverBang(message);
       } finally {
         start.mockRestore();
       }
@@ -175,16 +167,26 @@ describe("SMTP Delivery Method", () => {
       expect(await deliveredStarttls({ enableStarttls: true })).toBe("always");
     });
 
+    it("should allow forcing STARTTLS via enable_starttls: :always (overriding :enable_starttls_auto)", async () => {
+      expect(await deliveredStarttls({ enableStarttls: "always", enableStarttlsAuto: true })).toBe(
+        "always",
+      );
+    });
+
+    it("should allow detecting STARTTLS via enable_starttls: :auto (overriding :enable_starttls_auto)", async () => {
+      expect(await deliveredStarttls({ enableStarttls: "auto", enableStarttlsAuto: false })).toBe(
+        "auto",
+      );
+    });
+
     it("should allow disabling automatic STARTTLS", async () => {
       expect(await deliveredStarttls({ enableStarttls: false })).toBe(false);
     });
 
-    it("should allow forcing STARTTLS auto", async () => {
-      expect(await deliveredStarttls({ enableStarttlsAuto: true })).toBe("auto");
-    });
-
-    it("should allow disabling automatic STARTTLS auto", async () => {
-      expect(await deliveredStarttls({ enableStarttlsAuto: false })).toBe(false);
+    it("raises when setting STARTTLS with tls", async () => {
+      await expect(deliveredStarttls({ tls: true, enableStarttls: "always" })).rejects.toThrow(
+        /:enable_starttls and :tls are mutually exclusive/,
+      );
     });
   });
 
@@ -234,7 +236,7 @@ describe("SMTP Delivery Method", () => {
       );
     });
 
-    it("should raise an error if no recipient if defined", async () => {
+    it("should raise an error if no recipient is defined", async () => {
       const mail = new Message();
       mail.setFrom("from@somemail.com");
       mail.setSubject("Email with no recipient");

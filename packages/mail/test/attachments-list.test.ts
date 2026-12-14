@@ -262,8 +262,19 @@ describe("reading emails with attachments", () => {
       expect((mail.attachments().get(0)!.decoded() as Uint8Array).length).toEqual(1026);
     });
 
+    it("should decode an attachment and non-ascii text", async () => {
+      const mail = await readFixture("emails/attachment_emails/attachment_pdf_non_ascii.eml");
+      expect((mail.attachments().get(0)!.decoded() as Uint8Array).length).toEqual(1026);
+    });
+
     it("should decode an attachment with linefeeds", async () => {
       const mail = await readFixture("emails/attachment_emails/attachment_pdf_lf.eml");
+      expect(mail.attachments().length).toEqual(1);
+      expect((mail.attachments().get(0)!.decoded() as Uint8Array).length).toEqual(1026);
+    });
+
+    it("should decode an attachment with linefeeds and non-ascii text", async () => {
+      const mail = await readFixture("emails/attachment_emails/attachment_pdf_non_ascii_lf.eml");
       expect(mail.attachments().length).toEqual(1);
       expect((mail.attachments().get(0)!.decoded() as Uint8Array).length).toEqual(1026);
     });
@@ -300,8 +311,17 @@ describe("reading emails with attachments", () => {
 
     it("should find attachments inside parts with content-type message/rfc822", async () => {
       const mail = await readFixture("emails/attachment_emails/attachment_message_rfc822.eml");
-      expect(mail.attachments().length).toEqual(1);
-      expect((mail.attachments().get(0)!.decoded() as Uint8Array).length).toEqual(1026);
+      expect(mail.attachments().length).toEqual(2);
+      expect((mail.attachments().get(1)!.decoded() as Uint8Array).length).toEqual(1026);
+    });
+
+    it("should include content-type message/rfc822 as an attachment", async () => {
+      const mail = await readFixture(
+        "emails/attachment_emails/attachment_message_rfc822_inline_image.eml",
+      );
+      expect(mail.attachments().length).toEqual(2);
+      expect((mail.attachments().get(1)!.decoded() as Uint8Array).length).toEqual(1815);
+      expect(mail.attachments().get(0)!.isInline()).toEqual(true);
     });
 
     it("attach filename decoding (issue 83)", () => {

@@ -553,7 +553,7 @@ describe("main cross-file credit", () => {
     };
     await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
     await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify(ts));
-    main(["--package", pkg, "--json"], dir);
+    main(["--package", pkg, "--json"], dir, []);
     const { results } = JSON.parse(
       await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
     ) as { results: { files: ConventionFileResult[] }[] };
@@ -608,7 +608,7 @@ describe("main own behavior copy", () => {
       };
       await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
       await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify(ts));
-      main(["--package", pkg, "--json"], dir);
+      main(["--package", pkg, "--json"], dir, []);
       const { results } = JSON.parse(
         await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
       ) as { results: { files: ConventionFileResult[] }[] };
@@ -647,7 +647,7 @@ describe("main --extra", () => {
     const log = console.log;
     console.log = (...parts: unknown[]) => void lines.push(parts.join(" "));
     try {
-      main(["--package", pkg, ...flags], dir);
+      main(["--package", pkg, ...flags], dir, []);
     } finally {
       console.log = log;
     }
@@ -721,7 +721,7 @@ describe("main erb description credit", () => {
     };
     await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
     await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify(ts));
-    main(["--package", pkg, "--json"], dir);
+    main(["--package", pkg, "--json"], dir, []);
     const { results } = JSON.parse(
       await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
     ) as { results: { files: ConventionFileResult[] }[] };
@@ -749,7 +749,7 @@ describe("main cross-package and parked-stub credit", () => {
     };
     await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
     await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify({ packages: tsPackages }));
-    main(["--package", pkg, "--json"], dir);
+    main(["--package", pkg, "--json"], dir, []);
     const { results } = JSON.parse(
       await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
     ) as { results: { files: ConventionFileResult[] }[] };
@@ -995,7 +995,7 @@ describe("main shared example credit", () => {
     };
     await fs.writeFile(path.join(dir, "rails-tests.json"), JSON.stringify(ruby));
     await fs.writeFile(path.join(dir, "ts-tests.json"), JSON.stringify(ts));
-    main(["--package", pkg, "--json"], dir);
+    main(["--package", pkg, "--json"], dir, []);
     const { results } = JSON.parse(
       await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
     ) as { results: { files: ConventionFileResult[] }[] };
@@ -1026,7 +1026,7 @@ describe("main shared example credit", () => {
         manifest("typescript", `${PKG_SRC_DIRS[pkg]}${rubyToConventionTs(rubyFile, pkg)}`, tsCases),
       ),
     );
-    main(["--package", pkg, "--json"], dir);
+    main(["--package", pkg, "--json"], dir, []);
     const { results } = JSON.parse(
       await fs.readFile(path.join(dir, "convention-comparison.json"), "utf-8"),
     ) as { results: { files: ConventionFileResult[] }[] };
