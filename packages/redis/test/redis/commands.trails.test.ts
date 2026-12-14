@@ -22,6 +22,7 @@ describe("command modules", () => {
     ["hsetex k FXX EX 5 FIELDS 1 a 1", (r) => r.hsetex("k", "a", 1, { fxx: true, ex: 5 })],
     ["hsetex k KEEPTTL FIELDS 2 a 1 b 2", (r) => r.hsetex("k", { a: 1, b: 2 }, { keepttl: true })],
     ["hsetex k FIELDS 1 a 1", (r) => r.hsetex("k", { a: 1 })],
+    ["hsetex k FIELDS 2 a 1 b 2", (r) => r.hsetex("k", { a: [1, "b", 2] })],
     ["hexpireat k 9 NX FIELDS 2 a b", (r) => r.hexpireat("k", 9, "a", "b", { nx: true })],
     ["hpexpireat k 9 FIELDS 2 a b", (r) => r.hpexpireat("k", "9", ["a", "b"])],
     ["hexpiretime k FIELDS 1 a", (r) => r.hexpiretime("k", "a")],

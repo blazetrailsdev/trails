@@ -210,8 +210,9 @@ export const Hashes = {
     }
 
     if (attrs.length === 1 && rbObjIsKindOf(attrs[0], Hash))
-      attrs = Object.entries(attrs[0] as object);
+      attrs = Object.entries(attrs[0] as object).flat();
     attrs = attrs.flat(1);
+
     const args: unknown[] = ["hsetex", key];
     if (fnx) args.push("FNX");
     if (fxx) args.push("FXX");
