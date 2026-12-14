@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
-import { rbProcCall, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { URI } from "@blazetrails/ruby-compat/uri";
 
 import type { Options, Params } from "../../pagy.js";
@@ -26,17 +26,12 @@ export const QueryUtils = {
   buildNestedQuery(value: unknown, prefix: unknown = null): string {
     if (Array.isArray(value)) {
       return value
-        .map((v) =>
-          QueryUtils.buildNestedQuery(v, `${typeof prefix === "string" ? prefix : toS(prefix)}[]`),
-        )
+        .map((v) => QueryUtils.buildNestedQuery(v, `${rbObjAsString(prefix)}[]`))
         .join("&");
     } else if (isHash(value)) {
       return Object.entries(value)
         .map(([k, v]) =>
-          QueryUtils.buildNestedQuery(
-            v,
-            prefix != null ? `${typeof prefix === "string" ? prefix : toS(prefix)}[${k}]` : k,
-          ),
+          QueryUtils.buildNestedQuery(v, prefix != null ? `${rbObjAsString(prefix)}[${k}]` : k),
         )
         .filter((s) => s !== "")
         .join("&");
@@ -51,7 +46,7 @@ export const QueryUtils = {
   },
 
   escape(str: unknown): string {
-    const bytes = typeof str === "string" || str instanceof Uint8Array ? str : toS(str);
+    const bytes = str instanceof Uint8Array ? str : rbObjAsString(str);
     const text = typeof bytes === "string" ? bytes : String.fromCharCode(...bytes);
     if (/[*~]/.test(text)) return URI.encodeWwwFormComponent(bytes);
 
@@ -97,9 +92,7 @@ export const Linkable = {
     }
 
     if (opts.querify != null) rbProcCall(opts.querify, params);
-    const fragment = (
-      typeof opts.fragment === "string" ? opts.fragment : toS(opts.fragment)
-    ).replace(/^(?=[^#])/, "#");
+    const fragment = rbObjAsString(opts.fragment).replace(/^(?=[^#])/, "#");
 
     return this.composeUrl(opts.absolute, opts.path, params, fragment);
   },

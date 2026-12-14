@@ -38,11 +38,6 @@ export default {
     },
 
     {
-      testFile: "share_lock_test.rb",
-      tests: ["killed thread loses lock"],
-      reason: "Asserts that `Thread#kill` unwinds a thread holding a share so its `ensure` " + "releases the lock. ruby-compat's Thread#kill cannot unwind a JS body awaiting a " + "promise, so the killed thread's share is never released.",
-    },
-    {
       pattern: "dependencies/require_dependency.rb",
       testFile: "dependencies_test.rb",
       package: "activesupport",

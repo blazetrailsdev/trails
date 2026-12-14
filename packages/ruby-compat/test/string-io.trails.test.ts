@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Encoding } from "../lib/encoding.js";
+import { Errno } from "../lib/errno.js";
+import { IOError } from "../lib/io-error.js";
 import { StringIO } from "../lib/string-io.js";
 import { b } from "../lib/string/b.js";
 import { rbObjDup } from "../lib/include.js";
@@ -136,5 +138,24 @@ describe("StringIO#closed_write?", () => {
     expect(io.isClosedWrite()).toBe(true);
     expect(io.isClosed()).toBe(false);
     expect(io.read()).toBe("body");
+  });
+});
+
+describe("StringIO#truncate", () => {
+  it("test_truncate", () => {
+    const io = new StringIO("");
+    io.puts("abc");
+    expect(io.truncate(0)).toBe(0);
+    io.puts("def");
+    expect(io.string()).toBe("\0\0\0\0def\n");
+    expect(() => io.truncate(-1)).toThrow(Errno.EINVAL);
+    expect(io.truncate(10)).toBe(0);
+    expect(io.string()).toBe("\0\0\0\0def\n\0\0");
+  });
+
+  it("raises IOError once the write side is closed", () => {
+    const io = new StringIO("abc");
+    io.closeWrite();
+    expect(() => io.truncate(0)).toThrow(IOError);
   });
 });

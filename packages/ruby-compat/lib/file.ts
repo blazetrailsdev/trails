@@ -117,7 +117,7 @@ function toGid(g: number | null): number {
  * `external_encoding:`.
  */
 export interface FileOpenOpt {
-  mode?: string;
+  mode?: string | number;
   binmode?: boolean;
   perm?: number;
   externalEncoding?: Encoding | string;
@@ -158,19 +158,24 @@ export class File extends IO {
    * An Integer `fileName` is `rb_file_initialize`'s fd arm, `rb_io_initialize`
    * over a descriptor already open, which has no path.
    */
-  constructor(fileName: string | number, mode: string | FileOpenOpt = "r", opt?: FileOpenOpt) {
+  constructor(
+    fileName: string | number,
+    mode: string | number | FileOpenOpt = "r",
+    opt?: FileOpenOpt,
+  ) {
     if (typeof mode === "object") {
       opt = mode;
       mode = opt.mode ?? "r";
-      if (opt.binmode === true)
+      if (opt.binmode === true && typeof mode === "string")
         mode = mode.replace(/^[^:]*/, (m) => (m.includes("b") ? m : `${m}b`));
     }
-    const colon = mode.indexOf(":");
-    const estr = colon === -1 ? null : mode.slice(colon + 1);
-    const vmode = colon === -1 ? mode : mode.slice(0, colon);
+    const colon = typeof mode === "number" ? -1 : mode.indexOf(":");
+    const estr = colon === -1 ? null : (mode as string).slice(colon + 1);
+    const vmode = colon === -1 ? mode : (mode as string).slice(0, colon);
+    const oflags = typeof vmode === "number" ? vmode : vmode.replace(/b/g, "");
     if (typeof fileName === "number") super(fileName, null, mode);
-    else super(getFs().openSync(fileName, vmode.replace(/b/g, ""), opt?.perm), fileName, mode);
-    if (vmode.includes("b")) this.binmode();
+    else super(getFs().openSync(fileName, oflags, opt?.perm), fileName, mode);
+    if (typeof vmode === "number" ? opt?.binmode === true : vmode.includes("b")) this.binmode();
     if (estr !== null) this.setEncoding(estr);
     else if (opt?.externalEncoding != null) this.setEncoding(opt.externalEncoding);
     if (this.mode & FMODE_SETENC_BY_BOM) this.ioSetEncodingByBom();
@@ -204,6 +209,41 @@ export class File extends IO {
    */
   static get PATH_SEPARATOR(): string {
     return getPath().sep === "\\" ? ";" : ":";
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::RDONLY` (`vendor/ruby/v3.3.11/file.c:7775`). */
+  static get RDONLY(): number {
+    return getFs().constants.O_RDONLY;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::WRONLY` (`vendor/ruby/v3.3.11/file.c:7777`). */
+  static get WRONLY(): number {
+    return getFs().constants.O_WRONLY;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::RDWR` (`vendor/ruby/v3.3.11/file.c:7779`). */
+  static get RDWR(): number {
+    return getFs().constants.O_RDWR;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::APPEND` (`vendor/ruby/v3.3.11/file.c:7781`). */
+  static get APPEND(): number {
+    return getFs().constants.O_APPEND;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::CREAT` (`vendor/ruby/v3.3.11/file.c:7783`). */
+  static get CREAT(): number {
+    return getFs().constants.O_CREAT;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::EXCL` (`vendor/ruby/v3.3.11/file.c:7785`). */
+  static get EXCL(): number {
+    return getFs().constants.O_EXCL;
+  }
+
+  /** @noRailsEquivalent PERMANENT — Ruby core `File::TRUNC` (`vendor/ruby/v3.3.11/file.c:7794`). */
+  static get TRUNC(): number {
+    return getFs().constants.O_TRUNC;
   }
 
   /**
@@ -573,6 +613,8 @@ export class File extends IO {
    * `Tempfile#initialize` sets to `0600` (`vendor/ruby/v3.3.11/lib/tempfile.rb:158`)
    * and `external_encoding:` the stream's external encoding
    * (`rb_io_extract_encoding_option`, `io.c:6725,6750`).
+   * An Integer `mode` is the `O_*` flags themselves (`rb_io_extract_modeenc`,
+   * `io.c:6871-6875`), {@link File.CREAT} and its siblings.
    * `mode` defaults to `"r"` (`rb_open_file`, `vendor/ruby/v3.3.11/io.c:8102`); a caller that
    * skips it passes `undefined`.
    * Ruby's block is a block and its `opt` a trailing argument; TypeScript has
@@ -591,21 +633,21 @@ export class File extends IO {
    * @noRailsEquivalent PERMANENT — Ruby core `File.open`
    * (`vendor/ruby/v3.3.11/io.c:8148`).
    */
-  static open(fileName: string, mode?: string | FileOpenOpt, opt?: FileOpenOpt): File;
+  static open(fileName: string, mode?: string | number | FileOpenOpt, opt?: FileOpenOpt): File;
   static open<T>(
     fileName: string,
-    mode: string | FileOpenOpt | undefined,
+    mode: string | number | FileOpenOpt | undefined,
     block: (file: File) => T,
   ): T;
   static open<T>(
     fileName: string,
-    mode: string | FileOpenOpt | undefined,
+    mode: string | number | FileOpenOpt | undefined,
     opt: FileOpenOpt,
     block: (file: File) => T,
   ): T;
   static open<T>(
     fileName: string,
-    mode: string | FileOpenOpt = "r",
+    mode: string | number | FileOpenOpt = "r",
     blockOrOpt?: ((file: File) => T) | FileOpenOpt,
     optBlock?: (file: File) => T,
   ): T | File {
@@ -635,33 +677,34 @@ export class File extends IO {
    * (`vendor/ruby/v3.3.11/io.c:8148`).
    */
   static async openAsync<F extends File>(
-    this: new (fileName: number, mode?: string | FileOpenOpt, opt?: FileOpenOpt) => F,
+    this: new (fileName: number, mode?: string | number | FileOpenOpt, opt?: FileOpenOpt) => F,
     fileName: string,
-    mode?: string | FileOpenOpt,
+    mode?: string | number | FileOpenOpt,
     opt?: FileOpenOpt,
   ): Promise<F>;
   static async openAsync<T>(
     fileName: string,
-    mode: string | FileOpenOpt | undefined,
+    mode: string | number | FileOpenOpt | undefined,
     block: (file: File) => T | Promise<T>,
   ): Promise<T>;
   static async openAsync<T>(
     fileName: string,
-    mode: string | FileOpenOpt | undefined,
+    mode: string | number | FileOpenOpt | undefined,
     opt: FileOpenOpt,
     block: (file: File) => T | Promise<T>,
   ): Promise<T>;
   static async openAsync<T>(
     fileName: string,
-    mode: string | FileOpenOpt = "r",
+    mode: string | number | FileOpenOpt = "r",
     blockOrOpt?: ((file: File) => T | Promise<T>) | FileOpenOpt,
     optBlock?: (file: File) => T | Promise<T>,
   ): Promise<T | File> {
     const block = typeof blockOrOpt === "function" ? blockOrOpt : optBlock;
     const opt = typeof blockOrOpt === "function" ? undefined : blockOrOpt;
     const perm = typeof mode === "object" ? mode.perm : opt?.perm;
-    const vmode = (typeof mode === "object" ? (mode.mode ?? "r") : mode).split(":")[0];
-    const fd = await getFs().openAsync(fileName, vmode.replace(/b/g, ""), perm);
+    const vmode = typeof mode === "object" ? (mode.mode ?? "r") : mode;
+    const oflags = typeof vmode === "number" ? vmode : vmode.split(":")[0].replace(/b/g, "");
+    const fd = await getFs().openAsync(fileName, oflags, perm);
     let file: File;
     try {
       file = new this(fd, mode, opt);

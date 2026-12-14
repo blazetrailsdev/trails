@@ -3,7 +3,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { Hash, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
@@ -26,7 +26,7 @@ export function createFile(this: ActionsHost, destination: string, ...args: unkn
     new CreateFile(
       this,
       destination,
-      block || (data instanceof Uint8Array ? data : toS(data)),
+      block || (data instanceof Uint8Array ? data : rbObjAsString(data)),
       config,
     ),
   );

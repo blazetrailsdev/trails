@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Errno } from "../lib/errno.js";
 import { File } from "../lib/file.js";
 import { Pathname } from "../lib/pathname.js";
 import {
@@ -485,5 +486,18 @@ describe("File.openAsync", () => {
       const root_ = (globalThis as { process?: { geteuid?(): number } }).process?.geteuid?.() === 0;
       expect((await File.statAsync(path)).isReadable()).toBe(root_);
     });
+  });
+});
+
+describe("File.open with File::Constants flags", () => {
+  it("creates exclusively, then raises Errno::EEXIST", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "trails-file-flags-")), "pid");
+    const flags = File.CREAT | File.EXCL | File.WRONLY;
+    await File.openAsync(path, flags, (file) => file.writeAsync("12"));
+    expect(readFileSync(path, "utf8")).toBe("12");
+    await expect(File.openAsync(path, flags, () => null)).rejects.toThrow(Errno.EEXIST);
+    expect(() => File.open(path, flags, () => null)).toThrow(Errno.EEXIST);
+    File.open(path, File.WRONLY | File.APPEND, (file) => file.write("3"));
+    expect(File.open(path, File.RDONLY, (file) => file.read())).toBe("123");
   });
 });

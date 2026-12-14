@@ -851,13 +851,13 @@ export class Generic {
   static isUseProxy(
     hostname: string,
     addr: string | null,
-    port: number | bigint | null,
+    port: number | bigint | string | null,
     noProxy: string,
   ): boolean {
     hostname = hostname.toLowerCase();
     const dothostname = `.${hostname}`;
     for (const [, pHost, pPort] of noProxy.matchAll(/([^:,\s]+)(?::(\d+))?/g)) {
-      if (pPort === undefined || port == rbStrToI(pPort)) {
+      if (pPort === undefined || rbEqual(port, rbStrToI(pPort))) {
         if (pHost.startsWith(".")) {
           if (hostname.endsWith(pHost.toLowerCase())) return false;
         } else {

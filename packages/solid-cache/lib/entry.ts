@@ -9,7 +9,7 @@ import { Digest } from "@blazetrails/ruby-compat/digest";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { b } from "@blazetrails/ruby-compat/string/b";
@@ -165,7 +165,7 @@ export class Entry extends Record {
 
   /** @internal */
   private static keyHashFor(key: unknown): number | bigint {
-    return unpack(Digest.SHA256.digest(toS(key)), "q>")[0] as number | bigint;
+    return unpack(Digest.SHA256.digest(rbObjAsString(key)), "q>")[0] as number | bigint;
   }
 
   /** @internal */
@@ -175,7 +175,11 @@ export class Entry extends Record {
 
   /** @internal */
   private static byteSizeFor(payload: Payload): number {
-    return b(toS(payload.key)).length + b(toS(payload.value)).length + this.estimatedRowOverhead();
+    return (
+      b(rbObjAsString(payload.key)).length +
+      b(rbObjAsString(payload.value)).length +
+      this.estimatedRowOverhead()
+    );
   }
 
   /** @internal */

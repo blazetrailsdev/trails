@@ -19,15 +19,21 @@ function queuePtr<T>(self: object): QueueData<T> {
 }
 
 function queueSleep(waitq: Array<() => void>, end: number | null): PromiseLike<void> {
-  const sleep = new Promise<void>((resolve) => {
+  const sleep = Thread.blockingRegion<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ubf = () => {
+      clearTimeout(timer);
+      const i = waitq.indexOf(resolve);
+      if (i !== -1) waitq.splice(i, 1);
+    };
     waitq.push(resolve);
     if (end != null) {
-      setTimeout(() => {
-        const i = waitq.indexOf(resolve);
-        if (i !== -1) waitq.splice(i, 1);
+      timer = setTimeout(() => {
+        ubf();
         resolve();
       }, end - Date.now());
     }
+    return ubf;
   });
   const adapter = getAsyncContext();
   return adapter.blocking ? adapter.blocking(sleep) : sleep;

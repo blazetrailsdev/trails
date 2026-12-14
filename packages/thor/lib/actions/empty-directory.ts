@@ -1,7 +1,7 @@
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { rbFSend, rbObjRespondTo, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjRespondTo, rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
 
@@ -68,7 +68,7 @@ export class EmptyDirectory {
   /** @internal */
   protected set destination(destination: string | null | undefined) {
     if (!rtest(destination)) return;
-    this.givenDestination = this.convertEncodedInstructions(toS(destination));
+    this.givenDestination = this.convertEncodedInstructions(rbObjAsString(destination));
     this._destination = File.expandPath(this.givenDestination, this.base.destinationRoot);
     this.relativeDestination = this.base.relativeToOriginalDestinationRoot(this._destination);
   }
@@ -83,7 +83,9 @@ export class EmptyDirectory {
       const method = rbObjRespondTo(this.base, name)
         ? name
         : name.replace(/(?<=[a-zA-Z\d])_([a-zA-Z\d])/g, (_, c: string) => c.toUpperCase());
-      return rbObjRespondTo(this.base, method) ? toS(rbFSend(this.base, method)) : initialString;
+      return rbObjRespondTo(this.base, method)
+        ? rbObjAsString(rbFSend(this.base, method))
+        : initialString;
     });
   }
 

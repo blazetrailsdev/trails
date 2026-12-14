@@ -607,7 +607,7 @@ export class Thor {
 
   /** @internal */
   static retrieveCommandName(this: ThorClass, args: unknown[]): string | null | undefined {
-    const meth = args.length !== 0 ? toS(args[0] ?? null) : null;
+    const meth = args.length !== 0 ? rbObjAsString(args[0] ?? null) : null;
     if (rtest(meth) && (rtest(this.map()[meth]) || !/^-/m.test(meth))) {
       return args.shift() as string | null | undefined;
     }
