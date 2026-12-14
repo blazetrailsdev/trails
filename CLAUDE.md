@@ -2029,8 +2029,8 @@ dependencies, not ports.
   `~` alias names `sourceCodeDir`. Ruled by the operator on 2026-11-18.
 - `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
   `@blazetrails/vite-plugin-trails` as supported API, not test
-  infrastructure. The generated `vite.config.ts` adds `trailsPlugin()` with
-  no options, so it supplies the application's import graph under vitest and
+  infrastructure. By default the generated `vite.config.ts` adds
+  `trailsPlugin()` with no options, so it supplies the application's import graph under vitest and
   leaves how `trails server` runs unchanged.
 - Package and identifier names follow the `rails` → `trails` token rename
   in `docs/ruby-ts-conventions.md`, compound names included: `vite_rails`

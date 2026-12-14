@@ -211,8 +211,9 @@ Vite in process in development.
 `trails new` writes `bin/dev` and `Procfile.dev`, and `trails server` starts no
 Vite. An application selects server mode with
 `trails new --dev-server=in-process`, or later by editing `vite.config.ts`. It
-is on where that file says `trailsPlugin({ server: true })`, the environment is `development`, and
-neither `-u` nor `RACKUP_HANDLER` names another handler. The `require` then
+is on where that file says `trailsPlugin({ server: true })`, the environment is
+`development`, and neither `-u` nor `RACKUP_HANDLER` names another handler. The
+`require` then
 keeps its position and loads `config/application` through the `ssr`
 environment's module runner (`DevServer.load`). `Rackup::Server` parses
 `config.ts` where it always does; that and the `config/environment` it imports
