@@ -630,6 +630,34 @@ export class Configuration extends EngineConfiguration {
     return paths;
   }
 
+  /** @inventedArm if — PERMANENT */
+  async loadDatabaseYaml(): Promise<Record<string, unknown>> {
+    let path: string | undefined;
+    if ((path = this.paths().get("config/database")!.existent()[0]) !== undefined) {
+      const originalTrailsConfig = Trails.application!.config;
+
+      try {
+        Trails.application!.config = new DummyConfig(
+          originalTrailsConfig,
+        ) as unknown as Configuration;
+        if (/\.[cm]?[jt]s$/.test(path)) {
+          const mod = (await import(
+            `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
+          )) as { default?: unknown };
+          return (mod.default ?? {}) as Record<string, unknown>;
+        }
+        return _toPlainObject(ConfigurationFile.parse(new Pathname(path))) as Record<
+          string,
+          unknown
+        >;
+      } finally {
+        Trails.application!.config = originalTrailsConfig;
+      }
+    } else {
+      return {};
+    }
+  }
+
   /**
    * @inventedArm if — PERMANENT
    * @inventedArm loadIseqEval — PERMANENT
@@ -691,34 +719,6 @@ export class Configuration extends EngineConfiguration {
       if (!(e instanceof Error)) throw e;
       e.message = `Cannot load database configuration:\n${e.message}`;
       throw e;
-    }
-  }
-
-  /** @inventedArm if — PERMANENT */
-  async loadDatabaseYaml(): Promise<Record<string, unknown>> {
-    let path: string | undefined;
-    if ((path = this.paths().get("config/database")!.existent()[0]) !== undefined) {
-      const originalTrailsConfig = Trails.application!.config;
-
-      try {
-        Trails.application!.config = new DummyConfig(
-          originalTrailsConfig,
-        ) as unknown as Configuration;
-        if (/\.[cm]?[jt]s$/.test(path)) {
-          const mod = (await import(
-            `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
-          )) as { default?: unknown };
-          return (mod.default ?? {}) as Record<string, unknown>;
-        }
-        return _toPlainObject(ConfigurationFile.parse(new Pathname(path))) as Record<
-          string,
-          unknown
-        >;
-      } finally {
-        Trails.application!.config = originalTrailsConfig;
-      }
-    } else {
-      return {};
     }
   }
 
