@@ -207,23 +207,24 @@ application's modules in Node's graph, where Vite never sees them. The operator
 ruled on 2026-12-10 (RFC 0286, open question 1) that `trails server` may run
 Vite in process in development.
 
-**Server mode is opt-in.** The default is vite_rails' two processes: `trails
-new` writes `bin/dev` and `Procfile.dev`, and `trails server` starts no Vite.
-An application selects server mode with `trails new --dev-server=in-process`.
-An existing one sets `server: true` in `vite.config.ts` and deletes `bin/dev`
-and `Procfile.dev`, which would start a second Vite; the way back is
-`trailsPlugin()` and `app:update`, then the `vite: bin/vite dev` line in
-`Procfile.dev`. Server mode is on where `vite.config.ts` says `trailsPlugin({
-server: true })`, the environment is `development`, and neither `-u` nor
-`RACKUP_HANDLER` names another handler. The `require` then keeps its position
-and loads `config/application` through the `ssr` environment's module runner
-(`DevServer.load`). `Rackup::Server` parses `config.ts` where it always does;
-that and the `config/environment` it imports go through the same runner, so
-`config.ru`'s order, `-C` and the server blocks are unchanged. Every other run
-takes Rails' arm. A development run with no other handler named reads the
-application's Vite config to answer the question, where
-`@blazetrails/vite-plugin-trails` is installed; `-u node` and `-e production`
-import no Vite. The arm carries `@inventedArm if — PERMANENT`.
+**Server mode is opt-in.** The default is vite_rails' two processes:
+`trails new` writes `bin/dev` and `Procfile.dev`, and `trails server` starts no
+Vite. An application selects server mode with
+`trails new --dev-server=in-process`. An existing one sets `server: true` in
+`vite.config.ts`, deletes `bin/dev` and `Procfile.dev`, which would start a
+second Vite, and runs `app:update`, which rewrites `bin/setup` to start
+`bin/trails server`. The way back is `trailsPlugin()` and `app:update`, then
+the `vite: bin/vite dev` line in `Procfile.dev`. Server mode is on where
+`vite.config.ts` says `trailsPlugin({ server: true })`, the environment is
+`development`, and neither `-u` nor `RACKUP_HANDLER` names another handler. The
+`require` then keeps its position and loads `config/application` through the
+`ssr` environment's module runner (`DevServer.load`). `Rackup::Server` parses
+`config.ts` where it always does; that and the `config/environment` it imports
+go through the same runner, so `config.ru`'s order, `-C` and the server blocks
+are unchanged. Every other run takes Rails' arm. A development run with no
+other handler named reads the application's Vite config to answer the question,
+where `@blazetrails/vite-plugin-trails` is installed; `-u node` and
+`-e production` import no Vite. The arm carries `@inventedArm if — PERMANENT`.
 
 - The framework is external to the runner. Vite's default does that for an
   installed package; the plugin sets `resolve.external` where
