@@ -276,11 +276,13 @@ See [Action Cable Overview](./action-cable-overview.md).
 
 ## Running Tests in Parallel
 
-Vitest runs test files in parallel worker processes by default, and the
-tests inside one file run in order. The worker count is Vitest's own pool
-setting in the app's Vitest config. Rails' threaded mode has no Node
-counterpart: a Node worker shares no memory with another, so every parallel
-run is the process kind.
+A generated app runs its test files one at a time: its Vitest config sets
+`fileParallelism: false`, because every file uses the same test database.
+Vitest can run files in parallel worker processes when that line is removed,
+but trails does not create a database per worker as Rails' `parallelize`
+does, so do that only for tests that do not share a database. Rails' threaded
+mode has no Node counterpart: a Node worker shares no memory with another, so
+every parallel run is the process kind.
 
 ## Continuous Integration
 
