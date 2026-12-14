@@ -1,3 +1,4 @@
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { BigDecimal, presence } from "@blazetrails/activesupport";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
@@ -18,7 +19,7 @@ export interface Numeric {
   /** @internal */
   isNumberToNonNumber(oldValue: unknown, newValueBeforeTypeCast: unknown): boolean;
   /** @internal */
-  isNonNumericString(value: string): boolean;
+  isNonNumericString(value: string | Uint8Array): boolean;
 }
 
 /** @internal */
@@ -78,7 +79,7 @@ export const Numeric: Numeric & ThisType<ValueType & Numeric> = {
   },
 
   /** @internal */
-  isNonNumericString(value: string): boolean {
-    return !NUMERIC_REGEX.test(value);
+  isNonNumericString(value: string | Uint8Array): boolean {
+    return !NUMERIC_REGEX.test(value instanceof Uint8Array ? strNew(value) : value);
   },
 };

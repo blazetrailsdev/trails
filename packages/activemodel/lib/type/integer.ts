@@ -2,7 +2,11 @@ import { include } from "@blazetrails/activesupport";
 import { isBlank } from "@blazetrails/activesupport";
 import { rbIntegerTypeP, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbDeclareIvar, rbModToS } from "@blazetrails/ruby-compat/object";
-import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
+import {
+  byteslice,
+  rbStrByteslice,
+  rbStrBytesize,
+} from "@blazetrails/ruby-compat/string/byte-methods";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { ValueType } from "./value.js";
 import { RangeError } from "../errors.js";
@@ -40,9 +44,9 @@ export class IntegerType extends ValueType<number | bigint> {
   serialize(value: unknown): unknown {
     if (rbIntegerTypeP(value)) {
       value = this.narrowBigInt(toI(value));
-    } else if (typeof value === "string" && !isSymbol(value)) {
+    } else if ((typeof value === "string" && !isSymbol(value)) || value instanceof Uint8Array) {
       const int = this.narrowBigInt(toI(value));
-      if (int === 0 && value !== "0") {
+      if (int === 0 && (value as unknown) !== "0") {
         if (this.isNonNumericString(value)) return null;
       }
       value = int;
@@ -89,10 +93,12 @@ export class IntegerType extends ValueType<number | bigint> {
   protected castValue(value: unknown): number | bigint | null {
     if (rbIntegerTypeP(value)) {
       return this.narrowBigInt(toI(value));
-    } else if (typeof value === "string") {
+    } else if (typeof value === "string" || value instanceof Uint8Array) {
       const str =
         rbStrBytesize(value) > this._limit() * 4
-          ? rbStrByteslice(value, 0, this._limit() * 4)!
+          ? value instanceof Uint8Array
+            ? byteslice(value, 0, this._limit() * 4)
+            : rbStrByteslice(value, 0, this._limit() * 4)
           : value;
       try {
         return this.narrowBigInt(toI(str));

@@ -123,4 +123,19 @@ describe("IntegerType", () => {
     expect(loaded.serialize(2147483647)).toBe(2147483647);
     expect(() => loaded.serialize(2147483648)).toThrow("out of range");
   });
+
+  it.each([new Types.IntegerType(), new Types.BigIntegerType()])(
+    "reads a binary String as Ruby's String arm does",
+    (integer) => {
+      const binary = (str: string) => new TextEncoder().encode(str);
+
+      expect(integer.deserialize(binary("12"))).toBe(12);
+      expect(integer.deserialize(binary(""))).toBeNull();
+      expect(integer.cast(binary("12"))).toBe(12);
+      expect(integer.cast(binary("1".repeat(17)))).toBe(1111111111111111);
+      expect(integer.serialize(binary("12"))).toBe(12);
+      expect(integer.serialize(binary("0"))).toBe(0);
+      expect(integer.serialize(binary("abc"))).toBeNull();
+    },
+  );
 });
