@@ -46,7 +46,7 @@ export class UpdateCommand extends Base {
   /** @internal */
   private _appGenerator?: AppGenerator;
 
-  /** @inlinedFrom Thor::Actions#initialize thor/v1.4.0/lib/thor/actions.rb:72-85 */
+  /** @inlinedFrom Thor::Actions#initialize thor/v1.5.0/lib/thor/actions.rb:72-85 */
   constructor(
     args: unknown[] = [],
     options: Record<string, unknown> = {},

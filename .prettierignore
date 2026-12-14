@@ -74,7 +74,7 @@ packages/activestorage/test/fixtures/files/
 # Byte-for-byte copies of vendor/rack/v3.2.8/test/cgi/assets and test/static.
 packages/rack/test/cgi/assets/
 packages/rack/test/static/
-# Byte-for-byte copies of vendor/thor/v1.4.0/spec/fixtures; the `.ts` beside them are the ported `.thor` files.
+# Byte-for-byte copies of vendor/thor/v1.5.0/spec/fixtures; the `.ts` beside them are the ported `.thor` files.
 packages/thor/test/fixtures/*
 !packages/thor/test/fixtures/*.ts
 
