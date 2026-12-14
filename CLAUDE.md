@@ -1996,8 +1996,10 @@ dependencies, not ports.
 - `@blazetrails/vite-assets` and `@blazetrails/vite-trails` handle only the
   app's browser assets, and remain ports of their gems.
   `@blazetrails/vite-plugin-trails` is the one package that hosts a trails
-  application in Vite; it may import both, and no framework package imports
-  it. The website build imports none of the three. A vitest config imports
+  application in Vite; it may import both. No framework package depends on it
+  or imports it statically: for server mode, `trailties/lib/vite-handler.ts`
+  finds the copy the application installed and loads it by path. The website
+  build imports none of the three. A vitest config imports
   neither port; a generated app's `vite.config.ts` and this repo's
   `vitest.config.ts` import `vite-plugin-trails`, for the application's
   import graph. An ESLint `no-restricted-imports` boundary enforces this.

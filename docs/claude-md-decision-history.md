@@ -528,7 +528,7 @@ fixed set for that one site (`respond_to_test.rb:334-337`). The route set keeps
 its list for `clear!`'s removal and the `supportsPath` split, which the generic
 record does not cover.
 
-## importmap-rails and propshaft are out of scope; JavaScript is served by Vite: one process or two
+## importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`): one process or two
 
 Whether `trails server` starts Vite was ruled three times.
 
@@ -548,11 +548,12 @@ Whether `trails server` starts Vite was ruled three times.
   options passed over were (b) the plugin for `vite build` only, and (c) no
   change.
 - **2026-12-11**, amending that: server mode is a second supported topology,
-  and the two-process one stays the default. The default keeps the faithful
-  layout, loads application code through Node in development as in production,
-  and does not make booting depend on Vite's Environment API. An application
-  that wants one process opts in, and `scripts/generated-app-smoke.sh` boots
-  both. trails#11404 added `trails new --dev-server=in-process`.
+  and the two-process one stays the default. The ruling was recorded without
+  reasons. The RFC's own case for leaving the development server as it was
+  names these: it is the faithful port, development and production load code
+  the same way, and booting does not depend on Vite's Environment API. An
+  application that wants one process opts in, and
+  `scripts/generated-app-smoke.sh` boots both. trails#11404 added `trails new --dev-server=in-process`.
 
 The plugin has its own package (open question 4). `@blazetrails/vite-trails`
 is the `vite_rails` port and would have carried it as extra surface, and a

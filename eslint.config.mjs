@@ -154,7 +154,7 @@ const VITE_APP_ASSETS_MESSAGE =
   "@blazetrails/vite-assets and @blazetrails/vite-trails handle only an app's browser assets; of trails' other packages, only @blazetrails/vite-plugin-trails may import them (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
 
 const VITE_PLUGIN_TRAILS_MESSAGE =
-  '@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application\'s vite config imports it, and no framework package does (see CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").';
+  '@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application\'s vite config imports it, and no framework package imports it statically (see CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").';
 
 export default defineConfig(
   {
@@ -1543,6 +1543,10 @@ export default defineConfig(
                 "@blazetrails/vite-assets/*",
                 "@blazetrails/vite-trails",
                 "@blazetrails/vite-trails/*",
+                "**/vite-assets/lib/**",
+                "**/vite-trails/lib/**",
+                "**/vite-assets/dist/**",
+                "**/vite-trails/dist/**",
               ],
               message: VITE_APP_ASSETS_MESSAGE,
             },
