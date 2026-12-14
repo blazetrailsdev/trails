@@ -20,6 +20,7 @@ import {
   rbObjRespondTo,
   rbProcCall,
   toS,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { INTERNAL } from "../action-cable.js";
@@ -268,7 +269,7 @@ export class Base {
     const proto = new RackRequest(this.env).ssl ? "https" : "http";
     if (
       this.server.config.allowSameOriginAsHost &&
-      this.env["HTTP_ORIGIN"] === `${proto}://${toS(this.env["HTTP_HOST"])}`
+      this.env["HTTP_ORIGIN"] === `${proto}://${rbObjAsString(this.env["HTTP_HOST"])}`
     ) {
       return true;
     } else if (
@@ -278,7 +279,7 @@ export class Base {
     ) {
       return true;
     } else {
-      this.logger.error(`Request origin not allowed: ${toS(this.env["HTTP_ORIGIN"])}`);
+      this.logger.error(`Request origin not allowed: ${rbObjAsString(this.env["HTTP_ORIGIN"])}`);
       return false;
     }
   }

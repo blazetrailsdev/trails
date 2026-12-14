@@ -1,6 +1,6 @@
 import type { RackHeaders } from "./index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { toS, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { rbProcCall, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { upcase } from "@blazetrails/ruby-compat/string/case-mapping";
 import { REQUEST_METHOD, RACK_METHODOVERRIDE_ORIGINAL_METHOD, RACK_ERRORS } from "./constants.js";
 import type { RackApp } from "./mock-request.js";
@@ -41,7 +41,7 @@ export class MethodOverride {
     const req = new Request(env);
     const method = this.methodOverrideParam(req) ?? env[HTTP_METHOD_OVERRIDE_HEADER];
     try {
-      return upcase(toS(method), []);
+      return upcase(rbObjAsString(method), []);
     } catch (e) {
       if (!(e instanceof ArgumentError)) throw e;
       env[RACK_ERRORS].puts("Invalid string for method");

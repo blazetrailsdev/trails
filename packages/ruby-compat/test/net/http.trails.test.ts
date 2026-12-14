@@ -181,6 +181,15 @@ describe("Net::HTTP", () => {
     );
   });
 
+  it("takes the port as a String, as TCPSocket.open does", async () => {
+    const port = await listen(createServer((req, res) => void res.end(req.headers.host)));
+    const http = new Net.HTTP("127.0.0.1", String(port));
+    expect(http.port).toBe(String(port));
+    expect(new TextDecoder().decode((await http.get("/")).body as never)).toBe(`127.0.0.1:${port}`);
+    expect((new Net.HTTP("h", "80") as unknown as { addrPort(): string }).addrPort()).toBe("h:80");
+    await expect(new Net.HTTP("127.0.0.1", "nope").get("/")).rejects.toThrow(SocketError);
+  });
+
   it("raises Errno::ECONNREFUSED when nothing listens", async () => {
     const port = await listen(createNetServer());
     await closers.pop()!();

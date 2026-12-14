@@ -1,14 +1,14 @@
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Engine, h, type EngineProperties } from "./erubi.js";
 
 export class Buffer {
   protected value = "";
 
   append(v: unknown): this {
-    this.value += toS(v);
+    this.value += rbObjAsString(v);
     return this;
   }
 

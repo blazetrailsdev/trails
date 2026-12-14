@@ -1,6 +1,6 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { LogSubscriber } from "../log-subscriber.js";
 import { LOG_LEVELS, type Logger, type LogLevel } from "../logger.js";
@@ -103,7 +103,7 @@ export class MockLogger {
     return this._logged
       .get(level)!
       .filter((l) => l != null)
-      .map((l) => strip(toS(l)));
+      .map((l) => strip(rbObjAsString(l)));
   }
 
   flush(): void {

@@ -11,6 +11,9 @@
       "path": "../activesupport"
     },
     {
+      "path": "../date"
+    },
+    {
       "path": "../rack"
     },
     {

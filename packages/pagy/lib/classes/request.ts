@@ -1,6 +1,6 @@
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import { Pagy } from "../pagy.js";
 import type { Options, Params } from "../pagy.js";
@@ -83,7 +83,7 @@ export class Request {
     }
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
     const page = (root != null ? root[pageKey] : null) ?? this._params[pageKey];
-    if (forceInteger) return Math.max(Number(toI(typeof page === "string" ? page : toS(page))), 1);
+    if (forceInteger) return Math.max(Number(toI(rbObjAsString(page))), 1);
 
     return typeof page === "string" && page !== "" ? page : null;
   }
@@ -96,7 +96,7 @@ export class Request {
     const limitKey = this._options.limitKey ?? Pagy.DEFAULT.limitKey!;
     const root = this._params[this._options.rootKey as string] as Params | null | undefined;
     const value = (root != null ? root[limitKey] : null) ?? this._params[limitKey];
-    const limit = Number(toI(typeof value === "string" ? value : toS(value)));
+    const limit = Number(toI(rbObjAsString(value)));
     return limit > 0 ? Math.min(limit, clientLimit) : default_;
   }
 

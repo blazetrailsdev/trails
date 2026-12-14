@@ -1,6 +1,6 @@
 import { ActionText } from "./action-text.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 type SystemTestHost = {
   page(): Promise<{
@@ -44,7 +44,7 @@ async function fillInRichTextarea(
     .evaluate(
       (editor, html) =>
         (editor as { editor: { loadHTML(html: string): void } }).editor.loadHTML(html),
-      toS(options.with),
+      rbObjAsString(options.with),
     );
 }
 

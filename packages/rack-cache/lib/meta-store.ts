@@ -15,7 +15,7 @@ import {
   rbModName,
   rbDeclareIvar,
   rbProcCall,
-  toS,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { ARGV } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generic } from "@blazetrails/ruby-compat/uri";
@@ -97,7 +97,7 @@ export class MetaStore {
       }
       response.headers.set("x-content-digest", digest!);
       if (response.headers.get("Transfer-Encoding") == null) {
-        response.headers.set("content-length", toS(size));
+        response.headers.set("content-length", rbObjAsString(size));
       }
 
       if (!(entityStore instanceof Noop)) {
@@ -168,7 +168,7 @@ export class MetaStore {
   /** @internal */
   private persistResponse(response: Response): StoredHeaders {
     const hash = rbObjDup(response.headers);
-    hash.set("x-status", toS(response.status));
+    hash.set("x-status", rbObjAsString(response.status));
     return hash;
   }
 
@@ -353,7 +353,7 @@ export class MemCacheBase extends MetaStore {
         options[camelized(key)] = value;
       }
 
-      options.namespace = toS(path).replace(/^\//, "");
+      options.namespace = rbObjAsString(path).replace(/^\//, "");
 
       return (this as unknown as typeof Dalli).new(server, options);
     } else {

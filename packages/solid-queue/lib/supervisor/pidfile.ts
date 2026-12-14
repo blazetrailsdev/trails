@@ -29,7 +29,11 @@ export class Pidfile {
   private async checkStatus(): Promise<void> {
     try {
       if (await File.isExistAsync(this.path)) {
-        const existingPid = parseInt((await File.readAsync(this.path)).trim(), 10) || 0;
+        const existingPid =
+          parseInt(
+            String(await File.openAsync(this.path, "r", (file) => file.readAsync())).trim(),
+            10,
+          ) || 0;
         if (existingPid > 0) Process.kill(0, existingPid);
 
         this.alreadyRunningBang();
@@ -51,7 +55,9 @@ export class Pidfile {
   private async writeFile(): Promise<void> {
     while (true) {
       try {
-        await File.writeAsync(this.path, this.pid.toString(), { mode: "wx" });
+        await File.openAsync(this.path, File.CREAT | File.EXCL | File.WRONLY, (file) =>
+          file.writeAsync(this.pid.toString()),
+        );
         return;
       } catch (error) {
         if (!(error instanceof Errno.EEXIST)) throw error;

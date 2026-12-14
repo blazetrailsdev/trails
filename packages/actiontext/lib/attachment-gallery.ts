@@ -1,7 +1,7 @@
 import { Model } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
-import { rbInspect, rbModName, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionText } from "./action-text.js";
 import type { Attachment } from "./attachment.js";
 import { Fragment } from "./fragment.js";
@@ -32,7 +32,7 @@ export class AttachmentGallery {
   ): Promise<Fragment> {
     return Fragment.wrap(content).update(async (source) => {
       for (const node of this.findAttachmentGalleryNodes(source)) {
-        node.replace(toS(await block(node)));
+        node.replace(rbObjAsString(await block(node)));
       }
     });
   }
