@@ -6,7 +6,6 @@ export CI_BG_DIR="${CI_BG_DIR:-$(mktemp -d)}"
 
 pkg="${1:?usage: scoped-comparison.sh <package>}"
 
-# One process for all five: each is a start-up, and the gates wait on every one.
 manifests=$(
   pnpm exec tsx --input-type=module -e "
     import parityConfig from './parity.config.ts';
@@ -102,11 +101,9 @@ assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --
 SPEC
 )
 
-# A unit with no test suite of its own (an example app) has nothing to pair.
 if [ "$TEST_PATHS_JSON" = "{}" ]; then
   scoped=$(grep -vE '^(test-compare|assertions) after ' <<<"$scoped")
 fi
-# `pnpm parity:changed` runs the gates that read the whole repo once, with its first package.
 spec="$scoped"
 if [ -z "${COMPARISON_UNSCOPED_RAN:-}" ]; then
   spec+=$'\n'"$unscoped"
