@@ -5,7 +5,7 @@ import { Fugit } from "../lib/fugit.js";
 import { isostamp } from "../lib/misc.js";
 import { requireChronic, unrequireChronic } from "./support/spec-helper.js";
 
-describe("differential fuzz against fugit 1.11.1", () => {
+describe("differential fuzz against fugit 1.12.1", () => {
   it("keeps a Float remainder a Float when deflating", () => {
     expect(Fugit.parseDuration("3.65m")!.deflate().toPlainS()).toBe("3m39.0s");
   });

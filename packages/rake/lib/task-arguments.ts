@@ -88,8 +88,8 @@ export class TaskArguments {
     return (fetch as (h: object, ...a: unknown[]) => unknown)(this._hash, ...args);
   }
 
-  deconstructKeys(keys: string[]): Record<string, unknown> {
-    return slice(this._hash, ...keys);
+  deconstructKeys(keys: string[] | null): Record<string, unknown> {
+    return keys ? slice(this._hash, ...keys) : this.toHash();
   }
 
   /** @internal */

@@ -376,7 +376,7 @@
         "@blazetrails/tzinfo"
       ],
       "upstreams": [
-        "fugit@v1.11.1"
+        "fugit@v1.12.1"
       ]
     },
     "@blazetrails/geared-pagination": {
@@ -506,7 +506,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "mail@2.8.1"
+        "mail@2.9.0"
       ]
     },
     "@blazetrails/marcel": {
@@ -723,7 +723,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "rake@v13.3.0"
+        "rake@v13.4.2"
       ]
     },
     "@blazetrails/redis": {

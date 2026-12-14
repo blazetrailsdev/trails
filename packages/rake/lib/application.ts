@@ -27,6 +27,7 @@ import { FileList } from "./file-list.js";
 import { Backtrace } from "./backtrace.js";
 import { DefaultLoader } from "./default-loader.js";
 import { FileUtilsExt } from "./file-utils-ext.js";
+import { Options } from "./options.js";
 import { Rake } from "./rake-module.js";
 import { Scope } from "./scope.js";
 import { ThreadHistoryDisplay } from "./thread-history-display.js";
@@ -38,32 +39,8 @@ import { Win32 } from "./win32.js";
 
 export class CommandLineOptionError extends StandardError {}
 
-type OutputStream = typeof STDERR;
 type Loader = { load(fn: string): unknown };
 type OptionSpec = (string | ((value: never) => unknown))[];
-
-export interface ApplicationOptions {
-  alwaysMultitask?: boolean;
-  backtrace?: boolean;
-  buildAll?: boolean;
-  dryrun?: boolean;
-  ignoreDeprecate?: boolean;
-  ignoreSystem?: boolean;
-  jobStats?: boolean | string;
-  loadSystem?: boolean;
-  nosearch?: boolean;
-  rakelib?: string[];
-  showAllTasks?: boolean;
-  showPrereqs?: boolean;
-  showTaskPattern?: RegExp | null;
-  showTasks?: string | null;
-  silent?: boolean;
-  suppressBacktracePattern?: RegExp | null;
-  threadPoolSize?: number;
-  trace?: boolean;
-  traceOutput?: OutputStream;
-  traceRules?: boolean;
-}
 
 const DEFAULT_RAKEFILES = ["rakefile.ts", "Rakefile.ts", "rakefile.js", "Rakefile.js"] as const;
 
@@ -83,14 +60,14 @@ export class Application {
   /** @internal */ _imported: string[] = [];
   /** @internal */ _loaders: Record<string, Loader> = {};
   /** @internal */ _defaultLoader = new DefaultLoader();
-  /** @internal */ _options: ApplicationOptions | undefined;
+  /** @internal */ _options: Options | undefined;
   /** @internal */ _systemDir: string | undefined;
   /** @internal */ private _displayExceptionDetailsSeen: Error[] | undefined;
   /** @internal */ _dynamicWidth: number | undefined;
   /** @internal */ _threadPool: ThreadPool | undefined;
 
   /**
-   * @inlinedFrom Rake::TaskManager#initialize rake/v13.3.0/lib/rake/task_manager.rb:9-15
+   * @inlinedFrom Rake::TaskManager#initialize rake/v13.4.2/lib/rake/task_manager.rb:9-15
    * @missingRailsArgs add_loader — PERMANENT
    */
   constructor() {
@@ -155,18 +132,21 @@ export class Application {
     });
   }
 
-  async runWithThreads(block: () => Promise<void>): Promise<void> {
+  async runWithThreads<T>(block: () => Promise<T>): Promise<T> {
     if (this.options.jobStats === "history") this.threadPool.gatherHistory();
 
-    await block();
-    if (this._threadPool !== undefined) await this.threadPool.join();
-    if (this.options.jobStats) {
-      const stats = this.threadPool.statistics();
-      STDOUT.puts(`Maximum active threads: ${stats.maxActiveThreads} + main`);
-      STDOUT.puts(`Total threads in play:  ${stats.totalThreadsInPlay} + main`);
-    }
-    if (this.options.jobStats === "history") {
-      new ThreadHistoryDisplay(this.threadPool.history()).show();
+    try {
+      return await block();
+    } finally {
+      if (this._threadPool !== undefined) await this.threadPool.join();
+      if (this.options.jobStats) {
+        const stats = this.threadPool.statistics();
+        STDOUT.puts(`Maximum active threads: ${stats.maxActiveThreads} + main`);
+        STDOUT.puts(`Total threads in play:  ${stats.totalThreadsInPlay} + main`);
+      }
+      if (this.options.jobStats === "history") {
+        new ThreadHistoryDisplay(this.threadPool.history()).show();
+      }
     }
   }
 
@@ -175,8 +155,8 @@ export class Application {
     this._loaders[ext] = loader;
   }
 
-  get options(): ApplicationOptions {
-    return (this._options ??= {});
+  get options(): Options {
+    return (this._options ??= new Options());
   }
 
   get threadPool(): ThreadPool {
@@ -757,22 +737,14 @@ export class Application {
   }
 
   /** @internal */
-  private selectTasksToShow(
-    options: ApplicationOptions,
-    showTasks: string,
-    value: string | null,
-  ): void {
+  private selectTasksToShow(options: Options, showTasks: string, value: string | null): void {
     options.showTasks = showTasks;
     options.showTaskPattern = new RegExp(value ?? "");
     TaskManager.recordTaskMetadata = true;
   }
 
   /** @internal */
-  private selectTraceOutput(
-    options: ApplicationOptions,
-    traceOption: string,
-    value: string | null,
-  ): void {
+  private selectTraceOutput(options: Options, traceOption: string, value: string | null): void {
     if (value != null) value = value.trim();
     if (value === "stdout") {
       options.traceOutput = STDOUT;
@@ -884,13 +856,13 @@ export class Application {
     return (this._systemDir ??= ENV["RAKE_SYSTEM"] ?? this.standardSystemDir());
   }
 
-  /**
-   * @internal
-   * @inventedArm if — PERMANENT
-   */
+  /** @internal */
   private standardSystemDir(): string {
-    if (Win32.isWindows()) return Win32.win32SystemDir();
-    return File.join(Dir.home(), ".rake");
+    if (this.isWindows()) {
+      return File.join(Dir.home(), "Rake");
+    } else {
+      return File.join(Dir.home(), ".rake");
+    }
   }
 
   /** @internal */

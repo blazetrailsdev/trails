@@ -75,20 +75,12 @@ export class ThreadPool {
    * @internal
    * @missingRailsCall count — PERMANENT
    */
-  private safeThreadCount(): number {
-    return this._threads.size;
-  }
-
-  /**
-   * @internal
-   * @missingRailsCall count — PERMANENT
-   */
   private startThread(): void {
     if (!(this._threads.size < this._maxActiveThreads)) return;
     const t = new Thread(async () => {
       await null;
       try {
-        while (this.safeThreadCount() <= this._maxActiveThreads) {
+        while (true) {
           if (!(await this.processQueueItem())) break;
         }
       } finally {

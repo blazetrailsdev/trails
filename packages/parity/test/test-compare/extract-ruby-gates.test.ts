@@ -701,6 +701,21 @@ describe("Ruby extractor gate detection", () => {
     ]);
   });
 
+  it("names the group a string-described `RSpec.describe` opens", () => {
+    const cases = rubyCases({
+      "encoding_spec.rb": `
+        RSpec.describe "mail encoding" do
+          describe "using default encoding" do
+            it "encodes" do; end
+          end
+        end
+      `,
+    });
+    expect(cases.map((c) => [c.description, c.ancestors])).toEqual([
+      ["encodes", ["mail encoding", "using default encoding"]],
+    ]);
+  });
+
   it("keeps a shared example body's nested contexts under the call site", () => {
     const cases = rubyCases({
       "rsa_spec.rb": `

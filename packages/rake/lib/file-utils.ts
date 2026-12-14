@@ -16,7 +16,7 @@ type ShellRunner = (ok: boolean | null, status: { exitstatus(): number | null })
 
 interface FileUtilsHost {
   createShellRunner(cmd: unknown[]): ShellRunner;
-  shShowCommand(cmd: unknown[]): string;
+  shShowCommand(cmd: unknown[], options?: Options | null): string;
   setVerboseOption(options: Options): void;
   sh(...cmd: unknown[]): Promise<unknown>;
   ln(...args: unknown[]): Promise<unknown>;
@@ -46,7 +46,7 @@ export const FileUtils = {
     delete options.noop;
     const noop = rtest(noopOption) ? noopOption : Rake.FileUtilsExt!.nowriteFlag;
 
-    if (rtest(verbose)) Rake.FileUtilsExt!.rakeOutputMessage(this.shShowCommand(cmd));
+    if (rtest(verbose)) Rake.FileUtilsExt!.rakeOutputMessage(this.shShowCommand(cmd, options));
 
     if (!rtest(noop)) {
       const argv = cmd as Parameters<typeof rbFSystem>;
@@ -73,7 +73,7 @@ export const FileUtils = {
   },
 
   /** @internal */
-  shShowCommand(cmd: unknown[]): string {
+  shShowCommand(cmd: unknown[], options: Options | null = null): string {
     cmd = [...cmd];
 
     if (isPlainHash(cmd[0])) {
@@ -84,7 +84,13 @@ export const FileUtils = {
       cmd[0] = env;
     }
 
-    return cmd.join(" ");
+    const command = cmd.join(" ");
+    let chdir: unknown;
+    if (options && rtest((chdir = options.chdir))) {
+      return `(cd ${chdir} && ${command})`;
+    } else {
+      return command;
+    }
   },
 
   /** @internal */
