@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
    `include ActiveModel::Attributes` is spelled with `include()`; the empty class/interface merge
    beside the class is how those members surface on the type side. */
-import { include } from "@blazetrails/activesupport";
+import { type Duration, include } from "@blazetrails/activesupport";
 import { Model } from "../../lib/index.js";
 import { Attributes, type AttributesClassHalf } from "../../lib/attributes.js";
 import { hasSecurePassword } from "../../lib/secure-password.js";
@@ -11,11 +11,11 @@ export class Pilot extends Model {
   declare static findByPasswordResetToken: (token: string) => string;
   declare static findByPasswordResetTokenBang: (token: string) => string;
 
-  static expiresIn: number | null = null;
+  static expiresIn: number | Duration | null = null;
 
   static generatesTokenFor(
     purpose: string,
-    { expiresIn }: { expiresIn?: number } = {},
+    { expiresIn }: { expiresIn?: number | Duration } = {},
     _block?: (record: unknown) => unknown,
   ): void {
     void purpose;

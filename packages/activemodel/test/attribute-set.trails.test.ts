@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Attribute } from "../lib/attribute.js";
+import { UserProvidedDefault } from "../lib/attribute/user-provided-default.js";
 import { AttributeSet } from "../lib/attribute-set.js";
 import { registry } from "../lib/type.js";
 import { Builder, LazyAttributeHash } from "../lib/attribute-set/builder.js";
@@ -257,5 +258,24 @@ describe("AttributeSet over a LazyAttributeHash store", () => {
     const seen: string[] = [];
     attributes.eachValue((attr) => seen.push(attr.name!));
     expect(seen).toEqual(["foo"]);
+  });
+
+  it("deep_dup shares an attribute of an immutable type and dups one of a mutable type", () => {
+    const builder = new Builder({ foo: new IntegerType(), bar: new StringType() });
+    const attributes = builder.buildFromDatabase({ foo: "1", bar: "2" });
+    const dup = attributes.deepDup();
+
+    expect(dup.getAttribute("foo")).toBe(attributes.getAttribute("foo"));
+    expect(dup.getAttribute("bar")).not.toBe(attributes.getAttribute("bar"));
+  });
+
+  it("deep_dup dups a Proc default of an immutable type", () => {
+    let calls = 0;
+    const attributes = new AttributeSet({
+      foo: new UserProvidedDefault("foo", () => ++calls, new IntegerType()),
+    });
+
+    expect(attributes.deepDup().fetchValue("foo")).toBe(1);
+    expect(attributes.deepDup().fetchValue("foo")).toBe(2);
   });
 });

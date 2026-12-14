@@ -9,6 +9,10 @@ export class StringType extends ImmutableStringType {
     }
   }
 
+  isMutable(): boolean {
+    return true;
+  }
+
   toImmutableString(): ImmutableStringType {
     return new ImmutableStringType({
       true: this.true,

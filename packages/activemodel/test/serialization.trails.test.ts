@@ -403,8 +403,8 @@ describe("Serialization — trails-only coverage", () => {
       const b = new Blog({ name: "b" });
       setAssociationAccessors(b, {
         posts: [
-          new Post({ id: "10000000000000000000", title: "p1" }),
-          new Post({ id: "20000000000000000000", title: "p2" }),
+          new Post({ id: 10000000000000000000n, title: "p1" }),
+          new Post({ id: 20000000000000000000n, title: "p2" }),
         ],
       });
       const json = b.asJson({ include: "posts" });

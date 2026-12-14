@@ -31,6 +31,14 @@ export class UserProvidedDefault extends FromUser {
     return new UserProvidedDefault(this.name, this.userProvidedValue, type, this.originalAttribute);
   }
 
+  override dupOrShare(): Attribute {
+    if (typeof this.userProvidedValue === "function") {
+      return this.dup();
+    } else {
+      return super.dupOrShare();
+    }
+  }
+
   marshalDump(): unknown[] {
     const result = [this.name, this.valueBeforeTypeCast, this.type, this.originalAttribute];
     if (Object.hasOwn(this, "_value")) result.push(this.value());

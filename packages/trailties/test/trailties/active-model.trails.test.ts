@@ -24,7 +24,7 @@ describe("ActiveModel::Railtie class body", () => {
 
   it("runInitializers registers the ActiveModel deprecator", async () => {
     const deprecators = new Deprecators();
-    await runTrailtieInitializers(Trailtie, { deprecators });
+    await runTrailtieInitializers(Trailtie, { deprecators, config: Trailtie.config });
     expect(deprecators.get("activeModel")).toBe(ActiveModel.deprecator());
   });
 });
