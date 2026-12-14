@@ -1660,6 +1660,12 @@ export function toSym(obj: unknown): string {
  * {@link symbolToS} is `rb_sym_to_s` on a known Symbol, as `toSym` is to
  * `stringToSym`.
  *
+ * A trails Symbol and a String that begins with a colon are the same JS value,
+ * so this drops the colon of both (`":memory:"` answers `"memory:"`). It is
+ * for a receiver Ruby's contract makes a Symbol or a name. `to_s` on data (a
+ * path, a key, a request or column value) is {@link rbObjAsString}, which
+ * answers a String unchanged.
+ *
  * @nativeForm `x` kinds=string
  * @noRailsEquivalent PERMANENT
  */

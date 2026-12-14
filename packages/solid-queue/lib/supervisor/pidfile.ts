@@ -3,6 +3,8 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { abort } from "@blazetrails/ruby-compat/process-adapter";
+import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 
 export class Pidfile {
   /** @internal */
@@ -29,7 +31,8 @@ export class Pidfile {
   private async checkStatus(): Promise<void> {
     try {
       if (await File.isExistAsync(this.path)) {
-        const existingPid = parseInt((await File.readAsync(this.path)).trim(), 10) || 0;
+        const pid = await File.openAsync(this.path, "r", (file) => file.readAsync());
+        const existingPid = Number(rbStrToI(strip(String(pid))));
         if (existingPid > 0) Process.kill(0, existingPid);
 
         this.alreadyRunningBang();
@@ -51,7 +54,9 @@ export class Pidfile {
   private async writeFile(): Promise<void> {
     while (true) {
       try {
-        await File.writeAsync(this.path, this.pid.toString(), { mode: "wx" });
+        await File.openAsync(this.path, File.CREAT | File.EXCL | File.WRONLY, (file) =>
+          file.writeAsync(this.pid.toString()),
+        );
         return;
       } catch (error) {
         if (!(error instanceof Errno.EEXIST)) throw error;

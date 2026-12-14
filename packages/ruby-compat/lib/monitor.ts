@@ -303,20 +303,25 @@ export class MonitorConditionVariable {
     const held = data.entries.splice(index);
     wakeWaiter(data);
     try {
-      const signaled = new Promise<void>((resolve) => {
+      const signaled = Thread.blockingRegion<void>((resolve) => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const wake = () => {
           clearTimeout(timer);
           resolve();
         };
+        const ubf = () => {
+          clearTimeout(timer);
+          const index = this.#waiters.indexOf(wake);
+          if (index >= 0) this.#waiters.splice(index, 1);
+        };
         this.#waiters.push(wake);
         if (timeout != null) {
           timer = setTimeout(() => {
-            const index = this.#waiters.indexOf(wake);
-            if (index >= 0) this.#waiters.splice(index, 1);
+            ubf();
             resolve();
           }, timeout * 1000);
         }
+        return ubf;
       });
       const adapter = getAsyncContext();
       await (adapter.blocking ? adapter.blocking(signaled) : signaled);

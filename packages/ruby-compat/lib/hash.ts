@@ -480,6 +480,38 @@ export function hashDelete(hash: object, key: unknown, block?: (key: never) => u
 }
 
 /**
+ * Ruby `Hash#shift` (`vendor/ruby/v3.3.11/hash.c:2492` `rb_hash_shift`): removes
+ * the first entry and returns it as a `[key, value]` pair, `nil` for an empty
+ * hash.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function shift<T>(hash: Record<string, T>): [string, T] | null;
+/** @noRailsEquivalent PERMANENT — Ruby core `Hash#shift` (`vendor/ruby/v3.3.11/hash.c:2492`). */
+export function shift<K, V>(hash: Map<K, V>): [K, V] | null;
+/** @noRailsEquivalent PERMANENT — Ruby core `Hash#shift` (`vendor/ruby/v3.3.11/hash.c:2492`). */
+export function shift(hash: object): [unknown, unknown] | null {
+  if (hash instanceof Hash) return (hash.shift() as [unknown, unknown] | undefined) ?? null;
+  if (Object.isFrozen(hash)) {
+    throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
+  }
+  if (hash instanceof Map) {
+    for (const entry of hash) {
+      hash.delete(entry[0]);
+      return entry as [unknown, unknown];
+    }
+    return null;
+  }
+  for (const key of Object.keys(hash)) {
+    const val = (hash as Record<string, unknown>)[key];
+    delete (hash as Record<string, unknown>)[key];
+    return [key, val];
+  }
+  return null;
+}
+
+/**
  * Ruby `Hash#clear` (`rb_hash_clear`, `vendor/ruby/v3.3.11/hash.c:2868`), which
  * raises `FrozenError` through `rb_hash_modify_check` on a frozen receiver.
  *

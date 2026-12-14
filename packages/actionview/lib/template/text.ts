@@ -1,4 +1,4 @@
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 export class Text {
   type: unknown;
@@ -6,7 +6,7 @@ export class Text {
   private readonly string: string | Uint8Array;
 
   constructor(string: unknown) {
-    this.string = toS(string);
+    this.string = rbObjAsString(string);
   }
 
   get identifier(): string {

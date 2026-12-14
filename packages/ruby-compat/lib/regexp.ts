@@ -39,8 +39,7 @@ const CONTROL_ESCAPES: Record<string, string> = {
  * `vendor/ruby/v3.3.11/re.c:4192`): the alternation of `args0`, or of the one
  * array passed alone. A String is escaped ({@link regexpEscape}) and a Regexp
  * is embedded as its `to_s` ({@link rbRegToS}), which carries its own options
- * in JS's modifier syntax, so the union is a pattern only where the engine has
- * modifiers. No pattern is `/(?!)/`, and a lone Regexp is returned itself. MRI's
+ * with it. No pattern is `/(?!)/`, and a lone Regexp is returned itself. MRI's
  * encoding compatibility checks have nothing to read (CLAUDE.md, "A String has
  * no encoding tag either").
  *
@@ -89,9 +88,9 @@ export function rbRegSUnion(
  * group carrying the pattern's own options, so it means the same spliced into
  * another pattern. Ruby's `m` is JS's `s`, and JS's `m` (Ruby's always-on line
  * anchors) is carried too, so a `^` ported from `\A` stays `\A`. The group is
- * spelled with JS's modifiers (`(?i-ms:a)` for MRI's `(?i-mx:a)`), so it is a
- * pattern only where the engine has them: Node 23, Chrome 125, Firefox 132,
- * Safari 18.4.
+ * spelled with JS's modifiers (`(?i-ms:a)` for MRI's `(?i-mx:a)`) where the
+ * engine has them, and elsewhere (Hermes) with the options written into the
+ * source by {@link _lowerOptions}.
  *
  * `syntax: "onig"` spells the group with MRI's own option letters instead
  * (`option_to_str`, `vendor/ruby/v3.3.11/re.c:322`), the bytes MRI's `to_s`
@@ -118,11 +117,83 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
     }
     return `(?${on}${off ? `-${off}` : ""}:${re.source})`;
   }
+  if (!_isModifierSyntax()) return `(?:${_lowerOptions(re)})`;
   for (const opt of "ims") {
     if (re.flags.includes(opt)) on += opt;
     else off += opt;
   }
   return `(?${on}${off ? `-${off}` : ""}:${re.source})`;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _isModifierSyntax(): boolean {
+  try {
+    new RegExp("(?i-ms:a)");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _lowerOptions(re: RegExp): string {
+  const { source, ignoreCase, multiline, dotAll } = re;
+  const cases = (c: string): string[] =>
+    [...new Set([c, c.toLowerCase(), c.toUpperCase()])].filter(
+      (o) => o === c || (ignoreCase && o.length === c.length && o > "\x7f" === c > "\x7f"),
+    );
+  const decode = (atom: string): string => {
+    const hex = /^\\[ux]\{?([\da-fA-F]+)\}?$/.exec(atom);
+    return hex ? String.fromCodePoint(parseInt(hex[1], 16)) : atom;
+  };
+  const atom = (text: string, inClass: boolean): string => {
+    const others = cases(decode(text)).slice(1).join("");
+    if (others === "") return text;
+    return inClass ? text + others : `[${text}${others}]`;
+  };
+  const range = (lo: string, hi: string): string => {
+    let out = `${lo}-${hi}`;
+    for (const [a, z, other] of ["azA", "AZa"]) {
+      const from = [a, decode(lo)].sort()[1];
+      const to = [z, decode(hi)].sort()[0];
+      if (!ignoreCase || from > to) continue;
+      const shift = other.charCodeAt(0) - a.charCodeAt(0);
+      out += [from, to].map((c) => String.fromCharCode(c.charCodeAt(0) + shift)).join("-");
+    }
+    return out;
+  };
+  const hex = String.raw`\\u\{[\da-fA-F]+\}|\\u[\da-fA-F]{4}|\\x[\da-fA-F]{2}`;
+  const escape = String.raw`\\c[A-Za-z]|\\k<[^>]*>|\\\d+|\\[^]`;
+  const inside = new RegExp(`(${hex}|[^\\\\\\]])-(${hex}|[^\\\\\\]])|(${hex})|${escape}|[^]`, "y");
+  const outside = new RegExp(`(${hex})|${escape}|\\(\\?<(?![=!])[^>]*>|[^]`, "y");
+  let out = "";
+  let inClass = false;
+  for (let i = 0; i < source.length; ) {
+    const pattern = inClass ? inside : outside;
+    pattern.lastIndex = i;
+    const m = pattern.exec(source)!;
+    const token = m[0];
+    i += token.length;
+    if (inClass && m[1] !== undefined) out += range(m[1], m[2]);
+    else if (token.length > 1) out += decode(token) === token ? token : atom(token, inClass);
+    else if (inClass) {
+      if (token === "]") inClass = false;
+      out += atom(token, true);
+    } else if (token === "[") {
+      inClass = true;
+      out += token;
+    } else if (token === "." && dotAll) out += "[\\s\\S]";
+    else if (token === "^" && multiline) out += "(?<![^\\n\\r\\u2028\\u2029])";
+    else if (token === "$" && multiline) out += "(?![^\\n\\r\\u2028\\u2029])";
+    else out += atom(token, false);
+  }
+  return out;
 }
 
 /**

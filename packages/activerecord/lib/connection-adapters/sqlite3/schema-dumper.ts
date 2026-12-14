@@ -1,5 +1,5 @@
 import "../../constants.sqlite3-schema-dumper.generated.js";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { IO } from "@blazetrails/ruby-compat/io";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import type { Column } from "./column.js";
@@ -59,7 +59,7 @@ SELECT sql FROM sqlite_temp_master WHERE name = ${this.connection.quote(this.tab
       "SCHEMA",
     );
 
-    return /\bAUTOINCREMENT\b/i.test(toS(tableSql));
+    return /\bAUTOINCREMENT\b/i.test(rbObjAsString(tableSql));
   }
 
   /** @internal */

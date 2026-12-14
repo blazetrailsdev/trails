@@ -1,7 +1,7 @@
 import type { RackHeaders } from "./index.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, eachPair, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash, rbFSend, toS } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -226,7 +226,7 @@ export abstract class Helpers {
         this._buffered = true;
 
         body.each((part: string | Uint8Array) => {
-          this._writer(toS(part));
+          this._writer(rbObjAsString(part));
         });
 
         const closing: unknown = typeof body.close === "function" ? body.close() : null;
@@ -364,7 +364,7 @@ export class Response {
       this._body = [...this._body];
       this._bodyCloned = true;
     }
-    this._writer(toS(chunk));
+    this._writer(rbObjAsString(chunk));
   }
   private _bodyCloned = false;
 
