@@ -55,6 +55,6 @@ describe("GzipTest", () => {
     const compressed = Gzip.compress("Hello World");
     const firstCrcByteIndex = compressed.length - 8;
     compressed[firstCrcByteIndex] ^= 0xff;
-    expect(() => Gzip.decompress(compressed)).toThrow();
+    expect(() => Gzip.decompress(compressed)).toThrow(Zlib.GzipFile.CRCError);
   });
 });
