@@ -4,10 +4,9 @@ import { describeIfPg, PostgreSQLAdapter } from "./test-helper.js";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { ProtectedParams } from "../../../support/stubs/strong-parameters.js";
 import { Base, Migration } from "../../../../lib/index.js";
-import {
-  stringify as yamlStringify,
-  parse as yamlParse,
-} from "@blazetrails/ruby-compat/psych-adapter";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { dumpTableSchema } from "../../../support/schema-dumping-helper.js";
 
 class TagCollection {
@@ -30,6 +29,8 @@ class Hstore extends Base {
     this.storeAccessor("settings", "language", "timezone");
   }
 }
+
+constSet(TopLevel, "Hstore", Hstore);
 
 class HstoreWithSerialize extends Hstore {
   declare tags: any;
@@ -207,9 +208,8 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect((x as any).language).toBe("fr");
       expect((x as any).timezone).toBe("GMT");
 
-      const payload = yamlStringify((x as any).serializableHash());
-      const data = yamlParse(payload) as Record<string, unknown>;
-      const y = new Hstore(data);
+      const payload = YAML.dump(x);
+      const y = YAML.unsafeLoad(payload);
       expect((y as any).language).toBe("fr");
       expect((y as any).timezone).toBe("GMT");
     });
