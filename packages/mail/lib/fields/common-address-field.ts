@@ -12,6 +12,7 @@ import { AddressList } from "../elements/address-list.js";
 import { Encodings } from "../encodings.js";
 import { Utilities } from "../utilities.js";
 import { NamedStructuredField } from "./named-structured-field.js";
+import { Mail } from "../mail.js";
 
 export class AddressContainer<T = unknown> extends Array<T> {
   /** @noRailsEquivalent PERMANENT */
@@ -188,3 +189,4 @@ export class CommonAddressField extends NamedStructuredField {
     }
   }
 }
+Mail.CommonAddressField = CommonAddressField;

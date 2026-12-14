@@ -23,15 +23,26 @@ import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
 import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { rstrip, strip } from "@blazetrails/ruby-compat/string/method-table";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import * as Constants from "./constants.js";
 import type { CommonField } from "./fields/common-field.js";
 import { Mail } from "./mail.js";
 import { Utilities } from "./utilities.js";
 
-type FieldClass = (typeof Mail)[Exclude<
+type FieldClassName = Exclude<
   Extract<keyof typeof Mail, `${string}Field`>,
-  "OptionalField" | "UnstructuredField"
->];
+  | "OptionalField"
+  | "UnstructuredField"
+  | "NamedUnstructuredField"
+  | "StructuredField"
+  | "NamedStructuredField"
+  | "CommonField"
+  | "CommonAddressField"
+  | "CommonDateField"
+  | "CommonMessageIdField"
+>;
+
+type FieldClass = (typeof Mail)[FieldClassName];
 
 const STRUCTURED_FIELDS =
   "bcc cc content-description content-disposition content-id content-location content-transfer-encoding content-type date from in-reply-to keywords message-id mime-version received references reply-to resent-bcc resent-cc resent-date resent-from resent-message-id resent-sender resent-to return-path sender to".split(
@@ -81,58 +92,81 @@ export type FieldFor<N> = N extends keyof FieldClassNames
   ? (Field & InstanceType<(typeof Mail)[FieldClassNames[N]]>) | null
   : Field | Field[] | null;
 
-let _fieldsMap: Record<string, FieldClass> | undefined;
-let _fieldNameMap: Record<string, string> | undefined;
-
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Field implements Comparable {
   static readonly STRUCTURED_FIELDS = STRUCTURED_FIELDS;
 
   static readonly KNOWN_FIELDS = [...STRUCTURED_FIELDS, "comments", "subject"];
 
-  static get FIELDS_MAP(): Record<string, FieldClass> {
-    return (_fieldsMap ??= Object.assign(Object.create(null) as Record<string, FieldClass>, {
-      to: Mail.ToField,
-      cc: Mail.CcField,
-      bcc: Mail.BccField,
-      "message-id": Mail.MessageIdField,
-      "in-reply-to": Mail.InReplyToField,
-      references: Mail.ReferencesField,
-      subject: Mail.SubjectField,
-      comments: Mail.CommentsField,
-      keywords: Mail.KeywordsField,
-      date: Mail.DateField,
-      from: Mail.FromField,
-      sender: Mail.SenderField,
-      "reply-to": Mail.ReplyToField,
-      "resent-date": Mail.ResentDateField,
-      "resent-from": Mail.ResentFromField,
-      "resent-sender": Mail.ResentSenderField,
-      "resent-to": Mail.ResentToField,
-      "resent-cc": Mail.ResentCcField,
-      "resent-bcc": Mail.ResentBccField,
-      "resent-message-id": Mail.ResentMessageIdField,
-      "return-path": Mail.ReturnPathField,
-      received: Mail.ReceivedField,
-      "mime-version": Mail.MimeVersionField,
-      "content-transfer-encoding": Mail.ContentTransferEncodingField,
-      "content-type": Mail.ContentTypeField,
-      "content-disposition": Mail.ContentDispositionField,
-      "content-id": Mail.ContentIdField,
-      "content-description": Mail.ContentDescriptionField,
-      "content-location": Mail.ContentLocationField,
-    }));
-  }
+  static readonly FIELDS_MAP: Record<string, FieldClassName> = Object.assign(
+    Object.create(null) as Record<string, FieldClassName>,
+    {
+      to: "ToField",
+      cc: "CcField",
+      bcc: "BccField",
+      "message-id": "MessageIdField",
+      "in-reply-to": "InReplyToField",
+      references: "ReferencesField",
+      subject: "SubjectField",
+      comments: "CommentsField",
+      keywords: "KeywordsField",
+      date: "DateField",
+      from: "FromField",
+      sender: "SenderField",
+      "reply-to": "ReplyToField",
+      "resent-date": "ResentDateField",
+      "resent-from": "ResentFromField",
+      "resent-sender": "ResentSenderField",
+      "resent-to": "ResentToField",
+      "resent-cc": "ResentCcField",
+      "resent-bcc": "ResentBccField",
+      "resent-message-id": "ResentMessageIdField",
+      "return-path": "ReturnPathField",
+      received: "ReceivedField",
+      "mime-version": "MimeVersionField",
+      "content-transfer-encoding": "ContentTransferEncodingField",
+      "content-description": "ContentDescriptionField",
+      "content-disposition": "ContentDispositionField",
+      "content-type": "ContentTypeField",
+      "content-id": "ContentIdField",
+      "content-location": "ContentLocationField",
+    } as const,
+  );
 
-  static get FIELD_NAME_MAP(): Record<string, string> {
-    if (_fieldNameMap == null) {
-      _fieldNameMap = Object.create(null) as Record<string, string>;
-      for (const [field, fieldKlass] of Object.entries(Field.FIELDS_MAP)) {
-        _fieldNameMap[field] = fieldKlass.NAME;
-      }
-    }
-    return _fieldNameMap;
-  }
+  static readonly FIELD_NAME_MAP: Record<string, string> = Object.assign(
+    Object.create(null) as Record<string, string>,
+    {
+      to: "To",
+      cc: "Cc",
+      bcc: "Bcc",
+      "message-id": "Message-ID",
+      "in-reply-to": "In-Reply-To",
+      references: "References",
+      subject: "Subject",
+      comments: "Comments",
+      keywords: "Keywords",
+      date: "Date",
+      from: "From",
+      sender: "Sender",
+      "reply-to": "Reply-To",
+      "resent-date": "Resent-Date",
+      "resent-from": "Resent-From",
+      "resent-sender": "Resent-Sender",
+      "resent-to": "Resent-To",
+      "resent-cc": "Resent-Cc",
+      "resent-bcc": "Resent-Bcc",
+      "resent-message-id": "Resent-Message-ID",
+      "return-path": "Return-Path",
+      received: "Received",
+      "mime-version": "MIME-Version",
+      "content-transfer-encoding": "Content-Transfer-Encoding",
+      "content-description": "Content-Description",
+      "content-disposition": "Content-Disposition",
+      "content-type": "Content-Type",
+      "content-id": "Content-ID",
+      "content-location": "Content-Location",
+    } as const,
+  );
 
   static FieldError = class FieldError extends StandardError {};
 
@@ -224,7 +258,8 @@ export class Field implements Comparable {
   }
 
   static fieldClassFor(name: unknown): FieldClass | undefined {
-    return Field.FIELDS_MAP[rbObjAsString(name).toLowerCase()];
+    const className = Field.FIELDS_MAP[rbObjAsString(name).toLowerCase()];
+    return className != null ? (constGet(Mail, className) as FieldClass) : undefined;
   }
 
   static readonly FIELD_ORDER_LOOKUP = FIELD_ORDER_LOOKUP;
@@ -254,7 +289,8 @@ export class Field implements Comparable {
       this._unparsedValue = value;
       this._charset = charset;
     }
-    this._name = Field.FIELD_NAME_MAP[rbObjAsString(this._name).toLowerCase()] ?? this._name;
+    const klass = (this.constructor as typeof Field).fieldClassFor(this._name);
+    this._name = klass != null ? klass.NAME : this._name;
   }
 
   get unparsedValue(): unknown {

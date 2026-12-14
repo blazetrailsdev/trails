@@ -167,13 +167,13 @@ export class ContentTypeField extends NamedStructuredField {
       val = val.toLowerCase();
     }
 
-    const chomped = val.replace(/(\r\n|\n|\r)$/, "");
+    const valChomp = val.replace(/(\r\n|\n|\r)$/, "");
     let m: RegExpExecArray | null;
-    if ((m = /^\s*([\w-]+)\/([\w-]+)\s*;\s?(ISO[\w-]+)$/im.exec(chomped))) {
+    if ((m = /^\s*([\w-]+)\/([\w-]+)\s*;\s?(ISO[\w-]+)$/im.exec(valChomp))) {
       return `${m[1]}/${m[2]}; charset=${Utilities.quoteAtom(m[3])}`;
-    } else if (/^text;?$/im.test(chomped)) {
+    } else if (/^text;?$/im.test(valChomp)) {
       return "text/plain;";
-    } else if ((m = /^(\w+);\s(.*)$/im.exec(chomped))) {
+    } else if ((m = /^(\w+);\s(.*)$/im.exec(valChomp))) {
       return `text/plain; ${m[2]}`;
     } else if ((m = /([\w-]+\/[\w-]+);\scharset="charset="(\w+)""/i.exec(val))) {
       return `${m[1]}; charset=${Utilities.quoteAtom(m[2])}`;

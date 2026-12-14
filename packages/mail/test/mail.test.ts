@@ -39,4 +39,37 @@ describe("mail", () => {
     ).toString();
     expect(wrapMethod).toEqual(fileMethod);
   });
+
+  describe("delivery_interceptors", () => {
+    class InterceptorAgentOne {
+      static intercept = false;
+      static deliveringEmail(mail: Message): void {
+        if (this.intercept) {
+          mail.setTo("bob@example.com");
+        }
+      }
+    }
+
+    class InterceptorAgentTwo {
+      static intercept = false;
+      static deliveringEmail(mail: Message): void {
+        if (this.intercept) {
+          mail.setTo("bob@example.com");
+        }
+      }
+    }
+
+    it("should return empty array if no interceptors have been registered", () => {
+      expect(Mail.deliveryInterceptors()).toEqual([]);
+    });
+
+    it("should return array of registered delivery interceptors", () => {
+      Mail.registerInterceptor(InterceptorAgentOne);
+      expect(Mail.deliveryInterceptors()).toEqual([InterceptorAgentOne]);
+      Mail.registerInterceptor(InterceptorAgentTwo);
+      expect(Mail.deliveryInterceptors()).toEqual([InterceptorAgentOne, InterceptorAgentTwo]);
+      Mail.unregisterInterceptor(InterceptorAgentOne);
+      expect(Mail.deliveryInterceptors()).toEqual([InterceptorAgentTwo]);
+    });
+  });
 });

@@ -1202,7 +1202,7 @@
   },
   "listen": { "rows": 19, "excluded": [], "unwalked": ["fsm.ts::FSM"], "residue": {} },
   "mail": {
-    "rows": 132,
+    "rows": 131,
     "excluded": ["multibyte/encoding-error.ts::EncodingError"],
     "unwalked": [
       "field.ts::Field.FieldError",

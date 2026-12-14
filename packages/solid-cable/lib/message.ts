@@ -49,7 +49,6 @@ export class Message extends Record {
     return [...channels].map((channel) => this.channelHashFor(channel));
   }
 
-  /** @missingRailsArgs unpack1 — PERMANENT */
   static channelHashFor(channel: unknown): number | bigint {
     return unpack1(Digest.SHA256.digest(String(channel)), "q>")!;
   }

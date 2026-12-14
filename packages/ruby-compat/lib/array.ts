@@ -656,6 +656,15 @@ export function unpack1(
   options?: { offset?: number },
 ): string | null;
 /**
+ * @noRailsEquivalent PERMANENT — Ruby core `String#unpack1`, the `u`, `m` and
+ * `M` directives (`vendor/ruby/v3.3.11/pack.c:1362,1417,1498`).
+ */
+export function unpack1(
+  str: string | Uint8Array,
+  fmt: `u${string}` | `m${string}` | `M${string}`,
+  options?: { offset?: number },
+): Uint8Array | null;
+/**
  * @noRailsEquivalent PERMANENT — Ruby core `String#unpack1`, the `q` and `Q`
  * directives (`vendor/ruby/v3.3.11/pack.c:1219,1225`), whose 64-bit value is a
  * `bigint` past 2**53.

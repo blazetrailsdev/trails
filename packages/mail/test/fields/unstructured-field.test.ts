@@ -91,14 +91,14 @@ describe("Mail::UnstructuredField", () => {
     });
   });
   describe("folding", () => {
-    it("should not fold itself if it is 78 chracters long", () => {
-      field = new UnstructuredField(
-        "Subject",
-        "This is a subject header message that is _exactly_ 78 characters....",
-      );
-      expect(field.encoded()).toEqual(
-        "Subject: This is a subject header message that is _exactly_ 78 characters....\r\n",
-      );
+    it("should not fold itself if it is 78 characters long", () => {
+      const subject = "This is a subject header message that is _exactly_ 78 characters.....";
+      const expected = `Subject: ${subject}\r\n`;
+      expect(expected.length).toEqual(80);
+      field = new UnstructuredField("Subject", subject);
+      const encoded = field.encoded();
+      expect(encoded).toEqual(expected);
+      expect(encoded.length).toEqual(80);
     });
     it("should fold itself if it is 79 chracters long", () => {
       field = new UnstructuredField(

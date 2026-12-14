@@ -69,10 +69,7 @@ export class HashRing<N extends HashRingNode = HashRingNode> {
     return Zlib.crc32(key);
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs unpack1 — PERMANENT
-   */
+  /** @internal */
   private serverHashFor(key: string): number {
     return unpack1(Digest.MD5.digest(key), "L>") as number;
   }

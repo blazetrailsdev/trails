@@ -1,3 +1,4 @@
+import { Mail } from "./mail.js";
 import { EnvelopeFromElement } from "./elements/envelope-from-element.js";
 import { NamedStructuredField } from "./fields/named-structured-field.js";
 
@@ -16,3 +17,5 @@ export class Envelope extends NamedStructuredField {
     return this.element().dateTime;
   }
 }
+
+Mail.Envelope = Envelope;

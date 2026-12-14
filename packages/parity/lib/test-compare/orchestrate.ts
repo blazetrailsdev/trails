@@ -38,6 +38,7 @@ import { promisify } from "node:util";
 
 import { runFetch } from "../../../../vendor/fetch.js";
 import { testExtraPathsManifest, testPathsManifest } from "../../../../vendor/sources.js";
+import { loadTestLedger } from "../api-compare/bump-ledger.js";
 import { main as extractTsTests } from "./extract-ts-tests.js";
 import { main as runCompare } from "./compare.js";
 import {
@@ -204,7 +205,7 @@ export async function main(argv: string[] = []): Promise<void> {
 
   await prune();
 
-  runCompare(forwardArgs);
+  runCompare(forwardArgs, OUTPUT_DIR, await loadTestLedger());
 }
 
 /**

@@ -191,6 +191,7 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   "pack",
   // Ruby core `String#unpack` (`vendor/ruby/v3.3.11/pack.c:1611`), `pack`'s twin.
   "unpack",
+  "unpack1",
   // Ruby core `Enumerable#min` in its no-argument receiver form —
   // `[limit_value, count].compact.min`. JS's `Math.min(...values)` takes the
   // values as ARGUMENTS and is numbers-only, so @blazetrails/activesupport
