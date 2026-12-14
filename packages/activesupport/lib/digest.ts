@@ -26,3 +26,6 @@ export class Digest {
 }
 
 ActiveSupport.Digest = Digest;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Digest, null, "ActiveSupport::Digest"]]);

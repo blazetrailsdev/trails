@@ -26,6 +26,8 @@ interface Host extends LocalCacheHost {
   _localCacheKey?: string;
   /** @internal */
   _middleware?: Middleware;
+  newLocalCache(): void;
+  unsetLocalCache(): void;
   localCache(): LocalStore | null | undefined;
   localCacheKey(): string;
   bypassLocalCache<T>(block: () => T | Promise<T>): Promise<T>;
@@ -109,10 +111,22 @@ export const LocalCache = {
     return this.useTemporaryLocalCache(new LocalStore(), block);
   },
 
+  newLocalCache(this: Host): void {
+    LocalCacheRegistry.setCacheFor(this.localCacheKey(), new LocalStore());
+  },
+
+  unsetLocalCache(this: Host): void {
+    LocalCacheRegistry.setCacheFor(this.localCacheKey(), null);
+  },
+
+  localCache(this: Host): LocalStore | null | undefined {
+    return LocalCacheRegistry.cacheFor(this.localCacheKey());
+  },
+
   middleware(this: Host): Middleware {
     return (this._middleware ??= new Middleware(
       "ActiveSupport::Cache::Strategy::LocalCache",
-      this.localCacheKey(),
+      this,
     ));
   },
 
@@ -223,7 +237,7 @@ export const LocalCache = {
       for (const [k, v] of rest) results.set(k, v);
     }
 
-    return results;
+    return slice(results, ...names);
   },
 
   /** @internal */
@@ -345,11 +359,6 @@ export const LocalCache = {
         /[/-]/g,
         "_",
       ));
-  },
-
-  /** @internal */
-  localCache(this: Host): LocalStore | null | undefined {
-    return LocalCacheRegistry.cacheFor(this.localCacheKey());
   },
 
   /** @internal */

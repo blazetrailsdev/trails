@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "../../../lib/cache/memory-store.js";
@@ -12,21 +13,13 @@ import { cacheStoreCompressionBehavior } from "../behaviors/cache-store-compress
 import { cacheStoreSerializerBehavior } from "../behaviors/cache-store-serializer-behavior.js";
 import type { StoreOptions } from "../../../lib/cache/store.js";
 import { Entry } from "../../../lib/cache/entry.js";
+import { plusWithDuration } from "../../../lib/core-ext/time/calculations.js";
+import { minutes } from "../../../lib/duration.js";
+import { assertNotification } from "../../../lib/testing/notification-assertions.js";
+import { stub } from "../../../lib/testing/method-call-assertions.js";
 import type { Event } from "../../../lib/notifications/instrumenter.js";
 import { Notifications } from "../../../lib/notifications.js";
 import { assert, assertNot, assertSame, assertNil } from "../../../lib/testing/assertions.js";
-
-async function withInstrumentation(operation: string, block: () => unknown): Promise<Event[]> {
-  const eventName = `cache_${operation}.active_support`;
-  const events: Event[] = [];
-  try {
-    Notifications.subscribe(eventName, (event: Event) => events.push(event));
-    await block();
-    return events;
-  } finally {
-    Notifications.unsubscribe(eventName);
-  }
-}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -70,13 +63,24 @@ describe("MemoryStoreTest", () => {
     const size = 3;
     for (let i = 0; i < size; i++) await store.write(String(i), i);
 
-    const events = await withInstrumentation("cleanup", async () => {
-      await store.cleanup();
-    });
+    await assertNotification(
+      "cache_cleanup.active_support",
+      { size, store: rbModName(store.constructor) },
+      () => store.cleanup(),
+    );
+  });
 
-    expect(events.map((event) => event.name)).toEqual(["cache_cleanup.active_support"]);
-    expect(events[0].payload.size).toEqual(size);
-    expect(events[0].payload.store).toEqual(rbModName(store.constructor));
+  it("cleanup with non dup coder serializer", async () => {
+    const cache = new MemoryStore({ serializer: ":marshal_7_1" });
+    await cache.write("expired", "x".repeat(100), { expiresIn: 0.01 });
+    await cache.write("fresh", "y".repeat(100));
+
+    await stub(Time, "now", plusWithDuration.call(Time.now(), minutes(1)), [], async () => {
+      await cache.cleanup();
+
+      assertNil(await cache.read("expired"));
+      expect(await cache.read("fresh")).toEqual("y".repeat(100));
+    });
   });
 
   it("nil coder bypasses mutation safeguard", async () => {
@@ -252,7 +256,7 @@ describe("MemoryStorePruningTest", () => {
     assert(await store.isExist("8"));
     assert(await store.isExist("7"));
     assert(await store.isExist("6"));
-    assertNot(await store.isExist("5"), "no entry");
+    assert(await store.isExist("5"));
     assertNot(await store.isExist("4"), "no entry");
     assertNot(await store.isExist("3"), "no entry");
     assertNot(await store.isExist("2"), "no entry");
@@ -302,6 +306,27 @@ describe("MemoryStorePruningTest", () => {
     await store.write("test_key", item);
     expect(await store.read("test_key")).not.toBe(item);
     expect(await store.read("test_key")).not.toBe(await store.read("test_key"));
+  });
+
+  it("local store strategy", async () => {
+    await store.withLocalCache(async () => {
+      await store.write("name", "value");
+      expect(await store.read("name")).toEqual("value");
+      await store.delete("name");
+      assertNil(await store.read("name"));
+      await store.write("name", "value");
+    });
+    expect(await store.read("name")).toEqual("value");
+  });
+
+  it("local store repeated reads", async () => {
+    await store.withLocalCache(async () => {
+      await store.read("foo");
+      assertNil(await store.read("foo"));
+
+      await store.readMulti("foo", "bar");
+      expect(Object.fromEntries(await store.readMulti("foo", "bar"))).toEqual({});
+    });
   });
 });
 

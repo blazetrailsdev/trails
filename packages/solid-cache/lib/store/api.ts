@@ -5,7 +5,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { byteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { rbStrPlus } from "@blazetrails/ruby-compat/string/method-table";
 import type { StoreHost } from "../store.js";
 
@@ -197,17 +197,18 @@ export const Api = {
   async normalizeKey(this: StoreHost, key: unknown, options?: Options): Promise<Uint8Array> {
     const normalized = (await rbCallSuper(this, Api.normalizeKey, key, options)) as
       | string
+      | Uint8Array
       | null
       | undefined;
     return this.truncateKey(normalized != null ? b(normalized) : null)!;
   },
 
   /** @internal */
-  truncateKey(this: StoreHost, key: Uint8Array | null): Uint8Array | null {
-    if (key != null && key.length > this.maxKeyBytesize) {
+  truncateKey<K extends string | Uint8Array | null>(this: StoreHost, key: K): K | Uint8Array {
+    if (key != null && rbStrBytesize(key) > this.maxKeyBytesize) {
       const suffix = `:hash:${ActiveSupportDigest.hexdigest(key)}`;
       const truncateAt = this.maxKeyBytesize - b(suffix).length;
-      return b(rbStrPlus(byteslice(key, 0, truncateAt)!, suffix));
+      return b(rbStrPlus(byteslice(b(key), 0, truncateAt)!, suffix));
     } else {
       return key;
     }

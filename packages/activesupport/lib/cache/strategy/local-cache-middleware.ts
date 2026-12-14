@@ -1,9 +1,12 @@
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import type { Included } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { ActiveSupport } from "../../namespaces.js";
 import type { RackApp, RackBody, RackEnv, RackMiddleware, RackResponse } from "@blazetrails/rack";
-import { LocalCacheRegistry, LocalStore } from "./local-cache.js";
+import type { LocalCache } from "./local-cache.js";
+
+type Cache = Pick<Included<typeof LocalCache>, "newLocalCache" | "unsetLocalCache">;
 
 export class Middleware {
   static toString(): string {
@@ -11,13 +14,13 @@ export class Middleware {
   }
 
   readonly name: string;
-  readonly localCacheKey: string;
+  cache: Cache;
   /** @internal */
   private app: RackApp | RackMiddleware | null;
 
-  constructor(name: string, localCacheKey: string) {
+  constructor(name: string, cache: Cache) {
     this.name = name;
-    this.localCacheKey = localCacheKey;
+    this.cache = cache;
     this.app = null;
   }
 
@@ -31,14 +34,14 @@ export class Middleware {
     await rbFRequire(ActiveSupport.loadPath, "rack/utils");
     let cleanupOnBodyClose = false;
     try {
-      LocalCacheRegistry.setCacheFor(this.localCacheKey, new LocalStore());
+      this.cache.newLocalCache();
       const response = (await rbProcCall(this.app, env)) as RackResponse;
       const BodyProxy = constGet(Object, "::Rack::BodyProxy") as new (
         body: unknown,
         block: () => void,
       ) => RackBody;
       response[2] = new BodyProxy(response[2], () => {
-        LocalCacheRegistry.setCacheFor(this.localCacheKey, null);
+        this.cache.unsetLocalCache();
       });
       cleanupOnBodyClose = true;
       return response;
@@ -47,7 +50,7 @@ export class Middleware {
         return [400, {}, []];
       throw error;
     } finally {
-      if (!cleanupOnBodyClose) LocalCacheRegistry.setCacheFor(this.localCacheKey, null);
+      if (!cleanupOnBodyClose) this.cache.unsetLocalCache();
     }
   }
 }

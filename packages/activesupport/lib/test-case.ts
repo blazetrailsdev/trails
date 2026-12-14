@@ -31,6 +31,7 @@ import {
   assertNotSame,
 } from "./testing/assertions.js";
 import { ErrorReporterAssertions } from "./testing/error-reporter-assertions.js";
+import { NotificationAssertions } from "./testing/notification-assertions.js";
 import { ConstantStubbing } from "./testing/constant-stubbing.js";
 import { Deprecation } from "./testing/deprecation.js";
 import { TimeHelpers } from "./testing/time-helpers.js";
@@ -59,6 +60,10 @@ export class TestCase extends Minitest.Test {
   declare assertNoChanges: typeof Assertions.assertNoChanges;
   declare assertNoErrorReported: typeof ErrorReporterAssertions.assertNoErrorReported;
   declare assertErrorReported: typeof ErrorReporterAssertions.assertErrorReported;
+  declare assertNotification: typeof NotificationAssertions.assertNotification;
+  declare assertNotificationsCount: typeof NotificationAssertions.assertNotificationsCount;
+  declare assertNoNotifications: typeof NotificationAssertions.assertNoNotifications;
+  declare captureNotifications: typeof NotificationAssertions.captureNotifications;
   declare assertDeprecated: typeof Deprecation.assertDeprecated;
   declare assertNotDeprecated: typeof Deprecation.assertNotDeprecated;
   declare collectDeprecations: typeof Deprecation.collectDeprecations;
@@ -133,6 +138,7 @@ setupAndTeardownPrepended(TestCase);
 prepend(TestCase, { afterTeardown: testsWithoutAssertionsAfterTeardown });
 include(TestCase, Assertions);
 include(TestCase, ErrorReporterAssertions);
+include(TestCase, NotificationAssertions);
 include(TestCase, Deprecation);
 include(TestCase, ConstantStubbing);
 include(TestCase, TimeHelpers);

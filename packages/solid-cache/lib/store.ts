@@ -34,7 +34,8 @@ type Overridden =
   | "deleteMultiEntries"
   | "serializeEntry"
   | "deserializeEntry"
-  | "normalizeKey";
+  | "normalizeKey"
+  | "truncateKey";
 
 /** @internal */
 export interface StoreInternals {
@@ -45,6 +46,7 @@ export interface StoreInternals {
   serializeEntry(entry: CacheEntry, options?: StoreOptions): unknown;
   deserializeEntry(payload: unknown, options?: StoreOptions): CacheEntry | null;
   normalizeKey(key: unknown, options?: StoreOptions): Promise<Uint8Array>;
+  truncateKey<K extends string | Uint8Array | null>(key: K): K | Uint8Array;
   mergedOptions(callOptions?: StoreOptions): StoreOptions;
   normalizeVersion(key: unknown, options?: StoreOptions): Promise<string | undefined>;
   instrument<T>(

@@ -29,6 +29,7 @@ import { Trailtie as ActiveSupportTrailtie } from "../lib/trailties/active-suppo
 const baseConfig = (): BootstrapConfig => ({
   root: null,
   activeSupport: {},
+  middleware: new Configuration(new Pathname("/app")).middleware,
   logLevel: "debug",
   logFormatter: null,
   defaultLogFile: async () => ({ write() {} }),
