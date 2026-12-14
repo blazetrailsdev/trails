@@ -9,8 +9,7 @@ import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/templat
  * ActiveSupport, which it imports, a filesystem: a static import would let the
  * bundler evaluate ActiveSupport's chunk first.
  */
-const virtualizer = import("./model-types/virtualizer.ts");
-let modelTypes: Awaited<typeof virtualizer>;
+let modelTypes: typeof import("./model-types/virtualizer.ts");
 
 export type TypeProblem = {
   path: string;
@@ -256,7 +255,7 @@ export async function typeProblems(
   files: Record<string, string>,
   helperNames: readonly string[] = [],
 ): Promise<TypeProblem[]> {
-  modelTypes ??= await virtualizer;
+  modelTypes ??= await import("./model-types/virtualizer.ts");
   const routes = routesAugmentation(helperNames);
   if (routes !== routesText) {
     routesText = routes;

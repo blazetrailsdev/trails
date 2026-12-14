@@ -8,6 +8,7 @@ import { installGenerate } from "./generate.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
+import type { CheckResult } from "./type-check.worker.ts";
 import { shareApp } from "./share.ts";
 
 const EXAMPLE_KEY = "trails-browser:example";
@@ -129,23 +130,30 @@ let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
-/** Phones show no editor, so they load no type checker either: TypeScript and trails-tsc stay off the wire. */
-function checkTypes(): void {
+const CHECK_ATTEMPTS = 3;
+
+/**
+ * Phones show no editor, so they load no type checker either: TypeScript and
+ * trails-tsc stay off the wire. A check that fails runs again in a new worker,
+ * whose module map is empty: a browser may keep a failed `import()` for as long
+ * as the worker that made it lives.
+ */
+function checkTypes(attempt = 1): void {
   if (!wide.matches) return;
   typeChecking = true;
   clearTimeout(checkTimer);
-  checkTimer = setTimeout(() => {
-    checker?.terminate();
-    checker = startChecker();
-    const run = bootedSession;
-    checker.addEventListener("message", () => {
-      $("problems").dataset.checkedSession = String(run);
-    });
-    checker.postMessage({ checker: typeCheckUrl, files, helperNames });
-  }, 300);
+  checkTimer = setTimeout(
+    () => {
+      checker?.terminate();
+      checker = startChecker(attempt);
+      checker.postMessage({ checker: typeCheckUrl, files, helperNames });
+    },
+    300 * 4 ** (attempt - 1),
+  );
 }
 
-function startChecker(): Worker {
+function startChecker(attempt: number): Worker {
+  const run = bootedSession;
   const worker = new Worker(new URL("./type-check.worker.ts", import.meta.url), {
     type: "module",
   });
@@ -153,15 +161,20 @@ function startChecker(): Worker {
     worker.terminate();
     if (checker === worker) checker = null;
   };
-  worker.onmessage = (event: MessageEvent<Problem[]>) => {
-    typeWarnings = event.data;
+  const fail = (message: string) => {
+    if (checker !== worker) return;
+    stop();
+    if (attempt < CHECK_ATTEMPTS) checkTypes(attempt + 1);
+    else log("warn", `The type checker stopped: ${message}`);
+  };
+  worker.onmessage = ({ data }: MessageEvent<CheckResult>) => {
+    if ("error" in data) return fail(data.error);
+    typeWarnings = data.problems;
     renderProblems();
+    $("problems").dataset.checkedSession = String(run);
     stop();
   };
-  worker.onerror = (e) => {
-    log("warn", `The type checker stopped: ${e.message}`);
-    stop();
-  };
+  worker.onerror = (e) => fail(e.message);
   return worker;
 }
 

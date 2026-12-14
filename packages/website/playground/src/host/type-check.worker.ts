@@ -1,16 +1,23 @@
-const declarations = import("virtual:trails-declarations").then((m) => m.default);
-let checker: Promise<typeof import("./type-check.ts")> | undefined;
+import type { TypeProblem } from "./type-check.ts";
 
-self.onmessage = async (
-  event: MessageEvent<{
-    checker: string;
-    files: Record<string, string>;
-    helperNames: string[];
-  }>,
-) => {
-  checker ??= import(/* @vite-ignore */ event.data.checker);
-  const { typeProblems } = await checker;
-  self.postMessage(
-    await typeProblems(await declarations, event.data.files, event.data.helperNames),
-  );
+export type CheckResult = { problems: TypeProblem[] } | { error: string };
+
+const check = async (data: {
+  checker: string;
+  files: Record<string, string>;
+  helperNames: string[];
+}): Promise<CheckResult> => {
+  try {
+    const [{ default: declarations }, { typeProblems }] = await Promise.all([
+      import("virtual:trails-declarations"),
+      import(/* @vite-ignore */ data.checker) as Promise<typeof import("./type-check.ts")>,
+    ]);
+    return { problems: await typeProblems(declarations, data.files, data.helperNames) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+};
+
+self.onmessage = async (event: MessageEvent<Parameters<typeof check>[0]>) => {
+  self.postMessage(await check(event.data));
 };
