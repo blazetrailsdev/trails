@@ -1,4 +1,5 @@
 import { include } from "@blazetrails/ruby-compat/include";
+import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block, Client, Pipeline } from "./client.js";
@@ -83,6 +84,7 @@ export class PipelinedConnection {
 }
 
 include(PipelinedConnection, Commands);
+methodMissingPrototype(PipelinedConnection, { delegate: () => null });
 
 export class MultiConnection extends PipelinedConnection {
   override multi(_block?: unknown): Promise<MultiFuture> {

@@ -24,6 +24,12 @@ type ZsetsOperationOptions = {
   withScores?: boolean;
 };
 
+type PopOptions = { modifier?: string | null; count?: number | null };
+
+type SortedSetsHost = CommandHost & {
+  zscan(key: Key, cursor: unknown, options?: ScanOptions): Promise<[string, unknown[]]>;
+};
+
 export const SortedSets = {
   zcard(this: CommandHost, key: Key): Promise<number> {
     return this.sendCommand(["zcard", key]);
@@ -121,6 +127,55 @@ export const SortedSets = {
     );
   },
 
+  bzmpop(this: CommandHost, timeout: number, ...keys: unknown[]): Promise<unknown> {
+    const { modifier = "MIN", count = null } = (
+      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
+    ) as PopOptions;
+    if (!(modifier === "MIN" || modifier === "MAX")) {
+      throw new ArgumentError("Pick either MIN or MAX");
+    }
+
+    const args: unknown[] = ["bzmpop", timeout, keys.length, ...keys, modifier];
+    if (count != null) args.push("COUNT", kernelInteger(count));
+
+    return this.sendBlockingCommand(
+      args,
+      timeout,
+      (response) =>
+        (response as unknown[] | null)?.map((entry) => {
+          if (typeof entry === "string") return entry;
+          if (Array.isArray(entry)) {
+            return entry.map((pair) => TopLevel.Redis!.Commands.FloatifyPairs(pair)).flat(1);
+          }
+          return null;
+        }) ?? null,
+    );
+  },
+
+  zmpop(this: CommandHost, ...keys: unknown[]): Promise<unknown> {
+    const { modifier = "MIN", count = null } = (
+      rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
+    ) as PopOptions;
+    if (!(modifier === "MIN" || modifier === "MAX")) {
+      throw new ArgumentError("Pick either MIN or MAX");
+    }
+
+    const args: unknown[] = ["zmpop", keys.length, ...keys, modifier];
+    if (count != null) args.push("COUNT", kernelInteger(count));
+
+    return this.sendCommand(
+      args,
+      (response) =>
+        (response as unknown[] | null)?.map((entry) => {
+          if (typeof entry === "string") return entry;
+          if (Array.isArray(entry)) {
+            return entry.map((pair) => TopLevel.Redis!.Commands.FloatifyPairs(pair)).flat(1);
+          }
+          return null;
+        }) ?? null,
+    );
+  },
+
   zscore(this: CommandHost, key: Key, member: unknown): Promise<number | null> {
     return this.sendCommand(["zscore", key, member], TopLevel.Redis!.Commands.Floatify);
   },
@@ -129,6 +184,31 @@ export const SortedSets = {
     return this.sendCommand(["zmscore", key, ...members], (reply) =>
       (reply as unknown[]).map(TopLevel.Redis!.Commands.Floatify),
     );
+  },
+
+  zrandmember(
+    this: CommandHost,
+    key: Key,
+    count: unknown = null,
+    {
+      withscores = false,
+      withScores = withscores,
+    }: { withscores?: boolean; withScores?: boolean } = {},
+  ): Promise<unknown> {
+    if (withScores && count == null) {
+      throw new ArgumentError("count argument must be specified");
+    }
+
+    const args: unknown[] = ["zrandmember", key];
+    if (count != null) args.push(kernelInteger(count));
+
+    let block;
+    if (withScores) {
+      args.push("WITHSCORES");
+      block = TopLevel.Redis!.Commands.FloatifyPairs;
+    }
+
+    return this.sendCommand(args, block);
   },
 
   zrange(
@@ -173,6 +253,43 @@ export const SortedSets = {
     }
 
     return this.sendCommand(args, block);
+  },
+
+  zrangestore(
+    this: CommandHost,
+    destKey: Key,
+    srcKey: Key,
+    start: unknown,
+    stop: unknown,
+    {
+      byscore = false,
+      byScore = byscore,
+      bylex = false,
+      byLex = bylex,
+      rev = false,
+      limit = null,
+    }: Omit<RangeOptions, "withscores" | "withScores"> = {},
+  ): Promise<number> {
+    if (byScore && byLex) {
+      throw new ArgumentError("only one of :by_score or :by_lex can be specified");
+    }
+
+    const args: unknown[] = ["zrangestore", destKey, srcKey, start, stop];
+
+    if (byScore) {
+      args.push("BYSCORE");
+    } else if (byLex) {
+      args.push("BYLEX");
+    }
+
+    if (rev) args.push("REV");
+
+    if (limit != null) {
+      args.push("LIMIT");
+      args.push(...limit.map((l) => kernelInteger(l)));
+    }
+
+    return this.sendCommand(args);
   },
 
   zrevrange(
@@ -342,6 +459,16 @@ export const SortedSets = {
     return SortedSets._zsetsOperation.call(this, "zinter", keys, options);
   },
 
+  zintercard(this: CommandHost, ...keys: unknown[]): Promise<number> {
+    const { limit } = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      limit?: number | null;
+    };
+    keys = keys.flat(1);
+    const args: unknown[] = ["zintercard", keys.length, ...keys];
+    if (limit != null) args.push("LIMIT", kernelInteger(limit));
+    return this.sendCommand(args);
+  },
+
   zinterstore(
     this: CommandHost,
     destination: Key,
@@ -390,6 +517,21 @@ export const SortedSets = {
       const [next, values] = reply as [string, unknown[]];
       return [next, TopLevel.Redis!.Commands.FloatifyPairs(values)];
     }) as Promise<[string, unknown[]]>;
+  },
+
+  async zscanEach(
+    this: SortedSetsHost,
+    key: Key,
+    options: ScanOptions,
+    block: (pair: unknown) => unknown,
+  ): Promise<void> {
+    let cursor: unknown = 0;
+    for (;;) {
+      let values: unknown[];
+      [cursor, values] = await this.zscan(key, cursor, options);
+      for (const value of values) await block(value);
+      if (cursor === "0") break;
+    }
   },
 
   /** @internal */

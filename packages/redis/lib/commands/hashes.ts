@@ -9,14 +9,14 @@ import type { CommandHost, Key } from "../commands.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Keys, type ScanOptions } from "./keys.js";
 
-type TtlOptions = {
+export type TtlOptions = {
   ex?: number | null;
   px?: number | null;
   exat?: number | null;
   pxat?: number | null;
 };
 
-type ExpireCondition = {
+export type ExpireCondition = {
   nx?: boolean | null;
   xx?: boolean | null;
   gt?: boolean | null;
@@ -199,6 +199,32 @@ export const Hashes = {
     return this.sendCommand(args);
   },
 
+  hsetex(this: CommandHost, key: Key, ...attrs: unknown[]): Promise<number> {
+    const { fnx, fxx, ex, px, exat, pxat, keepttl } = (
+      attrs.length > 1 && rbObjIsKindOf(attrs.at(-1), Hash) ? attrs.pop() : {}
+    ) as TtlOptions & { fnx?: boolean | null; fxx?: boolean | null; keepttl?: boolean };
+    if (fnx && fxx) throw new ArgumentError("fnx and fxx are mutually exclusive");
+
+    if ([ex, px, exat, pxat, keepttl || null].filter((option) => option != null).length > 1) {
+      throw new ArgumentError("ex, px, exat, pxat, and keepttl are mutually exclusive");
+    }
+
+    if (attrs.length === 1 && rbObjIsKindOf(attrs[0], Hash))
+      attrs = Object.entries(attrs[0] as object);
+    attrs = attrs.flat(1);
+    const args: unknown[] = ["hsetex", key];
+    if (fnx) args.push("FNX");
+    if (fxx) args.push("FXX");
+    if (ex != null) args.push("EX", kernelInteger(ex));
+    if (px != null) args.push("PX", kernelInteger(px));
+    if (exat != null) args.push("EXAT", kernelInteger(exat));
+    if (pxat != null) args.push("PXAT", kernelInteger(pxat));
+    if (keepttl) args.push("KEEPTTL");
+    args.push("FIELDS", attrs.length / 2, ...attrs);
+
+    return this.sendCommand(args);
+  },
+
   hexpire(
     this: CommandHost,
     key: Key,
@@ -232,6 +258,50 @@ export const Hashes = {
     args.push("FIELDS", fields.length, ...fields);
 
     return this.sendCommand(args);
+  },
+
+  hexpireat(
+    this: CommandHost,
+    key: Key,
+    unixTimeSeconds: unknown,
+    ...fields: unknown[]
+  ): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    fields = fields.flat(1);
+    const args: unknown[] = ["hexpireat", key, kernelInteger(unixTimeSeconds)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("FIELDS", fields.length, ...fields);
+
+    return this.sendCommand(args);
+  },
+
+  hpexpireat(
+    this: CommandHost,
+    key: Key,
+    unixTimeMilliseconds: unknown,
+    ...fields: unknown[]
+  ): Promise<number[]> {
+    const { nx, xx, gt, lt } = (
+      rbObjIsKindOf(fields.at(-1), Hash) ? fields.pop() : {}
+    ) as ExpireCondition;
+    fields = fields.flat(1);
+    const args: unknown[] = ["hpexpireat", key, kernelInteger(unixTimeMilliseconds)];
+    args.push(...Hashes.hashFieldExpirationCondition(nx, xx, gt, lt));
+    args.push("FIELDS", fields.length, ...fields);
+
+    return this.sendCommand(args);
+  },
+
+  hexpiretime(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hexpiretime", key, "FIELDS", fields.length, ...fields]);
+  },
+
+  hpexpiretime(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hpexpiretime", key, "FIELDS", fields.length, ...fields]);
   },
 
   hpttl(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
@@ -273,10 +343,10 @@ export const Hashes = {
 
   /** @internal */
   hashFieldExpirationCondition(
-    nx: boolean | null,
-    xx: boolean | null,
-    gt: boolean | null,
-    lt: boolean | null,
+    nx: boolean | null | undefined,
+    xx: boolean | null | undefined,
+    gt: boolean | null | undefined,
+    lt: boolean | null | undefined,
   ): string[] {
     const condition: string[] = [];
     if (nx) condition.push("NX");

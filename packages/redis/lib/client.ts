@@ -507,14 +507,31 @@ export class Client {
     block: (transaction: Pipeline) => unknown,
   ): Promise<unknown[] | null> {
     try {
-      if (watch != null && watch.length > 0) await this.callV(["watch", ...watch]);
-      const transaction = new Pipeline();
-      await block(transaction);
-      if (transaction._calls.length === 0) return [];
-      return await this.ensureConnected(
-        () => this.execPipeline(transaction, true, true),
-        watch == null || watch.length === 0,
-      );
+      if (watch != null) {
+        const call = (command: unknown[]) =>
+          this.ensureConnected(() => this.send(command, Math.ceil(this.config.readTimeout * 1000)));
+        return await this.ensureConnected(async () => {
+          await call(["watch", ...watch]);
+          try {
+            const transaction = new Pipeline();
+            await block(transaction);
+            if (transaction._calls.length > 0) {
+              return await this.execPipeline(transaction, true, true);
+            } else {
+              await call(["unwatch"]);
+              return [];
+            }
+          } catch (error) {
+            if (this.isConnected()) await call(["unwatch"]);
+            throw error;
+          }
+        }, false);
+      } else {
+        const transaction = new Pipeline();
+        await block(transaction);
+        if (transaction._calls.length === 0) return [];
+        return await this.ensureConnected(() => this.execPipeline(transaction, true, true));
+      }
     } catch (rawError) {
       if (!(rawError instanceof RedisClientError)) throw rawError;
       const error = rawError;
@@ -526,14 +543,7 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   async disableReconnection<T>(block: () => T | Promise<T>): Promise<T> {
-    const previous = this._disableReconnection;
-    this._disableReconnection = true;
-    try {
-      if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
-      return await block();
-    } finally {
-      this._disableReconnection = previous;
-    }
+    return await this.ensureConnected(block, false);
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -590,12 +600,26 @@ export class Client {
 
   /** @internal */
   private async ensureConnected<T>(
-    block: () => Promise<T>,
+    block: () => T | Promise<T>,
     retryable: boolean | ((error: RedisClientError) => boolean) = true,
   ): Promise<T> {
+    if (retryable === false && !this._disableReconnection) {
+      await this.ensureConnected(() => null);
+      this._disableReconnection = true;
+      try {
+        return await this.ensureConnected(block);
+      } finally {
+        this._disableReconnection = false;
+      }
+    }
     for (let attempt = 0; ; attempt++) {
       try {
-        if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
+        if (
+          !this._disableReconnection &&
+          (this._raw.status === "wait" || this._raw.status === "end")
+        ) {
+          await this.connect();
+        }
         return await block();
       } catch (error) {
         if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
@@ -603,7 +627,7 @@ export class Client {
         }
         await _close(this._raw);
         if (
-          !(typeof retryable === "function" ? retryable(error) : retryable) ||
+          (typeof retryable === "function" && !retryable(error)) ||
           this._disableReconnection ||
           attempt >= this.config.reconnectAttempts.length
         ) {

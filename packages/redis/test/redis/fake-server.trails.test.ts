@@ -1,5 +1,6 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { ConnectionError, OutOfMemoryError, Redis, TimeoutError } from "@blazetrails/redis";
+import type { Pipeline } from "@blazetrails/redis/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 type Handler = (command: string[], socket: Socket) => string | null;
@@ -127,5 +128,66 @@ describe("Client against a scripted server", () => {
     const r = client(port);
     await expect(r.blpop("a", { timeout: 0.1 })).rejects.toBeInstanceOf(TimeoutError);
     expect(blpops).toBe(1);
+  });
+
+  let drop: () => void;
+
+  async function watched(
+    replies: Record<string, string | null>,
+    block: (transaction: Pipeline) => unknown,
+  ): Promise<[unknown, string[]]> {
+    const sent: string[] = [];
+    const port = await serve((command, socket) => {
+      const name = command[0].toLowerCase();
+      sent.push(name);
+      drop = () => socket.destroy();
+      const reply = name in replies ? replies[name] : "+OK\r\n";
+      if (reply == null) socket.destroy();
+      return reply;
+    });
+    const result = await client(port)
+      ._client.multi({ watch: ["k"] }, block)
+      .catch((error: unknown) => error);
+    return [result, sent];
+  }
+
+  it("runs a watched MULTI on the connection that sent WATCH", async () => {
+    const [result, sent] = await watched({ get: "+QUEUED\r\n", exec: "*1\r\n$1\r\n1\r\n" }, (t) =>
+      t.callV(["get", "a"]),
+    );
+    expect(result).toEqual(["1"]);
+    expect(sent).toEqual(["watch", "multi", "get", "exec"]);
+    expect(connections).toBe(1);
+  });
+
+  it("does not reconnect when a watched MULTI loses its connection", async () => {
+    const [result] = await watched({ multi: null }, (t) => t.callV(["get", "a"]));
+    expect(result).toBeInstanceOf(ConnectionError);
+    expect(connections).toBe(1);
+  });
+
+  it("does not reconnect when the connection drops inside the watched block", async () => {
+    const [result, sent] = await watched({}, async (t) => {
+      const r = clients.at(-1)!;
+      drop();
+      while (r.isConnected()) await new Promise((resolve) => setTimeout(resolve, 5));
+      t.callV(["get", "a"]);
+    });
+    expect(result).toBeInstanceOf(ConnectionError);
+    expect(sent).toEqual(["watch"]);
+    expect(connections).toBe(1);
+  });
+
+  it("unwatches after an empty watched transaction", async () => {
+    const [result, sent] = await watched({}, () => {});
+    expect(result).toEqual([]);
+    expect(sent).toEqual(["watch", "unwatch"]);
+  });
+
+  it("unwatches after the watched block raises", async () => {
+    const error = new Error("boom");
+    const [result, sent] = await watched({}, () => Promise.reject(error));
+    expect(result).toBe(error);
+    expect(sent).toEqual(["watch", "unwatch"]);
   });
 });
