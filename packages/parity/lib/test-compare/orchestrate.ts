@@ -123,10 +123,6 @@ export async function railsOutputFresh(
   }
 }
 
-/**
- * Whether the manifest at `railsOut` holds every package of `packages`. A scoped
- * `pnpm parity:changed` leaves one that holds only the units it compared.
- */
 async function isWhole(
   railsOut: string,
   packages: readonly string[] = Object.keys(testPathsManifest()),

@@ -12,7 +12,6 @@ export const description = "regenerate and stage the generated files a commit's 
 const CONVENTIONS_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
 
-/** The inputs that can move rows in every package's constant table. */
 const TABLES_RE = new RegExp(`${CONVENTIONS_RE.source}|^vendor\\/sources\\.ts$`);
 
 /** The `papers` gate of ci.yml's `changes` job. */

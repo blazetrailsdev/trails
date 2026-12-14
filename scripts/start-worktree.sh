@@ -225,9 +225,6 @@ echo "==> Linking upstream Ruby sources from main worktree"
 # checked out at origin/main, which may be ahead of the local main checkout
 # that drives the symlink targets). Must run AFTER `pnpm install` since
 # tsx lives in node_modules/.bin.
-#
-# link-vendor.sh fetches a source into the new worktree when local main lacks
-# it or holds another sha; `pnpm vendor:link` runs it again after a bump.
 bash "$SCRIPT_DIR/link-vendor.sh" "$TARGET"
 
 WORKTREE_CREATED=0  # success — disable EXIT-trap cleanup

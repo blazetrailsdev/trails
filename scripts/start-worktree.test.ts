@@ -193,7 +193,6 @@ describe("start-worktree.sh --branch", () => {
 });
 
 describe("link-vendor.sh", () => {
-  /** A worktree holding gem v1, whose sources now name v2, with `sha` locked for it. */
   function bumpedWorktree(sha?: string): { target: string; run: () => string } {
     const target = path.join(sandbox, "wt");
     git(mainRepo, "worktree", "add", "-q", "-b", "wt", target);
