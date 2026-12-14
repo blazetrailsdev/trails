@@ -305,6 +305,19 @@
         "connection_pool@v3.0.3"
       ]
     },
+    "@blazetrails/controller-testing": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/actionview",
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "rails-controller-testing@v1.0.5"
+      ]
+    },
     "@blazetrails/dalli": {
       "license": "MIT",
       "dependencies": [

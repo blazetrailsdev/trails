@@ -193,6 +193,7 @@ export const ROWLESS_PACKAGES = [
   "useragent",
   "connection-pool",
   "warden",
+  "controller-testing",
   "responders",
   "devise",
 ] as const;

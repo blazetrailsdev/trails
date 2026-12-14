@@ -916,6 +916,18 @@
       "wrapper.ts::Wrapper": "ConnectionPool::Wrapper"
     }
   },
+  "controller-testing": {
+    "rows": 5,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "integration.ts::Integration": "Trails::Controller::Testing::Integration",
+      "template-assertions.ts::TemplateAssertions": "Trails::Controller::Testing::TemplateAssertions",
+      "test-process.ts::TestProcess": "Trails::Controller::Testing::TestProcess",
+      "testing.ts::Testing": "Trails::Controller::Testing",
+      "trailtie.ts::Trailtie": "Trails::Controller::Testing::Trailtie"
+    }
+  },
   "dalli": {
     "rows": 30,
     "excluded": [],
