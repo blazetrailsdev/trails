@@ -1,5 +1,5 @@
-import { File, FileUtils, setEnv } from "@blazetrails/ruby-compat";
-import { describe, expect, it } from "vitest";
+import { File, FileUtils, env as ENV, setEnv } from "@blazetrails/ruby-compat";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dsl } from "./support/file-creation.js";
 import { FileList } from "../lib/file-list.js";
 import { Rake } from "../lib/rake-module.js";
@@ -14,6 +14,16 @@ const prerequisitesOf = (name: string) => Rake.application!.lookup(name)!.prereq
 
 describe("TestRakeTestTask", () => {
   useApplicationTestCase();
+  let previousTestopts: string | undefined;
+
+  beforeEach(() => {
+    previousTestopts = ENV["TESTOPTS"];
+    setEnv("TESTOPTS", undefined);
+  });
+
+  afterEach(() => {
+    setEnv("TESTOPTS", previousTestopts);
+  });
 
   it("initialize", () => {
     const tt = new TestTask(() => {});
@@ -70,6 +80,19 @@ describe("TestRakeTestTask", () => {
       });
 
       expect(await tt.fileList()).toEqual(["testfile.rb"]);
+    } finally {
+      setEnv("TEST", undefined);
+    }
+  });
+
+  it("file list env test multiple", async () => {
+    setEnv("TEST", "testfile.rb,othertestfile.rb");
+    try {
+      const tt = new TestTask((t) => {
+        t.pattern = "*";
+      });
+
+      expect(await tt.fileList()).toEqual(["testfile.rb", "othertestfile.rb"]);
     } finally {
       setEnv("TEST", undefined);
     }
@@ -178,6 +201,44 @@ describe("TestRakeTestTask", () => {
     expect(t.prerequisites).toEqual(["b"]);
     expect(t.orderOnlyPrerequisites).toEqual(["c"]);
     expect(await t.prerequisiteTasks()).toEqual([b, c]);
+  });
+
+  it("option list verbose without testopts", () => {
+    const tt = new TestTask((t) => {
+      t.verbose = true;
+    });
+    expect(tt.optionList()).toBe("-v");
+  });
+
+  it("option list verbose with testopts", () => {
+    setEnv("TESTOPTS", "--ci-reporter");
+    const tt = new TestTask((t) => {
+      t.verbose = true;
+    });
+    expect(tt.optionList()).toBe("--ci-reporter -v");
+  });
+
+  it("option list not verbose with testopts", () => {
+    setEnv("TESTOPTS", "--ci-reporter");
+    const tt = new TestTask((t) => {
+      t.verbose = false;
+    });
+    expect(tt.optionList()).toBe("--ci-reporter");
+  });
+
+  it("option list skips duplicate v", () => {
+    setEnv("TESTOPTS", "-v --ci-reporter");
+    const tt = new TestTask((t) => {
+      t.verbose = true;
+    });
+    expect(tt.optionList()).toBe("-v --ci-reporter");
+  });
+
+  it("option list verbose keyword overrides", () => {
+    const tt = new TestTask((t) => {
+      t.verbose = false;
+    });
+    expect(tt.optionList({ verbose: true })).toBe("-v");
   });
 
   it("task order only prerequisites key", async () => {

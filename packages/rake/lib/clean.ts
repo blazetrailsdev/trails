@@ -22,7 +22,7 @@ export const Cleaner = {
 
   async cleanup(fileName: string, opts: { verbose?: boolean } = {}): Promise<void> {
     try {
-      opts = { verbose: Rake.application!.options.trace, ...opts };
+      opts = { verbose: Rake.application!.options.trace!, ...opts };
       await FileUtils.rmRAsync(fileName, opts);
     } catch (ex) {
       if (!(ex instanceof StandardError)) throw ex;

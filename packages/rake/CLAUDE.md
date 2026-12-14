@@ -30,7 +30,7 @@ argue.
 ## TestTask runs `node`, which takes no `-w` or `-I`
 
 `Rake::TestTask#ruby_opts_string` prepends `-w` and `-I"lib"`
-(`vendor/rake/v13.4.2/lib/rake/testtask.rb:152-157`), and `FileUtils::RUBY` is
+(`vendor/rake/v13.4.2/lib/rake/testtask.rb:150-155`), and `FileUtils::RUBY` is
 `node`, which rejects both as bad options. `-w` ports as
 `--pending-deprecation`, Node's nearest switch. Node has no load-path switch, so `-I"#{lib_path}"` moves
 from `ruby_opts_string` to behind the `:rake` loader in `run_code`, and
@@ -41,7 +41,7 @@ loads. `rbFRequireFile` reads `LOAD_PATH`; a plain ES import does not. The
 same `LOAD_PATH` unshift on the test process's ruby-compat, and `:testrb` stays
 Rake's string and takes no `-I`, since `testrb` has no Node counterpart. The default `pattern` keeps `test/test*.rb`.
 
-`file_list`'s `@test_files.to_a` (`testtask.rb:134-145`) keeps an
+`file_list`'s `@test_files.to_a` (`testtask.rb:165-176`) keeps an
 `Array.isArray` arm: a JS Array answers no `toA`, a `FileList`'s is async
 (§ "FileList#to_ary reads a resolved list"), and `rbFArray` reads `to_ary`,
 which raises on a pending list, so no one call covers both receivers.
@@ -52,6 +52,6 @@ A runtime fact Node does not expose (root § "Runtime facts Node does not
 expose").
 
 `self.extend Rake::DSL`
-(`vendor/rake/v13.4.2/lib/rake/dsl_definition.rb:195`) extends the top-level
+(`vendor/rake/v13.4.2/lib/rake/dsl_definition.rb:196`) extends the top-level
 `self`. An ES module's top-level `this` is `undefined`, so rake exports
 `main`, the object a `Rakefile.ts` imports in its place.

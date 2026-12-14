@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  Pathname,
   RuntimeError,
   block,
   puts,
@@ -24,6 +25,7 @@ const SRCFILE2 = "xyz.c";
 const FTNFILE = "abc.f";
 const OBJFILE = "abc.o";
 const MINFILE = "abc.min.o";
+const FOOFILE = "foo";
 
 const rule = (key: unknown, value: unknown, action?: (t: Task, args: TaskArguments) => unknown) =>
   action ? dsl.rule(new Map([[key, value]]), block(action)) : dsl.rule(new Map([[key, value]]));
@@ -97,6 +99,14 @@ describe("TestRakeRules", () => {
   it("rule prereqs can be created by string", async () => {
     await createFile(SRCFILE);
     rule(".o", ".c", name);
+    await invoke(OBJFILE);
+    expect(runs).toEqual([OBJFILE]);
+  });
+
+  it("rule prereqs can be created by pathname", async () => {
+    await createFile(SRCFILE);
+    await createFile(FOOFILE);
+    rule(".o", [".c", new Pathname(FOOFILE)], name);
     await invoke(OBJFILE);
     expect(runs).toEqual([OBJFILE]);
   });
