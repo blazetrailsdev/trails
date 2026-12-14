@@ -250,6 +250,13 @@ describe("rubyToConventionTs", () => {
     );
   });
 
+  it("keeps zeitwerk's test directories below lib/zeitwerk", () => {
+    expect(rubyToConventionTs("lib/zeitwerk/test_nsfiles.rb", "zeitwerk")).toBe("nsfiles.test.ts");
+    expect(rubyToConventionTs("lib/zeitwerk/loader/file_system/test_ls.rb", "zeitwerk")).toBe(
+      "loader/file-system/ls.test.ts",
+    );
+  });
+
   it("drops solid_queue's and solid_cable's test bucket dirs", () => {
     expect(rubyToConventionTs("models/solid_queue/ready_execution_test.rb", "solid-queue")).toBe(
       "ready-execution.test.ts",

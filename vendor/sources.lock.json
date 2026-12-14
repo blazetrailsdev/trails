@@ -325,8 +325,8 @@
       "sha": "194d9cd5dd76607887b049cd474f9b2de690f695"
     },
     "zeitwerk": {
-      "ref": "v2.7.3",
-      "sha": "77c971c0f602bd0e5961d22dc7541d863737dbcb"
+      "ref": "v2.8.1",
+      "sha": "14e41437ca8e2966e1afb5305385ee976da8b400"
     }
   }
 }

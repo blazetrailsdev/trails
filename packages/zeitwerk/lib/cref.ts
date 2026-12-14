@@ -6,7 +6,13 @@ import {
   rbConstGet,
   rbModRemoveConst,
 } from "@blazetrails/ruby-compat/variable";
-import { constDefined, constSet, include, type Included } from "@blazetrails/ruby-compat/include";
+import {
+  constDefined,
+  constSet,
+  constSourceLocation,
+  include,
+  type Included,
+} from "@blazetrails/ruby-compat/include";
 import { RealModName } from "./real-mod-name.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -61,6 +67,14 @@ export class Cref {
 
   remove(): unknown {
     return rbModRemoveConst(this.mod, this.cname);
+  }
+
+  location(): string | null {
+    const location = constSourceLocation(this.mod, this.cname);
+    if (location != null && location.length !== 0) {
+      return location.join(":");
+    }
+    return null;
   }
 }
 

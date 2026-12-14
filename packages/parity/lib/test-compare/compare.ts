@@ -372,9 +372,15 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     );
   }
 
-  if (pkg === "chronic" || pkg === "builder" || pkg === "zeitwerk" || pkg === "connection-pool") {
+  if (pkg === "chronic" || pkg === "builder" || pkg === "connection-pool") {
     const base = path.basename(rubyFile, ".rb").replace(/^test_/, "");
     return base.replace(/_/g, "-") + ".test.ts";
+  }
+
+  if (pkg === "zeitwerk") {
+    const dir = path.dirname(rubyFile).replace(/^lib(\/zeitwerk)?(\/|$)/, "");
+    const base = path.basename(rubyFile, ".rb").replace(/^test_/, "");
+    return path.join(dir, `${base}.test.ts`).replace(/_/g, "-");
   }
 
   if (pkg === "tzinfo") {

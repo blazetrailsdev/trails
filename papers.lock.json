@@ -1076,7 +1076,7 @@
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
-        "zeitwerk@v2.7.3"
+        "zeitwerk@v2.8.1"
       ]
     },
     "@ioredis/commands@2.4.0": {

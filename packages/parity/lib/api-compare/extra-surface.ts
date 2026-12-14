@@ -1266,6 +1266,11 @@ function walkTsFileSurface(
  * synthesized mixin's member have no Ruby owner of their own and keep the
  * name match.
  *
+ * `railsBlocks` and `railsBlocksKeyed` are the same walk over the `.rb`'s
+ * public methods that take a block (`visibility: "block"`). A generator named
+ * there, on the same owner, stands in for that block, and CLAUDE.md § "A private
+ * generator may stand in for a block" requires its `@internal`.
+ *
  * A `#`-private field is a Ruby ivar, not surface, so it is not counted either.
  */
 export function countTsInternalNames(
@@ -1277,9 +1282,17 @@ export function countTsInternalNames(
   railsPrivate: ReadonlySet<string> = new Set(),
   names: string[] = [],
   railsPrivateKeyed?: ReadonlySet<string>,
+  railsBlocks: ReadonlySet<string> = new Set(),
+  railsBlocksKeyed: ReadonlySet<string> = new Set(),
 ): number {
   const isInternal = (m: MethodInfo, owner?: string): boolean =>
     m.internal === true &&
+    !(
+      m.generator === true &&
+      (owner === undefined
+        ? railsBlocks.has(m.name)
+        : isPrivateOwnerCredited(railsBlocksKeyed, railsBlocks, owner, m.isStatic === true, m.name))
+    ) &&
     m.declaredIn === undefined &&
     !m.name.startsWith("_") &&
     !m.name.startsWith("#") &&
@@ -1739,9 +1752,10 @@ export function collectAllowedNames(
    * entity names and the name-only tables (which are public surface) are not
    * gathered, and a delegated owner's private methods are kept. `"public"` is
    * the same walk keeping only Ruby public methods, which the privates lane
-   * reads for its `visibility` column.
+   * reads for its `visibility` column. `"block"` keeps only the public
+   * methods that take a block (`takesBlock`).
    */
-  visibility: "any" | "private" | "public" = "any",
+  visibility: "any" | "private" | "public" | "block" = "any",
   /**
    * Out-param: each method name a Ruby CLASS defines, keyed by that class and
    * whether it is a class or instance method there ({@link privateOwnerKey}),
@@ -1789,6 +1803,7 @@ export function collectAllowedNames(
       if (methodFile !== undefined && m.file !== methodFile) continue;
       if (visibility === "private" && m.visibility === "public") continue;
       if (visibility === "public" && m.visibility !== "public") continue;
+      if (visibility === "block" && !(m.visibility === "public" && m.takesBlock === true)) continue;
       // A Ruby OPERATOR (`*`, `<<`, `~@`) carries no canonical camelCase
       // spelling, so `rubyMethodCandidates` refuses it and the TS port of
       // `Arel::Math#*` reads as novel surface. The port is real and its
@@ -2811,7 +2826,7 @@ function buildPackageReport(
     );
     if (!(rubyFile !== null && foldsOntoPathMirror(rubyFile, expectedTs))) {
       const railsPrivateKeyed = new Set<string>();
-      const railsPrivate =
+      const railsNames = (visibility: "private" | "block", keyed: Set<string>): Set<string> =>
         rubyFile === null
           ? new Set<string>()
           : collectAllowedNames(
@@ -2827,9 +2842,12 @@ function buildPackageReport(
               rubyFile,
               [],
               undefined,
-              "private",
-              railsPrivateKeyed,
+              visibility,
+              keyed,
             );
+      const railsPrivate = railsNames("private", railsPrivateKeyed);
+      const railsBlocksKeyed = new Set<string>();
+      const railsBlocks = railsNames("block", railsBlocksKeyed);
       const internalNames: string[] = [];
       result.totalInternal += countTsInternalNames(
         expectedTs,
@@ -2840,6 +2858,8 @@ function buildPackageReport(
         railsPrivate,
         internalNames,
         railsPrivateKeyed,
+        railsBlocks,
+        railsBlocksKeyed,
       );
       if (internalNames.length > 0)
         result.internalFiles.push({ tsFile: expectedTs, names: internalNames });

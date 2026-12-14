@@ -44,6 +44,7 @@ export function configurationDigest(loader: Loader): string {
       ]),
       ignore: [...loader.ignoredGlobPatterns].map(relative).sort(),
       collapse: [...loader.collapseGlobPatterns].map(relative).sort(),
+      nsfile: loader.nsfile ?? undefined,
       inflector: rbObjClassname(loader.inflector),
       inflections: Object.entries(overrides ?? {}).sort(),
     }),
@@ -62,11 +63,12 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
     loader.manifest = null;
     loader.recomputeIgnoredPaths();
     loader.recomputeCollapseDirs();
+    loader.recomputeCollapseParents();
     loader.manifest = manifest;
 
     const roots = await loader.actualRoots();
     for (const [rootDir, rootNamespace] of Object.entries(roots)) {
-      await loader["defineAutoloadsForDir"](rootDir, rootNamespace);
+      await loader["defineAutoloadsForDir"](rootDir, rootNamespace, { external: true });
     }
 
     for (;;) {
@@ -75,8 +77,9 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
 
       for (const [abspath, cref] of pending) {
         seen.add(abspath);
+        if (loader["isAutoloadPathSetByMeFor"](cref) !== abspath) continue;
         const dirs = loader.namespaceDirs.delete(cref);
-        const file = await loader.isRuby(abspath);
+        const file = loader._fs.isJsExtension(abspath);
         constants[cref.path()] = {
           path: relative(abspath),
           export: file ? cref.cname : null,
@@ -89,7 +92,9 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
         };
         if (dirs != null) {
           const namespace = cref.set({});
-          for (const dir of dirs) await loader["defineAutoloadsForDir"](dir, namespace);
+          for (const dir of dirs) {
+            await loader["defineAutoloadsForDir"](dir, namespace, { external: false });
+          }
         }
       }
     }
@@ -117,7 +122,9 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
       ignoredEntries: [...ignoredEntries].sort(),
     };
   } finally {
-    for (const cref of Object.values(loader.autoloads)) cref.remove();
+    for (const cref of Object.values(loader.autoloads)) {
+      if (cref.isDefined()) cref.remove();
+    }
     loader.autoloads = {};
     loader.namespaceDirs.clear();
     loader.shadowedFiles.clear();

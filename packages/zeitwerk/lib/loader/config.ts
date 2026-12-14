@@ -1,6 +1,7 @@
 import { extend, type Extended } from "@blazetrails/ruby-compat/include";
 import { Internal } from "../internal.js";
 import { _generations } from "../core-ext/kernel.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -35,8 +36,8 @@ export const Config = {
 
     path = path.toString();
     const abspath = File.expandPath(path);
-    if (this.manifest != null || (await this.isDir(abspath))) {
-      this.raiseIfConflictingDirectory(abspath);
+    if (this.manifest != null || (await this._fs.isDir(abspath))) {
+      await this.raiseIfConflictingRootDir(abspath);
       if (this.manifest == null) {
         const realRoot = await getFs().realpath!(abspath);
         this._realRoots[realRoot] = abspath;
@@ -54,6 +55,30 @@ export const Config = {
 
   set tag(tag: unknown) {
     (this as unknown as Loader)._tag = tag == null ? "" : String(tag);
+  },
+
+  get nsfile(): string | null {
+    return (this as unknown as Loader)._nsfile;
+  },
+
+  set nsfile(nsfile: unknown) {
+    const loader = this as unknown as Loader;
+    if (nsfile != null) {
+      if (typeof nsfile !== "string") {
+        throw new TypeError("nsfiles must be strings");
+      }
+      if (!loader._fs.isJsExtension(nsfile)) {
+        throw new ArgumentError("nsfiles must have .rb extension");
+      }
+      if (File.basename(nsfile) !== nsfile) {
+        throw new ArgumentError("nsfiles must be basenames, not paths");
+      }
+      if (loader._fs.isHidden(nsfile)) {
+        throw new ArgumentError("nsfiles cannot be hidden");
+      }
+    }
+
+    loader._nsfile = nsfile ?? null;
   },
 
   dirs(
@@ -134,8 +159,9 @@ export const Config = {
     const synchronized = this.mutex.synchronize(() => {
       if (raised) return;
       for (const pattern of globPatterns as string[]) this.collapseGlobPatterns.add(pattern);
-      for (const path of this.expandGlobPatterns(globPatterns as string[]))
-        this.collapseDirs.add(path);
+      const newCollapseDirs = this.expandGlobPatterns(globPatterns as string[]);
+      for (const dir of newCollapseDirs) this.collapseDirs.add(dir);
+      for (const dir of newCollapseDirs) this.collapseParents.add(File.dirname(dir));
     });
     if (synchronized instanceof Promise) {
       raised = true;
@@ -190,9 +216,9 @@ export const Config = {
   isIgnores(this: Loader, abspath: string): boolean {
     if (this.ignoredPaths.size === 0) return false;
 
-    for (const path of this.walkUp(abspath)) {
+    for (const path of this._fs.walkUp(abspath)) {
       if (this.isIgnoredPath(path)) return true;
-      if (Object.hasOwn(this.roots, path)) return false;
+      if (this.isRootDir(path)) return false;
     }
 
     return false;
@@ -207,7 +233,7 @@ export const Config = {
   async actualRoots(this: Loader): Promise<Record<string, object>> {
     const roots: Record<string, object> = {};
     for (const [rootDir, rootNamespace] of Object.entries(this.roots)) {
-      if (this._manifestConstants == null && !(await this.isDir(rootDir))) continue;
+      if (this._manifestConstants == null && !(await this._fs.isDir(rootDir))) continue;
       if (this.isIgnoredPath(rootDir)) continue;
       roots[rootDir] = rootNamespace;
     }
@@ -220,20 +246,25 @@ export const Config = {
   },
 
   /** @internal */
-  isExcludedFromEagerLoad(this: Loader, abspath: string): boolean {
-    if (this.eagerLoadExclusions.size === 0) return false;
-
-    for (const path of this.walkUp(abspath)) {
-      if (this.eagerLoadExclusions.has(path)) return true;
-      if (Object.hasOwn(this.roots, path)) return false;
-    }
-
-    return false;
+  isCollapse(this: Loader, dir: string): boolean {
+    return this.collapseDirs.has(dir);
   },
 
   /** @internal */
-  isCollapse(this: Loader, dir: string): boolean {
-    return this.collapseDirs.has(dir);
+  isCollapseParent(this: Loader, dir: string): boolean {
+    return this.collapseParents.has(dir);
+  },
+
+  /** @internal */
+  isExcludedFromEagerLoad(this: Loader, abspath: string): boolean {
+    if (this.eagerLoadExclusions.size === 0) return false;
+
+    for (const path of this._fs.walkUp(abspath)) {
+      if (this.eagerLoadExclusions.has(path)) return true;
+      if (this.isRootDir(path)) return false;
+    }
+
+    return false;
   },
 
   /** @internal */
@@ -262,12 +293,22 @@ export const Config = {
     this.collapseDirs.clear();
     for (const dir of dirs) this.collapseDirs.add(dir);
   },
+
+  /** @internal */
+  recomputeCollapseParents(this: Loader): void {
+    this.collapseParents.clear();
+    for (const dir of this.collapseDirs) this.collapseParents.add(File.dirname(dir));
+  },
 };
 
 extend(Config, Internal);
 const self = Config as typeof Config & Extended<typeof Internal>;
 self.internal("roots");
 self.internal("isIgnores");
+self.internal("isIgnoredPath");
+self.internal("isRootDir");
+self.internal("isCollapse");
+self.internal("isCollapseParent");
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Config, null, "Zeitwerk::Loader::Config"]]);

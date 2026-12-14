@@ -9,7 +9,6 @@ import {
 } from "@blazetrails/ruby-compat";
 import { autoloadGet } from "../../lib/core-ext/kernel.js";
 import { Cref } from "../../lib/cref.js";
-import { SetupRequired } from "../../lib/error.js";
 import { Loader } from "../../lib/loader.js";
 import { Registry } from "../../lib/registry.js";
 
@@ -54,11 +53,7 @@ const topLevelConstants = new Set(Object.keys(TopLevel));
 
 export async function resetConstants(): Promise<void> {
   for (const loader of Registry.loaders) {
-    try {
-      await loader.unload();
-    } catch (error) {
-      if (!(error instanceof SetupRequired)) throw error;
-    }
+    await loader.__unload();
   }
   for (const cname of Object.keys(TopLevel)) {
     if (!topLevelConstants.has(cname)) delete (TopLevel as Record<string, unknown>)[cname];
@@ -82,7 +77,10 @@ export async function teardown(): Promise<void> {
   resetExplicitNamespace();
 }
 
-export async function withFiles(files: [string, string?][], block: () => unknown): Promise<void> {
+export async function withFiles(
+  files: [string, string?][],
+  block: (cwd: string) => unknown,
+): Promise<void> {
   const pwd = Dir.pwd();
   const tmp = Dir.mktmpdir("zeitwerk");
   Dir.chdir(tmp);
@@ -92,7 +90,7 @@ export async function withFiles(files: [string, string?][], block: () => unknown
       FileUtils.mkdirP(File.dirname(fname));
       File.write(fname, contents ?? "");
     }
-    await block();
+    await block(Dir.pwd());
   } finally {
     globalThis.$get = undefined;
     Dir.chdir(pwd);
@@ -117,9 +115,9 @@ export async function withSetup(
   loader: Loader,
   files: [string, string?][],
   { dirs, namespace = Object }: { dirs?: string[]; namespace?: object },
-  block: () => unknown,
+  block: (cwd: string) => unknown,
 ): Promise<void> {
-  await withFiles(files, async () => {
+  await withFiles(files, async (cwd) => {
     const roots = dirs ?? [...new Set(files.map(([file]) => /^(rd\d+)\//.exec(file)?.[1] ?? "."))];
     for (const dir of roots) await loader.pushDir(dir, { namespace });
 
@@ -128,11 +126,14 @@ export async function withSetup(
       if (File.basename(file) === "ignored.ts") loader.ignore(file);
       else if (ignored != null) loader.ignore(ignored[1]);
 
-      const collapsed = /^(collapsed|.+\/collapsed)\//.exec(file);
-      if (collapsed != null) loader.collapse(collapsed[1]);
+      const segments = file.split("/");
+      const collapsed = segments.flatMap((segment, i) =>
+        segment === "collapsed" ? [segments.slice(0, i + 1).join("/")] : [],
+      );
+      if (collapsed.length !== 0) loader.collapse(collapsed);
     }
 
     await loader.setup();
-    await block();
+    await block(cwd);
   });
 }

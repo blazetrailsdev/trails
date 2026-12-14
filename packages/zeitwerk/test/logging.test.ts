@@ -1,4 +1,4 @@
-import { Dir, File, stdout } from "@blazetrails/ruby-compat";
+import { File, stdout } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { require } from "../lib/core-ext/kernel.js";
 import { Cref } from "../lib/cref.js";
@@ -47,7 +47,7 @@ describe("TestLogging", () => {
       return true;
     });
     try {
-      await assertLogged(new RegExp(`${message}\n`), () => loader.log(message));
+      await assertLogged(new RegExp(`${message}\n`), () => loader.__log(() => message));
     } finally {
       write.mockRestore();
     }
@@ -57,14 +57,14 @@ describe("TestLogging", () => {
     loader.logger = { call: print };
 
     const message = "test message :call";
-    await assertLogged(message, () => loader.log(message));
+    await assertLogged(message, () => loader.__log(() => message));
   });
 
   it("accepts objects that respond to :debug", async () => {
     loader.logger = { debug: print };
 
     const message = "test message :debug";
-    await assertLogged(message, () => loader.log(message));
+    await assertLogged(message, () => loader.__log(() => message));
   });
 
   it("new loaders get assigned the default global logger", () => {
@@ -185,29 +185,13 @@ describe("TestLogging", () => {
     });
   });
 
-  it("logs files shadowed by autoloads", async () => {
-    const files: [string, string][] = [
-      ["a/foo.ts", 'export const Foo = "a"'],
-      ["b/foo.ts", 'export const Foo = "b"'],
-    ];
-    await withFiles(files, async () => {
-      await newLoader({ dirs: "a" });
-      await assertLogged(
-        /file .*?\/b\/foo\.ts is ignored because .*?\/a\/foo\.ts has precedence/,
-        async () => {
-          await loader.pushDir("b");
-          await loader.setup();
-        },
-      );
-    });
-  });
-
   it("logs files shadowed by already defined constants", async () => {
     new Cref(Object, "X").set(1);
     await withFiles([["x.ts", "export const X = 1"]], async () => {
       await loader.pushDir(".");
-      await assertLogged(/file .*?\/x\.ts is ignored because X is already defined/, () =>
-        loader.setup(),
+      await assertLogged(
+        /file .*?\/x\.ts is ignored because X is already defined \(unknown location\)/,
+        () => loader.setup(),
       );
     });
   });
@@ -225,8 +209,8 @@ describe("TestLogging", () => {
   });
 
   it("logs when eager loading a directory starts", async () => {
-    await withFiles([], async () => {
-      await assertLogged(new RegExp(`eager load directory ${Dir.pwd()} start`), async () => {
+    await withFiles([], async (cwd) => {
+      await assertLogged(new RegExp(`eager load directory ${cwd} start`), async () => {
         await loader.pushDir(".");
         await loader.setup();
         await loader.eagerLoadDir(".");
@@ -235,8 +219,8 @@ describe("TestLogging", () => {
   });
 
   it("logs when eager loading a directory ends", async () => {
-    await withFiles([], async () => {
-      await assertLogged(new RegExp(`eager load directory ${Dir.pwd()} end`), async () => {
+    await withFiles([], async (cwd) => {
+      await assertLogged(new RegExp(`eager load directory ${cwd} end`), async () => {
         await loader.pushDir(".");
         await loader.setup();
         await loader.eagerLoadDir(".");

@@ -1,5 +1,6 @@
 import { File, Pathname } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Inflector } from "../lib/inflector.js";
 import type { Loader } from "../lib/loader.js";
 import { isRequired, newLoader, teardown, withSetup } from "./support/loader-test.js";
 
@@ -152,6 +153,29 @@ describe("TestLoadFileErrors", () => {
     await withSetup(s.loader, files, { dirs: ["rd1"] }, async () => {
       const e = await assertRaises(s.loader.loadFile("external/x.ts"));
       expect(e.message).toEqual(`I do not manage ${File.expandPath("external/x.ts")}`);
+    });
+  });
+
+  it("does not inflect ancestor directories if the file is unmanaged", async () => {
+    let called = false;
+
+    s.loader.inflector = new (class extends Inflector {
+      override camelize(basename: string, abspath: string): string {
+        called = true;
+        return super.camelize(basename, abspath);
+      }
+    })();
+
+    const files: Files = [
+      ["rd1/x.ts", "export const X = 1"],
+      ["external/x.ts", ""],
+    ];
+    await withSetup(s.loader, files, { dirs: ["rd1"] }, async () => {
+      called = false;
+
+      const e = await assertRaises(s.loader.loadFile("external/x.ts"));
+      expect(e.message).toEqual(`I do not manage ${File.expandPath("external/x.ts")}`);
+      expect(!called).toBeTruthy();
     });
   });
 

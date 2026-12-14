@@ -9,7 +9,7 @@ import {
 } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Cref } from "../lib/cref.js";
-import { Error as ZeitwerkError } from "../lib/error.js";
+import { ConflictingNamespaceDefinitionError, Error as ZeitwerkError } from "../lib/error.js";
 import type { Loader } from "../lib/loader.js";
 import {
   buildManifest,
@@ -54,10 +54,10 @@ describe("autoload artifacts", () => {
 
   const cref = (cname: string) => new Cref(Object, cname);
 
-  const fresh = async () => {
+  const fresh = async (dirs = ["."]) => {
     loader.unregister();
     const reader = await newLoader({ setup: false });
-    await reader.pushDir(".");
+    for (const dir of dirs) await reader.pushDir(dir);
     return reader;
   };
 
@@ -127,6 +127,105 @@ describe("autoload artifacts", () => {
       expect(cref("X").isAutoload()).toEqual(File.expandPath("x.ts"));
       expect(reader.namespaceDirs.get(cref("Admin"))).toEqual([File.expandPath("admin")]);
       expect(Registry.explicitNamespaces.isRegistered(cref("M"))).toBe(reader);
+    });
+  });
+
+  it("setup reads an nsfile's row as the namespace its directory names", async () => {
+    const files: [string, string?][] = [
+      ["widget/parts/ns.ts", "export class Widget {}"],
+      ["widget/x.ts", "export const X = 1"],
+    ];
+    await withFiles(files, async () => {
+      loader.nsfile = "ns.ts";
+      loader.collapse("widget/parts");
+      await loader.pushDir(".");
+      const manifest = await buildManifest(loader);
+      expect(manifest.constants.Widget).toEqual({
+        path: "widget/parts/ns.ts",
+        export: "Widget",
+        kind: "explicit",
+        dirs: ["widget"],
+      });
+
+      const reader = await fresh();
+      reader.manifest = manifest;
+      reader.collapse("widget/parts");
+      await expect(reader.setup()).rejects.toThrow(ZeitwerkError);
+
+      reader.nsfile = "ns.ts";
+      await reader.setup();
+      expect(await reader.loadFile("widget/parts/ns.ts")).toBe(
+        await reader.loadFile("widget/parts/ns.ts"),
+      );
+      expect(await reader.loadFile("widget/x.ts")).toEqual(1);
+      expect(await reader.cpathExpectedAt("widget/parts/ns.ts")).toEqual("Widget");
+    });
+  });
+
+  it("setup raises when an nsfile's namespace is already defined", async () => {
+    await withFiles([["widget/ns.ts", "export class Widget {}"]], async () => {
+      loader.nsfile = "ns.ts";
+      await loader.pushDir(".");
+      const manifest = await buildManifest(loader);
+
+      const reader = await fresh();
+      reader.nsfile = "ns.ts";
+      reader.manifest = manifest;
+      cref("Widget").set({});
+      await expect(reader.setup()).rejects.toThrow(ConflictingNamespaceDefinitionError);
+    });
+  });
+
+  it.each([
+    ["a directory", "b/widget/ns.ts", "b/widget/y.ts"],
+    ["a collapsed directory", "b/parts/widget/ns.ts", "b/parts/widget/y.ts"],
+  ])("builds an nsfile found after its namespace's directory in %s", async (_name, ns, y) => {
+    const files: [string, string?][] = [
+      ["a/widget/x.ts", "export const X = 1"],
+      [ns, "export class Widget {}"],
+      [y, "export const Y = 2"],
+    ];
+    await withFiles(files, async () => {
+      loader.nsfile = "ns.ts";
+      loader.collapse("b/parts");
+      await loader.pushDir("a");
+      await loader.pushDir("b");
+      const manifest = await buildManifest(loader);
+      expect(manifest.constants.Widget).toEqual({
+        path: ns,
+        export: "Widget",
+        kind: "explicit",
+        dirs: ["a/widget", File.dirname(ns)],
+      });
+      expect(cref("Widget").isDefined()).toBe(false);
+
+      const reader = await fresh(["a", "b"]);
+      reader.nsfile = "ns.ts";
+      reader.collapse("b/parts");
+      reader.manifest = manifest;
+      await reader.setup();
+      expect(await reader.loadFile("a/widget/x.ts")).toEqual(1);
+      expect(await reader.loadFile(y)).toEqual(2);
+    });
+  });
+
+  it("setup passes an nsfile whose namespace its managed parent defines", async () => {
+    const files: [string, string?][] = [
+      ["widget.ts", "export class Widget { static Sub = {}; }"],
+      ["widget/sub/ns.ts", "export class Sub {}"],
+      ["widget/sub/x.ts", "export const X = 1"],
+    ];
+    await withFiles(files, async () => {
+      loader.nsfile = "ns.ts";
+      await loader.pushDir(".");
+      const manifest = await buildManifest(loader);
+
+      const reader = await fresh();
+      reader.nsfile = "ns.ts";
+      reader.manifest = manifest;
+      await reader.setup();
+      expect(await reader.loadFile("widget/sub/x.ts")).toEqual(1);
+      expect(reader.isShadowedFile(File.expandPath("widget/sub/ns.ts"))).toBe(false);
     });
   });
 

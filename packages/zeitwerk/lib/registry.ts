@@ -14,6 +14,7 @@ const loaders = new Loaders();
 const autoloads = new Autoloads();
 const explicitNamespaces = new ExplicitNamespaces();
 const inceptions = new Inceptions();
+const mutex = new Mutex();
 
 export const Registry = {
   Autoloads,
@@ -45,6 +46,37 @@ export const Registry = {
     for (const [packageFile, l] of Object.entries(this.loadersByPackageFile)) {
       if (l === loader) delete this.loadersByPackageFile[packageFile];
     }
+  },
+
+  /** @missingRailsCall each_key — PERMANENT */
+  async isConflictingRootDir(loader: Loader, newRootDir: string): Promise<Loader | null> {
+    return mutex.synchronize(() => {
+      for (const existingLoader of this.loaders) {
+        if (existingLoader === loader) continue;
+
+        for (const existingRootDir of Object.keys(existingLoader.__roots)) {
+          if (!newRootDir.startsWith(existingRootDir) && !existingRootDir.startsWith(newRootDir)) {
+            continue;
+          }
+
+          const newRootDirSlash = `${newRootDir}/`;
+          const existingRootDirSlash = `${existingRootDir}/`;
+          if (
+            !newRootDirSlash.startsWith(existingRootDirSlash) &&
+            !existingRootDirSlash.startsWith(newRootDirSlash)
+          ) {
+            continue;
+          }
+
+          if (loader.__isIgnores(existingRootDir)) continue;
+          if (existingLoader.__isIgnores(newRootDir)) break;
+
+          return existingLoader;
+        }
+      }
+
+      return null;
+    });
   },
 
   /** @noRailsEquivalent PERMANENT */

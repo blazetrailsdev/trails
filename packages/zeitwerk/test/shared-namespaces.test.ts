@@ -52,14 +52,10 @@ describe("TestSharedNamespaces", () => {
   it("autoloads from a shared explicit namespace", async () => {
     const mod = class M {} as unknown as Constants;
     top.M = mod;
-    const files: [string, string][] = [
-      ["m.ts", "export class M {}"],
-      ["m/x.ts", "export const X = true"],
-    ];
+    const files: [string, string][] = [["m/x.ts", "export const X = true"]];
     await withSetup(loader, files, {}, async () => {
       expect(await get(top.M, "X")).toBeTruthy();
       await loader.reload();
-      expect(top.M).toBe(mod);
       expect(await get(top.M, "X")).toBeTruthy();
     });
   });

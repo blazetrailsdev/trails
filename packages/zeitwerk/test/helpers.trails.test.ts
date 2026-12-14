@@ -6,48 +6,38 @@ import { newLoader, teardown, withFiles } from "./support/loader-test.js";
 describe("Zeitwerk::Loader::Helpers", () => {
   afterEach(teardown);
 
-  it("ruby? answers source files only", async () => {
+  it("rb_extension? answers source files only", async () => {
     const loader = await newLoader({ setup: false });
-    await withFiles(
-      [["post.ts"], ["post.js"], ["alone.js"], ["post.d.ts"], ["post.test.ts"], ["x.rb"]],
-      async () => {
-        expect(await loader.isRuby("post.ts")).toBe(true);
-        expect(await loader.isRuby("alone.js")).toBe(true);
-        expect(await loader.isRuby("post.js")).toBe(false);
-        expect(await loader.isRuby("post.d.ts")).toBe(false);
-        expect(await loader.isRuby("post.test.ts")).toBe(false);
-        expect(await loader.isRuby("x.rb")).toBe(false);
-      },
-    );
+    expect(loader._fs.isJsExtension("post.ts")).toBe(true);
+    expect(loader._fs.isJsExtension("post.js")).toBe(true);
+    expect(loader._fs.isJsExtension("post.d.ts")).toBe(false);
+    expect(loader._fs.isJsExtension("post.test.ts")).toBe(false);
+    expect(loader._fs.isJsExtension("x.rb")).toBe(false);
   });
 
-  it("ls yields Ruby's basename, sorted, skipping what is not source", async () => {
+  it("ls skips what is not source, and a file compiled beside its source", async () => {
     const loader = await newLoader({ setup: false });
     await withFiles(
-      [["html-parser.ts"], ["a/b.ts"], ["empty/notes.txt"], [".hidden.ts"], ["ignored.ts"]],
+      [["html-parser.ts"], ["post.ts"], ["post.js"], ["alone.js"], ["post.d.ts"], ["post.test.ts"]],
       async () => {
-        loader.ignore("ignored.ts");
         const seen: [string, string][] = [];
-        await loader.ls(Dir.pwd(), (b, _a, t) => {
+        await loader._fs.ls(Dir.pwd(), {}, (b, _a, t) => {
           seen.push([b, t]);
         });
         expect(seen).toEqual([
-          ["a", "directory"],
-          ["html_parser.ts", "file"],
+          ["alone.js", "file"],
+          ["html-parser.ts", "file"],
+          ["post.ts", "file"],
         ]);
       },
     );
   });
 
-  it("walk_up climbs to the root", async () => {
-    expect([...(await newLoader({ setup: false })).walkUp("/a/b")]).toEqual(["/a/b", "/a", "/"]);
-  });
-
   it("cname_for inflects and validates", async () => {
     const loader = await newLoader({ setup: false });
-    expect(await loader.cnameFor("html_parser", "/x/html-parser.ts")).toBe("HtmlParser");
-    await expect(loader.cnameFor("1x", "/x/1x.ts")).rejects.toThrow(NameError);
-    await expect(loader.cnameFor("1x", "/x/1x.ts")).rejects.toThrow(
+    expect(loader.cnameFor("html-parser", "/x/html-parser.ts")).toBe("HtmlParser");
+    expect(() => loader.cnameFor("1x", "/x/1x.ts")).toThrow(NameError);
+    expect(() => loader.cnameFor("1x", "/x/1x.ts")).toThrow(
       "wrong constant name 1x inferred by Zeitwerk::Inflector from file",
     );
   });
@@ -61,7 +51,7 @@ describe("Zeitwerk::Loader::Config", () => {
     const lines: string[] = [];
     loader.tag = "main";
     loader.logger = (message) => lines.push(message);
-    loader.log("hi");
+    loader.log(() => "hi");
     expect(lines).toEqual(["Zeitwerk@main: hi"]);
   });
 });

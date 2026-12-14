@@ -43,4 +43,17 @@ describe("TestMultipleLoaders", () => {
       expect(await get(await get(foo, "Bar"), "Baz")).toBeTruthy();
     });
   });
+
+  it("raises if a file is shadowed by an autoload from by a different loader", async () => {
+    const files: [string, string][] = [
+      ["a/x.ts", 'export const X = "a"'],
+      ["b/x.ts", 'export const X = "b"'],
+    ];
+    await withFiles(files, async () => {
+      await newLoader({ dirs: "a" });
+      await newLoader({ dirs: "b" });
+
+      expect(await get(Object, "X")).toEqual("a");
+    });
+  });
 });

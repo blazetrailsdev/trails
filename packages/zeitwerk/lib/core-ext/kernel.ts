@@ -57,9 +57,9 @@ function _reloadingLoader(path: string): Loader | undefined {
     for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
       if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
       if (loader.isIgnores(rootDir + path.slice(realRoot.length))) continue;
-      if (!/\.[jt]s$/.test(path) || /\.d\.ts$|\.test\.[jt]s$/.test(path)) continue;
+      if (!loader._fs.isJsExtension(path)) continue;
       const segments = path.slice(realRoot.length + 1).split(getPath().sep);
-      if (segments.some((segment) => loader.isHidden(segment))) continue;
+      if (segments.some((segment) => loader._fs.isHidden(segment))) continue;
       return loader;
     }
   }
@@ -163,7 +163,7 @@ Kernel.zeitwerkOriginalRequire = zeitwerkOriginalRequire;
 export async function require(path: string): Promise<boolean> {
   let loader = Registry.autoloads.isRegistered(path);
   if (loader != null) {
-    if (await loader.isRuby(path)) {
+    if (/\.[jt]s$/.test(path)) {
       const required = await zeitwerkOriginalRequire(path);
       if (required) await loader.__onFileAutoloaded(path);
       return required;

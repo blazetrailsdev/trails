@@ -148,8 +148,7 @@ npm `memjs` until the protocol layer is ported.
 Railties asks for `zeitwerk ~> 2.6`
 (`vendor/rails/v8.1.4.1/railties/railties.gemspec:46`), and
 `vendor/rails/v8.1.4.1/Gemfile.lock:676` resolves zeitwerk (2.8.1). RFC 0213 ports it as
-`@blazetrails/zeitwerk`. `compareApi` and `compareTests` are off until
-`zeitwerk-package-skeleton-and-inflector` creates that package.
+`@blazetrails/zeitwerk`, which `compareApi` and `compareTests` measure.
 
 ## `vendor/bcrypt-ruby/` — the BCrypt anchor
 

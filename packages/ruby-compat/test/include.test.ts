@@ -30,6 +30,7 @@ import {
   rbObjIsKindOf,
   constDefined,
   constSet,
+  constSourceLocation,
   prepend,
   extend,
   included,
@@ -1585,6 +1586,15 @@ describe("Module#const_defined?", () => {
       if (constDefined(Object, "ConstDefinedTrailsDb", false))
         rbModRemoveConst(Object, "ConstDefinedTrailsDb");
     }
+  });
+
+  it("constSourceLocation answers an empty array for a constant and null for none", () => {
+    class Topic {}
+    class Reply extends Topic {}
+    constSet(Topic, "Generated", 1);
+    expect(constSourceLocation(Topic, "Generated")).toEqual([]);
+    expect(constSourceLocation(Reply, "Generated", false)).toBeNull();
+    expect(constSourceLocation(Topic, "ConstSourceLocationNope")).toBeNull();
   });
 
   it("looks at the module alone when recur is false", () => {

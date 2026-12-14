@@ -1,5 +1,6 @@
 import "@blazetrails/vitest-matchers/setup";
 import "@blazetrails/vitest-matchers";
+import { TopLevel } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Loader } from "../lib/loader.js";
 import { get, newLoader, teardown, withSetup } from "./support/loader-test.js";
@@ -53,16 +54,6 @@ describe("TestTopLevel", () => {
     });
   });
 
-  it("autoloads only the first of multiple occurrences", async () => {
-    const files: [string, string][] = [
-      ["rd1/user.ts", 'export const User = "model"'],
-      ["rd2/user.ts", 'export const User = "decorator"'],
-    ];
-    await withSetup(loader, files, {}, async () => {
-      expect(await get(Object, "User")).toEqual("model");
-    });
-  });
-
   it("anything other than Ruby and visible directories is ignored", async () => {
     const files: [string, string][] = [
       ["x.txt", ""],
@@ -79,6 +70,25 @@ describe("TestTopLevel", () => {
     ];
     await withSetup(loader, files, {}, () => {
       expect(loader.autoloads).toBeEmpty();
+    });
+  });
+
+  it("shadowed file managed by the loader", async () => {
+    const files: [string, string][] = [
+      ["rd1/x.ts", 'export const X = "rd1"'],
+      ["rd2/x.ts", 'export const X = "rd2"'],
+    ];
+    await withSetup(loader, files, {}, async () => {
+      expect(await get(Object, "X")).toEqual("rd1");
+    });
+  });
+
+  it("file shadowed by an already defined constant", async () => {
+    const top = TopLevel as Record<string, unknown>;
+    const string = (top.String = class {});
+
+    await withSetup(loader, [["string.ts"]], {}, () => {
+      expect(top.String).toEqual(string);
     });
   });
 });

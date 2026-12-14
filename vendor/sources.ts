@@ -735,7 +735,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/fxn/zeitwerk.git",
-      ref: "v2.7.3",
+      ref: "v2.8.1",
     },
     packages: [
       {

@@ -93,8 +93,8 @@ describe("TestUnload", () => {
       ],
       ["rd1/user.ts", "export class User {}"],
       ["rd1/api/v1/users-controller.ts", "export class UsersController {}"],
-      ["rd1/admin/root.ts", "export class Root {}"],
-      ["rd2/user.ts", "export class User {}"],
+      ["rd2/admin.ts", "export const Admin = class {}"],
+      ["rd2/admin/root.ts", "export class Root {}"],
     ];
     await withFiles(files, async () => {
       await withLoadPath(".", async () => {
@@ -165,22 +165,6 @@ describe("TestUnload", () => {
       await la.unload();
       expect(Registry.explicitNamespaces.isRegistered(crefM)).toBeNull();
       expect(Registry.explicitNamespaces.isRegistered(crefX) === lb).toBeTruthy();
-    });
-  });
-
-  it("unload clears the set of shadowed files", async () => {
-    const files: [string, string][] = [
-      ["a/m.ts", "export class M {}"],
-      ["b/m.ts", "export class M {}"],
-    ];
-    await withFiles(files, async () => {
-      await loader.pushDir("a");
-      await loader.pushDir("b");
-      await loader.setup();
-
-      expect(loader.shadowedFiles.size !== 0).toBeTruthy();
-      await loader.unload();
-      expect(loader.shadowedFiles.size === 0).toBeTruthy();
     });
   });
 
