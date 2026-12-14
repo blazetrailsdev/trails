@@ -146,6 +146,7 @@ export async function runRubyExtractShared(cwd: string = ROOT): Promise<void> {
   if (sharedDir && key) {
     const cached = await readSharedFor(sharedDir, "rails-api", key, ROOT);
     if (cached !== null) {
+      await mkdir(OUTPUT_DIR, { recursive: true });
       await writeFile(railsOut, cached);
       process.stdout.write("Rails manifest served from shared cross-worktree cache\n");
       return;
