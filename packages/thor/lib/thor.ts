@@ -825,6 +825,7 @@ export class Thor {
     }
   }
 
+  /** @missingRailsName class — PERMANENT */
   tree(this: Thor & Host): void {
     this.buildCommandTree(this.constructor as ThorClass, "");
   }

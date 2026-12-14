@@ -1,6 +1,6 @@
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbPlus } from "@blazetrails/ruby-compat/numeric";
 import { rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -74,9 +74,7 @@ export class InjectIntoFile extends EmptyDirectory {
 
     this.replacement = (typeof data === "function" ? data() : data) as string | Promise<string>;
     if (!(this.flag instanceof RegExp)) this.flag = regexpEscape(this.flag);
-    this._errorOnNoChange = Object.hasOwn(this.config, "errorOnNoChange")
-      ? this.config["errorOnNoChange"]
-      : false;
+    this._errorOnNoChange = fetch(this.config, "errorOnNoChange", false);
   }
 
   override async invokeBang(): Promise<void> {
