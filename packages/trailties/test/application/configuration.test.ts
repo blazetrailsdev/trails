@@ -1319,10 +1319,10 @@ Trails.application!.configure(function () {
   });
 
   it("loading the first existing database configuration available", async () => {
-    await writeFile(join(appPath, "config", "database.ts"), "export default {};\n");
+    await writeFile(join(appPath, "config", "database.yml"), "");
     const application = await app("development");
-    application.config.paths().add("config/database", { with: "config/nonexistent.ts" });
-    application.config.paths().get("config/database")!.push("config/database.ts");
+    application.config.paths().add("config/database", { with: "config/nonexistent.yml" });
+    application.config.paths().get("config/database")!.push("config/database.yml");
 
     expect(await Trails.application!.config.databaseConfiguration()).toBeInstanceOf(Object);
   });
@@ -1336,7 +1336,7 @@ Trails.application!.configure(function () {
   });
 
   it("load_database_yaml returns blank hash if configuration file is blank", async () => {
-    await writeFile(join(appPath, "config", "database.ts"), "");
+    await writeFile(join(appPath, "config", "database.yml"), "");
     await app("development");
     expect(await Trails.application!.config.loadDatabaseYaml()).toEqual({});
   });
@@ -1358,8 +1358,14 @@ Trails.application!.configure(function () {
 
   it("loads database.yml using shared keys", async () => {
     await writeFile(
-      join(appPath, "config", "database.ts"),
-      `export default { shared: { username: "bobby", adapter: "sqlite3" }, development: { database: "dev_db" } };`,
+      join(appPath, "config", "database.yml"),
+      `shared:
+  username: bobby
+  adapter: sqlite3
+
+development:
+  database: 'dev_db'
+`,
     );
 
     await app("development");
@@ -1375,8 +1381,12 @@ Trails.application!.configure(function () {
 
   it("loads database.yml using shared keys for undefined environments", async () => {
     await writeFile(
-      join(appPath, "config", "database.ts"),
-      `export default { shared: { username: "bobby", adapter: "sqlite3", database: "dev_db" } };`,
+      join(appPath, "config", "database.yml"),
+      `shared:
+  username: bobby
+  adapter: sqlite3
+  database: 'dev_db'
+`,
     );
 
     await app("development");
@@ -1392,8 +1402,15 @@ Trails.application!.configure(function () {
 
   it("loads database.yml using shared keys with a 3-tier config", async () => {
     await writeFile(
-      join(appPath, "config", "database.ts"),
-      `export default { shared: { username: "bobby", adapter: "sqlite3" }, development: { primary: { database: "dev_db" } } };`,
+      join(appPath, "config", "database.yml"),
+      `shared:
+  username: bobby
+  adapter: sqlite3
+
+development:
+  primary:
+    database: 'dev_db'
+`,
     );
 
     await app("development");
@@ -1409,8 +1426,19 @@ Trails.application!.configure(function () {
 
   it("loads database.yml using 3-tier shared keys with a 3-tier config", async () => {
     await writeFile(
-      join(appPath, "config", "database.ts"),
-      `export default { shared: { one: { migrations_path: "db/one" }, two: { migrations_path: "db/two" } }, development: { one: { adapter: "sqlite3" }, two: { adapter: "sqlite3" } } };`,
+      join(appPath, "config", "database.yml"),
+      `shared:
+  one:
+    migrations_path: "db/one"
+  two:
+    migrations_path: "db/two"
+
+development:
+  one:
+    adapter: sqlite3
+  two:
+    adapter: sqlite3
+`,
     );
 
     await app("development");
@@ -1421,6 +1449,31 @@ Trails.application!.configure(function () {
     >;
     expect(arConfig["development"]["one"]["migrations_path"]).toBe("db/one");
     expect(arConfig["development"]["two"]["migrations_path"]).toBe("db/two");
+  });
+
+  it("loads 3-tier database.yml when a connection is absent from the shared subsections", async () => {
+    await writeFile(
+      join(appPath, "config", "database.yml"),
+      `shared:
+  one:
+    migrations_path: "db/one"
+
+development:
+  one:
+    adapter: sqlite3
+  two:
+    adapter: sqlite3
+`,
+    );
+
+    await app("development");
+
+    const arConfig = (await Trails.configuration!.databaseConfiguration()) as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
+    expect(arConfig["development"]["one"]["migrations_path"]).toBe("db/one");
+    expect(arConfig["development"]["two"]["adapter"]).toBe("sqlite3");
   });
 
   it("config.action_mailer.show_previews defaults to true in development", async () => {
@@ -1567,8 +1620,12 @@ Trails.application!.configure(function () {
 
   it("setup_initial_database_yaml does not print a warning", async () => {
     await writeFile(
-      join(appPath, "config", "database.ts"),
-      `import { Trails } from "@blazetrails/trailties";\nexport default { [Trails.env.toString()]: { username: "bobby", adapter: "sqlite3", database: "dev_db" } };\n`,
+      join(appPath, "config", "database.yml"),
+      `<%= Trails.env %>:
+  username: bobby
+  adapter: sqlite3
+  database: 'dev_db'
+`,
     );
     await app("development");
 

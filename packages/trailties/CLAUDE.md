@@ -586,6 +586,15 @@ install generator
 engine reads, and its `template` call carries `@missingRailsArgs template —
 PERMANENT`. Ruled by the operator on 2026-12-01.
 
+The database configuration is the exception: it keeps Rails'
+`config/database.yml`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/application/configuration.rb:416`)
+beside the module. `paths["config/database"]` lists `config/database.ts` (or
+its compiled `.js`) first and `config/database.yml` second, and
+`databaseConfiguration` / `loadDatabaseYaml` read the first that exists, the
+`.yml` through `ActiveSupport::ConfigurationFile.parse`. `trails new` still
+writes `config/database.ts`. Ruled by the operator on 2026-12-14.
+
 ## A sqlite `db:drop` in a read-only directory fails upstream too (`dbs_test.rb`'s bad permissions)
 
 `test "db:drop failure because bad permissions"`

@@ -17,6 +17,7 @@ import {
   setUtcToLocalReturnsUtcOffsetTimes,
   SimpleFormatter,
 } from "@blazetrails/activesupport";
+import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
 import { HTML } from "@blazetrails/html-sanitizer";
 import * as Nokogiri from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -64,6 +65,16 @@ type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 
 /** @noRailsEquivalent PERMANENT */
 export const LOAD_DEFAULTS_VERSION = "8.0";
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _toPlainObject(object: unknown): unknown {
+  if (Array.isArray(object)) return object.map(_toPlainObject);
+  if (!(object instanceof Map)) return object;
+  return Object.fromEntries([...object].map(([k, v]) => [String(k), _toPlainObject(v)]));
+}
 
 export class Configuration extends EngineConfiguration {
   constructor(root: Pathname | null = null) {
@@ -607,7 +618,7 @@ export class Configuration extends EngineConfiguration {
   override paths(): Root {
     if (this._paths) return this._paths;
     const paths = super.paths();
-    paths.add("config/database", { with: "config/database.ts" });
+    paths.add("config/database", { with: ["config/database.ts", "config/database.yml"] });
     paths.add("config/environment", { with: "config/environment.ts" });
     paths.add("lib/templates");
     paths.add("log", { with: `log/${Trails.env}.log` });
@@ -619,7 +630,6 @@ export class Configuration extends EngineConfiguration {
     return paths;
   }
 
-  /** @missingRailsCall parse — CONVERGEABLE database-configuration-reads-config-database-yml */
   async databaseConfiguration(): Promise<DatabaseConfigModule> {
     try {
       const path = this.paths().get("config/database")!.existent()[0];
@@ -627,8 +637,13 @@ export class Configuration extends EngineConfiguration {
 
       let config: DatabaseConfigModule;
       if (yaml != null && (await File.isExistAsync(yaml))) {
-        const mod = (await loadIseqEval(yaml)) as { default?: unknown };
-        const loadedYaml = { ...((mod.default ?? mod) as Record<string, unknown>) };
+        let loadedYaml: Record<string, unknown>;
+        if (/\.[jt]s$/.test(yaml)) {
+          const mod = (await loadIseqEval(yaml)) as { default?: unknown };
+          loadedYaml = { ...((mod.default ?? mod) as Record<string, unknown>) };
+        } else {
+          loadedYaml = _toPlainObject(ConfigurationFile.parse(yaml)) as Record<string, unknown>;
+        }
         const shared = loadedYaml.shared as Record<string, unknown> | null | undefined;
         delete loadedYaml.shared;
         if (shared != null && (shared as unknown) !== false) {
@@ -636,10 +651,12 @@ export class Configuration extends EngineConfiguration {
             if (isPlainHash(config) && Object.values(config).every((v) => isPlainHash(v))) {
               if (isPlainHash(shared) && Object.values(shared).every((v) => isPlainHash(v))) {
                 for (const [name, subConfig] of Object.entries(config)) {
-                  reverseMergeBang(
-                    subConfig as Record<string, unknown>,
-                    shared[name] as Record<string, unknown>,
-                  );
+                  if (shared[name] != null) {
+                    reverseMergeBang(
+                      subConfig as Record<string, unknown>,
+                      shared[name] as Record<string, unknown>,
+                    );
+                  }
                 }
               } else {
                 for (const [, subConfig] of Object.entries(config)) {
@@ -673,7 +690,6 @@ export class Configuration extends EngineConfiguration {
     }
   }
 
-  /** @missingRailsCall parse — PERMANENT */
   async loadDatabaseYaml(): Promise<Record<string, unknown>> {
     let path: string | undefined;
     if ((path = this.paths().get("config/database")!.existent()[0]) !== undefined) {
@@ -683,10 +699,13 @@ export class Configuration extends EngineConfiguration {
         Trails.application!.config = new DummyConfig(
           originalTrailsConfig,
         ) as unknown as Configuration;
-        const mod = (await import(
-          `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
-        )) as { default?: unknown };
-        return (mod.default ?? {}) as Record<string, unknown>;
+        if (/\.[jt]s$/.test(path)) {
+          const mod = (await import(
+            `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
+          )) as { default?: unknown };
+          return (mod.default ?? {}) as Record<string, unknown>;
+        }
+        return _toPlainObject(ConfigurationFile.parse(path)) as Record<string, unknown>;
       } finally {
         Trails.application!.config = originalTrailsConfig;
       }
