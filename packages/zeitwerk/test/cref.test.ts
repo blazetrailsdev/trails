@@ -96,7 +96,7 @@ describe("TestCref", () => {
     expect(() => newCref().remove()).toThrow("not defined");
   });
 
-  // PERMANENT-SKIP: JS records no file and line for a binding, so `constSourceLocation` answers the empty array for every defined constant.
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (a constant's source location).
   it.skip("#location returns file:line if the constant exists", () => {});
 
   it("#location returns nil if the constant does not exist", () => {

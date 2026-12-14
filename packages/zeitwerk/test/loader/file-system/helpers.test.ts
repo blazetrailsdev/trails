@@ -64,16 +64,10 @@ describe("TestFileSystemUtilities", () => {
       if (dir === "/") break;
     }
 
-    const yielded: string[] = [];
-    fs.walkUp(import.meta.dirname, (dir) => yielded.push(dir));
-
-    expect(yielded).toEqual(expected);
+    expect([...fs.walkUp(import.meta.dirname)]).toEqual(expected);
   });
 
   it("walk_up does not assume the directory exists", () => {
-    const yielded: string[] = [];
-    fs.walkUp("/foo/bar/baz", (dir) => yielded.push(dir));
-
-    expect(yielded).toEqual(["/foo/bar/baz", "/foo/bar", "/foo", "/"]);
+    expect([...fs.walkUp("/foo/bar/baz")]).toEqual(["/foo/bar/baz", "/foo/bar", "/foo", "/"]);
   });
 });

@@ -1506,6 +1506,12 @@ ratified here so no port re-derives them.
   Rails 6.1 / 7.1 fixtures) is out of scope: the stream carries Ruby class
   paths and ivar layouts no trails object reproduces. Ruled by the operator on
   2026-11-19.
+- **A constant's source location.** `Module#const_source_location`
+  (`vendor/ruby/v3.3.11/object.c:2756`) answers the file and line that defined a
+  constant. JS records neither for a binding, so `constSourceLocation` answers
+  the empty array for every defined constant, Ruby's answer for one defined in
+  C. `Zeitwerk::Cref#location` is then `nil`, and the loader logs "(unknown
+  location)". Ruled by the operator on 2026-12-14.
 - **`initialize` on an allocated receiver.** See § "A revived object copies a
   constructed instance".
 

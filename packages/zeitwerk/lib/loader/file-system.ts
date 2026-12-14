@@ -39,9 +39,10 @@ export class FileSystem {
     }
   }
 
-  walkUp(abspath: string, block: (abspath: string) => unknown): void {
+  /** @internal */
+  *walkUp(abspath: string): Generator<string> {
     for (;;) {
-      block(abspath);
+      yield abspath;
       const [dirname, basename] = File.split(abspath);
       abspath = dirname;
       if (basename === "/") break;

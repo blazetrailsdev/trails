@@ -387,9 +387,7 @@ export class Loader {
 
     let rootNamespace: object | null = null;
 
-    const dirs: string[] = [];
-    this._fs.walkUp(walkUpFrom, (dir) => dirs.push(dir));
-    for (const dir of dirs) {
+    for (const dir of this._fs.walkUp(walkUpFrom)) {
       rootNamespace = this.roots[dir] ?? null;
       if (rootNamespace != null) break;
       if (this.isIgnoredPath(dir)) return null;
@@ -564,16 +562,14 @@ export class Loader {
         continue;
       }
       const parent = namespaces[parentPath] ?? (constGet(Object, parentPath) as object);
-      await this._defineAutoloadsForNamespace(parent, parentPath);
+      await this._defineAutoloadsForNamespace(parent, { external: true }, parentPath);
     }
   }
 
   private _indexManifestPath(abspath: string, children: Set<string> | null): void {
     const index = this._manifestChildren!;
     index[abspath] ??= children;
-    const paths: string[] = [];
-    this._fs.walkUp(abspath, (path) => paths.push(path));
-    for (const path of paths) {
+    for (const path of this._fs.walkUp(abspath)) {
       if (Object.hasOwn(this.roots, path)) break;
       (index[File.dirname(path)] ??= new Set()).add(File.basename(path));
     }
@@ -581,6 +577,7 @@ export class Loader {
 
   private async _defineAutoloadsForNamespace(
     parent: object,
+    { external }: { external: boolean },
     parentPath: string = parent === Object ? "" : this.realModName(parent)!,
   ): Promise<void> {
     const root = manifestRoot(this);
@@ -592,19 +589,22 @@ export class Loader {
       const abspath = File.expandPath(row.path, root);
       if (cref.isDefined()) {
         if (row.export != null) {
-          if (File.basename(abspath) === this._nsfile) {
+          if (File.basename(abspath) !== this._nsfile) {
+            this.shadowedFiles.add(abspath);
+            this.log(
+              () =>
+                `file ${abspath} is ignored because ${cref} is already defined (unknown location)`,
+            );
+          } else if (external) {
             throw new ConflictingNamespaceDefinitionError(cpath, {
               location: cref.location(),
               conflictingFile: abspath,
             });
           }
-          this.shadowedFiles.add(abspath);
-          this.log(
-            () =>
-              `file ${abspath} is ignored because ${cref} is already defined (unknown location)`,
-          );
         }
-        if (row.dirs != null) await this._defineAutoloadsForNamespace(cref.get() as object, cpath);
+        if (row.dirs != null) {
+          await this._defineAutoloadsForNamespace(cref.get() as object, { external }, cpath);
+        }
         continue;
       }
 
@@ -625,7 +625,7 @@ export class Loader {
     { external }: { external: boolean },
   ): Promise<void> {
     if (this._manifestConstants != null) {
-      return this._defineAutoloadsForNamespace(mod);
+      return this._defineAutoloadsForNamespace(mod, { external });
     }
 
     await this._fs.ls(dir, {}, async (basename, abspath, ftype) => {

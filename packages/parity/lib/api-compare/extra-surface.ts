@@ -1266,6 +1266,10 @@ function walkTsFileSurface(
  * synthesized mixin's member have no Ruby owner of their own and keep the
  * name match.
  *
+ * `railsPublic` is the same walk over the `.rb`'s public methods. A generator
+ * named there stands in for that method's block, and CLAUDE.md § "A private
+ * generator may stand in for a block" requires its `@internal`.
+ *
  * A `#`-private field is a Ruby ivar, not surface, so it is not counted either.
  */
 export function countTsInternalNames(
@@ -1277,9 +1281,11 @@ export function countTsInternalNames(
   railsPrivate: ReadonlySet<string> = new Set(),
   names: string[] = [],
   railsPrivateKeyed?: ReadonlySet<string>,
+  railsPublic: ReadonlySet<string> = new Set(),
 ): number {
   const isInternal = (m: MethodInfo, owner?: string): boolean =>
     m.internal === true &&
+    !(m.generator === true && railsPublic.has(m.name)) &&
     m.declaredIn === undefined &&
     !m.name.startsWith("_") &&
     !m.name.startsWith("#") &&
@@ -2811,7 +2817,7 @@ function buildPackageReport(
     );
     if (!(rubyFile !== null && foldsOntoPathMirror(rubyFile, expectedTs))) {
       const railsPrivateKeyed = new Set<string>();
-      const railsPrivate =
+      const railsNames = (visibility: "private" | "public", keyed?: Set<string>): Set<string> =>
         rubyFile === null
           ? new Set<string>()
           : collectAllowedNames(
@@ -2827,9 +2833,11 @@ function buildPackageReport(
               rubyFile,
               [],
               undefined,
-              "private",
-              railsPrivateKeyed,
+              visibility,
+              keyed,
             );
+      const railsPrivate = railsNames("private", railsPrivateKeyed);
+      const railsPublic = railsNames("public");
       const internalNames: string[] = [];
       result.totalInternal += countTsInternalNames(
         expectedTs,
@@ -2840,6 +2848,7 @@ function buildPackageReport(
         railsPrivate,
         internalNames,
         railsPrivateKeyed,
+        railsPublic,
       );
       if (internalNames.length > 0)
         result.internalFiles.push({ tsFile: expectedTs, names: internalNames });

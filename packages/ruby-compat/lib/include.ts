@@ -207,7 +207,8 @@ export function constDefined(
  * vendor/ruby/v3.3.11/object.c:2756 `rb_mod_const_source_location`. JS records
  * no file and line for a binding, so a defined constant answers the empty
  * array `rb_const_location_from` (vendor/ruby/v3.3.11/variable.c:3242) answers
- * for one without a Ruby location, and an undefined one answers `null`.
+ * for one without a Ruby location, and an undefined one answers `null`
+ * (CLAUDE.md, "Runtime facts Node does not expose").
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT

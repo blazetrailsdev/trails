@@ -5446,6 +5446,28 @@ describe("countTsInternalNames — Rails-backed privates", () => {
     expect(countTsInternalNames("backend/memoize.ts", [memoize()], [], undefined, [])).toBe(2);
   });
 
+  it("does not count an @internal generator standing in for a public Rails method's block", () => {
+    const c = memoize();
+    const walkUp = { name: "walkUp", visibility: "public", internal: true, params: [] };
+    c.instanceMethods = [{ ...walkUp, generator: true }] as unknown as ClassInfo["instanceMethods"];
+    const count = (cls: ClassInfo, railsPublic?: Set<string>) =>
+      countTsInternalNames(
+        "backend/memoize.ts",
+        [cls],
+        [],
+        undefined,
+        [],
+        new Set(),
+        [],
+        undefined,
+        railsPublic,
+      );
+    expect(count(c, new Set(["walkUp"]))).toBe(0);
+    expect(count(c)).toBe(1);
+    c.instanceMethods = [walkUp] as unknown as ClassInfo["instanceMethods"];
+    expect(count(c, new Set(["walkUp"]))).toBe(1);
+  });
+
   it("does not count a #-private field", () => {
     const c = memoize();
     c.instanceMethods.push({

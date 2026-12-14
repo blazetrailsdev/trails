@@ -77,6 +77,7 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
 
       for (const [abspath, cref] of pending) {
         seen.add(abspath);
+        if (loader["isAutoloadPathSetByMeFor"](cref) !== abspath) continue;
         const dirs = loader.namespaceDirs.delete(cref);
         const file = loader._fs.isJsExtension(abspath);
         constants[cref.path()] = {
@@ -121,7 +122,9 @@ export async function buildManifest(loader: Loader): Promise<Manifest> {
       ignoredEntries: [...ignoredEntries].sort(),
     };
   } finally {
-    for (const cref of Object.values(loader.autoloads)) cref.remove();
+    for (const cref of Object.values(loader.autoloads)) {
+      if (cref.isDefined()) cref.remove();
+    }
     loader.autoloads = {};
     loader.namespaceDirs.clear();
     loader.shadowedFiles.clear();
