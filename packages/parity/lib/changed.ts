@@ -1,6 +1,7 @@
 /**
  * `pnpm parity:changed`: run the Rails API/Test Comparison gate stack locally,
- * scoped to each `packages/*` the branch changed against `origin/main`.
+ * scoped to each package the branch changed against `origin/main`, the example
+ * apps and the gems they ship included.
  *
  * Each enrolled package (one with a vendored lib path) runs
  * `scripts/ci/scoped-comparison.sh <pkg>` in turn; the others are skipped
@@ -12,6 +13,8 @@
 import { execFileSync, spawnSync } from "child_process";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import parityConfig from "../../../parity.config.js";
+import { packageTestGlobs } from "./config.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full adds parity:api)";
@@ -26,11 +29,33 @@ export interface Plan {
   shared: string[];
 }
 
+const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
+
+/**
+ * The units that compare `file`: the one whose source root holds it most
+ * closely, or every one whose tests name it. A file in a unit's folder that is
+ * neither (a `package.json`, a register) belongs to every unit in the folder.
+ */
+function unitsOf(file: string): string[] {
+  const folder = FOLDER_RE.exec(file)?.[0];
+  const units = parityConfig.packages.filter((u) => FOLDER_RE.exec(u.tsRoot)?.[0] === folder);
+  const [closest] = units
+    .filter((u) => file.startsWith(`${u.tsRoot}/`))
+    .sort((a, b) => b.tsRoot.length - a.tsRoot.length);
+  const testing = units.filter((u) => packageTestGlobs(u).some((g) => path.matchesGlob(file, g)));
+  const naming = [...(closest ? [closest] : []), ...testing];
+  return (naming.length > 0 ? naming : units).map((u) => u.name);
+}
+
+/** Each unit `files` changed, and each `packages/*` folder that holds none. */
 export function changedPackages(files: string[]): string[] {
   const pkgs = new Set<string>();
   for (const f of files) {
-    const m = /^packages\/([^/]+)\//.exec(f);
-    if (m) pkgs.add(m[1]);
+    const folder = FOLDER_RE.exec(f)?.[0];
+    if (folder === undefined) continue;
+    const units = unitsOf(f);
+    if (units.length === 0 && folder.startsWith("packages/")) units.push(path.basename(folder));
+    for (const unit of units) pkgs.add(unit);
   }
   return [...pkgs].sort();
 }
@@ -54,6 +79,9 @@ export interface Step {
  * The unscoped compare runs first and forced: a scoped run leaves
  * `rails-api.json` holding only its package, and an unscoped compare that read
  * it would find no Ruby body for an `@inlinedFrom` tag in another package.
+ *
+ * Only the first scoped run runs the gates that read the whole repo whatever
+ * the package.
  */
 export function steps(p: Plan, full: boolean): Step[] {
   const out: Step[] = [];
@@ -64,8 +92,10 @@ export function steps(p: Plan, full: boolean): Step[] {
       args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
     });
   }
-  for (const pkg of p.run) {
-    out.push({ label: pkg, cmd: "bash", args: ["scripts/ci/scoped-comparison.sh", pkg] });
+  for (const [i, pkg] of p.run.entries()) {
+    const run = ["bash", "scripts/ci/scoped-comparison.sh", pkg];
+    const [cmd, ...args] = i === 0 ? run : ["env", "COMPARISON_UNSCOPED_RAN=1", ...run];
+    out.push({ label: pkg, cmd, args });
   }
   return out;
 }
@@ -98,7 +128,7 @@ export function main(argv: string[]): number {
   const full = argv.includes("--full");
   const p = plan(changedFiles(), enrolledPackages());
   if (p.run.length === 0 && p.skipped.length === 0 && !full) {
-    console.log("parity:changed: no packages/* changed against origin/main; nothing to compare");
+    console.log("parity:changed: no package changed against origin/main; nothing to compare");
     return 0;
   }
   for (const pkg of p.skipped) {
