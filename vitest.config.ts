@@ -1020,7 +1020,6 @@ export default defineConfig({
             "./packages/lexxy/test/support/local-secret.ts",
           ],
           pool: "forks",
-          expect: { poll: { timeout: 2_000 } },
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
           provide: { screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
         },

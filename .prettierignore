@@ -55,6 +55,7 @@ examples/electron-writebook/test/fixtures/
 examples/chat/app/javascript/
 examples/chat/vendor/javascript/
 examples/chat/public/
+examples/chat/test/performance/chatter.js
 
 # Copies of vendor/rails/v8.1.4.1/actionpack/test/fixtures, read through
 # FIXTURE_LOAD_PATH. Templates like localized/*.html carry no trailing newline,

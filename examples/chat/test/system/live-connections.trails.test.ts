@@ -7,7 +7,6 @@ import { fixture } from "../test-helper.ts";
 import type { Room } from "../../app/models/room.ts";
 import type { User } from "../../app/models/user.ts";
 
-const rooms = (label: string) => fixture<Room>("rooms", label);
 const users = (label: string) => fixture<User>("users", label);
 
 function cableSockets(page: Page): { socket: WebSocket; disconnects: unknown[] }[] {
@@ -35,7 +34,7 @@ describe("LiveConnectionsTest", () => {
     t = new ApplicationSystemTestCase("test");
     await t.setup();
     page = await t.page();
-    designers = await rooms("designers");
+    designers = await fixture<Room>("rooms", "designers");
     await t.signIn(page, "jz@37signals.com");
   });
 

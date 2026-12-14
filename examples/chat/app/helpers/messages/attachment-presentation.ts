@@ -135,17 +135,17 @@ export class AttachmentPresentation {
     }
   }
 
-  private renderLink(): SafeBuffer {
-    return this.tag().div({ class: "flex-inline align-center gap-half" }, async () =>
+  private async renderLink(): Promise<SafeBuffer> {
+    return await this.tag().div({ class: "flex-inline align-center gap-half" }, async () =>
       safeJoin([
-        await this.context.broadcastImageTag("images/common-file-text.svg", {
+        await this.context.broadcastImageTag("common-file-text.svg", {
           size: 22,
           class: "colorize--black",
           aria: { hidden: "true" },
         }),
         this.tag().span(this.filename()),
-        this.downloadLink(),
-        this.shareButton(),
+        await this.downloadLink(),
+        await this.shareButton(),
       ]),
     );
   }
@@ -166,14 +166,14 @@ export class AttachmentPresentation {
     );
   }
 
-  private downloadLink(): SafeBuffer {
-    return this.context.linkTo(
+  private async downloadLink(): Promise<SafeBuffer> {
+    return await this.context.linkTo(
       this.downloadUrl(),
       { class: "btn message__action-btn hide-in-ios-pwa", style: "--width: auto;" },
       null,
       async () =>
         safeJoin([
-          await this.context.broadcastImageTag("images/download.svg", {
+          await this.context.broadcastImageTag("download.svg", {
             aria: { hidden: "true" },
             size: 20,
           }),
@@ -182,8 +182,8 @@ export class AttachmentPresentation {
     );
   }
 
-  private shareButton(): SafeBuffer {
-    return this.tag().button(
+  private async shareButton(): Promise<SafeBuffer> {
+    return await this.tag().button(
       {
         class: "btn message__action-btn",
         style: "--width: auto;",
@@ -195,7 +195,7 @@ export class AttachmentPresentation {
       },
       async () =>
         safeJoin([
-          await this.context.broadcastImageTag("images/share.svg", {
+          await this.context.broadcastImageTag("share.svg", {
             aria: { hidden: "true" },
             size: 20,
           }),

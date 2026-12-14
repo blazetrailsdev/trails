@@ -48,6 +48,7 @@ export class AvatarsController extends ApplicationController {
     );
   }
 
+  /** @missingRailsArgs join — PERMANENT */
   private async renderDefaultBot(): Promise<void> {
     await this.sendFile(
       String(Trails.root()!.join("app/javascript/images/default-bot-avatar.svg")),

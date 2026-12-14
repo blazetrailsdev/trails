@@ -12,7 +12,7 @@ export const BroadcastsHelper = {
 
   async broadcastImagePath(this: ViewHost, image: unknown): Promise<string> {
     if (typeof image === "string") {
-      return await this.viteAssetPath(image);
+      return await this.viteAssetPath(`images/${image}`);
     } else {
       return (this.polymorphicUrl as (r: unknown, o: object) => string)(image, { onlyPath: true });
     }

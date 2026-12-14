@@ -207,7 +207,10 @@ export const MessagesHelper = {
     return await new AttachmentPresentation(message, { context: this as never }).render();
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs div — PERMANENT
+   */
   async messageSoundPresentation(this: Host, message: Message): Promise<SafeBuffer> {
     const sound = (await message.sound())!;
 
