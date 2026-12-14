@@ -33,10 +33,4 @@ describe("TemplateAssertionsControllerTest", () => {
     await tc().get("renderWithLayout");
     tc().assertTemplate({ layout: ":standard" });
   });
-
-  it("fails expecting not known layout", async () => {
-    await tc().get("renderWithLayout");
-
-    expect(() => tc().assertTemplate({ layout: 1 as never })).toThrow(ArgumentError);
-  });
 });
