@@ -1,13 +1,17 @@
 import { Time } from "@blazetrails/date";
 import { EoTime } from "@blazetrails/et-orbi";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClass, rtest } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { rbStrLines } from "@blazetrails/ruby-compat/string/each";
+import { rstrip } from "@blazetrails/ruby-compat/string/method-table";
 import { At } from "./at.js";
 import { Cron } from "./cron.js";
 import { Duration } from "./duration.js";
 import { Fugit } from "./namespaces.js";
 import { Nat, type NatOptions } from "./nat.js";
+
+export const DO_PARSE_ORDER = Object.freeze(["cron", "duration", "nat", "at"] as const);
 
 export interface ParseOptions extends NatOptions {
   cron?: unknown;
@@ -15,6 +19,7 @@ export interface ParseOptions extends NatOptions {
   nat?: unknown;
   at?: unknown;
   in?: unknown;
+  cronish?: unknown;
 }
 
 export function parseCron(s: unknown): Cron | null {
@@ -77,7 +82,7 @@ export function doParse(s: unknown, opts: ParseOptions = {}): Cron | Cron[] | Du
   let result: Cron | Cron[] | Duration | EoTime | false | null = null;
   const errors: StandardError[] = [];
 
-  for (const k of ["cron", "duration", "nat", "at"] as const) {
+  for (const k of DO_PARSE_ORDER) {
     try {
       result ||= opts[k] !== false && doParsers[k](s);
     } catch (err) {
@@ -108,6 +113,22 @@ export function doParseCronish(s: unknown, opts: NatOptions = {}): Cron {
   throw new ArgumentError(`not cron or 'natural' cron string: ${rbInspect(s)}`);
 }
 
+export function parseMax(
+  s: string,
+  opts: ParseOptions = {},
+): [string, Cron | Cron[] | Duration | EoTime] | null {
+  const s0 = [...(rbStrLines({ string: s }) as string[])[0]];
+
+  for (let i = 0; i <= Math.min(Nat.MAX_INPUT_LENGTH, s0.length - 1); i++) {
+    const s1 = rstrip(s0.slice(0, s0.length - i).join(""));
+    const f = rtest(opts.cronish) ? parseCronish(s1, opts) : parse(s1, opts);
+
+    if (f) return [s1, f];
+  }
+
+  return null;
+}
+
 export function determineType(s: unknown): string | null {
   const x = parse(s);
   if (x instanceof Cron) {
@@ -122,6 +143,7 @@ export function determineType(s: unknown): string | null {
 }
 
 Object.assign(Fugit, {
+  DO_PARSE_ORDER,
   parseCron,
   parseDuration,
   parseNat,
@@ -136,5 +158,6 @@ Object.assign(Fugit, {
   doParse,
   parseCronish,
   doParseCronish,
+  parseMax,
   determineType,
 });

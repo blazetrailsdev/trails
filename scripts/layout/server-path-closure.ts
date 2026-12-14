@@ -49,7 +49,7 @@ export interface PackageExports {
 /**
  * Export keys whose `test` token names production code the gem loads at boot,
  * not a testing entry: `Mail::TestMailer` is a delivery method autoloaded by
- * `mail/network.rb` (vendor/mail/2.8.1/lib/mail/network.rb:11) and named by
+ * `mail/network.rb` (vendor/mail/2.9.0/lib/mail/network.rb:11) and named by
  * `Configuration#lookup_delivery_method` (mail/configuration.rb:44),
  * `Mail::TestRetriever` likewise (mail/network.rb:15, configuration.rb:64), and
  * `Rails::TestUnitRailtie` is required by `rails/all.rb`

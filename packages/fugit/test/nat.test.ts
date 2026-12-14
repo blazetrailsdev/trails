@@ -122,6 +122,8 @@ describe("Fugit::Nat", () => {
         ["every month at 19:10", "10 19 1 * *"],
         ["every year at 20:10", "10 20 1 1 *"],
         ["every day at zero dark twenty", "20 0 * * *"],
+        ["every day at zero dark forty", "40 0 * * *"],
+        ["every day at oh dark forty", "40 0 * * *"],
         ["every day at one dark fifty", "50 1 * * *"],
         ["every day at noon", "0 12 * * *"],
         ["every day at midnight", "0 0 * * *"],
@@ -155,6 +157,8 @@ describe("Fugit::Nat", () => {
         ["at 12 midday", "0 12 * * *"],
         ["at 12 midnight", "0 24 * * *"],
         ["every 17 hours", "0 */17 * * *"],
+        ["every day at midnight America/Los_Angeles", "0 0 * * * America/Los_Angeles"],
+        ["every 60 minutes", "*/60 * * * *"],
       ]) {
         it(`parses ${JSON.stringify(nat)} into ${JSON.stringify(cron)}`, () => {
           const c = Nat.parse(nat) as Cron;
@@ -215,14 +219,21 @@ describe("Fugit::Nat", () => {
       /* eslint-enable vitest/no-conditional-tests, vitest/no-conditional-in-test, vitest/no-conditional-expect */
     });
 
-    for (const input of [true, "nada", "every 2 years", "every 2 weeks"]) {
+    for (const input of [true, "nada", "every 2 years", "every 2 weeks", "every 100 minutes"]) {
       it(`rejects (returns nil) for ${JSON.stringify(input)}`, () => {
         expect(Nat.parse(input)).toEqual(null);
       });
     }
 
     describe("strict: true", () => {
-      for (const input of ["every 17 hours", "every 27 hours", "every 2 years", "every 2 weeks"]) {
+      for (const input of [
+        "every 17 hours",
+        "every 27 hours",
+        "every 2 years",
+        "every 2 weeks",
+        "every 90 minutes",
+        "every 100 minutes",
+      ]) {
         it(`rejects (returns nil) for ${JSON.stringify(input)}`, () => {
           expect(Nat.parse(input, { strict: true })).toEqual(null);
         });

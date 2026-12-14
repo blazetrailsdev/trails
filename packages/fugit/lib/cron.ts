@@ -19,6 +19,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Duration } from "./duration.js";
@@ -99,13 +100,19 @@ export class Cron {
   static parse(s: unknown): Cron | null {
     if (s instanceof this) return s;
 
-    s = hashAref(this.SPECIALS, s) ?? s;
-
     if (typeof s !== "string" || isSymbol(s)) return null;
 
-    const h = Cron.Parser.parse(strip(s)) as CronHash | null;
+    const s0 = s;
+    s = strip(s);
 
-    return (Object.create(this.prototype) as Cron).init(s, h);
+    if ((s as string).slice(0, 1) === "@") {
+      const ss = stringSplit(s as string, /\s+/, 2);
+      s = flatten([hashAref(this.SPECIALS, ss[0]) ?? ss, ...ss.slice(1)]).join(" ");
+    }
+
+    const h = Cron.Parser.parse(s as string) as CronHash | null;
+
+    return (Object.create(this.prototype) as Cron).init(s0, h);
   }
 
   static doParse(s: unknown): Cron {
@@ -152,33 +159,27 @@ export class Cron {
     return !this.seconds || this.seconds.includes(nt.sec);
   }
 
-  isWeekdayHashMatch(nt: TimeCursor | EoTime, hsh: number): boolean {
+  isWeekdayHashMatch(nt: TimeCursor | EoTime, hsh: unknown): boolean {
+    if (!Number.isInteger(hsh)) return false;
+
     const [phsh, nhsh] = nt.wdayInMonth;
 
-    if (hsh > 0) {
-      return hsh === phsh;
-    } else {
-      return hsh === nhsh;
-    }
+    return hsh === phsh || hsh === nhsh;
   }
 
-  isWeekdayModuloMatch(nt: TimeCursor | EoTime, mod: [number, number]): boolean {
-    return fixMod(nt.rweek, mod[0]) === fixMod(mod[1], mod[0]);
+  isWeekdayModuloMatch(nt: TimeCursor | EoTime, mod: unknown): boolean {
+    return Array.isArray(mod) && fixMod(nt.rweek, mod[0]) === fixMod(mod[1], mod[0]);
   }
 
   isWeekdayMatch(nt: TimeCursor | EoTime): boolean {
-    if (this.weekdays == null) return true;
-
-    const [wd, hom] = this.weekdays.find(([d]) => d === nt.wday) ?? [];
-
-    if (wd == null) return false;
-    if (hom == null) return true;
-
-    if (Array.isArray(hom)) {
-      return this.isWeekdayModuloMatch(nt, hom);
-    } else {
-      return this.isWeekdayHashMatch(nt, hom);
-    }
+    return (
+      this.weekdays == null ||
+      this.weekdays.find(
+        ([wd, hom]) =>
+          nt.wday === wd &&
+          (hom == null || this.isWeekdayModuloMatch(nt, hom) || this.isWeekdayHashMatch(nt, hom)),
+      ) !== undefined
+    );
   }
 
   isMonthdayMatch(nt: TimeCursor | EoTime): boolean {
@@ -680,19 +681,21 @@ export class Cron {
   protected weekdaysToCronS(): string {
     if (!this.weekdays) return "*";
 
-    return this.weekdays
-      .map((a) => {
-        if (a.length === 1) {
-          return toS(a[0]);
-        } else if (Array.isArray(a[1])) {
-          const a11 = a[1][1];
-          const off = a11 < 0 ? toS(a11) : a11 > 0 ? `+${a11}` : "";
-          return `${a[0]}%${a[1][0]}` + off;
-        } else {
-          return a.map((e) => toS(e)).join("#");
-        }
-      })
-      .join(",");
+    return (
+      this.weekdays
+        .map((a) => {
+          if (a.length === 1) {
+            return toS(a[0]);
+          } else if (Array.isArray(a[1])) {
+            const a11 = a[1][1];
+            const off = a11 < 0 ? toS(a11) : a11 > 0 ? `+${a11}` : "";
+            return `${a[0]}%${a[1][0]}` + off;
+          } else {
+            return a.map((e) => toS(e)).join("#");
+          }
+        })
+        .join(",") + (this._dayAnd ? "&" : "")
+    );
   }
 }
 

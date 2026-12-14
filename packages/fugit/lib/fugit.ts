@@ -6,7 +6,7 @@ import "./nat.js";
 import "./at.js";
 import "./parse.js";
 
-Fugit.VERSION = "1.11.1";
+Fugit.VERSION = "1.12.1";
 
 export { Fugit };
 export { At } from "./at.js";

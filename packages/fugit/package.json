@@ -50,8 +50,8 @@
   "mirrors": [
     {
       "source": "fugit",
-      "ref": "v1.11.1",
-      "sha": "228b53ded4be3d86412b6dd62c831a7a459d9ef4"
+      "ref": "v1.12.1",
+      "sha": "970ad39bcd890b967edff875d4618b51444c6607"
     }
   ],
   "publishConfig": {

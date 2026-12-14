@@ -701,7 +701,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/ruby/rake.git",
-      ref: "v13.3.0",
+      ref: "v13.4.2",
     },
     packages: [
       {
@@ -1301,7 +1301,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/floraison/fugit.git",
-      ref: "v1.11.1",
+      ref: "v1.12.1",
     },
     packages: [
       {
@@ -1337,7 +1337,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/mikel/mail.git",
-      ref: "2.8.1",
+      ref: "2.9.0",
     },
     packages: [
       {

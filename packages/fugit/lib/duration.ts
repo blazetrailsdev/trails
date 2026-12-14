@@ -1,6 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { toA } from "@blazetrails/ruby-compat/array";
-import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { classModule, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
   numericAbs,
@@ -137,10 +136,9 @@ export class Duration {
   static NON_INFLA_KEYS: [DurationKey, KeyAttributes][];
 
   static {
-    [this.INFLA_KEYS, this.NON_INFLA_KEYS] = partition(
-      Object.entries(this.KEYS) as [DurationKey, KeyAttributes][],
-      ([_k, v]) => v.I,
-    ).map((a) => Object.freeze(a)) as [DurationKey, KeyAttributes][][];
+    const kes = Object.entries(this.KEYS) as [DurationKey, KeyAttributes][];
+    this.INFLA_KEYS = Object.freeze(kes.filter(([_, v]) => v.I)) as typeof kes;
+    this.NON_INFLA_KEYS = Object.freeze(kes.filter(([_, v]) => !v.I)) as typeof kes;
   }
 
   /** @internal */

@@ -278,6 +278,16 @@ describe("TestRakeFileUtils", () => {
     );
   });
 
+  it("sh chdir", async () => {
+    Dir.mkdir("chdir_test");
+    const [out, err] = await captureOutput(() =>
+      verbose(true, () => sh("echo ok", { chdir: "chdir_test", verbose: true, noop: true })),
+    );
+
+    expect(err).toBe("(cd chdir_test && echo ok)\n");
+    expect(out).toBeEmpty();
+  });
+
   it("sh failure", async () => {
     await shellcommand();
 
