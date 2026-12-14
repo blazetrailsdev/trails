@@ -138,6 +138,22 @@ test:
     );
   });
 
+  it("loads a custom config/database path with an .mjs extension as a module", async () => {
+    tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
+    nodeFs.writeFileSync(
+      nodePath.join(tmpRoot, "db.mjs"),
+      exportDefault({ test: { adapter: "sqlite3", database: "from-mjs" } }),
+    );
+    const configuration = new Configuration(new Pathname(tmpRoot));
+    configuration.paths().add("config/database", { with: "db.mjs" });
+
+    const config = (await configuration.databaseConfiguration()) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(config.test.database).toBe("from-mjs");
+  });
+
   it.each(["ts", "js"])("prefers config/database.%s over config/database.yml", async (ext) => {
     tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
     nodeFs.mkdirSync(nodePath.join(tmpRoot, "config"));

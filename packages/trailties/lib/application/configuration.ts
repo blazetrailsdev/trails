@@ -642,7 +642,7 @@ export class Configuration extends EngineConfiguration {
       let config: DatabaseConfigModule;
       if (yaml != null && yaml.isExist()) {
         let loadedYaml: Record<string, unknown>;
-        if (/\.[jt]s$/.test(String(yaml))) {
+        if (/\.[cm]?[jt]s$/.test(String(yaml))) {
           const mod = (await loadIseqEval(String(yaml))) as { default?: unknown };
           loadedYaml = { ...((mod.default ?? mod) as Record<string, unknown>) };
         } else {
@@ -704,7 +704,7 @@ export class Configuration extends EngineConfiguration {
         Trails.application!.config = new DummyConfig(
           originalTrailsConfig,
         ) as unknown as Configuration;
-        if (/\.[jt]s$/.test(path)) {
+        if (/\.[cm]?[jt]s$/.test(path)) {
           const mod = (await import(
             `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
           )) as { default?: unknown };

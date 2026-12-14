@@ -70,7 +70,7 @@ export class ConfigurationFile {
           break;
         case "expr":
         case "rawExpr":
-          body += `__out += String(${node.value});\n`;
+          body += `__out += String((${node.value}) ?? "");\n`;
           break;
         case "code":
         case "blockExpr":

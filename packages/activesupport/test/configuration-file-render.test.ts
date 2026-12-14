@@ -122,6 +122,11 @@ describe("ConfigurationFile loader options", () => {
     });
   });
 
+  it("renders nil as an empty string, as ERB does", () => {
+    const path = writeYaml("password: <%= undefined %>\nuser: <%= null %>\npool: <%= 0 %>\n");
+    expect(ConfigurationFile.parse(path)).toEqualRuby({ password: null, user: null, pool: 0 });
+  });
+
   it("reads a yes scalar as true and an empty file as an empty hash", () => {
     expect(ConfigurationFile.parse(writeYaml("ssl: yes\n"))).toEqualRuby({ ssl: true });
     expect(ConfigurationFile.parse(writeYaml(""))).toEqualRuby({});
