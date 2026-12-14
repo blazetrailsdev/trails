@@ -178,10 +178,15 @@ describe("Client against a scripted server", () => {
     expect(connections).toBe(1);
   });
 
-  it("unwatches after an empty watched transaction", async () => {
-    const [result, sent] = await watched({}, () => {});
+  it("sends MULTI and EXEC for an empty watched transaction", async () => {
+    const [result, sent] = await watched({ exec: "*0\r\n" }, () => {});
     expect(result).toEqual([]);
-    expect(sent).toEqual(["watch", "unwatch"]);
+    expect(sent).toEqual(["watch", "multi", "exec"]);
+  });
+
+  it("answers nil for an empty watched transaction whose key changed", async () => {
+    const [result] = await watched({ exec: "*-1\r\n" }, () => {});
+    expect(result).toBeNull();
   });
 
   it("unwatches after the watched block raises", async () => {

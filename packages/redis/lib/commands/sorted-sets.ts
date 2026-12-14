@@ -1,3 +1,4 @@
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -111,22 +112,6 @@ export const SortedSets = {
     });
   },
 
-  bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {
-    return Lists._bpop.call(this, "bzpopmax", args, (reply) =>
-      Array.isArray(reply)
-        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
-        : reply,
-    );
-  },
-
-  bzpopmin(this: CommandHost, ...args: unknown[]): Promise<unknown> {
-    return Lists._bpop.call(this, "bzpopmin", args, (reply) =>
-      Array.isArray(reply)
-        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
-        : reply,
-    );
-  },
-
   bzmpop(this: CommandHost, timeout: number, ...keys: unknown[]): Promise<unknown> {
     const { modifier = "MIN", count = null } = (
       rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}
@@ -173,6 +158,22 @@ export const SortedSets = {
           }
           return null;
         }) ?? null,
+    );
+  },
+
+  bzpopmax(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return Lists._bpop.call(this, "bzpopmax", args, (reply) =>
+      Array.isArray(reply)
+        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
+        : reply,
+    );
+  },
+
+  bzpopmin(this: CommandHost, ...args: unknown[]): Promise<unknown> {
+    return Lists._bpop.call(this, "bzpopmin", args, (reply) =>
+      Array.isArray(reply)
+        ? [reply[0], reply[1], TopLevel.Redis!.Commands.Floatify(reply[2])]
+        : reply,
     );
   },
 
@@ -516,24 +517,27 @@ export const SortedSets = {
     return Keys._scan.call(this, "zscan", cursor, [key], options, (reply) => {
       const [next, values] = reply as [string, unknown[]];
       return [next, TopLevel.Redis!.Commands.FloatifyPairs(values)];
-    }) as Promise<[string, unknown[]]>;
+    });
   },
 
-  async zscanEach(
+  zscanEach(
     this: SortedSetsHost,
     key: Key,
-    options: ScanOptions,
-    block: (pair: unknown) => unknown,
-  ): Promise<void> {
-    let cursor: unknown = 0;
-    for (;;) {
-      let values: unknown[];
-      [cursor, values] = await this.zscan(key, cursor, options);
-      for (const value of values) await block(value);
-      if (cursor === "0") break;
-    }
-  },
+    options: ScanOptions = {},
+    block: ((pair: unknown) => unknown) | null = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "zscanEach", key, options);
 
+    return (async () => {
+      let cursor: unknown = 0;
+      for (;;) {
+        let values: unknown[];
+        [cursor, values] = await this.zscan(key, cursor, options);
+        for (const value of values) await block(value);
+        if (cursor === "0") break;
+      }
+    })();
+  },
   /** @internal */
   _zsetsOperation(
     this: CommandHost,

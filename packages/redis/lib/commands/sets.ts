@@ -137,6 +137,30 @@ export const Sets = {
     return this.sendCommand(args);
   },
 
+  sscan(
+    this: CommandHost,
+    key: Key,
+    cursor: unknown,
+    options: ScanOptions = {},
+  ): Promise<[string, string[]]> {
+    return Keys._scan.call(this, "sscan", cursor, [key], options);
+  },
+
+  async sscanEach(
+    this: SetsHost,
+    key: Key,
+    options: ScanOptions,
+    block: (member: string) => unknown,
+  ): Promise<void> {
+    let cursor: unknown = 0;
+    for (;;) {
+      let keys: string[];
+      [cursor, keys] = await this.sscan(key, cursor, options);
+      for (const member of keys) await block(member);
+      if (cursor === "0") break;
+    }
+  },
+
   sexpire(this: CommandHost, key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
     const { nx, xx, gt, lt } = (
       rbObjIsKindOf(members.at(-1), Hash) ? members.pop() : {}
@@ -242,29 +266,5 @@ export const Sets = {
     args.push("MEMBERS", members.length, ...members);
 
     return this.sendCommand(args);
-  },
-
-  sscan(
-    this: CommandHost,
-    key: Key,
-    cursor: unknown,
-    options: ScanOptions = {},
-  ): Promise<[string, string[]]> {
-    return Keys._scan.call(this, "sscan", cursor, [key], options);
-  },
-
-  async sscanEach(
-    this: SetsHost,
-    key: Key,
-    options: ScanOptions,
-    block: (member: string) => unknown,
-  ): Promise<void> {
-    let cursor: unknown = 0;
-    for (;;) {
-      let keys: string[];
-      [cursor, keys] = await this.sscan(key, cursor, options);
-      for (const member of keys) await block(member);
-      if (cursor === "0") break;
-    }
   },
 };

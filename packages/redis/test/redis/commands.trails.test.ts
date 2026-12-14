@@ -1,4 +1,5 @@
 import { Commands, Distributed, PipelinedConnection, Redis } from "@blazetrails/redis";
+import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { expect, it, describe, vi } from "vitest";
 
 type Pipeline = ConstructorParameters<typeof PipelinedConnection>[0];
@@ -21,6 +22,7 @@ describe("command modules", () => {
   it.each<[string, (r: PipelinedConnection) => unknown]>([
     ["hsetex k FXX EX 5 FIELDS 1 a 1", (r) => r.hsetex("k", "a", 1, { fxx: true, ex: 5 })],
     ["hsetex k KEEPTTL FIELDS 2 a 1 b 2", (r) => r.hsetex("k", { a: 1, b: 2 }, { keepttl: true })],
+    ["hsetex k FIELDS 0 a", (r) => r.hsetex("k", "a")],
     ["hsetex k FIELDS 1 a 1", (r) => r.hsetex("k", { a: 1 })],
     ["hsetex k FIELDS 2 a 1 b 2", (r) => r.hsetex("k", { a: [1, "b", 2] })],
     ["hexpireat k 9 NX FIELDS 2 a b", (r) => r.hexpireat("k", 9, "a", "b", { nx: true })],
@@ -76,13 +78,18 @@ describe("command modules", () => {
       .fn()
       .mockResolvedValueOnce(["7", [["a", 1]]])
       .mockResolvedValueOnce(["0", [["b", 2]]]);
+    const r = new Redis();
+    r.zscan = zscan;
     const pairs: unknown[] = [];
-    await Redis.prototype.zscanEach.call({ zscan } as never, "k", {}, (pair) => pairs.push(pair));
+    await r.zscanEach("k", {}, (pair) => pairs.push(pair));
     expect(pairs).toEqual([
       ["a", 1],
       ["b", 2],
     ]);
     expect(zscan.mock.calls.map(([, cursor]) => cursor)).toEqual([0, "7"]);
+
+    zscan.mockResolvedValueOnce(["0", [["c", 3]]]);
+    expect(await (r.zscanEach("k") as Enumerator).toA()).toEqual([["c", 3]]);
   });
 
   it("sends an undefined method as its Ruby name", () => {

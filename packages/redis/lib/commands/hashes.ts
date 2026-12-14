@@ -150,7 +150,7 @@ export const Hashes = {
         const [next, values] = reply as [string, unknown[]];
         return [next, [...eachSlice(values, 2)]];
       }
-    }) as Promise<[string, unknown[]]>;
+    });
   },
 
   async hscanEach(
@@ -221,7 +221,7 @@ export const Hashes = {
     if (exat != null) args.push("EXAT", kernelInteger(exat));
     if (pxat != null) args.push("PXAT", kernelInteger(pxat));
     if (keepttl) args.push("KEEPTTL");
-    args.push("FIELDS", attrs.length / 2, ...attrs);
+    args.push("FIELDS", Math.floor(attrs.length / 2), ...attrs);
 
     return this.sendCommand(args);
   },
@@ -259,6 +259,11 @@ export const Hashes = {
     args.push("FIELDS", fields.length, ...fields);
 
     return this.sendCommand(args);
+  },
+
+  hpttl(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
+    fields = fields.flat(1);
+    return this.sendCommand(["hpttl", key, "FIELDS", fields.length, ...fields]);
   },
 
   hexpireat(
@@ -303,11 +308,6 @@ export const Hashes = {
   hpexpiretime(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
     fields = fields.flat(1);
     return this.sendCommand(["hpexpiretime", key, "FIELDS", fields.length, ...fields]);
-  },
-
-  hpttl(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
-    fields = fields.flat(1);
-    return this.sendCommand(["hpttl", key, "FIELDS", fields.length, ...fields]);
   },
 
   hpersist(this: CommandHost, key: Key, ...fields: unknown[]): Promise<number[]> {
