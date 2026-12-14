@@ -107,7 +107,7 @@ describe("Client against a scripted server", () => {
   it("returns a connection-class error reply in place when exception is false", async () => {
     const port = await serve(() => "-MASTERDOWN Link with MASTER is down\r\n");
     const r = client(port);
-    const [reply] = (await r.pipelined({ exception: false }, (p) => p.get("a"))) as unknown[];
+    const [reply] = await r.pipelined({ exception: false }, (p) => p.get("a"));
     expect(reply).toBeInstanceOf(Error);
     expect(connections).toBe(1);
   });

@@ -196,6 +196,7 @@
     "packages/parity/test/api-compare/setter-dispatch.test.ts",
     "packages/parity/test/api-compare/source-order.test.ts",
     "packages/parity/test/api-compare/stdlib-mixin-surface.test.ts",
+    "packages/parity/test/api-compare/stdlib-privates.test.ts",
     "packages/parity/test/api-compare/story-skip-conflicts.test.ts",
     "packages/parity/test/api-compare/ts-file-walk.test.ts",
     "packages/parity/test/api-compare/unreviewed-ratchet.test.ts",
