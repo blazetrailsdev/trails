@@ -1,5 +1,6 @@
 import { Job } from "../lib/job.js";
 import { Process } from "../lib/process.js";
+import { Record as SolidQueueRecord } from "../lib/record.js";
 import { Semaphore } from "../lib/semaphore.js";
 import { RecurringTask } from "../lib/recurring-task.js";
 import { ScheduledExecution } from "../lib/scheduled-execution.js";
@@ -54,3 +55,7 @@ TestCase.teardown(async function (this: SolidQueueTestCase) {
     await destroyRecords();
   }
 });
+
+export async function skipActiveRecordQueryCache<T>(block: () => Promise<T>): Promise<T> {
+  return await SolidQueueRecord.uncached(() => JobResult.uncached(block));
+}

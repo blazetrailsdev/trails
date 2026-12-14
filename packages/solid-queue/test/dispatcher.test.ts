@@ -7,7 +7,7 @@ import {
   setPermanentConnectionCheckout,
 } from "@blazetrails/activerecord/active-record";
 import { Logger, seconds } from "@blazetrails/activesupport";
-import { StringIO } from "@blazetrails/ruby-compat";
+import { StringIO, Thread } from "@blazetrails/ruby-compat";
 import {
   Dispatcher,
   Process,
@@ -31,7 +31,7 @@ import {
   assertNotDeprecated,
 } from "@blazetrails/activesupport/testing/deprecation";
 import { TopLevel, constSet } from "@blazetrails/ruby-compat";
-import "./test-helper.js";
+import { skipActiveRecordQueryCache } from "./test-helper.js";
 
 function assertCalledAtLeast(
   spy: { mock: { calls: unknown[][] } },
@@ -152,42 +152,26 @@ describe("DispatcherTest", () => {
     expect(maintenance.isBatches()).toBeFalsy();
   });
 
-  async function withPolling(silence: boolean, block: () => Promise<void>) {
-    const oldSilencePolling = SolidQueue.silencePolling;
-    SolidQueue.silencePolling = silence;
-    try {
-      await block();
-    } finally {
-      SolidQueue.silencePolling = oldSilencePolling;
-    }
-  }
-
-  async function withActiveRecordLogger(logger: Logger | null, block: () => Promise<void>) {
-    const oldLogger = ARBase.logger;
-    ARBase.logger = logger;
-    try {
-      await block();
-    } finally {
-      ARBase.logger = oldLogger;
-    }
-  }
-
   it("polling queries are logged", async () => {
     const log = new StringIO();
+    const pollingQuery = /SELECT .* FROM .solid_queue_scheduled_executions. WHERE/;
+
     await withActiveRecordLogger(new Logger(log), () =>
       withPolling(false, async () => {
+        rewindIo(log);
         await dispatcher.start();
-        await sleep(0.2);
+        await waitWhileWithTimeout(3, async () => !pollingQuery.test(log.string()));
       }),
     );
 
-    expect(log.string()).toMatch(/SELECT .* FROM .solid_queue_scheduled_executions. WHERE/);
+    expect(log.string()).toMatch(pollingQuery);
   });
 
   it("polling queries can be silenced", async () => {
     const log = new StringIO();
     await withActiveRecordLogger(new Logger(log), () =>
       withPolling(true, async () => {
+        rewindIo(log);
         await dispatcher.start();
         await sleep(0.5);
       }),
@@ -225,8 +209,10 @@ describe("DispatcherTest", () => {
 
       await waitWhileWithTimeout(1, () => ScheduledExecution.isAny());
 
-      expect(await ScheduledExecution.count()).toBe(0);
-      expect(await ReadyExecution.count()).toBe(15);
+      await skipActiveRecordQueryCache(async () => {
+        expect(await ScheduledExecution.count()).toBe(0);
+        expect(await ReadyExecution.count()).toBe(15);
+      });
     } finally {
       await anotherDispatcher?.stop();
     }
@@ -236,7 +222,7 @@ describe("DispatcherTest", () => {
     const dispatcher = new Dispatcher({ pollingInterval: 10, batchSize: 1 });
     const interruptibleSleep = vi
       .spyOn(dispatcher, "interruptibleSleep")
-      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(null), 10)));
+      .mockImplementation(() => Thread.pass());
     const handleThreadError = vi.spyOn(dispatcher, "handleThreadError");
 
     for (let i = 0; i < 3; i++) {
@@ -249,34 +235,60 @@ describe("DispatcherTest", () => {
       await dispatcher.start();
       await waitWhileWithTimeout(5, () => ScheduledExecution.isAny());
 
-      expect(await ScheduledExecution.count()).toBe(0);
-      expect(await ReadyExecution.count()).toBe(3);
-      await sleep(0.1);
-
-      assertCalledAtLeast(interruptibleSleep, 3, (delay) => Number(delay) === 0);
-      expect(interruptibleSleep).toHaveBeenCalledWith(dispatcher.pollingInterval);
-      expect(handleThreadError).not.toHaveBeenCalled();
+      await skipActiveRecordQueryCache(async () => {
+        expect(await ScheduledExecution.count()).toBe(0);
+        expect(await ReadyExecution.count()).toBe(3);
+      });
     } finally {
       await dispatcher.stop();
     }
+
+    assertCalledAtLeast(interruptibleSleep, 3, (delay) => Number(delay) === 0);
+    expect(interruptibleSleep).toHaveBeenCalledWith(dispatcher.pollingInterval);
+    expect(handleThreadError).not.toHaveBeenCalled();
   });
 
   it("sleeps `polling_interval` between polls if there are no un-dispatched jobs", async () => {
     const dispatcher = new Dispatcher({ pollingInterval: 10, batchSize: 1 });
     const interruptibleSleep = vi
       .spyOn(dispatcher, "interruptibleSleep")
-      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(null), 10)));
+      .mockImplementation(() => Thread.pass());
     const handleThreadError = vi.spyOn(dispatcher, "handleThreadError");
 
     try {
       await dispatcher.start();
       await waitWhileWithTimeout(1, async () => !(await ScheduledExecution.isExists()));
-
-      expect(interruptibleSleep).not.toHaveBeenCalledWith(seconds(0));
-      expect(interruptibleSleep).toHaveBeenCalledWith(dispatcher.pollingInterval);
-      expect(handleThreadError).not.toHaveBeenCalled();
     } finally {
       await dispatcher.stop();
     }
+
+    expect(interruptibleSleep).not.toHaveBeenCalledWith(seconds(0));
+    expect(interruptibleSleep).toHaveBeenCalledWith(dispatcher.pollingInterval);
+    expect(handleThreadError).not.toHaveBeenCalled();
   });
+
+  async function withPolling(silence: boolean, block: () => Promise<void>) {
+    const oldSilencePolling = SolidQueue.silencePolling;
+    SolidQueue.silencePolling = silence;
+    try {
+      await block();
+    } finally {
+      SolidQueue.silencePolling = oldSilencePolling;
+    }
+  }
+
+  async function withActiveRecordLogger(logger: Logger | null, block: () => Promise<void>) {
+    const oldLogger = ARBase.logger;
+    ARBase.logger = logger;
+    try {
+      await block();
+    } finally {
+      ARBase.logger = oldLogger;
+    }
+  }
+
+  function rewindIo(log: StringIO) {
+    log.truncate(0);
+    log.rewind();
+  }
 });
