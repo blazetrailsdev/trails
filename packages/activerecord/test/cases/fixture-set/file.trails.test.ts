@@ -38,6 +38,16 @@ describe("FixtureSet::File ordered maps (trails)", () => {
   });
 });
 
+describe("FixtureSet::File#validate (trails)", () => {
+  it("inspects an invalid integer key as an Integer", () => {
+    tmpYaml(["integer-key", "yml"], "1: two\nthree: four\n", (t) => {
+      expect(() => File.open(t.path()!, (fh) => [...fh])).toThrow(
+        new FormatError(`fixture key is not a hash: ${t.path()}, keys: [1, "three"]`),
+      );
+    });
+  });
+});
+
 describe("FixtureSet::File#each (trails)", () => {
   it("answers a fresh iterator that does not expose the backing rows", () => {
     const path = RubyFile.join(new URL(".", import.meta.url).pathname, "test-data/accounts.yml");

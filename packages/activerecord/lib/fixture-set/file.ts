@@ -1,8 +1,9 @@
 import { assertValidKeys, isPlainObject } from "@blazetrails/activesupport";
+import { toA } from "@blazetrails/ruby-compat/array";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
@@ -89,7 +90,7 @@ export class File {
             }
           }
         }
-        return rtest(data) ? toA(this.validate(data)) : [];
+        return rtest(data) ? (toA(this.validate(data)) as [string, unknown][]) : [];
       } catch (error: unknown) {
         if (!(error instanceof RuntimeError)) throw error;
         throw new ActiveRecord.Fixture.FormatError(error.message);
@@ -120,11 +121,10 @@ export class File {
       throw new ActiveRecord.Fixture.FormatError(`fixture is not a hash: ${this.file}`);
     }
 
-    const invalid = toA(data).filter(([, row]) => !isPlainObject(row));
+    const invalid = (toA(data) as [unknown, unknown][]).filter(([, row]) => !isPlainObject(row));
     if (invalid.length > 0) {
       throw new ActiveRecord.Fixture.FormatError(
-        `fixture key is not a hash: ${this.file}, keys: ` +
-          `[${invalid.map(([key]) => JSON.stringify(key)).join(", ")}]`,
+        `fixture key is not a hash: ${this.file}, keys: ` + rbInspect(invalid.map(([key]) => key)),
       );
     }
     return data;
@@ -137,9 +137,3 @@ export interface File {
 }
 
 include(File, Enumerable);
-
-function toA(hash: Record<string, unknown> | Hash<unknown, unknown>): [string, unknown][] {
-  return hash instanceof Hash
-    ? [...hash].map(([key, value]) => [String(key), value])
-    : Object.entries(hash);
-}
