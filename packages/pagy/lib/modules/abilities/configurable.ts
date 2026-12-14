@@ -2,7 +2,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { toF } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, TopLevel, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, TopLevel, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import type {} from "@blazetrails/i18n";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 
@@ -26,7 +26,7 @@ export const Configurable = {
       throw new InternalError(`Resource not known: ${unknownn.join(", ")}`);
     }
 
-    FileUtils.cp(files, toS(destination));
+    FileUtils.cp(files, rbObjAsString(destination));
   },
 
   /** @missingRailsArgs read — PERMANENT */

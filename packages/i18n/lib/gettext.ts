@@ -1,5 +1,5 @@
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Helpers } from "./gettext/helpers.js";
 
 const _pluralKeys: Record<string, string[]> = { en: ["one", "other"] };
@@ -22,7 +22,7 @@ export const Gettext: Gettext = {
   },
 
   extractScope(msgid: unknown, separator: string): [string[], string | undefined] {
-    const scope = stringSplit(toS(msgid), separator);
+    const scope = stringSplit(rbObjAsString(msgid), separator);
     msgid = scope.pop();
     return [scope, msgid as string | undefined];
   },

@@ -94,11 +94,24 @@ describe("rbRegToS on an engine without regexp modifiers", () => {
       /^a.b$/ms,
       /^a.b$/,
       /[.^$]x/ims,
+      /[à-þ]Q/i,
     ];
-    const strings = ["A", "bJPÉ", "fFjpé", "akqq.", "n1qq.", "a\nb", "x\na\nb\ny", "$X", "^x"];
-    const modifiers = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`));
+    const strings = [
+      "A",
+      "bJPÉ",
+      "fFjpé",
+      "akqq.",
+      "n1qq.",
+      "a\nb",
+      "x\na\nb\ny",
+      "$X",
+      "^x",
+      "Éq",
+      "×q",
+    ];
+    const modifiers = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`, "ms"));
     withoutModifiers();
-    const lowered = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`));
+    const lowered = patterns.map((re) => new RegExp(`(?:${rbRegToS(re)})`, "ms"));
     for (const [i, re] of lowered.entries()) {
       for (const string of strings) {
         expect([re.source, string, re.test(string)]).toEqual([
