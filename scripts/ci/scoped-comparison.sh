@@ -6,14 +6,35 @@ export CI_BG_DIR="${CI_BG_DIR:-$(mktemp -d)}"
 
 pkg="${1:?usage: scoped-comparison.sh <package>}"
 
-src="packages/$pkg/lib"
+manifests=$(
+  pnpm exec tsx --input-type=module -e "
+    import parityConfig from './parity.config.ts';
+    import * as sources from './vendor/sources.ts';
+    import { packageSrcDir, siblingUnits } from './packages/parity/lib/api-compare/config.ts';
+    import { libPathsFromConfig } from './packages/parity/lib/config.ts';
+    console.log(packageSrcDir(process.argv[1]));
+    console.log(siblingUnits(process.argv[1]).join(' '));
+    console.log(JSON.stringify(libPathsFromConfig(parityConfig, process.cwd())));
+    console.log(JSON.stringify(sources.libEntryFilesManifest()));
+    console.log(JSON.stringify(sources.libExtraPathsManifest()));
+    console.log(JSON.stringify(sources.testPathsManifest()));
+  " "$pkg"
+)
+{
+  read -r src
+  read -r siblings
+  read -r ALL_LIB_PATHS_JSON
+  read -r LIB_ENTRY_FILES_JSON
+  read -r LIB_EXTRA_PATHS_JSON
+  read -r TEST_PATHS_JSON
+} <<<"$manifests"
+src="${src#"$PWD"/}"
 if [ ! -d "$src" ]; then
   echo "::error::$src does not exist"
   exit 1
 fi
 
 only="with_entries(select(.key == \"$pkg\"))"
-ALL_LIB_PATHS_JSON=$(pnpm --silent vendor:fetch --print-lib-paths)
 pkg_lib=$(echo "$ALL_LIB_PATHS_JSON" | jq -r --arg pkg "$pkg" '.[$pkg] // empty')
 if [ -z "$pkg_lib" ]; then
   echo "::error::$pkg has no vendored lib path, so it is not enrolled in the compare tooling and cannot be compared alone"
@@ -33,9 +54,8 @@ mixin_keys=$(
 )
 LIB_PATHS_JSON=$(echo "$ALL_LIB_PATHS_JSON" | jq -c --arg pkg "$pkg" --argjson mixins "$mixin_keys" \
   'with_entries(select(.key == $pkg or (.key as $k | $mixins | index($k))))')
-LIB_ENTRY_FILES_JSON=$(pnpm --silent vendor:fetch --print-lib-entry-files | jq -c "$only")
-LIB_EXTRA_PATHS_JSON=$(pnpm --silent vendor:fetch --print-lib-extra-paths)
-TEST_PATHS_JSON=$(pnpm --silent vendor:fetch --print-test-paths | jq -c "$only")
+LIB_ENTRY_FILES_JSON=$(jq -c "$only" <<<"$LIB_ENTRY_FILES_JSON")
+TEST_PATHS_JSON=$(jq -c "$only" <<<"$TEST_PATHS_JSON")
 LOCKFILE_PATH="$PWD/vendor/sources.lock.json"
 PARITY_CONFIG_PATH="$PWD/parity.config.ts"
 export LIB_PATHS_JSON LIB_ENTRY_FILES_JSON LIB_EXTRA_PATHS_JSON TEST_PATHS_JSON LOCKFILE_PATH PARITY_CONFIG_PATH
@@ -83,8 +103,18 @@ assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --
 SPEC
 )
 
-spec="$scoped"$'\n'"$unscoped"
-
+if [ -n "$siblings" ]; then
+  scoped=$(sed -E 's#^ruby-api: .*#ruby-api: pnpm exec parity api:ruby-extract#' <<<"$scoped")
+fi
+if [ "$TEST_PATHS_JSON" = "{}" ]; then
+  scoped=$(grep -vE '^(test-compare|assertions) after ' <<<"$scoped")
+fi
+spec="$scoped"
+if [ -z "${COMPARISON_UNSCOPED_RAN:-}" ]; then
+  spec+=$'\n'"$unscoped"
+else
+  unscoped_reasons=("${unscoped_reasons[0]}")
+fi
 printf "unscoped %s\n" "${unscoped_reasons[@]}"
 node scripts/ci/bg-gates.mjs start <<<"$spec"
 status=0

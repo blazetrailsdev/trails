@@ -42,6 +42,15 @@ export default async function setup(): Promise<void> {
   const contents = await File.readAsync(applicationPath);
   await getFs().writeFile!(applicationPath, contents.replace(/^await Bundler\.require.*\n/m, ""));
 
+  const viteConfigPath = File.join(appTemplatePath, "vite.config.ts");
+  const viteConfig = await File.readAsync(viteConfigPath);
+  const externalized = viteConfig.replace(
+    /^ {2}test: \{\n/m,
+    "$&    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n",
+  );
+  if (externalized === viteConfig) throw new Error(`${viteConfigPath} has no \`test\` block`);
+  await getFs().writeFile!(viteConfigPath, externalized);
+
   await FileUtils.lnSfAsync(
     File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/node_modules"),
     File.join(TRAILS_FRAMEWORK_ROOT, "tmp/node_modules"),

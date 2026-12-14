@@ -13,7 +13,7 @@
  *   pnpm parity:class-paths --record  # rewrite constant-residue.json from the pairing first
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
- *   ... --package <pkg>               # one api-compare package or package directory
+ *   ... --package <pkg>               # one package directory, or that of one api-compare unit
  *
  * The rows are written from `walkConstants`, `constant-residue.json` and
  * `rails-api.json`, which every run requires current. Under `--check` the
@@ -284,6 +284,7 @@ interface Manifest {
       fileConstants?: Record<string, Record<string, unknown>>;
     }
   >;
+  depPackages?: Manifest["packages"];
 }
 
 export interface ClassPathEntry {
@@ -569,6 +570,7 @@ async function skeletonFile(
 }
 
 export async function collectClassPaths(only?: string): Promise<Map<string, ClassPathEntry[]>> {
+  const onlyDir = only === undefined ? undefined : (PACKAGE_DIR_OVERRIDES[only] ?? only);
   const ruby = await readJson<Manifest>("rails-api.json");
   const ts = await readJson<Manifest>("ts-api.json");
   const byDir = new Map<string, ClassPathEntry[]>();
@@ -577,9 +579,8 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
 
   for (const [pkg, rubyPkg] of Object.entries(ruby.packages)) {
     const dir = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
-    const tsPkg = ts.packages[pkg];
-    if (!tsPkg || SKIPPED.has(pkg) || (only !== undefined && pkg !== only && dir !== only))
-      continue;
+    const tsPkg = ts.packages[pkg] ?? (onlyDir === undefined ? undefined : ts.depPackages?.[pkg]);
+    if (!tsPkg || SKIPPED.has(pkg) || (onlyDir !== undefined && dir !== onlyDir)) continue;
     const srcRoot = path.join(packageDirPath(dir), "lib");
     const subDir = path.relative(srcRoot, packageSrcDir(pkg));
     const reopenedFrom = await dependencyDefinitions(dir, ruby);
@@ -1311,6 +1312,25 @@ export function isReceipted(source: string, tsName: string): boolean {
   );
 }
 
+async function readBlobs(objects: readonly string[]): Promise<string[]> {
+  if (objects.length === 0) return [];
+  const batch = run("git", ["cat-file", "--batch"], {
+    cwd: ROOT_DIR,
+    encoding: "buffer",
+    maxBuffer: 1 << 28,
+  });
+  batch.child.stdin!.end(`${objects.join("\n")}\n`);
+  const { stdout } = await batch;
+  const texts: string[] = [];
+  for (let at = 0; at < stdout.length; ) {
+    const start = stdout.indexOf("\n", at) + 1;
+    const end = start + Number(stdout.toString("utf8", at, start).trim().split(" ").at(-1));
+    texts.push(stdout.toString("utf8", start, end));
+    at = end + 1;
+  }
+  return texts;
+}
+
 /**
  * A walked export no Ruby constant answers, kept in its table at its derived path because its
  * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
@@ -1324,13 +1344,10 @@ async function baseTablePaths(dir: string): Promise<Map<string, string>> {
     if ((e as { code?: number }).code === 1) return { stdout: "" };
     throw e;
   });
+  const files = listing.split("\n").filter(Boolean);
   const out = new Map<string, string>();
-  for (const at of listing.split("\n").filter(Boolean)) {
-    const { stdout: text } = await run("git", ["show", at], {
-      cwd: ROOT_DIR,
-      maxBuffer: 1 << 26,
-    });
-    const self = path.relative(lib, at.slice(revs.fork.length + 1));
+  for (const [i, text] of (await readBlobs(files)).entries()) {
+    const self = path.relative(lib, files[i].slice(revs.fork.length + 1));
     const modules = new Map<string, string>();
     for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
       modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));

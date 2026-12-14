@@ -13,9 +13,48 @@ describe("changedPackages", () => {
       ]),
     ).toEqual(["activemodel", "thor"]);
   });
+
+  it("names an example app, and each gem it ships, by its unit", () => {
+    expect(
+      changedPackages([
+        "examples/chat/app/helpers/messages-helper.ts",
+        "examples/chat/packages/surfguard/lib/surfguard.ts",
+        "examples/twitter-clone/app/models/user.ts",
+      ]),
+    ).toEqual(["chat", "surfguard"]);
+  });
+
+  it("names the unit a folder is compared as", () => {
+    expect(changedPackages(["packages/turbo/lib/a.ts", "packages/website/d.ts"])).toEqual([
+      "turbo-rails",
+      "website",
+    ]);
+  });
+
+  it.each([
+    ["packages/ruby-compat/lib/racc/parser.ts", ["racc"]],
+    ["packages/ruby-compat/lib/object.ts", ["ruby-compat"]],
+    ["packages/actionview/lib/rails-dom-testing/assertions.ts", ["rails-dom-testing"]],
+    ["packages/activerecord/test/support/connection.ts", ["activerecord-test-support"]],
+    ["packages/activerecord/test/cases/base.test.ts", ["activerecord"]],
+    ["packages/actionpack/lib/action-dispatch/journey.ts", ["actiondispatch"]],
+    ["packages/actionpack/test/action-dispatch/a.test.ts", ["actioncontroller", "actiondispatch"]],
+    [
+      "packages/actionpack/package.json",
+      ["abstractcontroller", "actioncontroller", "actiondispatch", "actionpackversion"],
+    ],
+    ["packages/html-sanitizer/lib/loofah/scrubber.ts", ["loofah"]],
+  ])("compares %s as %j", (file, units) => {
+    expect(changedPackages([file])).toEqual(units);
+  });
 });
 
 describe("plan", () => {
+  it("runs a changed example app and the gem beside it", () => {
+    const files = ["examples/chat/app/models/a.ts", "examples/chat/packages/surfguard/lib/b.ts"];
+    expect(plan(files, new Set(["chat", "surfguard"])).run).toEqual(["chat", "surfguard"]);
+  });
+
   it("runs enrolled packages, skips the rest, and flags shared ones", () => {
     const p = plan(
       [
@@ -40,7 +79,7 @@ describe("steps", () => {
     expect(steps(p, true).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
       "env API_COMPARE_FORCE=1 pnpm parity:api",
       "bash scripts/ci/scoped-comparison.sh ruby-compat",
-      "bash scripts/ci/scoped-comparison.sh thor",
+      "env COMPARISON_UNSCOPED_RAN=1 bash scripts/ci/scoped-comparison.sh thor",
       "pnpm exec parity api:ruby-extract",
       "pnpm exec parity api:naming-shape",
     ]);
