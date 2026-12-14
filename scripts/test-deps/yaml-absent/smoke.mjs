@@ -25,9 +25,14 @@ const { FixtureSet } = await dist("activerecord/dist/fixtures.js");
 const { File: FixtureFile } = await dist("activerecord/dist/fixture-set/file.js");
 const { loadDatabaseConfig } = await dist("activerecord-cli/dist/index.js");
 const I18n = await dist("i18n/dist/index.js");
+const { Configuration } = await dist("trailties/dist/application/configuration.js");
+const { Pathname } = await dist("ruby-compat/dist/pathname.js");
 const { YAML } = await dist("ruby-compat/dist/yaml.js");
 
 await loadDatabaseConfig(appDir.pathname);
+const { test: databaseConfiguration } = await new Configuration(
+  new Pathname(appDir.pathname),
+).databaseConfiguration();
 
 class Topic extends Base {
   static {
@@ -63,4 +68,13 @@ try {
   yamlLoad = { error: error.constructor.name, message: error.message };
 }
 
-console.log(JSON.stringify({ roots, payload: reloaded.content, fixtureTitle, greeting, yamlLoad }));
+console.log(
+  JSON.stringify({
+    roots,
+    payload: reloaded.content,
+    fixtureTitle,
+    greeting,
+    databaseConfiguration,
+    yamlLoad,
+  }),
+);

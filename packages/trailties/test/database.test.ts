@@ -102,6 +102,76 @@ describe("Configuration#databaseConfiguration", () => {
     expect(config.test.animals).toEqual({ adapter: "sqlite3", database: "storage/animals_test" });
   });
 
+  it("loads config/database.yml through TSE, with anchors and a shared block", async () => {
+    tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
+    nodeFs.mkdirSync(nodePath.join(tmpRoot, "config"));
+    nodeFs.writeFileSync(
+      nodePath.join(tmpRoot, "config", "database.yml"),
+      `default: &default
+  adapter: sqlite3
+  pool: <%= 2 + 3 %>
+shared:
+  timeout: 5000
+  pool: 1
+test:
+  <<: *default
+  database: storage/test.sqlite3
+`,
+    );
+
+    const config = (await new Configuration(
+      new Pathname(tmpRoot),
+    ).databaseConfiguration()) as Record<string, Record<string, unknown>>;
+    expect(Object.keys(config)).toEqual(["default", "test"]);
+    expect(config.test).toEqual({
+      adapter: "sqlite3",
+      pool: 5,
+      database: "storage/test.sqlite3",
+      timeout: 5000,
+    });
+    expect(config.staging).toEqual({ timeout: 5000, pool: 1 });
+
+    Base.configurations(config);
+    await RootConfigModel.establishConnection();
+    expect(RootConfigModel.connectionDbConfig().configurationHash.database).toBe(
+      "storage/test.sqlite3",
+    );
+  });
+
+  it("loads a custom config/database path with an .mjs extension as a module", async () => {
+    tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
+    nodeFs.writeFileSync(
+      nodePath.join(tmpRoot, "db.mjs"),
+      exportDefault({ test: { adapter: "sqlite3", database: "from-mjs" } }),
+    );
+    const configuration = new Configuration(new Pathname(tmpRoot));
+    configuration.paths().add("config/database", { with: "db.mjs" });
+
+    const config = (await configuration.databaseConfiguration()) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(config.test.database).toBe("from-mjs");
+  });
+
+  it.each(["ts", "js"])("prefers config/database.%s over config/database.yml", async (ext) => {
+    tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
+    nodeFs.mkdirSync(nodePath.join(tmpRoot, "config"));
+    nodeFs.writeFileSync(
+      nodePath.join(tmpRoot, "config", `database.${ext}`),
+      exportDefault({ test: { adapter: "sqlite3", database: "from-module" } }),
+    );
+    nodeFs.writeFileSync(
+      nodePath.join(tmpRoot, "config", "database.yml"),
+      "test:\n  adapter: sqlite3\n  database: from-yml\n",
+    );
+
+    const config = (await new Configuration(
+      new Pathname(tmpRoot),
+    ).databaseConfiguration()) as Record<string, Record<string, unknown>>;
+    expect(config.test.database).toBe("from-module");
+  });
+
   it("resolves an unlisted environment to shared", async () => {
     tmpRoot = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "trailties-root-"));
     nodeFs.mkdirSync(nodePath.join(tmpRoot, "config"));

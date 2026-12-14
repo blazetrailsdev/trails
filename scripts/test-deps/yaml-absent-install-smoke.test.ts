@@ -39,6 +39,7 @@ describe("YAML-free install", () => {
     expect(result.payload).toEqual({ a: [1, 2] });
     expect(result.fixtureTitle).toBe("from fixture");
     expect(result.greeting).toBe("hello");
+    expect(result.databaseConfiguration).toEqual({ adapter: "sqlite3", database: ":memory:" });
     expect(result.yamlLoad).toEqual({
       error: "LoadError",
       message: "cannot load such file -- yaml",

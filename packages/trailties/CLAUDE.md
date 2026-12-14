@@ -586,6 +586,21 @@ install generator
 engine reads, and its `template` call carries `@missingRailsArgs template —
 PERMANENT`. Ruled by the operator on 2026-12-01.
 
+The database configuration is the exception: it keeps Rails'
+`config/database.yml`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/application/configuration.rb:418`)
+beside the module. `paths["config/database"]` lists `config/database.ts` (or
+its compiled `.js`) first and `config/database.yml` second, and
+`databaseConfiguration` / `loadDatabaseYaml` read the first that exists, the
+`.yml` through `ActiveSupport::ConfigurationFile.parse`. Psych answers a
+ruby-compat `Hash`, and `_toPlainObject` turns it into the plain object root
+CLAUDE.md, "A Ruby Hash is a plain object unless it needs a `Hash` feature",
+gives every configuration hash. `trails new` still
+writes `config/database.ts`. Keys are the camelCase ones `HashConfig` reads
+in either file (`migrationsPaths`, `idleTimeout`), so a `database.yml` copied
+from a Rails app has its snake_case keys renamed by hand; nothing translates
+them. Ruled by the operator on 2026-12-14.
+
 ## A sqlite `db:drop` in a read-only directory fails upstream too (`dbs_test.rb`'s bad permissions)
 
 `test "db:drop failure because bad permissions"`
