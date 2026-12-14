@@ -1,6 +1,6 @@
 import { Rack } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import type { Cache } from "./cache.js";
 
@@ -46,12 +46,17 @@ export class Fail2Ban {
       throw new ArgumentError("Must pass findtime option");
     }
     const cache = await this.cache();
-    await cache.resetCount(`${this.keyPrefix()}:count:${toS(discriminator)}`, findtime as number);
-    return await cache.delete(`${this.keyPrefix()}:ban:${toS(discriminator)}`);
+    await cache.resetCount(
+      `${this.keyPrefix()}:count:${rbObjAsString(discriminator)}`,
+      findtime as number,
+    );
+    return await cache.delete(`${this.keyPrefix()}:ban:${rbObjAsString(discriminator)}`);
   }
 
   static async isBanned(discriminator: unknown): Promise<boolean> {
-    const banned = await (await this.cache()).read(`${this.keyPrefix()}:ban:${toS(discriminator)}`);
+    const banned = await (
+      await this.cache()
+    ).read(`${this.keyPrefix()}:ban:${rbObjAsString(discriminator)}`);
     return banned != null && banned !== false ? true : false;
   }
 
@@ -69,7 +74,7 @@ export class Fail2Ban {
   ): Promise<boolean> {
     const count = await (
       await this.cache()
-    ).count(`${this.keyPrefix()}:count:${toS(discriminator)}`, findtime);
+    ).count(`${this.keyPrefix()}:count:${rbObjAsString(discriminator)}`, findtime);
     if (count >= maxretry) {
       await this.banBang(discriminator, bantime);
     }
@@ -81,7 +86,7 @@ export class Fail2Ban {
   protected static async banBang(discriminator: unknown, bantime: number): Promise<unknown> {
     return await (
       await this.cache()
-    ).write(`${this.keyPrefix()}:ban:${toS(discriminator)}`, 1, bantime);
+    ).write(`${this.keyPrefix()}:ban:${rbObjAsString(discriminator)}`, 1, bantime);
   }
 
   /** @internal */

@@ -156,6 +156,7 @@ export {
   hashAref,
   hashAset,
   hashDelete,
+  shift,
   hashReplace,
   isInclude,
   keys,

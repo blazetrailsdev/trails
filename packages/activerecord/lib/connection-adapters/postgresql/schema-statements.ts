@@ -112,25 +112,25 @@ export class SchemaStatements extends AbstractSchemaStatements {
     for (const [key, value] of Object.entries(mergedOptions)) {
       switch (key) {
         case "owner":
-          optionString += ` OWNER = "${toS(value)}"`;
+          optionString += ` OWNER = "${rbObjAsString(value)}"`;
           break;
         case "template":
-          optionString += ` TEMPLATE = "${toS(value)}"`;
+          optionString += ` TEMPLATE = "${rbObjAsString(value)}"`;
           break;
         case "encoding":
-          optionString += ` ENCODING = '${toS(value)}'`;
+          optionString += ` ENCODING = '${rbObjAsString(value)}'`;
           break;
         case "collation":
-          optionString += ` LC_COLLATE = '${toS(value)}'`;
+          optionString += ` LC_COLLATE = '${rbObjAsString(value)}'`;
           break;
         case "ctype":
-          optionString += ` LC_CTYPE = '${toS(value)}'`;
+          optionString += ` LC_CTYPE = '${rbObjAsString(value)}'`;
           break;
         case "tablespace":
-          optionString += ` TABLESPACE = "${toS(value)}"`;
+          optionString += ` TABLESPACE = "${rbObjAsString(value)}"`;
           break;
         case "connectionLimit":
-          optionString += ` CONNECTION LIMIT = ${toS(value)}`;
+          optionString += ` CONNECTION LIMIT = ${rbObjAsString(value)}`;
           break;
         default:
           break;
@@ -216,7 +216,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
     for (const row of result) {
       const indexName = row[0] as string;
       const unique = row[1] as boolean;
-      const indkey = toS(row[2])
+      const indkey = rbObjAsString(row[2])
         .split(/\s+/)
         .filter((n) => n !== "")
         .map((n) => Number(n));
@@ -1477,7 +1477,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
       "name",
       block(() => {
         const expression = fetch<unknown>(symbolizeKeys(options), ":expression");
-        const identifier = `${tableName}_${toS(expression)}_excl`;
+        const identifier = `${tableName}_${rbObjAsString(expression)}_excl`;
         const hashedIdentifier = first(OpenSSL.Digest.SHA256.hexdigest(identifier), 10);
 
         return `excl_rails_${hashedIdentifier}`;

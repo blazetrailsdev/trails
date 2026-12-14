@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { Monitor, newCond } from "../lib/monitor.js";
+import { Queue } from "../lib/queue.js";
 import { stderr } from "../lib/process-adapter.js";
 import { rbFSleep, Thread } from "../lib/thread.js";
 
@@ -30,7 +32,7 @@ describe("Thread (trails)", () => {
     const limit = Error.stackTraceLimit;
     Error.stackTraceLimit = 0;
     try {
-      expect(String(thread)).toMatch(/thread\.trails\.test\.ts:6 dead>$/);
+      expect(String(thread)).toMatch(/thread\.trails\.test\.ts:8 dead>$/);
     } finally {
       Error.stackTraceLimit = limit;
     }
@@ -49,7 +51,7 @@ describe("Thread (trails)", () => {
     try {
       const thread = spawn();
       expect(calls).toBe(0);
-      expect(String(thread)).toMatch(/thread\.trails\.test\.ts:6 dead>$/);
+      expect(String(thread)).toMatch(/thread\.trails\.test\.ts:8 dead>$/);
       expect(calls).toBe(1);
     } finally {
       v8.prepareStackTrace = prepare;
@@ -143,5 +145,43 @@ describe("Thread (trails)", () => {
       return thread.join();
     });
     await expect(thread.join()).rejects.toThrow("Target thread must not be current thread");
+  });
+});
+
+describe("Thread#kill unwinding (trails)", () => {
+  async function unwound(block: () => unknown): Promise<[unknown, string[]]> {
+    const log: string[] = [];
+    const thread = new Thread(async () => {
+      try {
+        await block();
+        log.push("resumed");
+      } finally {
+        log.push("ensure");
+      }
+      return "value";
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    thread.kill();
+    await thread.join();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [await thread.value(), log];
+  }
+
+  it("runs the ensure of a body in Thread.stop and answers nil for value", async () => {
+    expect(await unwound(() => Thread.stop())).toEqual([null, ["ensure"]]);
+  });
+
+  it("runs the ensure of a body in Queue#pop and leaves no waiter behind", async () => {
+    const queue = new Queue<number>();
+    expect(await unwound(() => queue.pop())).toEqual([null, ["ensure"]]);
+    queue.push(1);
+    expect(await queue.pop()).toBe(1);
+  });
+
+  it("runs the ensure of a body in MonitorMixin::ConditionVariable#wait", async () => {
+    const monitor = new Monitor();
+    const cond = newCond.call(monitor);
+    expect(await unwound(() => monitor.synchronize(() => cond.wait()))).toEqual([null, ["ensure"]]);
+    expect(await monitor.synchronize(() => "free")).toBe("free");
   });
 });

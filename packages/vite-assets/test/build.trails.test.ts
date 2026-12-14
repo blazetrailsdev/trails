@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { FileUtils as RbFileUtils, Pathname } from "@blazetrails/ruby-compat";
 import { afterEach, describe, expect, it } from "vitest";
 import { Build } from "../lib/build.js";
@@ -33,5 +34,28 @@ describe("Build", () => {
     expect(previous.toJSON()).toEqual(build.toJSON());
     expect(previous.viteAssets).toBe(VERSION);
     expect(previous.isFresh()).toBe(true);
+  });
+
+  it("retries a failed build three seconds after its timestamp, or with none to parse", () => {
+    const at = (seconds: number, success = false): Build =>
+      new Build({
+        success,
+        timestamp: (Time.now().minus(seconds) as Time).strftime("%F %T"),
+        currentDigest: "abc",
+        lastBuildPath: new Pathname("unused"),
+      });
+    expect(at(10).isRetryFailed()).toBe(true);
+    expect(at(0).isRetryFailed()).toBe(false);
+    expect(at(10, true).isRetryFailed()).toBe(false);
+    for (const timestamp of ["never", ""]) {
+      expect(
+        new Build({
+          success: false,
+          timestamp,
+          currentDigest: "abc",
+          lastBuildPath: new Pathname("unused"),
+        }).isRetryFailed(),
+      ).toBe(true);
+    }
   });
 });

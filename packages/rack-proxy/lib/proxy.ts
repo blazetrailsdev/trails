@@ -390,7 +390,7 @@ export class Proxy {
         targetResponse = new HttpStreamingResponse(
           targetRequest,
           backend.host!,
-          backend.port == null ? null : Number(backend.port),
+          backend.port,
           (http) => this.configureBackendConnection(http, { useSsl, readTimeout }),
         );
         if (this.logger != null && this.logger !== false) targetResponse.logger = this.logger;
@@ -404,7 +404,7 @@ export class Proxy {
           body = [];
         }
       } else {
-        const http = new Net.HTTP(backend.host as string, backend.port as number | bigint | null);
+        const http = new Net.HTTP(backend.host as string, backend.port);
         this.configureBackendConnection(http, { useSsl, readTimeout });
         await http.start(async () => {
           await http.request(targetRequest, null, async (response) => {

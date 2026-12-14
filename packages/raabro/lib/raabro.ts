@@ -11,6 +11,7 @@ import {
   toS,
   toSym,
   TopLevel,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
@@ -144,7 +145,7 @@ export class Input {
       const m = this.string.slice(this.offset).match(strOrRegex);
       return m != null && m.index === 0 ? m[0].length : false;
     } else {
-      const s = toS(strOrRegex);
+      const s = rbObjAsString(strOrRegex);
       const l = s.length;
       return this.string.slice(this.offset, this.offset + l) === s ? l : false;
     }

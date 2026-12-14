@@ -405,7 +405,7 @@ export class TCPSocket extends IPSocket {
    */
   static async open(
     remoteHost: string,
-    remotePort: number | bigint,
+    remotePort: number | bigint | string,
     localHost: string | null = null,
     localPort: number | null = null,
   ): Promise<HttpClientSocket> {
@@ -435,7 +435,7 @@ export class TCPSocket extends IPSocket {
  * and `rsock_raise_resolution_error` (`ext/socket/raddrinfo.c`), the Ruby
  * error `TCPSocket.open` raises for the host's own.
  */
-function _rsockSysFail(e: unknown, host: string, port: number | bigint): Error {
+function _rsockSysFail(e: unknown, host: string, port: number | bigint | string): Error {
   if (!(e instanceof Error)) throw e;
   const code = (e as { code?: unknown }).code;
   if (code === "ECONNREFUSED") {
@@ -463,11 +463,21 @@ export class Addrinfo {
 
   /**
    * `Addrinfo.getaddrinfo` (`vendor/ruby/v3.3.11/ext/socket/raddrinfo.c:2155-2162`),
-   * over the HTTP adapter's resolver. A test replaces it to resolve offline.
+   * over the HTTP adapter's resolver. A String `service` is a port number; a
+   * service name has no `/etc/services` to resolve through. A test replaces it to resolve offline.
    *
    * @noRailsEquivalent PERMANENT
    */
-  static async getaddrinfo(nodename: string, service: number | bigint): Promise<Addrinfo[]> {
+  static async getaddrinfo(
+    nodename: string,
+    service: number | bigint | string,
+  ): Promise<Addrinfo[]> {
+    if (typeof service === "string") {
+      if (!/^\d+$/.test(service)) {
+        throw new ResolutionError("getaddrinfo: Servname not supported for ai_socktype");
+      }
+      service = Number(service);
+    }
     if (typeof service === "bigint") {
       throw new TypeError("no implicit conversion of Integer into String");
     }

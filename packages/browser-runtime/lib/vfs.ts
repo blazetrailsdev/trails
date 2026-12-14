@@ -1,6 +1,12 @@
 import { latin1 } from "./latin1.ts";
 import path from "path-browserify";
-import type { Bytes, FsAdapter, FsDirent, FsStatResult } from "@blazetrails/ruby-compat/fs-adapter";
+import type {
+  Bytes,
+  FsAdapter,
+  FsConstants,
+  FsDirent,
+  FsStatResult,
+} from "@blazetrails/ruby-compat/fs-adapter";
 
 type Entry =
   | { kind: "file"; data: string | Uint8Array; mtime: Date }
@@ -28,6 +34,25 @@ function asBytes(data: string | Uint8Array): Bytes {
   out.toString = (encoding?: string) =>
     encoding === "latin1" || encoding === "binary" ? latin1(out) : decoder.decode(out);
   return out;
+}
+
+const constants: FsConstants = {
+  O_RDONLY: 0o0,
+  O_WRONLY: 0o1,
+  O_RDWR: 0o2,
+  O_CREAT: 0o100,
+  O_EXCL: 0o200,
+  O_TRUNC: 0o1000,
+  O_APPEND: 0o2000,
+};
+
+function oflagsOf(flags: string): number {
+  const { O_CREAT, O_EXCL, O_TRUNC, O_APPEND } = constants;
+  return (
+    (flags.startsWith("w") ? O_CREAT | O_TRUNC : 0) |
+    (flags.startsWith("a") ? O_CREAT | O_APPEND : 0) |
+    (flags.includes("x") ? O_EXCL : 0)
+  );
 }
 
 export class VirtualFs {
@@ -203,13 +228,15 @@ export class VirtualFs {
         return vfs.norm(p);
       },
       accessSync: (p) => void vfs.stat(p),
+      constants,
       openSync(p, flags) {
+        const oflags = typeof flags === "number" ? flags : oflagsOf(flags);
         const exists = vfs.get(p) !== undefined;
-        if (flags.includes("x") && exists) throw fsError("EEXIST", "open", p);
-        if (flags.startsWith("r") && !exists) throw fsError("ENOENT", "open", p);
-        if (flags.startsWith("w") || (!exists && flags.startsWith("a"))) vfs.write(p, "");
+        if (oflags & constants.O_EXCL && exists) throw fsError("EEXIST", "open", p);
+        if (!(oflags & constants.O_CREAT) && !exists) throw fsError("ENOENT", "open", p);
+        if (oflags & constants.O_TRUNC || !exists) vfs.write(p, "");
         const fd = vfs.nextFd++;
-        vfs.fds.set(fd, { path: vfs.norm(p), pos: 0, append: flags.startsWith("a") });
+        vfs.fds.set(fd, { path: vfs.norm(p), pos: 0, append: (oflags & constants.O_APPEND) !== 0 });
         return fd;
       },
       async openAsync(p, flags, mode) {

@@ -1457,6 +1457,13 @@ describe("toS", () => {
   });
 });
 
+describe("String#to_s (trails)", () => {
+  it("rbObjAsString answers a String that starts with a colon unchanged, where toS reads a Symbol", () => {
+    expect(toS(":memory:")).toBe(":memory:");
+    expect(toSSend(":memory:")).toBe("memory:");
+  });
+});
+
 describe("toSym", () => {
   it("answers the Symbol spelling of a JS string, which spells both a String and a Symbol", () => {
     expect(toSym("posts")).toBe(":posts");
