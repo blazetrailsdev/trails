@@ -1,8 +1,7 @@
 import { it, expect, beforeEach, afterEach } from "vitest";
-import {
-  stringify as yamlStringify,
-  parse as yamlParse,
-} from "@blazetrails/ruby-compat/psych-adapter";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Base } from "../../lib/base.js";
 import { ColumnNotSerializableError } from "../../lib/attribute-methods/serialization.js";
 import { PP } from "@blazetrails/ruby-compat/pp";
@@ -21,6 +20,8 @@ export class JsonDataType extends Base {
     this.storeAccessor("settings", "resolution");
   }
 }
+
+constSet(TopLevel, "JsonDataType", JsonDataType);
 
 type JsonRecord = InstanceType<typeof JsonDataType> & Record<string, unknown>;
 
@@ -171,8 +172,8 @@ export function jsonSharedTestCases(host: JSONSharedTestCasesHost): void {
     const x = new (klass())({ resolution: "320×480" }) as JsonRecord;
     expect(x.resolution).toBe("320×480");
 
-    const payload = yamlStringify(x.serializableHash());
-    const y = new (klass())(yamlParse(payload)) as JsonRecord;
+    const payload = YAML.dump(x);
+    const y = YAML.unsafeLoad(payload) as JsonRecord;
     expect(y.resolution).toBe("320×480");
   });
 
