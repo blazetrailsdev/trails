@@ -25,8 +25,8 @@ await DatabaseTasks.purge(
   })!,
 );
 await Base.establishConnection();
-await import("./orm/active-record.js");
 await import("@blazetrails/trailties/test-help");
+await import("./orm/active-record.js");
 
 I18n.loadPath().push(...(await Dir.globAsync(`${import.meta.dirname}/support/locale/*.yml`)));
 await I18n.preloadTranslationFiles();

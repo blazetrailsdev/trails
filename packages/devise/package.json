@@ -51,6 +51,7 @@
     "@blazetrails/warden": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/controller-testing": "workspace:*",
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
