@@ -31,7 +31,13 @@ export const STEPS = [
 
 function shell(command, cwd) {
   return new Promise((resolve) => {
-    const child = spawn(command, { cwd, shell: true, stdio: ["ignore", "inherit", "inherit"] });
+    const bin = path.join(cwd, "node_modules/.bin");
+    const child = spawn(command, {
+      cwd,
+      shell: true,
+      stdio: ["ignore", "inherit", "inherit"],
+      env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+    });
     child.on("error", () => resolve(1));
     child.on("close", (code) => resolve(code ?? 1));
   });
@@ -87,19 +93,32 @@ export async function runSteps(steps, workers, log = console.log) {
   return failed;
 }
 
-function startWorker() {
-  const child = fork(SELF, ["--worker"]);
-  const exited = new Promise((resolve) => child.once("exit", () => resolve(1)));
+/**
+ * A child process that runs one step at a time. A child that exits during a
+ * step fails that step alone: the next one gets a new child.
+ *
+ * @param {string} [file] the module the child runs
+ */
+export function startWorker(file = SELF) {
+  let child = null;
   return {
     run: (step) =>
-      Promise.race([
-        exited,
-        new Promise((resolve) => {
-          child.once("message", resolve);
-          child.send(step, (error) => error && resolve(1));
-        }),
-      ]),
-    stop: () => child.connected && child.disconnect(),
+      new Promise((resolve) => {
+        child ??= fork(file, ["--worker"]);
+        const current = child;
+        const exited = (code, signal) => {
+          console.error(`${step.join(" ")}: its worker exited with ${signal ?? code}`);
+          child = null;
+          resolve(1);
+        };
+        current.once("exit", exited);
+        current.once("message", (code) => {
+          current.off("exit", exited);
+          resolve(code);
+        });
+        current.send(step, () => {});
+      }),
+    stop: () => child?.connected && child.disconnect(),
   };
 }
 
@@ -120,6 +139,7 @@ async function runStep([name, script], sourceFiles) {
 if (process.argv[1] === SELF) {
   if (process.argv[2] === "--worker") {
     const sourceFiles = new Map();
+    process.on("disconnect", () => process.exit());
     process.on("message", (step) => {
       runStep(step, sourceFiles)
         .catch((error) => (console.error(error), 1))
@@ -128,7 +148,7 @@ if (process.argv[1] === SELF) {
   } else {
     const start = performance.now();
     const jobs = Math.min(MAX_JOBS, availableParallelism());
-    const workers = Array.from({ length: jobs }, startWorker);
+    const workers = Array.from({ length: jobs }, () => startWorker());
     const failed = await runSteps(STEPS, workers);
     for (const worker of workers) worker.stop();
     console.log(`template steps: ${((performance.now() - start) / 1000).toFixed(1)}s`);

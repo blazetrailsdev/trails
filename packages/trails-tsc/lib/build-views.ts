@@ -652,6 +652,7 @@ function cachingHost(
   parsed = new Map<string, ts.SourceFile | undefined>(),
 ): ts.CompilerHost {
   const host = ts.createCompilerHost(EMIT_OPTIONS, true);
+  host.getCurrentDirectory = () => process.cwd();
   const getSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (fileName, ...rest) => {
     if (path.resolve(fileName).startsWith(outViews + path.sep))

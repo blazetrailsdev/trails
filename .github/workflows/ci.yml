@@ -130,7 +130,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: labels
+      - name: Read the PR's labels
+        id: labels
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}

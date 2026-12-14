@@ -23,6 +23,7 @@ import {
   isAdditiveRegistration,
   plan,
 } from "./ci/plan.mjs";
+import { LABELS_STEP } from "./ci/rerun-for-label.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -2288,6 +2289,10 @@ describe("CI runs every tooling test suite", () => {
     expect(wf.concurrency.group).toBe("ci-${{ github.workflow }}-${{ github.ref }}");
     expect(yml).not.toContain("pull_request.labels");
     expect(wf.jobs.changes.outputs.labels).toBe("${{ steps.labels.outputs.labels }}");
+    expect(wf.jobs.changes.name).toBe("Detect changed paths");
+    expect(wf.jobs.changes.steps.find((s: { id?: string }) => s.id === "labels").name).toBe(
+      LABELS_STEP,
+    );
 
     const dir = path.join(REPO_ROOT, ".github/workflows");
     const label = parseYaml(await readFile(path.join(dir, "ci-label.yml"), "utf8"));

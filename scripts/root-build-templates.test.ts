@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { execFile } from "node:child_process";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { STEPS, runScript, runSteps } from "./build-templates.mjs";
+import { STEPS, runScript, runSteps, startWorker } from "./build-templates.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -54,6 +55,23 @@ describe("root build", () => {
     const steps = ["a", "b", "c"].map((name) => [name, "build:templates"]);
     expect(await runSteps(steps, [worker, worker], () => {})).toEqual(["b build:templates"]);
     expect(ran.sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("fails only the step whose worker died", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "build-templates-"));
+    const file = path.join(dir, "worker.mjs");
+    await writeFile(
+      file,
+      'process.on("message", ([name]) => (name === "b" ? process.exit(9) : process.send(0)));',
+    );
+    const worker = startWorker(file);
+    try {
+      const steps = ["a", "b", "c", "d"].map((name) => [name, "build:templates"]);
+      expect(await runSteps(steps, [worker], () => {})).toEqual(["b build:templates"]);
+    } finally {
+      worker.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("renders the DebugExceptions routing-error page from the built dist", async () => {

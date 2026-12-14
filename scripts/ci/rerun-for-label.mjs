@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { fileURLToPath } from "node:url";
 
+export const LABELS_STEP = "Read the PR's labels";
+
 const POLL_MS = 5_000;
 const NO_RUN_MS = 120_000;
 const FORCE_CANCEL_MS = 180_000;
@@ -29,6 +31,21 @@ export function nextStep({ sha, labeledAt, pr, runs }) {
   if (run.status === "completed")
     return { action: "rerun", reason: `run ${run.id} predates the label`, run: run.id };
   return { action: "cancel", reason: `run ${run.id} is ${run.status}`, run: run.id };
+}
+
+/**
+ * Whether a run's workflow reads the labels from the API. A re-run uses the
+ * workflow file of the original run, and one from before ci-label.yml reads them
+ * from the replayed payload, so re-running it would answer a green `CI` without
+ * the label's lanes.
+ *
+ * @param {{ name: string, status: string, steps?: { name: string }[] }[]} jobs
+ * @returns {boolean | null} null while the job that would read them has not started
+ */
+export function readsLabels(jobs) {
+  const job = jobs.find(({ name }) => name === "Detect changed paths");
+  if (job?.steps?.some(({ name }) => name === LABELS_STEP)) return true;
+  return job?.status === "completed" ? false : null;
 }
 
 /**
@@ -71,6 +88,7 @@ export async function rerunForLabel({
   const start = now();
   let cancelledAt = null;
   let forced = false;
+  let rereads = null;
   while (now() - start < GIVE_UP_MS) {
     const pr = await get(`pulls/${number}`);
     const { workflow_runs: runs } = await get(
@@ -79,12 +97,26 @@ export async function rerunForLabel({
     const { action, reason, run } = nextStep({ sha, labeledAt, pr, runs });
     log(`${action}: ${reason}`);
     if (action === "done") return;
+    if ((action === "rerun" || action === "cancel") && rereads === null) {
+      const { jobs } = await get(`actions/runs/${run}/jobs?per_page=100`);
+      rereads = readsLabels(jobs);
+      if (rereads === false)
+        throw new Error(
+          `run ${run} does not read labels when re-run; push to this branch, which starts a run that does`,
+        );
+      if (rereads === null) {
+        await sleep(POLL_MS);
+        continue;
+      }
+    }
     if (action === "wait" && now() - start > NO_RUN_MS) throw new Error(`${reason}: push again`);
     if (action === "rerun") {
       const { status, body } = await request("POST", `actions/runs/${run}/rerun`);
       if (status === 201) return;
       if (status !== 403 || !/already running/i.test(body?.message ?? ""))
-        throw new Error(`re-running ${run} failed with ${status}: ${body?.message}`);
+        throw new Error(
+          `re-running ${run} failed with ${status}: ${body?.message}. Re-run it by hand; it reads the labels when it starts`,
+        );
     }
     if (action === "cancel") {
       const force = cancelledAt !== null && !forced && now() - cancelledAt > FORCE_CANCEL_MS;
@@ -132,9 +164,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       sleep,
     });
   } catch (error) {
-    console.log(
-      `::error::The label did not restart CI: ${error.message}. Re-run the CI workflow by hand; it reads the labels when it starts.`,
-    );
+    console.log(`::error::The label did not restart CI: ${error.message}`);
     process.exitCode = 1;
   }
 }

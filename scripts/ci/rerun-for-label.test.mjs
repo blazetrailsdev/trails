@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextStep, rerunForLabel } from "./rerun-for-label.mjs";
+import { LABELS_STEP, nextStep, readsLabels, rerunForLabel } from "./rerun-for-label.mjs";
 
 const labeledAt = "2026-12-13T10:00:05Z";
 const pr = { state: "open", head: { sha: "abc", ref: "topic" } };
@@ -35,8 +35,18 @@ describe("nextStep", () => {
   });
 });
 
+const detect = (status, ...steps) => ({
+  name: "Detect changed paths",
+  status,
+  steps: steps.map((name) => ({ name })),
+});
+
 /** Runs the loop against a fake repository and answers the POSTs it made. */
-async function drive({ runs, post = () => ({ status: 201 }) }) {
+async function drive({
+  runs,
+  post = () => ({ status: 201 }),
+  jobs = () => [detect("completed", LABELS_STEP)],
+}) {
   let clock = 0;
   const posts = [];
   const request = async (method, path) => {
@@ -45,6 +55,7 @@ async function drive({ runs, post = () => ({ status: 201 }) }) {
       return post(path);
     }
     if (path.startsWith("pulls/")) return { status: 200, body: pr };
+    if (path.includes("/jobs")) return { status: 200, body: { jobs: jobs(clock) } };
     return { status: 200, body: { workflow_runs: runs(clock) } };
   };
   const error = await rerunForLabel({
@@ -91,6 +102,27 @@ describe("rerunForLabel", () => {
     });
     expect(error).toBeNull();
     expect(posts).toEqual(["actions/runs/7/rerun"]);
+  });
+
+  it("refuses a run whose workflow reads the labels from the payload", async () => {
+    const { posts, error } = await drive({
+      runs: () => [run()],
+      jobs: () => [detect("completed", "Set up job")],
+    });
+    expect(error).toContain("push to this branch");
+    expect(posts).toEqual([]);
+  });
+
+  it("leaves a run alone until its first job has started", async () => {
+    const { posts, error } = await drive({
+      runs: (t) => [run({ status: t < 20_000 ? "in_progress" : "completed" })],
+      jobs: (t) => (t < 10_000 ? [detect("queued")] : [detect("in_progress", LABELS_STEP)]),
+      post: (path) => ({ status: path.endsWith("cancel") ? 202 : 201 }),
+    });
+    expect(error).toBeNull();
+    expect(posts).toEqual(["actions/runs/7/cancel", "actions/runs/7/rerun"]);
+    expect(readsLabels([detect("in_progress", "Set up job")])).toBeNull();
+    expect(readsLabels([])).toBeNull();
   });
 
   it("fails when the re-run is refused or no run appears", async () => {
