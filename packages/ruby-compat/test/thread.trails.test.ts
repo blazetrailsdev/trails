@@ -156,6 +156,7 @@ describe("Thread#kill unwinding (trails)", () => {
         await block();
         log.push("resumed");
       } finally {
+        await new Promise((resolve) => setTimeout(resolve, 5));
         log.push("ensure");
       }
       return "value";
@@ -163,8 +164,8 @@ describe("Thread#kill unwinding (trails)", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     thread.kill();
     await thread.join();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    return [await thread.value(), log];
+    const joined = [...log];
+    return [await thread.value(), joined];
   }
 
   it("runs the ensure of a body in Thread.stop and answers nil for value", async () => {

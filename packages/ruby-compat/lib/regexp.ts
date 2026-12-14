@@ -158,15 +158,17 @@ function _lowerOptions(re: RegExp): string {
     return inClass ? text + others : `[${text}${others}]`;
   };
   const range = (lo: string, hi: string): string => {
-    let out = `${lo}-${hi}`;
-    for (const [a, z, other] of ["azA", "AZa"]) {
-      const from = [a, decode(lo)].sort()[1];
-      const to = [z, decode(hi)].sort()[0];
-      if (!ignoreCase || from > to) continue;
-      const shift = other.charCodeAt(0) - a.charCodeAt(0);
-      out += [from, to].map((c) => String.fromCharCode(c.charCodeAt(0) + shift)).join("-");
+    const [from, to] = [lo, hi].map((c) => decode(c).codePointAt(0)!);
+    const others: number[] = [];
+    for (let c = from; ignoreCase && c <= to; c++) {
+      for (const other of cases(String.fromCodePoint(c)).slice(1))
+        others.push(other.codePointAt(0)!);
     }
-    return out;
+    others.sort((a, b) => a - b);
+    return others.reduce((out, c, i) => {
+      if (others[i - 1] !== c - 1) return out + String.fromCodePoint(c);
+      return others[i + 1] === c + 1 ? out : `${out}-${String.fromCodePoint(c)}`;
+    }, `${lo}-${hi}`);
   };
   const hex = String.raw`\\u\{[\da-fA-F]+\}|\\u[\da-fA-F]{4}|\\x[\da-fA-F]{2}`;
   const escape = String.raw`\\c[A-Za-z]|\\k<[^>]*>|\\\d+|\\[^]`;
@@ -188,9 +190,9 @@ function _lowerOptions(re: RegExp): string {
     } else if (token === "[") {
       inClass = true;
       out += token;
-    } else if (token === "." && dotAll) out += "[\\s\\S]";
-    else if (token === "^" && multiline) out += "(?<![^\\n\\r\\u2028\\u2029])";
-    else if (token === "$" && multiline) out += "(?![^\\n\\r\\u2028\\u2029])";
+    } else if (token === ".") out += dotAll ? "[\\s\\S]" : "[^\\n\\r\\u2028\\u2029]";
+    else if (token === "^") out += multiline ? "(?<![^\\n\\r\\u2028\\u2029])" : "(?<![^])";
+    else if (token === "$") out += multiline ? "(?![^\\n\\r\\u2028\\u2029])" : "(?![^])";
     else out += atom(token, false);
   }
   return out;

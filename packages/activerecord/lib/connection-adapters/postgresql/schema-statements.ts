@@ -15,7 +15,7 @@ import {
 } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
-import { rbInspect, rbObjAsString, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rtest, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { SchemaStatements as AbstractSchemaStatements } from "../abstract/schema-statements.js";
@@ -112,25 +112,25 @@ export class SchemaStatements extends AbstractSchemaStatements {
     for (const [key, value] of Object.entries(mergedOptions)) {
       switch (key) {
         case "owner":
-          optionString += ` OWNER = "${rbObjAsString(value)}"`;
+          optionString += ` OWNER = "${toS(value)}"`;
           break;
         case "template":
-          optionString += ` TEMPLATE = "${rbObjAsString(value)}"`;
+          optionString += ` TEMPLATE = "${toS(value)}"`;
           break;
         case "encoding":
-          optionString += ` ENCODING = '${rbObjAsString(value)}'`;
+          optionString += ` ENCODING = '${toS(value)}'`;
           break;
         case "collation":
-          optionString += ` LC_COLLATE = '${rbObjAsString(value)}'`;
+          optionString += ` LC_COLLATE = '${toS(value)}'`;
           break;
         case "ctype":
-          optionString += ` LC_CTYPE = '${rbObjAsString(value)}'`;
+          optionString += ` LC_CTYPE = '${toS(value)}'`;
           break;
         case "tablespace":
-          optionString += ` TABLESPACE = "${rbObjAsString(value)}"`;
+          optionString += ` TABLESPACE = "${toS(value)}"`;
           break;
         case "connectionLimit":
-          optionString += ` CONNECTION LIMIT = ${rbObjAsString(value)}`;
+          optionString += ` CONNECTION LIMIT = ${toS(value)}`;
           break;
         default:
           break;

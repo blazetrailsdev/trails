@@ -30,6 +30,7 @@ import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { Range } from "@blazetrails/ruby-compat/range";
 import {
+  rbCheckFuncall,
   rbObjRespondTo,
   rbFSend,
   rbInspect,
@@ -43,7 +44,6 @@ import { include, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { puts } from "@blazetrails/ruby-compat/io";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbEqq, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbRegMatchM, rbStrMatchM, rbStrSub, strGsub } from "@blazetrails/ruby-compat/string/sub";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { stderr as $stderr, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
@@ -1062,6 +1062,6 @@ export function eachDirParent(dir: string, block: (dir: string) => unknown): voi
 
 export function fromPathname(path: unknown): unknown {
   if (rbObjRespondTo(path, "toPath")) path = (path as { toPath(): unknown }).toPath();
-  if (rbObjRespondTo(path, "toStr")) path = stringValue(path);
+  if (rbObjRespondTo(path, "toStr")) path = rbCheckFuncall(path, "toStr");
   return path;
 }

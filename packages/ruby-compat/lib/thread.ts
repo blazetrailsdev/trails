@@ -303,7 +303,10 @@ export class Thread<R = unknown> {
     const value = this.#value as unknown;
     if (value && typeof (value as PromiseLike<unknown>).then === "function") {
       const adapter = getAsyncContext();
-      const raced = Promise.race([this.#killed, value as PromiseLike<unknown>]);
+      const body = (value as PromiseLike<unknown>).then(null, (error) => {
+        if (error !== _eKillSignal) throw error;
+      });
+      const raced = Promise.race([this.#killed, body]);
       const joined = Promise.resolve(adapter.blocking ? adapter.blocking(raced) : raced).then(
         () => this,
       );
@@ -423,23 +426,24 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#exit` / `#kill`
    * (`vendor/ruby/v3.3.11/thread.c:2710`), which terminates the thread and returns it.
    * MRI interrupts the thread wherever it is. JS cannot stop a running async
-   * body from outside, so this marks the thread dead, settles a pending
-   * `join`, and raises `RUBY_FATAL_THREAD_KILLED` where the body blocks
-   * (`Thread.blockingRegion`, as `rb_threadptr_interrupt` wakes it), which runs
-   * the body's `ensure` blocks.
+   * body from outside, so this marks the thread dead and raises
+   * `RUBY_FATAL_THREAD_KILLED` where the body blocks (`Thread.blockingRegion`,
+   * as `rb_threadptr_interrupt` wakes it), which runs the body's `ensure`
+   * blocks before `join` returns (`thread.c:1047`). A body awaiting anything
+   * else cannot be woken, so `join` does not wait for it.
    */
   exit(): this {
     if (this.status === "dead") return this;
     this.toKill = true;
     this.status = "dead";
     _threads.delete(this);
-    this.#kill();
     const ubf = _unblockingFunctions.get(this);
     if (ubf) {
       _unblockingFunctions.delete(this);
       ubf(_eKillSignal);
     } else {
       _pendingInterrupts.set(this, { raised: _eKillSignal });
+      this.#kill();
     }
     return this;
   }
