@@ -28,6 +28,7 @@
  */
 
 import parityConfig from "../../../../parity.config.js";
+import { enrolledUnits } from "../config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -59,14 +60,9 @@ export const description = "gate the Ruby-core to ruby-compat call ratchet";
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 
 /**
- * The packages this gate covers, and the ONLY dimension of it that moves.
- *
- * ONLY-GROW, on the same contract as `GATED_PACKAGES`
- * (`extra-surface-mark.ts`) and the RFC 0121 `unbacked-internal-needs-receipt`
- * enrollment set: a package joins once its rows are converged, and **no package
- * is ever removed to turn a red run green.** Gating the unconverged rest would
- * seed a red across nine packages and block every unrelated PR, which is why
- * enrollment is per-package work rather than one flip.
+ * The packages this gate covers: every one its config does not exempt, and
+ * **no package is ever exempted to turn a red run green.** `ruby-compat` is the
+ * one exemption, as it has no Ruby side for a call to be missing from.
  *
  * `i18n` and `activesupport` went first because they were the smallest and
  * because most of their rows were already gone: `ruby-compat-symbol-conventions`
@@ -82,7 +78,7 @@ const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
  * `URI_PARSER.escape` or an `Array#delete_if` reads as `Regexp.escape` /
  * `Hash#delete_if`.
  */
-export const ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment.rubyCompatCalls;
+export const ENROLLED_PACKAGES: readonly string[] = enrolledUnits(parityConfig, "rubyCompatCalls");
 
 /** One row as the gate prints it — the shard key plus the export the body
  *  should have called, which is not part of the identity since one Ruby call

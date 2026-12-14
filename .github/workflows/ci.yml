@@ -2414,8 +2414,8 @@ jobs:
         # RFC 0129. Gates the `kind: "rubyCompat"` rows of the shared
         # call-mismatches-exclude/ shards — a ported body that hand-rolls a
         # Ruby primitive @blazetrails/ruby-compat already exports — for the
-        # packages in ENROLLED_PACKAGES, which is only-grow and joins a package
-        # at zero. Same only-shrink contract; there is no reseed.
+        # packages in ENROLLED_PACKAGES: every one its parity.config.ts does not
+        # exempt. Same only-shrink contract; there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-ruby-compat-calls.ts --no-regen
       - name: Arm-parity report
         # RFC 0113 Phase 1. Reports the arm (control-token) mismatches in the

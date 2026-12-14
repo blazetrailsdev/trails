@@ -5,6 +5,7 @@
 
 import * as path from "path";
 import {
+  enrolledUnits,
   loadParityConfig,
   type ArityOverrideGroup,
   type ParityConfig,
@@ -25,7 +26,7 @@ import { PLURAL_PREDICATE_ALIAS_ROWS } from "../../ruby-compat/lib/symbol.js";
 
 /**
  * The `parity.config.ts` nearest this module, loaded once: every table below
- * is read from its `conventions` and `enrollment`.
+ * is read from its `conventions` and `exempt`.
  */
 const parityConfig = await loadParityConfig(import.meta.dirname);
 
@@ -44,7 +45,7 @@ export interface Conventions {
   protocolCallEnrolledPackages: ReadonlySet<string>;
 }
 
-/** Compiles `config`'s `conventions` and `enrollment` for the engine functions above. */
+/** Compiles `config`'s `conventions` and `exempt` for the engine functions above. */
 export function compileConventions(config: ParityConfig): Conventions {
   const tables = config.conventions;
   const arityOverrideFiles = new Map<string, Set<string>>();
@@ -74,8 +75,8 @@ export function compileConventions(config: ParityConfig): Conventions {
     rubyOnlyClassFqns: new Set(tables.rubyOnlyClasses.map((c) => c.fqn)),
     inheritanceSkipClassFqns: new Set(tables.inheritanceSkipClasses.map((c) => c.fqn)),
     arityOverrideFiles,
-    protocolDefinitionEnrolledPackages: new Set(config.enrollment.protocolDefinition),
-    protocolCallEnrolledPackages: new Set(config.enrollment.protocolCall),
+    protocolDefinitionEnrolledPackages: new Set(enrolledUnits(config, "protocolDefinition")),
+    protocolCallEnrolledPackages: new Set(enrolledUnits(config, "protocolCall")),
   };
 }
 
@@ -379,11 +380,6 @@ export const OPERATORS = new Set([
 ]);
 
 /**
- * Packages whose {@link PROTOCOL_DEFINITION_NAMES} definitions are scored.
- * Only-grow: a package joins through its own burndown story, once every gate
- * is green with it enrolled, and is never removed to turn a red run green.
- */
-/**
  * Ruby value-protocol names that translate directly (`inspect`, the dup
  * family, `encode_with` / `init_with`, the explicit conversions), scored per
  * definition wherever {@link PROTOCOL_DEFINITION_ENROLLED_PACKAGES} lists the
@@ -424,6 +420,11 @@ export const SCOPED_SKIP_GROUPS: readonly ScopedSkipGroup[] =
 export const RUBY_FILE_TS_OVERRIDES: Readonly<Record<string, string>> =
   TRAILS_CONVENTIONS.rubyFileTsOverrides;
 
+/**
+ * Packages whose {@link PROTOCOL_DEFINITION_NAMES} definitions are scored:
+ * every package its config does not exempt. An exempt one joins through the
+ * story its receipt names, and none is exempted to turn a red run green.
+ */
 export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> =
   TRAILS_CONVENTIONS.protocolDefinitionEnrolledPackages;
 
@@ -431,9 +432,7 @@ export const PROTOCOL_DEFINITION_ENROLLED_PACKAGES: ReadonlySet<string> =
  * Packages whose Ruby bodies' CALLS to a {@link PROTOCOL_DEFINITION_NAMES} name
  * are mapped in the call gate ({@link rubyCallToTs}), so a port that drops a
  * `.dup` or an `inspect` is flagged like any other dropped call. The sibling of
- * {@link PROTOCOL_DEFINITION_ENROLLED_PACKAGES}, and only-grow on the same
- * terms: a package joins through its own burndown story once its rows are
- * converged, and is never removed to turn a red run green.
+ * {@link PROTOCOL_DEFINITION_ENROLLED_PACKAGES}, on the same terms.
  */
 export const PROTOCOL_CALL_ENROLLED_PACKAGES: ReadonlySet<string> =
   TRAILS_CONVENTIONS.protocolCallEnrolledPackages;

@@ -10,6 +10,7 @@ export default {
     { name: "actionview", tsRoot: "packages/actionview/lib", testRoot: "packages/actionview/test/", privates: true },
     { name: "rails-dom-testing", tsRoot: "packages/actionview/lib/rails-dom-testing", testRoot: "packages/actionview/test/rails-dom-testing/assertions/", testGlobs: ["packages/actionview/test/rails-dom-testing/**/*.test.ts"] },
   ],
+  exempt: { callArgsNaming: { actionview: "CONVERGEABLE call-args-naming-actionview-listen-enroll" } },
   unportedFiles: [
     {
       pattern: "template/handlers/erb/erubi.rb",
@@ -47,4 +48,5 @@ export default {
         'No trails handler compiles to Ruby, so there is no `RubyTracker` and nothing for a `RenderParser` to parse: by repo-owner ruling (2026-10-18), recorded in packages/actionview/CLAUDE.md § "`TSETracker` answers what `RubyTracker` answers", `TSETracker` answers the three `RubyTrackerTests` (dependency_tracker_test.rb:274-302) instead. PERMANENT.',
     },
   ],
+  conventions: { rubyFileTsOverrideGroups: [{ reason: "`RubyTracker` is ported in the TSE tracker's file.", files: { "actionview:dependency_tracker/ruby_tracker.rb": "dependency-tracker/tse-tracker.ts" } }] },
 } satisfies PackageParityConfig;

@@ -14,6 +14,7 @@ export default {
     { name: "racc", tsRoot: "packages/ruby-compat/lib/racc", testRoot: "packages/ruby-compat/test/racc/", testGlobs: ["packages/ruby-compat/test/racc/**/*.test.ts"] },
     { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },
   ],
+  exempt: { rubyCompatCalls: { "ruby-compat": "PERMANENT" }, callArgsNaming: { "ruby-compat": "PERMANENT" } },
   unportedFiles: [
     ...COMPILER_FILES.map((file) => ({
       pattern: `/${file}`,
