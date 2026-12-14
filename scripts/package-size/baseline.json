@@ -15,12 +15,12 @@
   },
   "activemodel": {
     "tarball": {
-      "value": 115007,
-      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
+      "value": 116847,
+      "reason": "Rails 8.1 convergence: Helpers::Immutable, Attribute#dup_or_share and the Integer/BigInteger serialize bodies ported (rails-8-1-4-1-activemodel)"
     },
     "unpacked": {
-      "value": 587551,
-      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
+      "value": 597603,
+      "reason": "Rails 8.1 convergence: Helpers::Immutable, Attribute#dup_or_share and the Integer/BigInteger serialize bodies ported (rails-8-1-4-1-activemodel)"
     },
     "entries": {
       "value": 231,
