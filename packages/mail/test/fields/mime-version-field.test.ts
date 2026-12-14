@@ -8,7 +8,7 @@ describe("Mail::MimeVersionField", () => {
     });
     it("should accept a string without the field name", () => {
       const t = new MimeVersionField("1.0");
-      expect(t.name).toEqual("Mime-Version");
+      expect(t.name).toEqual("MIME-Version");
       expect(t.value).toEqual("1.0");
     });
   });
@@ -55,7 +55,7 @@ describe("Mail::MimeVersionField", () => {
     });
     it("should provide an encoded value", () => {
       const t = new MimeVersionField("1.0 (This is a comment)");
-      expect(t.encoded()).toEqual("Mime-Version: 1.0\r\n");
+      expect(t.encoded()).toEqual("MIME-Version: 1.0\r\n");
     });
     it("should provide an decoded value", () => {
       const t = new MimeVersionField("1.0 (This is a comment)");

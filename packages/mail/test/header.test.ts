@@ -650,13 +650,13 @@ describe("Mail::Header", () => {
     });
 
     it("should say it has a date id if it does", () => {
-      expect(new Header("Mime-Version: 1.0").hasMimeVersion()).toBeTruthy();
+      expect(new Header("MIME-Version: 1.0").hasMimeVersion()).toBeTruthy();
     });
   });
 
   describe("mime version handling", () => {
     it("should return the mime version of the email", () => {
-      expect(one(new Header("Mime-Version: 1.0").get("mime-version")).value).toEqual("1.0");
+      expect(one(new Header("MIME-Version: 1.0").get("mime-version")).value).toEqual("1.0");
     });
 
     it("should return nil if no mime-version header field", () => {

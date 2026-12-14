@@ -7,7 +7,7 @@ import { NamedStructuredField } from "./named-structured-field.js";
 import { Mail } from "../mail.js";
 
 export class MimeVersionField extends NamedStructuredField {
-  static readonly NAME = "Mime-Version";
+  static readonly NAME = "MIME-Version";
 
   static override isSingular(): boolean {
     return true;

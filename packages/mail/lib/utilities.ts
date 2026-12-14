@@ -1,6 +1,6 @@
 import { Mail } from "./mail.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { pack, unpack1 } from "@blazetrails/ruby-compat/array";
 import { ConverterNotFoundError } from "@blazetrails/ruby-compat/converter-not-found-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { rbObjDup, constDefined, classModule, extend } from "@blazetrails/ruby-compat/include";
@@ -24,7 +24,7 @@ import {
 } from "@blazetrails/ruby-compat/string/force-encoding";
 import { strSlice } from "@blazetrails/ruby-compat/string/slice";
 import { UndefinedConversionError } from "@blazetrails/ruby-compat/undefined-conversion-error";
-import { DEFAULT_PARSER } from "@blazetrails/ruby-compat/uri";
+import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Configuration } from "./configuration.js";
 import * as Constants from "./constants.js";
@@ -147,8 +147,8 @@ export class Utilities {
   }
 
   /** @missingRailsCall const_defined? — PERMANENT */
-  uriParser(): typeof DEFAULT_PARSER {
-    return DEFAULT_PARSER;
+  uriParser(): typeof RFC2396_PARSER {
+    return RFC2396_PARSER;
   }
 
   matchToS(obj1: unknown, obj2: unknown): boolean {
@@ -305,7 +305,7 @@ export class Utilities {
     if (!text.endsWith("=") && text.length % 4 !== 0) {
       text = text.padEnd((text.length + 3) & ~3, "=");
     }
-    return unpack(binary ? binaryBytes(text) : text, "m")[0] as Uint8Array;
+    return unpack1(binary ? binaryBytes(text) : text, "m")!;
   }
 
   static encodeBase64(str: string | Uint8Array): string {
@@ -355,10 +355,7 @@ export class Utilities {
       .join("")
       .replace(/&([^-]+)?-/g, (_m, s: string | undefined) => {
         if (s != null) {
-          const decoded = forceEncoding(
-            unpack(s.replaceAll(",", "/") + "===", "m")[0] as Uint8Array,
-            "UTF-16BE",
-          );
+          const decoded = forceEncoding(unpack1(s.replaceAll(",", "/") + "===", "m")!, "UTF-16BE");
           return String.fromCharCode(...b(encode(decoded, Encoding.UTF_8)));
         } else {
           return "&";
@@ -395,7 +392,7 @@ export class Utilities {
       ) {
         throw e;
       }
-      warn(`Encoding conversion failed ${e.message}`);
+      warn(`WARNING: Encoding conversion failed ${e.message}`);
       return forceEncoding(b(str), Encoding.UTF_8);
     }
   }
@@ -427,7 +424,7 @@ export class Utilities {
       ) {
         throw e;
       }
-      warn(`Encoding conversion failed ${e.message}`);
+      warn(`WARNING: Encoding conversion failed ${e.message}`);
       return forceEncoding(b(str), Encoding.UTF_8);
     }
   }
@@ -447,7 +444,7 @@ export class Utilities {
       ) {
         throw e;
       }
-      warn(`Encoding conversion failed ${e.message}`);
+      warn(`WARNING: Encoding conversion failed ${e.message}`);
       return forceEncoding(b(str), Encoding.UTF_8);
     }
   }
@@ -458,8 +455,8 @@ export class Utilities {
     return `${encoding}'${language}'${Utilities.uriParser().escape(str)}`;
   }
 
-  static uriParser(): typeof DEFAULT_PARSER {
-    return DEFAULT_PARSER;
+  static uriParser(): typeof RFC2396_PARSER {
+    return RFC2396_PARSER;
   }
 
   static pickEncoding(charset: unknown): Encoding {

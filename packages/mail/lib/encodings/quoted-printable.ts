@@ -1,4 +1,4 @@
-import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { pack, unpack1 } from "@blazetrails/ruby-compat/array";
 import { binaryBytes, binaryString } from "@blazetrails/ruby-compat/io";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { strCount } from "@blazetrails/ruby-compat/string/tr";
@@ -20,7 +20,7 @@ export class QuotedPrintable extends SevenBit {
   static override decode(str: string | Uint8Array): Uint8Array {
     const crlf = Utilities.toCrlf(str);
     return Utilities.toLf(
-      unpack(
+      unpack1(
         binaryBytes(
           (crlf instanceof Uint8Array ? binaryString(crlf) : binaryString(b(crlf))).replace(
             /(?:=0D=0A|=0D|=0A)\r\n/g,
@@ -28,7 +28,7 @@ export class QuotedPrintable extends SevenBit {
           ),
         ),
         "M*",
-      )[0] as Uint8Array,
+      )!,
     );
   }
 

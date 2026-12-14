@@ -33,7 +33,7 @@ export class Chars {
   }
 
   methodMissing(method: string, ...args: unknown[]): unknown {
-    if (/Bang$/.test(method)) {
+    if (method.endsWith("Bang")) {
       [, this.wrappedString] = rbStrSend(this.wrappedString, method, ...args);
       return this;
     } else {
