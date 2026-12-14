@@ -1,6 +1,6 @@
 /**
  * Transliterates mail's Ragel-generated parsers
- * (`vendor/mail/2.8.1/lib/mail/parsers/*_parser.rb`) into
+ * (`vendor/mail/2.9.0/lib/mail/parsers/*_parser.rb`) into
  * `packages/mail/lib/parsers/*.ts` (RFC 0204, "The Ragel parsers are
  * transliterated from their generated Ruby"). Ragel 6 has no JavaScript
  * target, so the generated Ruby is the source: its tables are copied, and its

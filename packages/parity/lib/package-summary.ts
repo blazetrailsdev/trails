@@ -267,8 +267,8 @@ export function tagSitesIn(
 /**
  * The `permanentSkips` key of a test upstream itself leaves empty or skipped
  * (`PERMANENT-SKIP: upstream`): fugit's pending `it 'parses @reboot'`
- * (`vendor/fugit/v1.11.1/spec/cron_spec.rb:1118`), mail's `skip "fails randomly"`
- * (`vendor/mail/2.8.1/spec/mail/encodings_spec.rb:531`).
+ * (`vendor/fugit/v1.12.1/spec/cron_spec.rb:1118`), mail's `skip "fails randomly"`
+ * (`vendor/mail/2.9.0/spec/mail/encodings_spec.rb:531`).
  */
 export const UPSTREAM_SKIP = "upstream";
 
