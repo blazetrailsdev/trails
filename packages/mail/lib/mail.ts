@@ -77,6 +77,7 @@ export interface MailConstants {
   NamedUnstructuredField: typeof import("./fields/named-unstructured-field.js").NamedUnstructuredField;
   StructuredField: typeof import("./fields/structured-field.js").StructuredField;
   NamedStructuredField: typeof import("./fields/named-structured-field.js").NamedStructuredField;
+  Envelope: typeof import("./envelope.js").Envelope;
   ParameterHash: typeof import("./fields/parameter-hash.js").ParameterHash;
   UnstructuredField: typeof import("./fields/unstructured-field.js").UnstructuredField;
   "new"(...args: unknown[]): Message;

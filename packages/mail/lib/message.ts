@@ -216,14 +216,14 @@ export class Message {
     const m = rbObjDup(this);
     const o = rbObjDup(other);
     if (present(this.messageId()) && present(other.messageId())) {
-      if (!present(m.date())) m.setDate(stamp);
-      if (!present(o.date())) o.setDate(stamp);
+      if (m.date() == null) m.setDate(stamp);
+      if (o.date() == null) o.setDate(stamp);
       return rbEqual(m.encoded(), o.encoded());
     } else {
       m.setMessageId("<temp@test>");
-      if (!present(m.date())) m.setDate(stamp);
+      if (m.date() == null) m.setDate(stamp);
       o.setMessageId("<temp@test>");
-      if (!present(o.date())) o.setDate(stamp);
+      if (o.date() == null) o.setDate(stamp);
       return rbEqual(m.encoded(), o.encoded());
     }
   }
