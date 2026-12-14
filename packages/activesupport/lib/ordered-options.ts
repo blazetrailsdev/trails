@@ -1,6 +1,7 @@
 import type { PP } from "@blazetrails/ruby-compat/pp";
 import { presence } from "./core-ext/object/blank.js";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { isPlainObject } from "./hash-utils.js";
+import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { rbObjClassname, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -232,6 +233,13 @@ export class InheritableOptions extends OrderedOptions {
       ...(this.parent instanceof OrderedOptions ? this.parent.toH() : this.parent),
       ...super.toH(),
     };
+  }
+
+  override equals(other: unknown): boolean {
+    return (
+      (other instanceof OrderedOptions || other instanceof Hash || isPlainObject(other)) &&
+      rbEqual(this.toH(), other instanceof OrderedOptions ? other.toH() : other)
+    );
   }
 
   override inspect(): string {

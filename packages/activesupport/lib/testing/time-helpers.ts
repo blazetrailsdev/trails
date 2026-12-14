@@ -6,6 +6,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { TestCase } from "../test-case.js";
 
 import { Duration } from "../duration.js";
+import { isPlainObject } from "../hash-utils.js";
 import { TimeWithZone } from "../time-with-zone.js";
 import { currentTimeInstant } from "../time-travel.js";
 import { zone as timeZone } from "../time-zone-config.js";
@@ -75,6 +76,17 @@ interface TimeHelpersHost {
   _inBlock?: boolean;
 }
 
+type DateOrTime =
+  | Temporal.PlainDate
+  | DateTime
+  | Temporal.PlainDateTime
+  | Temporal.ZonedDateTime
+  | globalThis.Date
+  | Temporal.Instant
+  | Time
+  | TimeWithZone
+  | string;
+
 export function afterTeardown(this: object): unknown {
   travelBack.call(this);
   return rbCallSuper(this, afterTeardown);
@@ -91,16 +103,7 @@ export function travel(
 
 export function travelTo(
   this: object | void,
-  dateOrTime:
-    | Temporal.PlainDate
-    | DateTime
-    | Temporal.PlainDateTime
-    | Temporal.ZonedDateTime
-    | globalThis.Date
-    | Temporal.Instant
-    | Time
-    | TimeWithZone
-    | string,
+  dateOrTime: DateOrTime,
   { withUsec = false }: { withUsec?: boolean } = {},
   block?: () => unknown,
 ): unknown {
@@ -221,10 +224,17 @@ export { travelBack as unfreezeTime };
 
 export function freezeTime(
   this: object | void,
-  { withUsec = false }: { withUsec?: boolean } = {},
+  dateOrTime: DateOrTime | { withUsec?: boolean } = Time.now(),
+  options: { withUsec?: boolean } | (() => void) = {},
   block?: () => void,
 ): void {
-  travelTo.call(this, currentTime(), { withUsec }, block);
+  if (isPlainObject(dateOrTime)) {
+    block = options as () => void;
+    options = dateOrTime;
+    dateOrTime = Time.now();
+  }
+  const { withUsec = false } = options as { withUsec?: boolean };
+  travelTo.call(this, dateOrTime, { withUsec }, block);
 }
 
 /** @internal */
@@ -248,10 +258,6 @@ function _runningTestCase(): TestCase {
     globalThis as { __vitest_worker__?: { current?: { context: { testCase: TestCase } } } }
   ).__vitest_worker__;
   return worker!.current!.context.testCase;
-}
-
-function currentTime(): globalThis.Date {
-  return new globalThis.Date(currentTimeInstant().epochMilliseconds);
 }
 
 export const TimeHelpers = {
