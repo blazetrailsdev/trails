@@ -588,7 +588,7 @@ PERMANENT`. Ruled by the operator on 2026-12-01.
 
 The database configuration is the exception: it keeps Rails'
 `config/database.yml`
-(`vendor/rails/v8.1.4.1/railties/lib/rails/application/configuration.rb:416`)
+(`vendor/rails/v8.1.4.1/railties/lib/rails/application/configuration.rb:418`)
 beside the module. `paths["config/database"]` lists `config/database.ts` (or
 its compiled `.js`) first and `config/database.yml` second, and
 `databaseConfiguration` / `loadDatabaseYaml` read the first that exists, the

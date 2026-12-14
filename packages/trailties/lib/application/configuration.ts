@@ -630,6 +630,10 @@ export class Configuration extends EngineConfiguration {
     return paths;
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm loadIseqEval — PERMANENT
+   */
   async databaseConfiguration(): Promise<DatabaseConfigModule> {
     try {
       const path = this.paths().get("config/database")!.existent()[0];
@@ -690,6 +694,7 @@ export class Configuration extends EngineConfiguration {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   async loadDatabaseYaml(): Promise<Record<string, unknown>> {
     let path: string | undefined;
     if ((path = this.paths().get("config/database")!.existent()[0]) !== undefined) {
