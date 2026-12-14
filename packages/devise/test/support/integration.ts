@@ -1,19 +1,14 @@
 import { expect } from "vitest";
 import { getAllByLabelText, getAllByRole } from "@testing-library/dom";
 import { JSDOM } from "jsdom";
-import { ActionDispatch } from "@blazetrails/actionpack";
 import { IntegrationTest, type TestResponse } from "@blazetrails/actionpack/testing";
-import { Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
-import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Admin } from "../trails-app/app/active-record/admin.js";
-import { assertRendered } from "./http-method-compatibility.js";
 import { User } from "../trails-app/app/active-record/user.js";
 
 type Options = Record<string, unknown>;
-type Rendered = { _templates: string[] };
 type Field = HTMLInputElement;
 type SignInOptions = Options & { visit?: string | false };
 type Block = () => void | Promise<void>;
@@ -35,7 +30,6 @@ declare module "@blazetrails/actionpack/testing" {
     signInAsAdmin(options?: SignInOptions, block?: Block): Promise<Admin>;
     assertCurrentUrl(expected: string): void;
     assertUrl(expected: string, actual: string): void;
-    assertTemplate(options: string): void;
     /** @internal */
     visitWithOption(given: string | false | undefined, dflt: string): Promise<void>;
     /** @internal */
@@ -163,22 +157,6 @@ rbModDefineMethod(
 rbModDefineMethod(IntegrationTest, "prependHost", function (this: Host, url: string) {
   if (url[0] === "/") url = `http://${this.request.host}${url}`;
   return url;
-});
-
-prepend(ActionDispatch.Integration.Session, {
-  process(this: Rendered, ...args: unknown[]): Promise<unknown> {
-    this._templates = [];
-    const record = (...event: unknown[]) => {
-      const { virtual_path } = event.at(-1) as { virtual_path: string | null };
-      if (virtual_path != null) this._templates.push(virtual_path);
-    };
-    return Notifications.subscribed(record, "!render_template.action_view", () =>
-      rbCallSuper(this, ActionDispatch.Integration.Session.prototype.process, ...args),
-    );
-  },
-});
-rbModDefineMethod(IntegrationTest, "assertTemplate", function (this: Host, options: string) {
-  assertRendered((this.integrationSession as unknown as Rendered)._templates, options);
 });
 
 rbModDefineMethod(IntegrationTest, "doc", {

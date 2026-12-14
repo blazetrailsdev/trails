@@ -70,6 +70,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "rack-attack",
   "redis",
   "dalli",
+  "controller-testing",
   "responders",
   "devise",
   "useragent",

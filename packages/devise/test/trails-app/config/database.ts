@@ -19,7 +19,6 @@ function databaseName(): string {
 const primary = {
   ...arunit.configurationHash,
   database: databaseName(),
-  migrationsPaths: `${import.meta.dirname}/../db/migrate`,
   ...(arunit.adapter === "sqlite3" ? {} : { schemaDump: false }),
   ...(arunit.adapter === "mysql2" ? { collation: "utf8mb4_bin" } : {}),
 };

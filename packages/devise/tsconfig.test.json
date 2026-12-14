@@ -6,6 +6,7 @@
   },
   "include": ["test"],
   "references": [
+    { "path": "../controller-testing" },
     { "path": "./tsconfig.json" },
     { "path": "../actionmailer" },
     { "path": "../vitest-matchers" },

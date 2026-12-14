@@ -1,5 +1,5 @@
 import { beforeEach } from "vitest";
-import { Base, Migration, Migrator } from "@blazetrails/activerecord";
+import { Base, Migration, MigrationContext } from "@blazetrails/activerecord";
 import { Logger } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat";
 import type { Time } from "@blazetrails/date";
@@ -68,8 +68,8 @@ Migration.verbose = false;
 Base.logger = new Logger(null);
 Base.includeRootInJson = true;
 
-Migrator.migrationsPaths = [File.expandPath("../trails-app/db/migrate", import.meta.dirname)];
-await Base.connectionPool().migrationContext.migrate();
+const migratePath = File.expandPath("../trails-app/db/migrate", import.meta.dirname);
+await new MigrationContext(migratePath).migrate();
 
 export function useDeviseSchema(): void {
   fixtures({});
