@@ -1,5 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { getFs, getPath, type FsAdapter } from "../lib/fs-adapter.js";
@@ -17,6 +19,50 @@ describe("fs-adapter auto-registration", () => {
       encoding: "utf-8",
     });
     expect(out.trim()).toBe("function function");
+  });
+});
+
+describe("a stat under workerd", () => {
+  test("answers 01777 for /tmp and leaves any other directory's mode", () => {
+    const dir = mkdtempSync(join(tmpdir(), "trails-workerd-"));
+    chmodSync(dir, 0o666);
+    const script = `
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      for (const [object, name] of [[fs, "statSync"], [fs, "lstatSync"], [fs.promises, "stat"], [fs.promises, "lstat"]]) {
+        const read = object[name];
+        object[name] = (...args) => {
+          const stat = read.apply(object, args);
+          const report = (stat) => Object.assign(stat, { mode: 0o40666 });
+          return stat instanceof Promise ? stat.then(report) : report(stat);
+        };
+      }
+      syncBuiltinESMExports();
+      const { getFs } = await import(${JSON.stringify(fsAdapterPath)});
+      const modes = [];
+      for (const name of ["statSync", "lstatSync", "stat", "lstat"]) {
+        for (const p of ["/tmp", ${JSON.stringify(dir)}]) {
+          modes.push(((await getFs()[name](p)).mode & 0o7777).toString(8));
+        }
+      }
+      console.log(modes.join());
+    `;
+    const run = (userAgent: string) =>
+      execFileSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `Object.defineProperty(globalThis, "navigator", { value: { userAgent: "${userAgent}" } });${script}`,
+        ],
+        { encoding: "utf-8" },
+      ).trim();
+    try {
+      expect(run("Cloudflare-Workers")).toBe(Array(4).fill("1777,666").join());
+      expect(run("Node.js/26")).toBe(Array(8).fill("666").join());
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });
 

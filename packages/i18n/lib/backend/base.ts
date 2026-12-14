@@ -30,6 +30,7 @@ import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { compiledFileEvaluation } from "@blazetrails/ruby-compat/load";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { strftime } from "@blazetrails/date";
 import { interpolate as interpolateString } from "../interpolate/ruby.js";
@@ -66,7 +67,8 @@ export async function preloadTranslationFiles(...filenames: (string | string[])[
     if (localeModules.has(filename)) continue;
     if ([".js", ".ts"].includes(File.extname(filename))) {
       localeModules.set(filename, {
-        ...((await import(getPath().pathToFileURL?.(filename).href ?? filename)) as object),
+        ...((await (compiledFileEvaluation(File.expandPath(filename))?.() ??
+          import(getPath().pathToFileURL?.(filename).href ?? filename))) as object),
       });
       continue;
     }
@@ -92,7 +94,9 @@ export async function reloadTranslationFiles(): Promise<void> {
   await preloadTranslationFiles();
 }
 
-function readTranslationFile(filename: string): Promise<string> {
+async function readTranslationFile(filename: string): Promise<string> {
+  const compiled = compiledFileEvaluation(File.expandPath(filename));
+  if (compiled !== undefined) return ((await compiled()) as { source: string }).source;
   if (!fileReader) {
     throw new Error(
       "I18n cannot read translation files: register a reader with registerFileReader().",

@@ -44,7 +44,8 @@ export async function buildAutoload({
   cwd = Dir.pwd(),
   views = false,
   types = false,
-}: { cwd?: string; views?: boolean; types?: boolean } = {}): Promise<string[]> {
+  locales = false,
+}: { cwd?: string; views?: boolean; types?: boolean; locales?: boolean } = {}): Promise<string[]> {
   let applicationFile: string | undefined;
   for (const ext of ["ts", "js"]) {
     const application = File.expandPath(`config/application.${ext}`, cwd);
@@ -114,7 +115,7 @@ export async function buildAutoload({
     );
     if (await File.isExistAsync(environmentFile)) {
       const trailsDir = File.expandPath(".trails", root);
-      await writeBoot(trailsDir, root, application, environmentFile);
+      await writeBoot(trailsDir, root, application, locales, environmentFile);
       await writeEntry(trailsDir, root, applicationFile, environmentFile, tagged);
     }
   }
@@ -150,6 +151,7 @@ const BOOT_PATHS = [
   "config/routes",
   "config/environments",
   "config/initializers",
+  "config/locales",
   "db/seeds.ts",
   "app/helpers",
   "app/views",
@@ -394,6 +396,7 @@ async function writeBoot(
   trailsDir: string,
   root: string,
   application: BootApplication,
+  locales: boolean,
   environmentFile?: string,
 ): Promise<void> {
   const path = getPath();
@@ -403,6 +406,7 @@ async function writeBoot(
   const files = new Set<string>();
   const loaded = new Set<string>();
   const viewImports: [string, string][] = [];
+  const translations = new Map<string, string>();
   for (const engine of engines) {
     const engineRoot = engine.config.root ?? root;
     for (const key of BOOT_PATHS) {
@@ -424,6 +428,16 @@ async function writeBoot(
       if (key === "app/helpers") {
         for (const dir of node.existent()) {
           if (await File.isDirectoryAsync(dir)) await helperFiles(dir, files);
+        }
+        continue;
+      }
+      if (key === "config/locales") {
+        if (!locales) continue;
+        for (const file of node.existent()) {
+          if (/\.[cm]?[jt]s$/.test(file)) files.add(file);
+          else if (!(await File.isDirectoryAsync(file))) {
+            translations.set(file, await getFs().readFile(file, "utf8"));
+          }
         }
         continue;
       }
@@ -464,6 +478,11 @@ async function writeBoot(
     const specifier = path.relative!(trailsDir, await writeLoadFunction(trailsDir, root, file));
     entries.push(
       `  ${key}: async () => (await import(${JSON.stringify(specifier.startsWith(".") ? specifier : `./${specifier}`)})).default(),`,
+    );
+  }
+  for (const [file, source] of translations) {
+    entries.push(
+      `  ${JSON.stringify(path.relative!(root, file))}: async () => ({ source: ${JSON.stringify(source)} }),`,
     );
   }
   const boot = [

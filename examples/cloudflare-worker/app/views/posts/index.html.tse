@@ -1,7 +1,7 @@
 <h1>Posts</h1>
 <ul>
 <% for (const post of posts) { %>
-  <li><%= post.title %></li>
+  <li><%= sanitize(post.title) %></li>
 <% } %>
 </ul>
 <%= formWith({ url: "/posts", scope: "post" }, (form) => { %>
