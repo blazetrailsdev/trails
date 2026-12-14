@@ -265,6 +265,16 @@ describe("compat-fuzz regressions against MRI 3.3.11", () => {
     expect(new Range<unknown>(new Rational(-1, 2), 2.25, true).size()).toBe(3);
   });
 
+  it("core Range#cover? accepts a Range where #include? and #=== do not", async () => {
+    vi.resetModules();
+    const { Range: CoreRange } = await import("../lib/range.js");
+    const range = new CoreRange<unknown>(1, 5);
+    const inner = new CoreRange(2, 3);
+    expect(range.cover(inner)).toBe(true);
+    expect(range.isInclude(inner)).toBe(false);
+    expect(range.caseEquals(inner)).toBe(false);
+  });
+
   it("JSON.generate raises NestingError for 101 nested arrays", () => {
     let a: unknown[] = [];
     for (let i = 0; i < 100; i++) a = [a];

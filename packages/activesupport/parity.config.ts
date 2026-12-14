@@ -221,7 +221,7 @@ export default {
           "activesupport:core_ext/module/anonymous.rb": "module-ext.ts",
         },
       },
-      { reason: "Range keeps Rails' per-concern file layout in trails, so these map by the default rule — but Range's home bucket is `core_ext/range/each.rb`, so the reopening still needs the entry.", files: { "activesupport:core_ext/range/overlap.rb": "core-ext/range/overlap.ts" } },
+      { reason: "Range keeps Rails' per-concern file layout in trails, so these map by the default rule — but Range's home bucket is `core_ext/enumerable.rb`, so the reopening still needs the entry.", files: { "activesupport:core_ext/range/overlap.rb": "core-ext/range/overlap.ts" } },
       {
         reason: "The conversions cluster. Each reopening has its own receiver and its own file, at the path the default rule already produces: `Time#to_fs` and `Date#to_fs` are two different Ruby methods and can only both be ported once they no longer share one TS file.",
         files: { "activesupport:core_ext/time/conversions.rb": "core-ext/time/conversions.ts", "activesupport:core_ext/date/conversions.rb": "core-ext/date/conversions.ts" },
@@ -232,7 +232,7 @@ export default {
       },
       {
         reason:
-          "`date_time/acts_like.rb:6` is DateTime's FIRST reopening, so the whole `DateTime` bucket — `preserve_timezone` and `utc_to_local_returns_utc_offset_times`, which `DateAndTime::Compatibility` mixes in from `date_and_time/compatibility.rb` — is stamped with this file's name, which defines neither. trails carries that pair on the one `DateAndTime::Compatibility` module, so the bucket is measured there. (The two `acts_like_*?` markers the file really does define are skipped below.)",
+          "`date_time/acts_like.rb:6` is DateTime's FIRST reopening, so the whole `DateTime` bucket — `utc_to_local_returns_utc_offset_times`, which `DateAndTime::Compatibility` mixes in from `date_and_time/compatibility.rb` — is stamped with this file's name, which does not define it. trails carries it on the one `DateAndTime::Compatibility` module, so the bucket is measured there. (The two `acts_like_*?` markers the file really does define are skipped below.)",
         files: { "activesupport:core_ext/date_time/acts_like.rb": "core-ext/date-and-time/compatibility.ts", "activesupport:core_ext/time/acts_like.rb": "time-ext.ts" },
       },
       {

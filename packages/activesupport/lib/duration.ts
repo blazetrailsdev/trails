@@ -346,27 +346,27 @@ export class Duration {
   }
 
   inMinutes(): number {
-    return this.inSeconds() / SECONDS_PER_MINUTE;
+    return this.value / SECONDS_PER_MINUTE;
   }
 
   inHours(): number {
-    return this.inSeconds() / SECONDS_PER_HOUR;
+    return this.value / SECONDS_PER_HOUR;
   }
 
   inDays(): number {
-    return this.inSeconds() / SECONDS_PER_DAY;
+    return this.value / SECONDS_PER_DAY;
   }
 
   inWeeks(): number {
-    return this.inSeconds() / SECONDS_PER_WEEK;
+    return this.value / SECONDS_PER_WEEK;
   }
 
   inMonths(): number {
-    return this.inSeconds() / SECONDS_PER_MONTH;
+    return this.value / SECONDS_PER_MONTH;
   }
 
   inYears(): number {
-    return this.inSeconds() / SECONDS_PER_YEAR;
+    return this.value / SECONDS_PER_YEAR;
   }
 
   since(time: RubyTime): RubyTime;

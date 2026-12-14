@@ -75,10 +75,10 @@ function htmlEscapeTranslationOptions(options: Record<string, unknown>): Record<
 /** @internal */
 function htmlSafeTranslation(translation: unknown): unknown {
   if (Array.isArray(translation)) {
-    return translation.map((el) => (typeof el === "string" ? new SafeBuffer(el, true) : el));
+    return translation.map((el) => (typeof el === "string" ? new SafeBuffer(el) : el));
   }
   if (typeof translation === "string") {
-    return new SafeBuffer(translation, true);
+    return new SafeBuffer(translation);
   }
   return translation;
 }

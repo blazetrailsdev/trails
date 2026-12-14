@@ -1,7 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import {
   backend,
@@ -36,8 +35,8 @@ describe("ParsingTest", () => {
   it("date", () => {
     const parser = parsing["date"];
     expect(parser("2013-11-12T0211Z")).toEqual(RubyDate.parse("2013-11-12"));
-    expect(() => parser(1384190018)).toThrow(TypeError);
-    expect(() => parser("not really a date")).toThrow();
+    expect(() => parser(1384190018)).toThrow(ArgumentError);
+    expect(() => parser("not really a date")).toThrow(ArgumentError);
   });
 
   it("datetime", () => {

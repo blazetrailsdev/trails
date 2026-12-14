@@ -482,6 +482,16 @@ describe("EnumerableTests", () => {
     ]);
   });
 
+  it("in order of with filter false preserves nil elements", () => {
+    const values = [3, null, 1, 2];
+    expect(inOrderOf(values, (v) => v, [1, 2, 3], { filter: false })).toEqual([1, 2, 3, null]);
+  });
+
+  it("in order of preserves nil elements named in series", () => {
+    const values = [3, null, 1, 2];
+    expect(inOrderOf(values, (v) => v, [1, null, 2, 3])).toEqual([1, null, 2, 3]);
+  });
+
   it("sole", () => {
     expect(() => sole([])).toThrow();
     expect(sole([1])).toBe(1);

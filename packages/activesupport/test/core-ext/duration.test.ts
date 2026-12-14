@@ -11,6 +11,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
+  assertInDelta,
   assertNothingRaised,
   assertRaise,
   assertRaises,
@@ -111,6 +112,12 @@ describe("DurationTest", () => {
   it("in years", () => {
     expect(Duration.days(30).inYears()).toBeCloseTo(0.082, 2);
     expect(Duration.days(365).inYears()).toBeCloseTo(1.0, 1);
+  });
+
+  it("in units preserve sub second precision", () => {
+    assertInDelta(1.5083333, Duration.seconds(90.5).inMinutes(), 0.0000001);
+    assertInDelta(1.0170833, Duration.seconds(3661.5).inHours(), 0.0000001);
+    assertInDelta(0.0000058, Duration.seconds(0.5).inDays(), 0.0000001);
   });
 
   it("eql", () => {

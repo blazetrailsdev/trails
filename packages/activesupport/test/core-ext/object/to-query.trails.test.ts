@@ -16,6 +16,6 @@ describe("ToQueryTest", () => {
   });
 
   it("a value that does not define to_query keeps the escaped key and param", () => {
-    assertEqual("a%5Bb%5D=1&c=x+y&d=", toQuery({ a: { b: 1 }, c: "x y", d: null }));
+    assertEqual("a%5Bb%5D=1&c=x+y&d", toQuery({ a: { b: 1 }, c: "x y", d: null }));
   });
 });

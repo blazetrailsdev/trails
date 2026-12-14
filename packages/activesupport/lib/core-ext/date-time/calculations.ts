@@ -111,6 +111,8 @@ interface AdvanceOptions {
 }
 
 export function advance(datetime: DateTime, options: AdvanceOptions): DateTime {
+  options = { ...options };
+
   if (options.weeks != null) {
     const partialWeeks = options.weeks - Math.floor(options.weeks);
     options.weeks = Math.floor(options.weeks);

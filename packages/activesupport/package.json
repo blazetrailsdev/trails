@@ -112,10 +112,6 @@
       "types": "./dist/core-ext/range/conversions.d.ts",
       "default": "./dist/core-ext/range/conversions.js"
     },
-    "./core-ext/range/each": {
-      "types": "./dist/core-ext/range/each.d.ts",
-      "default": "./dist/core-ext/range/each.js"
-    },
     "./cache/file-store": {
       "types": "./dist/cache/file-store.d.ts",
       "default": "./dist/cache/file-store.js"
@@ -206,7 +202,6 @@
     "./dist/core-ext/object/try.js",
     "./dist/core-ext/range/compare-range.js",
     "./dist/core-ext/range/conversions.js",
-    "./dist/core-ext/range/each.js",
     "./dist/core-ext/range/overlap.js",
     "./dist/core-ext/range/sole.js",
     "./dist/core-ext/securerandom.js",

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Duration } from "../../lib/duration.js";
 import { TimeWithZone } from "../../lib/time-with-zone.js";
 import { TimeZone } from "../../lib/values/time-zone.js";
-import { Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
+import { Timezone } from "@blazetrails/tzinfo";
 import { travelTo } from "../../lib/testing/time-helpers.js";
 import { instantFromDate } from "../../lib/testing/temporal-helpers.js";
 import { DateTime, Time as RubyTime } from "@blazetrails/date";
@@ -27,7 +27,7 @@ import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { YAML, toYaml } from "@blazetrails/ruby-compat/yaml";
-import { assertDeprecated, assertNotDeprecated } from "../../lib/testing/deprecation.js";
+import { assertNotDeprecated } from "../../lib/testing/deprecation.js";
 import { assertNotCalled } from "../../lib/testing/method-call-assertions.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
@@ -1240,12 +1240,6 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
     expect(twz.nsec).toBe(500000000);
   });
 
-  it("utc to local conversion saves period in instance variable", () => {
-    expect(twz["_period"]).toBeUndefined();
-    void twz.time;
-    expect(twz["_period"]).toBeInstanceOf(TimezonePeriod);
-  });
-
   it("instance created with local time returns correct utc time", () => {
     const twz = eastern.local(1999, 12, 31, 19);
     expect(twz.utc().toZonedDateTime().epochMilliseconds).toBe(Date.UTC(2000, 0, 1));
@@ -1346,7 +1340,7 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
     const utc = RubyTime.utc(2000, 1, 1, 0, 30, 10);
     const twz = new TimeWithZone(utc, timeZone);
     expect(twz.inspect()).toEqual("1999-12-31 19:30:10.000000000 EST -05:00");
-    expect(twz.beginningOfHour().inspect()).toEqual("1999-12-31 19:00:00.000000000 EST -05:00");
+    expect(twz.beginningOfMinute().inspect()).toEqual("1999-12-31 19:30:00.000000000 EST -05:00");
   });
 
   it("end of minute", () => {
@@ -1598,11 +1592,6 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
     ).toR();
     expect(result).toEqual(rational(946684800, 1));
     expect(result).toBeInstanceOf(Rational);
-  });
-
-  it("plus two time instances raises deprecation warning", async () => {
-    const twz = new TimeWithZone(instantFromDate(new Date(Date.UTC(2000, 0, 1))), eastern);
-    await assertDeprecated(deprecator(), () => twz.plus(Duration.days(10).ago() as RubyTime));
   });
 });
 

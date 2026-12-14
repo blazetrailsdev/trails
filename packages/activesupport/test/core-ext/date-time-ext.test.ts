@@ -54,7 +54,12 @@ import {
   lastWeek,
 } from "../../lib/core-ext/date-and-time/calculations.js";
 import { isBlank } from "../../lib/core-ext/object/blank.js";
-import { assertNotPredicate, assertPredicate, assertNil } from "../../lib/testing/assertions.js";
+import {
+  assertNothingRaised,
+  assertNotPredicate,
+  assertPredicate,
+  assertNil,
+} from "../../lib/testing/assertions.js";
 import { DATE_FORMATS } from "../../lib/core-ext/time/conversions.js";
 import { toTime } from "../../lib/core-ext/date-time/compatibility.js";
 
@@ -341,6 +346,18 @@ describe("DateTimeExtCalculationsTest", () => {
     );
     expect(advance(dt(2012, 9, 28, 1, 15, 10), { days: 1.5, months: 1 }).toString()).toBe(
       dt(2012, 10, 29, 13, 15, 10).toString(),
+    );
+  });
+
+  it("advance does not mutate options", () => {
+    const options = { weeks: 1, days: 2 };
+    advance(DateTime.civil(2024, 1, 1), options);
+    expect(options).toEqual({ weeks: 1, days: 2 });
+  });
+
+  it("advance with frozen options", async () => {
+    await assertNothingRaised(() =>
+      advance(DateTime.civil(2024, 1, 1), Object.freeze({ weeks: 1, days: 2 })),
     );
   });
 

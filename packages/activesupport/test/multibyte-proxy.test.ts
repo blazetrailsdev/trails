@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Multibyte } from "../lib/multibyte.js";
+import { deprecator } from "../lib/deprecator.js";
+import { assertDeprecated } from "../lib/testing/deprecation.js";
 import type { Chars } from "../lib/multibyte/chars.js";
 import { mbChars } from "../lib/core-ext/string/multibyte.js";
 
@@ -29,11 +31,13 @@ describe("MultibyteProxyText", () => {
     }
   }
 
-  it("custom multibyte encoder", () => {
-    withCustomEncoder(AsciiOnlyEncoder, () => {
-      expect(mbChars("søme string 123").toString()).toEqual("s?me string 123");
-    });
+  it("custom multibyte encoder", async () => {
+    await assertDeprecated(deprecator(), () => {
+      withCustomEncoder(AsciiOnlyEncoder, () => {
+        expect(mbChars("søme string 123").toString()).toEqual("s?me string 123");
+      });
 
-    expect(mbChars("søme string 123").toString()).toEqual("søme string 123");
+      expect(mbChars("søme string 123").toString()).toEqual("søme string 123");
+    });
   });
 });
