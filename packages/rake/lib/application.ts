@@ -133,9 +133,9 @@ export class Application {
   }
 
   async runWithThreads<T>(block: () => Promise<T>): Promise<T> {
-    if (this.options.jobStats === "history") this.threadPool.gatherHistory();
-
     try {
+      if (this.options.jobStats === "history") this.threadPool.gatherHistory();
+
       return await block();
     } finally {
       if (this._threadPool !== undefined) await this.threadPool.join();

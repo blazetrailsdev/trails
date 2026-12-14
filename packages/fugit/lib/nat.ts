@@ -767,8 +767,6 @@ export class Slot {
 }
 
 export class SlotGroup {
-  static SLASH_REGEX = Object.freeze(/^(\d+|\*)\/(\d+)$/m);
-
   /** @internal */
   declare protected _slots: Record<string, Slot>;
   /** @internal */
@@ -889,6 +887,8 @@ export class SlotGroup {
       return c;
     }
   }
+
+  static SLASH_REGEX = Object.freeze(/^(\d+|\*)\/(\d+)$/m);
 
   /** @internal */
   protected restrict(a: unknown[][], cron: Cron | null): Cron | null {

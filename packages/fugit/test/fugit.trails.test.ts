@@ -38,4 +38,8 @@ describe("differential fuzz against fugit 1.12.1", () => {
       unrequireChronic();
     }
   });
+
+  it("parse_max counts characters, not UTF-16 units", () => {
+    expect(Fugit.parseMax("every day" + "😀".repeat(200))![0]).toBe("every day");
+  });
 });

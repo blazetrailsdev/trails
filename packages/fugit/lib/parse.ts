@@ -117,10 +117,10 @@ export function parseMax(
   s: string,
   opts: ParseOptions = {},
 ): [string, Cron | Cron[] | Duration | EoTime] | null {
-  const s0 = (rbStrLines({ string: s }) as string[])[0];
+  const s0 = [...(rbStrLines({ string: s }) as string[])[0]];
 
   for (let i = 0; i <= Math.min(Nat.MAX_INPUT_LENGTH, s0.length - 1); i++) {
-    const s1 = rstrip(s0.slice(0, s0.length - i));
+    const s1 = rstrip(s0.slice(0, s0.length - i).join(""));
     const f = rtest(opts.cronish) ? parseCronish(s1, opts) : parse(s1, opts);
 
     if (f) return [s1, f];
