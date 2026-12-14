@@ -170,23 +170,24 @@ export interface ParityConventions {
   scopedSkipGroups: readonly ScopedSkipGroup[];
 }
 
-/**
- * The gates a package config may exempt a unit from. A gate holds every unit
- * no config exempts ({@link enrolledUnits}).
- */
 const PARITY_GATES = [
-  /** Scores the unit's protocol-name definitions (RFC 0156). */
   "protocolDefinition",
-  /** Maps the unit's Ruby calls to a protocol name in the call gate. */
   "protocolCall",
-  /** `parity:api:calls:ruby-compat` (`lint-ruby-compat-calls.ts`). */
   "rubyCompatCalls",
-  /** `parity:api:naming-shape` (RFC 0208). */
   "namingShape",
-  /** The `naming` call-argument rows (RFC 0153). */
   "callArgsNaming",
 ] as const;
 
+/**
+ * A gate a package config may exempt a unit from. It holds every unit no
+ * config exempts ({@link enrolledUnits}).
+ *
+ * - `protocolDefinition`: scores the unit's protocol-name definitions (RFC 0156).
+ * - `protocolCall`: maps the unit's Ruby calls to a protocol name in the call gate.
+ * - `rubyCompatCalls`: `parity:api:calls:ruby-compat` (RFC 0129).
+ * - `namingShape`: `parity:api:naming-shape` (RFC 0208).
+ * - `callArgsNaming`: the `naming` call-argument rows (RFC 0153).
+ */
 export type ParityGate = (typeof PARITY_GATES)[number];
 
 /** Why a unit is outside a gate: `PERMANENT`, or the story that brings it in. */
@@ -295,7 +296,7 @@ export function checkPackageSources(
 ): void {
   const problems: string[] = [];
   for (const c of configs) {
-    const where = c.units[0].name;
+    const where = c.units[0]!.name;
     for (const named of c.sources ?? []) {
       const source = sources.find((s) => s.name === named.name);
       if (source === undefined) problems.push(`${where}: source ${named.name} is not vendored`);
