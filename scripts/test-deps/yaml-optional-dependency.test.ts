@@ -52,10 +52,6 @@ const YAML_PACKAGE = "yaml";
 
 const TOP_LEVEL_AWAITS = ["vite-assets/lib/config.ts"];
 
-/**
- * A `@blazetrails/<pkg>` specifier is followed into `<pkg>/lib/index.ts`, and
- * `@blazetrails/<pkg>/<sub>` into `<pkg>/lib/<sub>.ts`.
- */
 const CROSS_PACKAGE_RE = /^@blazetrails\/([^/]+)(?:\/(.+))?$/;
 
 /**
@@ -87,6 +83,45 @@ function parse(file: string): Promise<Parsed> {
   return result;
 }
 
+type Target = string | null | { import?: string; default?: string };
+type Manifest = { private?: boolean; exports: Record<string, Target> };
+const manifests = new Map<string, Promise<Manifest>>();
+function manifest(pkg: string): Promise<Manifest> {
+  let result = manifests.get(pkg);
+  if (!result) {
+    result = readFile(path.join(PACKAGES, pkg, "package.json"), "utf8").then((json) => {
+      const { private: isPrivate, main, exports } = JSON.parse(json);
+      return { private: isPrivate, exports: exports ?? (main ? { ".": main } : {}) };
+    });
+    manifests.set(pkg, result);
+  }
+  return result;
+}
+
+async function exportedFile(pkg: string, subpath: string): Promise<string | null> {
+  const { exports } = await manifest(pkg);
+  const headLength = (key: string) => key.indexOf("*");
+  const pattern = Object.keys(exports)
+    .filter((key) => key.includes("*"))
+    .sort((a, b) => headLength(b) - headLength(a) || b.length - a.length)
+    .find((key) => {
+      const [head, tail] = key.split("*");
+      return subpath.length >= key.length && subpath.startsWith(head) && subpath.endsWith(tail);
+    });
+  const key = Object.hasOwn(exports, subpath) ? subpath : pattern;
+  if (key === undefined) return null;
+  const entry = exports[key];
+  const target = typeof entry === "string" ? entry : (entry?.import ?? entry?.default);
+  if (!target) return null;
+  const [head, tail = ""] = key.split("*");
+  const star = subpath.slice(head.length, subpath.length - tail.length);
+  const file = path
+    .normalize(target.replaceAll("*", star))
+    .replace(/^dist\//, "lib/")
+    .replace(/\.js$/, ".ts");
+  return (await exists(path.join(PACKAGES, pkg, file))) ? file : null;
+}
+
 async function tsFiles(dir: string, root = dir): Promise<string[]> {
   const out: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -102,33 +137,23 @@ async function tsFiles(dir: string, root = dir): Promise<string[]> {
 
 type Node = { pkg: string; file: string };
 
-const key = (node: Node): string => `${node.pkg}/lib/${node.file}`;
+const key = (node: Node): string => `${node.pkg}/${node.file}`;
 
 /**
- * Files reachable from `<pkg>/lib/index.ts` over value-import edges that
+ * Files reachable from `<pkg>`'s root export over value-import edges that
  * statically import `yaml` or hold a top-level `await`. `import type` is erased
  * by tsc and carries no load-time edge.
  */
 async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
-  const known = new Map<string, Set<string>>();
-  const filesOf = async (name: string): Promise<Set<string>> => {
-    let files = known.get(name);
-    if (!files) {
-      files = new Set(await tsFiles(path.join(PACKAGES, name, "lib")));
-      known.set(name, files);
-    }
-    return files;
-  };
-
   const seen = new Set<string>();
   const offenders: string[] = [];
-  const stack: Node[] = [{ pkg, file: "index.ts" }];
+  const stack: Node[] = [{ pkg, file: (await exportedFile(pkg, "."))! }];
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (seen.has(key(node))) continue;
     seen.add(key(node));
 
-    const { imports, topLevelAwait } = await parse(path.join(PACKAGES, node.pkg, "lib", node.file));
+    const { imports, topLevelAwait } = await parse(path.join(PACKAGES, node.pkg, node.file));
     if (topLevelAwait && !TOP_LEVEL_AWAITS.includes(key(node))) {
       offenders.push(`${key(node)} (top-level await)`);
     }
@@ -140,16 +165,17 @@ async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
       }
       const crossPackage = CROSS_PACKAGE_RE.exec(specifier);
       if (crossPackage) {
-        const [, name, sub = "index"] = crossPackage;
-        const file = `${sub}.ts`;
-        if (await exists(path.join(PACKAGES, name, "lib", file))) stack.push({ pkg: name, file });
+        const [, name, sub] = crossPackage;
+        const file = await exportedFile(name, sub ? `./${sub}` : ".");
+        if (file) stack.push({ pkg: name, file });
+        else offenders.push(`${key(node)} (unresolved ${specifier})`);
         continue;
       }
       if (!specifier.startsWith(".")) continue;
       const file = path
         .normalize(path.join(path.dirname(node.file), specifier))
         .replace(/\.js$/, ".ts");
-      if ((await filesOf(node.pkg)).has(file)) stack.push({ pkg: node.pkg, file });
+      if (await exists(path.join(PACKAGES, node.pkg, file))) stack.push({ pkg: node.pkg, file });
     }
   }
   return [...new Set(offenders)].sort();
@@ -166,20 +192,26 @@ const DIRS = (await readdir(PACKAGES, { withFileTypes: true }))
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
-const holding = async (file: string): Promise<string[]> => {
-  const held = await Promise.all(DIRS.map((pkg) => exists(path.join(PACKAGES, pkg, file))));
-  return DIRS.filter((_, i) => held[i]);
-};
-const ROOTS = await holding("lib/index.ts");
-const isPublished = async (pkg: string): Promise<boolean> =>
-  !JSON.parse(await readFile(path.join(PACKAGES, pkg, "package.json"), "utf8")).private;
+const ROOTS: string[] = [];
 const LIBS: string[] = [];
-for (const pkg of await holding("lib")) if (await isPublished(pkg)) LIBS.push(pkg);
+for (const pkg of DIRS) {
+  if (!(await exists(path.join(PACKAGES, pkg, "package.json")))) continue;
+  if ((await manifest(pkg)).private) continue;
+  if ("." in (await manifest(pkg)).exports) ROOTS.push(pkg);
+  if (await exists(path.join(PACKAGES, pkg, "lib"))) LIBS.push(pkg);
+}
 
 describe("yaml optional dependency", () => {
   it("finds the packages to check", () => {
-    expect(ROOTS).toEqual(expect.arrayContaining(["activerecord", "actionview", "ruby-compat"]));
+    expect(ROOTS).toEqual(expect.arrayContaining(["activerecord", "ruby-compat", "thor"]));
     expect(LIBS).toEqual(expect.arrayContaining(ROOTS));
+  });
+
+  it("resolves a subpath through the package's exports", async () => {
+    expect(await exportedFile("thor", ".")).toBe("lib/thor.ts");
+    expect(await exportedFile("activesupport", "./json.js")).toBe("lib/json.ts");
+    expect(await exportedFile("activesupport", "./json")).toBe("lib/json.ts");
+    expect(await exportedFile("activesupport", "./no-such-module")).toBeNull();
   });
 
   it.each(ROOTS)(

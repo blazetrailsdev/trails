@@ -275,30 +275,22 @@ describe("Migrator trails extensions", () => {
 });
 
 describe("Migrator advisory lock wrapping", () => {
-  afterEach(async () => {
-    const adapter = await Base.leaseConnection();
-    for (const name of [
-      "supportsAdvisoryLocks",
-      "currentDatabase",
-      "getAdvisoryLock",
-      "releaseAdvisoryLock",
-    ]) {
-      Reflect.deleteProperty(adapter, name);
-    }
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("acquires and releases advisory lock when adapter supports it", async () => {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => {
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async () => {
       lockLog.push("lock");
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => {
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockImplementation(async () => {
       lockLog.push("unlock");
       return true;
-    };
+    });
 
     const migrator = new Migrator(
       "up",
@@ -313,8 +305,8 @@ describe("Migrator advisory lock wrapping", () => {
   it("throws ConcurrentMigrationError when lock cannot be acquired", async () => {
     const adapter = await Base.leaseConnection();
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => false;
-    adapter.releaseAdvisoryLock = async () => true;
+    vi.spyOn(adapter, "getAdvisoryLock").mockResolvedValue(false);
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockResolvedValue(true);
 
     const migrator = new Migrator(
       "up",
@@ -329,14 +321,14 @@ describe("Migrator advisory lock wrapping", () => {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => {
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async () => {
       lockLog.push("lock");
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => {
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockImplementation(async () => {
       lockLog.push("unlock");
       return true;
-    };
+    });
 
     const migrator = new Migrator(
       "up",
@@ -368,14 +360,14 @@ describe("Migrator advisory lock wrapping", () => {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => {
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async () => {
       lockLog.push("lock");
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => {
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockImplementation(async () => {
       lockLog.push("unlock");
       return true;
-    };
+    });
 
     const migrator = new Migrator(
       "up",
@@ -388,24 +380,24 @@ describe("Migrator advisory lock wrapping", () => {
     expect(lockLog).toEqual(["lock", "unlock"]);
   });
 
-  function addAdvisoryLockSupport(adapter: DatabaseAdapter) {
-    adapter.supportsAdvisoryLocks = () => true;
-    (adapter as unknown as { currentDatabase: () => Promise<string> }).currentDatabase = async () =>
-      "test_db";
+  function addAdvisoryLockSupport(adapter: DatabaseAdapter, currentDatabase = "test_db") {
+    vi.spyOn(adapter, "supportsAdvisoryLocks").mockReturnValue(true);
+    Object.assign(adapter, { currentDatabase: async () => currentDatabase });
+    onTestFinished(() => void Reflect.deleteProperty(adapter, "currentDatabase"));
   }
 
   async function lockableAdapter() {
     const adapter = await Base.leaseConnection();
     const lockLog: string[] = [];
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => {
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async () => {
       lockLog.push("lock");
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => {
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockImplementation(async () => {
       lockLog.push("unlock");
       return true;
-    };
+    });
     return { adapter, lockLog };
   }
 
@@ -444,8 +436,8 @@ describe("Migrator advisory lock wrapping", () => {
   it("raises ConcurrentMigrationError with RELEASE_LOCK_FAILED_MESSAGE when releaseAdvisoryLock returns false", async () => {
     const adapter = await Base.leaseConnection();
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => true;
-    adapter.releaseAdvisoryLock = async () => false;
+    vi.spyOn(adapter, "getAdvisoryLock").mockResolvedValue(true);
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockResolvedValue(false);
     const migrator = new Migrator(
       "up",
       [makeMigration(1, "M1")],
@@ -460,14 +452,12 @@ describe("Migrator advisory lock wrapping", () => {
   it("uses db-scoped lock ID matching Rails MIGRATOR_SALT * Zlib.crc32(dbName)", async () => {
     const adapter = await Base.leaseConnection();
     const lockIds: unknown[] = [];
-    adapter.supportsAdvisoryLocks = () => true;
-    adapter.getAdvisoryLock = async (id) => {
+    addAdvisoryLockSupport(adapter, "myapp_test");
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async (id) => {
       lockIds.push(id);
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => true;
-    (adapter as unknown as { currentDatabase: () => Promise<string> }).currentDatabase = async () =>
-      "myapp_test";
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockResolvedValue(true);
     const migrator = new Migrator("up", [], schemaMigration, internalMetadata);
     await migrator.migrate();
     expect(lockIds[0]).toBe(1235955690063948105n);
@@ -476,14 +466,12 @@ describe("Migrator advisory lock wrapping", () => {
   it("lock ID is deterministic for the same db name", async () => {
     const adapter = await Base.leaseConnection();
     const lockIds: bigint[] = [];
-    adapter.supportsAdvisoryLocks = () => true;
-    adapter.getAdvisoryLock = async (id) => {
+    addAdvisoryLockSupport(adapter, "myapp_test");
+    vi.spyOn(adapter, "getAdvisoryLock").mockImplementation(async (id) => {
       lockIds.push(id as bigint);
       return true;
-    };
-    adapter.releaseAdvisoryLock = async () => true;
-    (adapter as unknown as { currentDatabase: () => Promise<string> }).currentDatabase = async () =>
-      "myapp_test";
+    });
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockResolvedValue(true);
     const migrator = new Migrator("up", [], schemaMigration, internalMetadata);
     await migrator.migrate();
     await migrator.migrate();
@@ -522,8 +510,8 @@ describe("Migrator advisory lock wrapping", () => {
   it("reloads the migrated versions after acquiring the advisory lock", async () => {
     const adapter = await Base.leaseConnection();
     addAdvisoryLockSupport(adapter);
-    adapter.getAdvisoryLock = async () => true;
-    adapter.releaseAdvisoryLock = async () => true;
+    vi.spyOn(adapter, "getAdvisoryLock").mockResolvedValue(true);
+    vi.spyOn(adapter, "releaseAdvisoryLock").mockResolvedValue(true);
     await schemaMigration.createTable();
 
     const migrator = new Migrator(
