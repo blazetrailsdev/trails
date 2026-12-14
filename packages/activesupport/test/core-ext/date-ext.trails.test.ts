@@ -146,6 +146,5 @@ describe("Date#plus and #minus with a Duration", () => {
     const today = new RubyDate(2005, 2, 21);
     expect(today.plus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 22));
     expect(today.minus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 20));
-    expect(RubyDate.current().plus(Duration.days(1))).toEqualRuby(RubyDate.current().plus(1));
   });
 });

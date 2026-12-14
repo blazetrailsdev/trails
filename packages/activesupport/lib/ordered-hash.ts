@@ -1,3 +1,4 @@
+import "./constants.ordered-hash.generated.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { map } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
@@ -182,6 +183,3 @@ export class OrderedHash<K, V> extends Hash<K, V> {
     return true;
   }
 }
-
-import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => OrderedHash, null, "ActiveSupport::OrderedHash"]]);

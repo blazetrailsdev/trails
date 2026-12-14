@@ -122,11 +122,8 @@ describe("ConfigurationFile loader options", () => {
     });
   });
 
-  it("reads a yes scalar as true, as Psych does", () => {
+  it("reads a yes scalar as true and an empty file as an empty hash", () => {
     expect(ConfigurationFile.parse(writeYaml("ssl: yes\n"))).toEqualRuby({ ssl: true });
-  });
-
-  it("answers an empty hash for an empty file", () => {
     expect(ConfigurationFile.parse(writeYaml(""))).toEqualRuby({});
   });
 });
