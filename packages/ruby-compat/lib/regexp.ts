@@ -90,7 +90,7 @@ export function rbRegSUnion(
  * anchors) is carried too, so a `^` ported from `\A` stays `\A`. The group is
  * spelled with JS's modifiers (`(?i-ms:a)` for MRI's `(?i-mx:a)`) where the
  * engine has them, and elsewhere (Hermes) with the options written into the
- * source by {@link lowerOptions}.
+ * source by {@link _lowerOptions}.
  *
  * `syntax: "onig"` spells the group with MRI's own option letters instead
  * (`option_to_str`, `vendor/ruby/v3.3.11/re.c:322`), the bytes MRI's `to_s`
@@ -117,7 +117,7 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
     }
     return `(?${on}${off ? `-${off}` : ""}:${re.source})`;
   }
-  if (!isModifierSyntax()) return `(?:${lowerOptions(re)})`;
+  if (!_isModifierSyntax()) return `(?:${_lowerOptions(re)})`;
   for (const opt of "ims") {
     if (re.flags.includes(opt)) on += opt;
     else off += opt;
@@ -125,7 +125,11 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
   return `(?${on}${off ? `-${off}` : ""}:${re.source})`;
 }
 
-function isModifierSyntax(): boolean {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _isModifierSyntax(): boolean {
   try {
     new RegExp("(?i-ms:a)");
     return true;
@@ -134,7 +138,11 @@ function isModifierSyntax(): boolean {
   }
 }
 
-function lowerOptions(re: RegExp): string {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _lowerOptions(re: RegExp): string {
   const { source, ignoreCase, multiline, dotAll } = re;
   const cases = (c: string): string[] =>
     [...new Set([c, c.toLowerCase(), c.toUpperCase()])].filter(

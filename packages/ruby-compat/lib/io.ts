@@ -466,8 +466,11 @@ function rbIoModestrFmode(modestr: string): number {
 /**
  * `rb_io_oflags_fmode` (`vendor/ruby/v3.3.11/io.c:6500`) — the `FMODE_*` flags an
  * Integer mode's `O_*` flags name.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
  */
-function rbIoOflagsFmode(oflags: number): number {
+function _rbIoOflagsFmode(oflags: number): number {
   const { O_RDONLY, O_WRONLY, O_RDWR, O_APPEND, O_TRUNC, O_CREAT, O_EXCL } = getFs().constants;
   let fmode = 0;
 
@@ -733,7 +736,7 @@ export class IO {
   protected constructor(fd: number, pathv: string | null = null, vmode: string | number = "r") {
     this.fd = fd;
     this.pathv = pathv;
-    this.mode = typeof vmode === "number" ? rbIoOflagsFmode(vmode) : rbIoModestrFmode(vmode);
+    this.mode = typeof vmode === "number" ? _rbIoOflagsFmode(vmode) : rbIoModestrFmode(vmode);
     const ref = new WeakRef(this);
     ioObjects.add(ref);
     ioObjectsSweep.register(this, ref);
