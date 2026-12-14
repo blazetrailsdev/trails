@@ -171,7 +171,7 @@ export default {
   ],
   conventions: {
     rubyFileTsOverrideGroups: [
-      { reason: "The TS file's name or directory differs from the Ruby one: an engine's app/ layout, a renamed gem entry file, or a module folded into the file trails ports it with.", files: { "activesupport:inflector/methods.rb": "inflector.ts" } },
+      { reason: "`ActiveSupport::Inflector`'s methods are folded into `inflector.ts`.", files: { "activesupport:inflector/methods.rb": "inflector.ts" } },
       {
         reason: "Real ports that live under a different file name than the Ruby one, found by triaging the buckets #6414 un-hid (RFC 0072). Without these the members read as missing while the TS file next door defines them.",
         files: { "activesupport:core_ext/string/inflections.rb": "inflector.ts" },

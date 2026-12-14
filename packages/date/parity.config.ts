@@ -4,7 +4,6 @@ export default {
   sources: [{ name: "date", version: "v3.5.1" }],
   marks: ["unexported"],
   units: [{ name: "date", tsRoot: "packages/date/lib", testRoot: "packages/date/test/" }],
-  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-enroll-zero-row-units" },
   unportedFiles: [
     {
       testFile: "test_date_ractor.rb",

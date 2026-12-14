@@ -227,4 +227,23 @@ describe("gate exemptions", () => {
       ].join("\n"),
     );
   });
+
+  it("exempts no unit beyond these: the set only shrinks", () => {
+    const protocol = ["chat", "dalli", "nokogiri", "platform-agent", "surfguard"];
+    const pinned: Record<string, string[]> = {
+      protocolDefinition: protocol,
+      protocolCall: protocol,
+      rubyCompatCalls: ["ruby-compat"],
+      namingShape: ["chat", "dalli", "platform-agent", "surfguard"],
+      callArgsNaming: [
+        ...["actionmailbox", "actionpackversion", "actionview", "autolink", "chat", "dalli"],
+        ...["erubi", "geared-pagination", "image-processing", "libxml-ruby", "listen", "loofah"],
+        ...["mini-mime", "msgpack", "mysql2", "pg", "platform-agent", "rack-cors", "rackup"],
+        ...["rails-html-sanitizer", "rqrcode", "ruby-compat", "stimulus-rails", "surfguard"],
+        "vite-trails",
+      ],
+    };
+    for (const [gate, units] of Object.entries(parityConfig.exempt))
+      expect(pinned[gate], gate).toEqual(expect.arrayContaining(Object.keys(units)));
+  });
 });

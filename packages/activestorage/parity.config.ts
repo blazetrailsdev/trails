@@ -10,7 +10,7 @@ export default {
   conventions: {
     rubyFileTsOverrideGroups: [
       {
-        reason: "The TS file's name or directory differs from the Ruby one: an engine's app/ layout, a renamed gem entry file, or a module folded into the file trails ports it with.",
+        reason: "The engine's `app/` files are ported under the package's own `app/` directory.",
         files: {
           "activestorage:analyze_job.rb": "app/jobs/active-storage/analyze-job.ts",
           "activestorage:attachment.rb": "app/models/active-storage/attachment.ts",

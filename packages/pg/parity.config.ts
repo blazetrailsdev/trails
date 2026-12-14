@@ -562,5 +562,12 @@ export default {
       ],
     },
   ],
-  conventions: { rubyFileTsOverrideGroups: [{ reason: "The gem's umbrella file (`lib/pg.rb`, scanned one level above libPath) owns real surface, unlike Rails' umbrella files. Without this the default rule would expect `../pg.ts`, outside the package's `lib`.", files: { "pg:../pg.rb": "pg.ts" } }] },
+  conventions: {
+    rubyFileTsOverrideGroups: [
+      {
+        reason: "The gem's umbrella file (`lib/pg.rb`, scanned one level above libPath) owns real surface, unlike Rails' umbrella files. Without this the default rule would expect `../pg.ts`, outside the package's `lib`.",
+        files: { "pg:../pg.rb": "pg.ts" },
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

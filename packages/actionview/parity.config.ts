@@ -48,5 +48,12 @@ export default {
         'No trails handler compiles to Ruby, so there is no `RubyTracker` and nothing for a `RenderParser` to parse: by repo-owner ruling (2026-10-18), recorded in packages/actionview/CLAUDE.md § "`TSETracker` answers what `RubyTracker` answers", `TSETracker` answers the three `RubyTrackerTests` (dependency_tracker_test.rb:274-302) instead. PERMANENT.',
     },
   ],
-  conventions: { rubyFileTsOverrideGroups: [{ reason: "`RubyTracker` is ported in the TSE tracker's file.", files: { "actionview:dependency_tracker/ruby_tracker.rb": "dependency-tracker/tse-tracker.ts" } }] },
+  conventions: {
+    rubyFileTsOverrideGroups: [
+      {
+        reason: "`RubyTracker` is ported in the TSE tracker's file.",
+        files: { "actionview:dependency_tracker/ruby_tracker.rb": "dependency-tracker/tse-tracker.ts" },
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

@@ -104,8 +104,9 @@ const TS_API_PATH = path.join(OUTPUT_DIR, "ts-api.json");
 const AR_CLOSURE_PATH = path.join(OUTPUT_DIR, "ar-closure.json");
 
 /**
- * The packages whose `naming` rows are gated (RFC 0153 §2): every
- * one its config does not exempt. An exempt package joins in the PR that
+ * The packages whose `naming` rows are gated (RFC 0153 §2): every one its
+ * config does not exempt. {@link namingGatedPackages} adds the AR closure,
+ * which is gated whatever a config says. An exempt package joins in the PR that
  * renamed its convergeable rows away and receipted its permanent ones, and none
  * is exempted to turn a red run green.
  */
