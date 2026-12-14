@@ -45,6 +45,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "geared-pagination", includes: ["addressable"] },
       { dir: "pagy" },
       { dir: "autolink" },
+      { dir: "controller-testing" },
     ],
   },
   {
@@ -72,12 +73,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   },
   {
     text: "Devise",
-    packages: [
-      {
-        dir: "devise",
-        includes: ["warden", "orm-adapter", "responders", "bcrypt", "controller-testing"],
-      },
-    ],
+    packages: [{ dir: "devise", includes: ["warden", "orm-adapter", "responders", "bcrypt"] }],
   },
   { text: "Hotwire", packages: [{ dir: "turbo" }, { dir: "stimulus" }] },
   {
