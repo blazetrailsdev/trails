@@ -224,10 +224,10 @@ export { travelBack as unfreezeTime };
 
 export function freezeTime(
   this: object | void,
-  dateOrTime: DateOrTime | { withUsec?: boolean } | (() => void) = Time.now(),
-  options: { withUsec?: boolean } | (() => void) = {},
-  block?: () => void,
-): void {
+  dateOrTime: DateOrTime | { withUsec?: boolean } | (() => unknown) = Time.now(),
+  options: { withUsec?: boolean } | (() => unknown) = {},
+  block?: () => unknown,
+): unknown {
   if (typeof options === "function") {
     block = options;
     options = {};
@@ -240,7 +240,7 @@ export function freezeTime(
     dateOrTime = Time.now();
   }
   const { withUsec = false } = options;
-  travelTo.call(this, dateOrTime, { withUsec }, block);
+  return travelTo.call(this, dateOrTime, { withUsec }, block);
 }
 
 /** @internal */
