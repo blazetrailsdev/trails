@@ -314,9 +314,17 @@ function renderConsoleHint(): void {
   $("hint-example").textContent = example;
 }
 
+const treeRows = new Map<string, HTMLElement>();
+
+function treeRow(path: string, tag: "div" | "button"): HTMLElement {
+  let el = treeRows.get(path);
+  if (!el) treeRows.set(path, (el = document.createElement(tag)));
+  return el;
+}
+
 function renderTree(): void {
   renderConsoleHint();
-  tree.replaceChildren();
+  const rows: [string, HTMLElement][] = [];
   const deleteFile = $<HTMLButtonElement>("delete-file");
   deleteFile.disabled = Object.keys(files).length === 1;
   deleteFile.title = deleteFile.disabled
@@ -330,25 +338,35 @@ function renderTree(): void {
     dirs.forEach((dir, i) => {
       if (lastDirs[i] === dir && dirs.slice(0, i).join("/") === lastDirs.slice(0, i).join("/"))
         return;
-      const el = document.createElement("div");
+      const dirPath = `/${dirs.slice(0, i + 1).join("/")}/`;
+      const el = treeRow(dirPath, "div");
       el.className = "dir";
       el.style.paddingLeft = `${0.75 + i}rem`;
       el.textContent = `${dir}/`;
-      tree.append(el);
+      rows.push([dirPath, el]);
     });
     lastDirs = dirs;
-    const el = document.createElement("button");
-    el.className = "file";
+    const el = treeRow(path, "button");
+    el.classList.add("file");
     el.classList.toggle("active", path === current);
     el.classList.toggle("broken", broken.has(path));
     el.setAttribute("role", "treeitem");
     el.setAttribute("aria-selected", String(path === current));
     el.style.paddingLeft = `${0.75 + dirs.length}rem`;
-    el.textContent = parts.at(-1)!;
+    if (!el.textContent) el.textContent = parts.at(-1)!;
     el.title = path;
     el.onclick = () => open(path);
-    tree.append(el);
+    rows.push([path, el]);
   }
+  const listed = new Map(rows);
+  for (const [path, el] of treeRows) {
+    if (listed.has(path)) continue;
+    el.remove();
+    treeRows.delete(path);
+  }
+  rows.forEach(([, el], i) => {
+    if (tree.children[i] !== el) tree.insertBefore(el, tree.children[i] ?? null);
+  });
 }
 
 tree.addEventListener("keydown", (e) => {

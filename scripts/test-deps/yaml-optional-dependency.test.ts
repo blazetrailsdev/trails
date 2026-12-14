@@ -50,10 +50,8 @@ function staticImports(source: string): { specifier: string; typeOnly: boolean }
 /** The optional package itself — a static import of it is the load-time hazard. */
 const YAML_PACKAGE = "yaml";
 
-/**
- * A `@blazetrails/<pkg>` specifier is followed into `<pkg>/src/index.ts`, and
- * `@blazetrails/<pkg>/<sub>` into `<pkg>/src/<sub>.ts`.
- */
+const TOP_LEVEL_AWAITS = ["vite-assets/lib/config.ts"];
+
 const CROSS_PACKAGE_RE = /^@blazetrails\/([^/]+)(?:\/(.+))?$/;
 
 /**
@@ -68,6 +66,60 @@ function hasTopLevelAwait(source: string): boolean {
     return ts.forEachChild(node, visit) ?? false;
   };
   return visit(ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, false));
+}
+
+type Parsed = { imports: ReturnType<typeof staticImports>; topLevelAwait: boolean };
+const parsed = new Map<string, Promise<Parsed>>();
+
+function parse(file: string): Promise<Parsed> {
+  let result = parsed.get(file);
+  if (!result) {
+    result = readFile(file, "utf8").then((source) => ({
+      imports: staticImports(source),
+      topLevelAwait: hasTopLevelAwait(source),
+    }));
+    parsed.set(file, result);
+  }
+  return result;
+}
+
+type Target = string | null | { import?: string; default?: string };
+type Manifest = { private?: boolean; exports: Record<string, Target> };
+const manifests = new Map<string, Promise<Manifest>>();
+function manifest(pkg: string): Promise<Manifest> {
+  let result = manifests.get(pkg);
+  if (!result) {
+    result = readFile(path.join(PACKAGES, pkg, "package.json"), "utf8").then((json) => {
+      const { private: isPrivate, main, exports } = JSON.parse(json);
+      return { private: isPrivate, exports: exports ?? (main ? { ".": main } : {}) };
+    });
+    manifests.set(pkg, result);
+  }
+  return result;
+}
+
+async function exportedFile(pkg: string, subpath: string): Promise<string | null> {
+  const { exports } = await manifest(pkg);
+  const headLength = (key: string) => key.indexOf("*");
+  const pattern = Object.keys(exports)
+    .filter((key) => key.includes("*"))
+    .sort((a, b) => headLength(b) - headLength(a) || b.length - a.length)
+    .find((key) => {
+      const [head, tail] = key.split("*");
+      return subpath.length >= key.length && subpath.startsWith(head) && subpath.endsWith(tail);
+    });
+  const key = Object.hasOwn(exports, subpath) ? subpath : pattern;
+  if (key === undefined) return null;
+  const entry = exports[key];
+  const target = typeof entry === "string" ? entry : (entry?.import ?? entry?.default);
+  if (!target) return null;
+  const [head, tail = ""] = key.split("*");
+  const star = subpath.slice(head.length, subpath.length - tail.length);
+  const file = path
+    .normalize(target.replaceAll("*", star))
+    .replace(/^dist\//, "lib/")
+    .replace(/\.js$/, ".ts");
+  return (await exists(path.join(PACKAGES, pkg, file))) ? file : null;
 }
 
 async function tsFiles(dir: string, root = dir): Promise<string[]> {
@@ -85,35 +137,27 @@ async function tsFiles(dir: string, root = dir): Promise<string[]> {
 
 type Node = { pkg: string; file: string };
 
-const key = (node: Node): string => `${node.pkg}/src/${node.file}`;
+const key = (node: Node): string => `${node.pkg}/${node.file}`;
 
 /**
- * Files reachable from `<pkg>/src/index.ts` over value-import edges that
+ * Files reachable from `<pkg>`'s root export over value-import edges that
  * statically import `yaml` or hold a top-level `await`. `import type` is erased
  * by tsc and carries no load-time edge.
  */
 async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
-  const known = new Map<string, Set<string>>();
-  const filesOf = async (name: string): Promise<Set<string>> => {
-    let files = known.get(name);
-    if (!files) {
-      files = new Set(await tsFiles(path.join(PACKAGES, name, "src")));
-      known.set(name, files);
-    }
-    return files;
-  };
-
   const seen = new Set<string>();
   const offenders: string[] = [];
-  const stack: Node[] = [{ pkg, file: "index.ts" }];
+  const stack: Node[] = [{ pkg, file: (await exportedFile(pkg, "."))! }];
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (seen.has(key(node))) continue;
     seen.add(key(node));
 
-    const source = await readFile(path.join(PACKAGES, node.pkg, "src", node.file), "utf8");
-    if (hasTopLevelAwait(source)) offenders.push(`${key(node)} (top-level await)`);
-    for (const { specifier, typeOnly } of staticImports(source)) {
+    const { imports, topLevelAwait } = await parse(path.join(PACKAGES, node.pkg, node.file));
+    if (topLevelAwait && !TOP_LEVEL_AWAITS.includes(key(node))) {
+      offenders.push(`${key(node)} (top-level await)`);
+    }
+    for (const { specifier, typeOnly } of imports) {
       if (typeOnly) continue;
       if (specifier === YAML_PACKAGE) {
         offenders.push(key(node));
@@ -121,16 +165,17 @@ async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
       }
       const crossPackage = CROSS_PACKAGE_RE.exec(specifier);
       if (crossPackage) {
-        const [, name, sub = "index"] = crossPackage;
-        const file = `${sub}.ts`;
-        if (await exists(path.join(PACKAGES, name, "src", file))) stack.push({ pkg: name, file });
+        const [, name, sub] = crossPackage;
+        const file = await exportedFile(name, sub ? `./${sub}` : ".");
+        if (file) stack.push({ pkg: name, file });
+        else offenders.push(`${key(node)} (unresolved ${specifier})`);
         continue;
       }
       if (!specifier.startsWith(".")) continue;
       const file = path
         .normalize(path.join(path.dirname(node.file), specifier))
         .replace(/\.js$/, ".ts");
-      if ((await filesOf(node.pkg)).has(file)) stack.push({ pkg: node.pkg, file });
+      if (await exists(path.join(PACKAGES, node.pkg, file))) stack.push({ pkg: node.pkg, file });
     }
   }
   return [...new Set(offenders)].sort();
@@ -143,16 +188,35 @@ async function exists(file: string): Promise<boolean> {
   );
 }
 
-const ROOTS = (await readdir(PACKAGES, { withFileTypes: true }))
+const DIRS = (await readdir(PACKAGES, { withFileTypes: true }))
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
+const ROOTS: string[] = [];
+const LIBS: string[] = [];
+for (const pkg of DIRS) {
+  if (!(await exists(path.join(PACKAGES, pkg, "package.json")))) continue;
+  if ((await manifest(pkg)).private) continue;
+  if ("." in (await manifest(pkg)).exports) ROOTS.push(pkg);
+  if (await exists(path.join(PACKAGES, pkg, "lib"))) LIBS.push(pkg);
+}
 
 describe("yaml optional dependency", () => {
+  it("finds the packages to check", () => {
+    expect(ROOTS).toEqual(expect.arrayContaining(["activerecord", "ruby-compat", "thor"]));
+    expect(LIBS).toEqual(expect.arrayContaining(ROOTS));
+  });
+
+  it("resolves a subpath through the package's exports", async () => {
+    expect(await exportedFile("thor", ".")).toBe("lib/thor.ts");
+    expect(await exportedFile("activesupport", "./json.js")).toBe("lib/json.ts");
+    expect(await exportedFile("activesupport", "./json")).toBe("lib/json.ts");
+    expect(await exportedFile("activesupport", "./no-such-module")).toBeNull();
+  });
+
   it.each(ROOTS)(
     "is not reachable from the %s root import",
     async (pkg) => {
-      if (!(await exists(path.join(PACKAGES, pkg, "src", "index.ts")))) return;
       expect(await offendersReachableFromIndex(pkg)).toEqual([]);
     },
     30_000,
@@ -173,15 +237,23 @@ describe("yaml optional dependency", () => {
     expect(hasTopLevelAwait("const f = async () => await g();")).toBe(false);
   });
 
-  it("is imported for its values only by psych-adapter.ts", async () => {
+  it("lists only files that still hold a top-level await", async () => {
+    for (const file of TOP_LEVEL_AWAITS) {
+      expect(
+        (await parse(path.join(PACKAGES, file))).topLevelAwait,
+        `${file} converged (vite-assets-default-config-loads-without-top-level-await): delete its row`,
+      ).toBe(true);
+    }
+  });
+
+  it("is imported for its values only by psych-yaml.ts", async () => {
     const importers: string[] = [];
-    for (const pkg of ROOTS.filter((name) => name !== "website")) {
-      const src = path.join(PACKAGES, pkg, "src");
-      if (!(await exists(src))) continue;
-      for (const file of await tsFiles(src)) {
-        if (`${pkg}/${file}` === "ruby-compat/psych-adapter.ts") continue;
-        const source = await readFile(path.join(src, file), "utf8");
-        for (const { specifier, typeOnly } of staticImports(source)) {
+    for (const pkg of LIBS) {
+      const lib = path.join(PACKAGES, pkg, "lib");
+      for (const file of await tsFiles(lib)) {
+        if (`${pkg}/${file}` === "ruby-compat/psych-yaml.ts") continue;
+        const { imports } = await parse(path.join(lib, file));
+        for (const { specifier, typeOnly } of imports) {
           if (specifier === YAML_PACKAGE && !typeOnly) importers.push(`${pkg}/${file}`);
         }
       }

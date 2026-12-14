@@ -72,7 +72,7 @@ export const CHAT_RE = /^examples\/chat\//;
 export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
 export const COMPARISON_RE =
-  /^(packages\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|docs\/ruby-ts-conventions\.md$)/;
+  /^(packages\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
 /** A changed rule INPUT: the scoped lint is unsound, so the whole tree is linted. */
 export const LINT_ALL_RE =
   /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$)/;

@@ -640,11 +640,19 @@ try {
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     const view = await source();
 
+    await page.locator("#tree .file", { hasText: "posts-controller.ts" }).hover();
+    await page.mouse.down();
     await type(view.replace("<h1>Edited posts</h1>", "<h1><%= posts.length %</h1>"));
     await page
       .locator("#problems button:not(.warning)", { hasText: "Line 3: Type expected." })
       .waitFor({ timeout: 60_000 });
     await page.locator("#tree .file.broken", { hasText: "index.html.tse" }).waitFor();
+    await page.mouse.up();
+    await page
+      .locator("#editor-path", { hasText: "posts-controller.ts" })
+      .waitFor({ timeout: 5_000 });
+    await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
+    console.log("a click on a file opens it when the tree re-renders before the mouse is up");
     await page.locator("#code .squiggly-error").first().waitFor();
     await see("body", "/app/views/posts/index.html.tse:3:24 does not compile: Type expected.");
     await type(view);

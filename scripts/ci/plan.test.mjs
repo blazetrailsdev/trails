@@ -488,6 +488,15 @@ describe("plan: ci-plan-remaining-lanes", () => {
     expect(runs("quickstart", { ...ALL_ON, generators_affected: "false" })).toBe(false);
   });
 
+  it.each(["parity/unscoped.ts", "parity/baseline.json", "parity.config.ts"])(
+    "runs the whole comparison on a PR that changes only %s",
+    (file) => {
+      const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
+      expect(changes.comparison_affected).toBe("true");
+      expect(runs("rails-comparison", changes, DRAFT_PR)).toBe(true);
+    },
+  );
+
   it("splits the comparison on comparison_scope", () => {
     const scoped = { ...ALL_ON, comparison_scope: "jwt" };
     expect(runs("rails-comparison", scoped)).toBe(false);

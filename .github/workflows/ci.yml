@@ -781,12 +781,12 @@ jobs:
       # dist/ trees have to exist before vitest starts.
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.build
         run: pnpm build
-      # scripts/schema-compare is the one suite that belongs elsewhere: it
-      # parses the REAL vendored test/schema/schema.rb, so it runs as a step of
+      # scripts/schema-compare and unported-live-test belong elsewhere: they
+      # read the REAL vendored test trees, so they run as a step of
       # rails-comparison, the job that fetches vendor/.
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.full
         env:
-          OTHER_EXCLUDE: packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
+          OTHER_EXCLUDE: packages/parity/test/unported-live-test.test.ts,packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
         run: >
           pnpm vitest run
           scripts/guides-typecheck
@@ -843,7 +843,6 @@ jobs:
           scripts/stale-story-references.test.ts
           scripts/closing-story-references.test.ts
           packages/parity/test/unported-files.test.ts
-          packages/parity/test/unported-live-test.test.ts
           packages/parity/test/unported-overmatch.test.ts
           packages/parity/test/api-compare/lint-call-mismatches.test.ts
           packages/parity/test/api-compare/baseline-json.test.ts
@@ -2348,7 +2347,7 @@ jobs:
           test-compare after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates --check
           assertions after test-compare: pnpm exec tsx packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen
           closure after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare packages/parity/test/vendor-lock-citations.test.ts
+          schema-tests: pnpm vitest run scripts/schema-compare packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
           legacy-names: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts
@@ -2608,7 +2607,7 @@ jobs:
         # debt only, and the baseline must never grow. Shape divergences on
         # shared tables are report-only for now (`--verbose` lists them).
         run: node scripts/ci/bg-gates.mjs wait schema
-      - name: Schema comparison and Gemfile.lock citation unit tests
+      - name: Schema comparison, Gemfile.lock citation and unported-register unit tests
         # scripts/schema-compare/compare.test.ts parses the REAL vendored
         # test/schema/schema.rb (not just synthetic snippets), so it only has
         # signal after the vendor:fetch step above — hence here rather than in
@@ -2773,6 +2772,9 @@ jobs:
             fi
           done
           exit "$status"
+      - name: Unported register names no ported test
+        if: ${{ !cancelled() }}
+        run: pnpm vitest run packages/parity/test/unported-live-test.test.ts
       - name: Ruby extraction inputs
         id: ruby-extraction-key
         if: ${{ !cancelled() }}

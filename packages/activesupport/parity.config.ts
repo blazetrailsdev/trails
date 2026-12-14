@@ -113,13 +113,8 @@ export default {
     },
     {
       testFile: "json/encoding_test.rb",
-      tests: ["process status", "non utf8 string transcodes", "data encoding", "json gem dump by passing active support encoder", "json gem generate by passing active support encoder", "json gem pretty generate by passing active support encoder", "to json works on io objects"],
-      reason:
-        "Each encodes a Ruby-only receiver or goes through the Ruby `json` gem: " +
-        "`Process::Status` from a spawned child process via `$?` (encoding_test.rb:39-44), " +
-        "a Shift_JIS String transcoded to UTF-8 (:84-89), `Data.define` (:349-356), `JSON.dump`/`generate`/" +
-        "`pretty_generate` dispatching into the gem's `to_json(state)` protocol (:377-400), " +
-        "and `STDOUT` as an IO (:482-484). None of them has a JS counterpart.",
+      tests: ["process status", "non utf8 string transcodes"],
+      reason: "Each encodes a Ruby-only receiver: `Process::Status` from a spawned child process via `$?` (encoding_test.rb:39-44), and a Shift_JIS String transcoded to UTF-8 (:84-89). Neither has a JS counterpart.",
     },
     {
       testFile: "time_zone_test.rb",

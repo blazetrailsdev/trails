@@ -54,8 +54,7 @@ describe("UNPORTED_FILES per-test entries do not name a ported test", () => {
         relByPkg[pkg] = rels;
         total += rels.length;
       }
-      // Vendor not populated (bare checkout) — nothing to check.
-      if (total === 0) return;
+      expect(total, "no upstream tests under vendor/: run `pnpm vendor:fetch`").toBeGreaterThan(0);
 
       const offenders: string[] = [];
       const receiptsUsed = new Set<UnportedFile>();
