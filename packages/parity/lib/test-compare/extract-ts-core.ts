@@ -218,9 +218,20 @@ function isTestObject(owner: ts.Expression): boolean {
 }
 
 function isOpenedSession(name: ts.Identifier): boolean {
-  return new RegExp(`\\bconst ${name.text} = ([\\w.()]+\\.)?openSession\\(`).test(
-    name.getSourceFile().text,
-  );
+  for (let node: ts.Node = name; node; node = node.parent) {
+    if (!ts.isBlock(node)) continue;
+    for (const statement of node.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const { name: local, initializer } of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(local) || local.text !== name.text || !initializer) continue;
+        if (!ts.isCallExpression(initializer)) return false;
+        const callee = initializer.expression;
+        const opener = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+        return ts.isIdentifier(opener) && opener.text === "openSession";
+      }
+    }
+  }
+  return false;
 }
 
 function isAssertionDotCall(expression: ts.Expression): boolean {

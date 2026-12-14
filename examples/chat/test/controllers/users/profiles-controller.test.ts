@@ -353,7 +353,7 @@ describe("Users::ProfilesControllerTest", () => {
     await t().put(t().userProfileUrl(), {
       params: { user: { password: "a new secret123456", password_challenge: "secret123456" } },
     });
-    expect(await (await users("david")).pushSubscriptions.pluck("id")).toHaveLength(0);
+    expect(await (await users("david")).pushSubscriptions.scope().toArray()).toHaveLength(0);
 
     await t().post(t().userPushSubscriptionsUrl(), { params: { push_subscription: endpoint } });
     t().assertResponse(":ok");

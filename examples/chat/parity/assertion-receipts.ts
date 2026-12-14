@@ -5,13 +5,6 @@ const CSP = "chat:integration/content_security_policy_test.rb › ContentSecurit
 const VITE =
   'CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"';
 
-const importmap = (line: number, kind: string, value: string | null): AssertionReceipt => ({
-  kind,
-  value,
-  as: null,
-  reason: `integration/content_security_policy_test.rb:${line} asserts on the importmap's inline scripts; Vite's tags are all external. ${VITE}`,
-});
-
 const propshaft = (line: number, value: string): AssertionReceipt => ({
   kind: "assert_includes",
   value: `s:${value}`,
@@ -23,14 +16,24 @@ export const chat: Record<string, AssertionReceipt[]> = {
   [`${CSP}an asset host whose path contains the asset directory is limited to the directory it serves`]:
     [propshaft(65, "https://cdn.example.test/assets/assets/")],
   [`${CSP}enforcing policy allows exactly the inline scripts the page carries`]: [
-    importmap(25, "assert_operator", null),
+    {
+      kind: "assert_operator",
+      value: null,
+      as: "assert_equal",
+      reason: `integration/content_security_policy_test.rb:25 counts the importmap's two inline scripts; Vite's tags are all external, so the port asserts script-src carries exactly the page's inline hashes. ${VITE}`,
+    },
     propshaft(23, "www.example.com/assets/"),
   ],
   [`${CSP}scripts are limited to the asset directory under a relative root`]: [
     propshaft(91, "www.example.com/chat/assets/"),
   ],
   [`${CSP}scripts may load from a configured asset host, however it's written`]: [
-    importmap(54, "assert_includes", "s:'sha256-'"),
+    {
+      kind: "assert_includes",
+      value: "s:'sha256-'",
+      as: null,
+      reason: `integration/content_security_policy_test.rb:54 asserts the hash of the inline importmap script, which the port does not render. ${VITE}`,
+    },
   ],
   [`${CSP}the sign-in page is limited to the asset directory too`]: [
     propshaft(77, "www.example.com/assets/"),

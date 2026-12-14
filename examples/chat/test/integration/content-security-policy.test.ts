@@ -111,6 +111,9 @@ describe("ContentSecurityPolicyTest", () => {
     const inline = [...page().css("script")].filter(
       (s) => s.get("src") == null && s.get("type") !== "text/template",
     );
+    expect(scriptSrc().filter((source) => source.startsWith("'sha256-"))).toEqual(
+      inline.map((script) => `'sha256-${Digest.SHA256.base64digest(script.text())}'`),
+    );
     for (const script of inline) {
       expect(scriptSrc(), `inline ${script.get("type")} script not allowed by hash`).toContain(
         `'sha256-${Digest.SHA256.base64digest(script.text())}'`,

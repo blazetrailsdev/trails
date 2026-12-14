@@ -48,10 +48,15 @@ describe("TS extractor assertion-count collection", () => {
         otherDevice.assertResponse(":success");
         other.assertResponse(":success");
       });
+      it("another scope", () => {
+        otherDevice.assertResponse(":success");
+      });
     `;
-    expect(
-      extractTestsFromSource(src, "examples/chat/test/x.test.ts").testCases[0].assertionKinds,
-    ).toEqual(["toBeEmpty", "not:toBeEmpty", "toHaveLength", "assertResponse"]);
+    const { testCases } = extractTestsFromSource(src, "examples/chat/test/x.test.ts");
+    expect(testCases.map((tc) => tc.assertionKinds)).toEqual([
+      ["toBeEmpty", "not:toBeEmpty", "toHaveLength", "assertResponse"],
+      [],
+    ]);
   });
 
   it("reads a two-argument mustBe / wontBe as assertPredicate / refutePredicate", () => {
