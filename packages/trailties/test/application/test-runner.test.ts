@@ -666,7 +666,44 @@ describe("PostTest", () => {
     expect(output).toMatch("1 runs, 0 failures");
   });
 
-  async function regexpFilter(t: Host): Promise<void> {
+  it("declarative style regexp filter", async (t) => {
+    await t.appFile(
+      "test/models/post.test.ts",
+      `import "../test-helper.ts"; import { describe, expect, test } from "vitest";
+
+describe("PostTest", () => {
+  test("greets foo", () => {
+    console.log("hello foo");
+    expect(true).toBe(true);
+  });
+
+  test("greets foo again", () => {
+    console.log("hello again foo");
+    expect(true).toBe(true);
+  });
+
+  test("greets +  + bar", () => {
+    console.log("hello bar");
+    expect(true).toBe(true);
+  });
+
+  test("greets no one", () => {
+    expect(false).toBe(true);
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(
+      "test/models/post.test.ts -n '/greets foo|greets .  .\\ bar/'",
+    );
+    expect(output).toMatch("hello foo");
+    expect(output).toMatch("hello again foo");
+    expect(output).toMatch("hello bar");
+    expect(output).toMatch("3 runs, 0 failures");
+  });
+
+  it("declarative style regexp filter with minitest spec", async (t) => {
     await t.appFile(
       "test/models/post.test.ts",
       `import "../test-helper.ts"; import { describe, it, expect } from "vitest";
@@ -701,14 +738,6 @@ describe("PostTest", () => {
     expect(output).toMatch("hello again foo");
     expect(output).toMatch("hello bar");
     expect(output).toMatch("3 runs, 0 failures");
-  }
-
-  it("declarative style regexp filter", async (t) => {
-    await regexpFilter(t);
-  });
-
-  it("declarative style regexp filter with minitest spec", async (t) => {
-    await regexpFilter(t);
   });
 
   it("output inline by default", async (t) => {
