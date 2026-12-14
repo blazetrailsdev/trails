@@ -888,6 +888,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/controller-testing
           packages/responders
           packages/useragent
           packages/image-processing
@@ -1213,6 +1214,7 @@ jobs:
           packages/rqrcode-core
           packages/rqrcode
           packages/jbuilder
+          packages/controller-testing
           packages/responders
           packages/useragent
           packages/image-processing

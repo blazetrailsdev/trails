@@ -79,6 +79,7 @@ export const GATED_PACKAGES = [
   "useragent",
   "connection-pool",
   "warden",
+  "controller-testing",
   "responders",
   "devise",
   "rack-attack",
