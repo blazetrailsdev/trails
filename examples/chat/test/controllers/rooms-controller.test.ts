@@ -89,7 +89,7 @@ describe("RoomsControllerTest", () => {
     t().assertResponse(":success");
     expect(t().response.body).not.toMatch(/javascript:alert/);
     expect(t().response.body).not.toMatch(/data:image\/svg/);
-    expect(t().response.body).toContain("Free cookies");
+    expect(t().response.body).toMatch("Free cookies");
   });
 
   it("show renders a link preview written by hand without its image pointed at this Campfire", async () => {
@@ -112,7 +112,7 @@ describe("RoomsControllerTest", () => {
     expect(t().response.body).not.toMatch(
       new RegExp(`<a rel="noreferrer" target="_blank" href="${escapeRegExp(ownUrl)}"`),
     );
-    expect(t().response.body).toContain("Free cookies");
+    expect(t().response.body).toMatch("Free cookies");
   });
 
   it("show renders an unfurled link preview", async () => {
@@ -164,7 +164,7 @@ describe("RoomsControllerTest", () => {
         },
       );
     });
-    expect(await (await room.memberships.reload()).toArray()).toEqual([]);
+    expect(await (await room.memberships.reload()).toArray()).toHaveLength(0);
   });
 
   it("destroy only allowed for creators or those who can administer", async () => {

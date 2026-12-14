@@ -96,7 +96,7 @@ export const LIB_TEST_MODULES: Record<string, string> = {
  * folds none.
  */
 export function collectLibTests(content: string, file: string, namespace: string): HelperMap {
-  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, false);
+  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true);
   const tests: HelperMap = new Map();
   const walk = (n: ts.Node, inside: boolean) => {
     if (inside && ts.isFunctionDeclaration(n) && n.name && n.body) {
@@ -162,7 +162,7 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
 
 /** The top-level function `name` declared in a required test-module file. */
 export function collectRequiredTests(content: string, file: string, name: string): HelperMap {
-  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, false);
+  const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true);
   const tests: HelperMap = new Map();
   for (const n of sourceFile.statements) {
     if (ts.isFunctionDeclaration(n) && n.name?.text === name && n.body) {
@@ -212,8 +212,26 @@ function isTestObject(owner: ts.Expression): boolean {
       owner.text === "test" ||
       owner.text === "tc" ||
       owner.text === "t" ||
-      owner.text === "session")
+      owner.text === "session" ||
+      isOpenedSession(owner))
   );
+}
+
+function isOpenedSession(name: ts.Identifier): boolean {
+  for (let node: ts.Node = name; node; node = node.parent) {
+    if (!ts.isBlock(node)) continue;
+    for (const statement of node.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const { name: local, initializer } of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(local) || local.text !== name.text || !initializer) continue;
+        if (!ts.isCallExpression(initializer)) return false;
+        const callee = initializer.expression;
+        const opener = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+        return ts.isIdentifier(opener) && opener.text === "openSession";
+      }
+    }
+  }
+  return false;
 }
 
 function isAssertionDotCall(expression: ts.Expression): boolean {
@@ -573,8 +591,14 @@ function collectAssertionKinds(
       if (name === null) {
         const matcher = ts.isPropertyAccessExpression(n.expression) && expectChainMatcher(n);
         if (matcher) {
-          kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
-          values.push(literalToken(n.arguments[0], sourceFile));
+          const value = literalToken(n.arguments[0], sourceFile);
+          if (matcher.endsWith("toHaveLength") && value === "n:0") {
+            kinds.push(matcher.replace("toHaveLength", "toBeEmpty"));
+            values.push(null);
+          } else {
+            kinds.push(matcher === "toChange" && isChangeFromTo(n) ? "toChangeFromTo" : matcher);
+            values.push(value);
+          }
         } else if (isReceiverExpect(n)) {
           kinds.push("expect");
           values.push(literalToken(n.arguments[0], sourceFile));
@@ -643,7 +667,7 @@ export function extractTestsFromSource(
   requiredTests: HelperMap = new Map(),
   readModule: (relPath: string) => string | null = () => null,
 ): TestFileInfo {
-  const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, false);
+  const fileSourceFile = ts.createSourceFile(relativePath, content, ts.ScriptTarget.ESNext, true);
   let sourceFile = fileSourceFile;
   const helpers = collectHelpers(sourceFile);
   for (const [name, defs] of libTests) helpers.set(name, defs);
@@ -1628,7 +1652,7 @@ function collectConstDeclarations(
     const content = readModule(target);
     if (content === null) continue;
     const imported = collectConstDeclarations(
-      ts.createSourceFile(target, content, ts.ScriptTarget.ESNext, false),
+      ts.createSourceFile(target, content, ts.ScriptTarget.ESNext, true),
     );
     for (const el of bindings.elements) {
       const value = imported.get((el.propertyName ?? el.name).text);

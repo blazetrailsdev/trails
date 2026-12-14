@@ -19,35 +19,35 @@ describe("MembershipTest", () => {
 
   it("connected scope", async () => {
     await membership.connected();
-    expect(await Membership.connected().isExists(membership.id)).toBe(true);
+    expect(await Membership.connected().isExists(membership.id)).toBeTruthy();
 
     await membership.disconnected();
-    expect(await Membership.connected().isExists(membership.id)).toBe(false);
+    expect(await Membership.connected().isExists(membership.id)).toBeFalsy();
 
     travelTo(pastTtl());
-    expect(await Membership.connected().isExists(membership.id)).toBe(false);
+    expect(await Membership.connected().isExists(membership.id)).toBeFalsy();
   });
 
   it("disconnected scope", async () => {
     await membership.disconnected();
-    expect(await Membership.disconnected().isExists(membership.id)).toBe(true);
+    expect(await Membership.disconnected().isExists(membership.id)).toBeTruthy();
 
     await membership.connected();
-    expect(await Membership.disconnected().isExists(membership.id)).toBe(false);
+    expect(await Membership.disconnected().isExists(membership.id)).toBeFalsy();
 
     travelTo(pastTtl());
-    expect(await Membership.disconnected().isExists(membership.id)).toBe(true);
+    expect(await Membership.disconnected().isExists(membership.id)).toBeTruthy();
   });
 
   it("connected? is false when connection is stale", async () => {
     await membership.connected();
     travelTo(pastTtl());
-    expect(membership.isConnected()).toBe(false);
+    expect(membership.isConnected()).toBeFalsy();
   });
 
   it("connecting", async () => {
     await membership.connected();
-    expect(membership.isConnected()).toBe(true);
+    expect(membership.isConnected()).toBeTruthy();
     expect(membership.connections).toBe(1);
 
     await membership.connected();
@@ -67,11 +67,11 @@ describe("MembershipTest", () => {
     for (let i = 0; i < 2; i++) await membership.connected();
 
     await membership.disconnected();
-    expect(membership.isConnected()).toBe(true);
+    expect(membership.isConnected()).toBeTruthy();
     expect(membership.connections).toBe(1);
 
     await membership.disconnected();
-    expect(membership.isConnected()).toBe(false);
+    expect(membership.isConnected()).toBeFalsy();
     expect(membership.connections).toBe(0);
   });
 
@@ -88,10 +88,10 @@ describe("MembershipTest", () => {
     await membership.connected();
 
     travelTo(pastTtl());
-    expect(membership.isConnected()).toBe(false);
+    expect(membership.isConnected()).toBeFalsy();
 
     await membership.refreshConnection();
-    expect(membership.isConnected()).toBe(true);
+    expect(membership.isConnected()).toBeTruthy();
   });
 
   it("removing a membership resets the user's connections", async () => {

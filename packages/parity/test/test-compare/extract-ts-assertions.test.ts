@@ -38,6 +38,27 @@ describe("TS extractor assertion-count collection", () => {
     expect(info.testCases[0].assertionKinds).toEqual(["expect", "assertEqual", "toBe"]);
   });
 
+  it("reads toHaveLength(0) as assert_empty, and counts an opened session's assertions", () => {
+    const src = `
+      it("empty", () => {
+        const otherDevice = t().openSession();
+        expect(a).toHaveLength(0);
+        expect(b).not.toHaveLength(0);
+        expect(c).toHaveLength(2);
+        otherDevice.assertResponse(":success");
+        other.assertResponse(":success");
+      });
+      it("another scope", () => {
+        otherDevice.assertResponse(":success");
+      });
+    `;
+    const { testCases } = extractTestsFromSource(src, "examples/chat/test/x.test.ts");
+    expect(testCases.map((tc) => tc.assertionKinds)).toEqual([
+      ["toBeEmpty", "not:toBeEmpty", "toHaveLength", "assertResponse"],
+      [],
+    ]);
+  });
+
   it("reads a two-argument mustBe / wontBe as assertPredicate / refutePredicate", () => {
     const src = `
       it("spec forms", () => {

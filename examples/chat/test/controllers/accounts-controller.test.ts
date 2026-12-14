@@ -51,28 +51,27 @@ describe("AccountsControllerTest", () => {
     const responseBody = body();
 
     const dividerPosition = responseBody.indexOf('hr class="separator full-width"');
-    expect(dividerPosition, "Divider should exist in the response").toBeGreaterThanOrEqual(0);
+    expect(dividerPosition !== -1, "Divider should exist in the response").toBeTruthy();
 
     for (const name of administrators) {
       const namePosition = responseBody.indexOf(`<strong>${name}</strong>`);
       expect(
-        namePosition,
+        namePosition !== -1,
         `Administrator ${name} should appear in the response`,
-      ).toBeGreaterThanOrEqual(0);
+      ).toBeTruthy();
       expect(
         namePosition < dividerPosition,
         `Administrator ${name} should appear before the divider`,
-      ).toBe(true);
+      ).toBeTruthy();
     }
 
     for (const name of members) {
       const namePosition = responseBody.indexOf(`<strong>${name}</strong>`);
-      expect(namePosition, `Member ${name} should appear in the response`).toBeGreaterThanOrEqual(
-        0,
-      );
-      expect(namePosition > dividerPosition, `Member ${name} should appear after the divider`).toBe(
-        true,
-      );
+      expect(namePosition !== -1, `Member ${name} should appear in the response`).toBeTruthy();
+      expect(
+        namePosition > dividerPosition,
+        `Member ${name} should appear after the divider`,
+      ).toBeTruthy();
     }
   });
 
@@ -90,7 +89,7 @@ describe("AccountsControllerTest", () => {
     await t().get(t().accountUsersUrl({ page: 2, format: "turbo_stream" }));
     const nextPage = listedUserIds();
 
-    expect(nextPage).not.toEqual([]);
+    expect(nextPage).not.toHaveLength(0);
     const ids = (await (
       User.where({ status: ["active", "banned"] }) as unknown as {
         withoutBots(): { ids(): Promise<unknown[]> };
@@ -104,7 +103,7 @@ describe("AccountsControllerTest", () => {
   });
 
   it("update", async () => {
-    expect((await users("david")).isAdministrator()).toBe(true);
+    expect((await users("david")).isAdministrator()).toBeTruthy();
 
     await t().put(t().accountUrl(), { params: { account: { name: "Different" } } });
 
@@ -114,7 +113,7 @@ describe("AccountsControllerTest", () => {
 
   it("non-admins cannot update", async () => {
     await t().signIn("kevin");
-    expect((await users("kevin")).isMember()).toBe(true);
+    expect((await users("kevin")).isMember()).toBeTruthy();
 
     await t().put(t().accountUrl(), { params: { account: { name: "Different" } } });
     t().assertResponse(":forbidden");

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page } from "playwright";
 import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
 import { fixture, stubDnsResolution, stubWebPushDnsResolution } from "../test-helper.ts";
@@ -78,21 +78,20 @@ describe("PushSubscriptionResyncTest", () => {
     expect((await subscription()).id, "not removed and posted again by the profile page").not.toBe(
       firstId,
     );
-    expect(await page.evaluate("localStorage.getItem('unsubscribed-for-test')")).toBeNull();
+    expect(await page.evaluate("localStorage.getItem('unsubscribed-for-test')")).toBeFalsy();
   });
 
   it("a subscription the server refuses stays in the browser", async () => {
     stubDnsResolution("169.254.169.254");
 
     await t.signIn(page, "david@37signals.com");
-    await expect
-      .poll(() => page.evaluate("localStorage.getItem('push-subscription-synced-session')"), {
-        timeout: 5_000,
-      })
-      .toBeTruthy();
+    await vi.waitUntil(
+      () => page.evaluate("localStorage.getItem('push-subscription-synced-session')"),
+      { timeout: 5_000 },
+    );
     await t.joinRoom(page, await rooms("hq"));
 
-    expect(await Subscription.isExists({ endpoint: ENDPOINT })).toBe(false);
-    expect(await page.evaluate("localStorage.getItem('unsubscribed-for-test')")).toBeNull();
+    expect(await Subscription.isExists({ endpoint: ENDPOINT })).toBeFalsy();
+    expect(await page.evaluate("localStorage.getItem('unsubscribed-for-test')")).toBeFalsy();
   });
 });

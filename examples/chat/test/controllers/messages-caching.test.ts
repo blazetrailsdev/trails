@@ -94,7 +94,7 @@ describe("MessagesCachingTest", () => {
         t().assertResponse(":success");
         t().assertSelect("#" + domId(await boosts("fourth_by_bender")));
         t().assertSelect("#" + domId(await boosts("thirteenth")));
-        expect(cacheKeys.filter((k) => /messages\/boosts\/_boost/.test(String(k)))).toEqual([]);
+        expect(cacheKeys.filter((k) => /messages\/boosts\/_boost/.test(String(k)))).toHaveLength(0);
 
         const boost = await (
           await messages("fourth")

@@ -31,7 +31,7 @@ describe("PresenceChannelTest", () => {
 
     await t().subscribe({ room_id: room.id });
 
-    expect(t().subscription!.isConfirmed()).toBe(true);
+    expect(t().subscription!.isConfirmed()).toBeTruthy();
     t().assertHasStreamFor(room);
   });
 
@@ -41,21 +41,21 @@ describe("PresenceChannelTest", () => {
       room_id: (await Closed.createBang({ name: "New Room", creator: await users("david") })).id,
     });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("rejects subscription to non-existent room", async () => {
     await setup();
     await t().subscribe({ room_id: -1 });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("rejects subscription without a room", async () => {
     await setup();
     await t().subscribe({ room_id: -1 });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("subscribing marks the membership as connected", async () => {

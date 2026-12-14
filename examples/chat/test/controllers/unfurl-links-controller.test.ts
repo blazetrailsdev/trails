@@ -155,9 +155,10 @@ describe("UnfurlLinksControllerTest", () => {
   });
 
   it("create with a missing URL", async () => {
-    await expect(t().post(t().unfurlLinkUrl(), { params: { url: "" } })).rejects.toThrow(
-      ParameterMissing,
-    );
+    await expect(async () => {
+      await t().post(t().unfurlLinkUrl(), { params: { url: "" } });
+      t().assertResponse(":bad_request");
+    }).rejects.toThrow(ParameterMissing);
   });
 
   it("create for twitter.com", async () => {

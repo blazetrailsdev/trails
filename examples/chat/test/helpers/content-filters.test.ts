@@ -253,7 +253,7 @@ describe("ContentFiltersTest", () => {
     expect(filtered).not.toMatch(/evil\.example/);
     expect(filtered).toMatch(/<span class="cf-twitter-avatar">avatar<\/span>/);
     expect(filtered).toMatch(/>link</);
-    expect(filtered).toContain(
+    expect(filtered).toMatch(
       `<action-text-attachment sgid="${(await users("david")).attachableSgid()}"`,
     );
   });

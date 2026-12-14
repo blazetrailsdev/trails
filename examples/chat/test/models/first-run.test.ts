@@ -23,16 +23,16 @@ describe("FirstRunTest", () => {
 
   it("creating makes first user an administrator", async () => {
     const user = await createFirstRunUser();
-    expect(user.isAdministrator()).toBe(true);
+    expect(user.isAdministrator()).toBeTruthy();
   });
 
   it("first user has access to first room", async () => {
     const user = await createFirstRunUser();
-    expect(await user.rooms.isOne()).toBe(true);
+    expect(await user.rooms.isOne()).toBeTruthy();
   });
 
   it("first room is an open room", async () => {
     await createFirstRunUser();
-    expect((await Room.first())!.isOpen()).toBe(true);
+    expect((await Room.first())!.isOpen()).toBeTruthy();
   });
 });

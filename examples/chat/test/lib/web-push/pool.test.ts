@@ -39,9 +39,10 @@ describe("WebPush::PoolTest", () => {
   async function waitForDeliveries(count: number): Promise<void> {
     const executor = (pool as unknown as { deliveryPool: { completedTaskCount: number } })
       .deliveryPool;
-    await expect
-      .poll(() => executor.completedTaskCount, { timeout: 2_000, interval: 10 })
-      .toBeGreaterThanOrEqual(count);
+    await vi.waitUntil(() => executor.completedTaskCount >= count, {
+      timeout: 2_000,
+      interval: 10,
+    });
   }
 
   async function countQueries(block: () => Promise<unknown>): Promise<number> {

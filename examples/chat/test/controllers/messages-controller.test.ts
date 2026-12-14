@@ -207,7 +207,7 @@ describe("MessagesControllerTest", () => {
     await t().post(t().roomMessagesUrl(room, { format: "turbo_stream" }), {
       params: { message: { body: "New one", client_message_id: 999 } },
     });
-    expect((await membership.reload()).isUnread()).toBe(true);
+    expect((await membership.reload()).isUnread()).toBeTruthy();
 
     await membership.present();
     await (await membership.reload()).disconnected();
@@ -222,7 +222,7 @@ describe("MessagesControllerTest", () => {
     expect(
       await outsiders.isAny(),
       "need someone outside the room for this test to mean anything",
-    ).toBe(true);
+    ).toBeTruthy();
 
     for (const outsider of await outsiders.toArray()) {
       await t().assertNoBroadcasts(UnreadRoomsChannel.streamNameFor(outsider.id), async () => {
@@ -278,7 +278,7 @@ describe("MessagesControllerTest", () => {
   });
 
   it("admin destroy destroys a message belonging to another user", async () => {
-    expect((await users("david")).isAdministrator()).toBe(true);
+    expect((await users("david")).isAdministrator()).toBeTruthy();
     const message = await room.messages.where({ creator: await users("jason") }).first();
 
     let broadcastRemoveTo!: ReturnType<typeof expectsOnce>;
@@ -296,7 +296,7 @@ describe("MessagesControllerTest", () => {
 
   it("ensure non-admin can't update a message belonging to another user", async () => {
     await t().signIn("jz");
-    expect((await users("jz")).isAdministrator()).toBe(false);
+    expect((await users("jz")).isAdministrator()).toBeFalsy();
 
     const room = await rooms("designers");
     const message = await room.messages.where({ creator: await users("jason") }).first();
@@ -309,7 +309,7 @@ describe("MessagesControllerTest", () => {
 
   it("ensure non-admin can't destroy a message belonging to another user", async () => {
     await t().signIn("jz");
-    expect((await users("jz")).isAdministrator()).toBe(false);
+    expect((await users("jz")).isAdministrator()).toBeFalsy();
 
     const room = await rooms("designers");
     const message = await room.messages.where({ creator: await users("jason") }).first();

@@ -97,6 +97,6 @@ describe("UnfurlingLinksTest", () => {
       Object.keys(await previewImageAttributes()).filter(
         (k) => !["src", "class", "alt"].includes(k),
       ),
-    ).toEqual([]);
+    ).toHaveLength(0);
   });
 });

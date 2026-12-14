@@ -46,7 +46,7 @@ describe("RoomMessagesChannelTest", () => {
 
     await t().subscribe({ signed_stream_name: signed });
 
-    expect(t().subscription!.isConfirmed()).toBe(true);
+    expect(t().subscription!.isConfirmed()).toBeTruthy();
     t().assertHasStream(Turbo.signedStreamVerifier().verified(signed) as string);
   });
 
@@ -56,7 +56,7 @@ describe("RoomMessagesChannelTest", () => {
 
     await t().subscribe({ signed_stream_name: signed });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("a revoked member may not re-subscribe with a stream name harvested while a member", async () => {
@@ -64,13 +64,13 @@ describe("RoomMessagesChannelTest", () => {
     t().stubConnection({ currentUser: await users("kevin") });
 
     await t().subscribe({ signed_stream_name: signed });
-    expect(t().subscription!.isConfirmed(), "kevin must start out able to subscribe").toBe(true);
+    expect(t().subscription!.isConfirmed(), "kevin must start out able to subscribe").toBeTruthy();
 
     await room.memberships.revokeFrom(await users("kevin"));
 
     await t().subscribe({ signed_stream_name: signed });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("an unsigned stream name is rejected", async () => {
@@ -79,7 +79,7 @@ describe("RoomMessagesChannelTest", () => {
 
     await t().subscribe({ signed_stream_name: Turbo.signedStreamVerifier().verified(signed) });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("a missing stream name is rejected", async () => {
@@ -88,7 +88,7 @@ describe("RoomMessagesChannelTest", () => {
 
     await t().subscribe();
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("a validly signed stream name for another room the user isn't in is rejected", async () => {
@@ -97,7 +97,7 @@ describe("RoomMessagesChannelTest", () => {
 
     await t().subscribe({ signed_stream_name: signedStreamName([await rooms("hq"), "messages"]) });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 });
 
@@ -112,7 +112,7 @@ describe("RoomMessagesViaStockTurboChannelTest", () => {
       signed_stream_name: signedStreamName([await rooms("designers"), "messages"]),
     });
 
-    expect(t().subscription!.isRejected()).toBe(true);
+    expect(t().subscription!.isRejected()).toBeTruthy();
   });
 
   it("the stock turbo channel still serves the room list stream", async () => {
@@ -120,6 +120,6 @@ describe("RoomMessagesViaStockTurboChannelTest", () => {
 
     await t().subscribe({ signed_stream_name: signedStreamName(["rooms"]) });
 
-    expect(t().subscription!.isConfirmed()).toBe(true);
+    expect(t().subscription!.isConfirmed()).toBeTruthy();
   });
 });

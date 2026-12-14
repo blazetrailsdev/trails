@@ -12,6 +12,7 @@ export default defineConfig({
     include: system ? ["test/system/**/*.test.ts"] : ["test/**/*.test.ts"],
     exclude: system ? [] : ["test/system/**"],
     globalSetup: ["test/global-setup.ts"],
+    setupFiles: ["@blazetrails/vitest-matchers/setup"],
     fileParallelism: false,
     testTimeout: system ? 60_000 : undefined,
     hookTimeout: system ? 60_000 : undefined,

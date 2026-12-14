@@ -32,7 +32,7 @@ describe("Push::SubscriptionTest", () => {
       await (
         await buildSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/abc123" })
       ).isValid(),
-    ).toBe(true);
+    ).toBeTruthy();
   });
 
   it("rejects endpoint with non-https scheme", async () => {
@@ -40,7 +40,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "http://fcm.googleapis.com/fcm/send/abc123",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain("must use HTTPS");
   });
 
@@ -49,7 +49,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://attacker.example.com/webhook",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain("is not a permitted push service");
   });
 
@@ -58,14 +58,14 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://evilfcm.googleapis.com.attacker.example/webhook",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain("is not a permitted push service");
   });
 
   it("rejects blank endpoint", async () => {
     const subscription = await buildSubscription({ endpoint: "" });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain("can't be blank");
   });
 
@@ -74,7 +74,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://fcm.googleapis.com:8443/fcm/send/abc123",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain("must use the default HTTPS port");
   });
 
@@ -102,7 +102,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain(
       "resolves to a private or invalid IP address",
     );
@@ -114,7 +114,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain(
       "resolves to a private or invalid IP address",
     );
@@ -126,7 +126,7 @@ describe("Push::SubscriptionTest", () => {
       endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
     });
 
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain(
       "resolves to a private or invalid IP address",
     );
@@ -139,7 +139,7 @@ describe("Push::SubscriptionTest", () => {
     });
 
     expect(await subscription.resolvedEndpointIp()).toBeNull();
-    expect(await subscription.isValid()).toBe(false);
+    expect(await subscription.isValid()).toBeFalsy();
     expect(subscription.errors.get("endpoint")).toContain(
       "resolves to a private or invalid IP address",
     );
@@ -223,8 +223,13 @@ describe("Push::SubscriptionTest", () => {
 
     const payloadSend = vi.spyOn(WebPush, "payloadSend").mockResolvedValue(undefined as never);
     await (await subscription.notification({ title: "t", body: "b", path: "/" })).deliver();
-    const [options] = payloadSend.mock.calls[0] as [{ message: string }];
-    expect(JSON.parse(options.message).options.data.badge).toBe(2);
+    expect(payloadSend).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: expect.toSatisfy(
+          (message: string) => JSON.parse(message).options.data.badge === 2,
+        ),
+      }),
+    );
   });
 
   it("delivery sends with the pinned endpoint_ip", async () => {
@@ -251,7 +256,7 @@ describe("Push::SubscriptionTest", () => {
       expect(
         await subscription.isValid(),
         `Expected ${endpoint} to be valid, got: ${subscription.errors.fullMessages}`,
-      ).toBe(true);
+      ).toBeTruthy();
     }
   });
 });

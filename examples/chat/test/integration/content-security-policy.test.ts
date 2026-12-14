@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Blob } from "@blazetrails/activestorage";
 import { Current } from "@blazetrails/activestorage/app/models/active-storage/current.js";
 import { HTML5 } from "@blazetrails/nokogiri";
-import { Digest, File, IO, StringIO, TopLevel } from "@blazetrails/ruby-compat";
+import { Digest, File, IO, rbInspect, StringIO, TopLevel } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 import { ApplicationController } from "../../app/controllers/application-controller.ts";
 import { useIntegrationTest } from "../test-helper.ts";
@@ -57,7 +57,6 @@ describe("ContentSecurityPolicyTest", () => {
   async function getPage(): Promise<void> {
     await t().get(PAGE_PATH);
     while (t().response.isRedirect) await t().followRedirectBang();
-    t().assertResponse(":success");
   }
 
   const policy = (): string => t().response.headers.get("Content-Security-Policy") as string;
@@ -91,15 +90,15 @@ describe("ContentSecurityPolicyTest", () => {
     expect(
       sources.filter((source) => /^([a-z]+:\/\/)?[^/']+\/?$/.test(source)),
       message,
-    ).toEqual([]);
+    ).toHaveLength(0);
     for (const href of hrefs)
-      expect(isAllowedByPath(sources, href), `${href} ${message}`).toBe(true);
+      expect(isAllowedByPath(sources, href), `${href} ${message}`).toBeTruthy();
   }
 
   it("enforcing policy allows exactly the inline scripts the page carries", async () => {
     await getPage();
 
-    expect(policy()).not.toBeNull();
+    expect(policy(), "expected an enforcing Content-Security-Policy header").toBeTruthy();
     expect(t().response.headers.get("Content-Security-Policy-Report-Only") ?? null).toBeNull();
     expect(policy()).toMatch("object-src 'none'");
     expect(policy()).toMatch("base-uri 'self'");
@@ -115,6 +114,11 @@ describe("ContentSecurityPolicyTest", () => {
     expect(scriptSrc().filter((source) => source.startsWith("'sha256-"))).toEqual(
       inline.map((script) => `'sha256-${Digest.SHA256.base64digest(script.text())}'`),
     );
+    for (const script of inline) {
+      expect(scriptSrc(), `inline ${script.get("type")} script not allowed by hash`).toContain(
+        `'sha256-${Digest.SHA256.base64digest(script.text())}'`,
+      );
+    }
   });
 
   it("scripts may load from a configured asset host, however it's written", async () => {
@@ -132,11 +136,12 @@ describe("ContentSecurityPolicyTest", () => {
     for (const [assetHost, expectedOrigin] of hosts) {
       await withConfig("assetHost", assetHost, async () => {
         await getPage();
+        t().assertResponse(":success");
 
         const origins = new Set(urls().map((url) => new URL(absolute(url)).origin));
         origins.delete(t().request.baseUrl);
 
-        expect([...origins], String(assetHost)).not.toEqual([]);
+        expect([...origins], String(assetHost)).not.toHaveLength(0);
         for (const origin of origins) expect(origin, String(assetHost)).toMatch(expectedOrigin);
         assertScriptsAllowedByPath(scriptSrc(), urls().map(absolute), String(assetHost));
       });
@@ -153,7 +158,7 @@ describe("ContentSecurityPolicyTest", () => {
           scriptSrc(),
           "https://cdn.example.test/vite-test/rails/active_storage/blobs/proxy/x/upload.js",
         ),
-      ).toBe(false);
+      ).toBeFalsy();
     });
   });
 
@@ -169,9 +174,12 @@ describe("ContentSecurityPolicyTest", () => {
   it("scripts are limited to the asset directory under a relative root", async () => {
     await withConfig("relativeUrlRoot", "/chat", async () => {
       await getPage();
+      t().assertResponse(":success");
 
-      expect(urls()).not.toEqual([]);
-      expect(urls().filter((url) => !url.startsWith("/chat/vite-test/"))).toEqual([]);
+      expect(
+        urls().length > 0 && urls().every((url) => url.startsWith("/chat/vite-test/")),
+        rbInspect(urls()),
+      ).toBeTruthy();
       expect(scriptSrc()).toContain("www.example.com/chat/vite-test/");
       assertScriptsAllowedByPath(scriptSrc(), urls().map(absolute));
     });
@@ -206,13 +214,14 @@ describe("ContentSecurityPolicyTest", () => {
       trailsStorageProxyUrl.call(t(), blob),
       diskUrl,
     ]) {
-      expect(isAllowedByPath(scriptSrc(), url), `${url} allowed by ${scriptSrc()}`).toBe(false);
+      expect(isAllowedByPath(scriptSrc(), url), `${url} allowed by ${scriptSrc()}`).toBeFalsy();
     }
   });
 
   it("with the policy turned off, pages send none", async () => {
     await withoutPolicy(async () => {
       await getPage();
+      t().assertResponse(":success");
 
       expect(t().response.headers.get("Content-Security-Policy") ?? null).toBeNull();
     });
@@ -224,12 +233,12 @@ describe("ContentSecurityPolicyTest", () => {
         { DISABLE_CONTENT_SECURITY_POLICY: "true" },
         "bin/trails",
         "runner",
-        '(await import("@blazetrails/ruby-compat")).stdout.write(String(Trails.application.config.contentSecurityPolicy()))',
+        'const { rbInspect, stdout } = await import("@blazetrails/ruby-compat"); stdout.write(rbInspect(Trails.application.config.contentSecurityPolicy()))',
       ],
       { chdir: Trails.root()!.toString(), err: File.open(File.NULL, "w") },
     );
 
-    expect(new TextDecoder().decode(output.read())).toBe("null");
+    expect(new TextDecoder().decode(output.read())).toBe("nil");
   }, 30_000);
 
   it("uploaded files are guarded on their way out", () => {

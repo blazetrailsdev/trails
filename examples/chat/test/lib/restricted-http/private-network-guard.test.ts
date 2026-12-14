@@ -46,8 +46,8 @@ describe("RestrictedHTTP::PrivateNetworkGuardTest", () => {
   });
 
   it("private_ip? returns false for public addresses", () => {
-    expect(PrivateNetworkGuard.isPrivateIp("93.184.216.34")).toBe(false);
-    expect(PrivateNetworkGuard.isPrivateIp("8.8.8.8")).toBe(false);
+    expect(PrivateNetworkGuard.isPrivateIp("93.184.216.34")).toBeFalsy();
+    expect(PrivateNetworkGuard.isPrivateIp("8.8.8.8")).toBeFalsy();
   });
 
   it("private_ip? returns true for IPv4-mapped IPv6 addresses with private IPs", () => {
@@ -101,7 +101,7 @@ describe("RestrictedHTTP::PrivateNetworkGuardTest", () => {
   });
 
   it("private_ip? returns false for NAT64 addresses embedding a public IPv4", () => {
-    expect(PrivateNetworkGuard.isPrivateIp("64:ff9b::808:808")).toBe(false);
+    expect(PrivateNetworkGuard.isPrivateIp("64:ff9b::808:808")).toBeFalsy();
   });
 
   it("private_ip? returns true for 6to4 and Teredo transition addresses", () => {
@@ -122,12 +122,12 @@ describe("RestrictedHTTP::PrivateNetworkGuardTest", () => {
   });
 
   it("private_ip? returns false for public IPv6 addresses", () => {
-    expect(PrivateNetworkGuard.isPrivateIp("2606:4700:4700::1111")).toBe(false);
+    expect(PrivateNetworkGuard.isPrivateIp("2606:4700:4700::1111")).toBeFalsy();
   });
 
   it("private_ip? returns true for invalid addresses", () => {
-    expect(PrivateNetworkGuard.isPrivateIp("not-an-ip")).toBe(true);
-    expect(PrivateNetworkGuard.isPrivateIp("")).toBe(true);
+    expect(PrivateNetworkGuard.isPrivateIp("not-an-ip")).toBeTruthy();
+    expect(PrivateNetworkGuard.isPrivateIp("")).toBeTruthy();
   });
 
   it("resolve raises Violation for private hostname", async () => {

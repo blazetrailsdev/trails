@@ -48,7 +48,7 @@ describe("Accounts::BotsControllerTest", () => {
       },
     );
 
-    expect((await (await users("bender")).reload()).isDeactivated()).toBe(true);
+    expect((await (await users("bender")).reload()).isDeactivated()).toBeTruthy();
   });
 
   it("remove webhook", async () => {

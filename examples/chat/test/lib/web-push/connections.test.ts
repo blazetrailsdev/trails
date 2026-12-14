@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError, extend, OpenSSL, Process } from "@blazetrails/ruby-compat";
 import { HTTP } from "@blazetrails/ruby-compat/net/http";
 import { HTTPCreated } from "@blazetrails/ruby-compat/net/http/responses";
@@ -52,9 +53,12 @@ describe("WebPush::ConnectionsTest", () => {
 
       const other = pinnedConnection(server, "127.0.0.2");
       const start = vi.spyOn(other, "start").mockResolvedValue(other);
-      vi.spyOn(other, "request").mockResolvedValue("sent_to_the_other_address" as never);
+      const request = vi
+        .spyOn(other, "request")
+        .mockResolvedValue("sent_to_the_other_address" as never);
       expect(await connections.request(other, pushRequest())).toBe("sent_to_the_other_address");
       expect(start).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledTimes(1);
       expect(server.requests.length).toBe(1);
     });
   });
@@ -63,7 +67,7 @@ describe("WebPush::ConnectionsTest", () => {
     for (const hangUp of ["fin", "close_notify"] as const) {
       await withPushService({ hangUpAfterResponse: hangUp }, async (server) => {
         await connections.request(pinnedConnection(server), pushRequest("/push/0"));
-        expect(await server.isHungUp()).toBe(true);
+        expect(await server.isHungUp()).toBeTruthy();
 
         expect(
           await connections.request(pinnedConnection(server), pushRequest("/push/1")),
@@ -79,7 +83,7 @@ describe("WebPush::ConnectionsTest", () => {
       await expect(connections.request(pinnedConnection(server), pushRequest())).rejects.toThrow(
         SSLError,
       );
-      expect(server.requests).toEqual([]);
+      expect(server.requests).toHaveLength(0);
     });
   });
 
@@ -91,7 +95,7 @@ describe("WebPush::ConnectionsTest", () => {
       },
       async (server) => {
         await connections.request(pinnedConnection(server), pushRequest());
-        expect(await server.isHungUp()).toBe(true);
+        expect(await server.isHungUp()).toBeTruthy();
 
         await expect(connections.request(pinnedConnection(server), pushRequest())).rejects.toThrow(
           SSLError,
@@ -105,10 +109,9 @@ describe("WebPush::ConnectionsTest", () => {
     await withPushService({ dropRequest: (number) => number === 2 }, async (server) => {
       await connections.request(pinnedConnection(server), pushRequest("/push/0"));
 
-      const error = await connections
-        .request(pinnedConnection(server), pushRequest("/push/1"))
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(Connections.ConnectionLost);
+      const error = await assertRaises([Connections.ConnectionLost], {}, () =>
+        connections.request(pinnedConnection(server), pushRequest("/push/1")),
+      );
       expect(error).not.toBeInstanceOf(OpenSSLError);
       expect(server.requests).toEqual(["/push/0", "/push/1"]);
       expect(server.connections).toBe(1);
@@ -117,10 +120,9 @@ describe("WebPush::ConnectionsTest", () => {
 
   it("a push the service may have received on a new connection isn't reported as a TLS failure either", async () => {
     await withPushService({ dropRequest: (number) => number === 1 }, async (server) => {
-      const error = await connections
-        .request(pinnedConnection(server), pushRequest())
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(Connections.ConnectionLost);
+      const error = await assertRaises([Connections.ConnectionLost], {}, () =>
+        connections.request(pinnedConnection(server), pushRequest()),
+      );
       expect(error).not.toBeInstanceOf(OpenSSLError);
       expect(server.requests.length).toBe(1);
     });
@@ -136,7 +138,7 @@ describe("WebPush::ConnectionsTest", () => {
     await withPushService({}, async (server) => {
       const http = extend(pinnedConnection(server), failingCheck);
       await expect(connections.request(http, pushRequest())).rejects.toThrow(SSLError);
-      expect(server.requests).toEqual([]);
+      expect(server.requests).toHaveLength(0);
     });
   });
 
@@ -149,7 +151,7 @@ describe("WebPush::ConnectionsTest", () => {
       },
       async (server) => {
         await connections.request(pinnedConnection(server), pushRequest());
-        expect(await server.isHungUp()).toBe(true);
+        expect(await server.isHungUp()).toBeTruthy();
 
         await expect(connections.request(pinnedConnection(server), pushRequest())).rejects.toThrow(
           SSLError,
@@ -176,7 +178,7 @@ describe("WebPush::ConnectionsTest", () => {
         for (const http of [unpinned, proxied, plain, started]) {
           await expect(connections.request(http, pushRequest())).rejects.toThrow(ArgumentError);
         }
-        expect(server.requests).toEqual([]);
+        expect(server.requests).toHaveLength(0);
       } finally {
         await started.finish();
       }
@@ -199,7 +201,7 @@ describe("WebPush::ConnectionsTest", () => {
 
       stubPid(Process.pid + 1);
       connections.shutdown();
-      expect(await server.isHungUp({ within: 0.5 })).toBe(false);
+      expect(await server.isHungUp({ within: 0.5 })).toBeFalsy();
     });
   });
 
@@ -212,8 +214,8 @@ describe("WebPush::ConnectionsTest", () => {
         other = await new Server().start();
         await bounded.request(pinnedConnection(server), pushRequest());
         await bounded.request(pinnedConnection(other), pushRequest());
-        expect(await other.isHungUp()).toBe(true);
-        expect(await server.isHungUp({ within: 0.1 })).toBe(false);
+        expect(await other.isHungUp()).toBeTruthy();
+        expect(await server.isHungUp({ within: 0.1 })).toBeFalsy();
 
         await bounded.request(pinnedConnection(server), pushRequest());
         expect(server.connections).toBe(1);
@@ -233,13 +235,13 @@ describe("WebPush::ConnectionsTest", () => {
         other = await new Server().start();
         await expiring.request(pinnedConnection(server), pushRequest());
         await expiring.request(pinnedConnection(other), pushRequest());
-        expect(await server.isHungUp()).toBe(true);
+        expect(await server.isHungUp()).toBeTruthy();
 
         expiring.shutdown();
-        expect(await other.isHungUp()).toBe(true);
+        expect(await other.isHungUp()).toBeTruthy();
 
         await expiring.request(pinnedConnection(server), pushRequest());
-        expect(await server.isHungUp()).toBe(true);
+        expect(await server.isHungUp()).toBeTruthy();
       } finally {
         await other?.stop();
       }

@@ -250,7 +250,7 @@ describe("ComposerTest", () => {
     await scope.locator("[aria-label='Reply']").click();
 
     await t.assertComposerText(page, "<em>Kevin</em> says hi");
-    expect(await page.locator("#composer lexxy-editor em").count()).toBe(0);
+    await expect.element(page.locator("#composer lexxy-editor em")).not.toBeInTheDocument();
   });
 
   it("arrow up edits my last message when the composer is empty", async () => {

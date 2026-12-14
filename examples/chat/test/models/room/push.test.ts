@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
 import { Trails } from "@blazetrails/trailties";
 import { ExpiredSubscription, WebPush } from "@blazetrails/web-push";
 import {
@@ -137,7 +138,6 @@ describe("Room::PushTest", () => {
 
   it("destroys invalid subscriptions", async () => {
     await (await memberships("kevin_designers")).updateBang({ involvement: "invisible" });
-    const before = (await Subscription.count()) as number;
 
     const payloadSend = vi
       .spyOn(WebPush, "payloadSend")
@@ -147,19 +147,24 @@ describe("Room::PushTest", () => {
           "example.com",
         ),
       );
-    await t().performEnqueuedJobs({ only: PushMessageJob }, async () => {
-      await (
-        await rooms("designers")
-      ).messages.createBang({
-        body: "Hey @kevin",
-        client_message_id: "earth",
-        creator: await users("david"),
-      });
-    });
-    await waitForWebPushDeliveryPoolTasks(2);
-    await waitForInvalidationPoolTasks(2);
+    await assertDifference(
+      async () => (await Subscription.count()) as number,
+      -2,
+      async () => {
+        await t().performEnqueuedJobs({ only: PushMessageJob }, async () => {
+          await (
+            await rooms("designers")
+          ).messages.createBang({
+            body: "Hey @kevin",
+            client_message_id: "earth",
+            creator: await users("david"),
+          });
+        });
+        await waitForWebPushDeliveryPoolTasks(2);
+        await waitForInvalidationPoolTasks(2);
+      },
+    );
     expect(payloadSend).toHaveBeenCalledTimes(2);
-    expect(await Subscription.count()).toBe(before - 2);
   });
 
   it("does not notify banned users", async () => {

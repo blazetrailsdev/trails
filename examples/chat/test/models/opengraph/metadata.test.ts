@@ -28,7 +28,7 @@ describe("Opengraph::MetadataTest", () => {
     });
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
 
     expect(metadata.url).toBe("https://example.com");
     expect(metadata.title).toBe("Hey!");
@@ -44,7 +44,7 @@ describe("Opengraph::MetadataTest", () => {
     });
     const opengraph = await Metadata.fromUrl("https://www.example.com");
 
-    expect(await opengraph.isValid()).toBe(false);
+    expect(await opengraph.isValid()).toBeFalsy();
     expect(opengraph.errors.fullMessages).toEqual([
       "Title can't be blank",
       "Description can't be blank",
@@ -73,7 +73,7 @@ describe("Opengraph::MetadataTest", () => {
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
 
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
     expect(metadata.url).toBe("https://www.example.com");
   });
 
@@ -100,7 +100,7 @@ describe("Opengraph::MetadataTest", () => {
 
     const metadata = await Metadata.fromUrl("https://www.example.com/foo");
 
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
     expect(metadata.url).toBe("https://www.example.com/foo");
   });
 
@@ -110,7 +110,7 @@ describe("Opengraph::MetadataTest", () => {
       body: "",
       headers: { "content-type": "text/html" },
     });
-    expect(await (await Metadata.fromUrl("https://www.example.com")).isValid()).toBe(false);
+    expect(await (await Metadata.fromUrl("https://www.example.com")).isValid()).toBeFalsy();
   });
 
   it("non html response", async () => {
@@ -119,7 +119,7 @@ describe("Opengraph::MetadataTest", () => {
       body: "[blob]",
       headers: { "content-type": "image/jpeg" },
     });
-    expect(await (await Metadata.fromUrl("https://www.example.com/image")).isValid()).toBe(false);
+    expect(await (await Metadata.fromUrl("https://www.example.com/image")).isValid()).toBeFalsy();
   });
 
   it("relative and invalid image URLs are ignored", async () => {
@@ -141,7 +141,7 @@ describe("Opengraph::MetadataTest", () => {
       });
       const opengraph = await Metadata.fromUrl("https://www.example.com");
 
-      expect(await opengraph.isValid()).toBe(true);
+      expect(await opengraph.isValid()).toBeTruthy();
       expect(opengraph.image).toBeNull();
     }
   });
@@ -168,7 +168,7 @@ describe("Opengraph::MetadataTest", () => {
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
 
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
     expect(metadata.title).toBe("Hey!alert('hi')");
     expect(metadata.description).toBe("Helloalert('hi')");
   });
@@ -195,7 +195,7 @@ describe("Opengraph::MetadataTest", () => {
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
 
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
     expect(metadata.title).toBe("Hey!");
     expect(metadata.description).toBe("Hello");
   });
@@ -222,7 +222,7 @@ describe("Opengraph::MetadataTest", () => {
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
 
-    expect(await metadata.isValid()).toBe(false);
+    expect(await metadata.isValid()).toBeFalsy();
     expect(metadata.title).toBe("");
     expect(metadata.description).toBe("");
     expect(metadata.errors.fullMessages).toContain("Title can't be blank");
@@ -251,7 +251,7 @@ describe("Opengraph::MetadataTest", () => {
     });
 
     const metadata = await Metadata.fromUrl("https://www.example.com");
-    expect(await metadata.isValid()).toBe(true);
+    expect(await metadata.isValid()).toBeTruthy();
 
     expect(metadata.image).toBeNull();
   });

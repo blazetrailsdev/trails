@@ -13,14 +13,14 @@ describe("Accounts::UsersControllerTest", () => {
   });
 
   it("update", async () => {
-    expect((await users("david")).isAdministrator()).toBe(true);
+    expect((await users("david")).isAdministrator()).toBeTruthy();
 
     await t().put(t().accountUserUrl(await users("david")), {
       params: { user: { role: "administrator" } },
     });
 
     t().assertRedirectedTo(t().editAccountUrl());
-    expect((await (await users("david")).reload()).isAdministrator()).toBe(true);
+    expect((await (await users("david")).reload()).isAdministrator()).toBeTruthy();
   });
 
   it("destroy", async () => {

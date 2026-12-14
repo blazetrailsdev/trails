@@ -101,7 +101,7 @@ describe("MessageIdSpoofingTest", () => {
       expect(
         attackerStatus >= 200 && attackerStatus <= 299,
         `the colliding create should still succeed (got ${attackerStatus})`,
-      ).toBe(true);
+      ).toBeTruthy();
 
       const attackerDbId = await attacker
         .locator(".message[data-message-id]", { hasText: "HIJACKED BY ATTACKER" })
@@ -131,11 +131,11 @@ describe("MessageIdSpoofingTest", () => {
     const count = await Message.uncached(async () => await room.messages.count());
     await expect.poll(() => page.locator(".message[data-message-id]").count()).toBe(count);
 
-    expect(
-      await page
-        .locator(`${messageSelector(victimDbId)} .message__body`, { hasText: /ATTACKER/ })
-        .count(),
-    ).toBe(0);
+    await expect
+      .element(
+        page.locator(`${messageSelector(victimDbId)} .message__body`, { hasText: /ATTACKER/ }),
+      )
+      .not.toBeInTheDocument();
 
     await Message.uncached(async () => await victimMessage.reload());
     await (victimMessage as unknown as { richTextBody: Promise<unknown> }).richTextBody;
@@ -171,7 +171,7 @@ describe("MessageIdSpoofingTest", () => {
       expect(
         status >= 200 && status <= 299,
         `a non-colliding create should succeed (got ${status})`,
-      ).toBe(true);
+      ).toBeTruthy();
 
       attackerDbId = await attacker
         .locator(".message[data-message-id]", { hasText: "Attacker's own message" })
@@ -189,10 +189,12 @@ describe("MessageIdSpoofingTest", () => {
         }),
       )
       .toBeInTheDocument();
-    expect(
-      await page
-        .locator(`${messageSelector(victimDbId)} .message__body`, { hasText: "EDITED BY ATTACKER" })
-        .count(),
-    ).toBe(0);
+    await expect
+      .element(
+        page.locator(`${messageSelector(victimDbId)} .message__body`, {
+          hasText: "EDITED BY ATTACKER",
+        }),
+      )
+      .not.toBeInTheDocument();
   });
 });

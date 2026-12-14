@@ -31,7 +31,7 @@ describe("Users::SidebarsControllerTest", () => {
       (await users("david")).rooms as unknown as { opens(): { toArray(): Promise<Room[]> } }
     ).opens();
     for (const room of await opens.toArray()) {
-      expect(body()).toContain(room.name as string);
+      expect(body()).toMatch(new RegExp(room.name as string));
     }
   });
 
@@ -83,7 +83,7 @@ describe("Users::SidebarsControllerTest", () => {
       .map((room) => domId(room, "list"));
     const positions = sharedIds.map((id) => body().indexOf(id));
 
-    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect(positions.every((p) => p >= 0)).toBeTruthy();
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertNoDifference } from "@blazetrails/activesupport/testing/assertions";
 import { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { fileFixture, fixture, stubRequest, urlHelpers, useTestCase } from "../test-helper.ts";
 import { Message } from "../../app/models/message.ts";
@@ -22,11 +23,8 @@ describe("WebhookTest", () => {
       (await fixture<User>("users", "bender")).botKey(),
     );
 
-    const served = stubRequest("post", (await bender()).url!);
-
-    const response = (await (await bender()).deliver(await first())) as { code: string };
-    expect(JSON.parse(String(served[0].body))).toEqual(
-      expect.objectContaining({
+    stubRequest("post", (await bender()).url!, {
+      with: {
         user: { id: creator.id, name: creator.name },
         room: { id: room.id, name: room.name, path: botMessagesPath },
         message: {
@@ -34,8 +32,10 @@ describe("WebhookTest", () => {
           body: { html: "First post!", plain: "First post!" },
           path: messagePath,
         },
-      }),
-    );
+      },
+    });
+
+    const response = (await (await bender()).deliver(await first())) as { code: string };
     expect(Number(response.code)).toBe(200);
   });
 
@@ -68,18 +68,21 @@ describe("WebhookTest", () => {
 
     const replyMessage = (await Message.last())!;
     await replyMessage.attachment.load();
-    expect(replyMessage.attachment.isPresent()).toBe(true);
+    expect(replyMessage.attachment.isPresent()).toBeTruthy();
   });
 
   it("delivery with error reply", async () => {
-    const before = (await Message.count()) as number;
-    stubRequest("post", (await bender()).url!, {
-      status: 500,
-      body: "<h1>Internal Error!</h1>",
-      headers: { "Content-Type": "text/html" },
-    });
-    await (await bender()).deliver(await first());
-    expect(await Message.count()).toBe(before);
+    await assertNoDifference(
+      async () => (await Message.count()) as number,
+      async () => {
+        stubRequest("post", (await bender()).url!, {
+          status: 500,
+          body: "<h1>Internal Error!</h1>",
+          headers: { "Content-Type": "text/html" },
+        });
+        await (await bender()).deliver(await first());
+      },
+    );
   });
 
   it("delivery that times out", async () => {

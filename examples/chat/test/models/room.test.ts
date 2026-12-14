@@ -29,20 +29,20 @@ describe("RoomTest", () => {
 
   it("grant membership to user", async () => {
     await (await rooms("watercooler")).memberships.grantTo(await users("kevin"));
-    expect(await includesUser(await rooms("watercooler"), await users("kevin"))).toBe(true);
+    expect(await includesUser(await rooms("watercooler"), await users("kevin"))).toBeTruthy();
   });
 
   it("revoke membership from user", async () => {
     await (await rooms("watercooler")).memberships.revokeFrom(await users("david"));
-    expect(await includesUser(await rooms("watercooler"), await users("david"))).toBe(false);
+    expect(await includesUser(await rooms("watercooler"), await users("david"))).toBeFalsy();
   });
 
   it("revise memberships", async () => {
     await (
       await rooms("watercooler")
     ).memberships.revise({ granted: [await users("kevin")], revoked: [await users("david")] });
-    expect(await includesUser(await rooms("watercooler"), await users("kevin"))).toBe(true);
-    expect(await includesUser(await rooms("watercooler"), await users("david"))).toBe(false);
+    expect(await includesUser(await rooms("watercooler"), await users("kevin"))).toBeTruthy();
+    expect(await includesUser(await rooms("watercooler"), await users("david"))).toBeFalsy();
   });
 
   it("create for users by giving them immediate membership", async () => {
@@ -50,15 +50,15 @@ describe("RoomTest", () => {
       { name: "Hello!", creator: await users("david") },
       { users: [await users("kevin"), await users("david")] },
     );
-    expect(await includesUser(room, await users("kevin"))).toBe(true);
-    expect(await includesUser(room, await users("david"))).toBe(true);
+    expect(await includesUser(room, await users("kevin"))).toBeTruthy();
+    expect(await includesUser(room, await users("david"))).toBeTruthy();
   });
 
   it("type", () => {
-    expect(new Open().isOpen()).toBe(true);
-    expect(new Open().isDirect()).toBe(false);
-    expect(new Direct().isDirect()).toBe(true);
-    expect(new Closed().isClosed()).toBe(true);
+    expect(new Open().isOpen()).toBeTruthy();
+    expect(new Open().isDirect()).toBeFalsy();
+    expect(new Direct().isDirect()).toBeTruthy();
+    expect(new Closed().isClosed()).toBeTruthy();
   });
 
   it("an open room destroyed later lets no one in who joins the account before the job runs", async () => {
@@ -71,15 +71,15 @@ describe("RoomTest", () => {
       password: "secret123456",
     })) as User;
 
-    expect(await newcomer.memberships.isExists({ room_id: room.id })).toBe(false);
+    expect(await newcomer.memberships.isExists({ room_id: room.id })).toBeFalsy();
     await t().performEnqueuedJobs({ only: DestroyJob });
-    expect(await Room.isExists(room.id)).toBe(false);
+    expect(await Room.isExists(room.id)).toBeFalsy();
   });
 
   it("a room destroyed later resets the connections of its former members, as revoking their memberships would", async () => {
     const room = await rooms("designers");
     const formerMembers = await room.users.toArray();
-    expect(formerMembers.length > 1).toBe(true);
+    expect(formerMembers.length > 1).toBeTruthy();
 
     await room.destroyLater();
     await t().performEnqueuedJobs({ only: DestroyJob });
@@ -104,20 +104,20 @@ describe("RoomTest", () => {
       content_type: "text/plain",
     });
     const messageIds = await room.messages.ids();
-    expect(await Boost.where({ message_id: messageIds }).isExists()).toBe(true);
+    expect(await Boost.where({ message_id: messageIds }).isExists()).toBeTruthy();
     expect(await searchIndexRows(searchable)).toEqual(1);
 
     await room.destroyOneMessageAtATime();
 
-    expect(await Room.isExists(room.id)).toBe(false);
-    expect(await Message.where({ id: messageIds }).toArray()).toEqual([]);
-    expect(await Boost.where({ message_id: messageIds }).toArray()).toEqual([]);
+    expect(await Room.isExists(room.id)).toBeFalsy();
+    expect(await Message.where({ id: messageIds }).toArray()).toHaveLength(0);
+    expect(await Boost.where({ message_id: messageIds }).toArray()).toHaveLength(0);
     expect(
       await RichText.where({ record_type: "Message", record_id: messageIds }).toArray(),
-    ).toEqual([]);
+    ).toHaveLength(0);
     expect(
       await Attachment.where({ record_type: "Message", record_id: messageIds }).toArray(),
-    ).toEqual([]);
+    ).toHaveLength(0);
     await t().assertEnqueuedJobs(1, { only: PurgeJob });
     expect(await searchIndexRows(searchable)).toEqual(0);
   });
@@ -142,6 +142,6 @@ describe("RoomTest", () => {
       { name: "Hello!", creator: await users("david") },
       { users: [await users("kevin"), await users("david")] },
     );
-    expect((await room.memberships.toArray()).every((m) => m.isInvolvedInMentions())).toBe(true);
+    expect((await room.memberships.toArray()).every((m) => m.isInvolvedInMentions())).toBeTruthy();
   });
 });

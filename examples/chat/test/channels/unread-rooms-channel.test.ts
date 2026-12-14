@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ActionCable } from "@blazetrails/actioncable";
+import { sole } from "@blazetrails/activesupport/core-ext/enumerable";
 import type { TestCase as ChannelTestCase } from "@blazetrails/actioncable/channel/test-case";
 import { ChatChannelTestCase, fixture, useTestCase } from "../test-helper.ts";
 import { UnreadRoomsChannel } from "../../app/channels/unread-rooms-channel.ts";
@@ -32,9 +33,7 @@ describe("UnreadRoomsChannelTest", () => {
     t().stubConnection({ currentUser: user });
     await t().subscribe();
 
-    const streams = t().subscription!.streams;
-    expect(streams).toHaveLength(1);
-    const stream = streams[0];
+    const stream = sole(t().subscription!.streams);
     const before = pubsub().broadcasts(stream).length;
 
     await block();
@@ -50,7 +49,7 @@ describe("UnreadRoomsChannelTest", () => {
 
     await t().subscribe();
 
-    expect(t().subscription!.isConfirmed()).toBe(true);
+    expect(t().subscription!.isConfirmed()).toBeTruthy();
     t().assertHasStream(`user_${(await users("jz")).id}_unreads`);
     expect(t().subscription!.streams).not.toContain("unread_rooms");
   });
@@ -60,7 +59,7 @@ describe("UnreadRoomsChannelTest", () => {
     expect(
       (await direct.users.pluck("id")).includes((await users("jz")).id),
       "jz must be an outsider for this test to mean anything",
-    ).toBe(false);
+    ).toBeFalsy();
 
     const broadcasts = await captureUnreadBroadcastsFor(await users("jz"), async () => {
       await t().performEnqueuedJobs({ only: BroadcastUnreadRoomJob }, async () => {
@@ -74,7 +73,7 @@ describe("UnreadRoomsChannelTest", () => {
       });
     });
 
-    expect(broadcasts).toEqual([]);
+    expect(broadcasts).toHaveLength(0);
   });
 
   it("a member is told about activity in their own room", async () => {
