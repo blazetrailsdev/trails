@@ -182,7 +182,6 @@ function translateBody(p: Parser, t: Translator): string[] {
     let m: RegExpExecArray | null;
     if (l === "") continue;
     if (l.startsWith("#")) continue;
-    // Silences `ruby -w`'s unused-variable warning (CLAUDE.md, "Runtime facts Node does not expose").
     if (l === "if false" && body[i + 1] === "testEof" && body[i + 2] === "end") {
       i += 2;
       continue;

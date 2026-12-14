@@ -73,7 +73,7 @@ export const FileUtils = {
   },
 
   /** @internal */
-  shShowCommand(cmd: unknown[], options: Options | null = null): string {
+  shShowCommand(cmd: unknown[] | string, options: Options | null = null): string {
     cmd = [...cmd];
 
     if (isPlainHash(cmd[0])) {
@@ -84,12 +84,12 @@ export const FileUtils = {
       cmd[0] = env;
     }
 
-    const command = cmd.join(" ");
+    cmd = cmd.join(" ");
     let chdir: unknown;
     if (options && rtest((chdir = options.chdir))) {
-      return `(cd ${chdir} && ${command})`;
+      return `(cd ${chdir} && ${cmd})`;
     } else {
-      return command;
+      return cmd;
     }
   },
 

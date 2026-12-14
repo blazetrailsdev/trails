@@ -394,7 +394,6 @@ class TestExtractor
       end
     end
 
-    # `RSpec.describe "foo" do ... end`, the same group as a bare `describe "foo"`.
     if inner.is_a?(Array) && inner[0] == :command_call &&
         ident_name(inner[3]) == "describe" && const_name_from_args(inner[1]) == "RSpec"
       desc = extract_first_string(inner[4])
