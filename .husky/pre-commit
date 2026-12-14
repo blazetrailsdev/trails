@@ -1,2 +1,2 @@
 pnpm lint-staged
-pnpm exec parity staged
+[ -n "$CI" ] || pnpm exec parity staged

@@ -20,6 +20,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api": { module: "api-compare/orchestrate.ts" },
   "parity:changed": { module: "changed.ts" },
   "parity:staged": { module: "staged.ts" },
+  "parity:pre-push": { module: "pre-push.ts" },
   "parity:api:drift": { module: "api-compare/drift.ts" },
   "parity:api:extra": { module: "api-compare/extra-surface.ts" },
   "parity:api:privates": { module: "api-compare/privates-surface.ts" },
