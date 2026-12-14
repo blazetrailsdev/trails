@@ -59,7 +59,9 @@ echo "== every package loads, and web-push sends"
 mkdir "$WORK/smoke"
 cd "$WORK/smoke"
 echo '{ "name": "smoke", "private": true }' >package.json
-public_packages | sed "s/$/@$VERSION/" | xargs pnpm add --config.strict-dep-builds=false
+# pnpm 12 ignores this setting when it is passed as --config.strict-dep-builds.
+echo 'strictDepBuilds: false' >pnpm-workspace.yaml
+public_packages | sed "s/$/@$VERSION/" | xargs pnpm add
 cp "$TRAILS/scripts/release/registry-smoke.mjs" .
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
   -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem 2>/dev/null
