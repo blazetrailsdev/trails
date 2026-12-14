@@ -48,8 +48,8 @@
   "mirrors": [
     {
       "source": "thor",
-      "ref": "v1.4.0",
-      "sha": "518ae0f49bb1c3dc2226607c07da74b591759ed0"
+      "ref": "v1.5.0",
+      "sha": "6a680f2f929cc24d61b81197e113066aa18c8fbb"
     }
   ],
   "publishConfig": {
