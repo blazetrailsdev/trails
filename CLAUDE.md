@@ -1993,13 +1993,14 @@ dependencies, not ports.
   know about any pipeline. Nothing in actionview names Vite. All Vite
   knowledge lives in `@blazetrails/vite-assets` (the `vite_ruby` port) and
   `@blazetrails/vite-trails`.
-- Both packages handle only the app's browser assets, and remain ports of
-  their gems. `@blazetrails/vite-plugin-trails` is the one package that hosts
-  a trails application in Vite; it may import both, and no framework package
-  imports it. The website build imports none of the three. A generated app's vite
-  config, and this repo's own vitest config for the trailties project,
-  import `vite-plugin-trails` and neither of the other two. An
-  ESLint `no-restricted-imports` boundary enforces this.
+- `@blazetrails/vite-assets` and `@blazetrails/vite-trails` handle only the
+  app's browser assets, and remain ports of their gems.
+  `@blazetrails/vite-plugin-trails` is the one package that hosts a trails
+  application in Vite; it may import both, and no framework package imports
+  it. The website build imports none of the three. A vitest config imports
+  neither port; a generated app's `vite.config.ts` and this repo's
+  `vitest.config.ts` import `vite-plugin-trails`, for the application's
+  import graph. An ESLint `no-restricted-imports` boundary enforces this.
 - `@blazetrails/turbo` and `@blazetrails/stimulus` (the turbo-rails and
   stimulus-rails ports) stay Vite-free. Their `turbo:install` and
   `stimulus:install` port only the non-importmap (jsbundling) branch, and that
@@ -2027,11 +2028,10 @@ dependencies, not ports.
   `entrypoints/`, `./controllers` does not resolve, and vite-plugin-ruby's
   `~` alias names `sourceCodeDir`. Ruled by the operator on 2026-11-18.
 - `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
-  `@blazetrails/vite-plugin-trails` (RFC 0286, open question 1 ruled by the
-  operator on 2026-12-10, question 4 on 2026-12-11). The generated
-  `vite.config.ts` adds `trailsPlugin()` with no `app`, so it supplies the
-  application's import graph under vitest and leaves how `trails server` runs
-  unchanged.
+  `@blazetrails/vite-plugin-trails` as supported API, not test
+  infrastructure. The generated `vite.config.ts` adds `trailsPlugin()` with
+  no options, so it supplies the application's import graph under vitest and
+  leaves how `trails server` runs unchanged.
 - Package and identifier names follow the `rails` → `trails` token rename
   in `docs/ruby-ts-conventions.md`, compound names included: `vite_rails`
   is `@blazetrails/vite-trails` and `ViteRails::*` is `ViteTrails::*`.
@@ -2045,11 +2045,21 @@ dependencies, not ports.
   `@blazetrails/vite-trails` (`lib/tasks/css.rake.ts`), which adds the npm
   packages Vite needs and imports the stylesheet from the entrypoint. Ruled by
   the operator on 2026-11-20.
-- `trails server` serves the Rack app through rackup's Node handler and never
-  starts Vite. `vite_trails.proxy` inserts `DevServerProxy` at position 0 when
-  `ViteAssets.isRunProxy()` (`vite_rails/engine.rb:6-8`), and the generated
-  `bin/dev` runs `Procfile.dev` (`web:` plus `vite: bin/vite dev`), as Rails
-  8's jsbundling layout runs it through foreman.
+- In development, `trails server` serves the Rack app through rackup's Node
+  handler and does not start Vite; the generated `bin/dev` runs
+  `Procfile.dev` (`web:` plus `vite: bin/vite dev`), as Rails 8's jsbundling
+  layout runs it through foreman, and `vite_trails.proxy` inserts
+  `DevServerProxy` at position 0 when `ViteAssets.isRunProxy()`
+  (`vite_rails/engine.rb:6-8`). This is the default. An application may
+  instead turn on the server mode of `@blazetrails/vite-plugin-trails`
+  (`trailsPlugin({ server: true })`, which
+  `trails new --dev-server=in-process` generates): `trails server` then runs
+  Vite in process, loads the application through Vite's module runner and
+  mounts it as dev-server middleware, so one process serves the Rack app and
+  its assets
+  ([packages/trailties/CLAUDE.md](packages/trailties/CLAUDE.md#the-development-host-may-be-vites-module-runner-servercommandperforms-require-app_path)).
+  Both topologies are supported and tested (`scripts/generated-app-smoke.sh`).
+  A built application never loads Vite.
 - dry-cli is not ported. `bin/vite` (`ViteRuby::CLI`) is built on
   `@blazetrails/thor`, with the gem's command class names and `call`
   bodies unchanged and one receipt on the base class and option DSL.
@@ -2061,7 +2071,8 @@ dependencies, not ports.
   is dropped. `vite_hanami`, `vite_padrino` and `vite_plugin_legacy` are not
   ported.
 
-Ruled by the operator on 2026-11-13.
+Ruled by the operator on 2026-11-13; the development topology and the
+`vite-plugin-trails` boundary on 2026-12-10, amended on 2026-12-11 (RFC 0286).
 
 ## racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)
 

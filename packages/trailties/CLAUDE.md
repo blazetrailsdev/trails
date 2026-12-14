@@ -207,8 +207,11 @@ application's modules in Node's graph, where Vite never sees them. The operator
 ruled on 2026-12-10 (RFC 0286, open question 1) that `trails server` may run
 Vite in process in development.
 
-**Server mode is opt-in.** It is on where the application's `vite.config.ts`
-says `trailsPlugin({ server: true })`, the environment is `development`, and
+**Server mode is opt-in.** The default is vite_rails' two processes:
+`trails new` writes `bin/dev` and `Procfile.dev`, and `trails server` starts no
+Vite. An application selects server mode with
+`trails new --dev-server=in-process`, or later by editing `vite.config.ts`. It
+is on where that file says `trailsPlugin({ server: true })`, the environment is `development`, and
 neither `-u` nor `RACKUP_HANDLER` names another handler. The `require` then
 keeps its position and loads `config/application` through the `ssr`
 environment's module runner (`DevServer.load`). `Rackup::Server` parses

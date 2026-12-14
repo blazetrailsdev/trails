@@ -151,10 +151,10 @@ const typescriptEslintRecommended = tseslint.configs.recommended.map((config) =>
 );
 
 const VITE_APP_ASSETS_MESSAGE =
-  "@blazetrails/vite-assets and @blazetrails/vite-trails serve only an app's browser assets and never mix with trails' toolchain Vite (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
+  "@blazetrails/vite-assets and @blazetrails/vite-trails handle only an app's browser assets; of trails' other packages, only @blazetrails/vite-plugin-trails may import them (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
 
 const VITE_PLUGIN_TRAILS_MESSAGE =
-  "@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application's vite config imports it, and no framework package does (RFC 0286).";
+  '@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application\'s vite config imports it, and no framework package does (see CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").';
 
 export default defineConfig(
   {
@@ -1509,8 +1509,8 @@ export default defineConfig(
   },
   {
     files: [
-      "packages/vite-assets/**/*.{ts,mts,js,mjs}",
-      "packages/vite-trails/**/*.{ts,mts,js,mjs}",
+      "packages/vite-assets/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
+      "packages/vite-trails/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
     ],
     rules: {
       "no-restricted-imports": [
@@ -1548,6 +1548,14 @@ export default defineConfig(
             },
             {
               group: [
+                "@blazetrails/vite-plugin-trails",
+                "**/vite-plugin-trails/lib/**",
+                "**/vite-plugin-trails/dist/**",
+              ],
+              message: VITE_PLUGIN_TRAILS_MESSAGE,
+            },
+            {
+              group: [
                 "@blazetrails/trails-tsc",
                 "@blazetrails/trails-tsc/*",
                 "@blazetrails/actionview",
@@ -1562,34 +1570,6 @@ export default defineConfig(
               allowTypeImports: true,
               message:
                 "activerecord-cli installs without the views stack (RFC 0264): load it with a dynamic import() where the tsconfig asks for it.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: [
-      "packages/vite-assets/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
-      "packages/vite-trails/**/*.{ts,tsx,mts,cts,js,mjs,cjs}",
-    ],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "**/trailties/lib/server/vite-plugin*",
-                "**/trailties/dist/server/vite-plugin*",
-                "**/trailties/lib/server/dev-server*",
-                "**/trailties/dist/server/dev-server*",
-                "@blazetrails/trailties/server/vite-plugin*",
-                "@blazetrails/trailties/server/dev-server*",
-                "@blazetrails/trailties/lib/server/vite-plugin*",
-                "@blazetrails/trailties/lib/server/dev-server*",
-              ],
-              message: VITE_APP_ASSETS_MESSAGE,
             },
           ],
         },
