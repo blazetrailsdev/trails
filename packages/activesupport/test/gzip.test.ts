@@ -29,8 +29,8 @@ describe("GzipTest", () => {
   it("compress should return a binary string", () => {
     const compressed = Gzip.compress("");
 
-    expect(typeof compressed).toBe("string");
-    assertNot(!compressed, "a compressed blank string should not be blank");
+    expect(compressed.constructor).toBe(Uint8Array);
+    assertNot(compressed.length === 0, "a compressed blank string should not be blank");
   });
 
   it("compress should return gzipped string by compression level", () => {
@@ -47,14 +47,14 @@ describe("GzipTest", () => {
 
   it("sets mtime to zero", () => {
     const compressed = Gzip.compress("Hello World");
-    const io = new StringIO(new Uint8Array(Buffer.from(compressed, "latin1")));
+    const io = new StringIO(compressed);
     expect(new Zlib.GzipReader(io).mtime).toBe(0);
   });
 
   it("decompress checks crc", () => {
-    const compressed = Gzip.compress("test");
-    const buf = Buffer.from(compressed, "latin1");
-    buf[buf.length - 1] ^= 0xff;
-    expect(() => Gzip.decompress(buf.toString("latin1"))).toThrow();
+    const compressed = Gzip.compress("Hello World");
+    const firstCrcByteIndex = compressed.length - 8;
+    compressed[firstCrcByteIndex] ^= 0xff;
+    expect(() => Gzip.decompress(compressed)).toThrow();
   });
 });
