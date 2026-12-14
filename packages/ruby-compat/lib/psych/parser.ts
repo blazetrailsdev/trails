@@ -61,8 +61,10 @@ export class Parser {
   /**
    * `parse` (`vendor/ruby/v3.3.11/ext/psych/psych_parser.c:244-520`). libyaml reads the
    * source's bytes (`yaml_parser_set_input_string`, `:271`), so a source held as
-   * its bytes is decoded here. A malformed document raises `Psych::SyntaxError`
-   * as `make_exception` does (`:80-100`).
+   * its bytes is decoded here. Malformed bytes or a malformed document raise `Psych::SyntaxError`
+   * as `make_exception` does (`:80-100`), the former with the problem and byte
+   * offset libyaml's reader reports (`yaml_parser_update_buffer`,
+   * `vendor/libyaml/0.2.5/src/reader.c:142`).
    */
   private _nativeParse(
     handler: Handler,
@@ -70,7 +72,44 @@ export class Parser {
     path: string | null,
   ): this {
     if (yamlSource instanceof IO) yamlSource = yamlSource.read();
-    if (yamlSource instanceof Uint8Array) yamlSource = new TextDecoder().decode(yamlSource);
+    if (yamlSource instanceof Uint8Array) {
+      try {
+        yamlSource = new TextDecoder("utf-8", { fatal: true }).decode(yamlSource);
+      } catch {
+        const raw = yamlSource as Uint8Array;
+        let offset = 0;
+        for (;;) {
+          const octet = raw[offset];
+          const width =
+            octet < 0x80
+              ? 1
+              : octet < 0xc0
+                ? 0
+                : octet < 0xe0
+                  ? 2
+                  : octet < 0xf0
+                    ? 3
+                    : octet < 0xf8
+                      ? 4
+                      : 0;
+          if (width === 0)
+            throw new SyntaxError(path, 1, 1, offset, "invalid leading UTF-8 octet", null);
+          if (offset + width > raw.length)
+            throw new SyntaxError(path, 1, 1, offset, "incomplete UTF-8 octet sequence", null);
+          let value = width === 1 ? octet : octet & (0x7f >> width);
+          for (let k = 1; k < width; k++) {
+            if ((raw[offset + k] & 0xc0) !== 0x80)
+              throw new SyntaxError(path, 1, 1, offset + k, "invalid trailing UTF-8 octet", null);
+            value = (value << 6) | (raw[offset + k] & 0x3f);
+          }
+          if (value < [0, 0, 0x80, 0x800, 0x10000][width])
+            throw new SyntaxError(path, 1, 1, offset, "invalid length of a UTF-8 sequence", null);
+          if ((value >= 0xd800 && value <= 0xdfff) || value > 0x10ffff)
+            throw new SyntaxError(path, 1, 1, offset, "invalid Unicode character", null);
+          offset += width;
+        }
+      }
+    }
     const lineCounter = new (yaml().LineCounter)();
     const parsed = yaml().parseAllDocuments(yamlSource, { lineCounter });
     const docs = Array.isArray(parsed) ? parsed : [];

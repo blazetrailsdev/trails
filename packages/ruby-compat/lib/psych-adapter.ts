@@ -1,17 +1,22 @@
 import { LoadError } from "./load-error.js";
-import { SyntaxError } from "./psych/syntax-error.js";
 
 /**
  * The libyaml binding `psych.so` stands behind (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13`
  * `require 'psych.so'`): by default the npm `yaml` package, an optional
- * dependency, resolved on first use. Psych's own visitors read the rest of the
- * backend's members by name.
+ * dependency, resolved on first use. The members are the
+ * ones `Psych::Parser` reads.
  *
  * @noRailsEquivalent PERMANENT
  */
 export interface PsychAdapter {
-  parse(src: string, ...options: unknown[]): unknown;
-  stringify(value: unknown, ...options: unknown[]): string;
+  LineCounter: new () => unknown;
+  parseAllDocuments(src: string, ...options: unknown[]): unknown;
+  isAlias(node: unknown): boolean;
+  isCollection(node: unknown): boolean;
+  isMap(node: unknown): boolean;
+  isPair(node: unknown): boolean;
+  isScalar(node: unknown): boolean;
+  isSeq(node: unknown): boolean;
 }
 
 /**
@@ -110,103 +115,4 @@ export const psychAdapterConfig = {
  */
 export function yaml(): PsychAdapter {
   return resolve();
-}
-
-/**
- * The backend's own value parser, behind `vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13`
- * `require 'psych.so'`. Not `Psych.parse` (`:398`), which answers a node tree.
- * libyaml reads the source's bytes (`yaml_parser_set_input_string`,
- * `vendor/ruby/v3.3.11/ext/psych/psych_parser.c:271`), so a source held as its
- * bytes is decoded here. Malformed bytes or a malformed document raise
- * `Psych::SyntaxError`, as `make_exception` does (`psych_parser.c:80-100`).
- * A `<<` key merges as Psych's `revive_hash` does on every load: its `<<`
- * arm (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:344-380`)
- * runs over the backend's mapping, whose keys keep source order. A mapping is
- * `merge!`d at the key's position, a sequence of mappings is merged in
- * reverse, and any other value, or a sequence holding a non-mapping (the
- * `TypeError` rescue), stays under the `"<<"` key. A `!!str`-tagged `<<` is
- * read as the backend leaves it, a merge.
- *
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function parse(src: string | Uint8Array, ...options: unknown[]): unknown {
-  if (src instanceof Uint8Array) {
-    try {
-      src = new TextDecoder("utf-8", { fatal: true }).decode(src);
-    } catch {
-      throw new SyntaxError(null, 0, 0, 0, "invalid leading UTF-8 octet", null);
-    }
-  }
-  const isHash = (value: unknown): value is Record<string, unknown> => {
-    if (typeof value !== "object" || value === null) return false;
-    const proto = Object.getPrototypeOf(value);
-    return proto === Object.prototype || proto === null;
-  };
-  const aset = (hash: Record<string, unknown>, key: string, val: unknown): void => {
-    Object.defineProperty(hash, key, {
-      value: val,
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    });
-  };
-  const revived = new Map<object, unknown>();
-  const reviveHash = (value: unknown): unknown => {
-    if (typeof value !== "object" || value === null) return value;
-    if (revived.has(value)) return revived.get(value);
-    if (Array.isArray(value)) {
-      const ary: unknown[] = [];
-      revived.set(value, ary);
-      for (const v of value) ary.push(reviveHash(v));
-      return ary;
-    }
-    if (!isHash(value)) return value;
-    const hash: Record<string, unknown> = {};
-    revived.set(value, hash);
-    for (const [key, v] of Object.entries(value)) {
-      const val = reviveHash(v);
-      if (key === "<<" && isHash(val)) {
-        for (const [k, x] of Object.entries(val)) aset(hash, k, x);
-      } else if (key === "<<" && Array.isArray(val) && val.every(isHash)) {
-        const h: Record<string, unknown> = {};
-        for (const each of [...val].reverse())
-          for (const [k, x] of Object.entries(each)) aset(h, k, x);
-        for (const [k, x] of Object.entries(h)) aset(hash, k, x);
-      } else {
-        aset(hash, key, val);
-      }
-    }
-    return hash;
-  };
-  try {
-    return reviveHash(resolve().parse(src, ...options));
-  } catch (error) {
-    const e = error as {
-      message?: string;
-      pos?: [number, number];
-      linePos?: { line: number; col: number }[];
-    };
-    if (!(error instanceof Error) || !Array.isArray(e.pos)) throw error;
-    const mark = e.linePos?.[0] ?? { line: 0, col: 0 };
-    throw new SyntaxError(
-      null,
-      mark.line,
-      mark.col,
-      e.pos[0],
-      error.message.split(" at line ")[0],
-      null,
-    );
-  }
-}
-
-/**
- * The backend's own emitter, behind `vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:13`
- * `require 'psych.so'`.
- *
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function stringify(value: unknown, ...options: unknown[]): string {
-  return resolve().stringify(value, ...options);
 }

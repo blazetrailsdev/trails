@@ -113,14 +113,31 @@ describe("Psych with a Struct and the safe paths", () => {
   });
 });
 
-describe("psych-adapter parse on a source held as its bytes", () => {
+describe("Psych.unsafe_load on a source held as its bytes", () => {
   it("decodes UTF-8 and raises SyntaxError for malformed bytes", async () => {
-    const { parse } = await import("../lib/psych-adapter.js");
-    const { SyntaxError: PsychSyntaxError } = await import("../lib/psych/syntax-error.js");
-    const load = parse as (src: unknown) => unknown;
-    expect(load(new TextEncoder().encode("a: é\n"))).toEqual({ a: "é" });
-    expect(() => load(Uint8Array.from([0x61, 0x3a, 0x20, 0xff]))).toThrow(PsychSyntaxError);
-    expect(() => load("a: [b\n")).toThrow(PsychSyntaxError);
+    const { Psych } = await import("../lib/psych.js");
+    const loaded = Psych.unsafeLoad(new TextEncoder().encode("a: é\n")) as Map<string, string>;
+    expect([...loaded]).toEqual([["a", "é"]]);
+    const malformed = () => Psych.unsafeLoad(Uint8Array.from([0x61, 0x3a, 0x20, 0xff]));
+    expect(malformed).toThrow(Psych.SyntaxError);
+    expect(malformed).toThrow("(<unknown>): invalid leading UTF-8 octet at line 1 column 1");
+    const failure = (...bytes: number[]) => {
+      try {
+        Psych.unsafeLoad(Uint8Array.from([...new TextEncoder().encode("a: é"), ...bytes]));
+      } catch (error) {
+        return [
+          (error as InstanceType<typeof Psych.SyntaxError>).problem,
+          (error as InstanceType<typeof Psych.SyntaxError>).offset,
+        ];
+      }
+    };
+    expect(failure(0xff)).toEqual(["invalid leading UTF-8 octet", 5]);
+    expect(failure(0xe9, 0x78, 0x0a)).toEqual(["invalid trailing UTF-8 octet", 6]);
+    expect(failure(0xc3)).toEqual(["incomplete UTF-8 octet sequence", 5]);
+    expect(failure(0xc0, 0x80)).toEqual(["invalid length of a UTF-8 sequence", 5]);
+    expect(failure(0xed, 0xa0, 0x80)).toEqual(["invalid Unicode character", 5]);
+    expect(failure(0xf4, 0x90, 0x80, 0x80)).toEqual(["invalid Unicode character", 5]);
+    expect(() => Psych.unsafeLoad("a: [b\n")).toThrow(Psych.SyntaxError);
   });
 });
 
@@ -265,6 +282,22 @@ describe("ToRuby sequences and keys", () => {
     const merged = sequence.get("b") as Map<unknown, unknown>;
     expect([...merged.keys()]).toEqual(["<<"]);
     expect(merged.get("<<")).toEqual([sequence.get("a"), 3]);
+  });
+
+  it("merges a mapping at the << key's position and a sequence in reverse", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const { rbInspect } = await import("../lib/object.js");
+    const load = (source: string) => rbInspect(Psych.unsafeLoad(source));
+    expect(load("x:\n  <<: foo\n")).toBe('{"x"=>{"<<"=>"foo"}}');
+    expect(load("x:\n  <<:\n")).toBe('{"x"=>{"<<"=>nil}}');
+    expect(load("a: 1\n<<: {a: 2}\n")).toBe('{"a"=>2}');
+    expect(load("'<<': {a: 2}\n")).toBe('{"a"=>2}');
+    expect(load("d: &d {a: 1, b: 2}\ne:\n  <<: *d\n  b: 3\n")).toBe(
+      '{"d"=>{"a"=>1, "b"=>2}, "e"=>{"a"=>1, "b"=>3}}',
+    );
+    expect(load("s: [&a {x: 1}, &b {x: 2, y: 3}]\nt:\n  <<: [*a, *b]\n")).toBe(
+      '{"s"=>[{"x"=>1}, {"x"=>2, "y"=>3}], "t"=>{"x"=>1, "y"=>3}}',
+    );
   });
 
   it("symbolizes only String keys", async () => {
