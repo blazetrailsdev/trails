@@ -1,6 +1,7 @@
 /**
  * `pnpm parity:changed`: run the Rails API/Test Comparison gate stack locally,
- * scoped to each `packages/*` the branch changed against `origin/main`.
+ * scoped to each package the branch changed against `origin/main`, the example
+ * apps and the gems they ship included.
  *
  * Each enrolled package (one with a vendored lib path) runs
  * `scripts/ci/scoped-comparison.sh <pkg>` in turn; the others are skipped
@@ -18,6 +19,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import parityConfig from "../../../parity.config.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full adds parity:api)";
@@ -32,13 +34,37 @@ export interface Plan {
   shared: string[];
 }
 
+const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
+
+/** The units `parity.config.ts` compares out of one folder. */
+function unitsIn(folder: string): string[] {
+  return parityConfig.packages
+    .filter((unit) => FOLDER_RE.exec(unit.tsRoot)?.[0] === folder)
+    .map((unit) => unit.name);
+}
+
+/**
+ * The unit of each changed folder, named for its folder where the folder holds
+ * several: `activerecord` is the package its test support sits in, and
+ * `actionpack` is none the scoped driver can take.
+ */
 export function changedPackages(files: string[]): string[] {
   const pkgs = new Set<string>();
   for (const f of files) {
-    const m = /^packages\/([^/]+)\//.exec(f);
-    if (m) pkgs.add(m[1]);
+    const folder = FOLDER_RE.exec(f)?.[0];
+    if (folder === undefined) continue;
+    const units = unitsIn(folder);
+    if (units.length === 1) pkgs.add(units[0]);
+    else if (units.length > 1 || folder.startsWith("packages/")) pkgs.add(path.basename(folder));
   }
   return [...pkgs].sort();
+}
+
+/** Why no scoped comparison runs for a changed folder. */
+export function skipReason(pkg: string): string {
+  const units = unitsIn(`packages/${pkg}`);
+  if (units.length === 0 || units.includes(pkg)) return "no vendored lib path, not enrolled";
+  return `compared as ${units.join(", ")}, which only CI's whole run covers`;
 }
 
 export function plan(files: string[], enrolled: Set<string>): Plan {
@@ -62,6 +88,9 @@ export interface Step {
  * The unscoped compare runs first and forced: a scoped run leaves
  * `rails-api.json` holding only its package, and an unscoped compare that read
  * it would find no Ruby body for an `@inlinedFrom` tag in another package.
+ *
+ * Only the first scoped run runs the gates that read the whole repo whatever
+ * the package.
  */
 export function steps(p: Plan, full: boolean): Step[] {
   const out: Step[] = [];
@@ -72,8 +101,10 @@ export function steps(p: Plan, full: boolean): Step[] {
       args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
     });
   }
-  for (const pkg of p.run) {
-    out.push({ label: pkg, cmd: "bash", args: ["scripts/ci/scoped-comparison.sh", pkg] });
+  for (const [i, pkg] of p.run.entries()) {
+    const run = ["bash", "scripts/ci/scoped-comparison.sh", pkg];
+    const [cmd, ...args] = i === 0 ? run : ["env", "COMPARISON_UNSCOPED_RAN=1", ...run];
+    out.push({ label: pkg, cmd, args });
     if (AUDITED.includes(pkg)) {
       out.push({
         label: `${pkg} receipts`,
@@ -147,11 +178,11 @@ export function main(argv: string[]): number {
   const full = argv.includes("--full");
   const p = plan(changedFiles(), enrolledPackages());
   if (p.run.length === 0 && p.skipped.length === 0 && !full) {
-    console.log("parity:changed: no packages/* changed against origin/main; nothing to compare");
+    console.log("parity:changed: no package changed against origin/main; nothing to compare");
     return 0;
   }
   for (const pkg of p.skipped) {
-    console.log(`parity:changed: skip ${pkg} (no vendored lib path, not enrolled)`);
+    console.log(`parity:changed: skip ${pkg} (${skipReason(pkg)})`);
   }
   const failed: string[] = [];
   if (p.shared.length > 0 && !full) {
