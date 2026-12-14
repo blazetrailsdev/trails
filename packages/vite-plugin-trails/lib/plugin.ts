@@ -58,9 +58,10 @@ const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
-/** @noRailsEquivalent CONVERGEABLE nokogiri-extension-fails-in-workerd-runtime-wasm-compile */
-const NOKOGIRI_EXTENSION = /\/nokogiri\/dist\/extension\.js$/;
-/** @noRailsEquivalent CONVERGEABLE wasm-vips-needs-threads-workerd-does-not-have */
+const LIBXML2 = /\/libxml2-wasm\/lib\/libxml2raw\.mjs$/;
+const LIBXML2_WASM = "./libxml2.wasm";
+const LIBXML2_CALLBACKS = ["ii", "iiii", "vii"];
+/** @noRailsEquivalent PERMANENT */
 const WASM_VIPS = /\/node_modules\/wasm-vips\//;
 const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
 const WORKER_FILE = "/bundle/worker.js";
@@ -322,6 +323,61 @@ async function applicationFiles(root: string): Promise<string[]> {
 }
 
 /** @noRailsEquivalent PERMANENT */
+function precompiledLibxml2(
+  context: Rollup.PluginContext,
+  code: string,
+  wasm: Map<string, Uint8Array>,
+): { code: string; map: null } {
+  const binary = nodesOf(context.parse(code)).find(({ type, arguments: args }) => {
+    const [argument] = type === "CallExpression" ? (args as Node[]) : [];
+    return argument !== undefined && literal(argument)?.startsWith("\0asm");
+  });
+  const instantiate = "WebAssembly.instantiate(";
+  const compile = "new WebAssembly.Module(";
+  if (binary === undefined || [instantiate, compile].some((s) => code.split(s).length !== 2)) {
+    throw new RuntimeError("libxml2-wasm does not compile its WebAssembly where it is expected to");
+  }
+  const text = literal((binary.arguments as Node[])[0])!;
+  wasm.set(
+    LIBXML2_WASM,
+    Uint8Array.from(text, (char) => (~char.charCodeAt(0) >> 8) & char.charCodeAt(0)),
+  );
+  const imports = [`import libxml2Module from "${LIBXML2_WASM}";`];
+  const callbacks: string[] = [];
+  const vector = (bytes: number[]): number[] => [bytes.length | 128, 0, ...bytes];
+  for (const signature of LIBXML2_CALLBACKS) {
+    const name = `./libxml2-callback-${signature}.wasm`;
+    const [result, ...params] = [...signature].map((type) => (type === "v" ? [] : [0x7f]));
+    const type = [1, 0x60, ...vector(params.flat()), ...vector(result)];
+    const bytes = Uint8Array.of(
+      ...[0, 0x61, 0x73, 0x6d, 1, 0, 0, 0],
+      ...[1, ...vector(type)],
+      ...[2, 7, 1, 1, 0x65, 1, 0x66, 0, 0],
+      ...[7, 5, 1, 1, 0x66, 0, 0],
+    );
+    wasm.set(name, bytes);
+    imports.push(`import callback${callbacks.length} from "${name}";`);
+    callbacks.push(`"${bytes.join()}": callback${callbacks.length}`);
+  }
+  const body = `${code.slice(0, binary.start)}libxml2Module${code.slice(binary.end)}`
+    .replace(instantiate, "instantiateModule(")
+    .replace(compile, "callbackModule(");
+  return {
+    code: `${imports.join("\n")}
+const callbacks = { ${callbacks.join(", ")} };
+function callbackModule(bytes) {
+  if (!Object.hasOwn(callbacks, bytes.join())) throw new Error("No precompiled libxml2 callback has this signature");
+  return callbacks[bytes.join()];
+}
+async function instantiateModule(module, imports) {
+  return { instance: await WebAssembly.instantiate(module, imports) };
+}
+${body}`,
+    map: null,
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
 function bundleOutput(isWorker: boolean): Rollup.OutputOptions {
   const url = isWorker ? JSON.stringify(WORKER_URL) : "import.meta.url";
   return {
@@ -329,7 +385,7 @@ function bundleOutput(isWorker: boolean): Rollup.OutputOptions {
     entryFileNames: isWorker ? "worker.js" : "handler.mjs",
     chunkFileNames: "[name]-[hash].mjs",
     inlineDynamicImports: isWorker,
-    ...(isWorker ? { paths: (id) => (id.includes(":") ? id : `node:${id}`) } : {}),
+    ...(isWorker ? { paths: (id) => (/^\.|:/.test(id) ? id : `node:${id}`) } : {}),
     banner: `import{createRequire as __cr}from'node:module';const require=__cr(${url});`,
   };
 }
@@ -348,6 +404,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
   const isOneBundle = target !== "node";
   const bundledDirs = new Set<string>();
   let vipsDir: string | undefined;
+  const wasm = new Map<string, Uint8Array>();
   let isNoExternal: ((name: string) => boolean) | undefined;
   let isBuilding = false;
   let entry = "";
@@ -550,6 +607,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       if (!isBuilding || this.environment.name !== "ssr") return autoload.transform(code, id);
       const file = id.replace(/\?.*$/, "");
       if (!file.startsWith(`${root}/`) || file.includes("/node_modules/")) {
+        if (isWorker && LIBXML2.test(file)) return precompiledLibxml2(this, code, wasm);
         if (!isOneBundle || !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()/.test(code)) return null;
         return rewritePackageModule(this, root, code, file, isWorker);
       }
@@ -588,6 +646,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     },
 
     async generateBundle() {
+      for (const [fileName, source] of wasm)
+        this.emitFile({ type: "asset", fileName: fileName.slice(2), source });
       if (vipsDir === undefined) return;
       for (const fileName of [
         VIPS_FILE,
@@ -605,6 +665,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         if (source === RUNTIME && isBuilding) return RUNTIME_FILE;
         if (source.startsWith(FACADE)) return `\0${source}`;
         if (source === FILES || source === TEMPLATES) return `\0${source}`;
+        if (wasm.has(source)) return { id: source, external: "absolute" };
         if (source === "wasm-vips" && isBuilding && isOneBundle && !isWorker) {
           const resolved = await resolveBundled(this, source, importer!, isWorker);
           if (resolved === undefined) return undefined;
@@ -635,7 +696,6 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       }
       if (id.startsWith(`\0${FACADE}`)) return facadeModule(id.slice(FACADE.length + 1));
       if (id === `\0${TEMPLATES}`) return frameworkTemplates(this, root);
-      if (isBuilding && isWorker && NOKOGIRI_EXTENSION.test(id)) return "";
       if (id.endsWith(FRAMEWORK_FILE)) return `export { Trails } from "${TRAILTIES}/trails";\n`;
       return autoload.load(id);
     },

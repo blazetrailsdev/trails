@@ -323,12 +323,27 @@ export default { plugins: [trailsPlugin({ target: ${JSON.stringify(target)} })] 
       await cp(join(root, "dist"), bare, { recursive: true });
       try {
         const files = await readdir(bare);
-        expect(files.length === 1).toBe(target === "cloudflare-worker");
+        expect(files.filter((f) => !f.endsWith(".wasm")).length === 1).toBe(
+          target === "cloudflare-worker",
+        );
         await writeFile(join(bare, "package.json"), '{ "type": "module" }');
-        const script = `const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/unmatched", "No route matches [GET]"], ["/railties", ""]]) {
-  const headers = path === "/unmatched" && ${target === "cloudflare-worker"} ? { "x-requested-with": "XMLHttpRequest" } : {};
-  const response = await fetch(new Request("http://localhost" + path, { headers }));
+        const script = `import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+if (${target === "cloudflare-worker"}) {
+  const compiled = new Map();
+  globalThis.compiledWasm = (url) => compiled.get(url);
+  registerHooks({
+    load(url, context, next) {
+      if (!url.endsWith(".wasm")) return next(url, context);
+      compiled.set(url, new WebAssembly.Module(readFileSync(new URL(url))));
+      const source = "export default compiledWasm(" + JSON.stringify(url) + ");";
+      return { format: "module", shortCircuit: true, source };
+    },
+  });
+}
+const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+  const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
   if (path === "/railties") console.log("railties", text);

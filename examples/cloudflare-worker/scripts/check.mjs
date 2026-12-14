@@ -59,7 +59,7 @@ try {
   if (!body.includes("<h1>Posts</h1>") || token === undefined) throw new Error(body);
 
   const title = `checked ${Date.now()}`;
-  const form = { "post[title]": title };
+  const form = { "post[title]": `<b>${title}</b><script></script>` };
   const headers = {
     cookie: response.headers
       .getSetCookie()
@@ -70,7 +70,8 @@ try {
   const signed = new URLSearchParams({ ...form, authenticity_token: token });
   await request("/posts", 303, { method: "POST", headers, body: signed });
   const { body: list } = await request("/posts", 200);
-  if (!list.includes(title)) throw new Error(`${title} is not listed: ${list}`);
+  if (!list.includes(`<li><b>${title}</b></li>`))
+    throw new Error(`${title} is not listed: ${list}`);
 } catch (error) {
   console.error(error, output);
   process.exitCode = 1;

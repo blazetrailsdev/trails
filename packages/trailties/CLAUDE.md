@@ -301,7 +301,8 @@ imports, the manifests and the compiled views.
 - The generated `Dockerfile` does not use it (RFC 0286, open question 7).
 
 **A one-bundle target has no file system.** `target: "cloudflare-worker"`
-builds `worker/index.ts` as one `dist/worker.js`, and
+builds `worker/index.ts` as one `dist/worker.js` and the `.wasm` files it
+imports, and
 `target: "serverless-lambda"` builds `serverless/lambda.ts` as
 `dist/handler.mjs` and its chunks. Nothing but Node's built-ins is external.
 The bundle's `.trails/boot.generated.js` mounts the application's file list
@@ -326,17 +327,20 @@ imports no `vite`.
   `.wasm` files beside `handler.mjs` unbundled, because libvips' threads load
   that module by its own URL. In the Worker target `wasm-vips` counts as not
   installed, and `ActiveStorage.VIPS_AVAILABLE` is false: every build of it
-  needs threads, and workerd has no `Worker`
-  (`wasm-vips-needs-threads-workerd-does-not-have`).
+  needs threads, and workerd has no `Worker`. vips is unavailable in workerd,
+  ruled by the operator on 2026-12-14.
+- workerd compiles no WebAssembly at run time, and `libxml2-wasm` compiles its
+  inline binary and one adapter module per callback signature. The Worker target
+  writes each as a `.wasm` file the bundle imports (`precompiledLibxml2`), so
+  Nokogiri's extension loads there. A callback signature that is not in
+  `LIBXML2_CALLBACKS` raises.
 - `mini-magick` loads in the Worker target, but a command raises: workerd starts
   no process. Its `/tmp` reports mode 0666 and is private to one request, so
   ruby-compat's `File.stat` answers 01777 for it and `Dir.tmpdir` accepts it.
 - The boot table holds each `config/locales` file, the application's and every
   installed engine's: a `.ts` or `.js` one as its import, any other as its text.
 - The templates of `DebugView` and of trailties' own controllers are in the
-  bundle. The Worker's HTML routing error page still raises while it renders the
-  route table, whose `simple_format` parses HTML
-  (`worker-html-routing-error-page-needs-nokogiri`); an XHR gets the text page.
+  bundle.
 - A package above the application root, such as one in a monorepo's hoisted
   `node_modules`, resolves to a path clamped at `/` when the bundle is mounted
   less deep. The mounted `path` adapter answers `relative` for it with the
