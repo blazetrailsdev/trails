@@ -131,7 +131,7 @@ export class MemoryStore extends Store implements CacheStore {
 
   override async cleanup(options?: CacheOptions): Promise<void> {
     options = this.mergedOptions(options);
-    await this.instrument("cleanup", null, { size: this.data.size }, async () => {
+    await this._instrument("cleanup", { size: this.data.size }, async () => {
       for (const key of [...this.data.keys()]) {
         const entry = this.deserializeEntry(this.data.get(key));
         if (entry && entry.isExpired()) await this.deleteEntry(key, options);

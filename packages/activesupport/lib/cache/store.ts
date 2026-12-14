@@ -486,7 +486,7 @@ export abstract class Store {
     return this._instrument(operation, { multi: true, options, key: keys }, block);
   }
 
-  private _instrument<T>(
+  protected _instrument<T>(
     operation: string,
     {
       multi = false,

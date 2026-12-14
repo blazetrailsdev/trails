@@ -1,6 +1,6 @@
 import { slice } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { symbolizeKeys } from "../hash-utils.js";
 import { Notifications } from "../notifications.js";
 import type { Event, EventPayload } from "../notifications/instrumenter.js";
@@ -18,7 +18,7 @@ export async function assertNotification(
     payload = null;
   }
   const notifications = await captureNotifications(pattern, block);
-  assertNotEmpty(notifications, `No ${pattern} notifications were found`);
+  assertNotEmpty(notifications, `No ${rbObjAsString(pattern)} notifications were found`);
 
   if (payload == null) return notifications[0];
 
@@ -27,7 +27,7 @@ export async function assertNotification(
   );
   assertNotNil(
     notification,
-    `No ${pattern} notification with payload ${rbInspect(symbolizeKeys(payload))} was found`,
+    `No ${rbObjAsString(pattern)} notification with payload ${rbInspect(symbolizeKeys(payload))} was found`,
   );
 
   return notification!;
@@ -43,7 +43,7 @@ export async function assertNotificationsCount(
   assertEqual(
     count,
     actualCount,
-    `Expected ${count} instead of ${actualCount} notifications for ${pattern}`,
+    `Expected ${count} instead of ${actualCount} notifications for ${rbObjAsString(pattern)}`,
   );
 }
 
@@ -58,7 +58,7 @@ export async function assertNoNotifications(
   const notifications = await captureNotifications(pattern, block);
   const errorMessage =
     pattern != null
-      ? `Expected no notifications for ${pattern} but found ${notifications.length}`
+      ? `Expected no notifications for ${rbObjAsString(pattern)} but found ${notifications.length}`
       : `Expected no notifications but found ${notifications.length}`;
   assertEmpty(notifications, errorMessage);
 }

@@ -72,7 +72,9 @@ export class MemCacheStore extends Store implements CacheStore {
       options.skipNil = !options.cacheNils;
       delete options.cacheNils;
     }
-    options.maxKeySize ||= MAX_KEY_SIZE;
+    if (options.maxKeySize == null || options.maxKeySize === false) {
+      options.maxKeySize = MAX_KEY_SIZE;
+    }
     super(options);
 
     const first = addresses[0];

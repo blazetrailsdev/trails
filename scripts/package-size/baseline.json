@@ -37,8 +37,8 @@
       "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
     },
     "entries": {
-      "value": 758,
-      "reason": "FileStore and RedisCacheStore class-path tables, constants.file-store / redis-cache-store.generated, in .js, .d.ts and maps (trails#10898)"
+      "value": 768,
+      "reason": "Rails 8.1 convergence: testing/notification_assertions.rb ported, four files with its .d.ts and maps (trails#11439)"
     }
   },
   "arel": {

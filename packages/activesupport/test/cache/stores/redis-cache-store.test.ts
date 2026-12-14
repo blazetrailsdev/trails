@@ -398,6 +398,7 @@ describe.skipIf(!REDIS_UP)("ConnectionPoolBehaviorTest", () => {
     sockets.push(cache);
     const wrappedRedis = cache.redis as unknown as typeof redis;
     expect(wrappedRedis).toBe(redis);
+    await wrappedRedis.wrappedPool().with((c) => expect(c).toBeInstanceOf(Redis));
     const pool = wrappedRedis.wrappedPool() as unknown as { size: number; _timeout: unknown };
     expect(pool).toBeInstanceOf(ConnectionPool);
     expect(pool.size).toBe(10);
@@ -457,6 +458,7 @@ describe.skipIf(!REDIS_UP)("RedisDistributedConnectionPoolBehaviorTest", () => {
     sockets.push(cache);
     const wrappedRedis = cache.redis as unknown as typeof redis;
     expect(wrappedRedis).toBe(redis);
+    await wrappedRedis.wrappedPool().with((c) => expect(c).toBeInstanceOf(Redis));
     const pool = wrappedRedis.wrappedPool() as unknown as { size: number; _timeout: unknown };
     expect(pool).toBeInstanceOf(ConnectionPool);
     expect(pool.size).toBe(10);
