@@ -345,8 +345,8 @@ export const Extensions = {
   },
 
   readSafeBuffer(unpacker: Unpacker): SafeBuffer | string {
-    const stringOrSafe = unpacker.read() as string | false;
-    if (stringOrSafe !== false) {
+    const stringOrSafe = unpacker.read() as string | false | null;
+    if (stringOrSafe != null && stringOrSafe !== false) {
       return new SafeBuffer(stringOrSafe);
     } else {
       return unpacker.read() as string;
