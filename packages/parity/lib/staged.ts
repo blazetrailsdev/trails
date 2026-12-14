@@ -114,16 +114,13 @@ export async function main(): Promise<void> {
   const todo = plan(stagedFiles(), recorded);
   const before = unstaged();
   const parity = path.join(ROOT_DIR, "packages/parity/bin/parity.js");
-  if (todo.conventions) run("pnpm parity:api:conventions", "node", parity, "api:conventions");
+  if (todo.conventions)
+    run("pnpm parity:api:conventions", "node", parity, "parity:api:conventions");
   if (todo.papers) run("pnpm papers --write", "pnpm", "papers", "--write");
   if (todo.tables.length + todo.records.length > 0)
     run("pnpm parity:api", "node", parity, "api:ruby-extract");
   if (todo.records.length > 0) {
-    // The pairing reads built modules. A type error still emits, and stops the push, not the commit.
-    spawnSync("node_modules/.bin/tsc", ["--build"], {
-      cwd: ROOT_DIR,
-      stdio: "ignore",
-    });
+    run("pnpm typecheck", "node", "scripts/typecheck.mjs");
     const { DIR_TO_PACKAGES } = await import("./api-compare/config.js");
     const { main: extractTsApi } = await import("./api-compare/extract-ts-api.js");
     await extractTsApi(todo.records.flatMap((dir) => DIR_TO_PACKAGES[dir] ?? []));

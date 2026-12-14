@@ -19,6 +19,7 @@ const LINT_HEAP = 10240;
 export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:api": { module: "api-compare/orchestrate.ts" },
   "parity:changed": { module: "changed.ts" },
+  "parity:guards": { module: "guards.ts" },
   "parity:staged": { module: "staged.ts" },
   "parity:pre-push": { module: "pre-push.ts" },
   "parity:api:drift": { module: "api-compare/drift.ts" },

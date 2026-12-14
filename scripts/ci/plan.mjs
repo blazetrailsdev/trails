@@ -64,8 +64,9 @@ export const UNIT_TESTS_RE =
   /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
 /** A PR's own example, guide and playground paths; the nightly adds their package dependencies. */
 export const EXAMPLES_RE =
-  /^(examples\/|scripts\/guides-typecheck\/|packages\/website\/(docs\/guides|playground)\/)/;
-export const EXAMPLES_DEPS_RE = /^(packages|examples|scripts\/guides-typecheck)\//;
+  /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/website\/(docs\/guides|playground)\/)/;
+export const EXAMPLES_DEPS_RE =
+  /^((packages|examples|scripts\/guides-typecheck)\/|scripts\/examples-typecheck\.sh$)/;
 export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;
 export const WEBSITE_DEPS_RE = /^(packages|examples\/homepage)\//;
 export const CHAT_RE = /^examples\/chat\//;
