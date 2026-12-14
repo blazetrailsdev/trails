@@ -63,7 +63,8 @@ export class Parser {
    * source's bytes (`yaml_parser_set_input_string`, `:271`), so a source held as
    * its bytes is decoded here. Malformed bytes or a malformed document raise `Psych::SyntaxError`
    * as `make_exception` does (`:80-100`), the former with the problem and byte
-   * offset libyaml's reader reports (`yaml_parser_update_buffer`).
+   * offset libyaml's reader reports (`yaml_parser_update_buffer`,
+   * `vendor/libyaml/0.2.5/src/reader.c:142`).
    */
   private _nativeParse(
     handler: Handler,
