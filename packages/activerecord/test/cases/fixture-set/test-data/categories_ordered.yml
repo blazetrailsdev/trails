@@ -1,0 +1,7 @@
+--- !omap
+<% for (let i = 0; i < 100; i++) { %>
+- fixture_no_<%= i %>:
+    id: <%= i %>
+    name: <%= `Category ${i}` %>
+    type: Category
+<% } %>
