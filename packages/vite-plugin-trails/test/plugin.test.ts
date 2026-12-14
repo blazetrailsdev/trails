@@ -110,7 +110,7 @@ return load;`) as () => (() => Promise<unknown>)[];
   it.each([
     ["cloudflare-worker", true],
     ["serverless-lambda", false],
-  ] as const)("leaves mini-magick out of %s: %s", async (target, isLeftOut) => {
+  ] as const)("leaves wasm-vips out of %s: %s", async (target, isLeftOut) => {
     const packages = join(import.meta.dirname, "../..");
     const plugin = trailsPlugin({ target }) as unknown as {
       config(config: object, env: object): Promise<unknown>;
@@ -125,15 +125,15 @@ return load;`) as () => (() => Promise<unknown>)[];
       warn: vi.fn(),
       parse: (code: string) => parseAst(code),
       resolve: async (source: string) =>
-        source === "mini_magick"
-          ? { id: join(packages, "mini-magick/dist/mini-magick.js") }
+        source === "wasm-vips"
+          ? { id: join(packages, "image-processing/node_modules/wasm-vips/lib/vips-node.mjs") }
           : { id: "/x" },
     };
 
     const result = await plugin.transform.call(
       context,
-      'export const load = () => import("mini_magick");',
-      join(packages, "activestorage/dist/image-magick.js"),
+      'export const load = () => import("wasm-vips");',
+      join(packages, "image-processing/dist/vips.js"),
     );
 
     expect(result?.code.includes("ERR_MODULE_NOT_FOUND") ?? false).toBe(isLeftOut);

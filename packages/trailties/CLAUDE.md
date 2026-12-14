@@ -318,15 +318,25 @@ imports no `vite`.
   with `ERR_MODULE_NOT_FOUND`, the failure Node gives, so `rails/all`'s
   `rescue LoadError` and Active Storage's optional services behave as they do
   unbundled. The build warns for each, naming the package that is missing.
-- `wasm-vips` counts as not installed. Its browser build starts a `Worker` as it
-  loads and its Node build reads `.wasm` files from disk, so
-  `ActiveStorage.VIPS_AVAILABLE` is false in a one-bundle target
-  (`wasm-vips-loads-in-a-one-bundle-target`).
-- `mini-magick` counts as not installed in the Worker target: it looks for a
-  temporary directory as it loads, finds none it accepts in workerd, and could
-  not run ImageMagick there (`mini-magick-fails-to-load-in-workerd`).
-- No `config/locales` file is in the bundle
-  (`one-bundle-targets-carry-locale-files`).
+- A package's top-level `await import()` goes through a facade module that only
+  re-exports its target. Rollup gives such a target a chunk of its own when it
+  is in an import cycle, and the cycle's chunks then read each other before
+  they are initialized; a facade is in no cycle.
+- The Lambda target writes `wasm-vips`' Node build, `vips-node.mjs`, and its
+  `.wasm` files beside `handler.mjs` unbundled, because libvips' threads load
+  that module by its own URL. In the Worker target `wasm-vips` counts as not
+  installed, and `ActiveStorage.VIPS_AVAILABLE` is false: every build of it
+  needs threads, and workerd has no `Worker`
+  (`wasm-vips-needs-threads-workerd-does-not-have`).
+- `mini-magick` loads in the Worker target, but a command raises: workerd starts
+  no process. Its `/tmp` reports mode 0666 and is private to one request, so
+  ruby-compat's `File.stat` answers 01777 for it and `Dir.tmpdir` accepts it.
+- The boot table holds each `config/locales` file, the application's and every
+  installed engine's: a `.ts` or `.js` one as its import, any other as its text.
+- The templates of `DebugView` and of trailties' own controllers are in the
+  bundle. The Worker's HTML routing error page still raises while it renders the
+  route table, whose `simple_format` parses HTML
+  (`worker-html-routing-error-page-needs-nokogiri`); an XHR gets the text page.
 - A package above the application root, such as one in a monorepo's hoisted
   `node_modules`, resolves to a path clamped at `/` when the bundle is mounted
   less deep. The mounted `path` adapter answers `relative` for it with the

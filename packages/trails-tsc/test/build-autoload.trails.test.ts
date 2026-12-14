@@ -235,6 +235,7 @@ describe("buildAutoload", () => {
         "config/environments",
         "config/initializers/deep",
         "config/routes",
+        "config/locales/admin",
         "db",
         "app/helpers/admin",
         "config/storage",
@@ -253,6 +254,8 @@ describe("buildAutoload", () => {
       File.write("config/environments/production.ts", "export {};\n");
       File.write("config/environments/production.d.ts", "export {};\n");
       File.write("config/initializers/deep/inflections.ts", "export {};\n");
+      File.write("config/locales/en.ts", "export const en = {};\n");
+      File.write("config/locales/admin/fr.json", '{ "fr": {} }\n');
       File.write("db/seeds.ts", "export {};\n");
       File.write("app/helpers/application-helper.ts", "export {};\n");
       File.write("config/database.ts", "export default {};\n");
@@ -270,6 +273,7 @@ describe("buildAutoload", () => {
         "config/routes": "**/*.{ts,js}",
         "config/environments": "test.{ts,js}",
         "config/initializers": "**/*.{ts,js}",
+        "config/locales": "**/*.{ts,js,json}",
       };
       const paths = (engineRoot: string) => () => ({
         get: (key: string) => ({
@@ -319,6 +323,7 @@ describe("buildAutoload", () => {
       for (const rel of [
         "app/helpers/application-helper.ts",
         "app/helpers/admin/users_helper.ts",
+        "config/locales/en.ts",
         "config/database.ts",
         "config/cable.ts",
         "config/storage.ts",
@@ -328,6 +333,9 @@ describe("buildAutoload", () => {
       ]) {
         expect(boot).toContain(`${JSON.stringify(rel)}: () => import("../${rel}"),`);
       }
+      expect(boot).toContain(
+        String.raw`"config/locales/admin/fr.json": async () => ({ source: "{ \"fr\": {} }\n" }),`,
+      );
       expect(boot).not.toContain("production.d.ts");
       expect(boot).not.toContain("app/helpers/format.ts");
       expect(boot).not.toContain("posts-helper.test.ts");

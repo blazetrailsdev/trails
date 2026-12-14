@@ -1,3 +1,4 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect, rbObjIvarGet, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -7,7 +8,7 @@ import { BadRequest } from "../../action-controller/metal/exceptions.js";
 
 export class DebugView extends Base {
   static readonly RESCUES_TEMPLATE_PATHS: readonly string[] = [
-    decodeURIComponent(new URL("./templates", import.meta.url).pathname),
+    File.expandPath("templates", import.meta.dirname),
   ];
 
   constructor(assigns: Record<string, unknown>) {

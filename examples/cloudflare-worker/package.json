@@ -6,6 +6,7 @@
   "description": "A minimal trails app bundled with Vite and run on Cloudflare Workers, on PostgreSQL through Hyperdrive",
   "scripts": {
     "build": "TRAILS_ENV=production vite build --logLevel error",
+    "check": "node scripts/check.mjs",
     "dev": "pnpm run build && wrangler dev",
     "deploy": "bash scripts/deploy.sh",
     "db:migrate": "node bin/trails db:migrate",

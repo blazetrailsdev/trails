@@ -49,6 +49,8 @@ const FRAMEWORK = "virtual:trails/framework";
 const FRAMEWORK_FILE = "/.trails/framework.virtual.js";
 const RUNTIME = "@blazetrails/vite-plugin-trails/runtime";
 const FILES = "virtual:trails/files";
+const TEMPLATES = "virtual:trails/templates";
+const FACADE = "virtual:trails/facade:";
 const BOOT_FILE = "/.trails/boot.generated.js";
 const INSTALL_FILE = "/.trails/autoload/install.generated.js";
 const RACKUP_FILE = /^\/config\.[jt]s$/;
@@ -58,20 +60,24 @@ const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
 /** @noRailsEquivalent CONVERGEABLE nokogiri-extension-fails-in-workerd-runtime-wasm-compile */
 const NOKOGIRI_EXTENSION = /\/nokogiri\/dist\/extension\.js$/;
-/** @noRailsEquivalent CONVERGEABLE wasm-vips-loads-in-a-one-bundle-target */
+/** @noRailsEquivalent CONVERGEABLE wasm-vips-needs-threads-workerd-does-not-have */
 const WASM_VIPS = /\/node_modules\/wasm-vips\//;
-/** @noRailsEquivalent CONVERGEABLE mini-magick-fails-to-load-in-workerd */
-const MINI_MAGICK = /\/mini-magick\/dist\//;
 const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
 const WORKER_FILE = "/bundle/worker.js";
 const WORKER_URL = `file://${WORKER_FILE}`;
 const ENGINE_PATHS = [
   "config/initializers",
+  "config/locales",
   "config/routes.ts",
   "config/routes",
   "app/helpers",
   "app/views",
 ];
+const TEMPLATE_OWNERS = [
+  [`${TRAILTIES}/trails`, "."],
+  ["@blazetrails/actionpack", "action-dispatch/middleware"],
+];
+const VIPS_FILE = "vips-node.mjs";
 const VIEWS = "/app/views/";
 const UNWATCHED = ["log", "tmp", "storage", ".trails"];
 const VITE_DENY = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
@@ -140,8 +146,18 @@ async function resolveBundled(
 ): Promise<string | undefined> {
   const resolved = await context.resolve(source, importer, { skipSelf: true });
   if (resolved === null || resolved.id.startsWith("__vite-optional-peer-dep:")) return undefined;
-  if (WASM_VIPS.test(resolved.id) || (isWorker && MINI_MAGICK.test(resolved.id))) return undefined;
+  if (isWorker && WASM_VIPS.test(resolved.id)) return undefined;
   return resolved.id.replace(/\?.*$/, "");
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function facadeModule(file: string): Promise<string | undefined> {
+  if (!getPath().isAbsolute!(file) || !/\.m?js$/.test(file)) return undefined;
+  const code = await getFs().readFile(file, "utf8");
+  if (!/^export\b/m.test(code)) return undefined;
+  const from = `from ${JSON.stringify(file)};\n`;
+  const isDefaulted = /^export default\b|\bas default\b/m.test(code);
+  return `export * ${from}${isDefaulted ? `export { default } ${from}` : ""}`;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -167,6 +183,51 @@ async function missingPackage(
 }
 
 /** @noRailsEquivalent PERMANENT */
+async function packageDirnameCall(root: string, ownerDir: string, dir: string): Promise<string> {
+  const args = [ownerDir, dir].map((dir) =>
+    JSON.stringify(normalizePath(getPath().relative!(root, dir))),
+  );
+  if (await File.isDirectoryAsync(getPath().join(dir, "app"))) args.push("true");
+  return `packageDirname(import.meta.dirname, ${args.join(", ")})`;
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function frameworkTemplates(context: Rollup.PluginContext, root: string): Promise<string> {
+  const imports = [
+    `import { packageDirname } from "${RUNTIME}";`,
+    'import { loadIseqEval, registerCompiledFiles } from "@blazetrails/ruby-compat";',
+  ];
+  const body: string[] = [];
+  let importer = RUNTIME_FILE;
+  for (const [source, rel] of TEMPLATE_OWNERS) {
+    const file = await resolveBundled(context, source, importer, false);
+    if (file === undefined) throw new RuntimeError(`Cannot find ${source} from ${importer}`);
+    importer = file;
+    const dir = getPath().join(getPath().dirname(file), rel);
+    const base = getPath().join(dir, "templates");
+    const { dir: ownerDir } = (await owningPackage(file))!;
+    body.push(`await register(${await packageDirnameCall(root, ownerDir, dir)} + "/templates", {`);
+    for (const template of (await Dir.globAsync("**/*.tse", 0, { base })).sort()) {
+      const full = getPath().join(base, template);
+      const name = `template${imports.length}`;
+      imports.push(`import * as ${name} from ${JSON.stringify(`${full}.js`)};`);
+      const text = JSON.stringify(await getFs().readFile(full, "utf8"));
+      body.push(`  ${JSON.stringify(template)}: async () => ({ ...${name}, source: ${text} }),`);
+    }
+    body.push("});");
+  }
+  return [
+    ...imports,
+    "async function register(root, templates) {",
+    "  registerCompiledFiles(root, templates);",
+    "  for (const name of Object.keys(templates)) await loadIseqEval(`${root}/${name}`);",
+    "}",
+    ...body,
+    "",
+  ].join("\n");
+}
+
+/** @noRailsEquivalent PERMANENT */
 async function rewritePackageModule(
   context: Rollup.PluginContext,
   root: string,
@@ -176,6 +237,7 @@ async function rewritePackageModule(
 ): Promise<{ code: string; map: null } | null> {
   const nodes = nodesOf(context.parse(code));
   const edits: [number, number, string][] = [];
+  const functions = nodes.filter(({ type }) => /Function/.test(type));
   const owner = await owningPackage(file);
   const constants = new Map<unknown, string>();
   for (const { type, id, init } of owner?.name === TRAILTIES ? nodes : []) {
@@ -189,7 +251,13 @@ async function rewritePackageModule(
       if (value === undefined) continue;
       const missing = await missingPackage(context, value, file, isWorker);
       if (missing === undefined) {
-        if (literal(source) === undefined) {
+        const isTopLevel = !functions.some((fn) => fn.start <= start && end <= fn.end);
+        const target = isTopLevel
+          ? ((await resolveBundled(context, value, file, isWorker)) ?? value)
+          : value;
+        if ((await facadeModule(target)) !== undefined) {
+          edits.push([start, end, `import(${JSON.stringify(FACADE + target)})`]);
+        } else if (literal(source) === undefined) {
           edits.push([start, end, `import(${JSON.stringify(value)})`]);
         }
         continue;
@@ -204,13 +272,8 @@ async function rewritePackageModule(
       (object as Node).type === "MetaProperty" &&
       ["dirname", "filename"].includes((property as Node).name as string)
     ) {
-      const dir = getPath().dirname(file);
-      const args = [owner.dir, dir].map((dir) =>
-        JSON.stringify(normalizePath(getPath().relative!(root, dir))),
-      );
-      if (await File.isDirectoryAsync(getPath().join(dir, "app"))) args.push("true");
       prelude = `import { packageDirname } from "${RUNTIME}";`;
-      const dirname = `packageDirname(import.meta.dirname, ${args.join(", ")})`;
+      const dirname = await packageDirnameCall(root, owner.dir, getPath().dirname(file));
       const basename = JSON.stringify(`/${getPath().basename(file)}`);
       const isFilename = (property as Node).name === "filename";
       edits.push([start, end, isFilename ? `(${dirname} + ${basename})` : dirname]);
@@ -231,7 +294,8 @@ async function applicationFiles(root: string): Promise<string[]> {
   const dirs = [main, once]
     .flatMap((loader) => loader.dirs() as readonly string[])
     .map((dir) => `${normalizePath(getPath().relative!(root, dir))}/`);
-  for (const railtie of Trails.application?.railties() ?? []) {
+  const { application } = Trails;
+  for (const railtie of application ? [application, ...application.railties()] : []) {
     const { paths } = railtie as Partial<Engine>;
     for (const path of paths === undefined ? [] : ENGINE_PATHS) {
       for (const file of paths!
@@ -283,6 +347,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
   const isWorker = target === "cloudflare-worker";
   const isOneBundle = target !== "node";
   const bundledDirs = new Set<string>();
+  let vipsDir: string | undefined;
   let isNoExternal: ((name: string) => boolean) | undefined;
   let isBuilding = false;
   let entry = "";
@@ -490,7 +555,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       }
       const path = file.slice(root.length);
       if (isOneBundle && path === BOOT_FILE) {
-        return { code: `import ${JSON.stringify(FILES)};${code}`, map: null };
+        return { code: `import "${FILES}";${code}\nimport "${TEMPLATES}";\n`, map: null };
       }
       if (file === entry && RACKUP_FILE.test(path)) {
         return { code: `${code}\nexport { Config as Server };`, map: null };
@@ -522,12 +587,30 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       return { code: rendered, map: null };
     },
 
+    async generateBundle() {
+      if (vipsDir === undefined) return;
+      for (const fileName of [
+        VIPS_FILE,
+        ...(await Dir.globAsync("*.wasm", 0, { base: vipsDir })),
+      ]) {
+        const source = await getFs().readFile(getPath().join(vipsDir, fileName));
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+
     resolveId: {
       order: "pre",
       async handler(source, importer, options) {
         if (source === FRAMEWORK) return `${root}${FRAMEWORK_FILE}`;
         if (source === RUNTIME && isBuilding) return RUNTIME_FILE;
-        if (source === FILES) return `\0${FILES}`;
+        if (source.startsWith(FACADE)) return `\0${source}`;
+        if (source === FILES || source === TEMPLATES) return `\0${source}`;
+        if (source === "wasm-vips" && isBuilding && isOneBundle && !isWorker) {
+          const resolved = await resolveBundled(this, source, importer!, isWorker);
+          if (resolved === undefined) return undefined;
+          vipsDir = getPath().dirname(resolved);
+          return { id: `./${VIPS_FILE}`, external: "absolute" };
+        }
         if (isNoExternal !== undefined && this.environment.name === "ssr") {
           const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
           const file = normalizePath(resolved?.id ?? "").replace(/\?.*$/, "");
@@ -550,6 +633,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         const files = JSON.stringify(await applicationFiles(root));
         return `import { mountApplication } from "${RUNTIME}";\nmountApplication(import.meta.dirname, ${files});\n`;
       }
+      if (id.startsWith(`\0${FACADE}`)) return facadeModule(id.slice(FACADE.length + 1));
+      if (id === `\0${TEMPLATES}`) return frameworkTemplates(this, root);
       if (isBuilding && isWorker && NOKOGIRI_EXTENSION.test(id)) return "";
       if (id.endsWith(FRAMEWORK_FILE)) return `export { Trails } from "${TRAILTIES}/trails";\n`;
       return autoload.load(id);

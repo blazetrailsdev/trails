@@ -10,6 +10,9 @@ terraform -chdir=infra apply -var account_id=<cloudflare account id>   # Neon Po
 pnpm run deploy   # `trails db:migrate`, `vite build`, `wrangler deploy`
 ```
 
+`pnpm run check` requests `GET /posts` and a form `POST` from the built bundle under `wrangler dev`, as the
+nightly does; `DATABASE_URL` names its Postgres.
+
 `pnpm run dev` serves the same bundle under `wrangler dev` (workerd) against a local Postgres:
 `wrangler.jsonc`'s `localConnectionString` is `postgres://trails:trails@localhost:5432/trails`, or set
 `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`. Create the table with `pnpm run db:migrate` (local `config/database.ts`).
