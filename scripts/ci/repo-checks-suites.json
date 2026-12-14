@@ -258,7 +258,6 @@
     "scripts/ci/bg-gates.test.mjs",
     "scripts/ci/plan.test.mjs",
     "scripts/ci/prune-build-cache.test.mjs",
-    "scripts/ci/vitest-slice.test.mjs",
     "scripts/guides-typecheck/check.test.ts",
     "scripts/package-files-field.test.ts",
     "scripts/package-publish-shape.test.ts",

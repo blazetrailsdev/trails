@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { changedPackages, plan, steps } from "../lib/changed.js";
+import { changedPackages, plan, skipReason, steps } from "../lib/changed.js";
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -13,9 +13,42 @@ describe("changedPackages", () => {
       ]),
     ).toEqual(["activemodel", "thor"]);
   });
+
+  it("names an example app, and each gem it ships, by its unit", () => {
+    expect(
+      changedPackages([
+        "examples/chat/app/helpers/messages-helper.ts",
+        "examples/chat/packages/surfguard/lib/surfguard.ts",
+        "examples/twitter-clone/app/models/user.ts",
+      ]),
+    ).toEqual(["chat", "surfguard"]);
+  });
+
+  it("names a folder that holds one unit by the unit, and any other by the folder", () => {
+    expect(
+      changedPackages([
+        "packages/turbo/lib/a.ts",
+        "packages/actionpack/lib/b.ts",
+        "packages/activerecord/test/support/c.ts",
+        "packages/website/d.ts",
+      ]),
+    ).toEqual(["actionpack", "activerecord", "turbo-rails", "website"]);
+  });
+});
+
+describe("skipReason", () => {
+  it("names the units of a folder the scoped driver cannot take", () => {
+    expect(skipReason("actionpack")).toMatch(/actiondispatch.*only CI's whole run/);
+    expect(skipReason("website")).toMatch(/not enrolled/);
+  });
 });
 
 describe("plan", () => {
+  it("runs a changed example app and the gem beside it", () => {
+    const files = ["examples/chat/app/models/a.ts", "examples/chat/packages/surfguard/lib/b.ts"];
+    expect(plan(files, new Set(["chat", "surfguard"])).run).toEqual(["chat", "surfguard"]);
+  });
+
   it("runs enrolled packages, skips the rest, and flags shared ones", () => {
     const p = plan(
       [
@@ -40,7 +73,7 @@ describe("steps", () => {
     expect(steps(p, true).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
       "env API_COMPARE_FORCE=1 pnpm parity:api",
       "bash scripts/ci/scoped-comparison.sh ruby-compat",
-      "bash scripts/ci/scoped-comparison.sh thor",
+      "env COMPARISON_UNSCOPED_RAN=1 bash scripts/ci/scoped-comparison.sh thor",
     ]);
     expect(steps(p, false).map((s) => s.label)).toEqual(["ruby-compat", "thor"]);
   });

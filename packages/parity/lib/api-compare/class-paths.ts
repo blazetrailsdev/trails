@@ -1307,6 +1307,26 @@ export function isReceipted(source: string, tsName: string): boolean {
   );
 }
 
+/** The text of each `<rev>:<path>`, read by one git process: one per file is most of a run. */
+async function readBlobs(objects: readonly string[]): Promise<string[]> {
+  if (objects.length === 0) return [];
+  const batch = run("git", ["cat-file", "--batch"], {
+    cwd: ROOT_DIR,
+    encoding: "buffer",
+    maxBuffer: 1 << 28,
+  });
+  batch.child.stdin!.end(`${objects.join("\n")}\n`);
+  const { stdout } = await batch;
+  const texts: string[] = [];
+  for (let at = 0; at < stdout.length; ) {
+    const start = stdout.indexOf("\n", at) + 1;
+    const end = start + Number(stdout.toString("utf8", at, start).trim().split(" ").at(-1));
+    texts.push(stdout.toString("utf8", start, end));
+    at = end + 1;
+  }
+  return texts;
+}
+
 /**
  * A walked export no Ruby constant answers, kept in its table at its derived path because its
  * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
@@ -1315,18 +1335,15 @@ async function baseTablePaths(dir: string): Promise<Map<string, string>> {
   const revs = await resolveRevisions(git, "origin/main");
   if ("error" in revs) throw new Error(revs.error);
   const lib = `packages/${dir}/lib`;
-  const { stdout: listing } = await run("git", ["ls-tree", "-r", "--name-only", revs.fork, lib], {
-    cwd: ROOT_DIR,
-    maxBuffer: 1 << 26,
+  const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`];
+  const { stdout: listing } = await run("git", grep, { cwd: ROOT_DIR }).catch((e) => {
+    if ((e as { code?: number }).code === 1) return { stdout: "" };
+    throw e;
   });
+  const files = listing.split("\n").filter(Boolean);
   const out = new Map<string, string>();
-  for (const at of listing.split("\n").filter((f) => f.endsWith(".ts"))) {
-    const { stdout: text } = await run("git", ["show", `${revs.fork}:${at}`], {
-      cwd: ROOT_DIR,
-      maxBuffer: 1 << 26,
-    });
-    if (!text.includes("defineConstants(")) continue;
-    const self = path.relative(lib, at);
+  for (const [i, text] of (await readBlobs(files)).entries()) {
+    const self = path.relative(lib, files[i].slice(revs.fork.length + 1));
     const modules = new Map<string, string>();
     for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
       modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));
