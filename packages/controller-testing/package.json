@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/controller-testing",
-  "version": "0.1.0-alpha0.12",
+  "version": "0.1.0-alpha0.13",
   "description": "assigns and assertTemplate for Trails tests, mirroring the rails-controller-testing gem",
   "license": "MIT",
   "repository": {
