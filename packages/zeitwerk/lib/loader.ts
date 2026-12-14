@@ -142,7 +142,7 @@ export class Loader {
    */
   _realRoots: Record<string, string>;
 
-  /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.7.3/lib/zeitwerk/loader/config.rb:85-100 */
+  /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.8.1/lib/zeitwerk/loader/config.rb:85-100 */
   constructor() {
     this.inflector = new Inflector();
     this.logger = (this.constructor as typeof Loader).defaultLogger;
