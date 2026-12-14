@@ -31,7 +31,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import type { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { isPlainHash, rbModName, rbObjAsString, rbObjId } from "@blazetrails/ruby-compat/object";
-import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
@@ -633,13 +633,13 @@ export class Configuration extends EngineConfiguration {
   async databaseConfiguration(): Promise<DatabaseConfigModule> {
     try {
       const path = this.paths().get("config/database")!.existent()[0];
-      const yaml = path;
+      const yaml = path !== undefined ? new Pathname(path) : null;
 
       let config: DatabaseConfigModule;
-      if (yaml != null && (await File.isExistAsync(yaml))) {
+      if (yaml != null && yaml.isExist()) {
         let loadedYaml: Record<string, unknown>;
-        if (/\.[jt]s$/.test(yaml)) {
-          const mod = (await loadIseqEval(yaml)) as { default?: unknown };
+        if (/\.[jt]s$/.test(String(yaml))) {
+          const mod = (await loadIseqEval(String(yaml))) as { default?: unknown };
           loadedYaml = { ...((mod.default ?? mod) as Record<string, unknown>) };
         } else {
           loadedYaml = _toPlainObject(ConfigurationFile.parse(yaml)) as Record<string, unknown>;
@@ -705,7 +705,10 @@ export class Configuration extends EngineConfiguration {
           )) as { default?: unknown };
           return (mod.default ?? {}) as Record<string, unknown>;
         }
-        return _toPlainObject(ConfigurationFile.parse(path)) as Record<string, unknown>;
+        return _toPlainObject(ConfigurationFile.parse(new Pathname(path))) as Record<
+          string,
+          unknown
+        >;
       } finally {
         Trails.application!.config = originalTrailsConfig;
       }

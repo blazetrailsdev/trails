@@ -3,6 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Binding } from "@blazetrails/ruby-compat/variable";
+import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import { parse as tseParse } from "@blazetrails/tse-compiler";
 import "./constants.excluded.generated.js";
@@ -15,14 +16,14 @@ export class ConfigurationFile {
   private content: string;
   private contentPath: string;
 
-  constructor(contentPath: string) {
-    this.contentPath = contentPath;
+  constructor(contentPath: string | Pathname) {
+    this.contentPath = String(contentPath);
     this.content = this.read(contentPath);
   }
 
   /** @missingRailsCall load — PERMANENT */
   static parse(
-    contentPath: string,
+    contentPath: string | Pathname,
     options: { context?: Binding; [option: string]: unknown } = {},
   ): unknown {
     return new ConfigurationFile(contentPath).parse(options);
@@ -49,8 +50,8 @@ export class ConfigurationFile {
     }
   }
 
-  private read(contentPath: string): string {
-    const content = File.read(contentPath);
+  private read(contentPath: string | Pathname): string {
+    const content = File.read(String(contentPath));
     if (content.includes("\u00A0")) {
       console.warn(
         `${contentPath} contains invisible non-breaking spaces, you may want to remove those`,
