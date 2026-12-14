@@ -279,7 +279,9 @@ export class Range<T = unknown> {
    * inventing an answer Ruby never produces.
    */
   isInclude(value: T): boolean {
-    if (typeof this.begin !== "string" && typeof this.end !== "string") return this.cover(value);
+    if (typeof this.begin !== "string" && typeof this.end !== "string") {
+      return _rCoverP(this, this.begin, this.end, value);
+    }
 
     const { begin, end, excludeEnd } = this as Range<string>;
 
