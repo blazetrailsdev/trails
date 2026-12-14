@@ -529,7 +529,7 @@ export interface ClassInfo {
   mixinOrder?: { kind: "include" | "prepend" | "extend"; names: string[] }[];
   /**
    * Ruby-side only: the `include` / `prepend` statements a module's
-   * `self.included(base)` runs on `base` (`thor/base.rb:116-121`). Kept apart
+   * `self.included(base)` runs on `base` (`thor/base.rb:117-122`). Kept apart
    * from `includes` so no method is credited through them.
    */
   includedHookMixins?: { kind: "include" | "prepend"; names: string[] }[];

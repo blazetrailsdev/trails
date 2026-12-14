@@ -3638,7 +3638,7 @@ export function buildModuleIncluderFqns(
       moduleIncluderFqns.set(modFqn, includers);
     }
     // `def self.included(base); base.send :include, Invocation; end`
-    // (thor/base.rb:116-120): whatever includes `fqn` includes these too, so
+    // (thor/base.rb:117-121): whatever includes `fqn` includes these too, so
     // `fqn` stands in as their includer and the transitive walk reaches its own.
     for (const hook of [...(info.includedHookMixins ?? []), ...(info.bootMixins ?? [])]) {
       for (const name of hook.names) {

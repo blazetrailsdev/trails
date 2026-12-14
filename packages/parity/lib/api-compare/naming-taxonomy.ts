@@ -304,7 +304,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   /** `Module.new` is a plain object (CLAUDE.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
-  /** `Hash.new` is a prototype-less plain object, `Object.create(null)`: thor base.rb:483. */
+  /** `Hash.new` is a prototype-less plain object, `Object.create(null)`: thor base.rb:484. */
   constructor: ["create"],
   count: ["size"],
   compact: ["filter"],
@@ -330,7 +330,7 @@ export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   mtime: ["mtimeAsync"],
   now: ["instant"],
   object_id: ["this"],
-  /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:772. */
+  /** `$PROGRAM_NAME` is ruby-compat's `rbProgname()`: thor base.rb:773. */
   PROGRAMNAME: ["jsProgname"],
   read: ["readFile", "readAsync"],
   size: ["length"],
