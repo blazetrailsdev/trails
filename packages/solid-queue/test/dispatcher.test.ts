@@ -222,7 +222,7 @@ describe("DispatcherTest", () => {
     const dispatcher = new Dispatcher({ pollingInterval: 10, batchSize: 1 });
     const interruptibleSleep = vi
       .spyOn(dispatcher, "interruptibleSleep")
-      .mockImplementation(() => Thread.pass());
+      .mockImplementation(async (time) => (Number(time) > 0 ? Thread.pass() : null));
     const handleThreadError = vi.spyOn(dispatcher, "handleThreadError");
 
     for (let i = 0; i < 3; i++) {
