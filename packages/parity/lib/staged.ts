@@ -2,8 +2,7 @@
  * `parity staged`, the pre-commit hook's second step: regenerates each generated
  * file whose input the commit changes, and stages it.
  *
- * - `docs/ruby-ts-conventions.md`, from the convention tables.
- * - `papers.lock.json`, `LICENSES.md` and each NOTICE, from the manifests.
+ * - `docs/ruby-ts-conventions.md`, and `papers.lock.json` with `LICENSES.md`.
  * - The constant tables. An edited import or re-export can move a class between
  *   tables, so it rewrites the package's tables from the walk. An added, removed
  *   or renamed class, constant or namespace also changes `constant-residue.json`, whose pairing needs a
@@ -24,6 +23,10 @@ export const description = "regenerate and stage the generated files a commit's 
 
 const CONVENTIONS_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|parity\.config\.ts|packages\/[^/]+\/parity\.config\.ts)$/;
+
+/** Staged even when the author had already regenerated it and left it unstaged. */
+const GENERATED_RE =
+  /(constants[^/]*\.generated\.ts|constant-residue\.json|ruby-ts-conventions\.md|papers\.lock\.json|LICENSES\.md)$/;
 
 /** The `papers` gate of ci.yml's `changes` job. */
 export const PAPERS_RE =
@@ -133,7 +136,7 @@ export async function main(): Promise<void> {
       ...[parity, "class-paths"].concat(args),
     );
   }
-  const written = [...unstaged()].filter((file) => !before.has(file));
+  const written = [...unstaged()].filter((f) => !before.has(f) || GENERATED_RE.test(f));
   if (written.length === 0) return;
   git("add", "--", ...written);
   console.log(`staged: regenerated and staged ${written.join(", ")}`);

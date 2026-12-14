@@ -18,6 +18,7 @@ export default defineParityConfig({
   enrollment: {
     protocolDefinition: [],
     protocolCall: [],
+    rubyCompatCalls: [],
     namingShape: [],
     callArgsNaming: [],
   },

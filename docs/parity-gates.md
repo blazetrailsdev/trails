@@ -309,10 +309,11 @@ RFC 0191 § 3. `vendor/<source>/bump-ledger/<source>.json` lists the pairs a
 compares a hand-kept list with the tree. A test that guards a new list goes in
 that file.
 
-These lists used to be kept by hand and are now read from the tree: the mark files
-each register directory holds, the packages `parity:api:ruby-compat-calls` covers,
-the packages with an `assertion-receipts.ts`, and the package sets
-`vendor/sources.test.ts` compares.
+Two lists in `vendor/sources.test.ts` (the i18n entry-file packages and the
+api-compare packages) are now read from the tree. The mark files a package declares,
+the packages `parity:api:ruby-compat-calls` covers, the `assertion-receipts.ts`
+registry and the test-compared packages can be too, and
+`remaining-guard-lists-are-read-from-the-tree` does that.
 
 These cannot be derived, because each row records a decision or text the tree does
 not hold:

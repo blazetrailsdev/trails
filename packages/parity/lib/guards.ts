@@ -53,9 +53,7 @@ export function main(argv: readonly string[]): number {
     Object.fromEntries(
       Object.entries(guards).filter(([file]) => file.startsWith(WEBSITE) === website),
     );
-  const results = [
-    vitest(pick(false), ROOT_DIR, argv),
-    vitest(pick(true), path.join(ROOT_DIR, WEBSITE), argv),
-  ];
-  return results.every(Boolean) ? 0 : 1;
+  const root = vitest(pick(false), ROOT_DIR, argv);
+  const website = vitest(pick(true), path.join(ROOT_DIR, WEBSITE), argv);
+  return root && website ? 0 : 1;
 }

@@ -6,6 +6,7 @@ const NOT_YET_PORTED = "No TS test file, under any name, ports a test of this Ru
 
 export default {
   sources: [{ name: "nokogiri", version: "v1.19.7" }],
+  marks: ["unexported"],
   units: [{ name: "nokogiri", tsRoot: "packages/nokogiri/lib", testRoot: "packages/nokogiri/test/", testGlobs: ["packages/nokogiri/test/**/*.test.ts"] }],
   unportedFiles: [
     { pattern: "/encoding_handler.rb", package: "nokogiri", reason: NOT_CALLED },

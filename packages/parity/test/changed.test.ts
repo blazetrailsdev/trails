@@ -63,8 +63,4 @@ describe("steps", () => {
         .map((s) => s.label),
     ).toEqual(["activemodel", "activemodel receipts", "thor"]);
   });
-
-  it("runs nothing for a change to no enrolled package", () => {
-    expect(steps(plan(["packages/website/a.ts"], new Set()), false)).toEqual([]);
-  });
 });

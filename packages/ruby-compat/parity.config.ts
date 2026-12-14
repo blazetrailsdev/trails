@@ -9,6 +9,7 @@ export default {
     { name: "racc", version: "v1.8.1" },
     { name: "ruby", version: "v3.3.11" },
   ],
+  marks: ["extra-surface", "extra-surface-internal", "promise-count"],
   units: [
     { name: "racc", tsRoot: "packages/ruby-compat/lib/racc", testRoot: "packages/ruby-compat/test/racc/", testGlobs: ["packages/ruby-compat/test/racc/**/*.test.ts"] },
     { name: "ruby-compat", tsRoot: "packages/ruby-compat/lib", testRoot: "packages/ruby-compat/test/" },

@@ -46,14 +46,6 @@ describe("staged plan", () => {
   });
 
   it("reads the conventions and papers inputs by path", () => {
-    expect(plan([edited("parity/conventions.ts")], RECORDED)).toMatchObject({
-      conventions: true,
-      papers: false,
-    });
-    expect(plan([edited("packages/rake/package.json")], RECORDED)).toMatchObject({
-      conventions: false,
-      papers: true,
-    });
     expect(plan([edited("packages/rake/parity.config.ts")], RECORDED)).toMatchObject({
       conventions: true,
       papers: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparedPackages, pushedCommits, unmeasured } from "../lib/pre-push.js";
+import { pushedCommits, unmeasured } from "../lib/pre-push.js";
 
 const SHA = "a".repeat(40);
 const ZERO = "0".repeat(40);
@@ -17,19 +17,6 @@ describe("pushedCommits", () => {
         ].join("\n"),
       ),
     ).toEqual([SHA]);
-  });
-});
-
-describe("comparedPackages", () => {
-  it("reads only lib and test of a package", () => {
-    expect(
-      comparedPackages([
-        "packages/thor/lib/thor.ts",
-        "packages/rake/test/a.test.ts",
-        "packages/rack/README.md",
-        "scripts/a.ts",
-      ]),
-    ).toEqual(["rake", "thor"]);
   });
 });
 

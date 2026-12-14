@@ -3,6 +3,7 @@ import { type Artifact, type ExcludeEntry } from "../../lib/api-compare/call-mis
 import { reverseRows } from "../../lib/api-compare/report-ruby-compat.js";
 import { diffAgainstBaseline, keyOf } from "../../lib/api-compare/call-mismatch-baseline.js";
 import { ENROLLED_PACKAGES, renderKey } from "../../lib/api-compare/lint-ruby-compat-calls.js";
+import { PACKAGES } from "../../lib/api-compare/config.js";
 
 const row = (pkg: string, tsFile: string, rubyName: string, missing: string) => ({
   package: pkg,
@@ -33,6 +34,14 @@ const baselined = (k: ReturnType<typeof reverseRows>[number]): ExcludeEntry => (
 });
 
 describe("ruby-compat call ratchet", () => {
+  // Enrollment is only-grow and now covers the whole compare population, so the
+  // assertion that used to name the two pilot packages is the one that says no
+  // package was left behind — and that a package added to `vendor/sources.ts`
+  // later joins deliberately rather than by silently sitting outside the gate.
+  it("enrolls every package api-compare measures", () => {
+    expect([...ENROLLED_PACKAGES].sort()).toEqual([...PACKAGES].sort());
+  });
+
   it("flags an unbaselined row in an enrolled package", () => {
     const current = reverseRows(artifact).filter((r) => ENROLLED_PACKAGES.includes(r.package));
     const { added, stale } = diffAgainstBaseline(current, []);

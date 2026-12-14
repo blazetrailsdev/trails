@@ -8,6 +8,7 @@ export default {
     { name: "loofah", version: "v2.25.3" },
     { name: "crass", version: "v1.0.6" },
   ],
+  marks: ["unexported"],
   units: [
     { name: "rails-html-sanitizer", tsRoot: "packages/html-sanitizer/lib", testRoot: "packages/html-sanitizer/test/", testGlobs: ["packages/html-sanitizer/test/*.test.ts"] },
     { name: "loofah", tsRoot: "packages/html-sanitizer/lib/loofah", testRoot: "packages/html-sanitizer/test/loofah/", testGlobs: ["packages/html-sanitizer/test/loofah/**/*.test.ts"] },

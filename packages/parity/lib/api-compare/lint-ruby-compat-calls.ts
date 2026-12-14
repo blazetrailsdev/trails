@@ -31,7 +31,7 @@ import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { OUTPUT_DIR, PACKAGES } from "./config.js";
+import { OUTPUT_DIR } from "./config.js";
 import { inScope, scopeMismatch, scopeOf } from "./scope.js";
 import {
   type Artifact,
@@ -58,8 +58,31 @@ export const description = "gate the Ruby-core to ruby-compat call ratchet";
 
 const ARTIFACT_PATH = path.join(OUTPUT_DIR, "call-mismatches.json");
 
-/** Every compared package: a new one joins at zero rows. */
-export const ENROLLED_PACKAGES: readonly string[] = PACKAGES;
+/**
+ * The packages this gate covers, and the ONLY dimension of it that moves.
+ *
+ * ONLY-GROW, on the same contract as `GATED_PACKAGES`
+ * (`extra-surface-mark.ts`) and the RFC 0121 `unbacked-internal-needs-receipt`
+ * enrollment set: a package joins once its rows are converged, and **no package
+ * is ever removed to turn a red run green.** Gating the unconverged rest would
+ * seed a red across nine packages and block every unrelated PR, which is why
+ * enrollment is per-package work rather than one flip.
+ *
+ * `i18n` and `activesupport` went first because they were the smallest and
+ * because most of their rows were already gone: `ruby-compat-symbol-conventions`
+ * and `move-regexp-escape-to-ruby-compat` landed the shared imports that drained
+ * them. i18n enrolled at zero rows, activesupport at the one
+ * `inflector/inflections.ts` `to_regex` row.
+ *
+ * `enroll-call-mapping-remaining-packages` then took the rest in one step: the
+ * measured population was 13 rows across four packages, not the per-package
+ * burndown the story sized for, so every remaining package joins here. Eight of
+ * the thirteen converged; the five that stayed are baselined, and three of them
+ * are the same shape — the table keys on the Ruby call NAME, so a
+ * `URI_PARSER.escape` or an `Array#delete_if` reads as `Regexp.escape` /
+ * `Hash#delete_if`.
+ */
+export const ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment.rubyCompatCalls;
 
 /** One row as the gate prints it — the shard key plus the export the body
  *  should have called, which is not part of the identity since one Ruby call

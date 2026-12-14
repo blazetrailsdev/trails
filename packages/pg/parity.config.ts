@@ -4,6 +4,7 @@ const NOT_CALLED = "not called by activerecord";
 
 export default {
   sources: [{ name: "pg", version: "v1.6.3" }],
+  marks: ["arm-throw", "extra-surface", "extra-surface-internal"],
   units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true }],
   unportedFiles: [
     { pattern: "/basic_type_map_based_on_result.rb", package: "pg", reason: NOT_CALLED },

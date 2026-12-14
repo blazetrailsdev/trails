@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { railsOutputFresh } from "../../lib/api-compare/ruby-extract.js";
+import { railsOutputFresh } from "../../lib/api-compare/orchestrate.js";
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/api-compare/extract-ruby-api.rb");
 

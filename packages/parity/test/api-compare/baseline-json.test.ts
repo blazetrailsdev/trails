@@ -179,6 +179,17 @@ describe("readPackageMarks / writePackageMarks", () => {
     },
   };
 
+  it("refuses a mark file its package config does not declare", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    try {
+      await expect(
+        writePackageMarks("probe", { arel: 2 }, parityConfig, undefined, root),
+      ).rejects.toThrow(/declare "probe"/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("leaves the marks a scoped write does not name", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
     try {

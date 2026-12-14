@@ -4,6 +4,7 @@ const PARCEL_WATCHER = "PERMANENT: @parcel/watcher supplies listen's backends, e
 
 export default {
   sources: [{ name: "listen", version: "v3.10.0" }],
+  marks: ["block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true }],
   unportedFiles: [
     {

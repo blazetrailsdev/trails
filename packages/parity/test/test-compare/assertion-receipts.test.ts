@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import {
   ASSERTION_RECEIPTS,
@@ -8,7 +9,6 @@ import {
   type AssertionReceipt,
   ledgeredReceipts,
 } from "../../lib/test-compare/assertion-receipts.js";
-import { testPathsManifest } from "../../../../vendor/sources.js";
 
 const tc = {
   description: "overloaded properties save",
@@ -64,11 +64,14 @@ describe("applyAssertionReceipts", () => {
     }
   });
 
-  it("keys each record by the test-compare package its export is named for", () => {
-    expect(Object.keys(ASSERTION_RECEIPTS_BY_PACKAGE).length).toBeGreaterThan(20);
-    const compared = testPathsManifest();
-    for (const pkg of Object.keys(ASSERTION_RECEIPTS_BY_PACKAGE))
-      expect(compared).toHaveProperty([pkg]);
+  it("merges every record a package's parity/assertion-receipts.ts exports", () => {
+    const packagesDir = new URL("../../../", import.meta.url);
+    const records = readdirSync(packagesDir).flatMap((pkg) => {
+      const file = new URL(`${pkg}/parity/assertion-receipts.ts`, packagesDir);
+      if (!existsSync(file)) return [];
+      return [...readFileSync(file, "utf8").matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
+    });
+    expect(Object.values(ASSERTION_RECEIPTS_BY_PACKAGE).length).toEqual(records.length);
   });
 
   it("keeps each package file's keys sorted", () => {

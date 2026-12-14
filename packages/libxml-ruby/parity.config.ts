@@ -4,6 +4,7 @@ const NOT_CALLED = "not called by activesupport";
 
 export default {
   sources: [{ name: "libxml-ruby", version: "6.0.0" }],
+  marks: ["unexported"],
   units: [{ name: "libxml-ruby", tsRoot: "packages/libxml-ruby/lib", testRoot: "packages/libxml-ruby/test/", privates: true }],
   unportedFiles: [
     { pattern: "/attr_decl.rb", package: "libxml-ruby", reason: NOT_CALLED },
