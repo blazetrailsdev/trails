@@ -19,8 +19,8 @@ const ledger: TestLedgerRow[] = [
 ];
 const runCompare = vi.hoisted(() => vi.fn());
 
-vi.mock("node:fs/promises", async (original) => {
-  const fs = await original<typeof import("node:fs/promises")>();
+vi.mock("fs/promises", async (original) => {
+  const fs = await original<typeof import("fs/promises")>();
   const isOutput = (file: unknown) => /[\\/]test-compare[\\/]output[\\/]/.test(String(file));
   const wholeManifest = () => JSON.stringify({ packages: testPathsManifest() });
   return {
