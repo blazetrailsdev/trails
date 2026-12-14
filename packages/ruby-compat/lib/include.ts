@@ -1341,6 +1341,11 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   if (next === undefined) {
     const name = (entry ?? superSlots.get(method))?.key ?? method.name;
     if (Object.hasOwn(Kernel, name)) next = Reflect.get(Kernel, name);
+    else {
+      const { methodMissing } = receiver as Partial<KernelModule>;
+      if (typeof methodMissing === "function" && methodMissing !== Kernel.methodMissing)
+        return methodMissing.call(receiver, name, ...args);
+    }
   }
   if (typeof next !== "function") {
     throw new NoMethodError(

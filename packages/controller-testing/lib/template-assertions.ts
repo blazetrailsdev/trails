@@ -8,13 +8,14 @@ import {
 } from "@blazetrails/activesupport";
 import { assert, assertIncludes } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { last } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 type Payload = Record<string, unknown>;
@@ -32,7 +33,7 @@ interface Host {
   _templates: Counts;
   _layouts: Counts;
   _files: Counts;
-  _subscribers: unknown[];
+  _subscribers: ReturnType<typeof Notifications.subscribe>[];
   _renderedViews?: RenderedViews;
   resetTemplateAssertion(): void;
 }
@@ -114,7 +115,7 @@ export const TemplateAssertions = {
   teardownSubscriptions(this: Host): void {
     if (!Object.hasOwn(this, "_subscribers")) return;
     for (const subscriber of this._subscribers) {
-      Notifications.unsubscribe(subscriber as string);
+      Notifications.unsubscribe(subscriber);
     }
   },
 
@@ -141,6 +142,7 @@ export const TemplateAssertions = {
 
     let msg;
     if (options == null || options instanceof RegExp || typeof options === "string") {
+      if (isSymbol(options)) options = toS(options);
       const rendered = this._templates;
       msg =
         message ??
@@ -150,9 +152,12 @@ export const TemplateAssertions = {
         matchesTemplate =
           options !== "" &&
           [...rendered.keys()].some((t) => {
-            const optionsSplited = options.split(File.SEPARATOR);
-            const tSplited = t.split(File.SEPARATOR);
-            return rbEqual(last(tSplited, optionsSplited.length), optionsSplited);
+            const optionsSplited = stringSplit(options as string, File.SEPARATOR);
+            const tSplited = stringSplit(t, File.SEPARATOR);
+            return rbEqual(
+              tSplited.slice(Math.max(tSplited.length - optionsSplited.length, 0)),
+              optionsSplited,
+            );
           });
       } else if (options instanceof RegExp) {
         matchesTemplate = [...rendered.keys()].some((t) => t.match(options) != null);
@@ -170,7 +175,7 @@ export const TemplateAssertions = {
           `expecting layout <${toS(expectedLayout)}> but action rendered <${rbInspect([...this._layouts.keys()])}>`;
 
         if (typeof expectedLayout === "string") {
-          assertIncludes([...this._layouts.keys()], expectedLayout, msg);
+          assertIncludes([...this._layouts.keys()], toS(expectedLayout), msg);
         } else if (expectedLayout instanceof RegExp) {
           assert(
             [...this._layouts.keys()].some((l) => l.match(expectedLayout) != null),
@@ -195,12 +200,14 @@ export const TemplateAssertions = {
       }
 
       const expectedPartial = options.partial as AssertTemplateOptions["partial"];
-      if (expectedPartial != null && expectedPartial !== false) {
+      if (rtest(expectedPartial)) {
         const expectedLocals = options.locals;
         const expectedCount = options.count as AssertTemplateOptions["count"];
-        if (expectedLocals != null) {
+        if (rtest(expectedLocals)) {
           if (Object.hasOwn(this, "_renderedViews")) {
-            const view = expectedPartial.replace(/^_/m, "").replace(/\/_(?=[^/]+$)/, "/");
+            const view = toS(expectedPartial)
+              .replace(/^_/m, "")
+              .replace(/\/_(?=[^/]+$)/, "/");
 
             const partialWasNotRenderedMsg = `expected ${view} to be rendered but it was not.`;
             assertIncludes(this._renderedViews!.renderedViews(), view, partialWasNotRenderedMsg);
@@ -212,7 +219,7 @@ export const TemplateAssertions = {
               "the :locals option to #assert_template is only supported in a ActionView::TestCase",
             );
           }
-        } else if (expectedCount != null) {
+        } else if (rtest(expectedCount)) {
           const actualCount = this._partials.get(expectedPartial);
           msg =
             message ??

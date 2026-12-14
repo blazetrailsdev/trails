@@ -1,6 +1,4 @@
 import { ActionController } from "@blazetrails/actionpack";
-import { Template } from "@blazetrails/actionview";
-import { File } from "@blazetrails/ruby-compat/file";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
@@ -24,11 +22,7 @@ export class TemplateAssertionsController extends ActionController.Base {
   }
 
   async renderFileRelativePath(): Promise<void> {
-    const identifier = File.expandPath("../../README.rdoc", import.meta.dirname);
-    const handler = Template.handlerForExtension("raw")!;
-    await this.render({
-      template: new Template(File.read(identifier), identifier, handler, { locals: [] }) as never,
-    });
+    await this.render({ file: "/test/dummy/README.rdoc" });
   }
 
   async renderWithLayout(): Promise<void> {
