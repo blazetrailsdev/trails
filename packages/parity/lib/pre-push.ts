@@ -81,7 +81,7 @@ export function main(): number {
     const files = git("diff", "--name-only", base, sha).split("\n").filter(Boolean);
 
     if (files.some((f) => CODE_RE.test(f))) {
-      const dirty = git("status", "--porcelain")
+      const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
       const code = dirty.filter((f) => CODE_RE.test(f));

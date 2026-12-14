@@ -1627,12 +1627,15 @@ async function requireRailsManifest(): Promise<void> {
   );
 }
 
+/** The compare units a run over `only`, a unit or a package directory, reads. */
+export function neededUnits(only?: string): readonly string[] {
+  if (only === undefined || PACKAGES.includes(only)) return only ? [only] : PACKAGES;
+  return (DIR_TO_PACKAGES[only] ?? []).filter((unit) => PACKAGES.includes(unit));
+}
+
 async function requireHeld(name: string, only?: string): Promise<void> {
-  const needed = (only === undefined ? PACKAGES : (DIR_TO_PACKAGES[only] ?? [only])).filter((pkg) =>
-    PACKAGES.includes(pkg),
-  );
   const held = (await readJson<Manifest>(name)).packages;
-  const missing = needed.filter((pkg) => held[pkg] === undefined);
+  const missing = neededUnits(only).filter((pkg) => held[pkg] === undefined);
   if (missing.length === 0) return;
   throw new globalThis.Error(
     `${name} was written by a scoped run and does not hold ${missing.join(", ")}: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,

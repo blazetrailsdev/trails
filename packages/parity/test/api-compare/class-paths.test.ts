@@ -7,6 +7,7 @@ import {
   constantResidue,
   isReceipted,
   keptResidue,
+  neededUnits,
   renderSeatBlock,
   seatedRows,
   splitKey,
@@ -342,5 +343,13 @@ describe("keptResidue", () => {
       {},
     );
     expect(await keptResidue([key], {}, basePaths, new Set(), {}, async () => false)).toEqual({});
+  });
+});
+
+describe("neededUnits", () => {
+  it("asks a manifest for the named unit only, and for the compared units of a directory", () => {
+    expect(neededUnits("activerecord")).toEqual(["activerecord"]);
+    expect(neededUnits("ruby-compat")).toEqual(["racc"]);
+    expect(neededUnits("turbo")).toEqual(["turbo-rails"]);
   });
 });
