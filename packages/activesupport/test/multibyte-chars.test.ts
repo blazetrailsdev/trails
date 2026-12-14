@@ -9,6 +9,8 @@ import { Range } from "@blazetrails/ruby-compat/range";
 import { rbEql, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { deprecator } from "../lib/deprecator.js";
+import type { DeprecationBehaviorCallable } from "../lib/deprecation/behaviors.js";
 import { Multibyte } from "../lib/multibyte.js";
 import { Chars } from "../lib/multibyte/chars.js";
 import { mbChars as stringMbChars } from "../lib/core-ext/string/multibyte.js";
@@ -59,7 +61,30 @@ function assertEqualCodepoints(
   expect(inspectCodepoints(actual), message).toEqual(inspectCodepoints(expected));
 }
 
+function assertDeprecatedRun(): void {
+  let oldBehavior: DeprecationBehaviorCallable[];
+  let deprecations: string[];
+
+  beforeEach(() => {
+    oldBehavior = deprecator().behavior;
+    deprecations = [];
+    deprecator().behavior = (message: string) => {
+      deprecations.push(message);
+    };
+  });
+
+  afterEach(() => {
+    deprecator().behavior = oldBehavior;
+    assert(
+      deprecations.length > 0,
+      "Expected a deprecation warning within the block but received none",
+    );
+  });
+}
+
 describe("MultibyteCharsUTF8BehaviorTest", () => {
+  assertDeprecatedRun();
+
   let chars_: AnyChars;
   const whitespace = "\n\t ";
 
@@ -528,6 +553,8 @@ describe("MultibyteCharsUTF8BehaviorTest", () => {
 });
 
 describe("MultibyteCharsTest", () => {
+  assertDeprecatedRun();
+
   const UNICODE_STRING = "こにちわ";
   const ASCII_STRING = "ohayo";
   const BYTE_STRING = "\u00b8\u009e\u0008\u0088\u00a5";
@@ -631,6 +658,8 @@ describe("MultibyteCharsTest", () => {
 });
 
 describe("MultibyteCharsExtrasTest", () => {
+  assertDeprecatedRun();
+
   it("upcase should be unicode aware", () => {
     expect(chars("аБвгд\0f").upcase()).toEqual("АБВГД\0F");
     expect(chars("こにちわ").upcase()).toEqual("こにちわ");

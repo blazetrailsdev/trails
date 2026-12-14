@@ -12,6 +12,7 @@ import {
 import { sliceBang } from "@blazetrails/ruby-compat/string/slice";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { String as JsonString } from "../core-ext/object/json.js";
+import { deprecator } from "../deprecator.js";
 import type { EncodeOptions } from "../json/encoding.js";
 import { truncateBytes } from "../string-utils.js";
 import { Unicode } from "./unicode.js";
@@ -26,7 +27,14 @@ export class Chars {
   wrappedString: string;
 
   /** @missingRailsCall dup — PERMANENT */
-  constructor(string: string) {
+  constructor(string: string, { deprecation = true }: { deprecation?: boolean } = {}) {
+    if (deprecation) {
+      deprecator().warn(
+        "ActiveSupport::Multibyte::Chars is deprecated and will be removed in Rails 8.2. " +
+          "Use normal string methods instead.",
+      );
+    }
+
     this.wrappedString = string;
   }
 

@@ -9,8 +9,6 @@ import {
   assertRaises,
   assertNil,
 } from "../../lib/testing/assertions.js";
-import { assertDeprecated } from "../../lib/testing/deprecation.js";
-import { deprecator } from "../../lib/deprecator.js";
 import { Duration } from "../../lib/duration.js";
 import { inTimeZone } from "../../lib/core-ext/date-and-time/zones.js";
 import { zone as timeZone, setZone } from "../../lib/time-zone-config.js";
@@ -608,12 +606,6 @@ describe("TimeExtCalculationsTest", () => {
       expect(RubyTime.local(2006, 3, 18, 4, 3, 0).ago(Duration.days(1)), "dt-1.day=>dt").toEqual(
         RubyTime.local(2006, 3, 17, 4, 3),
       );
-    });
-  });
-
-  it("since with instance of time deprecated", async () => {
-    await assertDeprecated(deprecator(), () => {
-      RubyTime.now().since(RubyTime.now());
     });
   });
 
@@ -1250,6 +1242,18 @@ describe("TimeExtCalculationsTest", () => {
     const t = new Date(108.635108);
     const result = advance(t, { months: 0 });
     expect(result.epochMilliseconds).toBe(t.getTime());
+  });
+
+  it("advance does not mutate options", () => {
+    const options = { weeks: 1, days: 2 };
+    RubyTime.new(2024, 1, 1).advance(options);
+    expect(options).toEqual({ weeks: 1, days: 2 });
+  });
+
+  it("advance with frozen options", async () => {
+    await assertNothingRaised(() =>
+      RubyTime.new(2024, 1, 1).advance(Object.freeze({ weeks: 1, days: 2 })),
+    );
   });
 
   it("advance gregorian proleptic", () => {

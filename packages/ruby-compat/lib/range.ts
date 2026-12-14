@@ -17,7 +17,14 @@ import { rbEqual } from "./rb-equal.js";
 import { NameError } from "./name-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { FrozenError } from "./frozen-error.js";
-import { RObject, rbInspect, rbIvarGet, rbIvarSet, rbObjClassname } from "./object.js";
+import {
+  RObject,
+  rbInspect,
+  rbIvarGet,
+  rbIvarSet,
+  rbObjClassname,
+  rbObjRespondTo,
+} from "./object.js";
 import {
   numericMul,
   numericPlus,
@@ -70,15 +77,14 @@ function checkStepDomain(step: number): void {
  * (`vendor/ruby/v3.3.11/ext/date/date_core.c` `d_lite_next`).
  *
  * A type with no `succ` is Ruby's `!discrete_object_p` arm, which raises
- * `TypeError: can\'t iterate from <class>`.
+ * `TypeError: can't iterate from <class>`.
  */
 function objSucc<T>(v: T): T {
   if (typeof v === "string") return succ(v) as T;
   if (typeof v === "number") return (v + 1) as T;
-  const o = v as { succ?: () => T; add?: (d: { days: number }) => T };
-  if (typeof o?.succ === "function") return o.succ();
-  if (typeof o?.add === "function") return o.add({ days: 1 });
-  throw new TypeError(`can't iterate from ${(v as object)?.constructor?.name ?? String(v)}`);
+  if (rbObjRespondTo(v, "succ")) return (v as { succ(): T }).succ();
+  if (rbObjRespondTo(v, "add")) return (v as { add(d: { days: number }): T }).add({ days: 1 });
+  throw new TypeError(`can't iterate from ${rbObjClassname(v)}`);
 }
 
 /**
@@ -239,18 +245,15 @@ export class Range<T = unknown> {
   }
 
   /**
-   * Endpoint comparison — true when the range covers the scalar value.
+   * Endpoint comparison: true when the range covers the value, or every
+   * element of the given Range.
    *
    * @noRailsEquivalent PERMANENT — core Ruby `Range#cover?` (`vendor/ruby/v3.3.11/range.c:2107`), the method
    * `clusivity.rb:40-50` selects between. No Rails file declares it.
    */
-  cover(value: T): boolean {
-    if (this.begin !== null && rLess(this.begin, value) > 0) return false;
-    if (this.end !== null) {
-      const c = rLess(value, this.end);
-      if (this.excludeEnd ? c >= 0 : c > 0) return false;
-    }
-    return true;
+  cover(value: T | Range<T>): boolean {
+    if (value instanceof Range) return _rCoverRangeP(this, this.begin, this.end, value);
+    return _rCoverP(this, this.begin, this.end, value);
   }
 
   /**
@@ -310,7 +313,7 @@ export class Range<T = unknown> {
 
   /** `vendor/ruby/v3.3.11/range.c:1889` `range_eqq`. */
   caseEquals(value: T): boolean {
-    return this.cover(value);
+    return _rCoverP(this, this.begin, this.end, value);
   }
 
   /**
@@ -419,6 +422,66 @@ export class Range<T = unknown> {
     for (const v of _rangeStepValues(this, n)) block(v);
     return this;
   }
+}
+
+/**
+ * `r_cover_p` (`vendor/ruby/v3.3.11/range.c:2168`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _rCoverP(range: Range, beg: unknown, end: unknown, val: unknown): boolean {
+  if (beg === null || rLess(beg, val) <= 0) {
+    const excl = range.excludeEnd ? 1 : 0;
+    if (end === null || rLess(val, end) <= -excl) return true;
+  }
+  return false;
+}
+
+/**
+ * `r_cover_range_p` (`vendor/ruby/v3.3.11/range.c:2126`).
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _rCoverRangeP(range: Range, beg: unknown, end: unknown, val: Range): boolean {
+  const valBeg = val.begin;
+  const valEnd = val.end;
+  let cmpEnd: number;
+
+  if (end !== null && valEnd === null) return false;
+  if (beg !== null && valBeg === null) return false;
+  if (valBeg !== null && valEnd !== null && rLess(valBeg, valEnd) > (val.excludeEnd ? -1 : 0)) {
+    return false;
+  }
+  if (valBeg !== null && !_rCoverP(range, beg, end, valBeg)) return false;
+
+  if (valEnd !== null && end !== null) {
+    const rCmpEnd = cmp(end, valEnd);
+    if (rCmpEnd === null) return false;
+    cmpEnd = rbCmpint(rCmpEnd, end, valEnd);
+  } else {
+    cmpEnd = rLess(end, valEnd);
+  }
+
+  if (range.excludeEnd === val.excludeEnd) {
+    return cmpEnd >= 0;
+  } else if (range.excludeEnd) {
+    return cmpEnd > 0;
+  } else if (cmpEnd >= 0) {
+    return true;
+  }
+
+  let valMax: unknown;
+  try {
+    valMax = val.max();
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    valMax = null;
+  }
+  if (valMax === null) return false;
+
+  return rLess(end, valMax) >= 0;
 }
 
 /**

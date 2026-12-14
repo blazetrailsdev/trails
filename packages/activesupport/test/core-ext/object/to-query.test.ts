@@ -58,14 +58,14 @@ describe("ToQueryTest", () => {
   });
 
   it("empty array", () => {
-    expect(toQuery([], "person")).toEqual("person%5B%5D=");
+    expect(toQuery([], "person")).toEqual("person%5B%5D");
   });
 
   it("nested empty hash", () => {
     expect(toQuery({})).toEqual("");
     assertQueryEqual("a=1&b%5Bc%5D=3", { a: 1, b: { c: 3, d: {} } });
     assertQueryEqual("", { a: { b: { c: {} } } });
-    assertQueryEqual("b%5Bc%5D=false&b%5Be%5D=&b%5Bf%5D=&p=12", {
+    assertQueryEqual("b%5Bc%5D=false&b%5Be%5D&b%5Bf%5D=&p=12", {
       p: 12,
       b: { c: false, e: null, f: "" },
     });

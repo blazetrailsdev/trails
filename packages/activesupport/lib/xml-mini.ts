@@ -10,6 +10,7 @@ import { Duration } from "./duration.js";
 import { utc as dateTimeUtc } from "./core-ext/date-time/calculations.js";
 import { rbObjAsString as toS, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { toF, toI } from "./core-ext/string/conversions.js";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 import * as XmlMini_REXML from "./xml-mini/rexml.js";
 import { ActiveSupport } from "./namespaces.js";
@@ -87,7 +88,7 @@ export const PARSING: Record<
     const s = String(symbol);
     return s.startsWith(":") ? s : `:${s}`;
   },
-  date: (date) => RubyDate.parse(date as string),
+  date: (date) => RubyDate.strptime(strip(toS(date)), "%Y-%m-%d"),
   datetime: (time) => {
     try {
       return RubyTime.xmlschema(time as string).getutc();

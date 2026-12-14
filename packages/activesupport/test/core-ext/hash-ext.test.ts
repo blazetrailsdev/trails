@@ -1035,6 +1035,20 @@ function hashToXmlTests(engine: string): void {
       expect(((await fromXml(baconXml)) as any)["bacon"]).toEqualRuby(expectedBaconHash);
     });
 
+    it("date type from xml with surrounding whitespace", async () => {
+      const xml = `
+    <event>
+      <starts-on type="date">
+        2020-01-01
+      </starts-on>
+    </event>
+    `;
+
+      expect(((await fromXml(xml)) as any)["event"]).toEqualRuby({
+        starts_on: RubyDate.civil(2020, 1, 1),
+      });
+    });
+
     it("type trickles through when unknown", async () => {
       const productXml = `
     <product>

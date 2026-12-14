@@ -176,14 +176,14 @@ export function inOrderOf<T>(
   const filter = options.filter !== false;
   if (filter) {
     return valuesAt(enumGroupBy(collection, key), ...series)
-      .flat(1)
-      .filter((v): v is T => v != null);
+      .filter((v) => v != null)
+      .flat(1);
   } else {
     const position = (v: T): number => {
       const index = series.findIndex((s) => rbEqual(s, key(v)));
       return index === -1 ? series.length : index;
     };
-    return sortBy(collection, position).filter((v) => v != null);
+    return sortBy(collection, position);
   }
 }
 
