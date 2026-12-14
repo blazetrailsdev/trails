@@ -194,7 +194,10 @@ export namespace EventedFileUpdateChecker {
       ]) {
         if (!dtw.has(dir.toString())) dtw.set(dir.toString(), dir);
       }
-      const accountedFor = new Set(dtw.keys());
+      const accountedFor = new Set([
+        ...dtw.keys(),
+        ...Gem.path.map((path) => new Pathname(path).toString()),
+      ]);
       return [...dtw.values()].filter(
         (dir) => ![...dir.ascend()].slice(1).some((parent) => accountedFor.has(parent.toString())),
       );
