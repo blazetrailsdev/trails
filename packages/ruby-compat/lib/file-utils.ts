@@ -1816,7 +1816,7 @@ export class FileUtils {
    */
   static async rmRAsync(
     list: string | string[],
-    { force, noop, verbose }: { force?: unknown; noop?: boolean; verbose?: boolean } = {},
+    { force, noop, verbose }: { force?: unknown; noop?: boolean; verbose?: boolean | null } = {},
   ): Promise<string[] | undefined> {
     list = fuList(list);
     if (rtest(verbose)) fuOutputMessage(`rm -r${rtest(force) ? "f" : ""} ${list.join(" ")}`);

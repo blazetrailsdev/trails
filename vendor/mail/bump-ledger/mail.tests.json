@@ -1,0 +1,5 @@
+[
+{"package":"mail","rubyFile":"mail/attachments_list_spec.rb","path":"reading emails with attachments > test emails > should find attachments inside parts with content-type message/rfc822","kind":"changed","from":"2.8.1","to":"2.9.0","story":"converge-mail-2-9-0-message-body-and-parts"},
+{"package":"mail","rubyFile":"mail/fields/mime_version_field_spec.rb","path":"initialization > should accept a string without the field name","kind":"changed","from":"2.8.1","to":"2.9.0","story":"converge-mail-2-9-0-fields-and-parsers"},
+{"package":"mail","rubyFile":"mail/fields/mime_version_field_spec.rb","path":"parsing a version string > should provide an encoded value","kind":"changed","from":"2.8.1","to":"2.9.0","story":"converge-mail-2-9-0-fields-and-parsers"}
+]

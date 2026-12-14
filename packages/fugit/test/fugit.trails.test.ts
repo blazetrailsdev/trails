@@ -5,7 +5,7 @@ import { Fugit } from "../lib/fugit.js";
 import { isostamp } from "../lib/misc.js";
 import { requireChronic, unrequireChronic } from "./support/spec-helper.js";
 
-describe("differential fuzz against fugit 1.11.1", () => {
+describe("differential fuzz against fugit 1.12.1", () => {
   it("keeps a Float remainder a Float when deflating", () => {
     expect(Fugit.parseDuration("3.65m")!.deflate().toPlainS()).toBe("3m39.0s");
   });
@@ -37,5 +37,9 @@ describe("differential fuzz against fugit 1.11.1", () => {
     } finally {
       unrequireChronic();
     }
+  });
+
+  it("parse_max counts characters, not UTF-16 units", () => {
+    expect(Fugit.parseMax("every day" + "😀".repeat(200))![0]).toBe("every day");
   });
 });

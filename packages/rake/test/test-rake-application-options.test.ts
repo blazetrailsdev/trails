@@ -12,12 +12,9 @@ import {
   env as ENV,
   setEnv,
 } from "@blazetrails/ruby-compat";
-import {
-  Application,
-  CommandLineOptionError,
-  type ApplicationOptions,
-} from "../lib/application.js";
+import { Application, CommandLineOptionError } from "../lib/application.js";
 import { FileUtilsExt } from "../lib/file-utils-ext.js";
+import type { Options } from "../lib/options.js";
 import { Rake } from "../lib/rake-module.js";
 import { captureOutput, useApplicationTestCase } from "./support/application.js";
 import { VERSION } from "../lib/version.js";
@@ -34,7 +31,7 @@ describe("TestRakeApplicationOptions", () => {
     globals.TESTING_REQUIRE = [];
   });
 
-  async function commandLine(...options: string[]): Promise<ApplicationOptions> {
+  async function commandLine(...options: string[]): Promise<Options> {
     app = new Application();
     const args = await app.handleOptions(options);
     app.collectCommandLineTasks(args);
@@ -43,12 +40,10 @@ describe("TestRakeApplicationOptions", () => {
   }
 
   async function flags(
-    ...sets: (string | string[] | ((opts: ApplicationOptions) => unknown))[]
+    ...sets: (string | string[] | ((opts: Options) => unknown))[]
   ): Promise<void> {
     const block =
-      typeof sets.at(-1) === "function"
-        ? (sets.pop() as (opts: ApplicationOptions) => unknown)
-        : null;
+      typeof sets.at(-1) === "function" ? (sets.pop() as (opts: Options) => unknown) : null;
     for (const set of sets as (string | string[])[]) {
       exited = null;
       try {

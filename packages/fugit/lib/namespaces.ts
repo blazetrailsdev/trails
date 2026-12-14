@@ -10,6 +10,7 @@ import type * as ParseModule from "./parse.js";
 export const Fugit = { name: "Fugit" } as {
   name: string;
   VERSION: string;
+  DO_PARSE_ORDER: typeof ParseModule.DO_PARSE_ORDER;
   DAY_S: number;
   YEAR_S: number;
   isostamp: typeof MiscModule.isostamp;
@@ -30,6 +31,7 @@ export const Fugit = { name: "Fugit" } as {
   doParse: typeof ParseModule.doParse;
   parseCronish: typeof ParseModule.parseCronish;
   doParseCronish: typeof ParseModule.doParseCronish;
+  parseMax: typeof ParseModule.parseMax;
   determineType: typeof ParseModule.determineType;
   At: typeof AtModule.At;
   Cron: typeof CronModule.Cron;

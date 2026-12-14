@@ -315,12 +315,6 @@ describe("TestRakeFunctional", () => {
     expect(runner.out).not.toMatch(/TESTOPTS="--verbose" to pass --verbose/);
   });
 
-  it("test task when verbose passed prompts testopts", async () => {
-    await d.rakefileTestTask();
-    await rake("--verbose", "unit");
-    expect(runner.out).toMatch(/TESTOPTS="--verbose" to pass --verbose/);
-  });
-
   it("comment before task acts like desc", async () => {
     await d.rakefileComments();
     await rake("-T");

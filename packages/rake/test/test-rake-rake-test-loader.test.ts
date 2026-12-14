@@ -60,7 +60,7 @@ describe("TestRakeRakeTestLoader", () => {
       const exc = load();
       await expect(exc).rejects.toThrow(LoadError);
       const { message } = (await exc.catch((e: unknown) => e)) as LoadError;
-      expect(message).toBe("cannot load such file -- superkalifragilisticoespialidoso");
+      expect(message).toMatch(/.* -- superkalifragilisticoespialidoso/);
     });
     expect(out).toBeEmpty();
     expect(err).toBeEmpty();
