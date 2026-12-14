@@ -554,6 +554,9 @@ Trails.application.routes().draw(function () { this.get("/pages/home", { to: "pa
       if (html.includes("second note")) break;
     }
     expect(html, server.output).toMatch(/first EDITION +a second note/);
+
+    child!.kill("SIGINT");
+    expect(await server.code).toBe(0);
     expect(server.output).not.toMatch(/LoadError|were not rebuilt/);
   }, 120_000);
 });
