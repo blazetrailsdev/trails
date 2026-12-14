@@ -24,6 +24,12 @@ const stringType = new StringType();
 const intType = new IntType();
 
 describe("QueryAttribute", () => {
+  it("keeps a boxed Float through the deep_dup a mutable type takes", () => {
+    const float = new Number(4);
+
+    expect(new QueryAttribute("rating", float, new ValueType()).valueForDatabase).toBe(float);
+  });
+
   it("value for database is computed once even when the type reports an in-place change", () => {
     let callCount = 0;
     class MutableType extends ValueType<unknown> {
