@@ -6,6 +6,7 @@ export default {
   sources: [{ name: "pg", version: "v1.6.3" }],
   marks: ["arm-throw", "extra-surface", "extra-surface-internal"],
   units: [{ name: "pg", tsRoot: "packages/pg/lib", testRoot: "packages/pg/test/", privates: true }],
+  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-enroll-zero-row-units" },
   unportedFiles: [
     { pattern: "/basic_type_map_based_on_result.rb", package: "pg", reason: NOT_CALLED },
     { pattern: "/basic_type_map_for_queries.rb", package: "pg", reason: NOT_CALLED },
@@ -561,4 +562,12 @@ export default {
       ],
     },
   ],
+  conventions: {
+    rubyFileTsOverrideGroups: [
+      {
+        reason: "The gem's umbrella file (`lib/pg.rb`, scanned one level above libPath) owns real surface, unlike Rails' umbrella files. Without this the default rule would expect `../pg.ts`, outside the package's `lib`.",
+        files: { "pg:../pg.rb": "pg.ts" },
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

@@ -9,4 +9,10 @@ export default {
       testRoot: "examples/chat/packages/surfguard/test/",
     },
   ],
+  exempt: {
+    protocolDefinition: "CONVERGEABLE campfire-example-units-join-parity-gates",
+    protocolCall: "CONVERGEABLE campfire-example-units-join-parity-gates",
+    namingShape: "CONVERGEABLE campfire-example-units-join-parity-gates",
+    callArgsNaming: "CONVERGEABLE campfire-example-units-join-parity-gates",
+  },
 } satisfies PackageParityConfig;

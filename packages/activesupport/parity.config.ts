@@ -169,4 +169,102 @@ export default {
         "The file's other nine cases stay counted.",
     },
   ],
+  conventions: {
+    rubyFileTsOverrideGroups: [
+      { reason: "`ActiveSupport::Inflector`'s methods are folded into `inflector.ts`.", files: { "activesupport:inflector/methods.rb": "inflector.ts" } },
+      {
+        reason: "Real ports that live under a different file name than the Ruby one, found by triaging the buckets #6414 un-hid (RFC 0072). Without these the members read as missing while the TS file next door defines them.",
+        files: { "activesupport:core_ext/string/inflections.rb": "inflector.ts" },
+      },
+      {
+        reason:
+          "Same reopening shape: this file reopens `class Integer` first, so its bucket owns all of Integer's core_ext surface — `ordinalize`/`ordinal` here plus `multiple_of?` (multiple.rb) and `months`/`years` (time.rb). trails splits those across `inflector.ts` and `duration.ts`, so the barrel is the only file that holds the whole bucket.",
+        files: { "activesupport:core_ext/integer/inflections.rb": "index.ts" },
+      },
+      {
+        reason:
+          "`Time`, `Date` and `DateTime` are each first reopened by a different core_ext file — `object/blank.rb:186`, `date/acts_like.rb:5` and `date_time/acts_like.rb:6` — so the three `calculations.rb` reopenings (`time/calculations.rb:11`, `date/calculations.rb:10`, `date_time/calculations.rb:5`) contribute 129 methods to buckets named after files that define none of them. Each has its own receiver and its own file at the path the default rule already produces, and the three entries below are what split those buckets off the first reopenings. `ActiveSupport::JSON` is defined by `json/decoding.rb:12` first, so the module's whole singleton surface — `encode`/`dump` from `json/encoding.rb:16-43` included — buckets there. trails splits the two Ruby modules the way Rails documents them: `ActiveSupport::JSON` on `json.ts`, `ActiveSupport::JSON::Encoding` on `json/encoding.ts`.",
+        files: { "activesupport:json/decoding.rb": "json.ts" },
+      },
+      {
+        reason: "The `Time` arm is the reopening of `Time` itself, ported onto trails' `Time` (`packages/date/lib/time.ts`) by the mixin idiom, so it has its own file; the entry splits the bucket off `object/blank.rb` (Time's first reopening).",
+        files: { "activesupport:core_ext/time/calculations.rb": "core-ext/time/calculations.ts" },
+      },
+      {
+        reason:
+          "The `Date` arm widens through `in_time_zone` before delegating to the `Time` arm (`date/calculations.rb:55-87`), so it has its own receiver — `Temporal.PlainDate` — and its own file. The entry is what splits the bucket off `date/acts_like.rb` (Date's first reopening); the path it names is the one the default rule would produce anyway.",
+        files: { "activesupport:core_ext/date/calculations.rb": "core-ext/date/calculations.ts" },
+      },
+      {
+        reason:
+          "The `DateTime` arm answers a DateTime — a civil date at an offset — where the `Time` arm answers an instant, so it has its own receiver (`Temporal.PlainDateTime | Temporal.ZonedDateTime`) and its own file. As with the `Date` entry above, the path it names is the one the default rule would produce anyway; the entry is what splits the bucket off `date_time/acts_like.rb` (DateTime's first reopening).",
+        files: { "activesupport:core_ext/date_time/calculations.rb": "core-ext/date-time/calculations.ts" },
+      },
+      {
+        reason:
+          "The activesupport `core_ext/*` reopenings. Ruby splits one class's extensions across a file per concern and reopens the class in each; the extractor stamps the entity with whichever reopening came first (`object/blank.rb` for String, `object/duplicable.rb` for Hash, …), so every other file's methods are measured against a TS counterpart that defines none of them. trails collapses each class's core_ext surface into one module — `hash-utils.ts`, `string-utils.ts`, `module-ext.ts` — so the mapping is many Ruby files to the one TS file, the same shape as `inflector.ts` above.",
+        files: { "activesupport:core_ext/hash/keys.rb": "hash-utils.ts", "activesupport:core_ext/hash/reverse_merge.rb": "hash-utils.ts", "activesupport:core_ext/hash/deep_transform_values.rb": "hash-utils.ts", "activesupport:core_ext/object/deep_dup.rb": "hash-utils.ts" },
+      },
+      { reason: "`to_query` is defined on Object, Array and Hash by this one file; trails carries all three arms on the hash helpers.", files: { "activesupport:core_ext/object/to_query.rb": "hash-utils.ts" } },
+      {
+        reason:
+          "`json.rb` reopens ~25 classes to define `as_json` on each, but `Object`, `Time`, `Hash` and friends are all first opened by another core_ext file, so their `as_json` buckets there and is measured against a TS counterpart that has none. `Object#as_json`'s landed on `index.ts` — the barrel the misplaced-file cluster picks for `object/acts_like.rb` — where it paired with `TimeWithZone#asJson`. The entry gives json.rb its own bucket, so every arm is measured against the file trails actually ports them to.",
+        files: {
+          "activesupport:core_ext/object/json.rb": "core-ext/object/json.ts",
+          "activesupport:core_ext/string/filters.rb": "string-utils.ts",
+          "activesupport:core_ext/string/access.rb": "string-utils.ts",
+          "activesupport:core_ext/string/indent.rb": "string-utils.ts",
+          "activesupport:core_ext/string/strip.rb": "string-utils.ts",
+          "activesupport:core_ext/module/attr_internal.rb": "module-ext.ts",
+          "activesupport:core_ext/module/attribute_accessors.rb": "module-ext.ts",
+          "activesupport:core_ext/module/introspection.rb": "module-ext.ts",
+          "activesupport:core_ext/module/delegation.rb": "module-ext.ts",
+          "activesupport:core_ext/module/anonymous.rb": "module-ext.ts",
+        },
+      },
+      { reason: "Range keeps Rails' per-concern file layout in trails, so these map by the default rule — but Range's home bucket is `core_ext/range/each.rb`, so the reopening still needs the entry.", files: { "activesupport:core_ext/range/overlap.rb": "core-ext/range/overlap.ts" } },
+      {
+        reason: "The conversions cluster. Each reopening has its own receiver and its own file, at the path the default rule already produces: `Time#to_fs` and `Date#to_fs` are two different Ruby methods and can only both be ported once they no longer share one TS file.",
+        files: { "activesupport:core_ext/time/conversions.rb": "core-ext/time/conversions.ts", "activesupport:core_ext/date/conversions.rb": "core-ext/date/conversions.ts" },
+      },
+      {
+        reason: "The DateTime arm reads the receiver's own `offset` and Julian day rather than an instant, so it sits on the DateTime receiver next to `date_time/calculations.rb`'s members, at the path the default rule already produces.",
+        files: { "activesupport:core_ext/date_time/conversions.rb": "core-ext/date-time/conversions.ts", "activesupport:core_ext/time/compatibility.rb": "core-ext/time/compatibility.ts", "activesupport:core_ext/date_time/compatibility.rb": "core-ext/date-time/compatibility.ts" },
+      },
+      {
+        reason:
+          "`date_time/acts_like.rb:6` is DateTime's FIRST reopening, so the whole `DateTime` bucket — `preserve_timezone` and `utc_to_local_returns_utc_offset_times`, which `DateAndTime::Compatibility` mixes in from `date_and_time/compatibility.rb` — is stamped with this file's name, which defines neither. trails carries that pair on the one `DateAndTime::Compatibility` module, so the bucket is measured there. (The two `acts_like_*?` markers the file really does define are skipped below.)",
+        files: { "activesupport:core_ext/date_time/acts_like.rb": "core-ext/date-and-time/compatibility.ts", "activesupport:core_ext/time/acts_like.rb": "time-ext.ts" },
+      },
+      {
+        reason: "The String arm is its own file: `String#to_time` / `#to_date` are `time-ext.ts`'s `Time` names on a different receiver, so pointing the bucket here masked the String ports behind the Time ones.",
+        files: {
+          "activesupport:core_ext/string/conversions.rb": "core-ext/string/conversions.ts",
+          "activesupport:core_ext/string/zones.rb": "core-ext/string/zones.ts",
+          "activesupport:core_ext/time/zones.rb": "time-zone-config.ts",
+          "activesupport:core_ext/numeric/time.rb": "duration.ts",
+          "activesupport:core_ext/integer/time.rb": "duration.ts",
+          "activesupport:core_ext/date/blank.rb": "core-ext/object/blank.ts",
+          "activesupport:core_ext/date_time/blank.rb": "core-ext/object/blank.ts",
+          "activesupport:core_ext/pathname/blank.rb": "core-ext/object/blank.ts",
+        },
+      },
+      {
+        reason: "slice.rb's two methods (`slice!`, `extract!`) moved out of the collapsed `hash-utils.ts` onto Rails' own file layout by #6468 / #6499, so the reopening bucket follows them; the path is the one the default rule produces anyway. (`Hash#slice` itself is core Ruby, not this file.)",
+        files: {
+          "activesupport:core_ext/hash/slice.rb": "core-ext/hash/slice.ts",
+          "activesupport:core_ext/hash/except.rb": "hash-utils.ts",
+          "activesupport:core_ext/hash/deep_merge.rb": "hash-utils.ts",
+          "activesupport:core_ext/string/exclude.rb": "string-utils.ts",
+          "activesupport:core_ext/object/with.rb": "core-ext/object/with.ts",
+          "activesupport:core_ext/class/subclasses.rb": "module-ext.ts",
+          "activesupport:core_ext/module/redefine_method.rb": "class-attribute.ts",
+        },
+      },
+      {
+        reason: "`class_attribute` and the `redefine_method` / `redefine_singleton_method` it generates with live in one file here, so the reopening follows redefine_method.rb's entry above rather than claiming its own path.",
+        files: { "activesupport:core_ext/class/attribute.rb": "class-attribute.ts", "activesupport:inflector/transliterate.rb": "transliterate.ts" },
+      },
+    ],
+  },
 } satisfies PackageParityConfig;

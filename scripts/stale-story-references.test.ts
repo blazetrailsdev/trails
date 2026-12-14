@@ -7,10 +7,12 @@ import {
   extractStoryReferences,
   loadStories,
   scanStoryReferences,
+  staleExemptions,
   staleStoryReferences,
   type IndexStory,
 } from "./stale-story-references.js";
 import { resolveTasksDir } from "./tasks/cli.js";
+import parityConfig from "../parity.config.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -209,6 +211,30 @@ describe("stale story references", () => {
     if (scanFailure) throw scanFailure;
     const stale = staleStoryReferences(treeRefs, treeStories);
     expect(stale.map((ref) => `${ref.file}:${ref.line} ${ref.slug}`)).toEqual([]);
+  });
+
+  it("no gate exemption names a story that has landed or does not exist", () => {
+    if (scanFailure) throw scanFailure;
+    expect(staleExemptions(parityConfig.exempt, treeStories)).toEqual([]);
+  });
+
+  it("flags an exemption whose story has landed or does not exist", () => {
+    const stories = [
+      { id: "join-a", status: "done" },
+      { id: "join-b", status: "ready" },
+    ];
+    const exempt = {
+      namingShape: {
+        a: "CONVERGEABLE join-a",
+        b: "CONVERGEABLE join-b",
+        c: "CONVERGEABLE join-c",
+        d: "PERMANENT",
+      },
+    } as const;
+    expect(staleExemptions(exempt, stories)).toEqual([
+      "namingShape.a join-a",
+      "namingShape.c join-c",
+    ]);
   });
 
   it("reads each story's status from its own frontmatter", () => {

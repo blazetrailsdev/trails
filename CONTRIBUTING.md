@@ -336,7 +336,7 @@ Two things are specific to it:
   identifier is spelled, are the local/parameter-identifier dimension surfacing
   through the argument comparison. They are never baselined. In every package
   of the AR require-closure (resolved from `ar-closure.ts`) and in any other
-  package listed in `NAMING_ENROLLED_PACKAGES` (only-grow, RFC 0153) the same gate
+  package whose `parity.config.ts` does not `exempt` it from `callArgsNaming` the same gate
   requires each one to be renamed away or, when the naming taxonomy files it
   permanent, receipted with
   `@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on

@@ -10,10 +10,12 @@ import {
 } from "../lib/api-compare/config.js";
 import {
   checkPackageSources,
+  enrolledUnits,
   findParityConfig,
   libPathsFromConfig,
   loadPackageParityConfigs,
   mergePackageConventions,
+  packageExemptions,
   validatePackageParityConfig,
   loadParityConfig,
   packageRegisterDir,
@@ -188,5 +190,63 @@ describe("package sources and marks", () => {
 
   it("keys each package's declared marks by its register directory", () => {
     expect(parityConfig.marks["packages/arel/parity"]).toContain("param-name");
+  });
+});
+
+describe("gate exemptions", () => {
+  const units = [
+    { name: "a", tsRoot: "packages/a/lib" },
+    { name: "b", tsRoot: "packages/a/lib/b" },
+  ];
+
+  it("enrolls every unit no config exempts", () => {
+    const exempt = packageExemptions([
+      { units, exempt: { namingShape: "PERMANENT", callArgsNaming: { b: "CONVERGEABLE join-b" } } },
+    ]);
+    expect(enrolledUnits({ packages: units, exempt }, "namingShape")).toEqual([]);
+    expect(enrolledUnits({ packages: units, exempt }, "callArgsNaming")).toEqual(["a"]);
+    expect(enrolledUnits({ packages: units, exempt }, "protocolCall")).toEqual(["a", "b"]);
+  });
+
+  it("refuses an unknown gate, a unit the config does not hold, and a receipt of another shape", () => {
+    const exempt = {
+      namingshape: "PERMANENT",
+      protocolCall: "CONVERGEABLE",
+      protocolDefinition: "CONVERGEABLE join-a because it is hard",
+      callArgsNaming: { c: "PERMANENT", a: "later" },
+    };
+    const receipt = "expected `PERMANENT` or `CONVERGEABLE <story-id>`";
+    expect(() => validatePackageParityConfig({ units, exempt }, "x.ts")).toThrow(
+      [
+        "x.ts:",
+        "  exempt: unknown gate `namingshape`",
+        `  exempt.protocolCall: ${receipt}`,
+        `  exempt.protocolDefinition: ${receipt}`,
+        "  exempt.callArgsNaming: no unit `c`",
+        `  exempt.callArgsNaming.a: ${receipt}`,
+      ].join("\n"),
+    );
+  });
+
+  it("exempts exactly these units: the set only shrinks", () => {
+    const protocol = ["chat", "nokogiri", "platform-agent", "surfguard"];
+    const pinned = {
+      protocolDefinition: protocol,
+      protocolCall: protocol,
+      rubyCompatCalls: ["ruby-compat"],
+      namingShape: ["chat", "platform-agent", "surfguard"],
+      callArgsNaming: [
+        ...["actionmailbox", "actionpackversion", "actionview", "autolink", "chat"],
+        ...["erubi", "geared-pagination", "image-processing", "libxml-ruby", "listen", "loofah"],
+        ...["mini-mime", "msgpack", "mysql2", "pg", "platform-agent", "rack-cors", "rackup"],
+        ...["rails-html-sanitizer", "rqrcode", "ruby-compat", "stimulus-rails", "surfguard"],
+        "vite-trails",
+      ],
+    };
+    const exempt = Object.entries(parityConfig.exempt).map(([gate, units]) => [
+      gate,
+      Object.keys(units).sort(),
+    ]);
+    expect(Object.fromEntries(exempt)).toEqual(pinned);
   });
 });

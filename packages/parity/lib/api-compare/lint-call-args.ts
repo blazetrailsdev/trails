@@ -45,6 +45,7 @@
  */
 
 import parityConfig from "../../../../parity.config.js";
+import { enrolledUnits } from "../config.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -103,12 +104,16 @@ const TS_API_PATH = path.join(OUTPUT_DIR, "ts-api.json");
 const AR_CLOSURE_PATH = path.join(OUTPUT_DIR, "ar-closure.json");
 
 /**
- * The packages whose `naming` rows are gated (RFC 0153 §2). Only-grow, like
- * `GATED_PACKAGES` in extra-surface-mark.ts: a package joins in the PR that
- * renamed its convergeable rows away and receipted its permanent ones, and is
- * never removed to turn a red run green.
+ * The packages whose `naming` rows are gated (RFC 0153 §2): every one its
+ * config does not exempt. {@link namingGatedPackages} adds the AR closure,
+ * which is gated whatever a config says. An exempt package joins in the PR that
+ * renamed its convergeable rows away and receipted its permanent ones, and none
+ * is exempted to turn a red run green.
  */
-export const NAMING_ENROLLED_PACKAGES: readonly string[] = parityConfig.enrollment.callArgsNaming;
+export const NAMING_ENROLLED_PACKAGES: readonly string[] = enrolledUnits(
+  parityConfig,
+  "callArgsNaming",
+);
 
 /**
  * The packages whose `naming` rows gate: the AR require-closure — the data

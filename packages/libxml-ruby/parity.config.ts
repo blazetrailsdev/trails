@@ -6,6 +6,7 @@ export default {
   sources: [{ name: "libxml-ruby", version: "6.0.0" }],
   marks: ["unexported"],
   units: [{ name: "libxml-ruby", tsRoot: "packages/libxml-ruby/lib", testRoot: "packages/libxml-ruby/test/", privates: true }],
+  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-enroll-zero-row-units" },
   unportedFiles: [
     { pattern: "/attr_decl.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { pattern: "/html_parser.rb", package: "libxml-ruby", reason: NOT_CALLED },

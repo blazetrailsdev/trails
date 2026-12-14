@@ -6,6 +6,7 @@ export default {
   sources: [{ name: "listen", version: "v3.10.0" }],
   marks: ["block-param", "extra-surface-internal", "param-name"],
   units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true }],
+  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-actionview-listen-enroll" },
   unportedFiles: [
     {
       pattern: "/adapter/base.rb",

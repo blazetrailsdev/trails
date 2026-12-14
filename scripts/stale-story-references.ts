@@ -9,6 +9,7 @@
 // landed stories the same way, so `.md` under the trails tree is scanned too.
 
 import { readdir, readFile } from "node:fs/promises";
+import type { ParityExemptions } from "../packages/parity/lib/config.js";
 import path from "node:path";
 
 // Three or more kebab segments: two-segment names collide with ordinary prose
@@ -197,6 +198,27 @@ export async function scanStoryReferences(repoRoot: string): Promise<StoryRefere
     );
   }
   return refs;
+}
+
+/**
+ * The exemption receipts whose story has landed or does not exist, as
+ * `<gate>.<unit> <story-id>`. They are string values, so the comment scan
+ * above never reads them.
+ */
+export function staleExemptions(
+  exempt: ParityExemptions,
+  stories: readonly IndexStory[],
+): string[] {
+  const statuses = new Map(stories.map((story) => [story.id, story.status]));
+  return Object.entries(exempt).flatMap(([gate, units]) =>
+    Object.entries(units).flatMap(([unit, receipt]) => {
+      if (receipt === "PERMANENT") return [];
+      const id = receipt.slice("CONVERGEABLE ".length);
+      const status = statuses.get(id);
+      const pending = status !== undefined && status !== "done" && status !== "closed";
+      return pending ? [] : [`${gate}.${unit} ${id}`];
+    }),
+  );
 }
 
 export interface IndexStory {
