@@ -87,11 +87,10 @@ export class SMTP {
 
   /** @internal */
   private buildSmtpSession(): NetSMTP {
-    const { enableStarttls, enableStarttlsAuto } = this.settings;
     if (
       this.isSmtpTls() &&
-      ((enableStarttls != null && enableStarttls !== false) ||
-        (enableStarttlsAuto != null && enableStarttlsAuto !== false))
+      ((this.settings.enableStarttls != null && this.settings.enableStarttls !== false) ||
+        (this.settings.enableStarttlsAuto != null && this.settings.enableStarttlsAuto !== false))
     ) {
       throw new ArgumentError(
         ":enable_starttls and :tls are mutually exclusive. Set :tls if you're on an SMTPS connection. Set :enable_starttls if you're on an SMTP connection and using STARTTLS for secure TLS upgrade.",

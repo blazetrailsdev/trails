@@ -2,6 +2,10 @@ import "./constants.generated.js";
 import "./network.js";
 import "./fields.js";
 import "./elements.js";
+import { Mail } from "./mail.js";
+
+Mail.registerAutoload("Envelope", "envelope");
+
 export { Encodings, UnknownEncodingType } from "./encodings.js";
 export { TransferEncoding } from "./encodings/transfer-encoding.js";
 export { Identity } from "./encodings/identity.js";
