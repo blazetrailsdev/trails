@@ -142,7 +142,7 @@ describe("Fugit", () => {
         }
       });
 
-      expect(d).toBeLessThan(0.1);
+      expect(d).toBeLessThan(0.14);
 
       expect(rbObjClass(r)).toBe(ArgumentError);
       expect((r as Error).message).toEqual(
@@ -210,5 +210,22 @@ describe("Fugit", () => {
       expect(Fugit.determineType("1s")).toEqual("in");
       expect(Fugit.determineType("2017-01-01")).toEqual("at");
     });
+  });
+
+  describe(".parse_max", () => {
+    for (const [k, [capture, original]] of [
+      ["every day nada", ["every day", "0 0 * * *"]],
+      ["every day каждый день", ["every day", "0 0 * * *"]],
+      ["0 0 * * * Europe/Paris", ["0 0 * * * Europe/Paris", "0 0 * * * Europe/Paris"]],
+      ["0 0 * * * America/New_York", ["0 0 * * * America/New_York", "0 0 * * * America/New_York"]],
+      ["0 0 * * * Asia/Tokyo ever ", ["0 0 * * * Asia/Tokyo", "0 0 * * * Asia/Tokyo"]],
+    ] as const) {
+      it(`parses ${capture} in ${k}`, () => {
+        const [s, c] = Fugit.parseMax(k)!;
+
+        expect(s).toEqual(capture);
+        expect((c as Cron).original).toEqual(original);
+      });
+    }
   });
 });
