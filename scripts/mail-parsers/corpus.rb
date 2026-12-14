@@ -1,5 +1,5 @@
 # Usage: ruby scripts/mail-parsers/corpus.rb packages/mail/test/parsers/fixtures/corpus.ts
-$LOAD_PATH.unshift File.expand_path("../../vendor/mail/2.8.1/lib", __dir__)
+$LOAD_PATH.unshift File.expand_path("../../vendor/mail/2.9.0/lib", __dir__)
 require "json"
 require "mail"
 require "mail/parsers"

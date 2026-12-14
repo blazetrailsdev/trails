@@ -1,0 +1,11 @@
+$ pnpm vendor:recite --check
+would recite .gitattributes
+would recite .prettierignore
+would recite CLAUDE.md
+would recite packages/mail/test/fields/content-type-field.test.ts
+would recite packages/parity/lib/package-summary.ts
+would recite packages/ruby-compat/lib/string/method-table.ts
+would recite scripts/layout/server-path-closure.ts
+would recite scripts/mail-parsers/corpus.rb
+would recite scripts/mail-parsers/generate.ts
+9 file(s) carry a citation to recite

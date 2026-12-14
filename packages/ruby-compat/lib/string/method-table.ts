@@ -560,7 +560,7 @@ export function strip(str: string): string {
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `String#rstrip`, which mail's
- * generated parsers call (`vendor/mail/2.8.1/lib/mail/parsers/envelope_from_parser.rb`).
+ * generated parsers call (`vendor/mail/2.9.0/lib/mail/parsers/envelope_from_parser.rb`).
  */
 export function rstrip(str: string): string {
   return str.replace(RSTRIP, "");

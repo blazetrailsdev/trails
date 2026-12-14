@@ -6,7 +6,7 @@ import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { classModule, include } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, rbSetClassPathString, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbSetClassPathString, rtest, toS } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
@@ -86,7 +86,7 @@ const sixties = [
     "nineteen",
   ],
   ...flatten(
-    ["twenty", "thirty", "fourty", "fifty"].map((a) =>
+    ["twenty", "thirty", "forty", "fifty"].map((a) =>
       [null, ...oneToNine].map((b) => [a, b].filter((e) => e != null).join("-")),
     ),
   ),
@@ -326,7 +326,7 @@ export class Parser {
   }
 
   ampm(this: ModuleMethods, i: Input): Tree {
-    return this.rex(":ampm", i, /[ \t]*(am|pm|noon|midday|midnight)/i);
+    return this.rex(":ampm", i, /[ \t]*(am|AM|pm|PM|[Nn]oon|[Mm]idday|[Mm]idnight)/);
   }
   dark(this: ModuleMethods, i: Input): Tree {
     return this.rex(":dark", i, /[ \t]*dark/i);
@@ -767,6 +767,8 @@ export class Slot {
 }
 
 export class SlotGroup {
+  static SLASH_REGEX = Object.freeze(/^(\d+|\*)\/(\d+)$/m);
+
   /** @internal */
   declare protected _slots: Record<string, Slot>;
   /** @internal */
@@ -890,11 +892,14 @@ export class SlotGroup {
 
   /** @internal */
   protected restrict(a: unknown[][], cron: Cron | null): Cron | null {
+    let m: RegExpMatchArray | null;
+    const a00 = a[0] != null && !rbEqual(a[0], [0]) ? a[0][0] : null;
+    if ((m = (rtest(a00) ? (a00 as string) : "").match(SlotGroup.SLASH_REGEX))) {
+      if (!new Range(1, 60).isInclude(toI(m[1]) as number)) return null;
+    }
     const a10 = a[1] != null ? a[1][0] : null;
-    const m = (a10 != null && a10 !== false ? (a10 as string) : "").match(/^(\d+|\*)\/(\d+)$/);
-    if (m) {
-      const sla = toI(m[1]) as number;
-      if (![1, 2, 3, 4, 5, 6, 8, 12].includes(sla)) return null;
+    if ((m = (rtest(a10) ? (a10 as string) : "").match(SlotGroup.SLASH_REGEX))) {
+      if (![1, 2, 3, 4, 5, 6, 8, 12].includes(toI(m[1]) as number)) return null;
     }
 
     return cron;

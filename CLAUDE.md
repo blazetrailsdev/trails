@@ -1581,10 +1581,11 @@ nothing else. Ruled by the operator on 2026-12-08 (trails#11275).
 ## RubyGems is not ported (`Gem::Deprecate`)
 
 RubyGems is Ruby's package manager; trails ships through npm, so a gem body's
-RubyGems machinery has no port. `Mail::CheckDeliveryParams`'
-`extend Gem::Deprecate` and its six `deprecate` calls
-(`vendor/mail/2.8.1/lib/mail/check_delivery_params.rb:8-62`) are omitted, and
-the methods are plain ports. ruby-compat keeps only the `Gem::Deprecate.skip`
+RubyGems machinery has no port. `RQRCodeCore::QRCode`'s
+`extend Gem::Deprecate` and its `deprecate` call
+(`vendor/rqrcode_core/v2.1.0/lib/rqrcode_core/qrcode/qr_code.rb:157-159`) are
+omitted, and the method is a plain port, as `Mail::CheckDeliveryParams`' were
+until mail 2.9.0 removed that module. ruby-compat keeps only the `Gem::Deprecate.skip`
 state `Gem::Version` reads. Ruled by the operator on 2026-11-12 (trails#10021).
 
 ## Node's event loop stands in for Action Cable's nio4r selector (`StreamEventLoop`, `Stream#write`)
@@ -2129,7 +2130,7 @@ load itself before its first parse, as tests do in a setup file; an unawaited
 read is a plain `TypeError` at the call site.
 
 The third is the `File.open(filename, 'rb')` read in mail's
-`UnicodeDatabase#load` (`vendor/mail/2.8.1/lib/mail/multibyte/unicode.rb:354-358`):
+`UnicodeDatabase#load` (`vendor/mail/2.9.0/lib/mail/multibyte/unicode.rb:354-358`):
 `Mail.loadPath["mail/multibyte/unicode_tables"]` reads `unicode_tables.dat`
 once and seats the bytes, and `load` stays synchronous
 (`action_mailer.require_mail_unicode_tables`). A module-level `await` in

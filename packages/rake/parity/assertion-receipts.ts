@@ -26,15 +26,6 @@ export const rake: Record<string, AssertionReceipt[]> = {
         'test_rake_linked_list.rb:69 inspects Symbol items as `:one`; a Ruby Symbol is a JS string, so the items inspect as Strings (CLAUDE.md § "A Ruby Symbol is a JS string, never a JS `Symbol`")',
     },
   ],
-  "rake:test_rake_rake_test_loader.rb › TestRakeRakeTestLoader › load error raised implicitly": [
-    {
-      kind: "assert_equal",
-      value: "s:no such file to load -- superkalifragilisticoespialidoso",
-      as: null,
-      reason:
-        'test_rake_rake_test_loader.rb:52-56 runs that arm only on `RUBY_ENGINE == "jruby"`; Node has no JRuby to assert against.',
-    },
-  ],
   "rake:test_rake_test_task.rb › TestRakeTestTask › run code rake": [
     {
       kind: "assert_includes",

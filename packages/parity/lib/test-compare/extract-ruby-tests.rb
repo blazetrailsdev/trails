@@ -394,6 +394,17 @@ class TestExtractor
       end
     end
 
+    if inner.is_a?(Array) && inner[0] == :command_call &&
+        ident_name(inner[3]) == "describe" && const_name_from_args(inner[1]) == "RSpec"
+      desc = extract_first_string(inner[4])
+      if desc
+        @describe_stack.push(desc)
+        walk(block) if block.is_a?(Array)
+        @describe_stack.pop
+        return
+      end
+    end
+
     # Check if inner is a method_add_arg (parenthesized form)
     if inner.is_a?(Array) && inner[0] == :method_add_arg
       if inner[1].is_a?(Array) && inner[1][0] == :fcall

@@ -1,8 +1,8 @@
 import { Mail } from "./mail.js";
 
 const MAJOR = 2;
-const MINOR = 8;
-const PATCH = 1;
+const MINOR = 9;
+const PATCH = 0;
 const BUILD = null;
 
 const STRING = [MAJOR, MINOR, PATCH, BUILD].filter((x) => x != null).join(".");

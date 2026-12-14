@@ -31,7 +31,7 @@ import { zoneinfoEnv } from "../tzdata-zoneinfo.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VENDOR = path.resolve(HERE, "../../vendor");
-const GEMS = "fugit/v1.11.1 raabro/v1.4.0 et-orbi/v1.4.0 chronic/v0.10.2".split(" ");
+const GEMS = "fugit/v1.12.1 raabro/v1.4.0 et-orbi/v1.4.0 chronic/v0.10.2".split(" ");
 
 type Case =
   | { k: "parse" | "eo"; s: string; label?: string }

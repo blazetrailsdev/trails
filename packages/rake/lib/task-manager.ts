@@ -1,6 +1,7 @@
 import { formatter, SpellChecker } from "@blazetrails/did-you-mean";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Method } from "@blazetrails/ruby-compat/method";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classModule, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
 import { flatten, rbCheckArrayType } from "@blazetrails/ruby-compat/array";
@@ -11,10 +12,12 @@ import { rbStrSub } from "@blazetrails/ruby-compat/string/sub";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { toA } from "@blazetrails/ruby-compat/enumerable";
-import type { Application, ApplicationOptions } from "./application.js";
+import type { Application } from "./application.js";
 import { ext as stringExt, pathmap } from "./ext/string.js";
+import { fromPathname } from "./file-list.js";
 import { FileTask } from "./file-task.js";
 import { NameSpace } from "./name-space.js";
+import type { Options } from "./options.js";
 import { Rake } from "./rake-module.js";
 import { RuleRecursionOverflowError } from "./rule-recursion-overflow-error.js";
 import { Scope } from "./scope.js";
@@ -40,7 +43,7 @@ export class TaskManager {
   /** @internal */
   declare _seed: number | undefined;
   declare threadPool: Application["threadPool"];
-  declare options: ApplicationOptions;
+  declare options: Options;
   declare trace: Application["trace"];
 
   createRule(...args: unknown[]): void {
@@ -343,6 +346,8 @@ export class TaskManager {
           return source === ext ? stringExt(taskName, ext) : source;
         }
         return ext;
+      } else if (ext instanceof Pathname) {
+        return fromPathname(ext);
       } else if (typeof ext === "function" || ext instanceof Method) {
         const arity = ext instanceof Method ? ext.arity() : ext.length;
         return arity === 1 ? rbProcCall(ext, taskName) : rbProcCall(ext);

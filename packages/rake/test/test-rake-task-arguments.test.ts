@@ -41,6 +41,7 @@ describe("TestRakeTaskArguments", () => {
 
   it("deconstruct keys", () => {
     const ta = new TaskArguments(["a", "b", "c"], [1, 2, 3]);
+    expect(ta.deconstructKeys(null)).toEqual({ a: 1, b: 2, c: 3 });
     expect(ta.deconstructKeys(["a", "b"])).toEqual({ a: 1, b: 2 });
   });
 
