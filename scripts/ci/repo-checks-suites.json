@@ -48,6 +48,7 @@
     "packages/parity/test/unported-overmatch.test.ts",
     "scripts/actionview-test-case-dist.test.ts",
     "scripts/ci-suite-coverage.test.ts",
+    "scripts/ci/rerun-for-label.test.mjs",
     "scripts/ci/sql-lanes.test.mjs",
     "scripts/closing-story-references.test.ts",
     "scripts/fixtures-compare/compare.test.ts",

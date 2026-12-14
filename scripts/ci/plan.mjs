@@ -29,8 +29,8 @@ export const NIGHTLY = "0 7 * * *";
 
 /**
  * The PR labels that change what CI runs. Any other label (the review-cycle
- * labels btwhooks applies) must not restart CI; ci.yml's `concurrency.group`
- * gives such a `labeled` run a group of its own.
+ * labels btwhooks applies) must not start CI; ci-label.yml re-runs the commit's
+ * CI run for these only.
  */
 export const OPT_IN_LABELS = [
   "run-parity-sqlite",

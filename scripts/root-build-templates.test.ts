@@ -4,13 +4,15 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { STEPS, runScript, runSteps } from "./build-templates.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("root build", () => {
   it("runs every package's build:templates", async () => {
     const root = JSON.parse(await readFile(path.join(REPO_ROOT, "package.json"), "utf8"));
-    const missing: string[] = [];
+    expect(root.scripts.build).toContain("tsc --build && node scripts/build-templates.mjs");
+    const scripts: Record<string, string> = {};
     for (const dir of await readdir(path.join(REPO_ROOT, "packages"))) {
       let manifest: { scripts?: Record<string, string> };
       try {
@@ -20,11 +22,40 @@ describe("root build", () => {
       } catch {
         continue;
       }
-      if (manifest.scripts?.["build:templates"] == null) continue;
-      if (!root.scripts.build.includes(`pnpm -C packages/${dir} build:templates`))
-        missing.push(dir);
+      for (const name of ["build:templates", "build:values", "build:db"]) {
+        const script = manifest.scripts?.[name];
+        if (script != null) scripts[`${dir} ${name}`] = script;
+      }
     }
-    expect(missing).toEqual([]);
+    expect(STEPS.map((step) => step.join(" ")).sort()).toEqual(Object.keys(scripts).sort());
+    // runScript splits on " && " and spaces, as no script quotes either in a
+    // command it runs itself.
+    for (const [step, script] of Object.entries(scripts)) {
+      for (const command of script.split(" && ")) {
+        expect(command.split('"').length % 2, `${step}: ${command}`).toBe(1);
+        if (command.includes("trails-tsc-views"))
+          expect(command, step).toMatch(/^trails-tsc-views [\w./ -]+$/);
+      }
+    }
+  });
+
+  it("stops a script at its first failing command", async () => {
+    const ran: string[] = [];
+    const sh = async (command: string) => (ran.push(command), command === "false" ? 3 : 0);
+    const views = async (argv: string[]) => (ran.push(argv.join(",")), 0);
+    expect(await runScript("cp a b && trails-tsc-views build --in-place", sh, views)).toBe(0);
+    expect(await runScript("false && trails-tsc-views build", sh, views)).toBe(3);
+    expect(ran).toEqual(["cp a b", "build,--in-place", "false"]);
+  });
+
+  it("runs every step and names the ones that failed", async () => {
+    const ran: string[] = [];
+    const worker = {
+      run: async ([name]: string[]) => (ran.push(name), name === "b" ? 1 : 0),
+    };
+    const steps = ["a", "b", "c"].map((name) => [name, "build:templates"]);
+    expect(await runSteps(steps, [worker, worker], () => {})).toEqual(["b build:templates"]);
+    expect(ran.sort()).toEqual(["a", "b", "c"]);
   });
 
   it("renders the DebugExceptions routing-error page from the built dist", async () => {

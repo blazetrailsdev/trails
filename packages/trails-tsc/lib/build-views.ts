@@ -38,6 +38,7 @@ export interface BuildViewsOptions {
   outDir?: string;
   inPlace?: boolean;
   types?: boolean;
+  sourceFiles?: Map<string, ts.SourceFile | undefined>;
 }
 
 export interface BuildViewsResult {
@@ -205,7 +206,7 @@ async function compileViews(
   }
   const shimPaths = [...views, ...handled].map((v) => v.outBase + ".ts");
   if (shimPaths.length > 0) {
-    const host = cachingHost(outViews);
+    const host = cachingHost(outViews, opts.sourceFiles);
     const helperFiles = helpers.map((file) => path.join(appDir, "helpers", file));
     const roots = [
       ...shimPaths,
@@ -646,10 +647,12 @@ const EMIT_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ESNext,
 };
 
-function cachingHost(outViews: string): ts.CompilerHost {
+function cachingHost(
+  outViews: string,
+  parsed = new Map<string, ts.SourceFile | undefined>(),
+): ts.CompilerHost {
   const host = ts.createCompilerHost(EMIT_OPTIONS, true);
   const getSourceFile = host.getSourceFile.bind(host);
-  const parsed = new Map<string, ts.SourceFile | undefined>();
   host.getSourceFile = (fileName, ...rest) => {
     if (path.resolve(fileName).startsWith(outViews + path.sep))
       return getSourceFile(fileName, ...rest);
