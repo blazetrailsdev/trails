@@ -390,7 +390,8 @@ Open `http://localhost:3927/posts` and the scaffold works as it does in Rails:
   `422 ActionController::InvalidAuthenticityToken`.
 - Edits to a model or a controller show on the next request, with no restart.
   Edits to a view show once `bin/trails build` has rebuilt it, which `bin/dev`
-  does for you as you save.
+  does for you as you save. For now, a request that arrives before the rebuild
+  finishes keeps the old view until you save it again.
 
 `GET /posts`, with the development-mode `<!-- BEGIN … -->` / `<!-- END … -->`
 template comments and blank lines stripped:
