@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Range } from "@blazetrails/ruby-compat/range";
-import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
+import { rbStrRindexM } from "@blazetrails/ruby-compat/string/method-table";
 import { strSlice } from "@blazetrails/ruby-compat/string/slice";
 import { strlen } from "@blazetrails/ruby-compat/string/support";
 export { isBlank, isPresent } from "./core-ext/object/blank.js";
@@ -22,9 +22,8 @@ export function truncate(
 
   const stop =
     options.separator != null
-      ? ((rbStrSend(str, "rindex", options.separator, lengthWithRoomForOmission)[0] as
-          | number
-          | null) ?? lengthWithRoomForOmission)
+      ? (rbStrRindexM(str, options.separator, lengthWithRoomForOmission) ??
+        lengthWithRoomForOmission)
       : lengthWithRoomForOmission;
 
   return `${strSlice(str, 0, stop)}${omission}`;

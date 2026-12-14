@@ -131,7 +131,7 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
     upto: rbStrUpto,
     index: rbStrIndexM,
     byteindex: (self, ...args) => rbStrByteindexM(self.string, ...args),
-    rindex: rbStrRindexM,
+    rindex: (self, ...args) => rbStrRindexM(self.string, ...args),
     byterindex: (self, ...args) => rbStrByterindexM(self.string, ...args),
     replace: rbDefineMethod(1, (self, str2) => (self.string = stringValue(str2))),
     clear: rbDefineMethod(0, (self) => (self.string = "")),
@@ -867,10 +867,14 @@ function rbStrIndexM(self: StringReceiver, ...args: unknown[]): number | null {
   return null;
 }
 
-/** `String#rindex` (`vendor/ruby/v3.3.11/string.c:4320` `rb_str_rindex_m`). */
-function rbStrRindexM(self: StringReceiver, ...args: unknown[]): number | null {
+/**
+ * `String#rindex` (`vendor/ruby/v3.3.11/string.c:4320` `rb_str_rindex_m`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbStrRindexM(str: string, ...args: unknown[]): number | null {
   checkArity(args.length, 1, 2);
-  const str = self.string;
   const [sub, initpos] = args;
   const len = strlen(str);
   let pos: number;

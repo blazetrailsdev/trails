@@ -333,7 +333,7 @@ describe("RangeTest", () => {
       instantFromDate(new Date(Date.UTC(2006, 10, 28, 10, 30))),
       TimeZone.find("Eastern Time (US & Canada)")!,
     );
-    expect(() => [...new Range(twz.minus(hours(1)), twz).each()]).toThrow(TypeError);
+    expect(() => new Range(twz.minus(hours(1)), twz).each(() => {})).toThrow(TypeError);
   });
 
   it("step on time with zone", () => {
@@ -341,7 +341,7 @@ describe("RangeTest", () => {
       instantFromDate(new Date(Date.UTC(2006, 10, 28, 10, 30))),
       TimeZone.find("Eastern Time (US & Canada)")!,
     );
-    expect(() => [...new Range(twz.minus(hours(1)), twz).step(1)]).toThrow(TypeError);
+    expect(() => new Range(twz.minus(hours(1)), twz).step(1, () => {})).toThrow(TypeError);
   });
 
   it("cover on time with zone", () => {

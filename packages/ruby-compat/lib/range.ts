@@ -75,16 +75,20 @@ function checkStepDomain(step: number): void {
  * such method on the built-ins a Range is built over, so the discrete types
  * trails ranges actually carry are spelled out. `Date#succ` is +1 day
  * (`vendor/ruby/v3.3.11/ext/date/date_core.c` `d_lite_next`).
- *
- * A type with no `succ` is Ruby's `!discrete_object_p` arm, which raises
- * `TypeError: can't iterate from <class>`.
  */
 function objSucc<T>(v: T): T {
   if (typeof v === "string") return succ(v) as T;
   if (typeof v === "number") return (v + 1) as T;
   if (rbObjRespondTo(v, "succ")) return (v as { succ(): T }).succ();
-  if (rbObjRespondTo(v, "add")) return (v as { add(d: { days: number }): T }).add({ days: 1 });
-  throw new TypeError(`can't iterate from ${rbObjClassname(v)}`);
+  return (v as { add(d: { days: number }): T }).add({ days: 1 });
+}
+
+/**
+ * `discrete_object_p` (`vendor/ruby/v3.3.11/range.c:346`), over the types
+ * {@link objSucc} steps. `range_step` and `range_each` ask it before they yield.
+ */
+function discreteObjectP(obj: unknown): boolean {
+  return typeof obj === "string" || rbObjRespondTo(obj, "succ") || rbObjRespondTo(obj, "add");
 }
 
 /**
@@ -547,7 +551,9 @@ function* _rangeStepValues<T>(range: Range<T>, step: number): Generator<T> {
       v = numericPlus(b, numericMul(i, step));
     }
   } else {
-    if (b === null) throw new TypeError("can't iterate from NilClass");
+    if (!discreteObjectP(b)) {
+      throw new TypeError(`can't iterate from ${rbObjClassname(b)}`);
+    }
     /* `step_i_iter` (`vendor/ruby/v3.3.11/range.c:312-325`) counts DOWN from `iter[0]`,
        which `range_step` seeds at 1 (`:465`), and reseeds it to `step` on each
        yield. So the first element always yields, and a fractional step never
