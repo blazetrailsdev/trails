@@ -22,14 +22,14 @@ export const Callbacks = {
       cref.set(exports[cref.cname]);
       await constAdded(cref.mod, cref.cname);
 
-      if (this.logger != null) this.log(`constant ${cref} loaded from file ${file}`);
+      this.log(() => `constant ${cref} loaded from file ${file}`);
       if (this.isReloadingEnabled()) this.toUnload[file] = cref;
       if (Object.keys(this.onLoadCallbacks).length !== 0) {
         await this.runOnLoadCallbacks(cref.path(), cref.get(), file);
       }
     } else {
       const msg = `expected file ${file} to define constant ${cref}, but didn't`;
-      if (this.logger != null) this.log(msg);
+      this.log(() => msg);
 
       cref.remove();
 
@@ -46,7 +46,7 @@ export const Callbacks = {
       delete this.autoloads[dir];
       if (cref != null) {
         const implicitNamespace = cref.set({});
-        if (this.logger != null) this.log(`module ${cref} autovivified from directory ${dir}`);
+        this.log(() => `module ${cref} autovivified from directory ${dir}`);
 
         if (this.isReloadingEnabled()) this.toUnload[dir] = cref;
 
@@ -65,7 +65,9 @@ export const Callbacks = {
   async onNamespaceLoaded(this: Loader, cref: Cref, namespace: object): Promise<void> {
     const dirs = this.namespaceDirs.delete(cref);
     if (dirs != null) {
-      for (const dir of dirs) await this.defineAutoloadsForDir(dir, namespace);
+      for (const dir of dirs) {
+        await this.defineAutoloadsForDir(dir, namespace, { external: false });
+      }
     }
   },
 

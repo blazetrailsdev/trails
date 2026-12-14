@@ -69,14 +69,16 @@ describe("TestAllExpectedCpaths", () => {
     });
   });
 
-  it("includes shadowed files", async () => {
-    const files = fileList("rd1/x.ts", "rd2/x.ts");
+  it("includes conflicting files", async () => {
+    const files = fileList("rd1/m/x.ts", "rd2/m/x.ts");
     await withSetup(loader, files, {}, async () => {
       await expectedCpaths({
         rd1: "Object",
-        "rd1/x.ts": "X",
         rd2: "Object",
-        "rd2/x.ts": "X",
+        "rd1/m": "M",
+        "rd2/m": "M",
+        "rd1/m/x.ts": "M::X",
+        "rd2/m/x.ts": "M::X",
       });
     });
   });

@@ -255,7 +255,7 @@ export async function walkConstants(dir: string): Promise<Map<string, string>> {
   const src = srcRoot(dir);
   const rows = new Map<string, string>();
   const walk = async (subdir: string): Promise<void> => {
-    await loader.ls(subdir, async (_basename, abspath, ftype) => {
+    await loader._fs.ls(subdir, {}, async (_basename, abspath, ftype) => {
       if (ftype === "directory") return walk(abspath);
       const source = await getFs().readFile(abspath, "utf8");
       const file = abspath.slice(src.length + 1);

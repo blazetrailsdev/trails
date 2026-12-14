@@ -6,18 +6,29 @@ import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { NameError as RubyNameError } from "@blazetrails/ruby-compat/name-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import { extend, type Extended, include, type Included } from "@blazetrails/ruby-compat/include";
+import {
+  constSourceLocation,
+  extend,
+  type Extended,
+  include,
+  type Included,
+} from "@blazetrails/ruby-compat/include";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { type Pathname } from "@blazetrails/ruby-compat/pathname";
-import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Cref } from "./cref.js";
 import { Map } from "./cref/map.js";
-import { ReloadingDisabledError, Error as ZeitwerkError, SetupRequired } from "./error.js";
+import {
+  ConflictingNamespaceDefinitionError,
+  ReloadingDisabledError,
+  Error as ZeitwerkError,
+  SetupRequired,
+} from "./error.js";
 import { Inflector } from "./inflector.js";
 import { Callbacks } from "./loader/callbacks.js";
 import { Config } from "./loader/config.js";
 import { EagerLoad } from "./loader/eager-load.js";
+import { FileSystem } from "./loader/file-system.js";
 import { Helpers } from "./loader/helpers.js";
 import {
   configurationDigest,
@@ -27,8 +38,6 @@ import {
 } from "./loader/manifest.js";
 import { RealModName } from "./real-mod-name.js";
 import { Registry } from "./registry.js";
-
-const MUTEX = new Mutex();
 
 export type Logger =
   | ((message: string) => unknown)
@@ -44,6 +53,7 @@ export interface Loader
     Included<typeof Config>,
     Included<typeof EagerLoad> {
   tag: string;
+  nsfile: string | null;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -69,6 +79,31 @@ export interface Loader
    * @noRailsEquivalent PERMANENT
    */
   __roots: Loader["roots"];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  __isIgnoredPath: Loader["isIgnoredPath"];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  __isRootDir: Loader["isRootDir"];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  __isCollapse: Loader["isCollapse"];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  __isCollapseParent: Loader["isCollapseParent"];
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  __log: Loader["log"];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
@@ -101,10 +136,12 @@ export class Loader {
   /** @internal */ _tag: string | null;
   /** @internal */ _initializedAt: Date;
   /** @internal */ roots: Record<string, object>;
+  /** @internal */ _nsfile: string | null;
   /** @internal */ ignoredGlobPatterns: Set<string>;
   /** @internal */ ignoredPaths: Set<string>;
   /** @internal */ collapseGlobPatterns: Set<string>;
   /** @internal */ collapseDirs: Set<string>;
+  /** @internal */ collapseParents: Set<string>;
   /** @internal */ eagerLoadExclusions: Set<string>;
   /** @internal */ _reloadingEnabled: boolean;
   /** @internal */ onSetupCallbacks: (() => unknown)[];
@@ -129,6 +166,7 @@ export class Loader {
   }
   /** @internal */ _setup: boolean;
   /** @internal */ _eagerLoaded: boolean;
+  /** @internal */ _fs: FileSystem;
   /** @internal */ mutex: Mutex;
   /** @internal */ dirsAutoloadMonitor: Monitor;
   /**
@@ -157,10 +195,12 @@ export class Loader {
     this._tag = null;
     this._initializedAt = new Date();
     this.roots = {};
+    this._nsfile = null;
     this.ignoredGlobPatterns = new Set();
     this.ignoredPaths = new Set();
     this.collapseGlobPatterns = new Set();
     this.collapseDirs = new Set();
+    this.collapseParents = new Set();
     this.eagerLoadExclusions = new Set();
     this._reloadingEnabled = false;
     this.onSetupCallbacks = [];
@@ -175,6 +215,7 @@ export class Loader {
     this.shadowedFiles = new Set();
     this._setup = false;
     this._eagerLoaded = false;
+    this._fs = new FileSystem(this);
 
     this.mutex = new Mutex();
     this.dirsAutoloadMonitor = new Monitor();
@@ -194,7 +235,7 @@ export class Loader {
       } else {
         const roots = await this.actualRoots();
         for (const [rootDir, rootNamespace] of Object.entries(roots)) {
-          await this.defineAutoloadsForDir(rootDir, rootNamespace);
+          await this.defineAutoloadsForDir(rootDir, rootNamespace, { external: true });
         }
       }
 
@@ -204,66 +245,69 @@ export class Loader {
     });
   }
 
-  /** @inventedArm _installResolveHook — PERMANENT */
   async unload(): Promise<void> {
     await this.mutex.synchronize(async () => {
       if (!this._setup) throw new SetupRequired();
-
-      const unloadedFiles = new Set<string>();
-
-      for (const [abspath, cref] of Object.entries(this.autoloads)) {
-        if (cref.isAutoload() != null) {
-          this.unloadAutoload(cref);
-        } else {
-          this.unloadCref(cref);
-          if (await this.isRuby(abspath)) unloadedFiles.add(abspath);
-        }
-      }
-
-      for (const [abspath, cref] of Object.entries(this.toUnload)) {
-        if (Object.keys(this.onUnloadCallbacks).length !== 0) {
-          let value: unknown;
-          let defined = true;
-          try {
-            value = cref.get();
-          } catch (error) {
-            if (!(error instanceof RubyNameError)) throw error;
-            defined = false;
-          }
-          if (defined) await this.runOnUnloadCallbacks(cref, value, abspath);
-        }
-
-        this.unloadCref(cref);
-        if (await this.isRuby(abspath)) unloadedFiles.add(abspath);
-      }
-
-      if (unloadedFiles.size !== 0) {
-        LOADED_FEATURES.splice(
-          0,
-          LOADED_FEATURES.length,
-          ...LOADED_FEATURES.filter((file) => !unloadedFiles.has(file)),
-        );
-      }
-
-      this.autoloads = {};
-      this.autoloadedDirs.length = 0;
-      this.toUnload = {};
-      this.namespaceDirs.clear();
-      this.shadowedFiles.clear();
-
-      this.unregisterInceptions();
-      this.unregisterExplicitNamespaces();
-
-      Registry.autoloads.unregisterLoader(this);
-
-      this._setup = false;
-      this._eagerLoaded = false;
-      this._generation += 1;
-      for (const realRoot of Object.keys(this._realRoots)) {
-        _generations.set(realRoot, this._generation);
-      }
-      await _installResolveHook(this);
+      await this.__unload();
     });
+  }
+
+  /** @inventedArm _installResolveHook — PERMANENT */
+  async __unload(): Promise<void> {
+    const unloadedFiles = new Set<string>();
+
+    for (const [abspath, cref] of Object.entries(this.autoloads)) {
+      if (cref.isAutoload() != null) {
+        this.unloadAutoload(cref);
+      } else {
+        this.unloadCref(cref);
+        if (this._fs.isRbExtension(abspath)) unloadedFiles.add(abspath);
+      }
+    }
+
+    for (const [abspath, cref] of Object.entries(this.toUnload)) {
+      if (Object.keys(this.onUnloadCallbacks).length !== 0) {
+        let value: unknown;
+        let defined = true;
+        try {
+          value = cref.get();
+        } catch (error) {
+          if (!(error instanceof RubyNameError)) throw error;
+          defined = false;
+        }
+        if (defined) await this.runOnUnloadCallbacks(cref, value, abspath);
+      }
+
+      this.unloadCref(cref);
+      if (this._fs.isRbExtension(abspath)) unloadedFiles.add(abspath);
+    }
+
+    if (unloadedFiles.size !== 0) {
+      LOADED_FEATURES.splice(
+        0,
+        LOADED_FEATURES.length,
+        ...LOADED_FEATURES.filter((file) => !unloadedFiles.has(file)),
+      );
+    }
+
+    this.autoloads = {};
+    this.autoloadedDirs.length = 0;
+    this.toUnload = {};
+    this.namespaceDirs.clear();
+    this.shadowedFiles.clear();
+
+    this.unregisterInceptions();
+    this.unregisterExplicitNamespaces();
+
+    Registry.autoloads.unregisterLoader(this);
+
+    this._setup = false;
+    this._eagerLoaded = false;
+    this._generation += 1;
+    for (const realRoot of Object.keys(this._realRoots)) {
+      _generations.set(realRoot, this._generation);
+    }
+    await _installResolveHook(this);
   }
 
   async reload(): Promise<void> {
@@ -277,6 +321,7 @@ export class Loader {
     this._manifestRows = {};
     this.recomputeIgnoredPaths();
     this.recomputeCollapseDirs();
+    this.recomputeCollapseParents();
     await this.setup();
   }
 
@@ -294,16 +339,18 @@ export class Loader {
 
         const prefix = cpath === "Object" ? "" : `${cpath}::`;
 
-        await this.ls(dir, (basename, abspath, ftype) => {
+        await this._fs.ls(dir, { collapse: false }, (basename, abspath, ftype) => {
           if (ftype === "file") {
-            basename = basename.replace(/\.[jt]s$/, "");
-            result[abspath] = prefix + this.inflector.camelize(basename, abspath);
-          } else {
-            if (this.isCollapse(abspath)) {
-              queue.push([abspath, cpath]);
+            if (basename === this._nsfile) {
+              result[abspath] = cpath;
             } else {
-              queue.push([abspath, prefix + this.inflector.camelize(basename, abspath)]);
+              basename = basename.replace(/\.[jt]s$/, "");
+              result[abspath] = `${prefix}${this.cnameFor(basename, abspath)}`;
             }
+          } else if (this.isCollapse(abspath)) {
+            queue.unshift([abspath, cpath]);
+          } else {
+            queue.push([abspath, `${prefix}${this.cnameFor(basename, abspath)}`]);
           }
         });
       }
@@ -312,29 +359,27 @@ export class Loader {
     return result;
   }
 
-  /**
-   * @missingRailsArgs basename — PERMANENT
-   * @inventedArm replaceAll — PERMANENT
-   */
   async cpathExpectedAt(path: string | Pathname): Promise<string | null> {
     path = path.toString();
     const abspath = File.expandPath(path);
 
-    if (!(await this._isExist(abspath))) {
+    if (!(await this._fs._isExist(abspath))) {
       throw new ZeitwerkError(`${abspath} does not exist`);
     }
 
-    if (!(await this.isDir(abspath)) && !(await this.isRuby(abspath))) return null;
+    const ftype = await this._fs.isSupportedFtype(abspath);
+    if (ftype == null) return null;
+
     if (this.isIgnoredPath(abspath)) return null;
 
     const paths: [string, string][] = [];
 
     let walkUpFrom: string;
-    if (await this.isRuby(abspath)) {
-      const basename = File.basename(abspath, ".*");
-      if (this.isHidden(basename)) return null;
+    if (ftype === "file") {
+      const basename = File.basename(abspath);
+      if (this._fs.isHidden(basename)) return null;
 
-      paths.push([basename.replaceAll("-", "_"), abspath]);
+      if (basename !== this._nsfile) paths.push([basename.replace(/\.[jt]s$/, ""), abspath]);
       walkUpFrom = File.dirname(abspath);
     } else {
       walkUpFrom = abspath;
@@ -342,15 +387,15 @@ export class Loader {
 
     let rootNamespace: object | null = null;
 
-    for (const dir of this.walkUp(walkUpFrom)) {
+    for (const dir of this._fs.walkUp(walkUpFrom)) {
       rootNamespace = this.roots[dir] ?? null;
       if (rootNamespace != null) break;
       if (this.isIgnoredPath(dir)) return null;
 
       const basename = File.basename(dir);
-      if (this.isHidden(basename)) return null;
+      if (this._fs.isHidden(basename)) return null;
 
-      if (!this.isCollapse(dir)) paths.push([basename.replaceAll("-", "_"), dir]);
+      if (!this.isCollapse(dir)) paths.push([basename, dir]);
     }
 
     if (rootNamespace == null) return null;
@@ -359,7 +404,7 @@ export class Loader {
       return this.realModName(rootNamespace);
     } else {
       const cnames: string[] = [];
-      for (const [_1, _2] of paths.reverse()) cnames.push(await this.cnameFor(_1, _2));
+      for (const [_1, _2] of paths.reverse()) cnames.push(this.cnameFor(_1, _2));
 
       if (rootNamespace === Object) {
         return cnames.join("::");
@@ -391,6 +436,21 @@ export class Loader {
   }
   static {
     this.internal("isShadowedFile");
+  }
+
+  /** @internal */
+  log(block: () => string): void {
+    if (this.logger == null) return;
+
+    const message = block();
+    if (rbObjRespondTo(this.logger, "debug")) {
+      (this.logger as { debug(message: string): void }).debug(`Zeitwerk@${this.tag}: ${message}`);
+    } else {
+      rbProcCall(this.logger, `Zeitwerk@${this.tag}: ${message}`);
+    }
+  }
+  static {
+    this.internal("log");
   }
 
   static async eagerLoadAll(): Promise<void> {
@@ -430,11 +490,16 @@ export class Loader {
         : source;
     const root = manifestRoot(this);
     const stale = Object.entries(manifest.constants).some(([cpath, row]) => {
-      const basename = File.basename(row.path)
+      let path = row.path;
+      if (File.basename(path) === this._nsfile) {
+        do path = File.dirname(path);
+        while (manifest.collapsed?.includes(path));
+      }
+      const basename = File.basename(path)
         .replace(/\.[jt]s$/, "")
         .replaceAll("-", "_");
       const cname = cpath.slice(cpath.lastIndexOf("::") + (cpath.includes("::") ? 2 : 1));
-      return this.inflector.camelize(basename, File.expandPath(row.path, root)) !== cname;
+      return this.inflector.camelize(basename, File.expandPath(path, root)) !== cname;
     });
     if (
       stale ||
@@ -451,6 +516,7 @@ export class Loader {
     this._manifestConstants = manifest.constants;
     this._manifestChildren = Object.fromEntries(Object.keys(this.roots).map((d) => [d, new Set()]));
     for (const dir of manifest.collapsed) this.collapseDirs.add(File.expandPath(dir, root));
+    this.recomputeCollapseParents();
     for (const path of manifest.ignored) {
       this.ignoredPaths.add(File.expandPath(path, root));
       this._indexManifestPath(File.expandPath(path, root), null);
@@ -503,7 +569,7 @@ export class Loader {
   private _indexManifestPath(abspath: string, children: Set<string> | null): void {
     const index = this._manifestChildren!;
     index[abspath] ??= children;
-    for (const path of this.walkUp(abspath)) {
+    for (const path of this._fs.walkUp(abspath)) {
       if (Object.hasOwn(this.roots, path)) break;
       (index[File.dirname(path)] ??= new Set()).add(File.basename(path));
     }
@@ -519,10 +585,17 @@ export class Loader {
       const abspath = File.expandPath(row.path, root);
       if (cref.isDefined()) {
         if (row.export != null) {
-          this.shadowedFiles.add(abspath);
-          if (this.logger != null) {
-            this.log(`file ${abspath} is ignored because ${cref} is already defined`);
+          if (File.basename(abspath) === this._nsfile) {
+            throw new ConflictingNamespaceDefinitionError(cpath, {
+              location: cref.location(),
+              conflictingFile: abspath,
+            });
           }
+          this.shadowedFiles.add(abspath);
+          this.log(
+            () =>
+              `file ${abspath} is ignored because ${cref} is already defined (unknown location)`,
+          );
         }
         if (row.dirs != null) await this._defineAutoloadsForNamespace(cpath, cref.get() as object);
         continue;
@@ -539,69 +612,112 @@ export class Loader {
   }
 
   /** @internal */
-  async defineAutoloadsForDir(dir: string, parent: object): Promise<void> {
+  async defineAutoloadsForDir(
+    dir: string,
+    mod: object,
+    { external }: { external: boolean },
+  ): Promise<void> {
     if (this._manifestConstants != null) {
-      return this._defineAutoloadsForNamespace(
-        parent === Object ? "" : this.realModName(parent)!,
-        parent,
-      );
+      return this._defineAutoloadsForNamespace(mod === Object ? "" : this.realModName(mod)!, mod);
     }
 
-    await this.ls(dir, async (basename, abspath, ftype) => {
+    await this._fs.ls(dir, {}, async (basename, abspath, ftype) => {
       if (ftype === "file") {
-        basename = basename.replace(/\.[jt]s$/, "");
-        const cref = new Cref(parent, await this.cnameFor(basename, abspath));
-        await this.autoloadFile(cref, abspath);
-      } else {
-        if (this.isCollapse(abspath)) {
-          await this.defineAutoloadsForDir(abspath, parent);
-        } else {
-          const cref = new Cref(parent, await this.cnameFor(basename, abspath));
-          await this.autoloadSubdir(cref, abspath);
+        if (basename === this._nsfile) {
+          if (external) {
+            const cpath = this.realModName(mod)!;
+            let location = constSourceLocation(Object, cpath)?.join(":") ?? null;
+            if (location === "") location = null;
+            throw new ConflictingNamespaceDefinitionError(cpath, {
+              location,
+              conflictingFile: abspath,
+            });
+          }
+          return;
         }
+
+        basename = basename.replace(/\.[jt]s$/, "");
+        const cref = new Cref(mod, this.cnameFor(basename, abspath));
+        await this.visitFile(cref, abspath);
+      } else {
+        const cref = new Cref(mod, this.cnameFor(basename, abspath));
+        await this.visitSubdir(cref, abspath, { external });
       }
     });
   }
 
   /** @internal */
-  private async autoloadSubdir(cref: Cref, subdir: string): Promise<void> {
-    const autoloadPath = this.isAutoloadPathSetByMeFor(cref);
-    if (autoloadPath != null) {
-      if (await this.isRuby(autoloadPath)) {
-        this.registerExplicitNamespace(cref);
-      }
-      this.namespaceDirs.getOrSet(cref, () => []).push(subdir);
-    } else if (!cref.isDefined()) {
-      this.namespaceDirs.getOrSet(cref, () => []).push(subdir);
-      await this.defineAutoload(cref, subdir);
-    } else {
-      if (this.logger != null) {
-        this.log(`the namespace ${cref} already exists, descending into ${subdir}`);
-      }
-      const get = await autoloadGet(cref);
-      await this.defineAutoloadsForDir(subdir, get as object);
-    }
-  }
-
-  /** @internal */
-  private async autoloadFile(cref: Cref, file: string): Promise<void> {
+  private async visitFile(cref: Cref, file: string): Promise<void> {
     const autoloadPath = cref.isAutoload() ?? Registry.inceptions.isRegistered(cref);
     if (autoloadPath != null) {
-      if (await this.isRuby(autoloadPath)) {
-        this.shadowedFiles.add(file);
-        if (this.logger != null) {
-          this.log(`file ${file} is ignored because ${autoloadPath} has precedence`);
+      if (this._fs.isRbExtension(autoloadPath)) {
+        if (
+          File.basename(autoloadPath) === this._nsfile &&
+          this.isAutoloadPathSetByMeFor(cref) != null
+        ) {
+          throw new ConflictingNamespaceDefinitionError(cref.path(), {
+            location: autoloadPath,
+            conflictingFile: file,
+          });
         }
+        this.shadowedFiles.add(file);
+        this.log(() => `file ${file} is ignored because ${autoloadPath} has precedence`);
       } else {
         await this.promoteNamespaceFromImplicitToExplicit({ dir: autoloadPath, file, cref });
       }
     } else if (cref.isDefined()) {
       this.shadowedFiles.add(file);
-      if (this.logger != null) {
-        this.log(`file ${file} is ignored because ${cref} is already defined`);
+      const location = cref.location();
+      if (location != null) {
+        this.log(() => `file ${file} is ignored because ${cref} is already defined in ${location}`);
+      } else {
+        this.log(
+          () => `file ${file} is ignored because ${cref} is already defined (unknown location)`,
+        );
       }
     } else {
       await this.defineAutoload(cref, file);
+    }
+  }
+
+  /** @internal */
+  private async visitSubdir(
+    cref: Cref,
+    subdir: string,
+    { external }: { external: boolean },
+  ): Promise<void> {
+    const autoloadPath = this.isAutoloadPathSetByMeFor(cref);
+    if (autoloadPath != null) {
+      let nsfileAbspath: string | null;
+      if (this._fs.isRbExtension(autoloadPath)) {
+        if ((nsfileAbspath = await this._fs.hasExactlyOneNsfile(cref, subdir)) != null) {
+          throw new ConflictingNamespaceDefinitionError(cref.path(), {
+            location: autoloadPath,
+            conflictingFile: nsfileAbspath,
+          });
+        }
+        this.registerExplicitNamespace(cref);
+      } else if ((nsfileAbspath = await this._fs.hasExactlyOneNsfile(cref, subdir)) != null) {
+        await this.promoteNamespaceFromImplicitToExplicit({
+          dir: subdir,
+          file: nsfileAbspath,
+          cref,
+        });
+      }
+      this.namespaceDirs.getOrSet(cref, () => []).push(subdir);
+    } else if (!cref.isDefined()) {
+      const nsfileAbspath = await this._fs.hasExactlyOneNsfile(cref, subdir);
+      if (nsfileAbspath != null) {
+        await this.defineAutoload(cref, nsfileAbspath);
+        this.registerExplicitNamespace(cref);
+      } else {
+        await this.defineAutoload(cref, subdir);
+      }
+      this.namespaceDirs.getOrSet(cref, () => []).push(subdir);
+    } else {
+      this.log(() => `the namespace ${cref} already exists, descending into ${subdir}`);
+      const get = await autoloadGet(cref);
+      await this.defineAutoloadsForDir(subdir, get as object, { external });
     }
   }
 
@@ -618,11 +734,10 @@ export class Loader {
     delete this.autoloads[dir];
     Registry.autoloads.unregister(dir);
 
-    if (this.logger != null) {
-      this.log(
+    this.log(
+      () =>
         `earlier autoload for ${cref} discarded, it is actually an explicit namespace defined in ${file}`,
-      );
-    }
+    );
 
     await this.defineAutoload(cref, file);
     this.registerExplicitNamespace(cref);
@@ -633,10 +748,10 @@ export class Loader {
     cref.autoload(abspath);
 
     if (this.logger != null) {
-      if (await this.isRuby(abspath)) {
-        this.log(`autoload set for ${cref}, to be loaded from ${abspath}`);
+      if (this._fs.isRbExtension(abspath)) {
+        this.log(() => `autoload set for ${cref}, to be loaded from ${abspath}`);
       } else {
-        this.log(`autoload set for ${cref}, to be autovivified from ${abspath}`);
+        this.log(() => `autoload set for ${cref}, to be autovivified from ${abspath}`);
       }
     }
 
@@ -683,35 +798,15 @@ export class Loader {
 
   /**
    * @internal
-   * @missingRailsCall each_key — PERMANENT
    * @missingRailsCall require — PERMANENT
    */
-  raiseIfConflictingDirectory(dir: string): void {
-    let raised = false;
-    const synchronized = MUTEX.synchronize(() => {
-      if (raised) return;
-      const dirSlash = `${dir}/`;
-
-      Registry.loaders.each((loader) => {
-        if (loader === this) return;
-        if (loader.__isIgnores(dir)) return;
-
-        for (const rootDir of Object.keys(loader.__roots)) {
-          if (this.isIgnores(rootDir)) continue;
-
-          const rootDirSlash = `${rootDir}/`;
-          if (dirSlash.startsWith(rootDirSlash) || rootDirSlash.startsWith(dirSlash)) {
-            throw new ZeitwerkError(
-              `loader\n\n${rbInspect(this)}\n\n\nwants to manage directory ${dir},` +
-                ` which is already managed by\n\n${rbInspect(loader)}\n\n`,
-            );
-          }
-        }
-      });
-    });
-    if (synchronized instanceof Promise) {
-      raised = true;
-      throw new ThreadError("deadlock; synchronize contended in a synchronous caller");
+  async raiseIfConflictingRootDir(rootDir: string): Promise<void> {
+    const loader = await Registry.isConflictingRootDir(this, rootDir);
+    if (loader != null) {
+      throw new ZeitwerkError(
+        `loader\n\n${rbInspect(this)}\n\n\nwants to manage directory ${rootDir},` +
+          ` which is already managed by\n\n${rbInspect(loader)}\n\n`,
+      );
     }
   }
 
@@ -725,7 +820,7 @@ export class Loader {
   /** @internal */
   private unloadAutoload(cref: Cref): void {
     cref.remove();
-    if (this.logger != null) this.log(`autoload for ${cref} removed`);
+    this.log(() => `autoload for ${cref} removed`);
   }
 
   /** @internal */
@@ -736,7 +831,7 @@ export class Loader {
       if (!(error instanceof RubyNameError)) throw error;
       return;
     }
-    if (this.logger != null) this.log(`${cref} unloaded`);
+    this.log(() => `${cref} unloaded`);
   }
 }
 

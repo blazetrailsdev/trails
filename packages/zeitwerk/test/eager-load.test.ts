@@ -190,7 +190,7 @@ describe("TestEagerLoad", () => {
     });
   });
 
-  it("eager loading skips files that would map to already loaded constants", async () => {
+  it("eager loading skips files shadowed by existing constants", async () => {
     const files: Files = [["x.ts", "export const X = 1"]];
     (TopLevel as Record<string, unknown>).X = 1;
     await withSetup(loader, files, {}, async () => {

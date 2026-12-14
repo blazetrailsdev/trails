@@ -17,8 +17,30 @@ export class SetupRequired extends Error {
   }
 }
 
+export class ConflictingNamespaceDefinitionError extends Error {
+  constructor(
+    cpath: string | null,
+    { location, conflictingFile }: { location: string | null; conflictingFile: string },
+  ) {
+    if (location != null) {
+      super(
+        `conflicting namespace definition for ${cpath}: ${conflictingFile} conflicts with ${location}`,
+      );
+    } else {
+      super(
+        `conflicting namespace definition for ${cpath}: ${conflictingFile} conflicts with an already defined namespace`,
+      );
+    }
+  }
+}
+
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
+  [
+    () => ConflictingNamespaceDefinitionError,
+    null,
+    "Zeitwerk::ConflictingNamespaceDefinitionError",
+  ],
   [() => Error, null, "Zeitwerk::Error"],
   [() => NameError, null, "Zeitwerk::NameError"],
   [() => ReloadingDisabledError, null, "Zeitwerk::ReloadingDisabledError"],

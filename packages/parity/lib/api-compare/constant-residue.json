@@ -2146,5 +2146,5 @@
       "vapid-key.ts::VapidKey": "WebPush::VapidKey"
     }
   },
-  "zeitwerk": { "rows": 20, "excluded": [], "unwalked": [], "residue": {} }
+  "zeitwerk": { "rows": 22, "excluded": [], "unwalked": [], "residue": {} }
 }

@@ -1,6 +1,7 @@
 import { Pathname } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Error as ZeitwerkError, SetupRequired } from "../lib/error.js";
+import { Inflector } from "../lib/inflector.js";
 import type { Loader } from "../lib/loader.js";
 import { isRequired, newLoader, teardown, withFiles, withSetup } from "./support/loader-test.js";
 
@@ -323,6 +324,27 @@ describe("TestEagerLoadDir", () => {
       await expect(call).rejects.toThrow(ZeitwerkError);
       const e = await call.catch((error: Error) => error);
       expect((e as Error).message).toEqual(`I do not manage ${import.meta.dirname}`);
+    });
+  });
+
+  it("does not inflect ancestor directories if the argument is unmanaged", async () => {
+    let called = false;
+
+    loader.inflector = new (class extends Inflector {
+      override camelize(basename: string, abspath: string): string {
+        called = true;
+        return super.camelize(basename, abspath);
+      }
+    })();
+
+    await withSetup(loader, [], {}, async () => {
+      called = false;
+
+      const call = loader.eagerLoadDir(import.meta.dirname);
+      await expect(call).rejects.toThrow(ZeitwerkError);
+      const e = await call.catch((error: Error) => error);
+      expect((e as Error).message).toEqual(`I do not manage ${import.meta.dirname}`);
+      expect(!called).toBeTruthy();
     });
   });
 

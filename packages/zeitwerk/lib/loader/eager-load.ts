@@ -14,7 +14,7 @@ export const EagerLoad = {
       if (this._eagerLoaded) return;
       if (!this._setup) throw new SetupRequired();
 
-      if (this.logger != null) this.log("eager load start");
+      this.log(() => "eager load start");
 
       const roots = await this.actualRoots();
       for (const [rootDir, rootNamespace] of Object.entries(roots)) {
@@ -28,36 +28,32 @@ export const EagerLoad = {
 
       this._eagerLoaded = true;
 
-      if (this.logger != null) this.log("eager load end");
+      this.log(() => "eager load end");
     });
   },
 
-  /** @inventedArm replaceAll — PERMANENT */
   async eagerLoadDir(this: Loader, path: string | Pathname): Promise<void> {
     if (!this._setup) throw new SetupRequired();
 
     path = path.toString();
     const abspath = File.expandPath(path);
 
-    if (!(await this.isDir(abspath))) throw new ZeitwerkError(`${abspath} is not a directory`);
+    if (!(await this._fs.isDir(abspath))) throw new ZeitwerkError(`${abspath} is not a directory`);
 
-    const cnames: string[] = [];
+    const paths: [string, string][] = [];
 
     let rootNamespace: object | null = null;
-    for (const dir of this.walkUp(abspath)) {
+    for (const dir of this._fs.walkUp(abspath)) {
       if (this.isIgnoredPath(dir)) return;
       if (this.eagerLoadExclusions.has(dir)) return;
 
       rootNamespace = this.roots[dir] ?? null;
       if (rootNamespace != null) break;
 
-      let basename = File.basename(dir);
-      if (this.isHidden(basename)) return;
+      const basename = File.basename(dir);
+      if (this._fs.isHidden(basename)) return;
 
-      if (!this.isCollapse(dir)) {
-        basename = basename.replaceAll("-", "_");
-        cnames.push(this.inflector.camelize(basename, dir));
-      }
+      if (!this.isCollapse(dir)) paths.push([basename, dir]);
     }
 
     if (rootNamespace == null) throw new ZeitwerkError(`I do not manage ${abspath}`);
@@ -65,7 +61,8 @@ export const EagerLoad = {
     if (this._eagerLoaded) return;
 
     let namespace: object = rootNamespace;
-    for (const cname of cnames.reverse()) {
+    for (const [basename, dir] of paths.reverse()) {
+      const cname = this.cnameFor(basename, dir);
       const cref = new Cref(namespace, cname);
       if (!cref.isDefined()) return;
       namespace = (await autoloadGet(cref)) as object;
@@ -105,54 +102,50 @@ export const EagerLoad = {
     }
   },
 
-  /**
-   * @missingRailsArgs basename — PERMANENT
-   * @inventedArm replaceAll — PERMANENT
-   */
   async loadFile(this: Loader, path: string | Pathname): Promise<unknown> {
     path = path.toString();
     const abspath = File.expandPath(path);
 
-    if (!(await this._isExist(abspath))) throw new ZeitwerkError(`${abspath} does not exist`);
-    if ((await this.isDir(abspath)) || !(await this.isRuby(abspath))) {
+    if (!(await this._fs._isExist(abspath))) throw new ZeitwerkError(`${abspath} does not exist`);
+    if (!this._fs.isRbExtension(abspath)) {
       throw new ZeitwerkError(`${abspath} is not a Ruby file`);
     }
     if (this.isIgnoredPath(abspath)) throw new ZeitwerkError(`${abspath} is ignored`);
 
-    let basename = File.basename(abspath, ".*");
-    if (this.isHidden(basename)) throw new ZeitwerkError(`${abspath} is ignored`);
-
-    basename = basename.replaceAll("-", "_");
-    const baseCname = this.inflector.camelize(basename, abspath);
+    const fileBasename = File.basename(abspath);
+    if (this._fs.isHidden(fileBasename)) throw new ZeitwerkError(`${abspath} is ignored`);
 
     let rootNamespace: object | null = null;
-    const cnames: string[] = [];
+    const paths: [string, string][] = [];
 
-    for (const dir of this.walkUp(File.dirname(abspath))) {
+    for (const dir of this._fs.walkUp(File.dirname(abspath))) {
       if (this.isIgnoredPath(dir)) throw new ZeitwerkError(`${abspath} is ignored`);
 
       rootNamespace = this.roots[dir] ?? null;
       if (rootNamespace != null) break;
 
-      basename = File.basename(dir);
-      if (this.isHidden(basename)) throw new ZeitwerkError(`${abspath} is ignored`);
+      const basename = File.basename(dir);
+      if (this._fs.isHidden(basename)) throw new ZeitwerkError(`${abspath} is ignored`);
 
-      if (!this.isCollapse(dir)) {
-        basename = basename.replaceAll("-", "_");
-        cnames.push(this.inflector.camelize(basename, dir));
-      }
+      if (!this.isCollapse(dir)) paths.push([basename, dir]);
     }
 
     if (rootNamespace == null) throw new ZeitwerkError(`I do not manage ${abspath}`);
 
     let namespace: object = rootNamespace;
-    for (const cname of cnames.reverse()) {
+    for (const [basename, dir] of paths.reverse()) {
+      const cname = this.cnameFor(basename, dir);
       namespace = (await autoloadGet(new Cref(namespace, cname))) as object;
     }
 
-    if (this.isShadowedFile(abspath)) throw new ZeitwerkError(`${abspath} is shadowed`);
-
-    return autoloadGet(new Cref(namespace, baseCname));
+    if (fileBasename === this._nsfile) {
+      return namespace;
+    } else if (this.isShadowedFile(abspath)) {
+      throw new ZeitwerkError(`${abspath} is shadowed`);
+    } else {
+      const cname = this.cnameFor(fileBasename.replace(/\.[jt]s$/, ""), abspath);
+      return autoloadGet(new Cref(namespace, cname));
+    }
   },
 
   /** @internal */
@@ -165,32 +158,28 @@ export const EagerLoad = {
     const honourExclusions = !force;
     if (honourExclusions && this.isExcludedFromEagerLoad(dir)) return;
 
-    if (this.logger != null) this.log(`eager load directory ${dir} start`);
+    this.log(() => `eager load directory ${dir} start`);
 
     const queue: [string, object][] = [[dir, namespace]];
     let next: [string, object] | undefined;
     while ((next = queue.shift()) !== undefined) {
       const currentDir = next[0];
       namespace = next[1];
-      await this.ls(currentDir, async (basename, abspath, ftype) => {
+      await this._fs.ls(currentDir, {}, async (basename, abspath, ftype) => {
         if (honourExclusions && this.eagerLoadExclusions.has(abspath)) return;
 
         if (ftype === "file") {
           const cref = this.autoloads[abspath];
           if (cref != null) await autoloadGet(cref);
         } else {
-          if (this.isCollapse(abspath)) {
-            queue.push([abspath, namespace]);
-          } else {
-            const cname = this.inflector.camelize(basename, abspath);
-            const cref = new Cref(namespace, cname);
-            queue.push([abspath, (await autoloadGet(cref)) as object]);
-          }
+          const cname = this.cnameFor(basename, abspath);
+          const cref = new Cref(namespace, cname);
+          queue.push([abspath, (await autoloadGet(cref)) as object]);
         }
       });
     }
 
-    if (this.logger != null) this.log(`eager load directory ${dir} end`);
+    this.log(() => `eager load directory ${dir} end`);
   },
 
   /** @internal */
@@ -213,12 +202,8 @@ export const EagerLoad = {
     for (const segment of suffix.split("::")) {
       let dir: string | undefined;
       while ((dir = dirs.shift()) !== undefined) {
-        await this.ls(dir, (basename, abspath, ftype) => {
-          if (ftype !== "directory") return;
-
-          if (this.isCollapse(abspath)) {
-            dirs.push(abspath);
-          } else if (segment === this.inflector.camelize(basename, abspath)) {
+        await this._fs.ls(dir, {}, (basename, abspath, ftype) => {
+          if (ftype === "directory" && segment === this.cnameFor(basename, abspath)) {
             nextDirs.push(abspath);
           }
         });

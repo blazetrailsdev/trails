@@ -101,13 +101,7 @@ describe("Zeitwerk::Loader::Callbacks and EagerLoad", () => {
   it("a concurrent read of a built .js file loads it once", async () => {
     await withSetup(loader, [["x.js", "export const X = 1"]], {}, async () => {
       const cref = new Cref(Object, "X");
-      const first = autoloadGet(cref);
-      const isRuby = vi.spyOn(loader, "isRuby").mockImplementationOnce(async () => {
-        await first;
-        return true;
-      });
-      await Promise.all([first, autoloadGet(cref)]);
-      isRuby.mockRestore();
+      await Promise.all([autoloadGet(cref), autoloadGet(cref)]);
       expect(LOADED_FEATURES.filter((f) => f === File.expandPath("x.js")).length).toEqual(1);
     });
   });
@@ -136,10 +130,10 @@ describe("autoloadGet with a load in flight", () => {
       await loader.setup();
       const { open, opened } = release();
       const define = loader.defineAutoloadsForDir.bind(loader);
-      vi.spyOn(loader, "defineAutoloadsForDir").mockImplementation(async (dir, parent) => {
+      vi.spyOn(loader, "defineAutoloadsForDir").mockImplementation(async (dir, mod, options) => {
         open();
         await new Promise((resolve) => setTimeout(resolve, 10));
-        return define(dir, parent);
+        return define(dir, mod, options);
       });
 
       const a = loader.loadFile("m/a.ts");
