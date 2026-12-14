@@ -54,6 +54,17 @@ describe("freeze_time arguments", () => {
     expect(Math.abs(Date.now() - currentTimeInstant().epochMilliseconds)).toBeLessThan(5000);
   });
 
+  it("returns the block's value, and stays frozen until an async block settles", async () => {
+    expect(freezeTime(() => "value")).toBe("value");
+
+    const result = freezeTime(time, async () => {
+      await Promise.resolve();
+      return currentTimeInstant().epochMilliseconds;
+    });
+    expect(await result).toBe(86_400_000);
+    expect(Math.abs(Date.now() - currentTimeInstant().epochMilliseconds)).toBeLessThan(5000);
+  });
+
   it("freezes at the given time inside the block", () => {
     let seen: number | null = null;
     freezeTime(time, () => {

@@ -42,7 +42,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
       const hash =
         isPlainObject(constructor) || constructor instanceof Hash
           ? constructor
-          : (constructor as AnyObject & ToHash).toHash();
+          : (constructor as typeof constructor & ToHash).toHash();
       if (hash instanceof Hash) {
         if (hash.default() != null) this.setDefault(hash.default() as V);
         if (hash.defaultProc()) this.setDefaultProc(hash.defaultProc() as DefaultProc<string, V>);
