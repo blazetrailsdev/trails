@@ -62,18 +62,13 @@ export class Distributed {
   constructor(nodeConfigs: (string | RedisOptions)[], options: DistributedOptions = {}) {
     this._tag = options.tag ?? /^\{(.+?)\}/;
     this.ring = options.ring ?? new HashRing<Redis>();
-    this._nodeConfigs = nodeConfigs.map((config) =>
-      typeof config === "string" ? config : { ...config },
+    this._nodeConfigs = nodeConfigs.map((nodeConfig) =>
+      typeof nodeConfig === "string" ? nodeConfig : { ...nodeConfig },
     );
     this._defaultOptions = { ...options };
     this._himportFieldsets = {};
-    for (const config of nodeConfigs) {
-      let options = typeof config === "string" ? { url: config } : config;
-      options = { ...this._defaultOptions, ...options } as DistributedOptions;
-      delete (options as DistributedOptions).tag;
-      delete (options as DistributedOptions).ring;
-      const nodeConfig = new Redis(options);
-      this.ring.addNode(nodeConfig);
+    for (const nodeConfig of nodeConfigs) {
+      (this.addNode as (options: string | RedisOptions) => void)(nodeConfig);
     }
     this._subscribedNode = null;
     this._watchKey = null;

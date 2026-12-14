@@ -3,7 +3,7 @@ import { isBlank, isPresent } from "@blazetrails/activesupport";
 import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { block } from "@blazetrails/ruby-compat/hash";
+import { block, keys, type Hash } from "@blazetrails/ruby-compat/hash";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -596,9 +596,9 @@ DSL.namespace("db", (dbNamespace) => {
         const baseDir = DatabaseTasks.fixturesPath;
 
         for (const file of await Dir.globAsync(`${baseDir}/**/*.yml`)) {
-          const data = ConfigurationFile.parse(file) as Record<string, unknown> | null;
+          const data = ConfigurationFile.parse(file) as Hash<string, unknown> | null;
           if (data != null) {
-            for (const key of Object.keys(data)) {
+            for (const key of keys(data)) {
               const keyId = FixtureSet.identify(key);
 
               if (key === label || keyId === rbStrToI(id ?? "")) {

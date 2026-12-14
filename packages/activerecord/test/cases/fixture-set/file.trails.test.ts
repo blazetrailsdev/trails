@@ -21,8 +21,8 @@ function tmpYaml<T>(name: [string, string], contents: string, block: (t: Tempfil
 }
 
 describe("FixtureSet::File ordered maps (trails)", () => {
-  it("accepts a !!omap document and keeps its entry order", () => {
-    const yaml = "--- !!omap\n- two:\n    name: b\n- one:\n    name: a\n";
+  it("accepts a !omap document and keeps its entry order", () => {
+    const yaml = "--- !omap\n- two:\n    name: b\n- one:\n    name: a\n";
     tmpYaml(["omap", "yml"], yaml, (t) => {
       expect(File.open(t.path()!, (fh) => [...fh])).toEqual([
         ["two", { name: "b" }],
@@ -31,8 +31,8 @@ describe("FixtureSet::File ordered maps (trails)", () => {
     });
   });
 
-  it("still rejects a !!omap whose row is not a hash", () => {
-    tmpYaml(["omap", "yml"], "--- !!omap\n- one: two\n", (t) => {
+  it("still rejects a !omap whose row is not a hash", () => {
+    tmpYaml(["omap", "yml"], "--- !omap\n- one: two\n", (t) => {
       expect(() => File.open(t.path()!, (fh) => [...fh])).toThrow(/fixture key is not a hash/);
     });
   });

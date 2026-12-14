@@ -51,6 +51,16 @@ export class Process extends Struct.new("kind", "attributes") {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Model` (configuration.rb:5); the class/interface merge is how `include()` surfaces on the type side.
 export interface Configuration extends Model {}
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _deepSymbolizeKeys(object: unknown): unknown {
+  if (Array.isArray(object)) return object.map(_deepSymbolizeKeys);
+  if (!(object instanceof Map)) return object;
+  return Object.fromEntries([...object].map(([k, v]) => [String(k), _deepSymbolizeKeys(v)]));
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Configuration {
   declare static Process: typeof Process;
@@ -431,7 +441,7 @@ export class Configuration {
   /** @internal */
   private async loadConfigFromFile(file: Pathname): Promise<Options> {
     if (await File.isExistAsync(String(file))) {
-      return ConfigurationFile.parse(String(file)) as Options;
+      return _deepSymbolizeKeys(ConfigurationFile.parse(String(file))) as Options;
     } else {
       return {};
     }

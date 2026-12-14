@@ -17,8 +17,9 @@ export {
   ValueOverMaxSize,
 } from "./dalli.js";
 export { Client, type ClientOptions } from "./client.js";
-export { Compressor } from "./compressor.js";
+export { Compressor, GzipCompressor } from "./compressor.js";
 export { Flags } from "./flags.js";
+export { JSONSerializer } from "./json-serializer.js";
 export { KeyManager } from "./key-manager.js";
 export { Ring } from "./ring.js";
 export { Threadsafe } from "./options.js";

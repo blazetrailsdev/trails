@@ -23,6 +23,7 @@ defineConstants([
   [() => m2, "DalliError", "Dalli::DalliError"],
   [() => m2, "DeadlineExceededError", "Dalli::DeadlineExceededError"],
   [() => m3, "Flags", "Dalli::Flags"],
+  [() => m1, "GzipCompressor", "Dalli::GzipCompressor"],
   [() => m4, "KeyManager", "Dalli::KeyManager"],
   [() => m2, "MarshalError", "Dalli::MarshalError"],
   [() => m2, "NetworkError", "Dalli::NetworkError"],

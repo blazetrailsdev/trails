@@ -31,9 +31,14 @@ function munge(base64String: string): string {
 }
 
 describe("Messages::Codec (trails)", () => {
-  it("subclasses default to the json serializer", () => {
-    expect(MessageEncryptor.defaultSerializer).toBe("json");
-    expect(MessageVerifier.defaultSerializer).toBe("json");
+  it("subclasses inherit the marshal default serializer", () => {
+    expect(MessageEncryptor.defaultSerializer).toBe("marshal");
+    expect(MessageVerifier.defaultSerializer).toBe("marshal");
+  });
+
+  it("messages written with the json serializer are read under the marshal default", () => {
+    const json = new MessageVerifier(SECRET, { serializer: "json" }).generate({ id: 1 });
+    expect(new MessageVerifier(SECRET).verify(json)).toEqual({ id: 1 });
   });
 
   it.each(FORMATS)("MessageVerifier round-trips a %s payload", (serializer) => {

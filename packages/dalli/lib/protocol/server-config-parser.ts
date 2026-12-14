@@ -19,6 +19,7 @@ export type ParsedServer = [
 ];
 
 export class ServerConfigParser {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   static readonly MEMCACHED_URI_PROTOCOL = "memcached://";

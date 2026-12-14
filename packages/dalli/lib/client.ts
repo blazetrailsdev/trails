@@ -1,5 +1,9 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { isPlainHash, rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
 import {
   Dalli,
   NOT_FOUND,
@@ -17,6 +21,9 @@ import { ServersArgNormalizer } from "./servers-arg-normalizer.js";
 export type ClientOptions = { [key: string]: unknown };
 
 const MAX_UINT64 = 2n ** 64n - 1n;
+
+// eslint-disable-next-line no-control-regex
+const ROUTING_TOKEN_FORBIDDEN = /[\x00-\x20\x7F]/;
 
 export class Client {
   static readonly ALLOWED_STAT_KEYS = Object.freeze(["items", "slabs", "settings"]);
@@ -36,6 +43,8 @@ export class Client {
   private _keyManager: KeyManager;
   /** @internal */
   private _ring: Ring | null;
+  /** @internal */
+  private _deadlineKey: string;
 
   constructor(servers: unknown = null, options: ClientOptions = {}) {
     this._normalizedServers = ServersArgNormalizer.normalizeServers(servers);
@@ -43,9 +52,11 @@ export class Client {
     this._options = this.normalizeOptions(options);
     this._keyManager = new KeyManager(this._options);
     this._ring = null;
+    this._deadlineKey = `dalli_deadline_${rbObjId(this)}`;
   }
 
   async get(key: string, reqOptions: RequestOptions = null): Promise<unknown> {
+    this.validateRoutingTokensBang(reqOptions);
     return await this.perform("get", key, reqOptions);
   }
 
@@ -59,6 +70,7 @@ export class Client {
     reqOptions: RequestOptions = null,
     block?: (value: unknown, cas: number) => T | Promise<T>,
   ): Promise<T | [unknown, number]> {
+    this.validateRoutingTokensBang(reqOptions);
     const [value, cas] = (await this.perform("cas", key, reqOptions)) as [unknown, number];
     if (block === undefined) return [value, cas];
 
@@ -78,6 +90,7 @@ export class Client {
     const keys = (args.flat(Infinity) as unknown[]).filter((k) => k != null);
     if (keys.length === 0) return new Map();
 
+    this.validateRoutingTokensBang(reqOptions);
     const hash = await this.getMultiHash(keys as string[], reqOptions);
     if (block === null) return hash;
 
@@ -131,6 +144,7 @@ export class Client {
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | false> {
+    this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), 0, reqOptions)) as
       | number
       | false;
@@ -143,8 +157,9 @@ export class Client {
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | false> {
-    const casValue = this.validateUint64("cas", cas);
-    return (await this.perform("set", key, value, this.ttlOrDefault(ttl), casValue, reqOptions)) as
+    cas = this.validateUint64Bang("cas", cas);
+    this.validateRoutingTokensBang(reqOptions);
+    return (await this.perform("set", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
       | number
       | false;
   }
@@ -155,6 +170,7 @@ export class Client {
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | false> {
+    this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("add", key, value, this.ttlOrDefault(ttl), reqOptions)) as
       | number
       | false;
@@ -176,15 +192,11 @@ export class Client {
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | false> {
-    const casValue = this.validateUint64("cas", cas);
-    return (await this.perform(
-      "replace",
-      key,
-      value,
-      this.ttlOrDefault(ttl),
-      casValue,
-      reqOptions,
-    )) as number | false;
+    cas = this.validateUint64Bang("cas", cas);
+    this.validateRoutingTokensBang(reqOptions);
+    return (await this.perform("replace", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
+      | number
+      | false;
   }
 
   async deleteCas(
@@ -192,8 +204,10 @@ export class Client {
     cas: unknown = 0,
     reqOptions: RequestOptions = null,
   ): Promise<boolean> {
-    const casValue = this.validateUint64("cas", cas);
-    return (await this.perform("delete", key, casValue, reqOptions)) as boolean;
+    cas = this.validateUint64Bang("cas", cas);
+    this.validateDeleteOptionsBang(reqOptions);
+    this.validateRoutingTokensBang(reqOptions);
+    return (await this.perform("delete", key, cas, reqOptions)) as boolean;
   }
 
   async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean> {
@@ -207,10 +221,11 @@ export class Client {
     default_: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | bigint | null> {
-    const amount = this.validateUint64("amt", amt);
-    const dflt = this.validateUint64("default", default_);
+    amt = this.validateUint64Bang("amt", amt);
+    default_ = this.validateUint64Bang("default", default_);
+    this.validateRoutingTokensBang(reqOptions);
 
-    return (await this.perform("incr", key, amount, this.ttlOrDefault(ttl), dflt, reqOptions)) as
+    return (await this.perform("incr", key, amt, this.ttlOrDefault(ttl), default_, reqOptions)) as
       | number
       | bigint
       | null;
@@ -223,17 +238,18 @@ export class Client {
     default_: unknown = null,
     reqOptions: RequestOptions = null,
   ): Promise<number | bigint | null> {
-    const amount = this.validateUint64("amt", amt);
-    const dflt = this.validateUint64("default", default_);
+    amt = this.validateUint64Bang("amt", amt);
+    default_ = this.validateUint64Bang("default", default_);
+    this.validateRoutingTokensBang(reqOptions);
 
-    return (await this.perform("decr", key, amount, this.ttlOrDefault(ttl), dflt, reqOptions)) as
+    return (await this.perform("decr", key, amt, this.ttlOrDefault(ttl), default_, reqOptions)) as
       | number
       | bigint
       | null;
   }
 
   async flush(delay: unknown = 0): Promise<(true | null)[]> {
-    const d = this.validateUint64("delay", delay)!;
+    const d = this.validateUint64Bang("delay", delay)!;
     let firstError: unknown = null;
     const results: (true | null)[] = [];
     for (const s of this.ring().servers) {
@@ -308,6 +324,20 @@ export class Client {
 
   async with<T>(block: (client: this) => T | Promise<T>): Promise<T> {
     return await block(this);
+  }
+
+  /** @internal */
+  private validateDeleteOptionsBang(reqOptions: RequestOptions): void {
+    if (!isPlainHash(reqOptions)) return;
+
+    const tombstoneTtl = reqOptions.tombstoneTtl;
+    if (tombstoneTtl == null || tombstoneTtl === false) return;
+
+    if (reqOptions.invalidate == null || reqOptions.invalidate === false) {
+      throw new ArgumentError("tombstone_ttl requires invalidate: true");
+    }
+
+    this.validateTtlBang("tombstone_ttl", tombstoneTtl);
   }
 
   /** @internal */
@@ -407,19 +437,36 @@ export class Client {
   }
 
   /** @internal */
-  private validateUint64(name: string, value: unknown): bigint | null {
+  private validateUint64Bang(name: string, value: unknown): bigint | null {
     if (value == null) return null;
 
-    let int: bigint | null = null;
-    if (typeof value === "number" && Number.isInteger(value)) int = BigInt(value);
-    else if (typeof value === "bigint") int = value;
-    else if (typeof value === "string" && /^[+-]?\d+(_\d+)*$/.test(value))
-      int = BigInt(value.replace(/_/g, ""));
-    if (int !== null && int >= 0n && int <= MAX_UINT64) return int;
+    let int: number | bigint | null = null;
+    if (typeof value === "bigint" || Number.isInteger(value)) int = value as number | bigint;
+    else if (typeof value === "string") int = kernelInteger(value, 10, { exception: false });
+    if (int !== null && int >= 0 && int <= MAX_UINT64) return BigInt(int);
 
     throw new ArgumentError(
       `${name} must be an Integer between 0 and ${MAX_UINT64}, got ${rbInspect(value)}`,
     );
+  }
+
+  /** @internal */
+  private validateRoutingTokensBang(reqOptions: RequestOptions): void {
+    if (!isPlainHash(reqOptions)) return;
+
+    this.validateRoutingTokenBang("p_token", reqOptions.pToken);
+    this.validateRoutingTokenBang("l_token", reqOptions.lToken);
+  }
+
+  /** @internal */
+  private validateRoutingTokenBang(name: string, value: unknown): void {
+    if (value == null || value === "") return;
+    if (typeof value !== "string") {
+      throw new ArgumentError(`${name} must be a String, got ${rbObjClassname(value)}`);
+    }
+    if (!ROUTING_TOKEN_FORBIDDEN.test(value)) return;
+
+    throw new ArgumentError(`${name} must not contain whitespace or control characters`);
   }
 
   /** @internal */
@@ -430,6 +477,7 @@ export class Client {
     reqOptions: RequestOptions,
     block: (value: unknown) => unknown,
   ): Promise<number | false | null> {
+    this.validateRoutingTokensBang(reqOptions);
     ttl = this.ttlOrDefault(ttl);
     const [value, cas] = (await this.perform("cas", key, reqOptions)) as [unknown, number];
     if (!alwaysSet && this.isCasMiss(value, cas)) return null;
@@ -458,11 +506,11 @@ export class Client {
       return ttl;
     }
 
-    return this.validateTtl("ttl", ttl)!;
+    return this.validateTtlBang("ttl", ttl)!;
   }
 
   /** @internal */
-  private validateTtl(name: string, value: unknown): number | null {
+  private validateTtlBang(name: string, value: unknown): number | null {
     if (value == null) return null;
     if (
       typeof value === "number" &&
@@ -487,30 +535,24 @@ export class Client {
 
   /** @internal */
   private ttlToI(name: string, value: unknown): number {
-    if (typeof value === "string") {
-      if (!/^[+-]?\d+(_\d+)*$/.test(value)) {
-        throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);
+    try {
+      return Number(typeof value === "string" ? kernelInteger(value, 10) : toI(value));
+    } catch (e) {
+      if (
+        !(e instanceof ArgumentError || e instanceof NoMethodError || e instanceof FloatDomainError)
+      ) {
+        throw e;
       }
-      return parseInt(value.replace(/_/g, ""), 10);
-    }
-    const toI = (value as { toI?: () => number } | null)?.toI;
-    const n =
-      typeof toI === "function"
-        ? toI.call(value)
-        : typeof value === "number"
-          ? value
-          : typeof value === "bigint"
-            ? Number(value)
-            : NaN;
-    if (typeof n !== "number" || !Number.isFinite(n)) {
       throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);
     }
-    return Math.trunc(n);
   }
 
   /** @internal */
   private ring(): Ring {
-    return (this._ring ??= new Ring(this._normalizedServers, this._options));
+    return (this._ring ??= new Ring(this._normalizedServers, {
+      ...this._options,
+      deadlineKey: this._deadlineKey,
+    }));
   }
 
   /**

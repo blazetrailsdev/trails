@@ -571,6 +571,113 @@ class GzipWriter extends GzipFile<File | Tempfile | StringIO<Uint8Array>> {
 const OS_CODE = 0x03;
 
 /**
+ * `Zlib::Deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4713`). Its one-shot
+ * `deflate` (`rb_deflate_s_deflate`, `zlib.c:1730`) answers a binary
+ * String. An instance (`rb_deflate_initialize`, `zlib.c:1650`) deflates a chunk
+ * at a time; `window_bits` is negative for raw and `MAX_WBITS + 16` for gzip.
+ */
+class Deflate {
+  private readonly z: ZStream;
+
+  constructor(level = -1, windowBits = 15) {
+    this.z = getZlib().deflateZStream(level, windowBits, Zlib.DEFAULT_STRATEGY);
+  }
+
+  static deflate(src: string | Uint8Array, level = -1): Uint8Array {
+    return b(
+      getZlib().deflate(src instanceof Uint8Array ? src : new TextEncoder().encode(src), level),
+    );
+  }
+
+  /** `rb_deflate_deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1794`). */
+  deflate(src: string | Uint8Array, flush: number = Zlib.NO_FLUSH): Uint8Array {
+    const bytes = src instanceof Uint8Array ? src : new TextEncoder().encode(src);
+    if (flush !== Zlib.NO_FLUSH || bytes.length > 0) this.z.run(bytes, flush);
+    return this.z.detachBuffer();
+  }
+
+  /** `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`). */
+  finish(): Uint8Array {
+    if (!this.z.isFinished()) this.z.run(new Uint8Array(), Zlib.FINISH);
+    return this.z.detachBuffer();
+  }
+
+  /** `rb_zstream_finished_p` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1533`). */
+  isFinished(): boolean {
+    return this.z.isFinished();
+  }
+
+  /** `rb_zstream_end` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1382`). */
+  close(): null {
+    return null;
+  }
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _gzipMember(): ZStream {
+  const z = getZlib().inflateZStream(-Zlib.MAX_WBITS);
+  const { run, isFinished } = z;
+  let state: "head" | "body" | "check" | "done" = "head";
+  let crc = 0;
+  let length = 0;
+  const shiftInput = (len: number): void => {
+    z.input = z.input.slice(len);
+    z.totalIn += len;
+  };
+  z.run = (src, flush) => {
+    z.appendInput(src);
+    if (state === "head") {
+      const head = _gzipHeadLength(z.input);
+      if (head === null) return;
+      shiftInput(head);
+      state = "body";
+    }
+    if (state === "body") {
+      const at = z.buf.length;
+      run(new Uint8Array(), flush);
+      crc = Zlib.crc32(z.buf.subarray(at), crc);
+      length = (length + z.buf.length - at) >>> 0;
+      if (!isFinished()) return;
+      state = "check";
+    }
+    if (state === "check" && z.input.length >= 8) {
+      const check = new DataView(z.input.buffer, z.input.byteOffset, 8);
+      if (check.getUint32(0, true) !== crc) throw new ZError("incorrect data check");
+      if (check.getUint32(4, true) !== length) throw new ZError("incorrect length check");
+      shiftInput(8);
+      state = "done";
+    }
+  };
+  z.isFinished = () => state === "done";
+  return z;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _gzipHeadLength(head: Uint8Array): number | null {
+  if (head.length >= 2 && (head[0] !== GZ_MAGIC1 || head[1] !== GZ_MAGIC2)) {
+    throw new ZError("incorrect header check");
+  }
+  if (head.length < 10) return null;
+  if (head[2] !== GZ_METHOD_DEFLATE) throw new ZError("unknown compression method");
+  const flags = head[3];
+  if (flags & (GZ_FLAG_UNKNOWN_MASK | GZ_FLAG_ENCRYPT))
+    throw new ZError("unknown header flags set");
+  let at = 10;
+  if (flags & GZ_FLAG_EXTRA) at += 2 + (head[at] | (head[at + 1] << 8));
+  for (const flag of [GZ_FLAG_ORIG_NAME, GZ_FLAG_COMMENT]) {
+    if (flags & flag) at = head.indexOf(0, at) + 1 || Infinity;
+  }
+  if (flags & GZ_FLAG_MULTIPART) at += 2;
+  return head.length < at ? null : at;
+}
+
+/**
  * `Zlib::Inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4725`). Its one-shot
  * `inflate` (`rb_inflate_s_inflate`, `zlib.c:2044`) answers the inflated bytes
  * as a binary String, held as its bytes, raising `Zlib::Error` on a malformed
@@ -584,7 +691,10 @@ class Inflate {
 
   constructor(windowBits = 15) {
     this.windowBits = windowBits;
-    this.z = getZlib().inflateZStream(windowBits);
+    this.z =
+      windowBits > Zlib.MAX_WBITS && windowBits <= Zlib.MAX_WBITS + 16
+        ? _gzipMember()
+        : getZlib().inflateZStream(windowBits);
   }
 
   static inflate(src: string | Uint8Array): Uint8Array {
@@ -764,20 +874,11 @@ export const Zlib = {
   BufError,
 
   /**
-   * `Zlib::Deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4713`), whose one-shot
-   * `deflate` (`rb_deflate_s_deflate`, `zlib.c:1730`) compresses the String's
-   * bytes (a text String's UTF-8 bytes) at `level`, `Z_DEFAULT_COMPRESSION` when
-   * omitted (`ARG_LEVEL`, `zlib.c:1563`), and answers them as a binary String.
+   * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:4713` `cDeflate`.
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib::Deflate`.
    */
-  Deflate: {
-    deflate(src: string | Uint8Array, level = -1): Uint8Array {
-      return b(
-        getZlib().deflate(src instanceof Uint8Array ? src : new TextEncoder().encode(src), level),
-      );
-    },
-  },
+  Deflate,
 
   /**
    * `Zlib::Inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4725`), whose one-shot

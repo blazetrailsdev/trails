@@ -4271,7 +4271,7 @@ function kNumericP(other: unknown): other is number | bigint | Rational {
 }
 
 /** @internal */
-function expectNumeric(x: unknown): void {
+function expectNumeric(x: unknown): asserts x is number | bigint | Rational {
   if (!kNumericP(x)) throw new TypeError("expected numeric");
 }
 
@@ -5167,7 +5167,8 @@ export class Date extends rbCDate {
     return this.newStart(GREGORIAN);
   }
 
-  plus(other: number | bigint | Rational): this {
+  plus(other: number | bigint | Rational): this;
+  plus(other: number | bigint | Rational | { since(time: Date): unknown }): unknown {
     expectNumeric(other);
     if (typeof other === "number" && Number.isInteger(other)) {
       let nth = this.nth;
@@ -5404,7 +5405,8 @@ export class Date extends rbCDate {
     return new (this.constructor as typeof Date)(SEAT, nth, rjd, this.start, df, sf, of) as this;
   }
 
-  minus(other: Date | number | bigint | Rational): this | Rational {
+  minus(other: Date | number | bigint | Rational): this | Rational;
+  minus(other: Date | number | bigint | Rational | { since(time: Date): unknown }): unknown {
     if (other instanceof Date) return minusDd(this, other);
     expectNumeric(other);
     if (other instanceof Rational) return this.plus(other.mul(-1));

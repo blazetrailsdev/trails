@@ -45,7 +45,7 @@ describe("ConfigurationFileTest", () => {
     const path = writeYaml("good.yml", "name: test\ncount: 42\n");
     try {
       const result = ConfigurationFile.parse(path);
-      expect(result).toEqual({ name: "test", count: 42 });
+      expect(result).toEqualRuby({ name: "test", count: 42 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

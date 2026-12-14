@@ -81,6 +81,11 @@ export class File {
           data = ConfigurationFile.parse(this.file, {
             context: new (RenderContext.createSubclass())().getBinding(),
           });
+          if (data instanceof Map) {
+            for (const [key, row] of data) {
+              if (row instanceof Map) data.set(key, Object.fromEntries(row));
+            }
+          }
         }
         return rtest(data) ? toA(this.validate(data)) : [];
       } catch (error: unknown) {

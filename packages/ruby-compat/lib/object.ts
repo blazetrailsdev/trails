@@ -1811,7 +1811,9 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
       ? CORE_METHOD_TABLES.get(rbCNumeric)!(recv, predicate)
       : predicate !== mid && Object.hasOwn(OBJECT_METHOD_TABLE, predicate)
         ? (OBJECT_METHOD_TABLE[predicate] as AnyFunction)
-        : null);
+        : mid === "toS"
+          ? (OBJECT_METHOD_TABLE.to_s as AnyFunction)
+          : null);
   if (entry) return entry(recv, ...argv.slice(1));
 
   const obj = Object(recv) as Record<string, unknown>;

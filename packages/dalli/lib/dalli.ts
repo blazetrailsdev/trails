@@ -3,6 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Client } from "./client.js";
 import type { Base } from "./protocol/base.js";
+import type { JSONSerializer } from "./json-serializer.js";
 import type { Threadsafe } from "./options.js";
 import type { KeyRegularizer } from "./protocol/key-regularizer.js";
 import type { ConnectionManager } from "./protocol/connection-manager.js";
@@ -75,6 +76,7 @@ export const Dalli = {
   NOT_FOUND,
   QUIET,
   Client: undefined as unknown as typeof Client,
+  JSONSerializer: undefined as unknown as typeof JSONSerializer,
   Threadsafe: undefined as unknown as typeof Threadsafe,
   Protocol: {
     NOT_FOUND,

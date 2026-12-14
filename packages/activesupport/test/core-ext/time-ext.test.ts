@@ -1512,8 +1512,7 @@ describe("TimeExtCalculationsTest", () => {
     );
   });
 
-  it.skip("to datetime", () => {
-    // BLOCKED: activesupport-time-to-datetime-start-and-to-time
+  it("to datetime", () => {
     expect(RubyDateTime.civil(2005, 2, 21, 17, 44, 30, 0)).toEqual(
       RubyTime.utc(2005, 2, 21, 17, 44, 30).toDatetime(),
     );
@@ -1543,9 +1542,7 @@ describe("TimeExtCalculationsTest", () => {
         ),
       ).toEqual(RubyTime.local(2005, 2, 21, 17, 44, 30).toDatetime());
     });
-    expect(RubyDate.ITALY).toEqual(
-      (RubyTime.utc(2005, 2, 21, 17, 44, 30).toDatetime() as any).start,
-    );
+    expect(RubyTime.utc(2005, 2, 21, 17, 44, 30).toDatetime().start).toBe(RubyDate.ITALY);
   });
 
   it("to time", () => {

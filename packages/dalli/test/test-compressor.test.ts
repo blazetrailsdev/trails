@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { UnmarshalError } from "../lib/dalli.js";
-import { Compressor } from "../lib/compressor.js";
+import { Compressor, GzipCompressor } from "../lib/compressor.js";
 
 const encoder = new TextEncoder();
 
@@ -37,16 +37,19 @@ describe("Dalli::Compressor", () => {
   });
 });
 
-describe("Dalli::Compressor.decompress with max_bytes", () => {
+describe.each([
+  ["Dalli::Compressor", Compressor],
+  ["Dalli::GzipCompressor", GzipCompressor],
+])("%s.decompress with max_bytes", (_name, compressor) => {
   const data = encoder.encode("abc".repeat(100_000));
-  const compressed = Compressor.compress(data);
+  const compressed = compressor.compress(data);
 
   it("returns values within the limit unchanged", () => {
-    expect(bin(Compressor.decompress(compressed, { maxBytes: data.length }))).toBe(bin(data));
+    expect(bin(compressor.decompress(compressed, { maxBytes: data.length }))).toBe(bin(data));
   });
 
   it("raises UnmarshalError for values that decompress past the limit", () => {
-    const decompress = () => Compressor.decompress(compressed, { maxBytes: 1024 });
+    const decompress = () => compressor.decompress(compressed, { maxBytes: 1024 });
     expect(decompress).toThrow(UnmarshalError);
     let error: Error | null = null;
     try {
@@ -59,9 +62,9 @@ describe("Dalli::Compressor.decompress with max_bytes", () => {
   });
 
   it("stops a decompression bomb without inflating it fully", () => {
-    const bomb = Compressor.compress(new Uint8Array(16 * 1024 * 1024));
+    const bomb = compressor.compress(new Uint8Array(16 * 1024 * 1024));
 
-    expect(() => Compressor.decompress(bomb, { maxBytes: 1024 * 1024 })).toThrow(UnmarshalError);
+    expect(() => compressor.decompress(bomb, { maxBytes: 1024 * 1024 })).toThrow(UnmarshalError);
   });
 
   it("ignores data after the end of the stream, as without max_bytes", () => {
@@ -70,23 +73,23 @@ describe("Dalli::Compressor.decompress with max_bytes", () => {
       concat(compressed, compressed),
       concat(compressed, encoder.encode("x".repeat(200_000))),
     ]) {
-      expect(bin(Compressor.decompress(input))).toBe(
-        bin(Compressor.decompress(input, { maxBytes: 10_000_000 })),
+      expect(bin(compressor.decompress(input))).toBe(
+        bin(compressor.decompress(input, { maxBytes: 10_000_000 })),
       );
     }
   });
 
   it("has no limit without max_bytes", () => {
-    expect(bin(Compressor.decompress(compressed))).toBe(bin(data));
+    expect(bin(compressor.decompress(compressed))).toBe(bin(data));
   });
 
   it("inflates a value whose compressed form spans many input slices", () => {
     const mixed = concat(randomBytes(300_000), encoder.encode("xyz".repeat(100_000)));
-    const packed = Compressor.compress(mixed);
+    const packed = compressor.compress(mixed);
 
     expect(packed.length).toBeGreaterThan(4 * Compressor.INFLATE_SLICE_BYTES);
-    expect(bin(Compressor.decompress(packed, { maxBytes: mixed.length }))).toBe(bin(mixed));
-    expect(() => Compressor.decompress(packed, { maxBytes: mixed.length - 1 })).toThrow(
+    expect(bin(compressor.decompress(packed, { maxBytes: mixed.length }))).toBe(bin(mixed));
+    expect(() => compressor.decompress(packed, { maxBytes: mixed.length - 1 })).toThrow(
       UnmarshalError,
     );
   });

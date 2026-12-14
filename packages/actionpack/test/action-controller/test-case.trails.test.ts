@@ -32,6 +32,7 @@ import {
 import { Base } from "../../lib/action-controller/base.js";
 import { Metal } from "../../lib/action-controller/metal.js";
 import { TestResponse } from "../../lib/action-dispatch/testing/test-response.js";
+import { RoutingAssertions } from "../../lib/action-dispatch/testing/assertions/routing.js";
 import { UploadedFile as HttpUploadedFile } from "../../lib/action-dispatch/http/upload.js";
 import { MimeType } from "../../lib/action-dispatch/http/mime-type.js";
 import "../support/abstract-unit.js";
@@ -729,5 +730,21 @@ describe("ActionController::LiveTestResponse predicates", () => {
   it("isError is true for 5xx responses", async () => {
     expect((await LiveTestResponse.new(500)).isError).toBe(true);
     expect((await LiveTestResponse.new(200)).isError).toBe(false);
+  });
+});
+
+describe("ActionController::TestCase#setup", () => {
+  it("reaches the setup beneath RoutingAssertions#setup through super", () => {
+    let ran = false;
+    class Beneath extends ActiveSupportTestCase {
+      override setup(): unknown {
+        ran = true;
+        return undefined;
+      }
+    }
+    class Host extends Beneath {}
+    include(Host, RoutingAssertions);
+    (new Host("test_x") as Beneath).setup();
+    expect(ran).toBe(true);
   });
 });

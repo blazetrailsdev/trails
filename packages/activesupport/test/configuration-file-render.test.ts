@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbFBinding } from "@blazetrails/ruby-compat/variable";
 import { ConfigurationFile } from "../lib/configuration-file.js";
@@ -23,12 +24,12 @@ describe("ConfigurationFile render", () => {
 
   it("evaluates the template before parsing the YAML", () => {
     const path = writeYaml("pool: <%= 2 * 3 %>\n");
-    expect(ConfigurationFile.parse(path)).toEqual({ pool: 6 });
+    expect(ConfigurationFile.parse(path)).toEqualRuby({ pool: 6 });
   });
 
   it("keeps the newline after a whole-line statement tag, as ERB.new does", () => {
     const path = writeYaml("a: |\n  <% if (true) { %>\n  x\n  <% } %>\nb: 2\n");
-    expect(ConfigurationFile.parse(path)).toEqual({ a: "\nx\n", b: 2 });
+    expect(ConfigurationFile.parse(path)).toEqualRuby({ a: "\nx\n", b: 2 });
   });
 
   it("evaluates against the given context", () => {
@@ -37,7 +38,7 @@ describe("ConfigurationFile render", () => {
       ConfigurationFile.parse(path, {
         context: rbFBinding({ adapter: "sqlite3", name: "trails" }),
       }),
-    ).toEqual({ adapter: "sqlite3", database: "trails_test" });
+    ).toEqualRuby({ adapter: "sqlite3", database: "trails_test" });
   });
 
   it("reads self's members and top-level constants through a binding", () => {
@@ -52,7 +53,7 @@ describe("ConfigurationFile render", () => {
           return this === self ? "self" : "other";
         },
       };
-      expect(ConfigurationFile.parse(path, { context: rbFBinding(self) })).toEqual({
+      expect(ConfigurationFile.parse(path, { context: rbFBinding(self) })).toEqualRuby({
         a: "member",
         b: "top",
         c: "self",
@@ -65,12 +66,12 @@ describe("ConfigurationFile render", () => {
 
   it("evaluates code tags for control flow", () => {
     const path = writeYaml("shards:\n<% for (const i of [1, 2]) { %>  - shard_<%= i %>\n<% } %>");
-    expect(ConfigurationFile.parse(path)).toEqual({ shards: ["shard_1", "shard_2"] });
+    expect(ConfigurationFile.parse(path)).toEqualRuby({ shards: ["shard_1", "shard_2"] });
   });
 
   it("leaves a file without tags untouched", () => {
     const path = writeYaml("ok: 42\n");
-    expect(ConfigurationFile.parse(path)).toEqual({ ok: 42 });
+    expect(ConfigurationFile.parse(path)).toEqualRuby({ ok: 42 });
   });
 });
 
@@ -95,7 +96,7 @@ describe("ConfigurationFile loader options", () => {
   it("forwards loader options to the YAML load", () => {
     const path = writeYaml(merged);
 
-    expect(ConfigurationFile.parse(path, { merge: true })).toEqual({
+    expect(ConfigurationFile.parse(path, { merge: true })).toEqualRuby({
       default: { adapter: "sqlite3" },
       development: { adapter: "sqlite3", database: "dev" },
     });
@@ -104,9 +105,8 @@ describe("ConfigurationFile loader options", () => {
   it("forwards loader options through the rendered branch", () => {
     const path = writeYaml(`<% /* nothing */ %>${merged}`);
 
-    expect(
-      (ConfigurationFile.parse(path, { merge: true }) as Record<string, unknown>).development,
-    ).toEqual({
+    const parsed = ConfigurationFile.parse(path, { merge: true }) as Hash<string, unknown>;
+    expect(parsed.get("development")).toEqualRuby({
       adapter: "sqlite3",
       database: "dev",
     });
@@ -115,9 +115,21 @@ describe("ConfigurationFile loader options", () => {
   it("resolves the merge key with no option, as Psych does", () => {
     const path = writeYaml(merged);
 
-    expect((ConfigurationFile.parse(path) as Record<string, unknown>).development).toEqual({
+    const parsed = ConfigurationFile.parse(path) as Hash<string, unknown>;
+    expect(parsed.get("development")).toEqualRuby({
       adapter: "sqlite3",
       database: "dev",
     });
+  });
+
+  it("reads a yes scalar as true, as Psych does", () => {
+    expect(ConfigurationFile.parse(writeYaml("ssl: yes\nlog: off\n"))).toEqualRuby({
+      ssl: true,
+      log: false,
+    });
+  });
+
+  it("answers an empty hash for an empty file", () => {
+    expect(ConfigurationFile.parse(writeYaml(""))).toEqualRuby({});
   });
 });

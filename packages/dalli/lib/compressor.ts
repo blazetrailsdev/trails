@@ -1,13 +1,14 @@
+import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { UnmarshalError } from "./dalli.js";
 
 type Bytes = Uint8Array;
+type Deflater = InstanceType<typeof Zlib.Deflate>;
 type Inflater = InstanceType<typeof Zlib.Inflate>;
 
 export class Compressor {
-  /** @missingRailsCall deflate_fully — PERMANENT */
   static compress(data: string | Bytes): Bytes {
-    return Zlib.Deflate.deflate(data);
+    return Compressor.deflateFully(new Zlib.Deflate(), data);
   }
 
   static readonly MAX_EXPANSION = 1032;
@@ -19,6 +20,14 @@ export class Compressor {
     }
 
     return Compressor.inflateWithinLimit(new Zlib.Inflate(), data, maxBytes!);
+  }
+
+  static deflateFully(deflater: Deflater, data: string | Bytes): Bytes {
+    try {
+      return Compressor.finishStream(deflater, deflater.deflate(data, Zlib.FINISH));
+    } finally {
+      deflater.close();
+    }
   }
 
   static inflateFully(inflater: Inflater, data: Bytes): Bytes {
@@ -38,12 +47,12 @@ export class Compressor {
     }
   }
 
-  static finishStream(stream: Inflater, out: Bytes): Bytes {
+  static finishStream(stream: Deflater | Inflater, out: Bytes): Bytes {
     while (!stream.isFinished()) out = concat(out, Compressor.nextChunk(stream));
     return out;
   }
 
-  static nextChunk(stream: Inflater): Bytes {
+  static nextChunk(stream: Deflater | Inflater): Bytes {
     const chunk = stream.finish();
     if (chunk.length === 0) throw new Zlib.BufError("buffer error");
 
@@ -60,7 +69,7 @@ export class Compressor {
       for (let pos = 0; pos <= data.length - 1; pos += Compressor.INFLATE_SLICE_BYTES) {
         out = Compressor.inflateSlice(
           inflater,
-          data.subarray(pos, pos + Compressor.INFLATE_SLICE_BYTES),
+          byteslice(data, pos, Compressor.INFLATE_SLICE_BYTES)!,
           out,
           maxBytes,
         );
@@ -87,6 +96,24 @@ export class Compressor {
     throw new UnmarshalError(
       `Decompressed value exceeds ${maxBytes} bytes (decompressed_max_bytes)`,
     );
+  }
+}
+
+export class GzipCompressor {
+  static readonly WINDOW_BITS = Zlib.MAX_WBITS + 16;
+
+  static compress(data: string | Bytes): Bytes {
+    return Compressor.deflateFully(
+      new Zlib.Deflate(Zlib.DEFAULT_COMPRESSION, GzipCompressor.WINDOW_BITS),
+      data,
+    );
+  }
+
+  static decompress(data: Bytes, { maxBytes = null }: { maxBytes?: number | null } = {}): Bytes {
+    const inflater = new Zlib.Inflate(GzipCompressor.WINDOW_BITS);
+    if (!Compressor.isMayExceed(data, maxBytes)) return Compressor.inflateFully(inflater, data);
+
+    return Compressor.inflateWithinLimit(inflater, data, maxBytes!);
   }
 }
 
