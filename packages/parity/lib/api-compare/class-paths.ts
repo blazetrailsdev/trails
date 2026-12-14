@@ -10,10 +10,10 @@
  * `klass.name`.
  *
  *   pnpm parity:class-paths           # rewrite the tables from the walk
+ *   pnpm parity:class-paths --record  # rewrite constant-residue.json from the pairing first
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
- *   ... --check --record              # rewrite constant-residue.json from the pairing
- *   ... --check --package <pkg>       # one api-compare package, for the scoped CI driver
+ *   ... --package <pkg>               # one api-compare package or package directory
  *
  * The rows are written from `walkConstants`, `constant-residue.json` and
  * `rails-api.json`, which every run requires current. Under `--check` the
@@ -37,6 +37,8 @@ import { resolveTsClassForRuby } from "./compare.js";
 import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
 import {
   APP_PACKAGE_ROOTS,
+  DIR_TO_PACKAGES,
+  PACKAGES,
   PACKAGE_DIR_OVERRIDES,
   ROOT_DIR,
   packageDirPath,
@@ -573,9 +575,10 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
   unexportedModules.length = 0;
 
   for (const [pkg, rubyPkg] of Object.entries(ruby.packages)) {
-    const tsPkg = ts.packages[pkg];
-    if (!tsPkg || SKIPPED.has(pkg) || (only !== undefined && pkg !== only)) continue;
     const dir = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
+    const tsPkg = ts.packages[pkg];
+    if (!tsPkg || SKIPPED.has(pkg) || (only !== undefined && pkg !== only && dir !== only))
+      continue;
     const srcRoot = path.join(packageDirPath(dir), "lib");
     const subDir = path.relative(srcRoot, packageSrcDir(pkg));
     const reopenedFrom = await dependencyDefinitions(dir, ruby);
@@ -1315,18 +1318,14 @@ async function baseTablePaths(dir: string): Promise<Map<string, string>> {
   const revs = await resolveRevisions(git, "origin/main");
   if ("error" in revs) throw new Error(revs.error);
   const lib = `packages/${dir}/lib`;
-  const { stdout: listing } = await run("git", ["ls-tree", "-r", "--name-only", revs.fork, lib], {
-    cwd: ROOT_DIR,
-    maxBuffer: 1 << 26,
-  });
+  const listing = await git(["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`]);
   const out = new Map<string, string>();
-  for (const at of listing.split("\n").filter((f) => f.endsWith(".ts"))) {
-    const { stdout: text } = await run("git", ["show", `${revs.fork}:${at}`], {
+  for (const at of (listing ?? "").split("\n").filter(Boolean)) {
+    const { stdout: text } = await run("git", ["show", at], {
       cwd: ROOT_DIR,
       maxBuffer: 1 << 26,
     });
-    if (!text.includes("defineConstants(")) continue;
-    const self = path.relative(lib, at);
+    const self = path.relative(lib, at.slice(revs.fork.length + 1));
     const modules = new Map<string, string>();
     for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
       modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));
@@ -1601,7 +1600,7 @@ async function checkConstantResidue(
   });
   if (current === next) return;
   if (write) await fs.writeFile(RECORD, next);
-  else stale.push(`${path.relative(ROOT_DIR, RECORD)} (run with --check --record)`);
+  else stale.push(`${path.relative(ROOT_DIR, RECORD)} (run with --record)`);
 }
 
 async function requireRailsManifest(): Promise<void> {
@@ -1624,16 +1623,36 @@ async function requireRailsManifest(): Promise<void> {
   );
 }
 
+async function requireHeld(name: string, only?: string): Promise<void> {
+  const needed =
+    only === undefined
+      ? PACKAGES
+      : PACKAGES.includes(only)
+        ? [only]
+        : (DIR_TO_PACKAGES[only] ?? []);
+  const held = (await readJson<Manifest>(name)).packages;
+  const missing = needed.filter((pkg) => held[pkg] === undefined);
+  if (missing.length === 0) return;
+  throw new globalThis.Error(
+    `${name} was written by a scoped run and does not hold ${missing.join(", ")}: run \`pnpm parity:api\` before \`pnpm parity:class-paths\``,
+  );
+}
+
 export async function main(argv: string[]): Promise<void> {
   await requireRailsManifest();
   const check = argv.includes("--check");
   const at = argv.indexOf("--package");
   const only = at === -1 ? undefined : argv[at + 1];
   const stale: string[] = [];
-  const paired = check ? await collectClassPaths(only) : await walkedTables(only);
-  if (check) await holdLedgeredClasses(paired);
-  if (check) await checkConstantResidue(paired, argv.includes("--record"), stale, only);
-  const tables = check ? await walkedTables(only) : paired;
+  const record = argv.includes("--record");
+  await requireHeld("rails-api.json", only);
+  if (check || record) {
+    await requireHeld("ts-api.json", only);
+    const paired = await collectClassPaths(only);
+    await holdLedgeredClasses(paired);
+    await checkConstantResidue(paired, record, stale, only);
+  }
+  const tables = await walkedTables(only);
   const targets = (
     await Promise.all(
       [...tables]

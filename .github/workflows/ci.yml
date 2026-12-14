@@ -210,6 +210,9 @@ jobs:
     if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,25 +236,14 @@ jobs:
         run: pnpm tsx scripts/boot-graph/measure.mts
       - name: Examples type check
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        run: pnpm examples:typecheck
+      - name: Cancel the rest of the run
+        if: ${{ failure() && steps.build.outcome == 'failure' && github.event_name == 'pull_request' }}
+        continue-on-error: true
         env:
-          SKIP: ""
-        run: |
-          status=0
-          for dir in examples/*/; do
-            app=$(basename "$dir")
-            case " $SKIP " in *" $app "*) echo "skip $app"; continue ;; esac
-            node -e "process.exit(require('./${dir}package.json').scripts?.typecheck ? 0 : 1)" || continue
-            echo "::group::$app"
-            (cd "$dir" && pnpm typecheck) || { echo "::error::$app typecheck failed"; status=1; }
-            echo "::endgroup::"
-          done
-          echo "::group::guides"
-          pnpm guides:typecheck || { echo "::error::guides typecheck failed"; status=1; }
-          echo "::endgroup::"
-          echo "::group::website playground"
-          pnpm --filter @blazetrails/website run playground:typecheck || { echo "::error::website playground typecheck failed"; status=1; }
-          echo "::endgroup::"
-          exit $status
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: scripts/ci/cancel-run.sh "Workspace build"
   lint:
     name: Lint (${{ matrix.shard }})
     needs: [changes, plan]
@@ -676,21 +668,7 @@ jobs:
       - name: Cancel the rest of the run
         if: ${{ failure() && github.event_name == 'pull_request' }}
         continue-on-error: true
-        run: |
-          set -euo pipefail
-          echo "Preflight failed — cancelling run $GITHUB_RUN_ID so the DB matrix and parity pipelines don't burn 20+ minutes on a run that is already lost."
-          if ! err=$(gh api -X POST "repos/$REPO/actions/runs/$GITHUB_RUN_ID/cancel" 2>&1); then
-            printf '%s\n' "$err" >&2
-            # 403 / "Resource not accessible" only: those are an authenticated
-            # token that lacks the scope, which is exactly the read-only-token
-            # case. A 401 is missing or invalid authentication — a different
-            # fault, and claiming "fork PR" for it would misdirect.
-            if grep -qiE 'HTTP 403|Resource not accessible' <<<"$err"; then
-              echo "::warning::Could not cancel this run: the GITHUB_TOKEN is read-only, which is what a fork PR or a Dependabot PR gets on a public repo regardless of this job's declared \`actions: write\`. The remaining lanes will run to completion; the preflight failure above is still the only thing wrong."
-            else
-              echo "::warning::Could not cancel this run (see the error above). The remaining lanes will run to completion; the preflight failure above is still the only thing wrong."
-            fi
-          fi
+        run: scripts/ci/cancel-run.sh Preflight
 
   chat-tests:
     name: Chat Tests
