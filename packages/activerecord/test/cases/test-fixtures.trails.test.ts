@@ -81,6 +81,7 @@ describe("TestFixtures::ClassMethods", () => {
     klass.fixtures(":all");
     expect(klass.fixtureTableNames).toEqual([
       "accounts",
+      "categories_ordered",
       "developers",
       "naked/yml/accounts",
       "naked/yml/companies",

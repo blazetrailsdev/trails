@@ -792,8 +792,11 @@ describe("main cross-package and parked-stub credit", () => {
   });
 
   it("does not count a pending stub for an unported case as extra", async () => {
-    const name = "omap fixtures";
-    const stubs = [tc(["FixturesTest"], name, true), tc(["OtherTest"], name, true)];
+    const name = "only existing connections are restored";
+    const stubs = [
+      tc(["MultipleFixtureConnectionsTest"], name, true),
+      tc(["OtherTest"], name, true),
+    ];
     const result = await compare(
       "fixtures_test.rb",
       {
@@ -801,7 +804,7 @@ describe("main cross-package and parked-stub credit", () => {
           files: [{ file: `${PKG_SRC_DIRS.activerecord}fixtures.test.ts`, testCases: stubs }],
         },
       },
-      [tc(["FixturesTest"], name)],
+      [tc(["MultipleFixtureConnectionsTest"], name)],
       "activerecord",
     );
     expect([result.rubyTestCount, result.matched, result.extra]).toEqual([0, 0, 1]);

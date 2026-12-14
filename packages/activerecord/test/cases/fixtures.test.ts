@@ -105,7 +105,7 @@ import { Account } from "../models/account.js";
 import { Binary } from "../models/binary.js";
 import { Developer } from "../models/developer.js";
 import { Company } from "../models/company.js";
-import { SpecialCategory } from "../models/category.js";
+import { Category, SpecialCategory } from "../models/category.js";
 import { Matey } from "../models/matey.js";
 import { DeadParrot, LiveParrot } from "../models/parrot.js";
 import {
@@ -847,6 +847,24 @@ describe("FixturesTest", () => {
       new FixtureSet(null, "courses", Course, fixturePath);
     });
     expect(error.message).toBe(`fixture key is not a hash: ${fixturePath}.yml, keys: ["two"]`);
+  });
+
+  it("omap fixtures", () => {
+    expect(() => {
+      const fixtures = new FixtureSet(
+        null,
+        "categories",
+        Category,
+        YAML_FIXTURES_ROOT + "/categories_ordered",
+      );
+
+      let i = 0;
+      fixtures.each((name, fixture) => {
+        expect(name).toBe(`fixture_no_${i}`);
+        expect(fixture.get("name")).toBe(`Category ${i}`);
+        i += 1;
+      });
+    }).not.toThrow();
   });
 
   it("yml file in subdirectory", () => {
