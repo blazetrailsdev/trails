@@ -302,3 +302,31 @@ RFC 0191 § 3. `vendor/<source>/bump-ledger/<source>.json` lists the pairs a
 `ref` bump drifted or removed. `parity:api:pins` passes a ledgered pair;
 `parity:api:pins:ledger` keeps the ledger only-shrink. See CONTRIBUTING.md
 § "Body pins".
+
+## Hand-kept lists (`pnpm guards`)
+
+`pnpm guards` runs the tests named in `packages/parity/lib/guards.json`: each one
+compares a hand-kept list with the tree. A test that guards a new list goes in
+that file.
+
+These lists used to be kept by hand and are now read from the tree: the mark files
+each register directory holds, the packages `parity:api:ruby-compat-calls` covers,
+the packages with an `assertion-receipts.ts`, and the package sets
+`vendor/sources.test.ts` compares.
+
+These cannot be derived, because each row records a decision or text the tree does
+not hold:
+
+| List                                                                    | What a row decides                                       |
+| ----------------------------------------------------------------------- | -------------------------------------------------------- |
+| `ci.yml`'s vitest filters, and `KNOWN_UNRUN`                            | which job runs a suite, or why none does                 |
+| `scripts/ci/repo-checks-suites.json`                                    | whether a suite reads the package tree or tests its tool |
+| `SCOPED_COMPARISON_SKIPS`, and the bump dry run's step lists            | why a comparison script does not run there               |
+| `sideEffects` in a package's `package.json`                             | which modules a bundler must keep                        |
+| `API_FRAMEWORKS` (website)                                              | where a package sits in the API reference                |
+| A counterpart or a "trails only" row in `package-summary.ts`            | which gem a package ports                                |
+| `vendor/sources.ts`, with its lock entry and `package.json` mirror      | which upstream ref is ported                             |
+| The unported-files rows, and the i18n file list                         | why a Ruby file is not ported                            |
+| `MISSING_TAG_PACKAGES`, and the arm-throw and param-name gated packages | that a package's rows were converged before it joined    |
+| The MySQL grants                                                        | which database names CI may create                       |
+| `build:templates` in the root `package.json`                            | the order the template builds run in                     |
