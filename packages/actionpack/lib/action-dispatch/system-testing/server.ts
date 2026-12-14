@@ -48,7 +48,9 @@ export class Server {
         configFile: false,
         appType: "custom",
         cacheDir: `node_modules/.vite/system-${env.VITEST_POOL_ID ?? "1"}`,
-        optimizeDeps: { entries: ["app/javascript/*.js"] },
+        optimizeDeps: {
+          entries: ["app/javascript/*.{js,ts}", "app/javascript/entrypoints/**/*.{js,ts}"],
+        },
         ...vite.config,
         logLevel: (this.constructor as typeof Server).silencePuma ? "silent" : "info",
         plugins: [

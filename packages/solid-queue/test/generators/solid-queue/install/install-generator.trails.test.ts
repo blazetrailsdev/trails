@@ -129,6 +129,14 @@ process.exit(0);
     await recurring.exited;
     expect(recurring.output().trim()).toBe("1,0,every hour at minute 12");
 
+    const cleanup = path.join(app, "lib/tasks/clear-solid-queue-finished-jobs");
+    const source = fs.readFileSync(`${cleanup}.ts`, "utf8");
+    fs.writeFileSync(`${cleanup}.js`, source.replace("(): Promise<void>", "()"));
+    fs.rmSync(`${cleanup}.ts`);
+    const compiled = run(app, ["recurring.ts"]);
+    await compiled.exited;
+    expect(compiled.output().trim()).toBe("1,0,every hour at minute 12");
+
     const jobs = run(app, ["bin/jobs", "-c", "config/forwarded.yml"]);
     let queues = "";
     const deadline = Date.now() + 30_000;
