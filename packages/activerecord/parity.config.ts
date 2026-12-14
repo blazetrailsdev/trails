@@ -50,6 +50,14 @@ export default {
     },
   ],
   conventions: {
+    rubyFileTsOverrideGroups: [
+      {
+        reason: "`encryption.rb` defines `module Cipher` (encryption.rb:22, `autoload` aside) before `encryption/cipher.rb` reopens it with the whole class-method surface, so all six land in the `encryption.rb` bucket and read as missing.",
+        files: { "activerecord:encryption/cipher.rb": "encryption/cipher.ts" },
+      },
+      { reason: "`ARTest` is defined by `config.rb` first; `connection.rb` reopens it for the three connection helpers, which trails ports to `support/connection.ts`.", files: { "activerecord-test-support:connection.rb": "connection.ts" } },
+      { reason: "ARTest's `expand_config` is typed on `NamedConnection` and `ARUNIT_ENTRY_NAMES`, both declared in connection.ts, which already imports from config.ts — porting it to config.ts would CREATE an import cycle.", files: { "activerecord-test-support:config.rb": "connection.ts" } },
+    ],
     arityOverrideGroups: [
       {
         reason: "`build_having_clause` is `alias :build_having_clause :build_where_clause` " + "(query_methods.rb:1654), so the Ruby extractor records the alias with zero " + "positional params while the TS port spells the real `(opts, rest)` signature " + "it forwards to build_where_clause.",

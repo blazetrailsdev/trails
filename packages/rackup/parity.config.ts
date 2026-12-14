@@ -4,6 +4,7 @@ export default {
   sources: [{ name: "rackup", version: "v2.3.1" }],
   marks: ["extra-surface-internal", "unexported"],
   units: [{ name: "rackup", tsRoot: "packages/rackup/lib", testRoot: "packages/rackup/test/", privates: true }],
+  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-enroll-zero-row-units" },
   unportedFiles: [
     {
       package: "rackup",

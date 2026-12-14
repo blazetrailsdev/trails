@@ -170,26 +170,40 @@ export interface ParityConventions {
   scopedSkipGroups: readonly ScopedSkipGroup[];
 }
 
-/** One package list per gate. Every list is only-grow. */
-export interface ParityEnrollment {
-  /** Packages whose protocol-name definitions are scored (RFC 0156). */
-  protocolDefinition: readonly string[];
-  /** Packages whose Ruby calls to a protocol name are mapped in the call gate. */
-  protocolCall: readonly string[];
-  /** Packages `parity:api:ruby-compat-calls` holds (`lint-ruby-compat-calls.ts`). */
-  rubyCompatCalls: readonly string[];
-  /** Package directories `parity:api:naming-shape` holds (RFC 0208). */
-  namingShape: readonly string[];
-  /** Packages whose `naming` call-argument rows are gated (RFC 0153). */
-  callArgsNaming: readonly string[];
-}
+/**
+ * The gates a package config may exempt a unit from. A gate holds every unit
+ * no config exempts ({@link enrolledUnits}).
+ */
+const PARITY_GATES = [
+  /** Scores the unit's protocol-name definitions (RFC 0156). */
+  "protocolDefinition",
+  /** Maps the unit's Ruby calls to a protocol name in the call gate. */
+  "protocolCall",
+  /** `parity:api:calls:ruby-compat` (`lint-ruby-compat-calls.ts`). */
+  "rubyCompatCalls",
+  /** `parity:api:naming-shape` (RFC 0208). */
+  "namingShape",
+  /** The `naming` call-argument rows (RFC 0153). */
+  "callArgsNaming",
+] as const;
+
+export type ParityGate = (typeof PARITY_GATES)[number];
+
+/** Why a unit is outside a gate: `PERMANENT`, or the story that brings it in. */
+export type ExemptionReceipt = "PERMANENT" | `CONVERGEABLE ${string}`;
+
+/** Gate → exempt unit name → receipt. */
+export type ParityExemptions = Partial<
+  Record<ParityGate, Readonly<Record<string, ExemptionReceipt>>>
+>;
 
 export interface ParityConfig {
   /** The vendored Ruby trees and their active versions. */
   sources: readonly UpstreamSource[];
   packages: readonly ParityPackage[];
   conventions: ParityConventions;
-  enrollment: ParityEnrollment;
+  /** Every package config's `exempt`, merged ({@link packageExemptions}). */
+  exempt: ParityExemptions;
   /**
    * Register directory → the mark gates whose `<gate>-mark.json` it holds, as
    * each package config's `marks` declares them ({@link packageMarks}).
@@ -215,6 +229,11 @@ export interface PackageParityConfig {
   marks?: readonly string[];
   units: readonly ParityPackage[];
   unportedFiles?: readonly UnportedFile[];
+  /**
+   * The gates that do not hold this package. A receipt on the gate exempts
+   * every unit; a config whose units differ maps unit name to receipt.
+   */
+  exempt?: Partial<Record<ParityGate, ExemptionReceipt | Record<string, ExemptionReceipt>>>;
   /** The convention rows about this package, merged after the root's. */
   conventions?: PackageConventions;
 }
@@ -239,6 +258,32 @@ export function packageMarks(
   return out;
 }
 
+/** The root `exempt` table: each package config's `exempt`, by unit name. */
+export function packageExemptions(configs: readonly PackageParityConfig[]): ParityExemptions {
+  const out: ParityExemptions = {};
+  for (const c of configs)
+    for (const [gate, receipt] of Object.entries(c.exempt ?? {}) as [
+      ParityGate,
+      ExemptionReceipt | Record<string, ExemptionReceipt>,
+    ][])
+      out[gate] = {
+        ...out[gate],
+        ...(typeof receipt === "string"
+          ? Object.fromEntries(c.units.map((u) => [u.name, receipt]))
+          : receipt),
+      };
+  return out;
+}
+
+/** The units `gate` holds: every unit of `config` that is not exempt from it. */
+export function enrolledUnits(
+  config: Pick<ParityConfig, "packages" | "exempt">,
+  gate: ParityGate,
+): string[] {
+  const exempt = config.exempt[gate] ?? {};
+  return config.packages.map((pkg) => pkg.name).filter((name) => !Object.hasOwn(exempt, name));
+}
+
 /**
  * Throws unless the root `sources` agree with the package configs: each
  * source a package config names is in `sources` at its active version, and
@@ -250,7 +295,7 @@ export function checkPackageSources(
 ): void {
   const problems: string[] = [];
   for (const c of configs) {
-    const where = c.units[0]!.name;
+    const where = c.units[0].name;
     for (const named of c.sources ?? []) {
       const source = sources.find((s) => s.name === named.name);
       if (source === undefined) problems.push(`${where}: source ${named.name} is not vendored`);
@@ -360,6 +405,30 @@ function checkKeys(
   }
 }
 
+const EXEMPTION_RECEIPT = /^(?:PERMANENT|CONVERGEABLE [a-z0-9]+(?:-[a-z0-9]+)+)$/;
+
+function checkExempt(exempt: unknown, units: unknown, problems: string[]): void {
+  if (!isPlainObject(exempt)) {
+    problems.push("`exempt` must be an object");
+    return;
+  }
+  const names = Array.isArray(units) ? units.map((u) => (isPlainObject(u) ? u.name : null)) : [];
+  const checkReceipt = (receipt: unknown, where: string): void => {
+    if (typeof receipt !== "string" || !EXEMPTION_RECEIPT.test(receipt))
+      problems.push(`${where}: expected \`PERMANENT\` or \`CONVERGEABLE <story-id>\``);
+  };
+  for (const [gate, entry] of Object.entries(exempt)) {
+    if (!(PARITY_GATES as readonly string[]).includes(gate))
+      problems.push(`exempt: unknown gate \`${gate}\``);
+    else if (!isPlainObject(entry)) checkReceipt(entry, `exempt.${gate}`);
+    else
+      for (const [unit, receipt] of Object.entries(entry)) {
+        if (!names.includes(unit)) problems.push(`exempt.${gate}: no unit \`${unit}\``);
+        checkReceipt(receipt, `exempt.${gate}.${unit}`);
+      }
+  }
+}
+
 /**
  * Answers `value` as a `PackageParityConfig`, or throws naming every way the
  * default export of `file` departs from that shape.
@@ -368,7 +437,7 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
   const problems: string[] = [];
   if (!isPlainObject(value)) throw new Error(`${file}: default export is not an object`);
   for (const key of Object.keys(value))
-    if (!["units", "unportedFiles", "conventions", "sources", "marks"].includes(key))
+    if (!["units", "unportedFiles", "conventions", "sources", "marks", "exempt"].includes(key))
       problems.push(`unknown key \`${key}\``);
   if (
     value.marks !== undefined &&
@@ -410,6 +479,7 @@ export function validatePackageParityConfig(value: unknown, file: string): Packa
         checkKeys(entry, UNPORTED_KEYS, where, problems);
       });
   }
+  if (value.exempt !== undefined) checkExempt(value.exempt, value.units, problems);
   if (value.conventions !== undefined) {
     if (!isPlainObject(value.conventions)) problems.push("`conventions` must be an object");
     else

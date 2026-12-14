@@ -69,8 +69,8 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    `shape` rows — count, order, literal values, kwarg keys. `naming` rows (a
    `ref:` identifier spelled differently) are never baselined: in every
    package of the AR require-closure (resolved from `ar-closure.ts`) and in any
-   other package listed in `NAMING_ENROLLED_PACKAGES` (only-grow, per RFC 0153,
-   read from `enrollment.callArgsNaming` in the root `parity.config.ts`) every differing identifier is renamed to the Rails
+   other package in `NAMING_ENROLLED_PACKAGES` (RFC 0153: every package whose
+   `parity.config.ts` does not `exempt` it from `callArgsNaming`) every differing identifier is renamed to the Rails
    one or, when `classifyPair` files that pair permanent, receipted with
    `@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on
    the enclosing declaration. A receipt on a convergeable pair, or one matching

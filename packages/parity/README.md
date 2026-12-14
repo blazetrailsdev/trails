@@ -35,7 +35,9 @@ for the entries that carry no `package` (those match across every package —
 that is what "unscoped" means, and it is why they cannot be filed under a
 package name). A package config is a plain default export
 `satisfies PackageParityConfig`, checked by `validatePackageParityConfig` when
-`loadPackageParityConfigs` reads it. `index.ts`
+`loadPackageParityConfigs` reads it. Every gate holds every package by default;
+a config's `exempt` takes a package out of one, with a receipt (`PERMANENT` or
+`CONVERGEABLE <story-id>`) per gate. `index.ts`
 concatenates every package config's `unportedFiles` with `parity/unscoped.ts`
 into `UNPORTED_FILES`
 and owns the three `is*Unported` predicates every consumer imports through the

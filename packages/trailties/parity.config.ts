@@ -37,6 +37,15 @@ export default {
   conventions: {
     rubyFileTsOverrideGroups: [
       {
+        reason: "Action Cable, Active Job and Action Mailer each keep their own generators under `lib/rails/generators/`; trails ports them beside railties' generators.",
+        files: {
+          "trailties:generators/channel/channel_generator.rb": "generators/trails/channel/channel-generator.ts",
+          "trailties:generators/job/job_generator.rb": "generators/trails/job/job-generator.ts",
+          "trailties:generators/mailer/mailer_generator.rb": "generators/trails/mailer/mailer-generator.ts",
+          "trailties:generators/test_unit/channel_generator.rb": "generators/test-unit/channel/channel-generator.ts",
+        },
+      },
+      {
         reason: "A framework's railtie is ported in trailties, as the framework's own package cannot depend on it; the extractor records each under trailties (`railtiePaths` in vendor/sources.ts).",
         files: {
           "trailties:action_controller/railtie.rb": "trailties/action-controller.ts",

@@ -17,6 +17,7 @@
  * throws on failure, which is the exit status.
  */
 import parityConfig from "../../../../parity.config.js";
+import { enrolledUnits } from "../config.js";
 import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -29,8 +30,8 @@ import { labelNamingShapes } from "./naming-shape.js";
 
 export const description = "gate the naming-shape debt per changed file against the merge-base";
 
-/** Package directories the gate holds. Only grows: a package joins at 0. */
-export const ENROLLED: readonly string[] = parityConfig.enrollment.namingShape;
+/** The packages the gate holds: every one its config does not exempt. */
+export const ENROLLED: readonly string[] = enrolledUnits(parityConfig, "namingShape");
 
 export const DIMENSIONS = [
   "invented",
@@ -255,7 +256,7 @@ export async function gate(baseBranch = "origin/main"): Promise<string> {
   const rails = await readRails();
   const failures: string[] = [];
   let checked = 0;
-  for (const pkg of packageKeys(ENROLLED)) {
+  for (const pkg of ENROLLED) {
     const changes = parseNameStatus(pkg, nameStatus);
     if (changes.length === 0) continue;
     checked += changes.length;

@@ -14,6 +14,7 @@ export default {
     { name: "loofah", tsRoot: "packages/html-sanitizer/lib/loofah", testRoot: "packages/html-sanitizer/test/loofah/", testGlobs: ["packages/html-sanitizer/test/loofah/**/*.test.ts"] },
     { name: "crass", tsRoot: "packages/html-sanitizer/lib/crass", testRoot: "packages/html-sanitizer/test/crass/", testGlobs: ["packages/html-sanitizer/test/crass/**/*.test.ts"] },
   ],
+  exempt: { callArgsNaming: { "rails-html-sanitizer": "CONVERGEABLE call-args-naming-enroll-zero-row-units", loofah: "CONVERGEABLE call-args-naming-enroll-zero-row-units" } },
   unportedFiles: [
     { testFile: "/test_crass.rb", package: "crass", reason: NOT_YET_PORTED },
     { testFile: "/test_serialization.rb", package: "crass", reason: NOT_YET_PORTED },
