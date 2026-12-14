@@ -15,4 +15,10 @@ describe("OrderedHash !omap", () => {
       [2, "b"],
     ]);
   });
+
+  it("raises for a !!omap once its builtin type is registered, as Ruby does", () => {
+    expect(() => YAML.unsafeLoad("--- !!omap\n- two: b\n")).toThrow(
+      "wrong element type String at 0 (expected array)",
+    );
+  });
 });

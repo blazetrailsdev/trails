@@ -21,6 +21,55 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
         expect(await dc.get("rtk", { lToken: "zone2" })).toBe("val");
       });
     });
+
+    it("returns nil on a miss with routing tokens", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+
+        expect(await dc.get("absent", ROUTING_OPTS)).toBeNull();
+      });
+    });
+
+    it("get_cas returns the usual [value, cas] tuple with routing tokens", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+        await dc.set("rtk", "val");
+
+        const [value, cas] = (await dc.getCas("rtk", ROUTING_OPTS)) as [unknown, number];
+
+        expect(value).toBe("val");
+        expect(cas > 0).toBeTruthy();
+      });
+    });
+  });
+
+  describe("incr / decr", () => {
+    it("accepts routing tokens and adjusts the counter, return shape unchanged", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+
+        const v = await dc.incr("counter", 1, 60, 5, ROUTING_OPTS);
+
+        expect(v).toBeTypeOf("number");
+        expect(v).toBe(5);
+        expect(await dc.incr("counter", 1, 60, 5, ROUTING_OPTS)).toBe(6);
+        expect(await dc.decr("counter", 2, 60, 5, ROUTING_OPTS)).toBe(4);
+      });
+    });
+  });
+
+  describe("cas / cas! / fetch_with_lock", () => {
+    it("cas accepts routing tokens", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.flush();
+        await dc.set("rtk", "val");
+
+        const newCas = await dc.cas("rtk", null, ROUTING_OPTS, (v) => `${v}!`);
+
+        expect(newCas).toBeTruthy();
+        expect(await dc.get("rtk")).toBe("val!");
+      });
+    });
   });
 
   describe("wire-format hardening", () => {
@@ -35,6 +84,18 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
     it("rejects an l_token containing a null byte with ArgumentError", async () => {
       await memcachedPersistent({}, async (dc) => {
         await expect(dc.get("safe_key", { lToken: "hint\0null" })).rejects.toThrow(ArgumentError);
+      });
+    });
+
+    it("rejects tokens containing whitespace with ArgumentError, leaving the item untouched", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.set("safe_key", "val", 0);
+
+        await expect(dc.get("safe_key", { pToken: "route T1" })).rejects.toThrow(ArgumentError);
+        await expect(dc.delete("safe_key", { lToken: "route\tI" })).rejects.toThrow(ArgumentError);
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+
+        expect(await dc.get("safe_key")).toBe("val");
       });
     });
 

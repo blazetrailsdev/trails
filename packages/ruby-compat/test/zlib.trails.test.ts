@@ -287,3 +287,21 @@ describe("Zlib::GzipFile#close and #finish", () => {
     expect(gz2.close()).toBeNull();
   });
 });
+
+describe("Zlib::Inflate.new(MAX_WBITS + 16)", () => {
+  it("skips the extra, name, comment and header-crc fields, fed a byte at a time", () => {
+    const gzip = new Zlib.Deflate(-1, Zlib.MAX_WBITS + 16).deflate("hello", Zlib.FINISH);
+    const fields = [2, 0, 7, 7, ...Buffer.from("name\0comment\0")];
+    const head = Uint8Array.from([...gzip.slice(0, 3), 0x1e, ...gzip.slice(4, 10), ...fields]);
+    const crc = Zlib.crc32(head);
+    const inflate = new Zlib.Inflate(Zlib.MAX_WBITS + 16);
+    const out = [...head, crc & 0xff, (crc >> 8) & 0xff, ...gzip.slice(10)].flatMap((byte) => [
+      ...(inflate.inflate(Uint8Array.of(byte)) ?? []),
+    ]);
+    expect(Buffer.from(out).toString()).toBe("hello");
+    expect(inflate.isFinished()).toBe(true);
+    expect(() =>
+      new Zlib.Inflate(Zlib.MAX_WBITS + 16).inflate(Uint8Array.from([...head, 9, 9])),
+    ).toThrow("header crc mismatch");
+  });
+});

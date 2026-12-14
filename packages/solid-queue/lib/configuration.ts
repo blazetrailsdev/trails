@@ -58,7 +58,9 @@ export interface Configuration extends Model {}
 function _deepSymbolizeKeys(object: unknown): unknown {
   if (Array.isArray(object)) return object.map(_deepSymbolizeKeys);
   if (!(object instanceof Map)) return object;
-  return Object.fromEntries([...object].map(([k, v]) => [String(k), _deepSymbolizeKeys(v)]));
+  return Object.fromEntries(
+    [...object].map(([k, v]) => [String(k).replace(/^:/, ""), _deepSymbolizeKeys(v)]),
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

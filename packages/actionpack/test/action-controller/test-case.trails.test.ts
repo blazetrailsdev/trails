@@ -32,7 +32,6 @@ import {
 import { Base } from "../../lib/action-controller/base.js";
 import { Metal } from "../../lib/action-controller/metal.js";
 import { TestResponse } from "../../lib/action-dispatch/testing/test-response.js";
-import { RoutingAssertions } from "../../lib/action-dispatch/testing/assertions/routing.js";
 import { UploadedFile as HttpUploadedFile } from "../../lib/action-dispatch/http/upload.js";
 import { MimeType } from "../../lib/action-dispatch/http/mime-type.js";
 import "../support/abstract-unit.js";
@@ -734,17 +733,23 @@ describe("ActionController::LiveTestResponse predicates", () => {
 });
 
 describe("ActionController::TestCase#setup", () => {
-  it("reaches the setup beneath RoutingAssertions#setup through super", () => {
-    let ran = false;
-    class Beneath extends ActiveSupportTestCase {
+  it("runs an instance setup between beforeSetup and the body, with routes unset before it", async () => {
+    const order: unknown[] = [];
+    class LifecycleTest extends TestCase {
+      override beforeSetup(): unknown {
+        order.push("beforeSetup", (this as unknown as { routes?: unknown }).routes ?? null);
+        return super.beforeSetup();
+      }
       override setup(): unknown {
-        ran = true;
-        return undefined;
+        order.push("setup");
+        return super.setup();
+      }
+      test_body(): void {
+        order.push("body");
       }
     }
-    class Host extends Beneath {}
-    include(Host, RoutingAssertions);
-    (new Host("test_x") as Beneath).setup();
-    expect(ran).toBe(true);
+    LifecycleTest.controllerClass = class LifecycleController extends Base {};
+    expect((await new LifecycleTest("test_body").run()).failures).toEqual([]);
+    expect(order).toEqual(["beforeSetup", null, "setup", "body"]);
   });
 });

@@ -16,6 +16,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ordered-hash": {
+      "types": "./dist/ordered-hash.d.ts",
+      "default": "./dist/ordered-hash.js"
+    },
     "./message-verifier": {
       "types": "./dist/message-verifier.d.ts",
       "default": "./dist/message-verifier.js"

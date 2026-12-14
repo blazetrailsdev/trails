@@ -673,8 +673,12 @@ function _gzipHeadLength(head: Uint8Array): number | null {
   for (const flag of [GZ_FLAG_ORIG_NAME, GZ_FLAG_COMMENT]) {
     if (flags & flag) at = head.indexOf(0, at) + 1 || Infinity;
   }
-  if (flags & GZ_FLAG_MULTIPART) at += 2;
-  return head.length < at ? null : at;
+  if (!(flags & GZ_FLAG_MULTIPART)) return head.length < at ? null : at;
+  if (head.length < at + 2) return null;
+  if ((head[at] | (head[at + 1] << 8)) !== (Zlib.crc32(head.subarray(0, at)) & 0xffff)) {
+    throw new ZError("header crc mismatch");
+  }
+  return at + 2;
 }
 
 /**

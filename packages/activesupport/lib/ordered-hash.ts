@@ -1,14 +1,13 @@
-import { first } from "@blazetrails/ruby-compat/array";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { map } from "@blazetrails/ruby-compat/enumerable";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 
 YAML.addBuiltinType("omap", (_type, val) => {
   return OrderedHash.from(
-    (val as (Map<unknown, unknown> | Record<string, unknown>)[]).map(
-      (v) => first(v instanceof Map ? v : Object.entries(v)) as [unknown, unknown],
-    ),
+    [...(val as Iterable<Iterable<unknown>>)].map((v) => [...v][0] as [unknown, unknown]),
   );
 });
 
@@ -30,8 +29,12 @@ export class OrderedHash<K, V> extends Hash<K, V> {
   }
 
   static from<K, V>(pairs: [K, V][]): OrderedHash<K, V> {
-    for (const pair of pairs) {
-      if (!Array.isArray(pair) || pair.length !== 2) {
+    for (const [i, pair] of pairs.entries()) {
+      if (!Array.isArray(pair)) {
+        const type = rbObjClassname(pair);
+        throw new ArgumentError(`wrong element type ${type} at ${i} (expected array)`);
+      }
+      if (pair.length !== 2) {
         throw new Error("Each element must be a [key, value] pair");
       }
     }
