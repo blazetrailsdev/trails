@@ -1,8 +1,10 @@
 import { assertValidKeys, isPlainObject } from "@blazetrails/activesupport";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
 
 import { ActiveRecord } from "../namespaces.js";
@@ -81,9 +83,9 @@ export class File {
           data = ConfigurationFile.parse(this.file, {
             context: new (RenderContext.createSubclass())().getBinding(),
           });
-          if (data instanceof Map) {
+          if (data instanceof Hash) {
             for (const [key, row] of data) {
-              if (row instanceof Map) data.set(key, Object.fromEntries(row));
+              if (row instanceof Hash) data.set(key, Object.fromEntries(row));
             }
           }
         }
@@ -113,8 +115,8 @@ export class File {
     return data;
   }
 
-  private validate(data: unknown): Record<string, unknown> | Map<unknown, unknown> {
-    if (!isPlainObject(data) && !(data instanceof Map)) {
+  private validate(data: unknown): Record<string, unknown> | Hash<unknown, unknown> {
+    if (!(isPlainObject(data) || data instanceof Hash || data instanceof YAML.Omap)) {
       throw new ActiveRecord.Fixture.FormatError(`fixture is not a hash: ${this.file}`);
     }
 
@@ -136,8 +138,8 @@ export interface File {
 
 include(File, Enumerable);
 
-function toA(hash: Record<string, unknown> | Map<unknown, unknown>): [string, unknown][] {
-  return hash instanceof Map
+function toA(hash: Record<string, unknown> | Hash<unknown, unknown>): [string, unknown][] {
+  return hash instanceof Hash
     ? [...hash].map(([key, value]) => [String(key), value])
     : Object.entries(hash);
 }
