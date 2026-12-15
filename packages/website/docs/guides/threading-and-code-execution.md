@@ -216,26 +216,11 @@ with reloading off, the hook is not registered and wraps never touch the lock. S
 to finish, and new work waits for a reload to finish.
 
 The lock is `ActiveSupport::Dependencies.interlock`, an `Interlock` built on
-`ShareLock`, both exported from `@blazetrails/activesupport`. Its methods are
-async, because waiting for the lock is waiting on other work in the same
-process.
-
-### `permitConcurrentLoads`
-
-Code that is about to wait on something that may itself need to load code, such
-as another `Thread` it started, should let go of its share of the lock while it
-waits:
-
-<!-- typecheck:skip -->
-
-```ts
-await ActiveSupport.Dependencies.interlock.permitConcurrentLoads(async () => {
-  await worker.join();
-});
-```
-
-Without it, the waiting unit and the unit it waits on can each hold what the
-other needs.
+`ShareLock`, both exported from `@blazetrails/activesupport`. Its running and
+unloading methods are async, because waiting for the lock is waiting on other
+work in the same process. Code is loaded by ES imports, so the loading side of
+the lock is gone: `loading` and `permitConcurrentLoads` only run their block,
+and `loading` is deprecated.
 
 ### Debugging a Stuck Process
 

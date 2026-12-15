@@ -118,7 +118,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("update with multiple arguments", () => {
     const h = new HashWithIndifferentAccess<unknown>();
-    h.update({ a: 1 }, { b: 2 });
+    h.update(wia({ a: 1 }), { b: 2 });
     expect(h.get("a")).toBe(1);
     expect(h.get("b")).toBe(2);
   });
@@ -607,6 +607,16 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(hash.get(":e")).toEqual(1);
   });
 
+  it("indifferent preserves falsy default from source hash", () => {
+    const source = hashOf([["a", 1]]);
+    source.setDefault(false);
+    const hash = wia(source);
+
+    expect(hash.default()).toEqual(false);
+    expect(hash.get(":missing")).toEqual(false);
+    expect(hash.get(":a")).toEqual(1);
+  });
+
   it("indifferent writing", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
     hash.set(":a", 1);
@@ -625,24 +635,29 @@ describe("HashWithIndifferentAccessTest", () => {
     hash.set(":a", "a");
     hash.set("b", "b");
 
-    const updatedWithStrings = hash.update(strings());
-    const updatedWithSymbols = hash.update(symbols());
-    const updatedWithMixed = hash.update(mixed());
+    expect(hash.update(strings())).toBe(hash);
 
-    expect(updatedWithStrings.get(":a")).toEqual(1);
-    expect(updatedWithStrings.get("a")).toEqual(1);
-    expect(updatedWithStrings.get("b")).toEqual(2);
+    hash.update(symbols());
+    hash.update(mixed());
+    hash.update(wia(mixed()));
 
-    expect(updatedWithSymbols.get(":a")).toEqual(1);
-    expect(updatedWithSymbols.get("b")).toEqual(2);
-    expect(updatedWithSymbols.get(":b")).toEqual(2);
+    expect([...hash.keys()]).toEqual(["a", "b"]);
 
-    expect(updatedWithMixed.get(":a")).toEqual(1);
-    expect(updatedWithMixed.get("b")).toEqual(2);
+    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get("a")).toEqual(1);
+    expect(hash.get(":b")).toEqual(2);
+    expect(hash.get("b")).toEqual(2);
+  });
 
-    expect(
-      [updatedWithStrings, updatedWithSymbols, updatedWithMixed].every((h) => h.size === 2),
-    ).toBeTruthy();
+  it("update with block", () => {
+    const h1 = wia({ a: 1, b: "x" });
+    const h2 = { ":a": 2, ":b": "y" };
+
+    const mergedHash = h1.update(h2, (k, v1, v2) => [k, v1, v2].join(""));
+
+    expect([...mergedHash.keys()]).toEqual(["a", "b"]);
+    expect(mergedHash.get(":a")).toEqual("a12");
+    expect(mergedHash.get(":b")).toEqual("bxy");
   });
 
   it("update with to hash conversion", () => {
@@ -778,6 +793,13 @@ describe("HashWithIndifferentAccessTest", () => {
     const hash = new HashWithIndifferentAccess(strings()).select(() => true);
 
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
+  });
+
+  it("indifferent filter", () => {
+    const hash = new HashWithIndifferentAccess(strings()).filter((_k, v) => v === 1);
+
+    expect(plainly(hash)).toEqual({ a: 1 });
+    assertInstanceOf(HashWithIndifferentAccess, hash);
   });
 
   it("indifferent select bang", () => {
@@ -1008,6 +1030,11 @@ describe("HashWithIndifferentAccessTest", () => {
     const roundtrip = wia(mixedWithDefault).toHash() as Hash<string, unknown>;
     expect(plainly(roundtrip)).toEqual(strings());
     expect(roundtrip.default()).toEqual("1234");
+
+    const mixedWithDefaultProc = hashOf(Object.entries(mixed()));
+    const proc = () => 1;
+    mixedWithDefaultProc.setDefaultProc(proc);
+    expect((wia(mixedWithDefaultProc).toHash() as Hash<string, unknown>).defaultProc()).toBe(proc);
 
     const newToHash = wia(nestedMixed()).toHash() as Record<string, Record<string, object>>;
     expect(newToHash.constructor === HashWithIndifferentAccess).toBeFalsy();

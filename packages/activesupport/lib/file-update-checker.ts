@@ -1,10 +1,12 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { rbStrStartWith } from "@blazetrails/ruby-compat/string/sub";
 
 export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | void> {
-  private files: string[];
-  private glob?: string;
+  private files: readonly string[];
+  private globs?: string[];
   private block: () => R;
   private watchedMemo: string[] | null;
   private updatedAtMemo: Date | null;
@@ -20,8 +22,13 @@ export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | 
       throw new ArgumentError("A block is required to initialize a FileUpdateChecker");
     }
 
-    this.files = files;
-    this.glob = this.compileGlob(dirs);
+    const gemPaths = Gem.path;
+    this.files = Object.freeze(
+      files.filter((file) => !rbStrStartWith(File.expandPath(file), ...gemPaths)),
+    );
+
+    this.globs = this.compileGlob(dirs)?.filter((dir) => !rbStrStartWith(dir, ...gemPaths));
+
     this.block = block;
 
     this.watchedMemo = null;
@@ -72,7 +79,7 @@ export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | 
   private watched(): string[] {
     if (this.watchedMemo) return this.watchedMemo;
     const all = this.files.filter((f) => File.isExist(f));
-    if (this.glob != null) all.push(...Dir.glob(this.glob));
+    if (this.globs) all.push(...this.globs.flatMap((glob) => Dir.glob(glob)));
     return [...new Set(all)];
   }
 
@@ -100,16 +107,14 @@ export class FileUpdateChecker<R extends Promise<void> | void = Promise<void> | 
     return maxMtime;
   }
 
-  private compileGlob(hash: Record<string, string | string[]> | string[]): string | undefined {
+  private compileGlob(hash: Record<string, string | string[]> | string[]): string[] | undefined {
+    Object.freeze(hash);
     if (Object.keys(hash).length === 0) return undefined;
 
     const pairs = Array.isArray(hash)
       ? hash.map((key) => [key, null] as const)
       : Object.entries(hash);
-    const globs = pairs.map(
-      ([key, value]) => `${this.escape(key)}/**/*${this.compileExt(value) ?? ""}`,
-    );
-    return `{${globs.join(",")}}`;
+    return pairs.map(([key, value]) => `${this.escape(key)}/**/*${this.compileExt(value) ?? ""}`);
   }
 
   private escape(key: string): string {

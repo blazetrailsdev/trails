@@ -99,6 +99,60 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         'log_subscriber_test.rb:101 `assert_operator event.allocations, :>, 0` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (CLAUDE.md, "Runtime facts Node does not expose")',
     },
   ],
+  "activesupport:message_pack/cache_serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving encoding":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+    ],
+  "activesupport:message_pack/cache_serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving html_safe?":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+    ],
+  "activesupport:message_pack/serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving encoding":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+    ],
+  "activesupport:message_pack/serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving html_safe?":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+      },
+    ],
   "activesupport:notifications_test.rb › SubscribeEventObjectsTest › subscribe events": [
     {
       kind: "assert_operator",

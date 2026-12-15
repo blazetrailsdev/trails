@@ -21,6 +21,7 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Duration, type DurationParts } from "../duration.js";
 import { compact, valuesAt } from "../hash-utils.js";
 import { TimeWithZone } from "../time-with-zone.js";
+import { SafeBuffer, isHtmlSafe } from "../core-ext/string/output-safety.js";
 import { atWithoutCoercion } from "../core-ext/time/calculations.js";
 import { TimeZone } from "../values/time-zone.js";
 import type { Timezone } from "@blazetrails/tzinfo";
@@ -170,6 +171,12 @@ export const Extensions = {
     registry.registerType(17, HashWithIndifferentAccess, {
       packer: Extensions.writeHashWithIndifferentAccess,
       unpacker: Extensions.readHashWithIndifferentAccess,
+      recursive: true,
+    });
+
+    registry.registerType(18, SafeBuffer, {
+      packer: Extensions.writeSafeBuffer,
+      unpacker: Extensions.readSafeBuffer,
       recursive: true,
     });
   },
@@ -328,6 +335,22 @@ export const Extensions = {
 
   readHashWithIndifferentAccess(unpacker: Unpacker): HashWithIndifferentAccess {
     return new HashWithIndifferentAccess(unpacker.read());
+  },
+
+  writeSafeBuffer(buffer: SafeBuffer, packer: Packer): void {
+    if (!isHtmlSafe(buffer)) {
+      packer.write(false);
+    }
+    packer.write(buffer.toStr());
+  },
+
+  readSafeBuffer(unpacker: Unpacker): SafeBuffer | string {
+    const stringOrSafe = unpacker.read() as string | false | null;
+    if (stringOrSafe != null && stringOrSafe !== false) {
+      return new SafeBuffer(stringOrSafe);
+    } else {
+      return unpacker.read() as string;
+    }
   },
 
   dumpClass(klass: ObjectClass): string {

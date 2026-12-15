@@ -429,6 +429,8 @@ export {
 } from "./core-ext/tse/util.js";
 export { HtmlSafeTranslation } from "./html-safe-translation.js";
 export { BacktraceCleaner } from "./backtrace-cleaner.js";
+export { ContinuousIntegration } from "./continuous-integration.js";
+export { Editor } from "./editor.js";
 export { SyntaxErrorProxy } from "./syntax-error-proxy.js";
 export { ErrorReporter } from "./error-reporter.js";
 export { TopLevel } from "./namespaces.js";
