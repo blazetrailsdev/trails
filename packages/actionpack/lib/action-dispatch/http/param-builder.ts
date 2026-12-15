@@ -11,9 +11,6 @@ import { InvalidParameterError, ParameterTypeError, ParamsTooDeepError } from ".
 
 export type EncodingTemplate = Hash<string, Encoding | string>;
 
-/** @internal */
-const LEADING_BRACKETS_COMPAT = false;
-
 export class ParamBuilder {
   readonly paramDepthLimit: number;
 
@@ -25,13 +22,28 @@ export class ParamBuilder {
     return new ParamBuilder(paramDepthLimit);
   }
 
-  declare static ignoreLeadingBrackets: boolean | null | undefined;
-  declare ignoreLeadingBrackets: boolean | null | undefined;
+  /** @internal */
+  static _ignoreLeadingBrackets: boolean | null | undefined;
+
+  static get ignoreLeadingBrackets(): boolean | null | undefined {
+    deprecator().warn(
+      "ActionDispatch::ParamBuilder.ignore_leading_brackets is deprecated and have no effect and will be removed in Rails 8.2.\n",
+    );
+
+    return this._ignoreLeadingBrackets;
+  }
+
+  static set ignoreLeadingBrackets(value: boolean | null | undefined) {
+    deprecator().warn(
+      "ActionDispatch::ParamBuilder.ignore_leading_brackets is deprecated and have no effect and will be removed in Rails 8.2.\n",
+    );
+
+    this._ignoreLeadingBrackets = value;
+  }
   declare static default: ParamBuilder;
   declare default: ParamBuilder;
 
   static {
-    cattrAccessor.call(this, "ignoreLeadingBrackets");
     cattrAccessor.call(this, "default");
     this.default = this.makeDefault(100);
   }
@@ -128,34 +140,13 @@ export class ParamBuilder {
     if (name === null || name === undefined) {
       k = after = "";
     } else if (depth === 0) {
-      const ignoreLeading = this.ignoreLeadingBrackets;
-      if (ignoreLeading === true || (ignoreLeading == null && LEADING_BRACKETS_COMPAT)) {
-        const m = name.match(/^([[\]]*)([^[\]]+)\]*/);
-        if (m) {
-          k = m[2];
-          const matched = m[0];
-          after = name.slice(matched.length);
-          if (
-            ignoreLeading !== true &&
-            (k !== matched || (after !== "" && !after.startsWith("[")))
-          ) {
-            deprecator().warn(
-              `Skipping over leading brackets in parameter name ${JSON.stringify(name)} is deprecated and will parse differently in Rails 8.1 or Rack 3.0.`,
-            );
-          }
-        } else {
-          k = name;
-          after = "";
-        }
+      const start = name.indexOf("[", 1);
+      if (start !== -1) {
+        k = name.slice(0, start);
+        after = name.slice(start);
       } else {
-        const start = name.indexOf("[", 1);
-        if (start !== -1) {
-          k = name.slice(0, start);
-          after = name.slice(start);
-        } else {
-          k = name;
-          after = "";
-        }
+        k = name;
+        after = "";
       }
     } else if (name.startsWith("[]")) {
       k = "[]";
@@ -175,6 +166,12 @@ export class ParamBuilder {
     }
 
     if (k === "") return null;
+
+    if (/\p{Cs}/u.test(k)) {
+      throw new InvalidParameterError(
+        `Invalid encoding for parameter: ${k.replace(/\p{Cs}/gu, "\uFFFD")}`,
+      );
+    }
 
     if (depth === 0 && typeof v === "string") {
       let designatedEncoding: Encoding | string | undefined;

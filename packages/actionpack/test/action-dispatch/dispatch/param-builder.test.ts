@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   InvalidParameterError,
   ParameterTypeError,
@@ -18,11 +18,6 @@ function plain(v: unknown): unknown {
 }
 
 describe("ParamBuilderTest", () => {
-  const previous = ParamBuilder.ignoreLeadingBrackets;
-  afterEach(() => {
-    ParamBuilder.ignoreLeadingBrackets = previous;
-  });
-
   test("simple query string", () => {
     const result = ParamBuilder.fromQueryString("foo=bar&baz=quux");
     expect({ ...result }).toEqual({ foo: "bar", baz: "quux" });
@@ -37,19 +32,7 @@ describe("ParamBuilderTest", () => {
     expect(Object.getPrototypeOf(result.foo)).toBeNull();
   });
 
-  test("(rack 3) defaults to retaining leading bracket", () => {
-    let result = ParamBuilder.fromQueryString("[foo]=bar");
-    expect({ ...result }).toEqual({ "[foo]": "bar" });
-
-    result = ParamBuilder.fromQueryString("[foo][bar]=baz");
-    expect({ ...result, "[foo]": { ...(result["[foo]"] as object) } }).toEqual({
-      "[foo]": { bar: "baz" },
-    });
-  });
-
-  test("configured for strict brackets", () => {
-    ParamBuilder.ignoreLeadingBrackets = false;
-
+  test("retaining leading bracket", () => {
     let result = ParamBuilder.fromQueryString("[foo]=bar");
     expect({ ...result }).toEqual({ "[foo]": "bar" });
 
@@ -89,17 +72,5 @@ describe("ParamBuilderTest", () => {
   test("depth limit raises ParamsTooDeepError", () => {
     const shallow = new ParamBuilder(3);
     expect(() => shallow.fromQueryString("a[b][c][d][e]=1")).toThrow(ParamsTooDeepError);
-  });
-
-  test("configured for ignoring leading brackets", () => {
-    ParamBuilder.ignoreLeadingBrackets = true;
-
-    let result = ParamBuilder.fromQueryString("[foo]=bar");
-    expect({ ...result }).toEqual({ foo: "bar" });
-
-    result = ParamBuilder.fromQueryString("[foo][bar]=baz");
-    expect({ ...result, foo: { ...(result.foo as object) } }).toEqual({
-      foo: { bar: "baz" },
-    });
   });
 });

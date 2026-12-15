@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Time } from "@blazetrails/date";
 import { cattrAccessor, include, presence, runLoadHooks } from "@blazetrails/activesupport";
 import { aryJoin, rbCheckArrayType } from "@blazetrails/ruby-compat/array";
@@ -31,7 +32,9 @@ import {
 import { UNPROCESSABLE_CONTENT } from "../constants.js";
 import type { CookieExpires, SetCookieOptions } from "../middleware/cookies.js";
 import type { Request } from "./request.js";
-import type { MimeType } from "./mime-type.js";
+import { Mime, type MimeType } from "./mime-type.js";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import {
   type CacheControlHash,
   cacheControlHeaders as _cacheControlHeaders,
@@ -189,7 +192,8 @@ export class Buffer<Buf extends { push(obj: unknown): unknown } = Array<unknown>
     this._strBody = null;
     this._pendingBody = null;
     this._response!.commitBang();
-    return this._buf.push(string);
+    this._buf.push(string);
+    return rbStrBytesize(string);
   }
 
   each(block?: (chunk: unknown) => unknown): unknown {
@@ -434,8 +438,17 @@ export class Response {
   }
 
   set contentType(value: string | MimeType | undefined) {
-    if (value == null) return;
-    const newHeaderInfo = this.parseContentType(String(value));
+    let newHeaderInfo: ContentTypeHeader;
+    if (value == null) {
+      return;
+    } else if (isSymbol(value)) {
+      const mimeType = Mime.get(value.slice(1));
+      if (!mimeType) throw new ArgumentError(`Unknown MIME type ${value.slice(1)}`);
+      newHeaderInfo = new ContentTypeHeader(mimeType.toString());
+    } else {
+      newHeaderInfo = this.parseContentType(String(value));
+    }
+
     const prevHeaderInfo = this.parsedContentTypeHeader();
     let charset: string | null | undefined = newHeaderInfo.charset || prevHeaderInfo.charset;
     if (!charset && !prevHeaderInfo.mimeType) {
