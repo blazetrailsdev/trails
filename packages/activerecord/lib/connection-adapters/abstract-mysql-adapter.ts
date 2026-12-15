@@ -872,7 +872,7 @@ WHERE fk.referenced_column_name IS NOT NULL
     if (await this.supportsInsertRawAliasSyntax()) {
       const quotedTableName = insert.model.quotedTableName();
       const valuesAlias = this.quoteTableName(`${parameterize(insert.model.tableName!)}_values`);
-      sql = `INSERT ${insert.into()} ${await insert.valuesList()} AS ${valuesAlias}`;
+      sql = `INSERT ${insert.into()} ${insert.valuesList()} AS ${valuesAlias}`;
 
       if (insert.skipDuplicates()) {
         if (noOpColumn) {
@@ -881,7 +881,7 @@ WHERE fk.referenced_column_name IS NOT NULL
       } else if (insert.updateDuplicates()) {
         const raw = insert.rawUpdateSql();
         if (raw) {
-          sql = `INSERT ${insert.into()} ${await insert.valuesList()} ON DUPLICATE KEY UPDATE ${raw.toString()}`;
+          sql = `INSERT ${insert.into()} ${insert.valuesList()} ON DUPLICATE KEY UPDATE ${raw.toString()}`;
         } else {
           sql += " ON DUPLICATE KEY UPDATE ";
           sql += insert.touchModelTimestampsUnless(
@@ -894,7 +894,7 @@ WHERE fk.referenced_column_name IS NOT NULL
         }
       }
     } else {
-      sql = `INSERT ${insert.into()} ${await insert.valuesList()}`;
+      sql = `INSERT ${insert.into()} ${insert.valuesList()}`;
 
       if (insert.skipDuplicates()) {
         if (noOpColumn) {

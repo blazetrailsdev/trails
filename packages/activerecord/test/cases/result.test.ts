@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { assert, assertNot } from "@blazetrails/activesupport/testing/assertions";
-import { Result, type ColumnTypes } from "../../lib/result.js";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Result } from "../../lib/result.js";
+import { ValueType } from "@blazetrails/activemodel";
 
 function assertKindOf(klass: NumberConstructor, actual: unknown): void {
   assert(
@@ -17,6 +19,8 @@ function buildResult(): Result {
       ["row 2 col 1", "row 2 col 2"],
       ["row 3 col 1", "row 3 col 2"],
     ],
+    null,
+    { affectedRows: 3 },
   );
 }
 
@@ -107,7 +111,7 @@ describe("ResultTest", () => {
       ["3.3", "4.4"],
     ];
     const columns = ["col1", "col2"];
-    const types: ColumnTypes = { col1: integerType, col2: floatType };
+    const types = [integerType, floatType];
     const result = new Result(columns, values, types);
 
     expect(result.castValues()).toEqual([
@@ -122,7 +126,7 @@ describe("ResultTest", () => {
       ["3.3", "4.4"],
     ];
     const columns = ["col1", "col2"];
-    const types: ColumnTypes = { col1: integerType };
+    const types = [integerType];
     const result = new Result(columns, values, types);
 
     expect(result.castValues()).toEqual([
@@ -134,7 +138,7 @@ describe("ResultTest", () => {
   it("cast_values returns single dimensional array if single column", () => {
     const values = [["1.1"], ["3.3"]];
     const columns = ["col1"];
-    const types: ColumnTypes = { col1: integerType };
+    const types = [integerType];
     const result = new Result(columns, values, types);
 
     expect(result.castValues()).toEqual([1, 3]);
@@ -146,7 +150,7 @@ describe("ResultTest", () => {
       ["3.3", "4.4"],
     ];
     const columns = ["col1", "col2"];
-    const types: ColumnTypes = { col1: integerType, col2: floatType };
+    const types = [integerType, floatType];
     const result = new Result(columns, values, types);
 
     expect(result.castValues({ col1: floatType })).toEqual([
@@ -170,5 +174,41 @@ describe("ResultTest", () => {
       expect(Object.keys(row).length).toBe(1);
       expect(row["foo"]).toBe("col 2");
     });
+  });
+
+  it("dup preserve all attributes", () => {
+    const a = buildResult();
+    let b = rbObjDup(a);
+
+    expect(b.columnTypes).toEqual(a.columnTypes);
+    expect(b.columns).toEqual(a.columns);
+    expect(b.rows).toEqual(a.rows);
+    expect(b.columnIndexes).toEqual(a.columnIndexes);
+    expect(b.affectedRows).toEqual(a.affectedRows);
+
+    b = rbObjDup(b);
+
+    expect(b.columnTypes).toEqual(a.columnTypes);
+    expect(b.columns).toEqual(a.columns);
+    expect(b.rows).toEqual(a.rows);
+    expect(b.columnIndexes).toEqual(a.columnIndexes);
+    expect(b.affectedRows).toEqual(a.affectedRows);
+  });
+
+  it("column_types handles nil types in the column_types array", () => {
+    const values = [
+      ["1.1", "2.2"],
+      ["3.3", "4.4"],
+    ];
+    const columns = ["col1", "col2"];
+    const types = [integerType, null];
+    const result = new Result(columns, values, types);
+
+    expect(result.columnTypes["col1"]).not.toBeNull();
+    expect(result.columnTypes["col2"]).not.toBeNull();
+
+    expect(result.columnTypes["col2"].constructor).toBe(ValueType);
+
+    expect(() => result.columnTypes["col2"].deserialize("test value")).not.toThrow();
   });
 });
