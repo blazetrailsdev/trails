@@ -540,6 +540,12 @@ describe("ActionPackAssertionsControllerTest", () => {
     tc.assertResponse(500);
     assertEqual("Boom", tc.response.body);
   });
+
+  it("assert in body", async () => {
+    await tc.post("raiseExceptionOnGet");
+    tc.assertInBody("request method: POST");
+    tc.assertNotInBody("request method: GET");
+  });
 });
 
 describe("ActionPackHeaderTest", () => {
