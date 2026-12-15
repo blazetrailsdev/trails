@@ -350,6 +350,7 @@ export interface AddIndexOptions {
   include?: string | string[] | null;
   nullsNotDistinct?: boolean;
   algorithm?: string;
+  enabled?: boolean;
 }
 
 export interface RemoveReferenceOptions {
@@ -1049,7 +1050,7 @@ export class Table {
 
   constructor(
     private _tableName: string,
-    private _schema: SchemaStatementsLike,
+    protected _schema: SchemaStatementsLike,
   ) {}
 
   async column(

@@ -388,6 +388,18 @@ export class CommandRecorder {
   }
 
   /** @internal */
+  invertEnableIndex(args: unknown[]): [string, unknown[]] {
+    const [tableName, indexName] = args;
+    return ["disableIndex", [tableName, indexName]];
+  }
+
+  /** @internal */
+  invertDisableIndex(args: unknown[]): [string, unknown[]] {
+    const [tableName, indexName] = args;
+    return ["enableIndex", [tableName, indexName]];
+  }
+
+  /** @internal */
   invertRenameIndex(args: unknown[]): [string, unknown[]] {
     const [table, oldName, newName] = args;
     return ["renameIndex", [table, newName, oldName]];

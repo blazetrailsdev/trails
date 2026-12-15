@@ -2,6 +2,7 @@ import "../../constants.mysql-schema-definitions.generated.js";
 import {
   TableDefinition as AbstractTableDefinition,
   ColumnDefinition,
+  IndexDefinition as AbstractIndexDefinition,
   Table as AbstractTable,
 } from "../abstract/schema-definitions.js";
 import type {
@@ -52,6 +53,35 @@ ColumnMethods[included] = function (base: ColumnMethodsBase): void {
     "unsigned_bigint",
   );
 };
+
+/** @internal */
+export class IndexDefinition extends AbstractIndexDefinition {
+  enabled: boolean;
+
+  constructor(
+    table: string,
+    name: string,
+    unique: boolean = false,
+    columns: string | string[] = [],
+    kwargs: ConstructorParameters<typeof AbstractIndexDefinition>[4] & { enabled?: boolean } = {},
+  ) {
+    const { enabled, ...rest } = kwargs;
+    super(table, name, unique, columns, rest);
+    this.enabled = "enabled" in kwargs ? enabled! : true;
+  }
+
+  override isDefinedFor(
+    columns?: string | string[] | null,
+    options: Parameters<AbstractIndexDefinition["isDefinedFor"]>[1] & { enabled?: boolean } = {},
+  ): boolean {
+    const { enabled, ...rest } = options;
+    return super.isDefinedFor(columns, rest) && (enabled == null || this.enabled === enabled);
+  }
+
+  isDisabled(): boolean {
+    return !this.enabled;
+  }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class TableDefinition extends AbstractTableDefinition {
@@ -143,6 +173,14 @@ include(TableDefinition, ColumnMethods);
 export class Table extends AbstractTable {
   constructor(tableName: string, schema: SchemaStatementsLike) {
     super(tableName, schema);
+  }
+
+  enableIndex(indexName: string): Promise<unknown> {
+    return this._schema.enableIndex(this.name, indexName);
+  }
+
+  disableIndex(indexName: string): Promise<unknown> {
+    return this._schema.disableIndex(this.name, indexName);
   }
 }
 

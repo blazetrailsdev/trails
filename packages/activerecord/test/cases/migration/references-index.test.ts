@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { ambientConnection } from "../../support/rocket-tables.js";
+import { itIfSupports } from "../../support/supports.js";
 
 const tableName = "testings";
 
@@ -19,6 +20,20 @@ describe("Migration", () => {
       expect(
         await connection.indexExists(tableName, "foo_id", { name: "index_testings_on_foo_id" }),
       ).toBeTruthy();
+    });
+
+    itIfSupports("disabling_indexes", "creates invisible index", async () => {
+      const connection = await ambientConnection();
+      await connection.createTable(tableName, (t) => {
+        t.references("foo", { index: { enabled: false } });
+      });
+
+      expect(
+        await connection.indexExists(tableName, "foo_id", {
+          name: "index_testings_on_foo_id",
+          enabled: false,
+        }),
+      ).toBe(true);
     });
 
     it("creates index by default even if index option is not passed", async () => {
