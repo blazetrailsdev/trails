@@ -396,7 +396,7 @@
     }
   },
   "activerecord": {
-    "rows": 583,
+    "rows": 585,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",

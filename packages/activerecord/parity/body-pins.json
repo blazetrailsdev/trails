@@ -4134,7 +4134,7 @@
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"generate_options","digest":"86b8dad21d1d0f04","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"header","digest":"78eb56f26e503e85","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"ignored?","digest":"02cb6718cb816433","ref":"v8.0.2"},
-{"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"index_parts","digest":"3ea6a8938586be1c","ref":"v8.0.2"},
+{"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"index_parts","digest":"021c8ab04612f424","ref":"v8.1.4.1"},
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"indexes","digest":"0e04fa2862ee5b76","ref":"v8.1.4.1"},
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"indexes_in_create","digest":"6870c4a0834c5320","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"initialize","digest":"f47a8606cac7f758","ref":"v8.0.2"},
