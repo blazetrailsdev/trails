@@ -122,8 +122,13 @@ export class Trailtie extends BaseTrailtie {
       HttpURL.secureProtocol = app.config.forceSsl;
       HttpURL.tldLength = app.config.actionDispatch.tldLength;
 
-      ParamBuilder.ignoreLeadingBrackets = app.config.actionDispatch.ignoreLeadingBrackets;
-      QueryParser.strictQueryStringSeparator = app.config.actionDispatch.strictQueryStringSeparator;
+      if (app.config.actionDispatch.ignoreLeadingBrackets != null) {
+        ParamBuilder.ignoreLeadingBrackets = app.config.actionDispatch.ignoreLeadingBrackets;
+      }
+      if (app.config.actionDispatch.strictQueryStringSeparator != null) {
+        QueryParser.strictQueryStringSeparator =
+          app.config.actionDispatch.strictQueryStringSeparator;
+      }
 
       ActionDispatch.verboseRedirectLogs = app.config.actionDispatch.verboseRedirectLogs;
 

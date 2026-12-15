@@ -426,7 +426,9 @@ describe("ActionController::Live#response_body=", () => {
 describe("ActionController::Live#send_stream", () => {
   it("sets headers from filename, yields the stream, falls back to octet-stream", async () => {
     const a = await makeHost();
-    await sendStream.call(a, { filename: "subscribers.csv" }, (s) => s.write("x\n"));
+    await sendStream.call(a, { filename: "subscribers.csv" }, async (s) => {
+      await s.write("x\n");
+    });
     expect(a.response.headers.get("content-type")).toMatch(/csv/);
     expect(a.response.headers.get("content-disposition")).toContain("subscribers.csv");
     expect(a.response.headers.get("content-disposition")).toContain("attachment");

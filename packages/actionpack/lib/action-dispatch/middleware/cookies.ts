@@ -10,6 +10,7 @@
  *   `ActiveSupport::TimeWithZone` Rails stores.
  */
 
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -854,9 +855,10 @@ export function commit(
 
 /** @internal */
 export function checkForOverflowBang(name: string, options: { value: string }): void {
-  const size = Buffer.byteLength(options.value, "utf8");
-  if (size > MAX_COOKIE_SIZE) {
-    throw new CookieOverflow(`${name} cookie overflowed with size ${size} bytes`);
+  const totalSize = rbStrBytesize(name) + rbStrBytesize(options.value);
+
+  if (totalSize > MAX_COOKIE_SIZE) {
+    throw new CookieOverflow(`${name} cookie overflowed with size ${totalSize} bytes`);
   }
 }
 

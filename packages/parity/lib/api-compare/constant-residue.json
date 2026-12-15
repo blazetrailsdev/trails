@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 337,
+    "rows": 339,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"
@@ -145,6 +145,7 @@
       "action-controller/test-case.ts::TestRequest.ENCODER": "ActionController::TestRequest::ENCODER",
       "action-controller/test-case.ts::TestSession": "ActionController::TestSession",
       "action-dispatch/action-dispatch.ts::MissingController": "ActionDispatch::MissingController",
+      "action-dispatch/http/cache.ts::CacheControlDirectives": "ActionDispatch::Http::Cache::Request::CacheControlDirectives",
       "action-dispatch/http/cache.ts::Request": "ActionDispatch::Http::Cache::Request",
       "action-dispatch/http/cache.ts::Response": "ActionDispatch::Http::Cache::Response",
       "action-dispatch/http/content-disposition.ts::ContentDisposition": "ActionDispatch::Http::ContentDisposition",
@@ -165,6 +166,7 @@
       "action-dispatch/http/parameters.ts::Parameters": "ActionDispatch::Http::Parameters",
       "action-dispatch/http/parameters.ts::ParseError": "ActionDispatch::Http::Parameters::ParseError",
       "action-dispatch/http/upload.ts::UploadedFile": "ActionDispatch::Http::UploadedFile",
+      "action-dispatch/http/url.ts::DomainExtractor": "ActionDispatch::Http::URL::DomainExtractor",
       "action-dispatch/http/url.ts::URL": "ActionDispatch::Http::URL",
       "action-dispatch/journey/gtg/builder.ts::Builder": "ActionDispatch::Journey::GTG::Builder",
       "action-dispatch/journey/gtg/simulator.ts::MatchData": "ActionDispatch::Journey::GTG::MatchData",

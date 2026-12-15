@@ -11,10 +11,10 @@ describe("StreamingResponseTest", () => {
       return "test";
     }
 
-    basicStream(): void {
+    async basicStream(): Promise<void> {
       for (const word of ["hello", "world"]) {
-        (this.response.stream as ResponseBuffer).write(word);
-        (this.response.stream as ResponseBuffer).write("\n");
+        await (this.response.stream as ResponseBuffer).write(word);
+        await (this.response.stream as ResponseBuffer).write("\n");
       }
       (this.response.stream as ResponseBuffer).close();
     }

@@ -19,16 +19,17 @@ import {
 } from "../../../lib/action-dispatch/http/parameters.js";
 
 function makeHost(overrides: Partial<ParametersHost> = {}): ParametersHost & Parameters {
-  const headers = new Map<string, unknown>();
+  const env: Record<string, unknown> = {};
   const host: ParametersHost = {
+    env,
     controllerClassFor: () => ({ actionEncodingTemplate: () => null }),
-    getHeader: (k) => headers.get(k),
+    getHeader: (k) => env[k],
     setHeader: (k, v) => {
-      headers.set(k, v);
+      env[k] = v;
       return v;
     },
     deleteHeader: (k) => {
-      headers.delete(k);
+      delete env[k];
     },
     queryParameters: {},
     requestParameters: {},

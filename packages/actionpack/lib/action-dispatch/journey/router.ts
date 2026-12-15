@@ -10,7 +10,7 @@ export interface RouterRequest extends VerbRequest {
   pathInfo: string;
   scriptName: string;
   pathParameters: Record<string, unknown>;
-  routeUriPattern?: string | null;
+  route?: unknown;
 }
 
 export interface RackishResponse {
@@ -55,7 +55,7 @@ export class Router {
       }
 
       req.pathParameters = tmpParams;
-      req.routeUriPattern = String(route.path.spec);
+      req.route = route;
 
       const app = route.app as RoutableApp | undefined;
       if (!app) continue;
