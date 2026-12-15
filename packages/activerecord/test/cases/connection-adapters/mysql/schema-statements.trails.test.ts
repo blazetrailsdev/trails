@@ -491,7 +491,9 @@ describe("MySQL::SchemaStatements", () => {
       quoteTableName: (n: string) => `\`${n}\``,
       quoteColumnName: (n: string) => `\`${n}\``,
       supportsIndexSortOrder: async () => sortOrderSupported,
-    });
+      supportsDisablingIndexes: () => false,
+      isMariadb: () => false,
+    }) as unknown as SchemaStatements & AbstractMysqlAdapter;
 
   it("indexes: surfaces per-column prefix lengths from Sub_part", async () => {
     const idx = await indexHost([

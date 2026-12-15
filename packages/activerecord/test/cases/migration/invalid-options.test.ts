@@ -1,3 +1,4 @@
+import { adapterSupports } from "../../support/supports.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ambientConnection } from "../../support/rocket-tables.js";
 import { currentAdapter } from "../../support/adapter-helper.js";
@@ -40,7 +41,25 @@ function invalidAddColumnOptionExceptionMessage(key: string): string {
 }
 
 function invalidAddIndexOptionExceptionMessage(key: string): string {
-  return `Unknown key: :${key}. Valid keys are: :unique, :length, :order, :opclass, :where, :type, :using, :comment, :algorithm, :include, :nullsNotDistinct`;
+  const defaultKeys = [
+    ":unique",
+    ":length",
+    ":order",
+    ":opclass",
+    ":where",
+    ":type",
+    ":using",
+    ":comment",
+    ":algorithm",
+    ":include",
+    ":nullsNotDistinct",
+  ];
+
+  if (adapterSupports("disabling_indexes")) {
+    defaultKeys.push(":enabled");
+  }
+
+  return `Unknown key: :${key}. Valid keys are: ${defaultKeys.join(", ")}`;
 }
 
 function invalidCreateTableOptionExceptionMessage(key: string): string {

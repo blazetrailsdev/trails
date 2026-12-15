@@ -1,3 +1,4 @@
+import type { IndexDefinition as MysqlIndexDefinition } from "./schema-definitions.js";
 import "../../constants.mysql-schema-creation.generated.js";
 import {
   SchemaCreation as AbstractSchemaCreation,
@@ -101,12 +102,12 @@ export class SchemaCreation extends AbstractSchemaCreation {
 
   /** @internal */
   protected override async visitCreateIndexDefinition(o: CreateIndexDefinition): Promise<string> {
-    const sql = await this.visitIndexDefinition(o.index, true);
+    const sql = await this.visitIndexDefinition(o.index as MysqlIndexDefinition, true);
     return o.algorithm ? `${sql} ${o.algorithm}` : sql;
   }
 
   /** @internal */
-  protected async visitIndexDefinition(o: IndexDefinition, create = false): Promise<string> {
+  protected async visitIndexDefinition(o: MysqlIndexDefinition, create = false): Promise<string> {
     const indexType = o.type?.toUpperCase() || (o.unique && "UNIQUE");
 
     const parts: string[] = create ? ["CREATE"] : [];
@@ -116,6 +117,12 @@ export class SchemaCreation extends AbstractSchemaCreation {
     if (o.using) parts.push(`USING ${o.using}`);
     if (create) parts.push(`ON ${this.conn.quoteTableName(o.table)}`);
     parts.push(`(${await this.quotedColumns(o)})`);
+    if (o.isDisabled() && !(await this.isMariadb())) {
+      parts.push("INVISIBLE");
+    }
+    if (o.isDisabled() && (await this.isMariadb())) {
+      parts.push("IGNORED");
+    }
 
     return this.addSqlCommentBang(parts.join(" "), o.comment);
   }

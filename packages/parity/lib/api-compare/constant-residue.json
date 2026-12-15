@@ -392,7 +392,7 @@
     }
   },
   "activerecord": {
-    "rows": 585,
+    "rows": 587,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -490,6 +490,7 @@
       "connection-adapters/mysql/explain-pretty-printer.ts::ExplainPrettyPrinter": "ActiveRecord::ConnectionAdapters::MySQL::ExplainPrettyPrinter",
       "connection-adapters/mysql/schema-creation.ts::SchemaCreation": "ActiveRecord::ConnectionAdapters::MySQL::SchemaCreation",
       "connection-adapters/mysql/schema-definitions.ts::ColumnMethods": "ActiveRecord::ConnectionAdapters::MySQL::ColumnMethods",
+      "connection-adapters/mysql/schema-definitions.ts::IndexDefinition": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition",
       "connection-adapters/mysql/schema-definitions.ts::Table": "ActiveRecord::ConnectionAdapters::MySQL::Table",
       "connection-adapters/mysql/schema-definitions.ts::TableDefinition": "ActiveRecord::ConnectionAdapters::MySQL::TableDefinition",
       "connection-adapters/mysql/schema-dumper.ts::SchemaDumper": "ActiveRecord::ConnectionAdapters::MySQL::SchemaDumper",

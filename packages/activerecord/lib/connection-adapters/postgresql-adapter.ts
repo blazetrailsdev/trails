@@ -107,6 +107,8 @@ import {
   LockWaitTimeout,
   NoDatabaseError,
   NotNullViolation,
+  CheckViolation,
+  ExclusionViolation,
   QueryCanceled,
   RangeError as ActiveRecordRangeError,
   RecordNotUnique,
@@ -138,6 +140,8 @@ const NUMERIC_VALUE_OUT_OF_RANGE = "22003";
 const NOT_NULL_VIOLATION = "23502";
 const FOREIGN_KEY_VIOLATION = "23503";
 const UNIQUE_VIOLATION = "23505";
+const CHECK_VIOLATION = "23514";
+const EXCLUSION_VIOLATION = "23P01";
 const SERIALIZATION_FAILURE = "40001";
 const DEADLOCK_DETECTED = "40P01";
 const DUPLICATE_DATABASE = "42P04";
@@ -1058,6 +1062,10 @@ export class PostgreSQLAdapter
         return new RecordNotUnique(message, { sql, binds, connectionPool: this.pool });
       case FOREIGN_KEY_VIOLATION:
         return new InvalidForeignKey(message, { sql, binds, connectionPool: this.pool });
+      case CHECK_VIOLATION:
+        return new CheckViolation(message, { sql, binds, connectionPool: this.pool });
+      case EXCLUSION_VIOLATION:
+        return new ExclusionViolation(message, { sql, binds, connectionPool: this.pool });
       case VALUE_LIMIT_VIOLATION:
         return new ValueTooLong(message, { sql, binds, connectionPool: this.pool });
       case NUMERIC_VALUE_OUT_OF_RANGE:

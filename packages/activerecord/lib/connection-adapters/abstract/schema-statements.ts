@@ -7,6 +7,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { NotImplementedError } from "../../errors.js";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { findJoinTableName, joinTableName } from "../../migration/join-table.js";
 import { CommandRecorder } from "../../migration/command-recorder.js";
 import type { MigrationCommand } from "../../migration/command-recorder.js";
@@ -665,6 +666,20 @@ export class SchemaStatements {
     } else {
       return await block(this.updateTableDefinition(tableName, base) as TableOf<this>);
     }
+  }
+
+  async enableIndex(tableName: string, indexName: string): Promise<unknown> {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this.constructor)} does not support enabling indexes`,
+    );
+  }
+
+  async disableIndex(tableName: string, indexName: string): Promise<unknown> {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this.constructor)} does not support disabling indexes`,
+    );
   }
 
   async renameIndex(tableName: string, oldName: string, newName: string): Promise<void> {
