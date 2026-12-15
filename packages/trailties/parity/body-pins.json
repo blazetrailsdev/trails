@@ -234,7 +234,6 @@
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"initialize","digest":"b5c5b3c272fdce29","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"key_path","digest":"d01701a6abd636b7","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"missing_credentials!","digest":"ca060466f28505d2","ref":"v8.1.4.1"},
-{"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"missing_credentials_message","digest":"e36f481aa6c1dc83","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"relative_path","digest":"257b92fb2cbd1e8f","ref":"v8.0.2"},
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"show","digest":"826fb1dcc4b2ff34","ref":"v8.1.4.1"},
 {"package":"trailties","rubyFile":"commands/credentials/credentials_command.rb","rubyName":"warn_if_credentials_are_invalid","digest":"e0f57583df278889","ref":"v8.0.2"},

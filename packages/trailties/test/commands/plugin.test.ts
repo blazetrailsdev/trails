@@ -32,24 +32,28 @@ describe("Trails::Command::PluginTest", { timeout: 120_000 }, () => {
     await invoke("plugin", args);
   };
 
-  const runPluginCommand = (...args: string[]) =>
-    t.trails("plugin", ...args, { allowFailure: true });
+  const runPluginCommand = (...args: (string | { allowFailure?: boolean })[]) => {
+    const last = args.at(-1);
+    const { allowFailure = false } =
+      typeof last === "object" ? (args.pop() as { allowFailure?: boolean }) : {};
+    return t.trails("plugin", ...(args as string[]), { allowFailure });
+  };
 
   it("plugin with invalid subcommand", async () => {
-    const output = await runPluginCommand("foo", "bar");
+    const output = await runPluginCommand("foo", "bar", { allowFailure: true });
 
     expect(Process.lastStatus!.exitstatus()).toBe(1);
     expect(output).toMatch("'foo' is not a valid plugin subcommand. Valid subcommand: new.");
   });
 
   it("plugin new without path shows help", async () => {
-    const output = await runPluginCommand("new");
+    const output = await runPluginCommand("new", { allowFailure: true });
 
     expect(output).toMatch("trails plugin new APPPATH");
   });
 
   it("plugin help", async () => {
-    const output = await runPluginCommand("--help");
+    const output = await runPluginCommand("--help", { allowFailure: true });
 
     expect(output).toMatch("trails plugin new");
   });

@@ -104,6 +104,7 @@ describe("Trails::ConsoleTest", () => {
     vi.spyOn(TSREPL.Color, "isColorable").mockReturnValue(true);
     const red = "\u001b[31m";
     const blue = "\u001b[34m";
+    const magenta = "\u001b[35m";
     const clear = "\u001b[0m";
 
     Trails.env = "development";
@@ -116,7 +117,7 @@ describe("Trails::ConsoleTest", () => {
     expect(tsreplConsole.colorizedEnv()).toBe(`${red}prod${clear}`);
 
     Trails.env = "custom_env";
-    expect(tsreplConsole.colorizedEnv()).toBe("custom_env");
+    expect(tsreplConsole.colorizedEnv()).toBe(`${magenta}custom_env${clear}`);
   });
 
   it("default environment with no trails env", async () => {

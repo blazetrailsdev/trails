@@ -8,6 +8,7 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toS } from "@blazetrails/ruby-compat/object";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
@@ -150,7 +151,7 @@ export class CredentialsCommand extends Base {
     if (yaml != null) {
       try {
         let value = YAML.load(yaml);
-        value = path.split(".").reduce((doc, key) => fetch(doc as never, key), value);
+        value = stringSplit(path, ".").reduce((doc, key) => fetch(doc as never, key), value);
         this.say(toS(value));
       } catch (e) {
         if (!(e instanceof KeyError || e instanceof NoMethodError)) throw e;

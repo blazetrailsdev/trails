@@ -4,7 +4,14 @@ import { aryDelete } from "./array.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
-import { isPlainHash, rbBuiltinClassName, rbInspect, rbObjClass } from "./object.js";
+import { NoMethodError } from "./no-method-error.js";
+import {
+  isPlainHash,
+  rbBuiltinClassName,
+  rbInspect,
+  rbObjClass,
+  rbObjClassname,
+} from "./object.js";
 import { rbEql, rbEqual, rbHashEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
 import { RuntimeError } from "./runtime-error.js";
@@ -162,6 +169,13 @@ export function fetch(
   ...more: unknown[]
 ): unknown {
   const given = arguments.length;
+  if (receiver == null || (typeof receiver !== "object" && typeof receiver !== "function")) {
+    throw new NoMethodError(
+      receiver == null
+        ? "undefined method 'fetch' for nil"
+        : `undefined method 'fetch' for an instance of ${rbObjClassname(receiver)}`,
+    );
+  }
   const plain = Object.getPrototypeOf(receiver) === Object.prototype;
   if (plain && given <= 3) {
     const value = (receiver as Record<string, unknown>)[key as string];

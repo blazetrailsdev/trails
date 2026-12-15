@@ -1,5 +1,6 @@
 import { ArgumentError } from "../lib/argument-error.js";
 import { Enumerator } from "../lib/enumerator.js";
+import { NoMethodError } from "../lib/no-method-error.js";
 import { TypeError } from "../lib/type-error.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -44,6 +45,12 @@ import { RuntimeError } from "../lib/runtime-error.js";
 import { rbObjDup } from "../lib/include.js";
 
 describe("Hash#fetch", () => {
+  it("raises NoMethodError on a receiver with no fetch, as nil or a String has none", () => {
+    expect(() => fetch(null as never, "k")).toThrow(NoMethodError);
+    expect(() => fetch("abc" as never, "length")).toThrow(NoMethodError);
+    expect(() => fetch(42 as never, "k")).toThrow(NoMethodError);
+  });
+
   it("looks up an object key in a Map, keeping a stored nil or false", () => {
     const key = {};
     expect(fetch(new Map([[key, null]]), key, 0)).toBeNull();
