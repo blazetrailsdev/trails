@@ -136,7 +136,6 @@ export class LogSubscriber extends BaseLogSubscriber {
     });
   }
 
-  /** @internal */
   redirectSourceLocation(): string | null {
     return this.backtraceCleaner.firstCleanFrame();
   }
