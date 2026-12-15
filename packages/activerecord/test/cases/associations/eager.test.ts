@@ -100,6 +100,7 @@ describe("EagerAssociationTest", () => {
     taggings,
     jobs,
     references,
+    cpkBooks,
   } = fixtures([
     "authors",
     "authorFavorites",
@@ -134,7 +135,9 @@ describe("EagerAssociationTest", () => {
     "pets",
     "references",
     "taggings",
+    "cpkAuthors",
     "cpkOrders",
+    "cpkBooks",
     "cpkOrderAgreements",
   ]);
   beforeAll(async () => {
@@ -479,6 +482,17 @@ describe("EagerAssociationTest", () => {
       expect((post as any).authorWithAddress).toBeNull();
     });
   });
+  it("finding with includes on null composite belongs to association includes only once", async () => {
+    let book: any = cpkBooks("cpk_great_author_first_book");
+    await book.updateColumns({ shop_id: null, order_id: null });
+    await assertQueriesCount(1, async () => {
+      book = await CpkBook.all().mergeBang({ includes: "order" }).find(book.id);
+    });
+    await assertNoQueries(() => {
+      expect(book.order).toBeNull();
+    });
+  });
+
   it("finding with includes on null belongs to polymorphic association", async () => {
     const sponsorRecord = sponsors("moustache_club_sponsor_for_groucho");
     await Sponsor.where({ id: sponsorRecord.id }).updateAll({
@@ -1092,6 +1106,19 @@ describe("EagerAssociationTest", () => {
       agreement3,
       agreement4,
     ]);
+  });
+
+  it("preloading has_many with cpk and explicit select", async () => {
+    const order = (await CpkOrder.createBang({ shop_id: 200 })) as any;
+    const agreement = await order.orderAgreements.createBang({ signature: "A" });
+
+    const relation = CpkOrder.where({ id: order.id })
+      .eagerLoad("orderAgreements")
+      .select("cpk_orders.status");
+    const loadedOrder = (await relation)[0] as any;
+
+    expect(loadedOrder).toEqual(order);
+    expect(await loadedOrder.orderAgreements.toArray()).toEqual([agreement]);
   });
 
   it("preloading has_one with cpk", async () => {

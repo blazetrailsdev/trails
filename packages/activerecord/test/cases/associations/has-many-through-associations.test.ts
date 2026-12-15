@@ -42,8 +42,18 @@ import {
 import "../../models/enrollment.js";
 import "../../models/program-offering.js";
 import { Program } from "../../models/program.js";
-import { Post, FirstPost, TaggedPost, CategoryPost } from "../../models/post.js";
-import { Comment, VerySpecialComment } from "../../models/comment.js";
+import {
+  Post,
+  FirstPost,
+  TaggedPost,
+  CategoryPost,
+  PostWithWhereDefaultScope,
+} from "../../models/post.js";
+import {
+  Comment,
+  VerySpecialComment,
+  CommentOnPostWithWhereDefaultScope,
+} from "../../models/comment.js";
 import { Tag, OrderedTag } from "../../models/tag.js";
 import { Tagging, IndestructibleTagging } from "../../models/tagging.js";
 import {
@@ -2324,6 +2334,36 @@ describe("HasManyThroughAssociationsTest", () => {
 
     expect((await (post as any).lazyReadersUnscopeSkimmers.toArray()).length).toEqual(2);
     expect((await (post as any).lazyPeopleUnscopeSkimmers.toArray()).length).toEqual(2);
+  });
+
+  it("has many through unscope respects join model default scope", async () => {
+    const author = authors("david");
+
+    const activePost = await PostWithWhereDefaultScope.createBang({
+      author,
+      title: "test post",
+      body: "this is an active post",
+    });
+    const deletedPost = await PostWithWhereDefaultScope.createBang({
+      author,
+      title: "test post 2",
+      body: "this is a deleted post",
+      deleted_at: new Date(),
+    });
+
+    await CommentOnPostWithWhereDefaultScope.createBang({ body: "hi!", post: activePost });
+    await CommentOnPostWithWhereDefaultScope.createBang({
+      body: "hi!",
+      post: activePost,
+      deleted_at: new Date(),
+    });
+    await CommentOnPostWithWhereDefaultScope.createBang({
+      body: "hi!",
+      post: deletedPost,
+      deleted_at: new Date(),
+    });
+
+    expect(await (author as any).commentsOnPostsWithWhereDefaultScope.count()).toBe(2);
   });
 
   it("has many through add with sti middle relation", async () => {
