@@ -11,14 +11,15 @@ import { IntegrationTest } from "../../../lib/action-dispatch/testing/integratio
 import "../../support/abstract-unit.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
-import { include } from "@blazetrails/activesupport";
+import { include, SafeBuffer } from "@blazetrails/activesupport";
+import "@blazetrails/activesupport/message-pack";
 import {
   assertEqual,
   assertNil,
   assertNot,
   assertNotEqual,
   assertNothingRaised,
-  assertRespondTo,
+  assertNotRespondTo,
 } from "@blazetrails/activesupport/testing/assertions";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -319,6 +320,11 @@ class FlashIntegrationTestController extends Base {
     await this.head(":ok");
   }
 
+  async setHtmlFlash(): Promise<void> {
+    (await this.flash).set("that", new SafeBuffer("<p>Hello world</p>"));
+    await this.head(":ok");
+  }
+
   async setFlashNow(): Promise<void> {
     (await this.flash).now.set("that", "hello");
     await this.head(":ok");
@@ -337,7 +343,7 @@ class FlashIntegrationTestController extends Base {
 
   async setBar(): Promise<void> {
     (await this.flash).set("bar", "for great justice");
-    await this.head(":ok");
+    await this.render({ inline: "<%= bar %>" });
   }
 }
 
@@ -363,6 +369,7 @@ async function withTestRouteSet(block: (tc: IntegrationTest) => Promise<void>): 
   const tc = new FlashIntegrationTestSession(expect.getState().currentTestName!);
   tc.routes.draw(function () {
     this.get("/set_flash", { to: "flash_integration_test#setFlash" });
+    this.get("/set_html_flash", { to: "flash_integration_test#setHtmlFlash" });
     this.get("/set_flash_now", { to: "flash_integration_test#setFlashNow" });
     this.get("/use_flash", { to: "flash_integration_test#useFlash" });
     this.get("/set_bar", { to: "flash_integration_test#setBar" });
@@ -387,6 +394,22 @@ describe("FlashIntegrationTest", () => {
       await tc.get("/use_flash");
       tc.assertResponse(":success");
       assertEqual("flash: hello", tc.response.body);
+    });
+  });
+
+  it("flash safebuffer", async () => {
+    await withTestRouteSet(async (tc) => {
+      await tc.get("/set_html_flash", {
+        env: { "action_dispatch.cookies_serializer": ":message_pack" },
+      });
+      tc.assertResponse(":success");
+      assertEqual("<p>Hello world</p>", rbObjAsString((await tc.request.flash).get("that")));
+
+      await tc.get("/use_flash", {
+        env: { "action_dispatch.cookies_serializer": ":message_pack" },
+      });
+      tc.assertResponse(":success");
+      assertEqual("flash: <p>Hello world</p>", tc.response.body);
     });
   });
 
@@ -423,10 +446,7 @@ describe("FlashIntegrationTest", () => {
     await withTestRouteSet(async (tc) => {
       await tc.get("/set_bar");
       tc.assertResponse(":success");
-      assertEqual(
-        "for great justice",
-        await (tc.controller as FlashIntegrationTestController & { bar: unknown }).bar,
-      );
+      assertEqual("for great justice", tc.response.body);
     });
   });
 
@@ -452,7 +472,8 @@ describe("FlashIntegrationTest", () => {
     });
   });
 
-  it("flash usable in metal without helper", async () => {
+  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)".
+  it.skip("flash unusable in metal without helper", async () => {
     let controllerClass: typeof Metal | null = null;
 
     await assertNothingRaised(() => {
@@ -462,7 +483,7 @@ describe("FlashIntegrationTest", () => {
 
     const controller = new controllerClass!();
 
-    assertRespondTo(controller, "alert");
-    assertRespondTo(controller, "notice");
+    assertNotRespondTo(controller, "alert");
+    assertNotRespondTo(controller, "notice");
   });
 });
