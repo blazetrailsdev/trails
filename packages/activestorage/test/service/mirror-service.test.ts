@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { base58, minutes } from "@blazetrails/activesupport";
 import { freezeTime, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { TestCase } from "@blazetrails/activejob/test-case";
 import type { TestHelper } from "@blazetrails/activejob/test-helper";
 import { Dir, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
@@ -109,6 +110,90 @@ describe("ActiveStorage::Service::MirrorServiceTest", () => {
     expect(await ctx.service.mirrors[0].download(key)).toEqual(encode(data));
     expect(await ctx.service.mirrors[1].download(key)).toEqual(encode(data));
     expect(await ctx.service.mirrors[2].download(key)).toEqual(encode("Surprise!"));
+  });
+
+  it("mirroring forwards blob metadata to the mirror services", async () => {
+    const key = base58(24);
+    const data = "Something else entirely!";
+    const checksum = OpenSSL.Digest.MD5.base64digest(data);
+    let blob: Blob | undefined;
+
+    const received: Record<string, unknown>[] = [];
+    try {
+      await ctx.service.primary.upload(key, new StringIO(data), { checksum: checksum });
+      blob = await Blob.createBang({
+        key: key,
+        filename: "report.txt",
+        content_type: "text/plain",
+        byte_size: data.length,
+        checksum: checksum,
+        service_name: "mirror",
+      });
+
+      for (const mirror of ctx.service.mirrors) {
+        const upload = mirror.upload;
+        Object.defineProperty(mirror, "upload", {
+          configurable: true,
+          value: async (k: string, io: { rewind(): unknown }, opts: Record<string, unknown>) => {
+            received.push(opts);
+            return await upload.call(mirror, k, io, opts);
+          },
+        });
+      }
+
+      await ctx.service.mirror(key, { checksum: checksum });
+
+      expect(received.length).toEqual(ctx.service.mirrors.length);
+      for (const opts of received) {
+        expect(opts.contentType).toEqual("text/plain");
+        expect(String(opts.filename)).toEqual("report.txt");
+        expect(opts.disposition).toEqual("attachment");
+      }
+    } finally {
+      for (const mirror of ctx.service.mirrors) {
+        delete (mirror as unknown as Record<string, unknown>).upload;
+      }
+      await blob?.destroy();
+      await ctx.service.delete(key);
+    }
+  });
+
+  it("mirroring without a matching blob row still uploads (no metadata)", async () => {
+    const key = base58(24);
+    const data = "Something else entirely!";
+
+    try {
+      await ctx.service.primary.upload(key, new StringIO(data));
+
+      await assertNothingRaised(async () => {
+        await ctx.service.mirror(key, { checksum: null });
+      });
+
+      for (const mirror of ctx.service.mirrors) {
+        expect(await mirror.download(key)).toEqual(encode(data));
+      }
+    } finally {
+      await ctx.service.delete(key);
+    }
+  });
+
+  it("mirroring a file without a checksum does not raise", async () => {
+    const key = base58(24);
+    const data = "Something else entirely!";
+
+    try {
+      await ctx.service.primary.upload(key, new StringIO(data));
+
+      await assertNothingRaised(async () => {
+        await ctx.service.mirror(key, { checksum: null });
+      });
+
+      for (const mirror of ctx.service.mirrors) {
+        expect(await mirror.download(key)).toEqual(encode(data));
+      }
+    } finally {
+      await ctx.service.delete(key);
+    }
   });
 
   it("URL generation in primary service", async () => {

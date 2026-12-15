@@ -47,6 +47,10 @@ export class Filename implements Comparable {
     return this.sanitized().toString();
   }
 
+  toStr(): string {
+    return this.toString();
+  }
+
   asJson(): string {
     return this.toString();
   }

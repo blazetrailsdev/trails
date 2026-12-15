@@ -7,12 +7,14 @@ import {
   minutes,
   onLoad,
   runLoadHooks,
+  squish,
   TopLevel,
   type Duration,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, include, prepend } from "@blazetrails/ruby-compat/include";
-import { loadIseqEval, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
+import { loadIseqEval, rbFRequire, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -24,7 +26,10 @@ import "@blazetrails/trailties/trailties/active-job";
 import "@blazetrails/trailties/trailties/active-record";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import "./constants.generated.js";
-import { ActiveStorage } from "./active-storage.js";
+import { ActiveStorage, Transformers } from "./active-storage.js";
+import type { NullTransformer } from "./transformers/null-transformer.js";
+import type { Vips as VipsTransformer } from "./transformers/vips.js";
+import type { ImageMagick as ImageMagickTransformer } from "./transformers/image-magick.js";
 import "./deprecator.js";
 import { Model } from "./attached/model.js";
 import { ActiveRecordExtensions, ReflectionExtension } from "./reflection.js";
@@ -168,7 +173,7 @@ export class Engine extends TrailsEngine {
           app.config.activeStorage.touchAttachmentRecords !== false;
       });
 
-      this.config.afterInitialize((app) => {
+      this.config.afterInitialize(async (app) => {
         const activeStorage = app.config.activeStorage;
         ActiveStorage.logger = activeStorage.logger || TopLevel.Trails!.logger!;
         ActiveStorage.variantProcessor = activeStorage.variantProcessor || "mini_magick";
@@ -179,8 +184,58 @@ export class Engine extends TrailsEngine {
           ActiveStorage.ImageMagick!.applyPolicy();
         }
 
-        if (ActiveStorage.variantProcessor === "mini_magick") {
-          ActiveStorage.requireSecurableMiniMagickBang();
+        try {
+          ActiveStorage.variantTransformer = await (async () => {
+            switch (ActiveStorage.variantProcessor) {
+              case "disabled":
+                await rbFRequire(
+                  Transformers.loadPath,
+                  "active_storage/transformers/null_transformer",
+                );
+                return Transformers.NullTransformer as typeof NullTransformer;
+              case "vips":
+                await rbFRequire(Transformers.loadPath, "active_storage/transformers/vips");
+                return Transformers.Vips as typeof VipsTransformer;
+              case "mini_magick":
+                await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
+                return Transformers.ImageMagick as typeof ImageMagickTransformer;
+            }
+            return null;
+          })();
+        } catch (error) {
+          if (!(error instanceof LoadError)) throw error;
+          if (/libvips/.test(error.message)) {
+            ActiveStorage.logger!.warn(
+              squish(`
+                Using vips to process variants requires the libvips library.
+                Please install libvips using the instructions on the libvips website.
+              `),
+            );
+          } else if (/image_processing/.test(error.message)) {
+            ActiveStorage.logger!.warn(
+              squish(`
+                Generating image variants require the image_processing gem.
+                Please add \`gem "image_processing", "~> 1.2"\` to your Gemfile
+                or set \`config.active_storage.variant_processor = :disabled\`.
+              `),
+            );
+          } else if (/ruby-vips/.test(error.message)) {
+            ActiveStorage.logger!.warn(
+              squish(`
+                Generating image variants with libvips requires the ruby-vips gem.
+                Please add \`gem "ruby-vips", "~> 2.3"\` to your Gemfile.
+              `),
+            );
+          } else if (/mini_magick/.test(error.message)) {
+            ActiveStorage.logger!.warn(
+              squish(`
+                Generating image variants with ImageMagick requires the mini_magick gem.
+                Please add \`gem "mini_magick", "~> 5.1"\` to your Gemfile.
+              `),
+            );
+          } else {
+            throw error;
+          }
         }
 
         ActiveStorage.paths = (activeStorage.paths || {}) as Record<string, unknown>;
