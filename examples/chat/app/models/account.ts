@@ -28,9 +28,6 @@ export class Account extends ApplicationRecord {
       },
     );
 
-    // Upstream `has_json :settings` (vendor/campfire/v1.5.13/app/models/account.rb:9) is Rails 8.2; trails
-    // targets Rails 8.1.4.1 by operator ruling (2026-12-15), so this is
-    // `store_accessor` (vendor/rails/v8.1.4.1/activerecord/lib/active_record/store.rb:112) on the json column.
     this.storeAccessor("settings", "restrict_room_creation_to_administrators");
   }
 

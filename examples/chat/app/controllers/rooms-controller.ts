@@ -52,7 +52,6 @@ export class RoomsController extends ApplicationController {
 
   protected async ensurePermissionToCreateRooms(): Promise<void> {
     if (
-      // Upstream rooms_controller.rb:41 reads `settings.restrict_room_creation_to_administrators?` (has_json, Rails 8.2); Rails 8.1.4.1 by operator ruling (2026-12-15).
       (await Current.account())!.isRestrictRoomCreationToAdministrators() &&
       !Current.user!.isAdministrator()
     ) {

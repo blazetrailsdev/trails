@@ -73,7 +73,6 @@
         <div class="flex-item-grow flex align-center gap txt-align-start">
           <%= viteImageTag("images/crown.svg", { class: "colorize--black", aria: { hidden: "true" }, size: 18 }) %> Must be admin to create new rooms
         </div>
-        <%# Upstream app/views/accounts/edit.html.erb:73-80 reads `settings.restrict_room_creation_to_administrators?` (has_json, Rails 8.2); Rails 8.1.4.1 store_accessor by operator ruling (2026-12-15). %>
         <%= await form.fieldsFor("settings", this.account.settings, {}, (settingsForm) => { %>
           <%= settingsForm.hiddenField("restrict_room_creation_to_administrators",
               { value: !currentAccount.isRestrictRoomCreationToAdministrators() }) %>

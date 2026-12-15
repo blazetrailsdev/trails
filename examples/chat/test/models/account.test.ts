@@ -7,7 +7,6 @@ import type { Account } from "../../app/models/account.ts";
 describe("AccountTest", () => {
   useTestCase();
 
-  // Upstream test/models/account_test.rb:4-17 reads `settings.restrict_room_creation_to_administrators?` (has_json, Rails 8.2); Rails 8.1.4.1 store_accessor by operator ruling (2026-12-15).
   it("settings", async () => {
     const signal = await fixture<Account>("accounts", "signal");
     signal.restrict_room_creation_to_administrators = true;

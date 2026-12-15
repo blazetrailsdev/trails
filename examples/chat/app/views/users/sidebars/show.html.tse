@@ -37,7 +37,6 @@
         <% } %>
       </div>
 
-      <%# Upstream app/views/users/sidebars/show.html.erb:39 reads `settings.restrict_room_creation_to_administrators?` (has_json, Rails 8.2); Rails 8.1.4.1 store_accessor by operator ruling (2026-12-15). %>
       <% if (Current.user!.isAdministrator() || !currentAccount.isRestrictRoomCreationToAdministrators()) { %>
         <%= linkTo(newRoomsOpenPath(), { class: "rooms__new-btn btn room align-center gap txt-reversed", aria: { label: "New Chat Room" } }, null, () => { %>
           <%= viteImageTag("images/add.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: new-room" }) %>
