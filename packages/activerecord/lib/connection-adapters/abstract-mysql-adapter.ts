@@ -723,7 +723,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
 
   async enableIndex(tableName: string, indexName: string): Promise<unknown> {
     if (!(await this.supportsDisablingIndexes()))
-      // @nie disposition=port-real
+      // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_mysql_adapter.rb:498
       throw new NotImplementedError();
 
     const query = `ALTER TABLE ${this.quoteTableName(tableName)} ALTER INDEX ${this.quoteColumnName(indexName)} ${this.isMariadb() ? "NOT IGNORED" : "VISIBLE"}\n`;
@@ -732,7 +732,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
 
   async disableIndex(tableName: string, indexName: string): Promise<unknown> {
     if (!(await this.supportsDisablingIndexes()))
-      // @nie disposition=port-real
+      // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_mysql_adapter.rb:507
       throw new NotImplementedError();
 
     const query = `ALTER TABLE ${this.quoteTableName(tableName)} ALTER INDEX ${this.quoteColumnName(indexName)} ${this.isMariadb() ? "IGNORED" : "INVISIBLE"}\n`;
