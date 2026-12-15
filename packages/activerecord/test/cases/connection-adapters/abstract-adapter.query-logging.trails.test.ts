@@ -65,7 +65,7 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
       const events: string[] = [];
       const sub = Notifications.subscribe("sql.active_record", (e) => events.push(e.name));
       try {
-        await a.log("SELECT 1", "SQL", [], [], false, async () => "result");
+        await a.log("SELECT 1", "SQL", [], [], false, false, async () => "result");
         expect(events).toContain("sql.active_record");
       } finally {
         Notifications.unsubscribe(sub);
@@ -77,7 +77,7 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
       const payloads: EventPayload[] = [];
       const sub = Notifications.subscribe("sql.active_record", (e) => payloads.push(e.payload));
       try {
-        await a.log("SELECT 1", "SQL", [], [], false, async (payload) => {
+        await a.log("SELECT 1", "SQL", [], [], false, false, async (payload) => {
           payload.row_count = 7;
         });
         expect(payloads[0].row_count).toBe(7);
@@ -92,7 +92,7 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
       const payloads: EventPayload[] = [];
       const sub = Notifications.subscribe("sql.active_record", (e) => payloads.push(e.payload));
       try {
-        await a.log("SELECT 1", "SQL", [], [], false, async () => undefined);
+        await a.log("SELECT 1", "SQL", [], [], false, false, async () => undefined);
         return payloads[0].transaction;
       } finally {
         Notifications.unsubscribe(sub);
@@ -117,7 +117,7 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
       const a = new AbstractAdapter({});
       const inner = new StatementInvalid("oops");
       await expect(
-        a.log("SELECT 1", "SQL", [1, 2], [], false, async () => {
+        a.log("SELECT 1", "SQL", [1, 2], [], false, false, async () => {
           throw inner;
         }),
       ).rejects.toBeInstanceOf(StatementInvalid);

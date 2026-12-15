@@ -34,7 +34,7 @@ import {
   sanitizeLimit,
   withYamlFallback,
   highPrecisionCurrentTimestamp,
-  markTransactionWrittenIfWrite,
+  markTransactionWritten,
   isTransactionOpen,
   performQuery,
   handleWarnings,
@@ -72,6 +72,7 @@ const log: NonNullable<DatabaseStatementsHost["log"]> = async (
   _binds,
   _typeCastedBinds,
   _isAsync,
+  _allowRetry,
   block,
 ) => {
   try {
@@ -99,8 +100,14 @@ const hostDefaults: Pick<
   | "isWriteQuery"
   | "internalExecute"
   | "rawExecute"
+  | "openTransactions"
+  | "transactionIsolationLevels"
+  | "ensureWritesAreAllowed"
 > = {
   currentTransaction: () => TransactionManager.NULL_TRANSACTION,
+  openTransactions: () => 0,
+  transactionIsolationLevels: DatabaseStatements.transactionIsolationLevels,
+  ensureWritesAreAllowed: () => {},
   withinNewTransaction: async (_options, block) => block(),
   dirtyCurrentTransaction: () => {},
   castResult,
@@ -260,7 +267,7 @@ describe("DatabaseStatements", () => {
     });
   });
 
-  describe("mark transaction written if write", () => {
+  describe("mark transaction written", () => {
     it("sets written on open transaction for write queries", () => {
       const txn = { open: true, written: false } as unknown as Transaction;
       const host: DatabaseStatementsHost = {
@@ -271,21 +278,20 @@ describe("DatabaseStatements", () => {
         currentTransaction: () => txn,
         isWriteQuery: () => true,
       };
-      markTransactionWrittenIfWrite.call(host, "INSERT INTO x");
+      markTransactionWritten.call(host);
       expect(txn.written).toBe(true);
     });
 
-    it("does not set written for read queries", () => {
-      const txn = { open: true, written: false } as unknown as Transaction;
+    it("does not set written on a closed transaction", () => {
+      const txn = { open: false, written: false } as unknown as Transaction;
       const host: DatabaseStatementsHost = {
         ...hostDefaults,
         log,
         pool,
         typeCastedBinds,
         currentTransaction: () => txn,
-        isWriteQuery: () => false,
       };
-      markTransactionWrittenIfWrite.call(host, "SELECT 1");
+      markTransactionWritten.call(host);
       expect(txn.written).toBe(false);
     });
   });
@@ -340,6 +346,7 @@ describe("DatabaseStatements", () => {
           binds: unknown[],
           _tcBinds: unknown[],
           _isAsync: boolean,
+          _allowRetry: boolean,
           block: (payload: any) => Promise<unknown>,
         ) => {
           const payload = { sql, name, binds, row_count: 0 };
@@ -382,6 +389,7 @@ describe("DatabaseStatements", () => {
           _binds: unknown[],
           _tcBinds: unknown[],
           isAsync: boolean,
+          _allowRetry: boolean,
           block: (payload: any) => Promise<unknown>,
         ) => {
           loggedAsync = isAsync;
@@ -419,7 +427,7 @@ describe("DatabaseStatements", () => {
         log,
         typeCastedBinds,
         internalExecute: async (sql: string, name: string | null, binds?: unknown[]) =>
-          log(sql, name, binds ?? [], [], false, async () => {
+          log(sql, name, binds ?? [], [], false, false, async () => {
             throw new StatementInvalid("duplicate key value violates unique constraint");
           }),
       } as unknown as DatabaseStatementsHost;
@@ -442,7 +450,7 @@ describe("DatabaseStatements", () => {
         log,
         typeCastedBinds,
         internalExecute: async (sql: string, name: string | null, binds?: unknown[]) =>
-          log(sql, name, binds ?? [], [], false, async () => {
+          log(sql, name, binds ?? [], [], false, false, async () => {
             throw new StatementInvalid("boom", { sql: "ORIGINAL", binds: [99] });
           }),
       } as unknown as DatabaseStatementsHost;
@@ -649,18 +657,25 @@ describe("performQuery", () => {
 
 describe("preprocessQuery", () => {
   it("returns sql unchanged when no write guard or transaction", () => {
-    const host: DatabaseStatementsHost = { ...hostDefaults, pool, typeCastedBinds, log };
+    const host: DatabaseStatementsHost = {
+      ...hostDefaults,
+      pool,
+      typeCastedBinds,
+      log,
+      isWriteQuery: () => false,
+    };
     expect(preprocessQuery.call(host, "SELECT 1")).toBe("SELECT 1");
   });
 
-  it("calls checkIfWriteQuery on the host", () => {
+  it("calls ensureWritesAreAllowed on the host for a write query", () => {
     let checked: string | null | undefined;
     const host: DatabaseStatementsHost = {
       ...hostDefaults,
       log,
       pool,
       typeCastedBinds,
-      checkIfWriteQuery(sql) {
+      isWriteQuery: () => true,
+      ensureWritesAreAllowed(sql) {
         checked = sql;
       },
     };
@@ -682,7 +697,13 @@ describe("preprocessQuery", () => {
     }
 
     it("applies registered transformers in order, threading the connection", () => {
-      const host: DatabaseStatementsHost = { ...hostDefaults, pool, typeCastedBinds, log };
+      const host: DatabaseStatementsHost = {
+        ...hostDefaults,
+        pool,
+        typeCastedBinds,
+        log,
+        isWriteQuery: () => false,
+      };
       const seen: unknown[] = [];
       withTransformers(
         [
@@ -703,7 +724,13 @@ describe("preprocessQuery", () => {
     });
 
     it("still tags the outer sql when a transformer re-enters preprocessQuery", () => {
-      const host: DatabaseStatementsHost = { ...hostDefaults, pool, typeCastedBinds, log };
+      const host: DatabaseStatementsHost = {
+        ...hostDefaults,
+        pool,
+        typeCastedBinds,
+        log,
+        isWriteQuery: () => false,
+      };
       let nested = "";
       let depth = 0;
       withTransformers(

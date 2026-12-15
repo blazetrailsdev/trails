@@ -1,4 +1,4 @@
-import { Nodes } from "@blazetrails/arel";
+import { Nodes, sql } from "@blazetrails/arel";
 import type { Table } from "@blazetrails/arel";
 import {
   first as aryFirst,
@@ -469,7 +469,7 @@ export function constructRelationForExists(
     relation = this.except("order").limitBang(1);
   } else {
     relation = this.except("select", "distinct", "order")
-      ._selectBang(new Nodes.SqlLiteral(ONE_AS_ONE))
+      ._selectBang(sql(ONE_AS_ONE, { retryable: true }))
       .limitBang(1);
   }
 

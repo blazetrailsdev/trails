@@ -122,6 +122,27 @@ describe("StatementCacheTest", () => {
     expect(book!.id).not.toBe(otherBook!.id);
   });
 
+  it("out of range bind value returns an empty result", async () => {
+    const connection = await Book.leaseConnection();
+    const cache = await connection.unpreparedStatement(() =>
+      StatementCache.create(connection, (params) => Book.where({ id: params.bind() })),
+    );
+
+    expect(await cache.execute([2n << 63n], connection)).toEqual([]);
+  });
+
+  it("out of range bind value returns an empty result when async", async () => {
+    const connection = await Book.leaseConnection();
+    const cache = await connection.unpreparedStatement(() =>
+      StatementCache.create(connection, (params) => Book.where({ id: params.bind() })),
+    );
+
+    const promise = cache.execute([2n << 63n], connection, { async: true });
+
+    expect(promise instanceof Promise).toBeTruthy();
+    expect(await promise).toEqual([]);
+  });
+
   it("find by does not use statement cache if table name is changed", async () => {
     const liquid = await Liquid.create({ name: "salty" });
 
