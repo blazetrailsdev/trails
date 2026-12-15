@@ -27,8 +27,8 @@ describe("TimeZoneTest", () => {
   });
 
   it("country zones for a link-backed country whose canonical zone has no mapping answer the canonical name", () => {
-    expect(TimeZone.countryZones("ua").map((z) => z.name)).toContain("Europe/Kyiv");
-    expect(TimeZone.countryZones("ua").map((z) => z.name)).not.toContain("Europe/Kiev");
+    expect(TimeZone.countryZones("ae").map((z) => z.name)).toContain("Asia/Dubai");
+    expect(TimeZone.countryZones("ae").map((z) => z.name)).not.toContain("Asia/Muscat");
   });
 });
 
