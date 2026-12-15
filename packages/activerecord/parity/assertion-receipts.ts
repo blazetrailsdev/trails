@@ -16,7 +16,7 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
       {
         kind: "assert_includes",
         value: 's:t.index "number % 10", name: "expression"',
-        as: null,
+        as: "assert_includes",
         reason:
           'adapters/sqlite3/sqlite3_adapter_test.rb:790 `assert_includes stream.string, \'t.index "number % 10", name: "expression"\'` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
       },
