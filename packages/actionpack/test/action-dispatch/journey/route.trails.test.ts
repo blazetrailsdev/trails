@@ -69,6 +69,7 @@ describe("ActionDispatch::Journey::Route", () => {
 
   it("matches() supports regex / array / boolean constraint shapes", () => {
     const route = new Route({
+      via: [":all"],
       name: "name",
       path: pathFromString("/posts"),
       constraints: {
@@ -93,6 +94,7 @@ describe("ActionDispatch::Journey::Route", () => {
 
   it("matches() dispatches the else arm through the value's own ===", () => {
     const route = new Route({
+      via: [":all"],
       name: "name",
       path: pathFromString("/posts"),
       constraints: { port: new Range(3000, 3010), signedIn: (v: unknown) => v === 1 },
@@ -116,7 +118,7 @@ describe("ActionDispatch::Journey::Route", () => {
   });
 
   it("isRequiresMatchingVerb is false when only the ALL matcher is present", () => {
-    const route = new Route({ name: "name", path: pathFromString("/posts") });
+    const route = new Route({ via: [":all"], name: "name", path: pathFromString("/posts") });
     expect(route.isRequiresMatchingVerb()).toBe(false);
   });
 });

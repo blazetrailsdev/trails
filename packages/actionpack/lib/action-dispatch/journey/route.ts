@@ -219,7 +219,7 @@ export class Route {
   readonly ast: Node;
 
   /** @internal */
-  private readonly _requestMethodMatch: VerbMatcher;
+  private readonly _requestMethodMatch: VerbMatcher | null;
   /** @internal */
   private readonly _requiredDefaults: readonly string[];
   /** @internal */
@@ -241,7 +241,7 @@ export class Route {
     this.scopeOptions = opts.scopeOptions ?? {};
     this.internal = opts.internal ?? false;
     this.sourceLocation = opts.sourceLocation ?? null;
-    this._requestMethodMatch = opts.via ? VerbMatchers.for(opts.via) : VerbMatchers.All;
+    this._requestMethodMatch = opts.via ? VerbMatchers.for(opts.via) : null;
     this._requiredDefaults = opts.requiredDefaults ?? [];
     this._pathFormatter = this.path.buildFormatter();
     this.ast = this.path.ast!.root;
@@ -322,7 +322,7 @@ export class Route {
   }
 
   matches(request: VerbRequest): boolean {
-    if (!this._requestMethodMatch.call(request)) return false;
+    if (!this._requestMethodMatch!.call(request)) return false;
     if (Object.keys(this.constraints).length === 0) return true;
     for (const [method, value] of Object.entries(this.constraints)) {
       if (value instanceof RegExp || typeof value === "string") {
@@ -351,6 +351,6 @@ export class Route {
   }
 
   get verb(): string {
-    return this._requestMethodMatch.verb;
+    return this._requestMethodMatch!.verb;
   }
 }
