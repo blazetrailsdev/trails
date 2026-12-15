@@ -334,6 +334,26 @@ describe("Migration", () => {
       ]);
     });
 
+    itIfSupports("disabling_indexes", "invert add index with disabled option", async () => {
+      const remove = await recorder.inverseOf("addIndex", ["table", "one", { enabled: false }]);
+      expect(remove).toEqual(["removeIndex", ["table", "one", { enabled: false }], undefined]);
+    });
+
+    itIfSupports("disabling_indexes", "invert remove index with disabled option", async () => {
+      const add = await recorder.inverseOf("removeIndex", ["table", "one", { enabled: false }]);
+      expect(add).toEqual(["addIndex", ["table", "one", { enabled: false }]]);
+    });
+
+    itIfSupports("disabling_indexes", "invert disable index", async () => {
+      const enable = await recorder.inverseOf("disableIndex", ["table", "disabled_index"]);
+      expect(enable).toEqual(["enableIndex", ["table", "disabled_index"]]);
+    });
+
+    itIfSupports("disabling_indexes", "invert enable index", async () => {
+      const disable = await recorder.inverseOf("enableIndex", ["table", "enabled_index"]);
+      expect(disable).toEqual(["disableIndex", ["table", "enabled_index"]]);
+    });
+
     itIfSupports("comments", "invert change column comment", async () => {
       await expect(
         recorder.inverseOf("changeColumnComment", ["table", "column", "comment"]),

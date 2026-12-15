@@ -22,6 +22,7 @@ const mysql =
         supportsInsertReturning: false,
         supportsCheckConstraints: false,
         supportsRenameIndex: false,
+        supportsDisablingIndexes: false,
       };
 
 const pg =
@@ -58,6 +59,7 @@ const SUPPORTS: Readonly<Record<string, readonly Backend[]>> = {
   text_column_with_default: supportsTextColumnWithDefault() ? ALL : [],
   non_unique_constraint_name: supportsNonUniqueConstraintName() ? ALL : [],
   rename_index: withMysql([], mysql.supportsRenameIndex),
+  disabling_indexes: withMysql([], mysql.supportsDisablingIndexes),
   sql_standard_drop_constraint: supportsSqlStandardDropConstraint() ? ALL : [],
   common_table_expressions: ALL,
   insert_on_duplicate_skip: ALL,
