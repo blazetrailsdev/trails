@@ -231,6 +231,11 @@ export abstract class SchemaDumper {
   }
 
   /** @internal */
+  relationName(name: string): string {
+    return name;
+  }
+
+  /** @internal */
   removePrefixAndSuffix(table: string): string {
     if (isBlank(this._options.tableNamePrefix) && isBlank(this._options.tableNameSuffix)) {
       return table;
@@ -252,7 +257,7 @@ export abstract class SchemaDumper {
 
       const pk = await this.connection.primaryKey(table);
 
-      const stripped = this.removePrefixAndSuffix(table);
+      const stripped = this.relationName(this.removePrefixAndSuffix(table));
       const opts: string[] = [];
       if (typeof pk === "string") {
         if (pk !== "id") opts.push(`primaryKey: ${JSON.stringify(pk)}`);
@@ -437,9 +442,10 @@ export abstract class SchemaDumper {
     const indexes = await this.connection.indexes(table);
     if (any(indexes)) {
       const addIndexStatements = indexes.map((index) => {
-        const tableName = JSON.stringify(this.removePrefixAndSuffix(index.table));
+        const tableName = this.removePrefixAndSuffix(index.table);
+        const relation = JSON.stringify(this.relationName(tableName));
         const [columns, ...options] = this.indexParts(index);
-        return `  addIndex(${tableName}, ${columns}, { ${options.join(", ")} });`;
+        return `  addIndex(${relation}, ${columns}, { ${options.join(", ")} });`;
       });
       stream.puts(addIndexStatements.sort().join("\n"));
       stream.puts("");
@@ -501,8 +507,8 @@ export abstract class SchemaDumper {
     if (any(foreignKeys)) {
       const addForeignKeyStatements = foreignKeys.map((foreignKey) => {
         const parts = [
-          `await ctx.addForeignKey(${JSON.stringify(this.removePrefixAndSuffix(foreignKey.fromTable))}`,
-          JSON.stringify(this.removePrefixAndSuffix(foreignKey.toTable)),
+          JSON.stringify(this.relationName(this.removePrefixAndSuffix(foreignKey.fromTable))),
+          JSON.stringify(this.relationName(this.removePrefixAndSuffix(foreignKey.toTable))),
         ];
 
         if (foreignKey.column !== this.connection.foreignKeyColumnFor(foreignKey.toTable, "id")) {
@@ -513,10 +519,8 @@ export abstract class SchemaDumper {
           parts.push(`primaryKey: ${JSON.stringify(foreignKey.primaryKey)}`);
         }
 
-        if (foreignKey.isExportNameOnSchemaDump) {
+        if (foreignKey.isExportNameOnSchemaDump)
           parts.push(`name: ${JSON.stringify(foreignKey.name)}`);
-        }
-
         if (foreignKey.onUpdate) parts.push(`onUpdate: ${JSON.stringify(foreignKey.onUpdate)}`);
         if (foreignKey.onDelete) parts.push(`onDelete: ${JSON.stringify(foreignKey.onDelete)}`);
         if (foreignKey.deferrable != null && foreignKey.deferrable !== false)
@@ -526,7 +530,7 @@ export abstract class SchemaDumper {
 
         const [fromTable, toTable, ...opts] = parts;
         const optStr = opts.length > 0 ? `, { ${opts.join(", ")} }` : "";
-        return `  ${fromTable}, ${toTable}${optStr});`;
+        return `  await ctx.addForeignKey(${fromTable}, ${toTable}${optStr});`;
       });
 
       stream.puts(addForeignKeyStatements.sort().join("\n"));

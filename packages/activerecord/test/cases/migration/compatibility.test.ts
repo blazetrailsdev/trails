@@ -851,6 +851,101 @@ describe("Migration", () => {
         });
       },
     );
+
+    it("remove foreign key on 8 1", async () => {
+      try {
+        await connection.createTable("sub_testings", (t) => {
+          t.references("testing", { foreignKey: true, type: "bigint" });
+          t.references("experiment", { foreignKey: { toTable: "testings" }, type: "bigint" });
+        });
+
+        const migration = class extends Migration.get(8.1) {
+          async up(): Promise<void> {
+            await this.changeTable("sub_testings", async (t) => {
+              await t.removeForeignKey("testings");
+              await t.removeForeignKey("testings", { column: "experiment_id" });
+            });
+          }
+        };
+
+        await new Migrator(
+          "up",
+          [migration as unknown as MigrationProxy],
+          schemaMigration,
+          internalMetadata,
+        ).migrate();
+
+        const foreignKeys = await connection.foreignKeys("sub_testings");
+        expect(foreignKeys.length).toBe(0);
+      } finally {
+        await connection.dropTable("sub_testings", { ifExists: true });
+        Base.clearCacheBang();
+      }
+    });
+
+    it("remove foreign key on 8 0", async () => {
+      try {
+        await connection.createTable("sub_testings", (t) => {
+          t.references("testing", { foreignKey: true, type: "bigint" });
+          t.references("experiment", { foreignKey: { toTable: "testings" }, type: "bigint" });
+        });
+
+        const migration = class extends Migration.get(8.0) {
+          async up(): Promise<void> {
+            await this.changeTable("sub_testings", async (t) => {
+              await t.removeForeignKey("testings");
+              await t.removeForeignKey("testings", { column: "experiment_id" });
+            });
+          }
+        };
+
+        await expect(
+          new Migrator(
+            "up",
+            [migration as unknown as MigrationProxy],
+            schemaMigration,
+            internalMetadata,
+          ).migrate(),
+        ).rejects.toThrow(/Table 'sub_testings' has no foreign key for testings$/);
+
+        const foreignKeys = await connection.foreignKeys("sub_testings");
+        if (currentAdapter("PostgreSQLAdapter", "SQLite3Adapter")) {
+          expect(foreignKeys.length).toBe(2);
+        } else {
+          expect(foreignKeys.length).toBe(1);
+        }
+      } finally {
+        await connection.dropTable("sub_testings", { ifExists: true });
+        Base.clearCacheBang();
+      }
+    });
+
+    it("remove foreign key on 7 0", async () => {
+      try {
+        await connection.createTable("sub_testings", (t) => {
+          t.references("testing", { foreignKey: true, type: "bigint" });
+        });
+
+        const migration = class extends Migration.get(7.0) {
+          async up(): Promise<void> {
+            await this.removeForeignKey("sub_testings", undefined, { column: "testing_id" });
+          }
+        };
+
+        await new Migrator(
+          "up",
+          [migration as unknown as MigrationProxy],
+          schemaMigration,
+          internalMetadata,
+        ).migrate();
+
+        const foreignKeys = await connection.foreignKeys("sub_testings");
+        expect(foreignKeys.length).toBe(0);
+      } finally {
+        await connection.dropTable("sub_testings", { ifExists: true });
+        Base.clearCacheBang();
+      }
+    });
   });
 });
 
