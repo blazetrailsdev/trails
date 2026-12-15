@@ -1600,7 +1600,6 @@ export class StatementPool extends ConnectionStatementPool<MysqlPreparedStatemen
 /** @internal */
 export interface AbstractMysqlAdapter {
   get databaseVersion(): Version | Promise<Version>;
-  isMultiStatementsEnabled(): boolean;
 }
 
 export interface AbstractMysqlAdapter {
