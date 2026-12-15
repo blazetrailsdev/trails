@@ -1,8 +1,9 @@
 import { File } from "@blazetrails/ruby-compat/file";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveRecord } from "../namespaces.js";
+import { deprecator } from "../deprecator.js";
 import { DatabaseConfig, type DatabaseConfigOptions } from "./database-config.js";
 import { schemaFormat } from "../active-record.js";
 import type { SchemaFormat } from "../tasks/database-tasks.js";
@@ -13,6 +14,7 @@ export class HashConfig extends DatabaseConfig {
   constructor(envName: string, name: string, configurationHash: DatabaseConfigOptions = {}) {
     super(envName, name);
     this._configurationHash = Object.freeze({ ...configurationHash });
+    this.validateConfigurationBang();
   }
 
   get configurationHash(): DatabaseConfigOptions {
@@ -44,13 +46,25 @@ export class HashConfig extends DatabaseConfig {
     this._configurationHash = Object.freeze({ ...this.configurationHash, database });
   }
 
-  /** @deprecated */
-  override get pool(): number {
-    return toInt(this.configurationHash.pool ?? 5);
+  override get maxConnections(): number | null {
+    const maxConnections = fetch<unknown>(
+      this.configurationHash as Record<string, unknown>,
+      "maxConnections",
+      block(() => fetch<unknown>(this.configurationHash as Record<string, unknown>, "pool", 5)),
+    );
+    const value = maxConnections == null ? null : toInt(maxConnections);
+    if (value != null && value >= 0) return value;
+    return null;
   }
 
   override get minConnections(): number {
     return toInt(this.configurationHash.minConnections ?? 0);
+  }
+
+  /** @deprecated */
+  get pool(): number | null {
+    deprecator().deprecationWarning("pool", ":maxConnections");
+    return this.maxConnections;
   }
 
   override get minThreads(): number {
@@ -58,7 +72,19 @@ export class HashConfig extends DatabaseConfig {
   }
 
   override get maxThreads(): number {
-    return toInt(this.configurationHash.maxThreads ?? this.pool);
+    return toInt(
+      this.configurationHash.maxThreads ?? Math.min(Math.max(this.maxConnections ?? 5, 0), 5),
+    );
+  }
+
+  get maxAge(): number {
+    const raw = this.configurationHash.maxAge;
+    const v = raw == null ? null : toInt(raw);
+    if (v != null && v > 0) {
+      return v;
+    } else {
+      return Infinity;
+    }
   }
 
   override get queryCache(): unknown {
@@ -77,7 +103,7 @@ export class HashConfig extends DatabaseConfig {
     const raw = fetch<unknown>(
       this.configurationHash as Record<string, unknown>,
       "reapingFrequency",
-      60,
+      this.defaultReapingFrequency(),
     );
     return raw == null ? null : toFloat(raw);
   }
@@ -87,6 +113,22 @@ export class HashConfig extends DatabaseConfig {
       fetch<unknown>(this.configurationHash as Record<string, unknown>, "idleTimeout", 300),
     );
     return timeout > 0 ? timeout : null;
+  }
+
+  get keepalive(): number | null {
+    const keepalive = this.configurationHash.keepalive;
+    switch (keepalive) {
+      case false:
+        return null;
+      case null:
+      case undefined:
+      case true:
+        return 600.0;
+      default: {
+        const value = toFloat(keepalive);
+        return value > 0.0 ? value : null;
+      }
+    }
   }
 
   override get adapter(): string | undefined {
@@ -136,8 +178,11 @@ export class HashConfig extends DatabaseConfig {
   }
 
   schemaFormat(): SchemaFormat {
-    const format = ((this.configurationHash as Record<string, unknown>).schemaFormat ??
-      schemaFormat()) as SchemaFormat;
+    const format = fetch<SchemaFormat>(
+      this.configurationHash as Record<string, unknown>,
+      "schemaFormat",
+      schemaFormat(),
+    );
     if (!["ts", "js", "sql"].includes(format)) throw new RuntimeError("Invalid schema format");
     return format;
   }
@@ -166,6 +211,32 @@ export class HashConfig extends DatabaseConfig {
         return "structure.sql";
       default:
         return null;
+    }
+  }
+
+  private defaultReapingFrequency(): number {
+    return Math.min(
+      ...[20, this.idleTimeout, this.maxAge, this.keepalive].filter((x): x is number => x != null),
+    );
+  }
+
+  private validateConfigurationBang(): void {
+    const configurationHash = this.configurationHash;
+    if (rtest(configurationHash.pool) && rtest(configurationHash.maxConnections)) {
+      const poolVal = toInt(configurationHash.pool);
+      const maxConnVal = toInt(configurationHash.maxConnections);
+
+      if (poolVal !== maxConnVal) {
+        throw new RuntimeError(
+          `Ambiguous configuration: 'pool' (${poolVal}) and 'max_connections' (${maxConnVal}) are set to different values. Prefer just 'max_connections'.`,
+        );
+      }
+    }
+
+    if (rtest(configurationHash.pool) && rtest(configurationHash.minConnections)) {
+      throw new RuntimeError(
+        "Ambiguous configuration: when setting 'min_connections', use 'max_connections' instead of 'pool'.",
+      );
     }
   }
 }

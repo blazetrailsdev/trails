@@ -128,8 +128,8 @@ describe("RailtieTest (trails-only)", () => {
     class WidgetsController extends LogRuntimeController {
       static actions = ["index"];
       async index(): Promise<void> {
-        RuntimeRegistry.setSqlRuntime(RuntimeRegistry.sqlRuntime() + 12.0);
-        RuntimeRegistry.setQueriesCount(RuntimeRegistry.queriesCount() + 1);
+        RuntimeRegistry.stats().sqlRuntime += 12.0;
+        RuntimeRegistry.stats().queriesCount += 1;
         await this.head(204);
       }
     }
