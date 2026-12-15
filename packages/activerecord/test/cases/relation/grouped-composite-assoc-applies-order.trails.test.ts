@@ -3,7 +3,7 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { CpkBook, CpkOrder, CpkAuthor } from "../../models/cpk.js";
 import { sql as arelSql } from "@blazetrails/arel";
 
-const RAISE = 'Expected corresponding value for ["shop_id", "id"] to be an Array';
+const ordered = (r: Map<unknown, unknown>) => [...r.values()].map(Number);
 
 describe("CpkBook grouped calculation over a composite-key belongs_to applies order", () => {
   const { self } = fixtures([]);
@@ -35,9 +35,9 @@ describe("CpkBook grouped calculation over a composite-key belongs_to applies or
   it("group by a composite-key belongs_to with order and limit returns the ordered groups", async () => {
     await seedOrders();
     const sqls = await self().captureSql({}, async () => {
-      await expect(
-        CpkBook.group("order").order(arelSql("COUNT(*) DESC")).limit(2).count(),
-      ).rejects.toThrow(RAISE);
+      expect(
+        ordered(await CpkBook.group("order").order(arelSql("COUNT(*) DESC")).limit(2).count()),
+      ).toEqual([3, 2]);
     });
 
     const groupedSql = sqls.find((s) => /GROUP BY/i.test(s) && /LIMIT/i.test(s));
@@ -47,15 +47,15 @@ describe("CpkBook grouped calculation over a composite-key belongs_to applies or
 
   it("group by a composite-key belongs_to with order and offset skips the ordered groups", async () => {
     await seedOrders();
-    await expect(
-      CpkBook.group("order").order(arelSql("COUNT(*) DESC")).offset(2).count(),
-    ).rejects.toThrow(RAISE);
+    expect(
+      ordered(await CpkBook.group("order").order(arelSql("COUNT(*) DESC")).offset(2).count()),
+    ).toEqual([1]);
   });
 
   it("group by a composite-key belongs_to with a group-key column order and limit returns the ordered groups", async () => {
     await seedOrders();
-    await expect(CpkBook.group("order").order("order_id DESC").limit(2).count()).rejects.toThrow(
-      RAISE,
-    );
+    expect(ordered(await CpkBook.group("order").order("order_id DESC").limit(2).count())).toEqual([
+      2, 3,
+    ]);
   });
 });

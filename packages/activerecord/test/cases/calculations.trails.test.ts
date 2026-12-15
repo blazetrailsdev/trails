@@ -160,7 +160,7 @@ describe("grouped calculation HAVING on a composite-FK belongs_to", () => {
 
     const result = await CpkChapter.group("book").having("COUNT(*) > 1").count();
     expect([...result.values()]).toEqual([2]);
-    expect(([...result.keys()][0] as any).id).toEqual([1, 1]);
+    expect(([...result.keys()][0] as InstanceType<typeof CpkBook>).id).toEqual([1, 1]);
   });
 });
 

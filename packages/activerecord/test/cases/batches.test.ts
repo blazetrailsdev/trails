@@ -813,7 +813,7 @@ describe("EachTest", () => {
         }
       },
     );
-    expect(foundIds).toEqual([...allIds].sort((a: any, b: any) => a - b));
+    expect(foundIds).toEqual(allIds.map(Number).sort((a, b) => a - b));
   });
 
   it("in batches loaded should unscope cursor after pluck", async () => {

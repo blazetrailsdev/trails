@@ -3,7 +3,8 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { CpkBook, CpkOrder, CpkAuthor } from "../../models/cpk.js";
 import { sql as arelSql } from "@blazetrails/arel";
 
-const RAISE = 'Expected corresponding value for ["shop_id", "id"] to be an Array';
+const sorted = (r: Map<unknown, unknown>) => [...r.values()].map(Number).sort((a, b) => a - b);
+const ordered = (r: Map<unknown, unknown>) => [...r.values()].map(Number);
 
 describe("CpkBook grouped calculation over a composite-key belongs_to aliases the aggregate", () => {
   const { self } = fixtures([]);
@@ -35,7 +36,7 @@ describe("CpkBook grouped calculation over a composite-key belongs_to aliases th
   it("group by a composite-key belongs_to projects the aggregate as count_all", async () => {
     await seedOrders();
     const sqls = await self().captureSql({}, async () => {
-      await expect(CpkBook.group("order").count()).rejects.toThrow(RAISE);
+      expect(sorted(await CpkBook.group("order").count())).toEqual([1, 2, 3]);
     });
 
     const groupedSql = sqls.find((s) => /GROUP BY/i.test(s));
@@ -45,15 +46,15 @@ describe("CpkBook grouped calculation over a composite-key belongs_to aliases th
 
   it("group by a composite-key belongs_to can order by the aggregate alias", async () => {
     await seedOrders();
-    await expect(
-      CpkBook.group("order").order(arelSql("count_all DESC")).limit(2).count(),
-    ).rejects.toThrow(RAISE);
+    expect(
+      ordered(await CpkBook.group("order").order(arelSql("count_all DESC")).limit(2).count()),
+    ).toEqual([3, 2]);
   });
 
   it("group by a composite-key belongs_to aliases a sum as sum_order_id", async () => {
     await seedOrders();
     const sqls = await self().captureSql({}, async () => {
-      await expect(CpkBook.group("order").sum("order_id")).rejects.toThrow(RAISE);
+      expect(sorted(await CpkBook.group("order").sum("order_id"))).toEqual([1, 6, 6]);
     });
 
     const groupedSql = sqls.find((s) => /GROUP BY/i.test(s));

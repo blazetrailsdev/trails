@@ -284,7 +284,7 @@ describe("InsertAllTest", () => {
         { id: 111, name: "expected_new_name" },
         { id: 111, name: "unexpected_new_name" },
       ]);
-      expect(((await Book.find(111)) as any).name).toBe("expected_new_name");
+      expect(((await Book.find(111)) as Book).name).toBe("expected_new_name");
     },
   );
 
@@ -619,7 +619,7 @@ describe("InsertAllTest", () => {
   itIfSupports("insert_on_duplicate_update", "upsert all updates existing records", async () => {
     const newName = "Agile Web Development with Rails, 4th Edition";
     await Book.upsertAll([{ id: 1, name: newName }]);
-    expect(((await Book.find(1)) as any).name).toBe(newName);
+    expect(((await Book.find(1)) as Book).name).toBe(newName);
   });
 
   itIfSupports(
@@ -627,7 +627,7 @@ describe("InsertAllTest", () => {
     "upsert all updates existing record by primary key",
     async () => {
       await Book.upsertAll([{ id: 1, name: "New edition" }], { uniqueBy: "id" });
-      expect(((await Book.find(1)) as any).name).toBe("New edition");
+      expect(((await Book.find(1)) as Book).name).toBe("New edition");
     },
   );
 
@@ -645,7 +645,7 @@ describe("InsertAllTest", () => {
       },
     );
 
-    expect(((await Book.find(1)) as any).name).toBe("New edition");
+    expect(((await Book.find(1)) as Book).name).toBe("New edition");
   });
 
   it("insert all implicitly sets primary keys when nil", async () => {
@@ -669,7 +669,7 @@ describe("InsertAllTest", () => {
         { id: 112, name: "unexpected_new_name" },
         { id: 112, name: "expected_new_name" },
       ]);
-      expect(((await Book.find(112)) as any).name).toBe("expected_new_name");
+      expect(((await Book.find(112)) as Book).name).toBe("expected_new_name");
     },
   );
 
@@ -700,7 +700,7 @@ describe("InsertAllTest", () => {
     async () => {
       const newName = "Agile Web Development with Rails, 4th Edition";
       await ReadonlyNameBook.upsertAll([{ id: 1, name: newName }]);
-      expect(((await Book.find(1)) as any).name).not.toBe(newName);
+      expect(((await Book.find(1)) as Book).name).not.toBe(newName);
     },
   );
 
@@ -1312,7 +1312,7 @@ describe("InsertAllTest", () => {
     "insert_on_duplicate_update",
     "upsert all does nothing with on duplicate skip",
     async () => {
-      const book = books("rfr") as any;
+      const book = books("rfr") as Book;
       expect(book.status).toBe("proposed");
 
       await Book.upsertAll([{ name: book.name, author_id: book.author_id, status: "published" }], {
