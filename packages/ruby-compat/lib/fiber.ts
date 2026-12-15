@@ -25,15 +25,6 @@ let _forksAdapter: AsyncContextAdapter | null = null;
 /** The storage a thread's root fiber starts with (`thread_create_core`, `vendor/ruby/v3.3.11/thread.c:817`). */
 const _inheritedStorage = new WeakMap<Thread, Storage | null>();
 
-function forks(): AsyncContext<StorageFork> {
-  const adapter = getAsyncContext();
-  if (!_forks || _forksAdapter !== adapter) {
-    _forksAdapter = adapter;
-    _forks = adapter.create<StorageFork>();
-  }
-  return _forks;
-}
-
 /**
  * `rb_fiber_inherit_storage` (`vendor/ruby/v3.3.11/cont.c:2332`), which
  * `thread_create_core` calls: a new thread's root fiber starts with a copy of
@@ -97,7 +88,7 @@ export class Fiber<R = unknown> {
    */
   static get<T = unknown>(key: string): T | null {
     const fiber = Fiber.current();
-    const storage = fiber.#forkedStorage(key) ?? fiber.#storage;
+    const storage = fiber._forkedStorage(key) ?? fiber.#storage;
     return (storage?.get(key) ?? null) as T | null;
   }
 
@@ -106,10 +97,23 @@ export class Fiber<R = unknown> {
    */
   static set<T>(key: string, value: T): T {
     const fiber = Fiber.current();
-    const storage = fiber.#forkedStorage(key) ?? (fiber.#storage ??= new Map());
+    const storage = fiber._forkedStorage(key) ?? (fiber.#storage ??= new Map());
     if (value == null) storage.delete(key);
     else storage.set(key, value);
     return value;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private static _forks(): AsyncContext<StorageFork> {
+    const adapter = getAsyncContext();
+    if (!_forks || _forksAdapter !== adapter) {
+      _forksAdapter = adapter;
+      _forks = adapter.create<StorageFork>();
+    }
+    return _forks;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -117,7 +121,10 @@ export class Fiber<R = unknown> {
     const fiber = Fiber.current();
     const value = Fiber.get(key);
     const storage: Storage = new Map(value == null ? [] : [[key, value]]);
-    return forks().run({ fiber, key, storage, parent: forks().getStore() ?? null }, block);
+    return Fiber._forks().run(
+      { fiber, key, storage, parent: Fiber._forks().getStore() ?? null },
+      block,
+    );
   }
 
   /**
@@ -160,8 +167,12 @@ export class Fiber<R = unknown> {
     this.#storage = storage === undefined ? Fiber.current().storage() : storage;
   }
 
-  #forkedStorage(key: string): Storage | null {
-    for (let fork = forks().getStore() ?? null; fork; fork = fork.parent) {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _forkedStorage(key: string): Storage | null {
+    for (let fork = Fiber._forks().getStore() ?? null; fork; fork = fork.parent) {
       if (fork.fiber === this && fork.key === key) return fork.storage;
     }
     return null;
@@ -175,7 +186,7 @@ export class Fiber<R = unknown> {
     if (this !== Fiber.current()) {
       throw new ArgumentError("Fiber storage can only be accessed from the Fiber it belongs to");
     }
-    const innermost = forks().getStore() ?? null;
+    const innermost = Fiber._forks().getStore() ?? null;
     if (this.#storage === null && innermost === null) return null;
     const storage: Storage = new Map(this.#storage);
     const forked = new Set<string>();

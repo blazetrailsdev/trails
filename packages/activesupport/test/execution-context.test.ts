@@ -26,8 +26,8 @@ describe("ExecutionContextTest", () => {
     expect(ExecutionContext.toH().multi_assignment).toBe("present");
   });
 
-  it("#pop after #flush does not corrupt execution context", () => {
-    with_(ExecutionContext, { nestable: true }, () => {
+  it("#pop after #flush does not corrupt execution context", async () => {
+    await with_(ExecutionContext, { nestable: true }, async () => {
       const executor = class extends Executor {};
 
       executor.toRun(() => {
@@ -36,7 +36,7 @@ describe("ExecutionContextTest", () => {
       executor.toComplete(() => {
         ExecutionContext.pop();
       });
-      executor.wrap(() => {
+      await executor.wrap(() => {
         ExecutionContext.flush();
       });
 
