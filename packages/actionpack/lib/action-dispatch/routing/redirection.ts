@@ -10,6 +10,8 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsProc, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
+import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { ActionDispatch } from "../../namespaces.js";
 
 export { Endpoint } from "./endpoint.js";
 
@@ -40,11 +42,14 @@ function scriptName(req: Request): string {
 export class Redirect<B = unknown> extends Endpoint {
   readonly status: number;
   readonly block: B;
+  /** @internal */
+  protected _sourceLocation: string | null;
 
-  constructor(status: number, block: B) {
+  constructor(status: number, block: B, sourceLocation: string | null) {
     super();
     this.status = status;
     this.block = block;
+    this._sourceLocation = sourceLocation;
   }
 
   override redirect(): boolean {
@@ -58,6 +63,8 @@ export class Redirect<B = unknown> extends Endpoint {
       payload.status = this.status;
       payload.location = response.headers.get("Location");
       payload.request = request;
+      if (this._sourceLocation != null) payload.sourceLocation = this._sourceLocation;
+
       return response.toA();
     });
   }
@@ -166,8 +173,8 @@ export interface OptionRedirectOptions {
 export class OptionRedirect extends Redirect {
   readonly options: OptionRedirectOptions;
 
-  constructor(status: number, options: OptionRedirectOptions) {
-    super(status, () => "");
+  constructor(status: number, options: OptionRedirectOptions, sourceLocation: string | null) {
+    super(status, () => "", sourceLocation);
     this.options = options;
   }
 
@@ -225,17 +232,18 @@ export function redirect(
   const deleted = hashDelete(options, "status") as number | false | null;
   const status = deleted != null && deleted !== false ? deleted : 301;
   const path = args.shift();
+  const sourceLocation = ActionDispatch.verboseRedirectLogs ? rbFCaller()[0] : null;
 
   if (Object.keys(options).length > 0) {
-    return new OptionRedirect(status, options);
+    return new OptionRedirect(status, options, sourceLocation);
   }
   if (typeof path === "string") {
-    return new PathRedirect(status, path);
+    return new PathRedirect(status, path, sourceLocation);
   }
 
   if (rbObjRespondTo(path, "call")) block = path as RedirectBlock | RedirectCallable;
   if (!block) throw new ArgumentError("redirection argument not supported");
-  return new Redirect(status, block);
+  return new Redirect(status, block, sourceLocation);
 }
 
 export const Redirection = { redirect };

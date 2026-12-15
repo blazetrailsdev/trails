@@ -1,4 +1,10 @@
-import { isPlainObject, isPresent, symbolizeKeys, toParam } from "@blazetrails/activesupport";
+import {
+  isBlank,
+  isPlainObject,
+  isPresent,
+  symbolizeKeys,
+  toParam,
+} from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 import { UrlGenerationError } from "../../action-controller/metal/exceptions.js";
@@ -102,6 +108,11 @@ export class Formatter {
 
       const defaults = route.defaults;
       const requiredParts = route.requiredParts;
+
+      for (const [key, value] of Object.entries(parameterizedParts)) {
+        if (isBlank(toS(value)) && !requiredParts.includes(key)) delete parameterizedParts[key];
+      }
+
       const parts = [...route.parts];
 
       for (let i = parts.length - 1; i >= 0; i--) {

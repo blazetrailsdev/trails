@@ -8,7 +8,7 @@ import { X_CASCADE } from "../constants.js";
 import { Parser } from "../journey/parser.js";
 import { Ast, type Node } from "../journey/nodes/node.js";
 import { Pattern } from "../journey/path/pattern.js";
-import { Route as JourneyRoute, type VerbMatcher } from "../journey/route.js";
+import { Route as JourneyRoute } from "../journey/route.js";
 import * as ActiveSupport from "@blazetrails/activesupport";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import {
@@ -637,7 +637,7 @@ export class Mapping {
       constraints: this.conditions(),
       requiredDefaults: this.requiredDefaults,
       defaults: this.defaults,
-      requestMethodMatch: this.requestMethod(),
+      via: this._via,
       precedence,
       scopeOptions: this.scopeOptions,
       internal: this._internal,
@@ -661,11 +661,6 @@ export class Mapping {
     const conditions = { ...currentConditions };
 
     return keepIf(conditions, (k) => rbModMethodDefined(requestClass, k));
-  }
-
-  /** @internal */
-  private requestMethod(): VerbMatcher[] {
-    return this._via.map((x) => JourneyRoute.verbMatcher(x));
   }
 
   /** @internal */

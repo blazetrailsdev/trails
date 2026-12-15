@@ -5,12 +5,17 @@ import {
   TopLevel,
 } from "@blazetrails/activesupport";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { ActionDispatch } from "../namespaces.js";
 
 export class LogSubscriber extends BaseLogSubscriber {
   redirect(event: Event): void {
     const payload = event.payload;
 
     this.info(undefined, () => `Redirected to ${rbObjAsString(payload.location)}`);
+
+    if (ActionDispatch.verboseRedirectLogs) {
+      this.info(undefined, () => `↳ ${rbObjAsString(payload.sourceLocation)}`);
+    }
 
     this.info(undefined, () => {
       const status = payload.status as number;

@@ -98,35 +98,82 @@ export class RouteWrapper extends SimpleDelegator {
   isEngine(): boolean {
     return (this.app as Endpoint).engine();
   }
+
+  toH(): CollectedRoute {
+    return {
+      name: this.name,
+      verb: this.verb,
+      path: this.path,
+      reqs: this.reqs,
+      sourceLocation: this.sourceLocation ?? undefined,
+    };
+  }
 }
 
 export class RoutesInspector {
-  private readonly routes: Iterable<Route>;
-  private engines: Record<string, CollectedRoute[]>;
+  private readonly routes: RouteWrapper[];
+  private readonly engines: Map<string, RouteWrapper[]>;
 
   constructor(routes: Iterable<Route>) {
-    this.routes = routes;
-    this.engines = {};
+    this.routes = this.wrapRoutes(routes);
+    this.engines = this.loadEnginesRoutes();
   }
 
   format<F extends Omit<RoutesFormatter, "result"> & { result(): unknown } = Sheet>(
     formatter: F = new Sheet() as RoutesFormatter as F,
     filter: RoutesFilter = {},
   ): ReturnType<F["result"]> {
-    this.engines = {};
-    const routesToDisplay = this.filterRoutes(this.normalizeFilter(filter));
-    const routes = this.collectRoutes(routesToDisplay);
-    if (routes.length === 0) {
-      formatter.noRoutes(this.collectRoutes(this.routes), filter);
-      return formatter.result() as ReturnType<F["result"]>;
+    const allRoutes = new Map<string | null, RouteWrapper[]>([
+      [null, this.routes],
+      ...this.engines,
+    ]);
+
+    for (const [engineName, routes] of allRoutes) {
+      this.formatRoutes(formatter, filter, engineName, routes);
     }
-    formatter.header(routes);
-    formatter.section(routes);
-    for (const [name, engineRoutes] of Object.entries(this.engines)) {
-      formatter.sectionTitle(`Routes for ${name}`);
-      formatter.section(engineRoutes);
-    }
+
     return formatter.result() as ReturnType<F["result"]>;
+  }
+
+  /** @internal */
+  private formatRoutes(
+    formatter: Omit<RoutesFormatter, "result">,
+    filter: RoutesFilter,
+    engineName: string | null,
+    routes: RouteWrapper[] | CollectedRoute[],
+  ): void {
+    routes = this.filterRoutes(routes as RouteWrapper[], this.normalizeFilter(filter)).map((r) =>
+      r.toH(),
+    );
+
+    if (this.engines.size > 0) formatter.sectionTitle(`Routes for ${engineName ?? "application"}`);
+    if (routes.length > 0) {
+      formatter.header(routes);
+      formatter.section(routes);
+    } else {
+      formatter.noRoutes(engineName, routes, filter);
+    }
+    formatter.footer(routes);
+  }
+
+  /** @internal */
+  private wrapRoutes(routes: Iterable<Route>): RouteWrapper[] {
+    return Array.from(routes, (route) => new RouteWrapper(route)).filter((r) => !r.isInternal());
+  }
+
+  /** @internal */
+  private loadEnginesRoutes(): Map<string, RouteWrapper[]> {
+    const engineRoutes = this.routes.filter((r) => r.isEngine());
+
+    const engines = new Map<string, RouteWrapper[]>();
+    for (const engineRoute of engineRoutes) {
+      let engineAppRoutes = (engineRoute.rackApp as { routes(): unknown }).routes();
+      if (engineAppRoutes instanceof RouteSet) engineAppRoutes = engineAppRoutes.routes();
+
+      engines.set(engineRoute.endpoint, this.wrapRoutes(engineAppRoutes as Iterable<Route>));
+    }
+
+    return engines;
   }
 
   /** @internal */
@@ -151,45 +198,15 @@ export class RoutesInspector {
   }
 
   /** @internal */
-  private filterRoutes(filter: NormalizedFilter): Iterable<Route> {
+  private filterRoutes(routes: RouteWrapper[], filter: NormalizedFilter): RouteWrapper[] {
     if (filter) {
-      return Array.from(this.routes).filter((route) => {
-        const routeWrapper = new RouteWrapper(route);
-        return Object.entries(filter).some(([filterType, value]) =>
-          routeWrapper.isMatchesFilter(filterType, value),
-        );
-      });
+      return routes.filter((route) =>
+        Object.entries(filter).some(([filterType, value]) =>
+          route.isMatchesFilter(filterType, value),
+        ),
+      );
     } else {
-      return this.routes;
-    }
-  }
-
-  /** @internal */
-  private collectRoutes(routes: Iterable<Route>): CollectedRoute[] {
-    return Array.from(routes)
-      .map((route) => new RouteWrapper(route))
-      .filter((route) => !route.isInternal())
-      .map((route) => {
-        this.collectEngineRoutes(route);
-        return {
-          name: route.name,
-          verb: route.verb,
-          path: route.path,
-          reqs: route.reqs,
-          sourceLocation: route.sourceLocation ?? undefined,
-        };
-      });
-  }
-
-  /** @internal */
-  private collectEngineRoutes(route: RouteWrapper): void {
-    const name = route.endpoint;
-    if (!route.isEngine()) return;
-    if (this.engines[name]) return;
-
-    const routes = (route.rackApp as { routes(): unknown }).routes();
-    if (routes instanceof RouteSet) {
-      this.engines[name] = this.collectRoutes(routes.routes());
+      return routes;
     }
   }
 }
@@ -199,7 +216,8 @@ export interface RoutesFormatter {
   sectionTitle(title: string): void;
   section(routes: CollectedRoute[]): void;
   header(routes: CollectedRoute[]): void;
-  noRoutes(routes: CollectedRoute[], filter: RoutesFilter): void;
+  footer(routes: CollectedRoute[]): void;
+  noRoutes(engine: string | null, routes: CollectedRoute[], filter: RoutesFilter): void;
 }
 
 export class Base implements RoutesFormatter {
@@ -212,33 +230,46 @@ export class Base implements RoutesFormatter {
   section(_routes: CollectedRoute[]): void {}
   header(_routes: CollectedRoute[]): void {}
 
-  noRoutes(routes: CollectedRoute[], filter: RoutesFilter): void {
+  footer(_routes: CollectedRoute[]): void {}
+
+  noRoutes(engine: string | null, routes: CollectedRoute[], filter: RoutesFilter): void {
     let msg: string;
-    if (routes.length === 0) {
-      msg = "You don't have any routes defined!\n\nPlease add some routes in config/routes.rb.\n";
-    } else if (filter.controller !== undefined) {
+    if (filter.controller !== undefined) {
       msg = "No routes were found for this controller.";
     } else if (filter.grep !== undefined) {
       msg = "No routes were found for this grep pattern.";
+    } else if (routes.length === 0) {
+      if (engine) {
+        msg = "No routes defined.";
+      } else {
+        msg = "You don't have any routes defined!\n\nPlease add some routes in config/routes.rb.\n";
+      }
     } else {
       msg = "";
     }
     this.buffer.push(msg);
-    this.buffer.push(
-      "For more information about routes, see the Rails guide: https://guides.rubyonrails.org/routing.html.",
-    );
+
+    if (!engine) {
+      this.buffer.push(
+        "For more information about routes, see the Rails guide: https://guides.rubyonrails.org/routing.html.",
+      );
+    }
   }
 }
 
 export class Sheet extends Base {
   override sectionTitle(title: string): void {
-    this.buffer.push(`\n${title}:`);
+    this.buffer.push(`${title}:`);
   }
   override section(routes: CollectedRoute[]): void {
     this.buffer.push(this.drawSection(routes).join("\n"));
   }
   override header(routes: CollectedRoute[]): void {
     this.buffer.push(this.drawHeader(routes));
+  }
+
+  override footer(_routes: CollectedRoute[]): void {
+    this.buffer.push("");
   }
 
   /** @internal */
@@ -279,10 +310,14 @@ export class Expanded extends Base {
   }
 
   override sectionTitle(title: string): void {
-    this.buffer.push(`\n[ ${title} ]`);
+    this.buffer.push(`[ ${title} ]`);
   }
   override section(routes: CollectedRoute[]): void {
     this.buffer.push(this.drawExpandedSection(routes).join("\n"));
+  }
+
+  override footer(_routes: CollectedRoute[]): void {
+    this.buffer.push("");
   }
 
   /** @internal */
@@ -309,7 +344,7 @@ export class Unused extends Sheet {
     super.header(routes);
   }
 
-  override noRoutes(_routes: CollectedRoute[], filter: RoutesFilter): void {
+  override noRoutes(_engine: string | null, _routes: CollectedRoute[], filter: RoutesFilter): void {
     let msg: string;
     if (filter.controller === undefined && filter.grep === undefined) {
       msg = "No unused routes found.";
@@ -348,6 +383,8 @@ export class HtmlTableFormatter {
   }
 
   header(_routes: CollectedRoute[]): void {}
+
+  footer(_routes: CollectedRoute[]): void {}
 
   noRoutes(..._args: unknown[]): void {
     this.buffer.push(`<p>You don't have any routes defined!</p>

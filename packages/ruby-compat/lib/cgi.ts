@@ -1,4 +1,4 @@
-import { bytes } from "./string/bytes.js";
+import { bytes, strNew } from "./string/bytes.js";
 import { ArgumentError } from "./argument-error.js";
 import { rbFArray } from "./array.js";
 
@@ -65,6 +65,27 @@ export class CGI {
         Uint8Array.from(m.slice(1).split("%"), (h) => parseInt(h, 16)),
       ),
     );
+  }
+
+  /**
+   * `CGI.unescapeURIComponent` (`vendor/ruby/v3.3.11/lib/cgi/util.rb:54-61`):
+   * `CGI.unescape` without the `+` arm. An invalid UTF-8 byte is carried as
+   * `strNew` carries it, so `valid_encoding?` can still see it.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `CGI.unescapeURIComponent`
+   * (`vendor/ruby/v3.3.11/lib/cgi/util.rb:54`).
+   */
+  static unescapeURIComponent(string: string): string {
+    const bytes: number[] = [];
+    const encoder = new TextEncoder();
+    let last = 0;
+    for (const m of string.matchAll(/(?:%[0-9a-fA-F]{2})+/g)) {
+      for (const b of encoder.encode(string.slice(last, m.index))) bytes.push(b);
+      for (const h of m[0].slice(1).split("%")) bytes.push(parseInt(h, 16));
+      last = m.index + m[0].length;
+    }
+    for (const b of encoder.encode(string.slice(last))) bytes.push(b);
+    return strNew(bytes);
   }
 
   /**

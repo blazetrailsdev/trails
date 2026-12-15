@@ -16,6 +16,7 @@ import { Base } from "../../../lib/action-controller/base.js";
 import { TestCase } from "../../../lib/action-controller/test-case.js";
 import type { MiddlewareStack, RackApp } from "../../../lib/action-dispatch/middleware/stack.js";
 import type { Request } from "../../../lib/action-dispatch/http/request.js";
+import { SymbolsController } from "../../support/lib/controller/fake-controllers.js";
 import type { MountableApp } from "../../../lib/action-dispatch/routing/mapper.js";
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
 import {
@@ -49,6 +50,7 @@ beforeAll(() => {
     secure_books: SecureBooksController,
     block_books: BlockBooksController,
     query_books: QueryBooksController,
+    symbols: SymbolsController,
   })) {
     constSetPath(`${camelize(name)}Controller`, klass);
   }
@@ -162,6 +164,11 @@ function RoutingAssertionsSharedTests(klass: HostClass, t: () => Host): void {
         this.mount(rootEngine, { at: "/" });
 
         this.get("/shelf/foo", { controller: "query_articles", action: "index" });
+
+        this.get("*path", {
+          to: "symbols#index",
+          constraints: (request: Request) => request.fullpath === "/request_mutated",
+        });
       });
     },
   });
@@ -342,6 +349,13 @@ function RoutingAssertionsSharedTests(klass: HostClass, t: () => Host): void {
 
   it("assert recognizes continue to recognize after it tried engines", () => {
     assertRecognizes({ controller: "query_articles", action: "index" }, "/shelf/foo");
+  });
+
+  it("assert recognizes doesnt mutate request", () => {
+    assertRecognizes(
+      { controller: "symbols", action: "index", path: "request_mutated" },
+      "/request_mutated",
+    );
   });
 
   it("assert routing", () => {

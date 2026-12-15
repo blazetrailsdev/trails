@@ -97,6 +97,7 @@ export class OpenapiFormatter {
   header(): void {}
   sectionTitle(): void {}
   noRoutes(): void {}
+  footer(): void {}
   section(routes: OpenapiRoute[]): void {
     this.routes.push(...routes);
   }
