@@ -1,3 +1,4 @@
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import type { PermittedAttributes } from "@blazetrails/activemodel";
 import type { PluckColumn, PluckedRow } from "../relation/calculations.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -422,15 +423,15 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   override async calculate(
     operation: "count",
     column?: string,
-  ): Promise<number | Map<unknown, number>>;
+  ): Promise<number | Hash<unknown, number>>;
   override async calculate(
     operation: "sum",
     column: string | ArelNode | number | null,
-  ): Promise<number | bigint | Map<unknown, number | bigint>>;
+  ): Promise<number | bigint | Hash<unknown, number | bigint>>;
   override async calculate(
     operation: "average" | "minimum" | "maximum",
     column: string,
-  ): Promise<unknown | null | Map<unknown, unknown>>;
+  ): Promise<unknown | null | Hash<unknown, unknown>>;
   override async calculate(
     operation: string,
     columnName?: string | ArelNode | number | null,
