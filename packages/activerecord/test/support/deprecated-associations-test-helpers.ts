@@ -10,7 +10,7 @@ interface ReportedReflection {
 
 export async function assertDeprecatedAssociation(
   association: string,
-  { model, context }: { model: unknown; context: string },
+  { model, context }: { model: object; context: string },
   block: () => unknown,
 ): Promise<void> {
   const expectedContext = context;
@@ -35,7 +35,7 @@ export async function assertDeprecatedAssociation(
 
 export async function assertNotDeprecatedAssociation(
   association: string,
-  { model }: { model: unknown },
+  { model }: { model: object },
   block: () => unknown,
 ): Promise<void> {
   let reported = false;
@@ -65,7 +65,7 @@ export function contextForTouch(): string {
   return ":touch has a side effect here";
 }
 
-export function contextForThrough(association: string, { model }: { model: unknown }): string {
+export function contextForThrough(association: string, { model }: { model: object }): string {
   return `referenced as nested association of the through ${rbModName(model)}#${association}`;
 }
 
