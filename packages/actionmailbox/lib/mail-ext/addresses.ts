@@ -6,6 +6,7 @@ import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 declare module "@blazetrails/mail/message" {
   interface Message {
     fromAddress(): Address | null;
+    replyToAddress(): Address | null;
     recipientsAddresses(): Address[];
     toAddresses(): Address[];
     ccAddresses(): Address[];
@@ -19,6 +20,10 @@ declare module "@blazetrails/mail/message" {
 
 export function fromAddress(this: Message): Address | null {
   return this.addressList(this.header().get("from"))?.addresses[0] ?? null;
+}
+
+export function replyToAddress(this: Message): Address | null {
+  return this.addressList(this.header().get("reply_to"))?.addresses[0] ?? null;
 }
 
 export function recipientsAddresses(this: Message): Address[] {
@@ -65,6 +70,7 @@ function addressList(this: Message, obj: unknown): AddressList | null {
 }
 
 Message.prototype.fromAddress = fromAddress;
+Message.prototype.replyToAddress = replyToAddress;
 Message.prototype.recipientsAddresses = recipientsAddresses;
 Message.prototype.toAddresses = toAddresses;
 Message.prototype.ccAddresses = ccAddresses;

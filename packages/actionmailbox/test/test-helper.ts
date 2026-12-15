@@ -1,3 +1,4 @@
+import { afterEach, beforeEach } from "vitest";
 import { TopLevel } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Base as ActionMailerBase } from "@blazetrails/actionmailer";
@@ -6,7 +7,16 @@ import { File, constSet, env, setEnv } from "@blazetrails/ruby-compat";
 import "./support/database/setup.js";
 import "@blazetrails/trailties/test-help";
 
-setEnv("RAILS_INBOUND_EMAIL_PASSWORD", "tbsy84uSV1Kt3ZJZELY2TmShPRs91E3yL4tzf96297vBCkDWgL");
+let previousInboundEmailPassword: string | undefined;
+
+beforeEach(() => {
+  previousInboundEmailPassword = env.RAILS_INBOUND_EMAIL_PASSWORD;
+  setEnv("RAILS_INBOUND_EMAIL_PASSWORD", "tbsy84uSV1Kt3ZJZELY2TmShPRs91E3yL4tzf96297vBCkDWgL");
+});
+
+afterEach(() => {
+  setEnv("RAILS_INBOUND_EMAIL_PASSWORD", previousInboundEmailPassword);
+});
 
 TestCase.fileFixturePath = File.expandPath("fixtures/files", import.meta.dirname);
 
