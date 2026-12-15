@@ -1,6 +1,16 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const activerecord: Record<string, AssertionReceipt[]> = {
+  "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › schema dump with multiline expression index":
+    [
+      {
+        kind: "assert_includes",
+        value: 's:t.index "number % 10", name: "expression"',
+        as: "assert_includes",
+        reason:
+          'adapters/sqlite3/sqlite3_adapter_test.rb:790 `assert_includes stream.string, \'t.index "number % 10", name: "expression"\'` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
+      },
+    ],
   "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › type cast should not mutate encoding":
     [
       {

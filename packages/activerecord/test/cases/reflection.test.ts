@@ -382,6 +382,16 @@ describe("ReflectionTest", () => {
     const ref = reflectOnAssociation(RfNestedNestedUser, "nestedUsers");
     expect(ref!.klass).toBe(RfNestedNestedUser);
   });
+  it("reflection klass for nested association with top level module", () => {
+    class RfChild extends Base {}
+    constSet(TopLevel, "RfChildModule", {});
+    constSet(constSet(TopLevel, "RfNestedTop", {}), "RfChildModule", RfChild);
+    DescendantsTracker.registerSubclass(Base, RfChild);
+
+    const reflection = createReflection("hasMany", "rfChildModules", null, {}, RfChild);
+
+    expect(reflection.klass).toBe(RfChild);
+  });
   it("reflect on all autosave associations", () => {
     const expected = Pirate.reflectOnAllAssociations().filter((r) => r.options.autosave);
     const received = Pirate.reflectOnAllAutosaveAssociations();

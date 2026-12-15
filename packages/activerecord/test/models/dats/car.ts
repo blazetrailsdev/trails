@@ -8,6 +8,7 @@ import type { DATSTire } from "./tire.js";
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DATSCar extends Base {
+  declare name: string | null;
   declare tires: AssociationProxy<DATSTire>;
   declare deprecatedTires: AssociationProxy<DATSTire>;
 
@@ -44,4 +45,26 @@ export interface DATSCar {
   set bulb(value: DATSBulb | null);
   get deprecatedBulb(): DATSBulb | null | Promise<DATSBulb | null>;
   set deprecatedBulb(value: DATSBulb | null);
+  setBulb(value: DATSBulb | null): Promise<unknown>;
+  reloadBulb(): Promise<DATSBulb | null>;
+  resetBulb(): void;
+  buildBulb(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  createBulb(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  createBulbBang(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  setDeprecatedBulb(value: DATSBulb | null): Promise<unknown>;
+  reloadDeprecatedBulb(): Promise<DATSBulb | null>;
+  resetDeprecatedBulb(): void;
+  buildDeprecatedBulb(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  createDeprecatedBulb(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  createDeprecatedBulbBang(attributes?: Record<string, unknown>): Promise<DATSBulb>;
+  setBulbAttributes(attributes: Record<string, unknown>): void;
+  setDeprecatedBulbAttributes(attributes: Record<string, unknown>): void;
+  setTires(value: DATSTire[]): Promise<unknown>;
+  setDeprecatedTires(value: DATSTire[]): Promise<unknown>;
+  setTiresAttributes(attributes: Record<string, unknown>[]): void;
+  setDeprecatedTiresAttributes(attributes: Record<string, unknown>[]): void;
+  tireIds(): Promise<unknown[]>;
+  deprecatedTireIds(): Promise<unknown[]>;
+  "tireIds="(ids: unknown[]): Promise<unknown>;
+  "deprecatedTireIds="(ids: unknown[]): Promise<unknown>;
 }

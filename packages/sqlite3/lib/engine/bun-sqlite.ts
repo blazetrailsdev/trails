@@ -217,6 +217,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
   const raw = open(file, mode);
   let handler: BusyHandler | null = null;
   let changesStmt: BunStatement | null = null;
+  let totalChangesStmt: BunStatement | null = null;
   let zombie = false;
   let closed = false;
   let liveStatements = 0;
@@ -239,6 +240,10 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     changes: () => {
       changesStmt ??= raw.query("SELECT changes()");
       return Number(changesStmt.values()[0][0]);
+    },
+    totalChanges: () => {
+      totalChangesStmt ??= raw.query("SELECT total_changes()");
+      return Number(totalChangesStmt.values()[0][0]);
     },
     disableQuirkMode: () => {},
     loadExtensionInternal: (file) => raw.loadExtension(file),

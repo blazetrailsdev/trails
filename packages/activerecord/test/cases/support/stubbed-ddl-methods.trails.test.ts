@@ -39,7 +39,6 @@ const NON_EMITTING: ReadonlyMap<string, string> = new Map([
     "buildCreateIndexDefinition",
     "definition factory — a stub returns no CreateIndexDefinition and dies at once",
   ],
-  ["databaseVersion", "version read behind the index sort-order predicates"],
   ["_statements", "prepared-statement slot clearCacheBang resets, not a DDL emitter"],
   ["lock", "the connection monitor clearCacheBang synchronizes on, not a DDL emitter"],
   ["_schemaCache", "memoized backing slot of the schemaCache read"],
