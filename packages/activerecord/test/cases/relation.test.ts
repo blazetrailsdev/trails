@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, beforeAll, type TestContext } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import {
@@ -512,7 +513,7 @@ describe("RelationTest", () => {
     const merged = (authors("david") as any).posts.merge(postsWithSpecialCommentsWithRatings);
 
     expect(await merged.count()).toEqual(
-      new Map([
+      new Hash().replace([
         [2, 1],
         [4, 3],
         [5, 1],
@@ -527,7 +528,7 @@ describe("RelationTest", () => {
       .merge(specialCommentsWithRatings);
     const merged = (authors("david") as any).posts.merge(postsWithSpecialCommentsWithRatings);
 
-    expect(await merged.count()).toEqual(new Map([[4, 2]]));
+    expect(await merged.count()).toEqual(new Hash().replace([[4, 2]]));
   });
 
   it("relation merging with merged symbol joins keeps inner joins", async () => {

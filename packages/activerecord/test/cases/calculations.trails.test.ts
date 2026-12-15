@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { Base } from "../../lib/index.js";
 import type { JoinDependency } from "../../lib/associations/join-dependency.js";
@@ -84,7 +85,7 @@ describe("grouped calculation keyed via Arel attribute type caster", () => {
     const { Book } = await import("../models/book.js");
     const result = await Book.group(Book.arelTable.get("status")).count();
     expect(result).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 2],
         ["published", 2],
       ]),

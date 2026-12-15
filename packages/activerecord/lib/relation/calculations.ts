@@ -379,11 +379,11 @@ export async function calculate(
     switch (operation) {
       case "count":
       case "sum":
-        return any(this.groupValues) ? new Map() : 0;
+        return any(this.groupValues) ? new Hash() : 0;
       case "average":
       case "minimum":
       case "maximum":
-        return any(this.groupValues) ? new Map() : null;
+        return any(this.groupValues) ? new Hash() : null;
     }
   }
 
@@ -999,7 +999,7 @@ export async function executeGroupedCalculation(
       if (type instanceof ActiveRecord.Enum.EnumType) type = type.subtype;
     }
 
-    return eachWithObject(hashRows, new Map<unknown, unknown>(), (row, result) => {
+    return eachWithObject(hashRows, new Hash<unknown, unknown>(), (row, result) => {
       let key: unknown = groupAliases.map((aliaz) => row[aliaz]);
       if ((key as unknown[]).length === 1) key = (key as unknown[])[0];
       if (associated) key = hashAref(keyRecords!, key);

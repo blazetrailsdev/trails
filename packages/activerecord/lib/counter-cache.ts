@@ -110,14 +110,11 @@ export async function resetCounters(
     )!;
     const counterName = reflection.counterCacheColumn()!;
 
-    const counts = new Hash<unknown, number>();
-    for (const [key, value] of (await this.unscoped()
+    const counts = (await this.unscoped()
       .joins(counterAssociation)
       .where(new Map([[this.primaryKey, ids]]))
       .group(...kernelArray(this.primaryKey))
-      .count(":all")) as Map<unknown, number>) {
-      counts.set(key, value);
-    }
+      .count(":all")) as Hash<unknown, number>;
 
     for (const id of ids) {
       Object.assign(updates.get(id)!, { [counterName]: counts.get(id) ?? 0 });
