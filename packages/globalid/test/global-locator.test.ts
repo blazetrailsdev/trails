@@ -12,7 +12,7 @@ const TEST_APP = "bcx";
 const UUID = "7ef9b614-353c-43a1-a203-ab2307851990";
 
 function makeVerifier(secret = "test-secret"): MessageVerifier {
-  return new MessageVerifier(secret, { digest: "sha256", url_safe: true });
+  return new MessageVerifier(secret, { digest: "sha256", urlSafe: true });
 }
 
 class Person {

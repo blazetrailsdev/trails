@@ -29,7 +29,7 @@ export class InvalidSignature extends Error {
 interface MessageVerifierOptions extends RotatableOptions {
   digest?: string;
   serializer?: Format | MessageSerializer;
-  url_safe?: boolean;
+  urlSafe?: boolean;
   forceLegacyMetadataSerializer?: boolean;
 }
 
@@ -65,7 +65,7 @@ export class MessageVerifier extends Codec {
     if (secret == null) throw new ArgumentError("Secret should not be nil.");
     super({
       serializer: options.serializer,
-      urlSafe: options.url_safe,
+      urlSafe: options.urlSafe,
       forceLegacyMetadataSerializer: options.forceLegacyMetadataSerializer,
     });
     this.secret = secret;

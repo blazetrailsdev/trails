@@ -394,7 +394,7 @@
     }
   },
   "activerecord": {
-    "rows": 583,
+    "rows": 585,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -657,6 +657,7 @@
       "scoping/named.ts::ClassMethods": "ActiveRecord::Scoping::Named::ClassMethods",
       "secure-token.ts::MinimumLengthError": "ActiveRecord::SecureToken::MinimumLengthError",
       "signed-id.ts::ClassMethods": "ActiveRecord::SignedId::ClassMethods",
+      "signed-id.ts::DeprecateSignedIdVerifierSecret": "ActiveRecord::SignedId::DeprecateSignedIdVerifierSecret",
       "signed-id.ts::RelationMethods": "ActiveRecord::SignedId::RelationMethods",
       "statement-cache.ts::BindMap": "ActiveRecord::StatementCache::BindMap",
       "statement-cache.ts::Params": "ActiveRecord::StatementCache::Params",

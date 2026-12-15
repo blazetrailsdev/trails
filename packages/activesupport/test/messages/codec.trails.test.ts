@@ -74,7 +74,7 @@ describe("Messages::Codec (trails)", () => {
   });
 
   it("decode retries with the opposite url-safe direction", () => {
-    const urlSafe = new MessageVerifier(SECRET, { url_safe: true });
+    const urlSafe = new MessageVerifier(SECRET, { urlSafe: true });
     const value = { a: "?".repeat(40) };
     const message = urlSafe.generate(value);
 

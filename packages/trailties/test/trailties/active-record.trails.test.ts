@@ -1,3 +1,4 @@
+import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { describe, it, expect, vi } from "vitest";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
@@ -63,7 +64,12 @@ const blogApp = (): {
   config: Configuration;
   deprecators: Deprecators;
   credentials: typeof credentials;
+  messageVerifiers(): MessageVerifiers;
 } => ({
+  messageVerifiers: (
+    (verifiers) => () =>
+      verifiers
+  )(new MessageVerifiers((salt: unknown) => `secret-${String(salt)}`).rotateDefaults()),
   deprecators: new Deprecators(),
   config: Object.assign(new Configuration(new Pathname("/nonexistent-app")), {
     filterParameters: [],
