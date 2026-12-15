@@ -8,6 +8,7 @@ describe("AddressesTest", () => {
   beforeEach(() => {
     mail = Mail.new({
       from: "sally@example.com",
+      reply_to: "sarah@example.com",
       to: "david@basecamp.com",
       cc: "jason@basecamp.com",
       bcc: "andrea@basecamp.com",
@@ -18,6 +19,10 @@ describe("AddressesTest", () => {
 
   it("from address uses address object", () => {
     expect(mail.fromAddress()!.domain()).toBe("example.com");
+  });
+
+  it("reply to address uses address object", () => {
+    expect(mail.replyToAddress()!.domain()).toBe("example.com");
   });
 
   it("recipients include everyone from to, cc, bcc, x-original-to, and x-forwarded-to", () => {
