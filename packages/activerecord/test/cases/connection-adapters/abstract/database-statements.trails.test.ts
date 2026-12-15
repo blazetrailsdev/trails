@@ -345,6 +345,7 @@ describe("DatabaseStatements", () => {
           binds: unknown[],
           _tcBinds: unknown[],
           _isAsync: boolean,
+          _allowRetry: boolean,
           block: (payload: any) => Promise<unknown>,
         ) => {
           const payload = { sql, name, binds, row_count: 0 };
@@ -386,6 +387,7 @@ describe("DatabaseStatements", () => {
           _binds: unknown[],
           _tcBinds: unknown[],
           isAsync: boolean,
+          _allowRetry: boolean,
           block: (payload: any) => Promise<unknown>,
         ) => {
           loggedAsync = isAsync;
