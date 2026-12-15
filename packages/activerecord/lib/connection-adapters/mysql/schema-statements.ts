@@ -273,7 +273,6 @@ export class SchemaStatements extends BaseSchemaStatements {
     return new MysqlTableDefinition(this as unknown as VisitorHostAdapter, name, options);
   }
 
-  /** @internal */
   override createIndexDefinition(
     tableName: string,
     name: string,
