@@ -3,8 +3,8 @@ import { extend, include, rbCallSuper, rbObjClone } from "@blazetrails/ruby-comp
 import { rbObjMethod, type Method } from "@blazetrails/ruby-compat/method";
 import { rbFSend, rbObjRespondTo, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { InvalidURIError, URI } from "@blazetrails/ruby-compat/uri/common";
-import { Concern } from "@blazetrails/activesupport";
-import { Assertion, assertEqual, message } from "@blazetrails/activesupport/testing/assertions";
+import { Concern, TopLevel } from "@blazetrails/activesupport";
+import { assertEqual, flunk, message } from "@blazetrails/activesupport/testing/assertions";
 import { RouteSet, type Config } from "../../routing/route-set.js";
 import { RoutingError } from "../../../action-controller/metal/exceptions.js";
 import type { TestRequest } from "../../../action-controller/test-case.js";
@@ -31,6 +31,19 @@ export interface TestClass<H> {
   teardown(...args: ((this: H) => void)[]): void;
 }
 
+/** @internal */
+function initializeLazyRoutes(routes: RouteSet): RouteSet {
+  const LazyRouteSet = (
+    TopLevel.Trails as { Engine?: { LazyRouteSet?: typeof RouteSet } } | undefined
+  )?.Engine?.LazyRouteSet;
+  if (LazyRouteSet != null && routes instanceof LazyRouteSet) {
+    routes.routes();
+    return routes;
+  } else {
+    return routes;
+  }
+}
+
 export const WithIntegrationRouting = {
   ClassMethods: {
     withRouting(this: TestClass<IntegrationTest>, block: (routes: RouteSet) => unknown): void {
@@ -39,7 +52,7 @@ export const WithIntegrationRouting = {
       let oldIntegrationSession: Session | undefined;
 
       this.setup(function () {
-        oldRoutes = this.app.routes();
+        oldRoutes = initializeLazyRoutes(this.app.routes());
         oldRoutesCallMethod = rbObjMethod(oldRoutes, "call");
         oldIntegrationSession = this.integrationSession;
         this.createRoutes(block);
@@ -52,7 +65,7 @@ export const WithIntegrationRouting = {
   },
 
   withRouting<T>(this: IntegrationTest, block: (routes: RouteSet) => T): T {
-    const oldRoutes = this.app.routes();
+    const oldRoutes = initializeLazyRoutes(this.app.routes());
     const oldRoutesCallMethod = rbObjMethod(oldRoutes, "call");
     const oldIntegrationSession = this.integrationSession;
     let result: T;
@@ -371,10 +384,8 @@ export function failOn<T>(
   try {
     return block();
   } catch (e) {
-    if (e instanceof exceptionClass) {
-      /** @inventedArm conditional — PERMANENT */
-      throw new Assertion((typeof message === "function" ? message() : message) ?? e.message);
-    }
+    if (!(e instanceof exceptionClass)) throw e;
+    flunk(message ?? e.message);
     throw e;
   }
 }
