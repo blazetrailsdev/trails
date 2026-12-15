@@ -12,6 +12,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   pack:
     name: Build and pack
@@ -33,7 +37,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/v')
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#release/v}-rc.${GITHUB_SHA::7}"
+          version="${GITHUB_REF_NAME#release/v}-rc.g${GITHUB_SHA::7}"
           pnpm release:version "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: pnpm build
@@ -150,7 +154,11 @@ jobs:
           missing=0
           for f in *.tgz; do
             name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
-            if ! npm view "$name" name >/dev/null 2>&1; then
+            if ! err="$(npm view "$name" name 2>&1 >/dev/null)"; then
+              if ! grep -q E404 <<<"$err"; then
+                echo "$err" >&2
+                exit 1
+              fi
               echo "::error::$name is not on npm; run pnpm release:bootstrap (docs/releasing.md, Adding a package) before pushing the release branch"
               missing=1
             fi

@@ -33,12 +33,19 @@ under the `alpha` dist-tag; anything else goes to `latest`.
 ## Release-candidate snapshots
 
 Each push to a `release/v<version>` branch publishes every public package as
-`<version>-rc.<sha7>` under the `rc` dist-tag, from the same `release.yml`
+`<version>-rc.g<sha7>` (the `g` keeps a digits-only sha from being a
+numeric identifier with a leading zero, which semver forbids) under the `rc` dist-tag, from the same `release.yml`
 Publish job, so it uses the same Trusted Publishers and `--provenance`. `alpha`
 and `latest` are not touched, and the registry and dist-tag checks run for tags
 only. trailmap's PR installs that version, so its CI smoke-tests the release
 before the tag makes the version immutable. The Publish job's `version` output
-is the rc version.
+is the rc version. Runs for one ref are serialized, so a later push cannot
+be overtaken by an earlier one.
+
+The `release` environment has no deployment-branch rule or required
+reviewers, and each package's Trusted Publisher names only the repository and
+`release.yml`, not a ref. So anyone who can push a `release/v*` branch can
+publish an rc: protect that branch pattern with a ruleset.
 
 Run `pnpm release:bootstrap` before pushing the release branch: a package npm
 does not have cannot be published by trusted publishing, and the job's
