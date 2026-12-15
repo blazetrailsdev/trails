@@ -164,6 +164,10 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
      are `rb_equal` sends of their own, and a JS `===` on either is reference
      equality. */
   if (Array.isArray(a)) {
+    if (!eql && !Array.isArray(b)) {
+      if (typeof (b as { toAry?: unknown } | null)?.toAry !== "function") return false;
+      return rbEqual(b, a);
+    }
     return (
       Array.isArray(b) &&
       a.length === b.length &&
