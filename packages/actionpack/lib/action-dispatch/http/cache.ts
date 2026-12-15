@@ -2,6 +2,8 @@ import { expandCacheKey } from "@blazetrails/activesupport/cache";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { mattrAccessor } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 const HTTP_IF_MODIFIED_SINCE = "HTTP_IF_MODIFIED_SINCE";
 const HTTP_IF_NONE_MATCH = "HTTP_IF_NONE_MATCH";
@@ -25,20 +27,20 @@ export class CacheControlDirectives {
   private _noCache: boolean;
   private _noStore: boolean;
   private _noTransform: boolean;
-  maxAge: number | null;
-  maxStale: number | true | null;
-  minFresh: number | null;
-  staleIfError: number | false;
+  private _maxAge: number | null;
+  private _maxStale: number | true | null;
+  private _minFresh: number | null;
+  private _staleIfError: number | false;
 
   constructor(cacheControlHeader: string | null | undefined) {
     this._onlyIfCached = false;
     this._noCache = false;
     this._noStore = false;
     this._noTransform = false;
-    this.maxAge = null;
-    this.maxStale = null;
-    this.minFresh = null;
-    this.staleIfError = false;
+    this._maxAge = null;
+    this._maxStale = null;
+    this._minFresh = null;
+    this._staleIfError = false;
     this.parseDirectives(cacheControlHeader);
   }
 
@@ -58,12 +60,28 @@ export class CacheControlDirectives {
     return this._noTransform;
   }
 
+  get maxAge(): number | null {
+    return this._maxAge;
+  }
+
+  get maxStale(): number | true | null {
+    return this._maxStale;
+  }
+
   isMaxStale(): boolean {
-    return this.maxStale != null;
+    return this._maxStale != null;
   }
 
   isMaxStaleUnlimited(): boolean {
-    return this.maxStale === true;
+    return this._maxStale === true;
+  }
+
+  get minFresh(): number | null {
+    return this._minFresh;
+  }
+
+  get staleIfError(): number | false {
+    return this._staleIfError;
   }
 
   /** @internal */
@@ -77,13 +95,13 @@ export class CacheControlDirectives {
 
       switch (name) {
         case "max-age":
-          this.maxAge = toI(value);
+          this._maxAge = Number(toI(value));
           break;
         case "min-fresh":
-          this.minFresh = toI(value);
+          this._minFresh = Number(toI(value));
           break;
         case "stale-if-error":
-          this.staleIfError = toI(value);
+          this._staleIfError = Number(toI(value));
           break;
         case "no-cache":
           this._noCache = true;
@@ -98,15 +116,11 @@ export class CacheControlDirectives {
           this._onlyIfCached = true;
           break;
         case "max-stale":
-          this.maxStale = value != null ? toI(value) : true;
+          this._maxStale = value != null ? Number(toI(value)) : true;
           break;
       }
     }
   }
-}
-
-function toI(value: string | null): number {
-  return value == null ? 0 : parseInt(value, 10) || 0;
 }
 
 export class Request {
@@ -114,8 +128,18 @@ export class Request {
   declare static strictFreshness: boolean;
   declare strictFreshness: boolean;
 
+  /** @internal */
+  declare protected _cacheControlDirectives?: CacheControlDirectives;
+  declare protected getHeader: (name: string) => string | undefined;
+
   static {
     mattrAccessor.call(this, "strictFreshness", { default: false });
+  }
+
+  cacheControlDirectives(): CacheControlDirectives {
+    return (this._cacheControlDirectives ??= new CacheControlDirectives(
+      this.getHeader("HTTP_CACHE_CONTROL"),
+    ));
   }
 }
 
@@ -124,26 +148,18 @@ export interface RequestCacheHost {
   strictFreshness: boolean;
 }
 
-export function cacheControlDirectives(
-  this: RequestCacheHost & { _cacheControlDirectives?: CacheControlDirectives },
-): CacheControlDirectives {
-  return (this._cacheControlDirectives ??= new CacheControlDirectives(
-    this.getHeader("HTTP_CACHE_CONTROL"),
-  ));
-}
-
 export interface CacheResponseLike {
   etag?: string;
   lastModified?: Date;
 }
 
-export function ifModifiedSince(this: RequestCacheHost): Date | undefined {
+export function ifModifiedSince(this: RequestCacheHost): Time | undefined {
   const since = this.getHeader(HTTP_IF_MODIFIED_SINCE);
   if (since != null) {
     try {
-      // boundary: Response#lastModified is a JS Date, so the Time is compared as one.
-      return new Date(Time.httpdate(since).toF() * 1000);
-    } catch {
+      return Time.httpdate(since);
+    } catch (e) {
+      if (!(e instanceof StandardError)) throw e;
       return undefined;
     }
   }
@@ -161,7 +177,7 @@ export function ifNoneMatchEtags(this: RequestCacheHost): string[] {
 
 export function notModified(this: RequestCacheHost, modifiedAt: Date | undefined): boolean {
   const since = ifModifiedSince.call(this);
-  return !!(since && modifiedAt && since.getTime() >= modifiedAt.getTime());
+  return !!(since && modifiedAt && since.toF() * 1000 >= modifiedAt.getTime());
 }
 
 export function etagMatches(

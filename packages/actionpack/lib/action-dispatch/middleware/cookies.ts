@@ -1,4 +1,3 @@
-import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 /**
  * ActionDispatch::Cookies
  *
@@ -11,6 +10,7 @@ import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
  *   `ActiveSupport::TimeWithZone` Rails stores.
  */
 
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -49,7 +49,6 @@ type FromNowExpires = { fromNow(): CookieExpires };
 
 function toInstant(expires: CookieExpires | undefined): Temporal.Instant | null {
   if (expires == null) return null;
-  // boundary: a caller may pass a JS Date as the expiry.
   if (expires instanceof Date) return Temporal.Instant.fromEpochMilliseconds(expires.getTime());
   if (expires instanceof Temporal.Instant) return expires;
   return Temporal.Instant.fromEpochMilliseconds(Math.round(expires.toF() * 1000));
@@ -476,7 +475,6 @@ export class PermanentCookieJar extends AbstractCookieJar {
   private static readonly TWENTY_YEARS_MS = 20 * 365.25 * 24 * 60 * 60 * 1000;
 
   protected commit(_name: string, options: SerializedSetOptions): void {
-    // boundary: SerializedSetOptions#expires accepts a JS Date.
     options.expires = new Date(Date.now() + PermanentCookieJar.TWENTY_YEARS_MS);
   }
 }
