@@ -32,7 +32,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_download", async () => {
@@ -47,7 +47,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_streaming_download", async () => {
@@ -62,7 +62,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("preview", async () => {
@@ -78,7 +78,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_delete", async () => {
@@ -93,7 +93,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_delete_prefixed", async () => {
@@ -108,7 +108,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_exist", async () => {
@@ -126,7 +126,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       ),
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_url", async () => {
@@ -144,7 +144,7 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       ),
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 
   it("service_mirror", async () => {
@@ -178,6 +178,6 @@ describe("ActiveStorage::StructuredEventSubscriberTest", () => {
       ),
     );
 
-    expect(durationMs(event) > 0).toBe(true);
+    expect(durationMs(event) > 0).toBeTruthy();
   });
 });
