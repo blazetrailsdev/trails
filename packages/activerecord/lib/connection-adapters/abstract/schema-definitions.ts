@@ -1,9 +1,9 @@
 import { block, fetch, slice } from "@blazetrails/ruby-compat/hash";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import { include, included, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { keywordSplat } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
-import { Struct } from "@blazetrails/ruby-compat/struct";
 import type { SchemaQuoter } from "./assert-schema-adapter.js";
 import type { SchemaStatementsLike } from "./schema-statements-like.js";
 import type { Column } from "../column.js";
