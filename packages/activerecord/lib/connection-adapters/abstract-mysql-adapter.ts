@@ -221,8 +221,12 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     return this.findCmdAndExec(databaseCli()["mysql"], ...args);
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
+  static nativeDatabaseTypes(): NativeDatabaseTypes {
     return AbstractMysqlAdapter.NATIVE_DATABASE_TYPES;
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof AbstractMysqlAdapter).nativeDatabaseTypes();
   }
 
   override async getDatabaseVersion(): Promise<Version> {
@@ -243,6 +247,16 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     const databaseVersion = await this.databaseVersion;
     if (this.isMariadb()) return databaseVersion.compare("10.8.1") >= 0;
     return databaseVersion.compare("8.0.1") >= 0;
+  }
+
+  /** @internal */
+  override async createOrFindByLock(): Promise<string> {
+    const databaseVersion = await this.databaseVersion;
+    if (this.isMariadb() || databaseVersion.compare("8.0.1") < 0) {
+      return "LOCK IN SHARE MODE";
+    } else {
+      return "FOR SHARE";
+    }
   }
 
   async supportsExpressionIndex(): Promise<boolean> {
@@ -385,7 +399,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     date: { name: "date" },
     binary: { name: "blob" },
     blob: { name: "blob" },
-    boolean: { name: "tinyint", limit: 1 },
+    boolean: { name: "boolean" },
     json: { name: "json" },
   };
 
