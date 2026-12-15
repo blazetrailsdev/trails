@@ -3,16 +3,13 @@ import { ActiveRecord } from "./namespaces.js";
 import * as RuntimeRegistry from "./runtime-registry.js";
 
 export class Stats {
-  sqlRuntime: number;
-  asyncSqlRuntime: number;
-  queriesCount: number;
-  cachedQueriesCount: number;
+  sqlRuntime!: number;
+  asyncSqlRuntime!: number;
+  queriesCount!: number;
+  cachedQueriesCount!: number;
 
   constructor() {
-    this.sqlRuntime = 0.0;
-    this.asyncSqlRuntime = 0.0;
-    this.queriesCount = 0;
-    this.cachedQueriesCount = 0;
+    this.reset();
   }
 
   resetRuntimes(): number {

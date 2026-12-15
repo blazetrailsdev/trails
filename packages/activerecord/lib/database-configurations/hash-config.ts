@@ -78,8 +78,7 @@ export class HashConfig extends DatabaseConfig {
   }
 
   get maxAge(): number {
-    const raw = this.configurationHash.maxAge;
-    const v = raw == null ? null : toInt(raw);
+    const v = this.configurationHash.maxAge == null ? null : toInt(this.configurationHash.maxAge);
     if (v != null && v > 0) {
       return v;
     } else {
