@@ -3,7 +3,7 @@ import { ArgumentError } from "@blazetrails/activemodel";
 import { any, isPresent } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
-import { hashDelete, slice } from "@blazetrails/ruby-compat/hash";
+import { except, hashDelete, slice } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
 import { rbStrScanSubexpCall } from "@blazetrails/ruby-compat/string/sub";
 import type { AbstractAdapter as DatabaseAdapter } from "../abstract-adapter.js";
@@ -143,8 +143,7 @@ export async function removeForeignKey(
   }
 
   toTable ??= options.toTable ?? null;
-  const { name, toTable: _toTable, validate, ...rest } = options as Record<string, unknown>;
-  options = rest;
+  options = except(options as Record<string, unknown>, "name", "toTable", "validate");
   const fkey = await this.foreignKeyForBang(fromTable, { toTable, ...options });
 
   const foreignKeys = await this.foreignKeys(fromTable);
