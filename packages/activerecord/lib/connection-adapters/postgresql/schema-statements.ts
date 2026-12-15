@@ -1587,7 +1587,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   /** @internal */
   extractSchemaQualifiedName(string: string): [string | null, string] {
-    const name = Utils.extractSchemaQualifiedName(string);
+    const name = Utils.extractSchemaQualifiedName(rbObjAsString(string));
     return [name.schema, name.identifier];
   }
 
