@@ -35,6 +35,7 @@ examples/*/parity/call-mismatches-exclude/
 packages/*/parity/body-pins.json
 # One ledger row per line (bump-ledger.ts#serializeLedger).
 vendor/*/bump-ledger/*.json
+vendor/*/bump-ledger/pairs/*.json
 !vendor/*/bump-ledger/*.stories.json
 
 # The Journey visualizer's shipped assets, read off disk by

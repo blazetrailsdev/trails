@@ -1,6 +1,7 @@
 /**
- * The bump ledger (RFC 0191 § 3): one `vendor/<source>/bump-ledger/<source>.json`
- * per vendored source, each row a (package, rubyFile, rubyName) pair that a
+ * The bump ledger (RFC 0191 § 3): one `vendor/<source>/bump-ledger/pairs/<package>.json`
+ * per vendored source and trails package, so burndown PRs in different
+ * packages never touch the same file; each row a (package, rubyFile, rubyName) pair that a
  * `ref` bump drifted or removed and whose port has not been re-verified yet.
  * The ledger only shrinks: `body-pins.ts --pin <ruby-file>` deletes the rows it
  * clears, and `lint-bump-ledger.ts` reds a row that no longer names a live
@@ -25,8 +26,14 @@ export interface LedgerRow extends PinKey {
   story?: string;
 }
 
-export function ledgerPath(source: string, dir = LEDGER_DIR): string {
-  return path.join(dir, source, "bump-ledger", `${source}.json`);
+/** The directory holding a source's pair-ledger shards. */
+export function ledgerDir(source: string, dir = LEDGER_DIR): string {
+  return path.join(dir, source, "bump-ledger", "pairs");
+}
+
+/** One package's shard of a source's pair ledger. */
+export function ledgerPath(source: string, pkg: string, dir = LEDGER_DIR): string {
+  return path.join(ledgerDir(source, dir), `${pkg}.json`);
 }
 
 /** The vendored source a package is compared from. */
@@ -39,11 +46,20 @@ export async function loadLedgerFile(file: string): Promise<LedgerRow[]> {
   return text === null ? [] : (JSON.parse(text) as LedgerRow[]);
 }
 
-/** Every source's ledger rows, keyed by source name; a source with no file is absent. */
+/** Every shard of one source's pair ledger, merged and sorted. */
+export async function loadLedgerSource(source: string, dir = LEDGER_DIR): Promise<LedgerRow[]> {
+  const files = await fs.readdir(ledgerDir(source, dir)).catch(() => [] as string[]);
+  const rows: LedgerRow[] = [];
+  for (const f of files.filter((f) => f.endsWith(".json")).sort())
+    rows.push(...(await loadLedgerFile(path.join(ledgerDir(source, dir), f))));
+  return rows.sort(comparePinKeys);
+}
+
+/** Every source's ledger rows, keyed by source name; a source with no rows is absent. */
 export async function loadLedgers(dir = LEDGER_DIR): Promise<Map<string, LedgerRow[]>> {
   const out = new Map<string, LedgerRow[]>();
   for (const s of SOURCES) {
-    const rows = await loadLedgerFile(ledgerPath(s.name, dir));
+    const rows = await loadLedgerSource(s.name, dir);
     if (rows.length > 0) out.set(s.name, rows);
   }
   return out;
@@ -56,21 +72,37 @@ export async function loadLedgered(dir = LEDGER_DIR): Promise<(k: PinKey) => boo
   return (k) => keys.has(keyOf(k));
 }
 
-/**
- * One compact row per line, so two burndown PRs deleting neighbouring rows do
- * not conflict (as `serializeShard` writes the body pins).
- */
+/** One compact row per line, as `serializeShard` writes the body pins. */
 export function serializeLedger(rows: readonly object[]): string {
   return rows.length === 0 ? "[]\n" : `[\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n`;
 }
 
-export async function saveLedgerFile(file: string, rows: LedgerRow[]): Promise<void> {
+export async function saveLedgerFile(file: string, rows: readonly PinKey[]): Promise<void> {
   if (rows.length === 0) {
     await fs.rm(file, { force: true });
     return;
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, serializeLedger([...rows].sort(comparePinKeys)));
+}
+
+/**
+ * Writes a source's whole pair ledger: one shard per package that has rows,
+ * and every other shard removed.
+ */
+export async function saveLedger(
+  source: string,
+  rows: readonly PinKey[],
+  dir = LEDGER_DIR,
+): Promise<void> {
+  const shards = new Map<string, PinKey[]>();
+  for (const r of rows) shards.set(r.package, [...(shards.get(r.package) ?? []), r]);
+  const existing = await fs.readdir(ledgerDir(source, dir)).catch(() => [] as string[]);
+  for (const f of existing)
+    if (f.endsWith(".json") && !shards.has(f.slice(0, -".json".length)))
+      await fs.rm(path.join(ledgerDir(source, dir), f), { force: true });
+  for (const [pkg, shard] of shards) await saveLedgerFile(ledgerPath(source, pkg, dir), shard);
+  await fs.rmdir(ledgerDir(source, dir)).catch(() => undefined);
 }
 
 /**

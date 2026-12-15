@@ -432,14 +432,14 @@ async function clearLedgerRows(
   records: BodyHashRecord[],
   onlySource?: string,
 ): Promise<void> {
-  const { clearedRows, ledgerPath, loadLedgers, saveLedgerFile } = await import("./bump-ledger.js");
+  const { clearedRows, loadLedgers, saveLedger } = await import("./bump-ledger.js");
   const current = currentDigests(records);
   for (const [source, rows] of await loadLedgers()) {
     if (onlySource !== undefined && source !== onlySource) continue;
     const cleared = new Set(clearedRows(rows, before, after, current));
     if (cleared.size === 0) continue;
-    await saveLedgerFile(
-      ledgerPath(source),
+    await saveLedger(
+      source,
       rows.filter((r) => !cleared.has(r)),
     );
     console.log(`Cleared ${cleared.size} bump-ledger row(s) for ${source}`);

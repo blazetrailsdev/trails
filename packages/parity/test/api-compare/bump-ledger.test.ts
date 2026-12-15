@@ -1,4 +1,5 @@
 import * as fs from "fs/promises";
+import * as os from "os";
 import * as path from "path";
 import { describe, expect, it } from "vitest";
 import { RUBY_FILE_TS_OVERRIDES, rubyFileToTs } from "../../lib/conventions.js";
@@ -21,7 +22,10 @@ import {
   movedSources,
   partitionLedgered,
   resolveRevisions,
+  ledgerDir,
   ledgerPath,
+  loadLedgerSource,
+  saveLedger,
   liveRows,
   loadLedgered,
   definedMethods,
@@ -136,12 +140,31 @@ describe("loadLedgered", () => {
     );
     try {
       expect((await loadLedgered(dir))(key)).toBe(false);
-      await saveLedgerFile(ledgerPath("rails", dir), [row("drift")]);
+      await saveLedgerFile(ledgerPath("rails", "activerecord", dir), [row("drift")]);
       const isLedgered = await loadLedgered(dir);
       expect(isLedgered(key)).toBe(true);
       expect(isLedgered({ ...key, rubyName: "touch" })).toBe(false);
-      await saveLedgerFile(ledgerPath("rails", dir), []);
+      await saveLedgerFile(ledgerPath("rails", "activerecord", dir), []);
       expect((await loadLedgered(dir))(key)).toBe(false);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("saves one shard per package and removes the shards a save empties", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ledger-shards-"));
+    try {
+      const other = { ...row("drift"), package: "activesupport" };
+      await saveLedger("rails", [other, row("drift")], dir);
+      expect((await fs.readdir(ledgerDir("rails", dir))).sort()).toEqual([
+        "activerecord.json",
+        "activesupport.json",
+      ]);
+      expect(await loadLedgerSource("rails", dir)).toEqual([row("drift"), other]);
+      await saveLedger("rails", [row("drift")], dir);
+      expect(await fs.readdir(ledgerDir("rails", dir))).toEqual(["activerecord.json"]);
+      await saveLedger("rails", [], dir);
+      expect(await loadLedgerSource("rails", dir)).toEqual([]);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

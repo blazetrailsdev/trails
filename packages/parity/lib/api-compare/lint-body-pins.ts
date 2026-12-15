@@ -10,7 +10,7 @@
  *   - DUPLICATE — two manifest entries share one (package, rubyFile, rubyName)
  *     key (the manifest must be a clean 1:1 record).
  *
- * A DRIFT or STALE pair with a bump-ledger row (vendor/<source>/bump-ledger/,
+ * A DRIFT or STALE pair with a bump-ledger row (vendor/<source>/bump-ledger/pairs/<package>.json,
  * RFC 0191 § 3) is reported as a ledger row and does not fail the gate;
  * lint-bump-ledger.ts keeps the ledger honest.
  *
@@ -116,7 +116,7 @@ export async function main(argv: string[]): Promise<number> {
   if (ledgered.length > 0) {
     console.log(
       `body-pins gate: ${ledgered.length} ledger row(s) — drifted or removed by a ref bump, ` +
-        "tracked in vendor/<source>/bump-ledger/:",
+        "tracked in vendor/<source>/bump-ledger/pairs/<package>.json:",
     );
     for (const l of ledgered.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
       console.log(`  ledger  ${l.package}  ${l.rubyFile}:${l.rubyName}`);
