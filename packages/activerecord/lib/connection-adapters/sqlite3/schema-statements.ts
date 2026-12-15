@@ -1,9 +1,10 @@
 import "../../constants.sqlite3-schema-statements.generated.js";
 import { ArgumentError } from "@blazetrails/activemodel";
-import { any, isPresent, pluralize, symbolizeKeys } from "@blazetrails/activesupport";
+import { any, isPresent } from "@blazetrails/activesupport";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { hashDelete, slice } from "@blazetrails/ruby-compat/hash";
-import { rbInspect, rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
 import { rbStrScanSubexpCall } from "@blazetrails/ruby-compat/string/sub";
 import type { AbstractAdapter as DatabaseAdapter } from "../abstract-adapter.js";
 import type {
@@ -21,7 +22,6 @@ import { SchemaCreation } from "./schema-creation.js";
 import { SchemaDumper } from "./schema-dumper.js";
 import { Column } from "./column.js";
 import { quoteTableName } from "./quoting.js";
-import { Base } from "../../base.js";
 import { ConnectionAdapters } from "../../namespaces.js";
 import * as SchemaStatements from "./schema-statements.js";
 
@@ -132,8 +132,12 @@ export async function removeForeignKey(
 ): Promise<void> {
   options = { ...options };
   if (
-    hashDelete<unknown>(options as Record<string, unknown>, "ifExists") === true &&
-    !(await this.foreignKeyExists(fromTable, toTable))
+    rtest(hashDelete<unknown>(options as Record<string, unknown>, "ifExists")) &&
+    !(await this.foreignKeyExists(
+      fromTable,
+      toTable,
+      slice(options as Record<string, unknown>, "column"),
+    ))
   ) {
     return;
   }
@@ -141,33 +145,13 @@ export async function removeForeignKey(
   toTable ??= options.toTable ?? null;
   const { name, toTable: _toTable, validate, ...rest } = options as Record<string, unknown>;
   options = rest;
+  const fkey = await this.foreignKeyForBang(fromTable, { toTable, ...options });
+
   const foreignKeys = await this.foreignKeys(fromTable);
-
-  const fkey = foreignKeys.find((fk) => {
-    let table: string;
-    if (toTable != null) {
-      table = toTable;
-    } else {
-      table = toS(options.column).replace(/_id$/, "");
-      table = Base.pluralizeTableNames ? pluralize(table) : table;
-    }
-    table = this.stripTableNamePrefixAndSuffix(table);
-    const fkOptions = fk.options as Record<string, unknown>;
-    options = slice(options as Record<string, unknown>, ...Object.keys(fkOptions));
-    const fkToTable = this.stripTableNamePrefixAndSuffix(fk.toTable);
-    return (
-      fkToTable === table && Object.entries(options).every(([k, v]) => toS(fkOptions[k]) === toS(v))
-    );
-  });
-
-  if (!fkey) {
-    throw new ArgumentError(
-      `Table '${fromTable}' has no foreign key for ${toTable ?? toS(symbolizeKeys(options as Record<string, unknown>))}`,
-    );
-  }
-
-  foreignKeys.splice(foreignKeys.indexOf(fkey), 1);
-  await this.alterTable(fromTable, foreignKeys);
+  await this.alterTable(
+    fromTable,
+    foreignKeys.filter((fk) => !rbEqual(fk, fkey)),
+  );
 }
 
 export async function virtualTableExists(
@@ -196,7 +180,7 @@ export async function checkConstraints(
 }
 
 const INDEX_ON_REGEX =
-  /\bON\b\s*"?(\w+?)"?\s*\((?<expressions>.+?)\)(?:\s*WHERE\b\s*(?<where>.+))?(?:\s*\/\*.*\*\/)?$/i;
+  /\bON\b\s*"?(\w+?)"?\s*\((?<expressions>.+?)\)(?:\s*WHERE\b\s*(?<where>.+?))?(?:\s*\/\*.*\*\/)?\s*$/is;
 
 export async function addCheckConstraint(
   this: SQLite3SchemaAdapter,
@@ -218,7 +202,11 @@ export async function removeCheckConstraint(
     ...options
   }: { name?: string; expression?: string; validate?: boolean; ifExists?: boolean } = {},
 ): Promise<void> {
-  if (ifExists && !(await this.checkConstraintExists(tableName, options))) return;
+  if (
+    ifExists &&
+    !(await this.checkConstraintExists(tableName, { expression: expression as string, ...options }))
+  )
+    return;
 
   let checkConstraints = await this.checkConstraints(tableName);
   const chkNameToDelete = (

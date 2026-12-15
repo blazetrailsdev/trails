@@ -23,6 +23,7 @@ export function engineDatabase(file = ":memory:"): SyncEngineDatabase & {
     isDiscarded: () => false,
     close: () => void raw.close(),
     changes: () => changes,
+    totalChanges: () => changes,
     disableQuirkMode: () => {
       db.quirkModeDisabled = true;
     },

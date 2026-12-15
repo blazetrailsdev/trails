@@ -183,6 +183,7 @@ function openEngine(
       if (zombie && liveStatements === 0) raw.close();
     };
     let changesStmt: ReturnType<typeof raw.prepare> | null = null;
+    let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
     const db: EngineDatabase = {
       ...errors,
       isClosed: () => zombie || !raw.open,
@@ -193,6 +194,9 @@ function openEngine(
       },
       changes: () =>
         ((changesStmt ??= raw.prepare("SELECT changes() AS v")).get() as { v: number }).v,
+      totalChanges: () =>
+        ((totalChangesStmt ??= raw.prepare("SELECT total_changes() AS v")).get() as { v: number })
+          .v,
       disableQuirkMode: () => {},
       loadExtensionInternal: (file) => void raw.loadExtension(file),
       enableLoadExtension: () => {},
