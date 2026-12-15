@@ -41,12 +41,6 @@ type IndexOptions = {
   enabled?: boolean;
 };
 
-/** @internal */
-interface IndexDisablingHost {
-  isMariadb(): boolean;
-  supportsDisablingIndexes(): Promise<boolean>;
-}
-
 type IndexArgs = [table: string, name: string, unique: boolean, columns: string[] | string];
 
 type CreateTableArgs = Parameters<BaseSchemaStatements["createTable"]>;
@@ -89,7 +83,10 @@ export class SchemaStatements extends BaseSchemaStatements {
     return sql;
   }
 
-  async indexes(tableName: string): Promise<IndexDefinition[]> {
+  async indexes(
+    this: SchemaStatements & AbstractMysqlAdapter,
+    tableName: string,
+  ): Promise<IndexDefinition[]> {
     try {
       const indexes: [string, string, boolean, string[], IndexOptions][] = [];
       let currentIndex: unknown = null;
@@ -129,9 +126,8 @@ export class SchemaStatements extends BaseSchemaStatements {
             },
           ]);
 
-          const host = this as unknown as IndexDisablingHost;
-          if (await host.supportsDisablingIndexes()) {
-            indexes.at(-1)![4].enabled = host.isMariadb()
+          if (await this.supportsDisablingIndexes()) {
+            indexes.at(-1)![4].enabled = this.isMariadb()
               ? row["Ignored"] === "NO"
               : row["Visible"] === "YES";
           }
@@ -311,9 +307,11 @@ export class SchemaStatements extends BaseSchemaStatements {
   }
 
   /** @internal */
-  override async validIndexOptions(): Promise<string[]> {
+  override async validIndexOptions(
+    this: SchemaStatements & AbstractMysqlAdapter,
+  ): Promise<string[]> {
     const indexOptions = await super.validIndexOptions();
-    if (await (this as unknown as IndexDisablingHost).supportsDisablingIndexes()) {
+    if (await this.supportsDisablingIndexes()) {
       indexOptions.push("enabled");
     }
     return indexOptions;
